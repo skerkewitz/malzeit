@@ -24,7 +24,7 @@
 
 ## 5. Trying it
 
-- [ ] 5.1 The owner places and writes notes with a real mouse, short and long, in several colours, and reports what feels wrong, in particular the padding and the maximum font size; record the result in the pull request and, if the values change, in `design.md`
+- [x] 5.1 The owner places and writes notes with a real mouse, short and long, in several colours, and reports what feels wrong, in particular the padding and the maximum font size; record the result in the pull request and, if the values change, in `design.md`
 
 ## Workflow follow-up
 
