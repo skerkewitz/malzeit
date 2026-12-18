@@ -31,9 +31,9 @@
 
 ## 5. Records, docs and CI
 
-- [ ] 5.1 Write the record for rendering with the Canvas 2D API with `dev/new_adr.py`, its reasons and alternatives taken from `design.md`; verify `python3 dev/check_adr.py` passes
+- [x] 5.1 Write the record for rendering with the Canvas 2D API with `dev/new_adr.py`, its reasons and alternatives taken from `design.md`; verify `python3 dev/check_adr.py` passes
 - [ ] 5.2 Extend `.github/workflows/check.yml` with a Python job (3.9 and newest: `python -m unittest discover -s server/tests -t server`) and a web job (Node 22: `npm ci`, `npm run check`, `npm test`, `npm run build`); verify CI passes on the pull request
-- [ ] 5.3 Update `README.md` (build and run commands, layout, state), `CLAUDE.md` (verify commands, code layout) and `.gitignore`; verify each documented command runs as written in a fresh worktree
+- [x] 5.3 Update `README.md` (build and run commands, layout, state), `CLAUDE.md` (verify commands, code layout) and `.gitignore`; verify each documented command runs as written in a fresh worktree
 
 ## 6. Trying it
 
