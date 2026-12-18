@@ -280,6 +280,21 @@ test("opening asks before unsaved changes are replaced, and Cancel keeps them", 
   expect((await board.objects()).map((o) => o.type)).toEqual(["stroke"]);
 });
 
+test("Delete and Escape in the question leave the selected objects alone", async ({ board, page }) => {
+  await board.drag([[200, 500], [400, 500]]);
+  await board.press("v");
+  await board.click(300, 500);
+  const selected = await board.selection();
+  expect(selected).toHaveLength(1);
+  await openFile(board, "two.malzeit", twoNotes);
+  await expect(question(board)).toBeVisible();
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Escape");
+  await expect(question(board)).toHaveCount(0);
+  expect((await board.objects()).map((o) => o.type)).toEqual(["stroke"]);
+  expect(await board.selection()).toEqual(selected);
+});
+
 test("a saved board, a fresh one and an emptied one are replaced without a question", async ({ board }) => {
   await openFile(board, "two.malzeit", twoNotes);
   expect(await board.objects()).toHaveLength(2);

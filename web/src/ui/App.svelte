@@ -1,7 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { createEngine, DEFAULT_STYLE, parseBoard, serializeBoard, type BoardError, type Engine, type EngineState } from "../engine";
-  import { boardName, defaultName, download, EXTENSION } from "./files";
+  import {
+    createEngine,
+    DEFAULT_STYLE,
+    parseBoard,
+    serializeBoard,
+    type Background,
+    type BoardError,
+    type Engine,
+    type EngineState,
+  } from "../engine";
+  import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
+  import { boardBlob, boardName, defaultName, download, EXTENSION } from "./files";
   import Notice from "./Notice.svelte";
   import ReplaceDialog from "./ReplaceDialog.svelte";
   import { BoardKeeper, restoreBoard } from "./storage";
@@ -27,6 +37,14 @@
   let unsaved = $state(false);
   /** The question before replacing unsaved changes, while it is asked. */
   let asking: { fileName: string; answer: (replace: boolean) => void } | null = $state(null);
+  /** Whether the export dialog is open. */
+  let exporting = $state(false);
+  /** The background of exported images, kept for the page visit (board-export spec). */
+  let background: Background = $state("white");
+  // Writing images to the clipboard needs a secure context, such as localhost (board-export
+  // spec, "Copy image").
+  const canCopyImage =
+    window.isSecureContext && typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function";
 
   $effect(() => {
     document.title = (unsaved ? "\u2022 " : "") + (name === null ? "malzeit" : `${name} \u00b7 malzeit`);
@@ -67,7 +85,7 @@
     if (!engine || engine.busy()) return;
     engine.finishWriting();
     name ??= defaultName(new Date());
-    download(name + EXTENSION, serializeBoard(engine.getObjects()));
+    download(name + EXTENSION, boardBlob(serializeBoard(engine.getObjects())));
     unsaved = false;
     keeper.changed();
   }
@@ -90,7 +108,7 @@
   }
 
   async function open(file: File): Promise<void> {
-    if (!engine || engine.busy() || asking) return;
+    if (!engine || engine.busy() || asking || exporting) return;
     const result = parseBoard(await file.text());
     if ("error" in result) {
       message = REFUSED[result.error];
@@ -104,6 +122,36 @@
     name = boardName(file.name);
     unsaved = false;
     keeper.changed();
+  }
+
+  /** Opens the export dialog, or says that there is nothing to export (board-export spec). */
+  function openExport(): void {
+    if (!engine || engine.busy() || asking || exporting) return;
+    engine.finishWriting();
+    if (engine.getObjects().length === 0) {
+      message = "The board is empty, so there is nothing to export.";
+      return;
+    }
+    exporting = true;
+  }
+
+  function exportAs(action: ExportAction | null): void {
+    exporting = false;
+    const image = action && engine?.exportImage(action === "svg" ? "svg" : "png", background);
+    if (!image) return;
+    if (action === "copy") {
+      // The promise goes to the clipboard at once, inside the click (Safari asks for that).
+      navigator.clipboard.write([new ClipboardItem({ "image/png": image })]).then(
+        () => (message = "Image copied."),
+        () => (message = "The browser did not allow copying the image."),
+      );
+      return;
+    }
+    const fileName = `${name ?? defaultName(new Date())}.${action}`;
+    image.then(
+      (blob) => download(fileName, blob),
+      () => (message = "The browser could not draw the image."),
+    );
   }
 
   function onFileChosen(): void {
@@ -130,11 +178,14 @@
   // In the capture phase, so the keys work while a field has the focus, before the browser
   // saves or opens a page of its own.
   function onKeyDown(e: KeyboardEvent): void {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const key = e.key.toLowerCase();
-    if (key !== "s" && key !== "o") return;
+    if (e.shiftKey ? key !== "e" : key !== "s" && key !== "o") return;
     e.preventDefault();
-    if (key === "s") save();
+    // A dialog waits for its answer first.
+    if (asking || exporting) return;
+    if (key === "e") openExport();
+    else if (key === "s") save();
     else chooseFile();
   }
   const tuning = params.has("tune");
@@ -186,11 +237,14 @@
 <svelte:window onkeydowncapture={onKeyDown} ondragover={onDragOver} ondrop={onDrop} onpagehide={onPageHide} />
 <div class="board" bind:this={board}></div>
 {#if engine}
-  <Toolbar {engine} state={engineState} onsave={save} onopen={chooseFile} />
+  <Toolbar {engine} state={engineState} onsave={save} onopen={chooseFile} onexport={openExport} />
 {/if}
 <input class="file" type="file" accept=".malzeit" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onFileChosen} />
 {#if asking}
   <ReplaceDialog fileName={asking.fileName} onanswer={asking.answer} />
+{/if}
+{#if exporting}
+  <ExportDialog selected={engineState.selection.count} bind:background canCopy={canCopyImage} onanswer={exportAs} />
 {/if}
 {#if message}
   <Notice {message} ondismiss={() => (message = null)} />

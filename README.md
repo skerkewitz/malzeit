@@ -7,8 +7,9 @@ Python 3 and contacts no service outside.
 
 **State:** prototype. You can draw with a pen, lines, rectangles, ellipses, arrows and text,
 place sticky notes, connect them with arrows, select, move, resize, copy and paste, erase,
-undo, pan and zoom, and save the board to a file. There is no collaboration yet.
-`docs/vision.md` describes what malzeit is for and what the first version contains.
+undo, pan and zoom, save the board to a file and export it as PNG or SVG. There is no
+collaboration yet. `docs/vision.md` describes what malzeit is for and what the first version
+contains.
 
 ## Run it
 
@@ -71,6 +72,13 @@ same address again in the same browser, the board is back with its name and view
 without its undo history. With malzeit open in several tabs, the tab that changed its board
 last wins. The browser keeps only a few megabytes, and each Save is a new download (a second
 one may arrive as `name (1).malzeit`), so save boards you want to keep to a file.
+
+Ctrl+Shift+E or the Export button next to Save exports the selected objects, or the whole board
+when nothing is selected, as an image cropped to them with a small margin. Pick a white or a
+transparent background, then download a PNG, at two pixels per board unit, or an SVG, whose
+texts stay text. The file takes the board's name, such as `architecture.png`. Copy image puts
+the PNG on the clipboard, ready to paste into a chat; browsers allow that only on `localhost`,
+so a colleague who opens malzeit at a network address downloads the image instead.
 
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
 wheel to zoom; click the percentage in the bottom right corner to go back to 100%. Add

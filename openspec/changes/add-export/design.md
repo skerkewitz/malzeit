@@ -75,16 +75,18 @@ and it differs from the board in the same details where the SVG does.
 - strokes as one `path` per stroke, from `curveSegments` (`M`, `L`, `Q`), `fill="none"`,
   round caps and joins; a dot as a `circle`; lines as `line`; arrows as a `path` with the
   shaft and the head; rectangles as `rect`, ellipses as `ellipse`;
-- texts as one `text` element per line, `font-family` and `font-size` as on the board,
-  `white-space: pre` so that spaces stay;
+- texts as one `text` element per line in a group with `font-family` and `font-size` as on
+  the board; each `text` has `xml:space="preserve"` and `white-space: pre` so that spaces
+  stay (Chromium reads them only on the `text` element, not from the group);
 - notes as a `rect` with a `filter` (one `feDropShadow` shared by all notes, `dy` 2,
   `stdDeviation` 3, black at 0.18 opacity, as on the board), and their text as one centred
   `text` element per line from `noteLayout`, inside a `clipPath` of the note.
 
 The canvas places a line by its top (`textBaseline = "top"`); SVG places it by its baseline,
 and `dominant-baseline` is not read by every viewer. The writer therefore puts the baseline at
-the top of the line plus the font's ascent, measured in the browser with `measureText`
-(`fontBoundingBoxAscent`). `ascent` is passed in as a function, like `measure`, so the unit
+the top of the line plus the distance the canvas leaves between the two, measured in the
+browser as `fontBoundingBoxAscent` with the alphabetic baseline minus the same with the top
+baseline. `ascent` is passed in as a function, like `measure`, so the unit
 tests run in Node with fixed numbers. Numbers are rounded to two decimals, and text is
 escaped for XML.
 
