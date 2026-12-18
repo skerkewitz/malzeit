@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  records-and-specs:
     runs-on: ubuntu-latest
     steps:
       # The repository uses SHA-256 object IDs; actions/checkout runs "git init",
@@ -26,3 +26,41 @@ jobs:
         env:
           OPENSPEC_TELEMETRY: "0"
         run: npx -y @fission-ai/openspec@2.4.1 validate --all --strict --no-interactive
+
+  server:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # The oldest Python malzeit supports and the newest.
+        python: ["3.9", "3.14"]
+    # The official image has no git, so actions/checkout downloads the files through the
+    # API instead of fetching, and the SHA-256 object IDs do not matter here.
+    container: python:${{ matrix.python }}-slim
+    steps:
+      - uses: actions/checkout@v4
+      - name: Server tests
+        run: python -m unittest discover -s server/tests -t server -v
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Use SHA-256 for new git repositories
+        run: git config --global init.defaultObjectFormat sha256
+        working-directory: .
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Types (svelte-check)
+        run: npm run check
+      - name: Build
+        run: npm run build
+      # After the build, so the test of the built files runs too.
+      - name: Tests
+        run: npm test

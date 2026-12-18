@@ -79,8 +79,8 @@ an SSE stream open per thread when that change comes.
 
 ### Rendering with the Canvas 2D API
 
-The engine draws on HTML canvases with the 2D context. This is a lasting choice, so it gets a
-record in this pull request.
+The engine draws on HTML canvases with the 2D context. This is a lasting choice, recorded in
+ADR-6HKC2RSF.
 
 Alternatives considered:
 
