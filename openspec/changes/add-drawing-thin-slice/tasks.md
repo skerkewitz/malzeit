@@ -38,9 +38,8 @@
 ## 6. Trying it
 
 - [x] 6.1 Run the server from a fresh build and go through every scenario of the three specs by hand in Chrome and Firefox; record the result in the pull request
-- [ ] 6.2 Open the app from a second machine on the same network through a printed address; record in the pull request whether it worked, and in `docs/vision.md` under open questions what it showed
 
 ## Workflow follow-up
 
-- After the owner has tried the drawing, write the smoothing defaults found into the `freehand-drawing` spec as a follow-up to this change.
+- The network test (a colleague opens a printed address from a second machine) was taken out of this change because nobody could test it at the time. It stays an open question in `docs/vision.md`.
 - Archive the change with `openspec-archive-change` in this pull request, before it is merged.

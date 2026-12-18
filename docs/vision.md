@@ -64,8 +64,11 @@ change.
 - What happens to a room when the server stops: is it lost unless someone saved it, or does
   the server keep it on disk?
 - Can colleagues reach a server running on a laptop at all? Company firewalls and VPNs often
-  block connections between client machines. A quick test: run `python -m http.server 8080`
-  and ask a colleague to open the page. If it fails, malzeit has to run on a server at work.
+  block connections between client machines. The test: start malzeit and ask a colleague to
+  open one of the addresses it prints. On Windows, start it with `malzeit.cmd`, not inside
+  WSL: in WSL's default network mode the server prints the WSL machine's internal address,
+  which other machines cannot reach. If the test fails, malzeit has to run on a server at
+  work.
 - Which Python version is on the work machines? It sets the oldest version malzeit supports.
 - Ideas raised but not decided: a follow mode in which watchers see exactly what the driver
   sees, the room's creator being able to take control back at any time, image exports that
