@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { curveSegments, isDot, type Segment } from "../src/engine/curve";
-import { StrokeBuilder, type PenSettings } from "../src/engine/smoothing";
+import { DEFAULT_PEN, StrokeBuilder, type PenSettings } from "../src/engine/smoothing";
 
 const settings: PenSettings = { smoothing: 0.5, minDistance: 2, width: 3 };
 
@@ -45,6 +45,12 @@ describe("curve", () => {
     expect(isDot([3, 4])).toBe(true);
     expect(isDot([3, 4, 3, 4])).toBe(true);
     expect(isDot([3, 4, 3, 5])).toBe(false);
+  });
+});
+
+describe("pen defaults", () => {
+  it("are the settings settled by drawing with a mouse", () => {
+    expect(DEFAULT_PEN).toEqual({ smoothing: 0.5, minDistance: 1.5, width: 3 });
   });
 });
 

@@ -25,8 +25,14 @@ The stroke SHALL appear and grow while the user drags, not only when the button 
 
 ### Requirement: Smoothed strokes
 The pen SHALL smooth each stroke, so that it shows as one continuous curve without visible
-corners between the points the mouse reported. How strongly it smooths is settled by trying
-the prototype and specified afterwards.
+corners between the points the mouse reported. By default the pen tip moves half of the
+remaining distance towards the pointer with each reported position, and positions closer than
+1.5 screen pixels to the previous point are left out. These defaults were settled by drawing
+with a mouse.
+
+#### Scenario: Default settings
+- **WHEN** the page loads without stored pen settings
+- **THEN** the pen smooths with strength 0.5, leaves out points closer than 1.5 screen pixels, and draws 3 canvas units wide
 
 #### Scenario: Wobbly mouse path
 - **WHEN** the user drags the mouse along a path with small jitters

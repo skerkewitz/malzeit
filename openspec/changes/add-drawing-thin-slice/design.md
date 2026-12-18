@@ -192,8 +192,6 @@ trying. It is a Svelte component and only calls `setSettings`.
 - [A mouse wheel and a touchpad send the same wheel events, so two-finger scrolling on a
   touchpad zooms instead of panning] → Accepted for now, as most users draw with a mouse.
   Revisit after trying it.
-- [The default smoothing feels wrong] → The tuning panel exists for exactly this; the
-  settings found go into the spec once they feel right, per the project's OpenSpec rules.
 - [Company firewalls block port 8080 or connections between laptops] → `--port` lets users
   try another port. Whether a colleague can open the app at all is the test this slice
   enables; the answer goes into `docs/vision.md`.
@@ -206,6 +204,8 @@ trying. It is a Svelte component and only calls `setSettings`.
 
 ## Open Questions
 
-- Default smoothing settings: found by trying the tuning panel.
 - Whether panning with the right mouse button should be added: decided after trying middle
   button and space.
+
+The default smoothing settings were settled by drawing with a mouse: the first values
+(strength 0.5, minimum distance 1.5 pixels, width 3) felt right and are now in the spec.

@@ -37,7 +37,7 @@
 
 ## 6. Trying it
 
-- [ ] 6.1 Run the server from a fresh build and go through every scenario of the three specs by hand in Chrome and Firefox; record the result in the pull request
+- [x] 6.1 Run the server from a fresh build and go through every scenario of the three specs by hand in Chrome and Firefox; record the result in the pull request
 - [ ] 6.2 Open the app from a second machine on the same network through a printed address; record in the pull request whether it worked, and in `docs/vision.md` under open questions what it showed
 
 ## Workflow follow-up

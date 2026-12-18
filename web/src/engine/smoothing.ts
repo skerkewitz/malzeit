@@ -9,7 +9,7 @@ export interface PenSettings {
   width: number;
 }
 
-// First guesses; the right values are found with the tuning panel (open question in design.md).
+// Settled by drawing with a mouse; the freehand-drawing spec states them.
 export const DEFAULT_PEN: PenSettings = { smoothing: 0.5, minDistance: 1.5, width: 3 };
 
 export const PEN_LIMITS = {
