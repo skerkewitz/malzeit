@@ -12,7 +12,7 @@
 - [x] 2.3 Handle the tool keys and the undo and redo keys (Ctrl and Meta) in the engine's `keydown`, ignored in text fields, with modifiers other than the undo combinations, and during a drag; verify with browser tests in 2.5
 - [x] 2.4 Remove the width slider from the tuning panel and ignore a stored `width` when loading pen settings; verify with a Vitest test of `loadPenSettings` and by opening `?tune`
 - [x] 2.5 Add `@playwright/test` to `web/` with `npm run e2e`, which builds nothing itself and starts the Python server on the existing build; a `?test` hook exposing the board's objects; port the first slice's checks of `canvas-navigation` and `freehand-drawing`, plus pen colour and width and undo/redo of a stroke; verify `npm run e2e` passes in Chromium
-- [ ] 2.6 Add an `e2e` job to CI (build, install Chromium, `npm run e2e`) and the command to the verify list in `CLAUDE.md` and to `README.md`; verify the job passes on the pull request
+- [x] 2.6 Add an `e2e` job to CI (build, install Chromium, `npm run e2e`) and the command to the verify list in `CLAUDE.md` and to `README.md`; verify the job passes on the pull request
 
 ## 3. Shapes
 
