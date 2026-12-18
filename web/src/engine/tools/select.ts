@@ -1,12 +1,13 @@
 // The Select and Lasso tools: pick objects, move them, resize them, move the ends of a line
 // (selection and move-and-resize specs, design of add-selection).
 import type { Change } from "../board";
+import { bindTo, followUps, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
 import { constrainLine } from "../geometry";
 import { hits } from "../hit";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
 import type { BoardObject } from "../types";
 import { ERASER_REACH } from "./eraser";
-import { cornersOf, FRAME_GAP, HANDLE_REACH, selectedObjects, singleLine, widen } from "./handles";
+import { cornersOf, drawHighlight, FRAME_GAP, HANDLE_REACH, selectedObjects, singleLine, widen } from "./handles";
 import type { Point, Tool, ToolContext } from "./tool";
 
 /** Presses and releases closer than this many screen pixels are clicks. */
@@ -22,7 +23,7 @@ type Drag =
   | { kind: "pressed"; start: Point; id: string; wasSelected: boolean }
   | { kind: "move"; start: Point; originals: BoardObject[] }
   | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; keepRatio: boolean; shift: boolean; last: Point }
-  | { kind: "end"; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point }
+  | { kind: "end"; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; target: Target | null }
   | { kind: "box"; start: Point; end: Point; add: boolean }
   | { kind: "lasso"; points: number[]; add: boolean };
 
@@ -32,6 +33,8 @@ export class SelectTool implements Tool {
   private hovered: string = "default";
   /** The text or note tool while it has a field open that a double-click opened. */
   private writing: Tool | null = null;
+  /** Lines not in the selection whose stuck ends followed the drag, as they were before it. */
+  private readonly followed = new Map<string, BoardObject>();
 
   /** `lasso`: every drag on empty space draws a loop (the Lasso tool). */
   constructor(
@@ -162,9 +165,22 @@ export class SelectTool implements Tool {
     this.ctx.previewChanged();
   }
 
+  /** `o` without the bindings to objects that do not move with the selection (connectors spec,
+   * "Unstick"). */
+  private unbindOutside(o: BoardObject): BoardObject {
+    if (o.type !== "line" && o.type !== "arrow") return o;
+    let next = o;
+    for (const which of ["start", "end"] as const) {
+      const binding = next[which];
+      if (binding && !this.ctx.selection.has(binding.id)) next = withBinding(next, which, null);
+    }
+    return next;
+  }
+
   preview(c: CanvasRenderingContext2D): void {
     const drag = this.drag;
     const px = 1 / this.ctx.view().zoom;
+    if (drag.kind === "end" && drag.target) drawHighlight(c, drag.target, this.ctx.measure, this.ctx.view().zoom);
     if (drag.kind !== "box" && drag.kind !== "lasso") return;
     c.save();
     c.strokeStyle = "#1971c2";
@@ -216,7 +232,8 @@ export class SelectTool implements Tool {
   }
 
   doubleClick(p: Point): void {
-    const target = this.objectAt(p);
+    // A text or note under a line, such as one with a connector's end on it, still opens.
+    const target = this.objectAt(p, (o) => o.type === "text" || o.type === "note");
     if (target?.type !== "text" && target?.type !== "note") return;
     this.ctx.selection.clear();
     this.ctx.selectionChanged();
@@ -241,13 +258,13 @@ export class SelectTool implements Tool {
     return Math.hypot(a.x - b.x, a.y - b.y) * this.ctx.view().zoom;
   }
 
-  /** The topmost object under `p`, hit as by the eraser. */
-  private objectAt(p: Point): BoardObject | null {
+  /** The topmost object under `p` that `wanted` accepts, hit as by the eraser. */
+  private objectAt(p: Point, wanted: (o: BoardObject) => boolean = () => true): BoardObject | null {
     const objects = this.ctx.board.objects;
     const reach = ERASER_REACH / this.ctx.view().zoom;
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
-      if (!this.ctx.editing.has(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) return o;
+      if (wanted(o) && !this.ctx.editing.has(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) return o;
     }
     return null;
   }
@@ -261,7 +278,7 @@ export class SelectTool implements Tool {
     if (line) {
       for (const which of [2, 1] as const) {
         const end = which === 1 ? { x: line.x1, y: line.y1 } : { x: line.x2, y: line.y2 };
-        if (near(end)) return { kind: "end", start: p, original: line, which, shift, last: p };
+        if (near(end)) return { kind: "end", start: p, original: line, which, shift, last: p, target: null };
       }
       return null;
     }
@@ -292,10 +309,18 @@ export class SelectTool implements Tool {
     return this.ctx.board.objects.filter((o) => this.ctx.selection.has(o.id));
   }
 
-  /** Puts objects in the place of the objects with their ids. */
-  private put(objects: BoardObject[]): void {
+  /** Puts objects in the place of the objects with their ids, and with `follow` moves the
+   * ends stuck to them along. */
+  private put(objects: BoardObject[], follow = true): void {
     const all = this.ctx.board.objects;
     const byId = new Map(objects.map((o) => [o.id, o] as [string, BoardObject]));
+    if (follow) {
+      for (const { before, after } of followUps(this.withPut(all, byId), new Set(byId.keys()), this.ctx.measure)) {
+        if (byId.has(before.id)) continue;
+        if (!this.followed.has(before.id)) this.followed.set(before.id, before);
+        byId.set(after.id, after);
+      }
+    }
     for (let i = 0; i < all.length; i++) {
       const next = byId.get(all[i].id);
       if (next) all[i] = next;
@@ -304,15 +329,20 @@ export class SelectTool implements Tool {
     this.ctx.previewChanged();
   }
 
+  private withPut(all: readonly BoardObject[], byId: Map<string, BoardObject>): BoardObject[] {
+    return all.map((o) => byId.get(o.id) ?? o);
+  }
+
   private restore(originals: BoardObject[]): void {
-    this.put(originals);
+    this.put([...originals, ...this.followed.values()], false);
+    this.followed.clear();
   }
 
   private moveTo(p: Point): void {
     const drag = this.drag;
     if (drag.kind !== "move") return;
     const t = translation(p.x - drag.start.x, p.y - drag.start.y);
-    this.put(drag.originals.map((o) => transform(o, t)));
+    this.put(drag.originals.map((o) => this.unbindOutside(transform(o, t))));
   }
 
   private resizeTo(): void {
@@ -328,7 +358,7 @@ export class SelectTool implements Tool {
     let sy = scale(anchor.y, corner.y + last.y - start.y, corner.y - anchor.y);
     if (drag.keepRatio || drag.shift) sx = sy = Math.max(sx, sy);
     const t = scalingAbout(anchor.x, anchor.y, sx, sy);
-    this.put(drag.originals.map((o) => transform(o, t)));
+    this.put(drag.originals.map((o) => this.unbindOutside(transform(o, t))));
   }
 
   private endTo(): void {
@@ -341,12 +371,20 @@ export class SelectTool implements Tool {
     let dx = ex + drag.last.x - drag.start.x - fx;
     let dy = ey + drag.last.y - drag.start.y - fy;
     if (drag.shift) [dx, dy] = constrainLine(dx, dy);
-    this.put([drag.which === 1 ? { ...o, x1: fx + dx, y1: fy + dy } : { ...o, x2: fx + dx, y2: fy + dy }]);
+    const [x, y] = [fx + dx, fy + dy];
+    // The end sticks to what it is dropped on, or to nothing (connectors spec).
+    const zoom = this.ctx.view().zoom;
+    drag.target = targetAt(this.ctx.board.objects, x, y, STICK_REACH / zoom, this.ctx.measure, this.ctx.editing);
+    const binding = drag.target && bindTo(drag.target, x, y, this.ctx.measure);
+    const moved = drag.which === 1 ? { ...o, x1: x, y1: y } : { ...o, x2: x, y2: y };
+    this.put([withBinding(moved, drag.which === 1 ? "start" : "end", binding)]);
   }
 
   /** Records the difference between `originals` and the board as one step. */
-  private recordChanges(originals: BoardObject[]): void {
+  private recordChanges(changed: BoardObject[]): void {
     const now = new Map(this.ctx.board.objects.map((o) => [o.id, o] as [string, BoardObject]));
+    const originals = [...changed, ...this.followed.values()];
+    this.followed.clear();
     const items: Change[] = [];
     for (const before of originals) {
       const after = now.get(before.id);

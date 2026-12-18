@@ -104,21 +104,22 @@ export class Board {
     });
   }
 
-  /** How many CSS pixels within `r` of (x, y) have the selection's colour. */
-  async selectionPixels(x: number, y: number, r: number): Promise<number> {
+  /** How many CSS pixels within `r` of (x, y) have the selection's colour, at least as opaque
+   * as `alpha` (0 to 255; the highlight of a connector target is half transparent). */
+  async selectionPixels(x: number, y: number, r: number, alpha = 200): Promise<number> {
     return this.page.evaluate(
-      ([x, y, r]) => {
+      ([x, y, r, alpha]) => {
         let count = 0;
         for (const c of document.querySelectorAll("canvas")) {
           const dpr = c.width / c.clientWidth;
           const d = c.getContext("2d")!.getImageData(Math.round((x - r) * dpr), Math.round((y - r) * dpr), Math.round(2 * r * dpr), Math.round(2 * r * dpr)).data;
           for (let i = 0; i < d.length; i += 4) {
-            if (d[i + 3] > 200 && Math.abs(d[i] - 0x19) < 30 && Math.abs(d[i + 1] - 0x71) < 30 && Math.abs(d[i + 2] - 0xc2) < 30) count += 1 / (dpr * dpr);
+            if (d[i + 3] > alpha && Math.abs(d[i] - 0x19) < 30 && Math.abs(d[i + 1] - 0x71) < 30 && Math.abs(d[i + 2] - 0xc2) < 30) count += 1 / (dpr * dpr);
           }
         }
         return count;
       },
-      [x, y, r],
+      [x, y, r, alpha],
     );
   }
 

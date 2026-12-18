@@ -18,12 +18,12 @@
 
 ## 4. Restyling
 
-- [ ] 4.1 Apply a picked colour or width to the selection as one step, and show the note colours when only notes are selected; verify with browser tests for the `drawing-style` scenarios "Recolour a selection", "Thicker lines" and "Only notes selected"
+- [x] 4.1 Apply a picked colour or width to the selection as one step, and show the note colours when only notes are selected; verify with browser tests for the `drawing-style` scenarios "Recolour a selection", "Thicker lines" and "Only notes selected"
 
 ## 5. Connectors
 
-- [ ] 5.1 Add bindings to lines and arrows and `followUps` (follow a changed target, drop the binding of a removed one), applied by the engine's `commit` and `record` in one batch with the tool's operation; verify with Vitest tests for a moved target, a resized target, a removed target and an unbound line
-- [ ] 5.2 Bind ends when drawing a line or arrow and when dragging an end handle, with the highlight of the target under the pointer; drop a binding when a line moves without its target; verify with browser tests for the `connectors` scenarios and the `undo-history` scenario "Undo moving a connected note"
+- [x] 5.1 Add bindings to lines and arrows and `followUps` (follow a changed target, drop the binding of a removed one), applied by the engine's `commit` and `record` in one batch with the tool's operation; verify with Vitest tests for a moved target, a resized target, a removed target and an unbound line
+- [x] 5.2 Bind ends when drawing a line or arrow and when dragging an end handle, with the highlight of the target under the pointer; drop a binding when a line moves without its target; verify with browser tests for the `connectors` scenarios and the `undo-history` scenario "Undo moving a connected note"
 
 ## 6. Clipboard
 

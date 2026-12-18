@@ -1,0 +1,170 @@
+// connectors, and "Undo moving a connected note" in undo-history.
+import { expect, test, type Board, type BoardObject } from "./fixtures";
+
+async function rect(board: Board, x1: number, y1: number, x2: number, y2: number): Promise<void> {
+  await board.press("r");
+  await board.drag([[x1, y1], [x2, y2]]);
+}
+
+async function note(board: Board, x: number, y: number, text: string): Promise<void> {
+  await board.press("n");
+  await board.click(x, y);
+  await board.page.keyboard.type(text);
+  await board.press("Escape");
+}
+
+async function arrow(board: Board, x1: number, y1: number, x2: number, y2: number): Promise<BoardObject> {
+  await board.press("a");
+  await board.drag([[x1, y1], [x2, y2]]);
+  const objects = await board.objects();
+  return objects[objects.length - 1];
+}
+
+async function arrowOf(board: Board): Promise<BoardObject> {
+  return (await board.objects()).find((o) => o.type === "arrow")!;
+}
+
+test("an arrow drawn from one note to another sticks to both", async ({ board }) => {
+  await note(board, 300, 400, "A");
+  await note(board, 800, 400, "B");
+  const [a, b] = await board.ids();
+  const drawn = await arrow(board, 300, 400, 800, 400);
+  expect(drawn).toMatchObject({ start: { id: a, fx: 0.5, fy: 0.5 }, end: { id: b, fx: 0.5, fy: 0.5 } });
+});
+
+test("an end on empty space does not stick, an end near an outline does", async ({ board }) => {
+  await rect(board, 200, 200, 300, 300);
+  const [r] = await board.ids();
+  const drawn = await arrow(board, 250, 250, 600, 250);
+  expect(drawn.start).toMatchObject({ id: r });
+  expect(drawn.end).toBeUndefined();
+  // 5 pixels outside the right side, within reach.
+  const near = await arrow(board, 600, 400, 305, 260);
+  expect(near.end).toMatchObject({ id: r });
+});
+
+test("where targets overlap, an end sticks to the one drawn last", async ({ board }) => {
+  await note(board, 300, 300, "under");
+  await note(board, 460, 460, "over");
+  const [, over] = await board.ids();
+  const drawn = await arrow(board, 800, 600, 380, 380);
+  expect(drawn.end).toMatchObject({ id: over });
+});
+
+test("the object an end would stick to is highlighted while drawing", async ({ board, page }) => {
+  await rect(board, 500, 200, 700, 400);
+  await board.press("a");
+  await page.mouse.move(200, 600);
+  await page.mouse.down();
+  await page.mouse.move(600, 300, { steps: 4 });
+  await board.frame();
+  expect(await board.selectionPixels(500, 300, 3, 60)).toBeGreaterThan(0);
+  await page.mouse.move(900, 600, { steps: 4 });
+  await board.frame();
+  expect(await board.selectionPixels(500, 300, 3, 60)).toBe(0);
+  await page.mouse.up();
+});
+
+test("a moved note takes the stuck end along, undone in one step", async ({ board, page }) => {
+  await note(board, 300, 400, "A");
+  await note(board, 800, 400, "B");
+  const drawn = await arrow(board, 300, 400, 800, 400);
+  await board.press("v");
+  await page.mouse.move(850, 450);
+  await page.mouse.down();
+  await page.mouse.move(850, 650, { steps: 4 });
+  await board.frame();
+  // The end follows while dragging.
+  expect(await arrowOf(board)).toMatchObject({ x1: 300, y1: 400, x2: 800, y2: 600 });
+  await page.mouse.up();
+  await board.frame();
+  expect(await arrowOf(board)).toMatchObject({ x1: 300, y1: 400, x2: 800, y2: 600, end: drawn.end });
+  await board.press("Control+z");
+  expect((await board.objects())[1]).toMatchObject({ x: 700, y: 300 });
+  expect(await arrowOf(board)).toMatchObject({ x2: 800, y2: 400 });
+});
+
+test("an end on a side stays on that side when the rectangle is resized", async ({ board }) => {
+  await rect(board, 200, 200, 300, 300);
+  await arrow(board, 600, 250, 300, 250);
+  await board.press("v");
+  await board.click(200, 250);
+  // Twice as wide from the left side: the right side and the end stay.
+  await board.drag([[196, 304], [96, 304]]);
+  expect((await board.objects())[0]).toMatchObject({ x: 100, w: 200 });
+  expect(await arrowOf(board)).toMatchObject({ x2: 300, y2: 250 });
+  // Wider to the right: the end goes along.
+  await board.drag([[304, 304], [404, 304]]);
+  expect(await arrowOf(board)).toMatchObject({ x2: 400, y2: 250 });
+});
+
+test("an arrow moved alone stops sticking", async ({ board }) => {
+  await rect(board, 200, 200, 300, 300);
+  await rect(board, 600, 200, 700, 300);
+  await arrow(board, 250, 250, 650, 250);
+  await board.press("v");
+  await board.drag([[450, 250], [450, 450]]);
+  const moved = await arrowOf(board);
+  expect(moved).toMatchObject({ x1: 250, y1: 450, x2: 650, y2: 450 });
+  expect(moved.start).toBeUndefined();
+  expect(moved.end).toBeUndefined();
+});
+
+test("an arrow moved with both its rectangles stays stuck", async ({ board }) => {
+  await rect(board, 200, 200, 300, 300);
+  await rect(board, 600, 200, 700, 300);
+  const drawn = await arrow(board, 250, 250, 650, 250);
+  await board.press("Control+a");
+  await board.drag([[200, 250], [200, 450]]);
+  expect(await arrowOf(board)).toMatchObject({ y1: 450, y2: 450, start: drawn.start, end: drawn.end });
+});
+
+test("deleting the rectangle leaves the arrow in place, unstuck, until undone", async ({ board }) => {
+  await rect(board, 200, 200, 300, 300);
+  const [r] = await board.ids();
+  await arrow(board, 250, 250, 600, 250);
+  await board.press("v");
+  await board.click(200, 250);
+  await board.press("Delete");
+  const [left] = await board.objects();
+  expect(left).toMatchObject({ type: "arrow", x1: 250, y1: 250 });
+  expect(left.start).toBeUndefined();
+  await board.press("Control+z");
+  expect(await arrowOf(board)).toMatchObject({ start: { id: r } });
+});
+
+test("an end dragged by its handle sticks to what it is dropped on, or to nothing", async ({ board }) => {
+  await rect(board, 200, 200, 300, 300);
+  await rect(board, 600, 400, 700, 500);
+  const [, b] = await board.ids();
+  await arrow(board, 250, 250, 650, 250);
+  await board.press("v");
+  await board.click(450, 250);
+  await board.drag([[650, 250], [650, 450]]);
+  expect((await arrowOf(board)).end).toMatchObject({ id: b });
+  await board.drag([[650, 450], [900, 650]]);
+  expect((await arrowOf(board)).end).toBeUndefined();
+  expect((await arrowOf(board)).start).toBeDefined();
+});
+
+test("an end stuck to a text keeps its place on the text box when the text grows", async ({ board, page }) => {
+  await board.press("t");
+  await board.click(200, 500);
+  await page.keyboard.type("Hi");
+  await board.press("Escape");
+  const [text] = await board.objects();
+  const tx = (text.x as number) + 10;
+  const ty = (text.y as number) + 10;
+  const drawn = await arrow(board, 600, 300, tx, ty);
+  expect(drawn.end).toMatchObject({ id: text.id });
+  await board.press("v");
+  // On the arrow's end: the text under it opens.
+  await page.mouse.dblclick(tx, ty);
+  await board.frame();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" there, a longer text");
+  await board.click(900, 700);
+  const after = await arrowOf(board);
+  expect(after.x2 as number).toBeGreaterThan(tx + 20);
+  expect(after.end).toEqual(drawn.end);
+});

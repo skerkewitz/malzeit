@@ -1,7 +1,7 @@
 // How the selection shows and where its handles are (selection spec). Sizes are in screen
 // pixels, starting values for the owner's test (design of add-selection).
 import type { Measure } from "../text";
-import { bounds, boundsOf, type Box } from "../transform";
+import { bounds, boundsOf, outlinePoints, type Box } from "../transform";
 import type { BoardObject, LineObject } from "../types";
 import type { Point } from "./tool";
 
@@ -83,5 +83,21 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
       ctx.strokeRect(c.x - half, c.y - half, 2 * half, 2 * half);
     }
   }
+  ctx.restore();
+}
+
+/** Marks the object an end of a line or arrow would stick to (connectors spec). */
+export function drawHighlight(ctx: CanvasRenderingContext2D, target: BoardObject, measure: Measure, zoom: number): void {
+  const points = outlinePoints(target, measure);
+  ctx.save();
+  ctx.strokeStyle = SELECTION_COLOR;
+  ctx.globalAlpha = 0.5;
+  ctx.lineWidth = 4 / zoom;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(points[0], points[1]);
+  for (let i = 2; i + 1 < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+  ctx.closePath();
+  ctx.stroke();
   ctx.restore();
 }

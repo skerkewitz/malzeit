@@ -1,10 +1,11 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
-import { Board, placesOf, type Op } from "./board";
+import { applyOp, Board, placesOf, type Change, type Op } from "./board";
+import { followUps, touchedIds } from "./connectors";
 import { panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { drawObject } from "./render";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
-import { COLORS, DEFAULT_STYLE, NOTE_COLORS, WIDTHS, type Style } from "./style";
+import { COLORS, DEFAULT_STYLE, NOTE_COLORS, textSizeFor, WIDTHS, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
 import { drawSelection } from "./tools/handles";
@@ -122,12 +123,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     style: () => style,
     pen: () => pen,
     commit(op: Op) {
-      board.commit(op);
-      boardChanged();
+      applyOp(board.objects, op);
+      recordWithFollowUps(op);
     },
     record(op: Op) {
-      board.record(op);
-      boardChanged();
+      recordWithFollowUps(op);
     },
     sceneChanged,
     previewChanged() {
@@ -200,6 +200,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     };
   }
 
+  /** Records `op`, already applied, together with the changes that keep connectors stuck to
+   * what it changed, as one step (connectors and undo-history specs). */
+  function recordWithFollowUps(op: Op): void {
+    const follow = followUps(board.objects, touchedIds(op), measure);
+    if (follow.length) {
+      const update: Op = { kind: "update", items: follow };
+      applyOp(board.objects, update);
+      op = { kind: "batch", ops: [op, update] };
+    }
+    board.record(op);
+    boardChanged();
+  }
+
   /** After a change to the board: drop selected ids that are gone, redraw, report. */
   function boardChanged(): void {
     const present = new Set(board.objects.map((o) => o.id));
@@ -219,6 +232,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setTool("select");
     for (const o of board.objects) selection.add(o.id);
     context.selectionChanged();
+  }
+
+  /** Changes the selected objects with `change`, as one step (drawing-style spec, "Style
+   * applies to the selection"). */
+  function restyle(change: (o: BoardObject) => BoardObject): void {
+    if (selection.size === 0 || gesture.kind !== "none") return;
+    const items: Change[] = [];
+    for (const before of board.objects) {
+      if (!selection.has(before.id)) continue;
+      const after = change(before);
+      if (JSON.stringify(after) !== JSON.stringify(before)) items.push({ before, after });
+    }
+    if (items.length) context.commit({ kind: "update", items });
   }
 
   function deleteSelection(): void {
@@ -491,17 +517,26 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setColor(color) {
       // The two lists share no value, so the colour says which one it is.
       if (NOTE_COLORS.some((c) => c.value === color)) {
+        restyle((o) => (o.type === "note" ? { ...o, color } : o));
         if (color === style.noteColor) return;
         style = { ...style, noteColor: color };
       } else {
-        if (!COLORS.some((c) => c.value === color) || color === style.color) return;
+        if (!COLORS.some((c) => c.value === color)) return;
+        restyle((o) => (o.type === "note" ? o : { ...o, color }));
+        if (color === style.color) return;
         style = { ...style, color };
       }
       tool.styleChanged?.();
       emitState();
     },
     setWidth(next) {
-      if (!WIDTHS.some((w) => w.value === next) || next === style.width) return;
+      if (!WIDTHS.some((w) => w.value === next)) return;
+      restyle((o) => {
+        if (o.type === "note") return o;
+        if (o.type === "text") return { ...o, size: textSizeFor(next) };
+        return { ...o, width: next };
+      });
+      if (next === style.width) return;
       style = { ...style, width: next };
       tool.styleChanged?.();
       emitState();

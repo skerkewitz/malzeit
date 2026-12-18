@@ -1,8 +1,10 @@
 // Line, rectangle, ellipse and arrow: drag from one point to another (shape-tools spec).
+import { bindTo, STICK_REACH, targetAt, type Target } from "../connectors";
 import { constrainBox, constrainLine, normaliseBox } from "../geometry";
 import { newId } from "../ids";
 import { drawObject } from "../render";
 import type { BoxObject, LineObject } from "../types";
+import { drawHighlight } from "./handles";
 import type { Point, Tool, ToolContext } from "./tool";
 
 export type ShapeKind = "line" | "arrow" | "rect" | "ellipse";
@@ -12,7 +14,7 @@ export const MIN_DRAG_PIXELS = 3;
 
 export class ShapeTool implements Tool {
   readonly cursor = "crosshair";
-  private drag: { start: Point; end: Point; shift: boolean; color: string; width: number } | null = null;
+  private drag: { start: Point; end: Point; shift: boolean; color: string; width: number; startTarget: Target | null } | null = null;
 
   constructor(
     private readonly ctx: ToolContext,
@@ -21,7 +23,7 @@ export class ShapeTool implements Tool {
 
   down(p: Point, e: PointerEvent): void {
     const { color, width } = this.ctx.style();
-    this.drag = { start: p, end: p, shift: e.shiftKey, color, width };
+    this.drag = { start: p, end: p, shift: e.shiftKey, color, width, startTarget: this.targetAt(p.x, p.y) };
     this.ctx.previewChanged();
   }
 
@@ -36,9 +38,16 @@ export class ShapeTool implements Tool {
     if (!this.drag) return;
     this.drag.end = p;
     this.drag.shift = e.shiftKey;
-    const shape = this.shape();
-    const { start, end } = this.drag;
+    let shape = this.shape();
+    const { start, end, startTarget } = this.drag;
     this.drag = null;
+    if (shape && (shape.type === "line" || shape.type === "arrow")) {
+      // The ends stick to what they were drawn on (connectors spec).
+      const endTarget = this.targetAt(shape.x2, shape.y2);
+      shape = { ...shape };
+      if (startTarget) shape.start = bindTo(startTarget, shape.x1, shape.y1, this.ctx.measure);
+      if (endTarget) shape.end = bindTo(endTarget, shape.x2, shape.y2, this.ctx.measure);
+    }
     if (shape && Math.hypot(end.x - start.x, end.y - start.y) * this.ctx.view().zoom >= MIN_DRAG_PIXELS) {
       this.ctx.commit({ kind: "add", items: [{ object: shape, index: this.ctx.board.objects.length }] });
     }
@@ -58,7 +67,18 @@ export class ShapeTool implements Tool {
 
   preview(c: CanvasRenderingContext2D): void {
     const shape = this.shape();
-    if (shape) drawObject(c, shape, this.ctx.measure);
+    if (!shape) return;
+    drawObject(c, shape, this.ctx.measure);
+    if (shape.type === "line" || shape.type === "arrow") {
+      const target = this.targetAt(shape.x2, shape.y2);
+      if (target) drawHighlight(c, target, this.ctx.measure, this.ctx.view().zoom);
+    }
+  }
+
+  /** The object a line's end at (x, y) sticks to; boxes and ellipses have none. */
+  private targetAt(x: number, y: number): Target | null {
+    if (this.kind !== "line" && this.kind !== "arrow") return null;
+    return targetAt(this.ctx.board.objects, x, y, STICK_REACH / this.ctx.view().zoom, this.ctx.measure, this.ctx.editing);
   }
 
   busy(): boolean {

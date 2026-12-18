@@ -20,8 +20,11 @@
     { name: "eraser", label: "Eraser", icon: "m15 4 5 5-9 9H7l-3-3zM10 9l5 5M9 20h11" },
   ];
 
-  // The note tool has colours of its own and no widths (sticky-notes spec).
-  let notes = $derived(state.tool === "note");
+  // The note tool has colours of its own and no widths (sticky-notes spec), and so has a
+  // selection of only notes (drawing-style spec).
+  let notes = $derived(
+    state.tool === "note" || ((state.tool === "select" || state.tool === "lasso") && state.selection.onlyNotes),
+  );
   let colors = $derived(notes ? NOTE_COLORS : COLORS);
   let selectedColor = $derived(notes ? state.noteColor : state.color);
 
