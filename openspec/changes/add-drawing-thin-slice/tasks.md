@@ -11,9 +11,9 @@
 
 ## 2. Web project
 
-- [ ] 2.1 Create `web/` with Vite, Svelte, TypeScript, Vitest and svelte-check at their current versions, `npm` scripts `dev`, `build`, `check`, `test`, and `web/dist/` git-ignored; verify `npm run build` writes `web/dist/index.html` and the server from group 1 serves it
-- [ ] 2.2 Add the boundary test that fails when a file under `web/src/engine/` imports Svelte or `web/src/ui/`; verify it passes, and fails on a temporary import added by hand
-- [ ] 2.3 Add a test that the built `index.html` references only paths on the same server; verify it passes after `npm run build`
+- [x] 2.1 Create `web/` with Vite, Svelte, TypeScript, Vitest and svelte-check at their current versions, `npm` scripts `dev`, `build`, `check`, `test`, and `web/dist/` git-ignored; verify `npm run build` writes `web/dist/index.html` and the server from group 1 serves it
+- [x] 2.2 Add the boundary test that fails when a file under `web/src/engine/` imports Svelte or `web/src/ui/`; verify it passes, and fails on a temporary import added by hand
+- [x] 2.3 Add a test that the built `index.html` references only paths on the same server; verify it passes after `npm run build`
 
 ## 3. Canvas and navigation
 

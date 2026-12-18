@@ -182,7 +182,10 @@ trying. It is a Svelte component and only calls `setSettings`.
 - CI gets a Python job on 3.9 and on the newest Python, so the minimum version stays true,
   and a web job with `npm ci`, `svelte-check`, `vitest run` and `vite build` on Node 22.
 - Versions at the time of writing: Vite 8.4, Svelte 5.61, `@sveltejs/vite-plugin-svelte` 7.3,
-  Vitest 5.1, TypeScript 7.1. Vitest 5 needs Node 22.12 or later.
+  Vitest 5.1, TypeScript 6.0. Vitest 5 needs Node 22.12 or later. TypeScript 7.1 is out, but
+  `svelte-check` supports it only experimentally and needs an extra content-mapper package
+  before it checks `.svelte` files at all; Vite's own Svelte template also stays on 6.0.
+  Move to 7 when `svelte-check` supports it fully.
 
 ## Risks / Trade-offs
 
