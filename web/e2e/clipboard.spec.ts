@@ -72,7 +72,10 @@ test("a note copied in one tab pastes into another", async ({ board, context }) 
   await other.page.goto("/?test");
   await expect(other.page.getByRole("toolbar")).toBeVisible();
   await pasteAt(other, 600, 400);
-  expect(await other.objects()).toEqual([expect.objectContaining({ type: "note", text: "shared", color: "#fcc2d7" })]);
+  // The other tab may also show the board kept in the browser; the paste is what is selected.
+  const [pasted] = await other.selection();
+  const copy = (await other.objects()).find((o) => o.id === pasted);
+  expect(copy).toMatchObject({ type: "note", text: "shared", color: "#fcc2d7", x: 500, y: 300 });
 });
 
 test("a copied arrow stays stuck to the rectangle copied with it", async ({ board }) => {

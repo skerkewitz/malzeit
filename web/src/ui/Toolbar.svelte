@@ -1,8 +1,14 @@
 <script lang="ts">
-  // The tools, colours, widths, undo and redo (tool-selection, drawing-style, undo-history specs).
+  // The tools, colours, widths, saving, undo and redo (tool-selection, drawing-style,
+  // board-files, undo-history specs).
   import { COLORS, NOTE_COLORS, TOOL_KEYS, WIDTHS, type Engine, type EngineState, type ToolName } from "../engine";
 
-  let { engine, state }: { engine: Engine; state: EngineState } = $props();
+  let {
+    engine,
+    state,
+    onsave,
+    onopen,
+  }: { engine: Engine; state: EngineState; onsave: () => void; onopen: () => void } = $props();
 
   const keyOf = Object.fromEntries(Object.entries(TOOL_KEYS).map(([key, tool]) => [tool, key.toUpperCase()]));
 
@@ -75,6 +81,13 @@
       <span style:width="{width.value + 3}px" style:height="{width.value + 3}px"></span>
     </button>
   {/each}
+  <span class="divider"></span>
+  <button type="button" title="Open (Ctrl+O)" aria-label="Open" onmousedown={keepFocus} onclick={onopen}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V6h6l2 2h8v11zM4 11h16" /></svg>
+  </button>
+  <button type="button" title="Save (Ctrl+S)" aria-label="Save" onmousedown={keepFocus} onclick={onsave}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 19h14" /></svg>
+  </button>
   <span class="divider"></span>
   <button type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!state.canUndo} onmousedown={keepFocus} onclick={() => engine.undo()}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg>

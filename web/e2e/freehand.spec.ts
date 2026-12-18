@@ -69,12 +69,13 @@ test("the stroke takes the selected colour and width", async ({ board }) => {
   expect(await board.colorAt(350, 400)).toBe("#1971c2");
 });
 
-test("a reload empties the canvas and the history", async ({ board, page }) => {
+test("a stroke comes back after a reload, with nothing to undo", async ({ board, page }) => {
   await board.drag([[200, 400], [500, 400]]);
   await page.reload();
-  await board.frame();
-  expect(await board.ink(350, 400)).toBe(0);
   await expect(board.button("Undo")).toBeDisabled();
+  await board.frame();
+  expect(await board.ink(350, 400)).toBeGreaterThan(0);
+  expect((await board.objects()).map((o) => o.type)).toEqual(["stroke"]);
 });
 
 test("the tuning panel shows with ?tune and has no width any more", async ({ board, page }) => {

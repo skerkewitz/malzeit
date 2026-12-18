@@ -78,11 +78,3 @@ window, and SHALL end when the button is released.
 #### Scenario: Pointer leaves the window
 - **WHEN** the user drags out of the browser window and back in while holding the left button
 - **THEN** the stroke continues as one stroke until the button is released
-
-### Requirement: Strokes last for the page visit
-Strokes SHALL stay until the page is reloaded or closed. Saving them is not part of this
-capability.
-
-#### Scenario: Reload
-- **WHEN** the user reloads the page
-- **THEN** the canvas is empty
