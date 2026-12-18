@@ -1,0 +1,143 @@
+# Spec Delta
+
+## Purpose
+
+Taking a sketch to places that do not run malzeit: exporting the selection or the whole board
+as a PNG or SVG image, as a download or on the clipboard.
+
+## ADDED Requirements
+
+### Requirement: Export dialog
+Ctrl+Shift+E (Command+Shift+E on macOS) and the toolbar's Export button SHALL open the export
+dialog, also while a text or note is open, which is finished first. The dialog SHALL say what
+will be exported and offer the background, Copy image, Download PNG, Download SVG and Cancel.
+Cancel and Escape SHALL close it without exporting; a download or a copy SHALL close it too.
+
+#### Scenario: Open with the key
+- **WHEN** the board has a rectangle and the user presses Ctrl+Shift+E
+- **THEN** the export dialog opens and says that the whole board will be exported
+
+#### Scenario: Export while writing
+- **WHEN** the user is writing "API" in a new note and presses Ctrl+Shift+E
+- **THEN** the note is finished with the text "API", and the export dialog opens
+
+#### Scenario: Cancel
+- **WHEN** the user selects a rectangle, opens the export dialog and presses Escape
+- **THEN** the dialog closes, nothing is downloaded or copied, and the rectangle is still selected
+
+#### Scenario: Keys in the dialog
+- **WHEN** a rectangle is selected, the export dialog is open and the user presses Delete and `R`
+- **THEN** the rectangle is still on the board and selected, and the tool has not changed
+
+### Requirement: What is exported
+When objects are selected, an export SHALL hold only the selected objects; otherwise it SHALL
+hold the whole board. Objects SHALL appear in their drawing order. Selection outlines,
+handles, the pointer and the lasso SHALL NOT appear in the image.
+
+#### Scenario: Selection only
+- **WHEN** the board has a red rectangle and a blue ellipse, the user selects the ellipse and downloads a PNG
+- **THEN** the image shows the ellipse and no part of the rectangle, and no selection outline
+
+#### Scenario: Nothing selected
+- **WHEN** the board has a red rectangle and a blue ellipse, nothing is selected, and the user downloads a PNG
+- **THEN** the image shows both
+
+### Requirement: An empty board
+When the board has no objects, export SHALL show a message that there is nothing to export and
+SHALL NOT open the dialog.
+
+#### Scenario: Empty board
+- **WHEN** the board is empty and the user presses Ctrl+Shift+E
+- **THEN** a message says that there is nothing to export, and no dialog opens
+
+### Requirement: Crop
+The image SHALL cover the box around the exported objects, the same box a selection of them
+shows, widened by 24 board units on every side, so that line widths, arrow heads and note
+shadows fit. The rest of the board SHALL NOT be in the image.
+
+#### Scenario: A single rectangle
+- **WHEN** the board has only a rectangle 200 wide and 100 high and the user downloads an SVG
+- **THEN** the image is 248 by 148 board units, with the rectangle 24 units from each edge
+
+### Requirement: Background
+The dialog SHALL offer a white or a transparent background, white at first. The choice SHALL
+apply to PNG, SVG and the copied image, and SHALL stay for the next export until the page is
+reloaded or closed.
+
+#### Scenario: Transparent
+- **WHEN** the user picks a transparent background and downloads a PNG of a rectangle
+- **THEN** the pixels outside the rectangle's line are fully transparent
+
+#### Scenario: White
+- **WHEN** the user downloads a PNG of a rectangle without changing the background
+- **THEN** the pixels outside the rectangle's line are white
+
+#### Scenario: The choice stays
+- **WHEN** the user picks a transparent background, downloads, and opens the dialog again
+- **THEN** the transparent background is picked
+
+### Requirement: PNG
+A PNG SHALL show the objects as the board draws them, at two pixels per board unit. When that
+would make the longer side of the image more than 8192 pixels, the image SHALL be scaled down
+so that its longer side is 8192 pixels.
+
+#### Scenario: Size
+- **WHEN** the user downloads a PNG of a rectangle 200 wide and 100 high
+- **THEN** the image is 496 by 296 pixels
+
+#### Scenario: A very large board
+- **WHEN** the board has strokes 10000 units apart and the user downloads a PNG
+- **THEN** the longer side of the image is 8192 pixels and both strokes are in it
+
+### Requirement: SVG
+An SVG SHALL be measured in board units and draw every object as a vector shape: strokes with
+the same curve as on the board, lines, arrows with their heads, rectangles, ellipses and notes
+with their colours and widths. Texts and the texts of notes SHALL be SVG text in the board's
+font, broken into the same lines as on the board, and a note's text SHALL stay inside the
+note.
+
+#### Scenario: Text stays text
+- **WHEN** the user exports a note with the text "Login service" as SVG
+- **THEN** the file holds "Login service" as text, inside the note's area
+
+#### Scenario: Shapes
+- **WHEN** the user exports a red thick rectangle and a blue arrow as SVG
+- **THEN** the file draws a red rectangle with a stroke 6 units wide and a blue arrow with its head
+
+### Requirement: Download names
+A downloaded image SHALL take the board's name, as a saved `.malzeit` file would, with `.png`
+or `.svg` in place of `.malzeit`.
+
+#### Scenario: Opened board
+- **WHEN** the user opens `architecture.malzeit` and downloads a PNG
+- **THEN** the file is named `architecture.png`
+
+#### Scenario: New board
+- **WHEN** the user downloads an SVG of a new board at 14:30 on 19 December 2026
+- **THEN** the file is named `malzeit-2026-12-19-1430.svg`
+
+### Requirement: Copy image
+Copy image SHALL put the PNG on the system clipboard, as it would be downloaded, and a message
+SHALL confirm it. Where the browser gives the page no access to write images to the clipboard,
+such as a page opened over plain HTTP at a network address, the dialog SHALL NOT show Copy
+image. If the browser refuses the copy, a message SHALL say so.
+
+#### Scenario: Copy
+- **WHEN** the user opens the export dialog on a board with a rectangle and clicks Copy image
+- **THEN** the clipboard holds a PNG image of the rectangle, and a message says the image was copied
+
+#### Scenario: No clipboard access
+- **WHEN** the browser gives the page no access to write images to the clipboard and the user opens the export dialog
+- **THEN** the dialog offers Download PNG and Download SVG, and no Copy image
+
+### Requirement: The board stays as it was
+Exporting SHALL NOT change the board's objects, the view, the selection or the history, and
+SHALL NOT change whether the board has unsaved changes.
+
+#### Scenario: No undo step
+- **WHEN** the user draws a stroke and a rectangle, selects the rectangle, downloads a PNG and presses Ctrl+Z
+- **THEN** the rectangle is removed, and before that the selection and the view were the same as before the export
+
+#### Scenario: Unsaved stays unsaved
+- **WHEN** the user saves the board and then downloads a PNG
+- **THEN** the title shows no unsaved mark
