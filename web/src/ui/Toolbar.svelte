@@ -8,6 +8,8 @@
 
   // Inline icons on a 24 x 24 grid, drawn with the current colour (ADR-6HK9Y204: nothing loaded).
   const tools: { name: ToolName; label: string; icon: string }[] = [
+    { name: "select", label: "Select", icon: "M6 3l12 9-5.5 1L16 20l-2.5 1-3.5-7L6 18z" },
+    { name: "lasso", label: "Lasso", icon: "M12 5c4.4 0 8 2 8 4.5S16.4 14 12 14 4 12 4 9.5 7.6 5 12 5zM7 13c-1 1.5-.5 3.5 1.5 4S10 19 9 21" },
     { name: "pen", label: "Pen", icon: "M4 19c3-1 4-6 7-9s5-4 7-3-1 4-4 7-6 4-7 7" },
     { name: "line", label: "Line", icon: "M5 19 19 5" },
     { name: "rect", label: "Rectangle", icon: "M4 6h16v12H4z" },

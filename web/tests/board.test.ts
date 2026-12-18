@@ -25,11 +25,37 @@ describe("operations", () => {
     const before = { ...line("a"), color: "#000" };
     const after = { ...line("a"), color: "#e03131" };
     const objects: BoardObject[] = [before];
-    const op: Op = { kind: "update", before, after };
+    const op: Op = { kind: "update", items: [{ before, after }] };
     applyOp(objects, op);
     expect(objects[0]).toBe(after);
     applyOp(objects, invertOp(op));
     expect(objects[0]).toBe(before);
+  });
+
+  it("update changes several objects", () => {
+    const objects = ["a", "b", "c"].map(line);
+    const items = [objects[0], objects[2]].map((before) => ({ before, after: { ...before, width: 6 } }));
+    applyOp(objects, { kind: "update", items });
+    expect(objects.map((o) => (o.type === "line" ? o.width : 0))).toEqual([6, 3, 6]);
+  });
+
+  it("a batch applies in order and its inverse undoes in reverse order", () => {
+    const objects = ["a", "b", "c"].map(line);
+    const start = objects.slice();
+    const moved = { ...objects[1], x1: 5 };
+    // Change b, then remove it: the inverse must add the changed b back, then restore it.
+    const op: Op = {
+      kind: "batch",
+      ops: [
+        { kind: "update", items: [{ before: objects[1], after: moved }] },
+        { kind: "remove", items: [{ object: moved, index: 1 }] },
+      ],
+    };
+    applyOp(objects, op);
+    expect(ids(objects)).toEqual(["a", "c"]);
+    applyOp(objects, invertOp(op));
+    expect(objects).toEqual(start);
+    expect(objects[1]).toBe(start[1]);
   });
 
   it("an op followed by its inverse leaves the list unchanged", () => {

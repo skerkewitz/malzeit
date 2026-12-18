@@ -9,7 +9,13 @@
   let board: HTMLDivElement | undefined = $state();
   let engine: Engine | undefined = $state();
   let zoom = $state(1);
-  let engineState: EngineState = $state({ tool: "pen", ...DEFAULT_STYLE, canUndo: false, canRedo: false });
+  let engineState: EngineState = $state({
+    tool: "pen",
+    ...DEFAULT_STYLE,
+    canUndo: false,
+    canRedo: false,
+    selection: { count: 0, onlyNotes: false },
+  });
   const params = new URLSearchParams(location.search);
   const tuning = params.has("tune");
 
@@ -22,7 +28,9 @@
     if (params.has("test")) {
       let view = { x: 0, y: 0, zoom: 1 };
       created.onViewChange((next) => (view = next));
-      Object.assign(window, { malzeit: { objects: () => created.getObjects(), view: () => ({ ...view }) } });
+      Object.assign(window, {
+        malzeit: { objects: () => created.getObjects(), selection: () => created.getSelection(), view: () => ({ ...view }) },
+      });
     }
     return () => {
       stopView();

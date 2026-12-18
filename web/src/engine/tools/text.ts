@@ -85,7 +85,7 @@ export class TextTool implements Tool {
         const index = this.ctx.board.objects.findIndex((o) => o.id === original.id);
         if (index >= 0) this.ctx.commit({ kind: "remove", items: [{ object: original, index }] });
       } else if (text !== original.text) {
-        this.ctx.commit({ kind: "update", before: original, after: { ...original, text } });
+        this.ctx.commit({ kind: "update", items: [{ before: original, after: { ...original, text } }] });
       }
       this.ctx.sceneChanged();
     } else if (!empty) {
@@ -95,7 +95,8 @@ export class TextTool implements Tool {
     }
   }
 
-  private open(p: Point): void {
+  /** Opens the text or note at `p`, or a new one there. */
+  open(p: Point): void {
     const reach = ERASER_REACH / this.ctx.view().zoom;
     const objects = this.ctx.board.objects;
     let original: TextObject | null = null;

@@ -2,19 +2,19 @@
 
 ## 1. Model
 
-- [ ] 1.1 Change `update` to a list of before and after pairs and add the `batch` operation; move the text and note tools to the list form; verify with Vitest tests that a batch applies in order and its inverse restores the board, and that the existing browser tests pass
-- [ ] 1.2 Add `bounds`, `outlinePoints`, enclosure in a box and in a lasso (even-odd), and `transform` for every object type; verify with Vitest tests per type, including widths kept and a text's size scaled
+- [x] 1.1 Change `update` to a list of before and after pairs and add the `batch` operation; move the text and note tools to the list form; verify with Vitest tests that a batch applies in order and its inverse restores the board, and that the existing browser tests pass
+- [x] 1.2 Add `bounds`, `outlinePoints`, enclosure in a box and in a lasso (even-odd), and `transform` for every object type; verify with Vitest tests per type, including widths kept and a text's size scaled
 
 ## 2. Selecting
 
-- [ ] 2.1 Keep the selection in the engine (state `selection: { count, onlyNotes }`, cleared on switching to a drawing tool, filtered after undo and redo, `selection()` in the `?test` hook) and draw it on the live layer (object frames, the selection frame with corner handles, end handles for a single line or arrow); verify with browser tests for the `selection` scenarios "The selection shows" and "Selection through undo"
-- [ ] 2.2 Add the Select tool (`V`) with click, Shift-click, box and Alt for the lasso, and the Lasso tool (`S`), with their toolbar buttons; verify with browser tests for the `selection` scenarios on clicking, Shift, box and lasso, and the `tool-selection` scenarios (ten tools, `V` and `S`)
-- [ ] 2.3 Handle Ctrl+A, Escape, Delete and Backspace; verify with browser tests for "Select all and clear" and "Delete the selection", and that the keys do nothing while a text is being written
+- [x] 2.1 Keep the selection in the engine (state `selection: { count, onlyNotes }`, cleared on switching to a drawing tool, filtered after undo and redo, `selection()` in the `?test` hook) and draw it on the live layer (object frames, the selection frame with corner handles, end handles for a single line or arrow); verify with browser tests for the `selection` scenarios "The selection shows" and "Selection through undo"
+- [x] 2.2 Add the Select tool (`V`) with click, Shift-click, box and Alt for the lasso, and the Lasso tool (`S`), with their toolbar buttons; verify with browser tests for the `selection` scenarios on clicking, Shift, box and lasso, and the `tool-selection` scenarios (ten tools, `V` and `S`)
+- [x] 2.3 Handle Ctrl+A, Escape, Delete and Backspace; verify with browser tests for "Select all and clear" and "Delete the selection", and that the keys do nothing while a text is being written
 
 ## 3. Moving and resizing
 
-- [ ] 3.1 Move the selection by dragging, with the 3-pixel threshold, recorded as one step; verify with browser tests for "Move by dragging" and undo of a move
-- [ ] 3.2 Resize with the corner handles (anchor at the opposite corner, Shift and text keep proportions, no turning over), and move the ends of a single line or arrow (Shift in 45° steps); verify with browser tests for "Resize with the corner handles" and "Move the end of a line or arrow"
+- [x] 3.1 Move the selection by dragging, with the 3-pixel threshold, recorded as one step; verify with browser tests for "Move by dragging" and undo of a move
+- [x] 3.2 Resize with the corner handles (anchor at the opposite corner, Shift and text keep proportions, no turning over), and move the ends of a single line or arrow (Shift in 45° steps); verify with browser tests for "Resize with the corner handles" and "Move the end of a line or arrow"
 
 ## 4. Restyling
 

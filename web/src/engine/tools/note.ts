@@ -81,7 +81,7 @@ export class NoteTool implements Tool {
     // An empty note stays: unlike an empty text, it can be seen.
     if (!original) this.ctx.record({ kind: "add", items: [{ object: final, index }] });
     else if (final.text !== original.text || final.color !== original.color) {
-      this.ctx.record({ kind: "update", before: original, after: final });
+      this.ctx.record({ kind: "update", items: [{ before: original, after: final }] });
     }
     this.ctx.sceneChanged();
   }
@@ -105,7 +105,8 @@ export class NoteTool implements Tool {
     });
   }
 
-  private open(p: Point): void {
+  /** Opens the text or note at `p`, or a new one there. */
+  open(p: Point): void {
     const objects = this.ctx.board.objects;
     let original: NoteObject | null = null;
     for (let i = objects.length - 1; i >= 0; i--) {

@@ -74,6 +74,54 @@ export class Board {
     return this.page.evaluate(() => (window as unknown as { malzeit: { objects(): BoardObject[] } }).malzeit.objects());
   }
 
+  /** The ids of the selected objects, in drawing order. */
+  async selection(): Promise<string[]> {
+    return this.page.evaluate(() => (window as unknown as { malzeit: { selection(): string[] } }).malzeit.selection());
+  }
+
+  /** The ids of all objects on the board, in drawing order. */
+  async ids(): Promise<string[]> {
+    return (await this.objects()).map((o) => o.id);
+  }
+
+  /** The box around every pixel in the selection's colour, in CSS pixels, or null. With a
+   * frame shown, its corners are 4 pixels inside the box's corners (half a handle). */
+  async selectionBox(): Promise<{ x1: number; y1: number; x2: number; y2: number } | null> {
+    return this.page.evaluate(() => {
+      let box: { x1: number; y1: number; x2: number; y2: number } | null = null;
+      for (const c of document.querySelectorAll("canvas")) {
+        const dpr = c.width / c.clientWidth;
+        const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 200 || Math.abs(d[i] - 0x19) > 30 || Math.abs(d[i + 1] - 0x71) > 30 || Math.abs(d[i + 2] - 0xc2) > 30) continue;
+          const x = ((i / 4) % c.width) / dpr;
+          const y = Math.floor(i / 4 / c.width) / dpr;
+          if (!box) box = { x1: x, y1: y, x2: x, y2: y };
+          else box = { x1: Math.min(box.x1, x), y1: Math.min(box.y1, y), x2: Math.max(box.x2, x), y2: Math.max(box.y2, y) };
+        }
+      }
+      return box;
+    });
+  }
+
+  /** How many CSS pixels within `r` of (x, y) have the selection's colour. */
+  async selectionPixels(x: number, y: number, r: number): Promise<number> {
+    return this.page.evaluate(
+      ([x, y, r]) => {
+        let count = 0;
+        for (const c of document.querySelectorAll("canvas")) {
+          const dpr = c.width / c.clientWidth;
+          const d = c.getContext("2d")!.getImageData(Math.round((x - r) * dpr), Math.round((y - r) * dpr), Math.round(2 * r * dpr), Math.round(2 * r * dpr)).data;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] > 200 && Math.abs(d[i] - 0x19) < 30 && Math.abs(d[i + 1] - 0x71) < 30 && Math.abs(d[i + 2] - 0xc2) < 30) count += 1 / (dpr * dpr);
+          }
+        }
+        return count;
+      },
+      [x, y, r],
+    );
+  }
+
   async view(): Promise<{ x: number; y: number; zoom: number }> {
     return this.page.evaluate(() => (window as unknown as { malzeit: { view(): { x: number; y: number; zoom: number } } }).malzeit.view());
   }

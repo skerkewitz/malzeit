@@ -7,10 +7,17 @@ export interface Placed {
   index: number;
 }
 
+export interface Change {
+  before: BoardObject;
+  after: BoardObject;
+}
+
 export type Op =
   | { kind: "add"; items: Placed[] }
   | { kind: "remove"; items: Placed[] }
-  | { kind: "update"; before: BoardObject; after: BoardObject };
+  | { kind: "update"; items: Change[] }
+  /** Several operations as one step: applied in order, undone in reverse order. */
+  | { kind: "batch"; ops: Op[] };
 
 /** Applies `op` to `objects` in place. */
 export function applyOp(objects: BoardObject[], op: Op): void {
@@ -28,11 +35,15 @@ export function applyOp(objects: BoardObject[], op: Op): void {
         if (at >= 0) objects.splice(at, 1);
       }
       return;
-    case "update": {
-      const at = objects.findIndex((o) => o.id === op.before.id);
-      if (at >= 0) objects[at] = op.after;
+    case "update":
+      for (const { before, after } of op.items) {
+        const at = objects.findIndex((o) => o.id === before.id);
+        if (at >= 0) objects[at] = after;
+      }
       return;
-    }
+    case "batch":
+      for (const part of op.ops) applyOp(objects, part);
+      return;
   }
 }
 
@@ -43,7 +54,9 @@ export function invertOp(op: Op): Op {
     case "remove":
       return { kind: "add", items: op.items };
     case "update":
-      return { kind: "update", before: op.after, after: op.before };
+      return { kind: "update", items: op.items.map(({ before, after }) => ({ before: after, after: before })) };
+    case "batch":
+      return { kind: "batch", ops: op.ops.map(invertOp).reverse() };
   }
 }
 
