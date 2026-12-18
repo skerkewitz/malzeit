@@ -17,17 +17,17 @@
 
 ## 3. Canvas and navigation
 
-- [ ] 3.1 Implement the camera module (view `{x, y, zoom}`, canvas to screen and back, zoom at a point, clamping to 0.1 to 8, wheel delta to zoom factor); verify with Vitest tests for the point under the pointer staying fixed, the limits, and line-mode wheel deltas
-- [ ] 3.2 Implement `createEngine` with the scene and live canvases, sized to the window and the device pixel ratio, and redraw on resize; verify by hand that the canvas fills the window without scroll bars and stays sharp with browser zoom at 200%
-- [ ] 3.3 Implement panning (middle button, space with left button) and wheel zoom, with page scroll, page zoom and the context menu suppressed on the canvas; verify by hand against the `canvas-navigation` scenarios
-- [ ] 3.4 Add the Svelte zoom display that shows the percentage and resets to 100% on click, through `onViewChange` and `resetZoom`; verify by hand that it follows the wheel and resets
+- [x] 3.1 Implement the camera module (view `{x, y, zoom}`, canvas to screen and back, zoom at a point, clamping to 0.1 to 8, wheel delta to zoom factor); verify with Vitest tests for the point under the pointer staying fixed, the limits, and line-mode wheel deltas
+- [x] 3.2 Implement `createEngine` with the scene and live canvases, sized to the window and the device pixel ratio, and redraw on resize; verify by hand that the canvas fills the window without scroll bars and stays sharp with browser zoom at 200%
+- [x] 3.3 Implement panning (middle button, space with left button) and wheel zoom, with page scroll, page zoom and the context menu suppressed on the canvas; verify by hand against the `canvas-navigation` scenarios
+- [x] 3.4 Add the Svelte zoom display that shows the percentage and resets to 100% on click, through `onViewChange` and `resetZoom`; verify by hand that it follows the wheel and resets
 
 ## 4. Freehand pen
 
-- [ ] 4.1 Implement the smoothing (stabiliser with strength and minimum distance, last raw point on release) and the midpoint quadratic curve builder; verify with Vitest tests that consecutive segments meet at midpoints with equal tangent directions, that close points are dropped, and that the stroke ends at the raw last point
-- [ ] 4.2 Implement drawing: pen active on load, pointer capture, coalesced events, live layer redrawn once per animation frame, finished strokes moved into the scene, a dot on a click, black round strokes with a width in canvas units; verify by hand against the `freehand-drawing` scenarios
-- [ ] 4.3 Implement stroke IDs with `crypto.getRandomValues`; verify with a Vitest test for format and that two IDs differ, and by hand that drawing works when the app is opened through the machine's network address
-- [ ] 4.4 Add the tuning panel shown with `?tune` (strength, minimum distance, width; kept in `localStorage`), calling only `setSettings`; verify by hand that changes apply to the next stroke and survive a reload
+- [x] 4.1 Implement the smoothing (stabiliser with strength and minimum distance, last raw point on release) and the midpoint quadratic curve builder; verify with Vitest tests that consecutive segments meet at midpoints with equal tangent directions, that close points are dropped, and that the stroke ends at the raw last point
+- [x] 4.2 Implement drawing: pen active on load, pointer capture, coalesced events, live layer redrawn once per animation frame, finished strokes moved into the scene, a dot on a click, black round strokes with a width in canvas units; verify by hand against the `freehand-drawing` scenarios
+- [x] 4.3 Implement stroke IDs with `crypto.getRandomValues`; verify with a Vitest test for format and that two IDs differ, and by hand that drawing works when the app is opened through the machine's network address
+- [x] 4.4 Add the tuning panel shown with `?tune` (strength, minimum distance, width; kept in `localStorage`), calling only `setSettings`; verify by hand that changes apply to the next stroke and survive a reload
 
 ## 5. Records, docs and CI
 
