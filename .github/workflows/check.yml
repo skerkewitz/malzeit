@@ -1,0 +1,24 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Decision records
+        run: python3 dev/check_adr.py
+      - name: OpenSpec
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: npx -y @fission-ai/openspec@2.4.1 validate --all --strict --no-interactive

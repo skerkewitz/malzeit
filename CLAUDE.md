@@ -1,0 +1,87 @@
+# malzeit
+
+malzeit is an endless-canvas whiteboard in the browser for sketching during calls at work:
+drawing first, with sticky notes, Mermaid diagrams and live collaboration on top.
+`docs/vision.md` describes the product, its users and the first version. Read it before
+proposing a change.
+
+Everything in the repository is English, in code and in the docs.
+
+## Hard constraints
+
+Each has a record that says why. Do not work around one; if it is in the way, say so.
+
+- Running malzeit needs nothing but Python 3. The server uses the standard library only, and
+  the release is a zip with the built app and a start script (ADR-6HK9Y1XX).
+- No requests to external services at run time: no CDN, no analytics, every library bundled
+  (ADR-6HK9Y204).
+- Rooms are joined by a UUID link and a screen name, never accounts (ADR-6HK9Y3J5).
+- One driver changes the board at a time; the others watch (ADR-6HK9Y421).
+- Board content is vector objects, saved as versioned JSON in `.malzeit` files (ADR-6HK9Y5RS).
+- Browser app: Vite build, Svelte for the controls, plain TypeScript for the canvas engine,
+  with no Svelte inside the engine (ADR-6HK9Y68F).
+- Live updates use Server-Sent Events and POST for now. Messages are JSON and do not depend on
+  the transport, which sits behind one interface on each side, because a switch to WebSocket
+  is expected (ADR-6HK9Y7A7).
+
+There is no code yet. The first OpenSpec change sets up the layout.
+
+## How work is done
+
+- What malzeit does is specified in `openspec/specs/`. A change of behaviour starts as an
+  OpenSpec change (`openspec-propose`), is built with `openspec-apply-change` and archived
+  with `openspec-archive-change` in the same pull request as the code (ADR-6HK9Y0TY). A fix
+  that changes no specified behaviour needs no proposal. How drawing feels is found with a
+  prototype first and specified afterwards.
+- A problem that is still unclear goes to `sker-brainstorm` first; its result becomes an
+  OpenSpec change. `sker-implement-idea` is not used here.
+- Run OpenSpec with `OPENSPEC_TELEMETRY=0` set. `openspec/config.yaml` holds the context and
+  rules OpenSpec gives to every change.
+- `sker-pr` and `sker-adr` come from the `sker-project` package (ADR-6HK9XYQS), pinned in
+  `apm.yml`. `./apmw install` puts them into `.claude/skills/` (git-ignored); run it once per
+  checkout or worktree, and again when the version in `apm.yml` changes.
+- When several solutions are equally good and the choice shapes the product or the
+  architecture, do not pick one silently: present the options and ask.
+
+## Decision records
+
+Why a decision was taken is in `docs/ADR.md` (the table of all records with their status)
+and `docs/adr/<ID>-<start-of-title>.md` (one file per record: `# ADR-<ID>: Title`, then
+**Context.**, **Decision.**, **Alternatives.** where there were any, **Consequences.**).
+`python3 dev/new_adr.py "Title"` makes the ID, the file and the row. A decision made or
+changed is a new record; never edit an existing one, change the status of the records it
+supersedes or amends in the table instead. An open question becomes a record only when it is
+decided. `python3 dev/check_adr.py` checks table, files and citations. In text for people
+(chat, pull requests, docs) the first mention of a record says what it decides, then the ID
+in brackets: as "Rooms are joined through an unguessable link and a screen name, without
+accounts" (ADR-6HK9Y3J5) says, or a few words of your own for a long title. Code comments,
+commit subjects, tables and rule lists use the ID alone (`ADR-6HK9Y3J5`).
+
+## Keep the documentation in step with the code
+
+When a change touches what a document describes, update that document in the same change.
+
+| Document | Describes | Update when |
+|---|---|---|
+| `README.md` | What the repository is, its state, how to run and build it, the layout | A command, a top folder or the state changes |
+| `docs/vision.md` | The product: the problem, the users, the first version, open questions | The scope changes or an open question is answered |
+| `openspec/specs/` | What malzeit does, per capability | Archiving an OpenSpec change, in the same pull request |
+| `openspec/config.yaml` | Context and rules for every OpenSpec change | A hard constraint is added or changed |
+| `docs/ADR.md`, `docs/adr/*.md` | Why a decision was taken | A decision is made or changed: a new record |
+
+## Pull requests
+
+The steps are the `sker-pr` skill. For this project:
+
+- Branches: changes go into `main`; there is no release branch. A release is a tag
+  `v<version>` on `main` with the zip attached; there is none yet, and no rule for the version,
+  so ask for it. Reviewer: `skerkewitz`. Every GitHub write (`gh`, `git commit`, `git push`,
+  `git tag`) goes through `~/bin/gh-as-bot`.
+- Worktrees: `malzeit-wt/<branch>`, next to the main checkout. After creating one, run
+  `./apmw install` in it.
+- Verify: `python3 dev/check_adr.py` and `OPENSPEC_TELEMETRY=0 npx -y @fission-ai/openspec@2.4.1
+  validate --all --strict`. CI runs the same on every pull request. The app's build and tests
+  join this list with the first code.
+- What follows, in a description: the OpenSpec change it implements and archives, the
+  documents of the table above that it brought in step, and any new record with what it
+  decides.

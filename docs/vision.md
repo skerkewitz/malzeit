@@ -1,0 +1,72 @@
+# What malzeit is for
+
+malzeit is a whiteboard with an endless canvas that runs in the browser. It is made for one
+situation: you are in a Teams call, you want to draw something to explain an idea, and today
+you open MS Paint because it is quick. Paint is quick, but it is ugly, nothing in it can be
+edited once drawn, and nobody else can draw in it. Afterwards your colleagues have questions,
+and they cannot point at your drawing or add to it.
+
+malzeit should open as quickly as Paint and put a pen in your hand at once. When colleagues
+have questions, one of them takes over the board and you watch. At the end you save the board
+to continue later, or export it as a picture.
+
+The name puns on the German *malen* (to draw) and *Zeit* (time), and sounds like *Mahlzeit*.
+
+## Who uses it
+
+Software engineers in calls with colleagues of the same company, usually of the same team.
+There are no external guests. About 95% of the drawing is done with a mouse.
+
+## What it has to get past
+
+- **Nothing to install.** Standalone apps are hard to get onto work machines. malzeit is a zip
+  from GitHub with a start script and a Python server that needs nothing beyond the standard
+  library (ADR-6HK9Y1XX).
+- **No online services.** Public whiteboards are not allowed at work for security reasons.
+  malzeit runs on your own machine or on a server at work and contacts nothing outside
+  (ADR-6HK9Y204).
+
+## What it is like
+
+A sketching tool first, with whiteboard objects and collaboration on top. Miro is a whiteboard
+where drawing is an afterthought; malzeit turns that round. Drawing comes first: the pen is
+ready when the page opens, lines are smoothed, and there are proper tools for the things
+sketches are made of: lines, rectangles, ellipses, arrows and text. Sticky notes and Mermaid
+diagrams (flowcharts, mind maps) are there when you need them. The canvas is plain white.
+
+Everything on the board is a vector object, so it stays editable (ADR-6HK9Y5RS). Shape
+recognition can turn rough strokes into clean shapes: live while drawing if you switch it on,
+or afterwards on a selection.
+
+To share a board, you open a room and send its link; whoever opens it types a screen name and
+joins, without an account (ADR-6HK9Y3J5). One person at a time drives the board and the
+others watch; control is handed over (ADR-6HK9Y421).
+
+## First version
+
+The scope discussed at the kickoff. It is not specified yet; each part becomes an OpenSpec
+change.
+
+| Area | First version |
+|---|---|
+| Drawing | Smoothed pen, line, rectangle, ellipse, arrow whose ends stick to shapes, text, an eraser that removes whole objects, colours, line widths |
+| Editing | Select, lasso, move, delete, undo and redo, copy and paste |
+| Whiteboard | Sticky notes, Mermaid blocks whose source can be edited again |
+| Recognition | Live recognition that can be switched on and off, and "tidy up" on a selection |
+| Canvas | Endless, pan and zoom, plain white |
+| Collaboration | Room link with a UUID, screen name, one driver, handing over control |
+| Files | Save and open `.malzeit` files, export as PNG and SVG |
+| Delivery | Zip from GitHub, start script, Python standard library only, nothing loaded from outside |
+
+## Open questions
+
+- How control is handed over: does a watcher ask and the driver agree, or can anyone take it?
+- What happens to a room when the server stops: is it lost unless someone saved it, or does
+  the server keep it on disk?
+- Can colleagues reach a server running on a laptop at all? Company firewalls and VPNs often
+  block connections between client machines. A quick test: run `python -m http.server 8080`
+  and ask a colleague to open the page. If it fails, malzeit has to run on a server at work.
+- Which Python version is on the work machines? It sets the oldest version malzeit supports.
+- Ideas raised but not decided: a follow mode in which watchers see exactly what the driver
+  sees, the room's creator being able to take control back at any time, image exports that
+  carry the board's JSON so they can be opened again, pasting screenshots onto the board.
