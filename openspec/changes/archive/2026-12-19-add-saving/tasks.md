@@ -24,7 +24,7 @@
 
 ## 5. Trying it
 
-- [ ] 5.1 The owner saves, opens, drops a file and reloads in the browsers used at work, and if possible from a colleague's machine over a network address; record the result in the pull request
+- [x] 5.1 The owner saves, opens, drops a file and reloads in the browsers used at work, and if possible from a colleague's machine over a network address; record the result in the pull request
 
 ## Workflow follow-up
 
