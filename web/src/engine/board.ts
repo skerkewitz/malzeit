@@ -105,6 +105,13 @@ export class Board {
     return true;
   }
 
+  /** Puts `objects` in place of everything on the board and forgets the history. */
+  replace(objects: BoardObject[]): void {
+    this.objects.splice(0, this.objects.length, ...objects);
+    this.undoStack.length = 0;
+    this.redoStack.length = 0;
+  }
+
   get canUndo(): boolean {
     return this.undoStack.length > 0;
   }

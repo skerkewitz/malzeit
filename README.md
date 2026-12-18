@@ -60,8 +60,17 @@ and so is one move or resize.
 
 Ctrl+S or the Save button next to undo and redo downloads the board as a `.malzeit` file
 (Command+S on macOS), also while you write a text or note. A new board is named after the
-date and time, such as `malzeit-2026-12-18-1430.malzeit`. Where the file goes is up to the
-browser.
+date and time, such as `malzeit-2026-12-18-1430.malzeit`; an opened board keeps the name of
+its file. Where the file goes is up to the browser. Ctrl+O or the Open button opens a
+`.malzeit` file, and so does dropping one on the page. The opened board replaces the current
+one and starts a new undo history; if the current board has unsaved changes, malzeit asks
+first. The window title shows the board's name, with a bullet while it has unsaved changes.
+
+The browser also keeps the board you are working on: after a reload, or when you open the
+same address again in the same browser, the board is back with its name and view, though
+without its undo history. With malzeit open in several tabs, the tab that changed its board
+last wins. The browser keeps only a few megabytes, and each Save is a new download (a second
+one may arrive as `name (1).malzeit`), so save boards you want to keep to a file.
 
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
 wheel to zoom; click the percentage in the bottom right corner to go back to 100%. Add

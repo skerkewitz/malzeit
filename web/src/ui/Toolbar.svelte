@@ -3,7 +3,12 @@
   // board-files, undo-history specs).
   import { COLORS, NOTE_COLORS, TOOL_KEYS, WIDTHS, type Engine, type EngineState, type ToolName } from "../engine";
 
-  let { engine, state, onsave }: { engine: Engine; state: EngineState; onsave: () => void } = $props();
+  let {
+    engine,
+    state,
+    onsave,
+    onopen,
+  }: { engine: Engine; state: EngineState; onsave: () => void; onopen: () => void } = $props();
 
   const keyOf = Object.fromEntries(Object.entries(TOOL_KEYS).map(([key, tool]) => [tool, key.toUpperCase()]));
 
@@ -77,6 +82,9 @@
     </button>
   {/each}
   <span class="divider"></span>
+  <button type="button" title="Open (Ctrl+O)" aria-label="Open" onmousedown={keepFocus} onclick={onopen}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V6h6l2 2h8v11zM4 11h16" /></svg>
+  </button>
   <button type="button" title="Save (Ctrl+S)" aria-label="Save" onmousedown={keepFocus} onclick={onsave}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 19h14" /></svg>
   </button>

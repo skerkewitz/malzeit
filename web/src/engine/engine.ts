@@ -4,7 +4,7 @@ import { applyOp, Board, placesOf, type Change, type Op } from "./board";
 import { copiesAt, fromHtml, toClipboard } from "./clipboard";
 import { followUps, touchedIds } from "./connectors";
 import { newId } from "./ids";
-import { panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
+import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { drawObject } from "./render";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { COLORS, DEFAULT_STYLE, NOTE_COLORS, textSizeFor, WIDTHS, type Style } from "./style";
@@ -16,6 +16,7 @@ import { PenTool } from "./tools/pen";
 import { SelectTool } from "./tools/select";
 import { ShapeTool } from "./tools/shape";
 import { TextTool } from "./tools/text";
+import { boundsOf } from "./transform";
 import type { Point, Tool, ToolContext, ToolName } from "./tools/tool";
 import type { BoardObject, View } from "./types";
 
@@ -52,6 +53,14 @@ export interface Engine {
   getObjects(): BoardObject[];
   /** The ids of the selected objects, in drawing order. */
   getSelection(): string[];
+  /** Puts `objects` in place of the board, with nothing selected and an empty history
+   * (board-files spec, "Open a file"). */
+  load(objects: BoardObject[]): void;
+  /** Shows all objects, centred, at the zoom that fits them but not above 100%; an empty board
+   * at 100% from the origin (board-files spec, "The view after opening"). */
+  showAll(): void;
+  getView(): View;
+  setView(view: View): void;
   /** Finishes a text or note that is open for writing, as a click outside it would. */
   finishWriting(): void;
   /** Whether a drag is in progress. */
@@ -61,6 +70,9 @@ export interface Engine {
   onBoardChange(listener: () => void): () => void;
   destroy(): void;
 }
+
+/** The space left around the objects by showAll(), in screen pixels. */
+export const SHOW_ALL_MARGIN = 40;
 
 /** The single-letter keys that pick a tool (tool-selection spec). */
 export const TOOL_KEYS: Record<string, ToolName> = {
@@ -637,6 +649,30 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     getSelection() {
       return board.objects.filter((o) => selection.has(o.id)).map((o) => o.id);
+    },
+    load(objects) {
+      tool.finish?.();
+      board.replace(structuredClone(objects));
+      selection.clear();
+      boardChanged();
+      notifyBoard();
+    },
+    showAll() {
+      const box = boundsOf(board.objects, measure);
+      if (!box) {
+        setView({ x: 0, y: 0, zoom: 1 });
+        return;
+      }
+      const fit = (room: number, size: number) => (size > 0 ? (room - 2 * SHOW_ALL_MARGIN) / size : Infinity);
+      const zoom = clampZoom(Math.min(1, fit(width, box.w), fit(height, box.h)));
+      setView({ x: box.x + box.w / 2 - width / 2 / zoom, y: box.y + box.h / 2 - height / 2 / zoom, zoom });
+    },
+    getView() {
+      return { ...view };
+    },
+    setView(next) {
+      if (![next.x, next.y, next.zoom].every(Number.isFinite) || next.zoom <= 0) return;
+      setView({ x: next.x, y: next.y, zoom: clampZoom(next.zoom) });
     },
     finishWriting() {
       if (gesture.kind === "none") tool.finish?.();
