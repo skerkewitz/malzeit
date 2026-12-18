@@ -1,16 +1,17 @@
 // The text tool: a click opens a field to write in, a click on a text opens that text
-// (text-tool spec). The field is a plain <textarea> over the canvas (ADR-6HK9Y68F).
+// (text-tool spec).
 import { toScreen } from "../camera";
 import { hits } from "../hit";
 import { newId } from "../ids";
 import { textSizeFor } from "../style";
-import { FONT_FAMILY, LINE_HEIGHT, splitLines } from "../text";
+import { LINE_HEIGHT, splitLines } from "../text";
 import type { TextObject } from "../types";
 import { ERASER_REACH } from "./eraser";
+import { EditField } from "./field";
 import type { Point, Tool, ToolContext } from "./tool";
 
 interface Editing {
-  field: HTMLTextAreaElement;
+  field: EditField;
   /** The text as it is on the board, or null for a new one. */
   original: TextObject | null;
   x: number;
@@ -57,7 +58,7 @@ export class TextTool implements Tool {
   }
 
   viewChanged(): void {
-    if (this.editing) this.place(this.editing);
+    this.place();
   }
 
   styleChanged(): void {
@@ -67,7 +68,7 @@ export class TextTool implements Tool {
     const { color, width } = this.ctx.style();
     editing.color = color;
     editing.size = textSizeFor(width);
-    this.place(editing);
+    this.place();
   }
 
   finish(): void {
@@ -75,12 +76,11 @@ export class TextTool implements Tool {
     if (!editing) return;
     this.editing = null;
     const { field, original } = editing;
-    field.removeEventListener("blur", this.onBlur);
-    field.remove();
+    field.close();
     const text = field.value;
     const empty = text.trim() === "";
     if (original) {
-      this.ctx.hidden.delete(original.id);
+      this.ctx.editing.delete(original.id);
       if (empty) {
         const index = this.ctx.board.objects.findIndex((o) => o.id === original.id);
         if (index >= 0) this.ctx.commit({ kind: "remove", items: [{ object: original, index }] });
@@ -107,60 +107,21 @@ export class TextTool implements Tool {
       }
     }
     const { color, width } = this.ctx.style();
-    const editing: Editing = original
-      ? { field: this.makeField(), original, x: original.x, y: original.y, size: original.size, color: original.color }
-      : { field: this.makeField(), original: null, x: p.x, y: p.y, size: textSizeFor(width), color };
-    editing.field.value = original?.text ?? "";
-    this.editing = editing;
+    const field = new EditField(this.ctx.container, this, { label: "Text", wrap: false });
+    this.editing = original
+      ? { field, original, x: original.x, y: original.y, size: original.size, color: original.color }
+      : { field, original: null, x: p.x, y: p.y, size: textSizeFor(width), color };
     if (original) {
-      this.ctx.hidden.add(original.id);
+      this.ctx.editing.add(original.id);
       this.ctx.sceneChanged();
     }
-    this.ctx.container.append(editing.field);
-    this.place(editing);
-    editing.field.focus();
-    const end = editing.field.value.length;
-    editing.field.setSelectionRange(end, end);
+    field.focus(original?.text ?? "");
   }
-
-  private makeField(): HTMLTextAreaElement {
-    const field = document.createElement("textarea");
-    field.wrap = "off";
-    field.spellcheck = false;
-    field.setAttribute("aria-label", "Text");
-    Object.assign(field.style, {
-      position: "absolute",
-      margin: "0",
-      padding: "0",
-      border: "0",
-      outline: "1px dashed #adb5bd",
-      background: "transparent",
-      resize: "none",
-      overflow: "hidden",
-      whiteSpace: "pre",
-      fontFamily: FONT_FAMILY,
-      lineHeight: String(LINE_HEIGHT),
-    });
-    field.addEventListener("input", () => this.editing && this.place(this.editing));
-    field.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        this.finish();
-      }
-    });
-    field.addEventListener("blur", this.onBlur);
-    return field;
-  }
-
-  /** Leaving the field for another element of the page finishes the text; switching to
-   * another window does not, so a text survives a look at the call. */
-  private readonly onBlur = (): void => {
-    if (document.hasFocus()) this.finish();
-  };
 
   /** Puts the field over the text's place on the canvas, at the zoomed size. */
-  private place(editing: Editing): void {
-    const { field, x, y, size, color } = editing;
+  place(): void {
+    if (!this.editing) return;
+    const { field, x, y, size, color } = this.editing;
     const view = this.ctx.view();
     const [sx, sy] = toScreen(view, x, y);
     const fontSize = size * view.zoom;
@@ -168,7 +129,7 @@ export class TextTool implements Tool {
     const textWidth = Math.max(0, ...lines.map((line) => this.ctx.measure(line, size)));
     // Room for the caret after the last character.
     const width = (textWidth + size * 0.5) * view.zoom;
-    Object.assign(field.style, {
+    Object.assign(field.element.style, {
       left: `${sx}px`,
       top: `${sy}px`,
       fontSize: `${fontSize}px`,

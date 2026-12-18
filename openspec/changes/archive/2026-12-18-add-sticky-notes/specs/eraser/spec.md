@@ -1,0 +1,20 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Erase what the pointer touches
+With the eraser, every object that the pointer comes within 6 screen pixels of while the left
+button is held SHALL be removed from the board at once. For strokes, lines, arrows and shapes
+this means their drawn line; for text, the box around the text; for a note, the whole note.
+
+#### Scenario: Wipe over two strokes
+- **WHEN** the eraser is active and the user drags across two strokes
+- **THEN** both strokes disappear as the pointer reaches them
+
+#### Scenario: Click on a line
+- **WHEN** the eraser is active and the user clicks on a line
+- **THEN** the line is removed
+
+#### Scenario: Click in the middle of a note
+- **WHEN** the eraser is active and the user clicks in the middle of a note
+- **THEN** the note is removed

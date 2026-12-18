@@ -6,8 +6,9 @@ colleague take over the board while you watch. It runs on your own machine with 
 Python 3 and contacts no service outside.
 
 **State:** prototype. You can draw with a pen, lines, rectangles, ellipses, arrows and text,
-erase, undo, pan and zoom. Nothing is saved yet, and there is no collaboration yet. `docs/vision.md` describes what
-malzeit is for and what the first version contains.
+place sticky notes, erase, undo, pan and zoom. Nothing is saved yet, and there is no
+collaboration yet. `docs/vision.md` describes what malzeit is for and what the first version
+contains.
 
 ## Run it
 
@@ -34,12 +35,15 @@ mouse button. A tool stays active until you pick another.
 | `O` | Ellipse | Draws an ellipse in the box from corner to corner; with Shift a circle |
 | `A` | Arrow | Draws a line with a head at the end; with Shift in steps of 45° |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
-| `E` | Eraser | Removes every object the pointer touches; the inside of a shape does not count |
+| `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note |
+| `E` | Eraser | Removes every object the pointer touches: a note anywhere, a rectangle or ellipse only at its outline |
 
 The toolbar has six colours and three widths (thin, medium, thick); they apply to everything
-drawn after you pick them. Text takes its size from the width. Ctrl+Z undoes the last change
-and Ctrl+Y or Ctrl+Shift+Z redoes it (Command on macOS), as do the arrows at the end of the
-toolbar. One eraser drag is one change.
+drawn after you pick them. Text takes its size from the width. While the note tool is active,
+the toolbar shows six note colours instead (yellow, orange, pink, purple, blue, green);
+picking one while a note is open recolours that note. Notes cannot be moved yet. Ctrl+Z undoes
+the last change and Ctrl+Y or Ctrl+Shift+Z redoes it (Command on macOS), as do the arrows at
+the end of the toolbar. One eraser drag is one change.
 
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
 wheel to zoom; click the percentage in the bottom right corner to go back to 100%. Add

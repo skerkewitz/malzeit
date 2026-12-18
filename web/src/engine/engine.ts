@@ -4,9 +4,10 @@ import { Board, type Op } from "./board";
 import { panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { drawObject } from "./render";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
-import { COLORS, DEFAULT_STYLE, WIDTHS, type Style } from "./style";
+import { COLORS, DEFAULT_STYLE, NOTE_COLORS, WIDTHS, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
+import { NoteTool } from "./tools/note";
 import { PenTool } from "./tools/pen";
 import { ShapeTool } from "./tools/shape";
 import { TextTool } from "./tools/text";
@@ -17,6 +18,8 @@ export interface EngineState {
   tool: ToolName;
   color: string;
   width: number;
+  /** The colour of new notes, and of the note that is open. */
+  noteColor: string;
   canUndo: boolean;
   canRedo: boolean;
 }
@@ -26,7 +29,7 @@ export interface Engine {
   setSettings(settings: Partial<PenSettings>): void;
   getSettings(): PenSettings;
   setTool(tool: ToolName): void;
-  /** One of the values of COLORS; other values are ignored. */
+  /** One of the values of COLORS, or of NOTE_COLORS for notes; other values are ignored. */
   setColor(color: string): void;
   /** One of the values of WIDTHS; other values are ignored. */
   setWidth(width: number): void;
@@ -51,6 +54,7 @@ export const TOOL_KEYS: Record<string, ToolName> = {
   o: "ellipse",
   a: "arrow",
   t: "text",
+  n: "note",
   e: "eraser",
 };
 
@@ -64,7 +68,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let style: Style = { ...DEFAULT_STYLE };
   let view: View = { x: 0, y: 0, zoom: 1 };
   const board = new Board();
-  const hidden = new Set<string>();
+  const editing = new Set<string>();
   const viewListeners = new Set<(view: View) => void>();
   const stateListeners = new Set<(state: EngineState) => void>();
   let gesture: Gesture = { kind: "none" };
@@ -123,7 +127,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       schedule();
     },
     measure,
-    hidden,
+    editing,
     container,
   };
   const tools: Record<ToolName, Tool> = {
@@ -133,6 +137,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     ellipse: new ShapeTool(context, "ellipse"),
     arrow: new ShapeTool(context, "arrow"),
     text: new TextTool(context),
+    note: new NoteTool(context),
     eraser: new EraserTool(context),
   };
   let toolName: ToolName = "pen";
@@ -157,7 +162,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    return { tool: toolName, color: style.color, width: style.width, canUndo: board.canUndo, canRedo: board.canRedo };
+    const { color, width, noteColor } = style;
+    return { tool: toolName, color, width, noteColor, canUndo: board.canUndo, canRedo: board.canRedo };
   }
 
   function emitState(): void {
@@ -210,7 +216,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (sceneDirty) {
       sceneDirty = false;
       prepare(sceneCtx);
-      for (const object of board.objects) if (!hidden.has(object.id)) drawObject(sceneCtx, object);
+      for (const object of board.objects) {
+        // An object being written in a field: a text is left out, a note drawn without its text.
+        if (!editing.has(object.id)) drawObject(sceneCtx, object, measure);
+        else if (object.type === "note") drawObject(sceneCtx, object, measure, true);
+      }
     }
     if (liveDirty) {
       liveDirty = false;
@@ -382,8 +392,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     setTool,
     setColor(color) {
-      if (!COLORS.some((c) => c.value === color) || color === style.color) return;
-      style = { ...style, color };
+      // The two lists share no value, so the colour says which one it is.
+      if (NOTE_COLORS.some((c) => c.value === color)) {
+        if (color === style.noteColor) return;
+        style = { ...style, noteColor: color };
+      } else {
+        if (!COLORS.some((c) => c.value === color) || color === style.color) return;
+        style = { ...style, color };
+      }
       tool.styleChanged?.();
       emitState();
     },
