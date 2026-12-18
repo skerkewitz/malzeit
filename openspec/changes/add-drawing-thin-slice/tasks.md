@@ -2,12 +2,12 @@
 
 ## 1. Server
 
-- [ ] 1.1 Create `server/run.py` and the package `server/malzeit_server/` with the command line (`--host`, `--port`, `--app-dir`) and Python 3.9 compatible code; verify `python3 server/run.py --help` lists the options
-- [ ] 1.2 Implement the restricted request handler (app folder only, no directory listings, explicit content types, cache headers, short log line); verify with unittest tests for `/`, a file under `assets/`, a 404, and the traversal paths `/../server/main.py` and `/%2e%2e/server/main.py`
-- [ ] 1.3 Implement binding (all interfaces on 8080 by default, `allow_reuse_address` off on Windows) and the "port in use" exit message; verify with a test that occupies a port and checks the exit code and message
-- [ ] 1.4 Implement printing the addresses to share (localhost plus each non-loopback IPv4 address); verify with a test of the address function and a test of the start output
-- [ ] 1.5 Implement the missing-build message and a clean stop on Ctrl+C; verify with a test for the missing `web/dist` and by stopping the server by hand
-- [ ] 1.6 Add `malzeit.sh` and `malzeit.cmd` that pass their arguments to `server/run.py` (`py -3` first, then `python` on Windows); verify `./malzeit.sh --help` prints the options
+- [x] 1.1 Create `server/run.py` and the package `server/malzeit_server/` with the command line (`--host`, `--port`, `--app-dir`) and Python 3.9 compatible code; verify `python3 server/run.py --help` lists the options
+- [x] 1.2 Implement the restricted request handler (app folder only, no directory listings, explicit content types, cache headers, short log line); verify with unittest tests for `/`, a file under `assets/`, a 404, and the traversal paths `/../server/main.py` and `/%2e%2e/server/main.py`
+- [x] 1.3 Implement binding (all interfaces on 8080 by default, `allow_reuse_address` off on Windows) and the "port in use" exit message; verify with a test that occupies a port and checks the exit code and message
+- [x] 1.4 Implement printing the addresses to share (localhost plus each non-loopback IPv4 address); verify with a test of the address function and a test of the start output
+- [x] 1.5 Implement the missing-build message and a clean stop on Ctrl+C; verify with a test for the missing `web/dist` and by stopping the server by hand
+- [x] 1.6 Add `malzeit.sh` and `malzeit.cmd` that pass their arguments to `server/run.py` (`py -3` first, then `python` on Windows); verify `./malzeit.sh --help` prints the options
 
 ## 2. Web project
 

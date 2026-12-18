@@ -1,0 +1,184 @@
+"""Tests for the server spec: serving, restrictions, start, addresses, stop."""
+
+from __future__ import annotations
+
+import http.client
+import io
+import ipaddress
+import os
+import socket
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+from malzeit_server import cli
+from malzeit_server.server import AppServer, local_ipv4_addresses, share_urls
+
+SECRET = "not for the browser"
+
+
+class AppFolder:
+    """A temporary built app next to a secret file that must never be served."""
+
+    def __init__(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = self.tmp.name
+        self.app = os.path.join(root, "dist")
+        os.makedirs(os.path.join(self.app, "assets"))
+        self._write("index.html", "<!doctype html><title>malzeit</title>")
+        self._write("assets/app-1a2b.js", "console.log('hi')")
+        self._write("assets/app-1a2b.css", "body{}")
+        with open(os.path.join(root, "secret.txt"), "w") as f:
+            f.write(SECRET)
+        self.secret = os.path.join(root, "secret.txt")
+
+    def _write(self, name, text):
+        with open(os.path.join(self.app, name), "w") as f:
+            f.write(text)
+
+    def cleanup(self):
+        self.tmp.cleanup()
+
+
+class ServingTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = AppFolder()
+        self.server = AppServer(("127.0.0.1", 0), self.folder.app, quiet=True)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.folder.cleanup()
+
+    def get(self, path):
+        # http.client sends the path exactly as given, without normalising "..".
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            conn.request("GET", path)
+            response = conn.getresponse()
+            return response.status, dict(response.getheaders()), response.read().decode()
+        finally:
+            conn.close()
+
+    def test_root_serves_the_app_page(self):
+        status, headers, body = self.get("/")
+        self.assertEqual(status, 200)
+        self.assertIn("<title>malzeit</title>", body)
+        self.assertTrue(headers["Content-type"].startswith("text/html"))
+        self.assertEqual(headers["Cache-Control"], "no-cache")
+
+    def test_assets_have_browser_content_types_and_long_cache(self):
+        status, headers, _ = self.get("/assets/app-1a2b.js")
+        self.assertEqual(status, 200)
+        self.assertTrue(headers["Content-type"].startswith("text/javascript"))
+        self.assertIn("immutable", headers["Cache-Control"])
+        _, headers, _ = self.get("/assets/app-1a2b.css")
+        self.assertTrue(headers["Content-type"].startswith("text/css"))
+
+    def test_unknown_path_is_404(self):
+        status, _, _ = self.get("/no-such-file.js")
+        self.assertEqual(status, 404)
+
+    def test_no_directory_listing(self):
+        status, _, body = self.get("/assets/")
+        self.assertEqual(status, 404)
+        self.assertNotIn("app-1a2b.js", body)
+
+    def test_paths_that_leave_the_app_folder_are_404(self):
+        for path in ("/../secret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt",
+                     "/..%2fsecret.txt", "/%2e%2e%2fsecret.txt"):
+            with self.subTest(path=path):
+                status, _, body = self.get(path)
+                self.assertEqual(status, 404)
+                self.assertNotIn(SECRET, body)
+
+    def test_symlink_out_of_the_app_folder_is_404(self):
+        link = os.path.join(self.folder.app, "leak.txt")
+        try:
+            os.symlink(self.folder.secret, link)
+        except (OSError, NotImplementedError):
+            self.skipTest("cannot create symlinks here")
+        status, _, body = self.get("/leak.txt")
+        self.assertEqual(status, 404)
+        self.assertNotIn(SECRET, body)
+
+
+class StartTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = AppFolder()
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def test_defaults_listen_on_all_interfaces_port_8080(self):
+        args = cli.parse_args([])
+        self.assertEqual(args.host, "0.0.0.0")
+        self.assertEqual(args.port, 8080)
+
+    def test_port_option(self):
+        self.assertEqual(cli.parse_args(["--port", "9000"]).port, 9000)
+
+    def test_start_prints_where_to_open_it(self):
+        out = io.StringIO()
+        args = cli.parse_args(["--host", "127.0.0.1", "--port", "0", "--app-dir", self.folder.app])
+        server = cli.start(args, out, quiet=True)
+        try:
+            port = server.server_address[1]
+            self.assertIn("http://localhost:%d/" % port, out.getvalue())
+            self.assertIn("Ctrl+C", out.getvalue())
+        finally:
+            server.server_close()
+
+    def test_port_in_use_explains_and_fails(self):
+        with socket.socket() as taken:
+            taken.bind(("127.0.0.1", 0))
+            taken.listen()
+            port = taken.getsockname()[1]
+            out = io.StringIO()
+            code = cli.main(
+                ["--host", "127.0.0.1", "--port", str(port), "--app-dir", self.folder.app], out
+            )
+        self.assertEqual(code, 1)
+        self.assertIn("Port %d is already in use" % port, out.getvalue())
+        self.assertIn("--port", out.getvalue())
+        self.assertNotIn("Traceback", out.getvalue())
+
+    def test_missing_build_names_the_build_command(self):
+        out = io.StringIO()
+        missing = os.path.join(self.folder.tmp.name, "no-dist")
+        code = cli.main(["--app-dir", missing, "--port", "0"], out)
+        self.assertEqual(code, 1)
+        self.assertIn("npm run build", out.getvalue())
+
+    def test_ctrl_c_stops_cleanly(self):
+        out = io.StringIO()
+        with mock.patch.object(AppServer, "serve_forever", side_effect=KeyboardInterrupt):
+            code = cli.main(["--host", "127.0.0.1", "--port", "0", "--app-dir", self.folder.app], out)
+        self.assertEqual(code, 0)
+        self.assertIn("malzeit stopped.", out.getvalue())
+        self.assertNotIn("Traceback", out.getvalue())
+
+
+class AddressTest(unittest.TestCase):
+    def test_local_addresses_are_ipv4_without_loopback(self):
+        for address in local_ipv4_addresses():
+            parsed = ipaddress.IPv4Address(address)
+            self.assertFalse(parsed.is_loopback)
+
+    def test_all_interfaces_lists_localhost_and_each_address(self):
+        here, shared = share_urls("0.0.0.0", 8080, ["192.168.1.20"])
+        self.assertEqual(here, ["http://localhost:8080/"])
+        self.assertEqual(shared, ["http://192.168.1.20:8080/"])
+
+    def test_loopback_has_nothing_to_share(self):
+        here, shared = share_urls("127.0.0.1", 8080, ["192.168.1.20"])
+        self.assertEqual(here, ["http://localhost:8080/"])
+        self.assertEqual(shared, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
