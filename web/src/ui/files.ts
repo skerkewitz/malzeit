@@ -1,5 +1,6 @@
-// Saving the board as a download (board-files spec). A download and a file input work without
-// a secure context, unlike the File System Access API, so they work over plain HTTP too.
+// Saving the board and its images as downloads (board-files and board-export specs). A
+// download and a file input work without a secure context, unlike the File System Access API,
+// so they work over plain HTTP too.
 
 export const EXTENSION = ".malzeit";
 
@@ -15,10 +16,15 @@ export function boardName(fileName: string): string {
   return dot > 0 ? fileName.slice(0, dot) : fileName;
 }
 
-/** Hands `text` to the browser as a download named `fileName`. */
-export function download(fileName: string, text: string): void {
-  // octet-stream, so that no browser swaps the extension for .json.
-  const url = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
+/** A board file's content as a Blob: octet-stream, so that no browser swaps the extension
+ * for .json. */
+export function boardBlob(text: string): Blob {
+  return new Blob([text], { type: "application/octet-stream" });
+}
+
+/** Hands `blob` to the browser as a download named `fileName`. */
+export function download(fileName: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = fileName;

@@ -6,9 +6,14 @@ import { fontFor, LINE_HEIGHT, splitLines, type Measure } from "./text";
 import type { BoardObject, NoteObject } from "./types";
 
 /** Where the glyphs of a line start below the top of its line box, as in a textarea. */
-const HALF_LEADING = (LINE_HEIGHT - 1) / 2;
+export const HALF_LEADING = (LINE_HEIGHT - 1) / 2;
 
-const NOTE_TEXT_COLOR = "#1e1e1e";
+export const NOTE_TEXT_COLOR = "#1e1e1e";
+
+/** Where a note's text starts: its lines are centred in the note. */
+export function noteTextTop(note: NoteObject, size: number, lineCount: number): number {
+  return note.y + (note.h - lineCount * LINE_HEIGHT * size) / 2;
+}
 
 /** Draws `o`. `withoutText` leaves out a note's text while it is being written in the field. */
 export function drawObject(ctx: CanvasRenderingContext2D, o: BoardObject, measure: Measure, withoutText = false): void {
@@ -74,7 +79,7 @@ function drawNote(ctx: CanvasRenderingContext2D, note: NoteObject, measure: Meas
   ctx.restore();
   if (withoutText || note.text === "") return;
   const { size, lines } = noteLayout(note, measure);
-  const top = y + (h - lines.length * LINE_HEIGHT * size) / 2;
+  const top = noteTextTop(note, size, lines.length);
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);

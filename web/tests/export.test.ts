@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { EXPORT_MARGIN, exportArea, pngScale, PNG_MAX_SIDE, toSvg } from "../src/engine/export";
+import { HALF_LEADING } from "../src/engine/render";
+import { LINE_HEIGHT, type Measure } from "../src/engine/text";
+import type { BoardObject } from "../src/engine/types";
+
+// Every character is half as wide as the font size; the baseline is 0.8 sizes below the top.
+const measure: Measure = (line, size) => line.length * size * 0.5;
+const ascent = (size: number) => size * 0.8;
+
+const rect: BoardObject = { id: "r", type: "rect", x: 100, y: 50, w: 200, h: 100, color: "#e03131", width: 6 };
+
+const svg = (objects: BoardObject[], background: "white" | "transparent" = "white") => toSvg(objects, measure, ascent, background)!;
+
+describe("exportArea", () => {
+  it("widens the bounds by the margin on every side", () => {
+    expect(EXPORT_MARGIN).toBe(24);
+    expect(exportArea([rect], measure)).toEqual({ x: 76, y: 26, w: 248, h: 148 });
+  });
+
+  it("is null for no objects", () => {
+    expect(exportArea([], measure)).toBeNull();
+    expect(toSvg([], measure, ascent, "white")).toBeNull();
+  });
+});
+
+describe("pngScale", () => {
+  it("is two pixels per unit for a small area", () => {
+    expect(pngScale({ x: 0, y: 0, w: 248, h: 148 })).toBe(2);
+  });
+
+  it("brings the longer side of a large area to the maximum", () => {
+    const scale = pngScale({ x: 0, y: 0, w: 10048, h: 300 });
+    expect(10048 * scale).toBeCloseTo(PNG_MAX_SIDE);
+  });
+});
+
+describe("toSvg", () => {
+  it("is measured in board units over the export area", () => {
+    const out = svg([rect]);
+    expect(out).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="248" height="148" viewBox="76 26 248 148">/);
+    expect(out.trimEnd().endsWith("</svg>")).toBe(true);
+  });
+
+  it("fills the area white, or leaves it out when transparent", () => {
+    expect(svg([rect])).toContain('<rect x="76" y="26" width="248" height="148" fill="#ffffff"/>');
+    expect(svg([rect], "transparent")).not.toContain('fill="#ffffff"');
+  });
+
+  it("draws a rectangle with its colour and width", () => {
+    expect(svg([rect])).toContain(
+      '<rect x="100" y="50" width="200" height="100" fill="none" stroke="#e03131" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
+    );
+  });
+
+  it("draws an ellipse around its centre", () => {
+    const out = svg([{ id: "e", type: "ellipse", x: 0, y: 0, w: 100, h: 50, color: "#1971c2", width: 3 }]);
+    expect(out).toContain('<ellipse cx="50" cy="25" rx="50" ry="25" fill="none" stroke="#1971c2" stroke-width="3"');
+  });
+
+  it("draws a line", () => {
+    const out = svg([{ id: "l", type: "line", x1: 0, y1: 0, x2: 100, y2: 0, color: "#1e1e1e", width: 1.5 }]);
+    expect(out).toContain('<line x1="0" y1="0" x2="100" y2="0" fill="none" stroke="#1e1e1e" stroke-width="1.5"');
+  });
+
+  it("draws an arrow with its head", () => {
+    const out = svg([{ id: "a", type: "arrow", x1: 0, y1: 0, x2: 100, y2: 0, color: "#1971c2", width: 3 }]);
+    // Head length 8 + 3 * 3 = 17 at 30 degrees: back 14.72, out 8.5.
+    expect(out).toContain('<path d="M0 0 L100 0 M85.28 -8.5 L100 0 L85.28 8.5" fill="none" stroke="#1971c2" stroke-width="3"');
+  });
+
+  it("draws a stroke along the board's curve", () => {
+    const out = svg([{ id: "s", type: "stroke", points: [0, 0, 10, 0, 10, 10], color: "#2f9e44", width: 3 }]);
+    expect(out).toContain('<path d="M0 0 L5 0 Q10 0 10 5 L10 10" fill="none" stroke="#2f9e44" stroke-width="3"');
+  });
+
+  it("draws a dot as a circle", () => {
+    const out = svg([{ id: "d", type: "stroke", points: [5, 5, 5, 5], color: "#1e1e1e", width: 6 }]);
+    expect(out).toContain('<circle cx="5" cy="5" r="3" fill="#1e1e1e"/>');
+  });
+
+  it("writes a text as one text element per line, at the baseline", () => {
+    const out = svg([{ id: "t", type: "text", x: 10, y: 20, text: "one\ntwo", size: 20, color: "#e03131" }]);
+    const base = 20 + HALF_LEADING * 20 + 16;
+    expect(out).toContain('<g fill="#e03131" font-family="system-ui, sans-serif" font-size="20">');
+    expect(out).toContain(`<text x="10" y="${base}" xml:space="preserve" style="white-space: pre">one</text>`);
+    expect(out).toContain(`<text x="10" y="${base + LINE_HEIGHT * 20}" xml:space="preserve" style="white-space: pre">two</text>`);
+  });
+
+  it("keeps spaces and escapes markup", () => {
+    const out = svg([{ id: "t", type: "text", x: 0, y: 0, text: 'a  <b> & "c"\u0001', size: 16, color: "#1e1e1e" }]);
+    expect(out).toContain('>a  &lt;b&gt; &amp; "c"</text>');
+  });
+
+  it("draws a note with its shadow and its text centred inside a clip", () => {
+    const note: BoardObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "Login service", color: "#fcc2d7" };
+    const out = svg([note]);
+    expect(out).toContain('<filter id="note-shadow"');
+    expect(out).toContain('<feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.18"/>');
+    expect(out).toContain('<clipPath id="note-clip-1"><rect x="0" y="0" width="200" height="200"/></clipPath>');
+    expect(out).toContain('<rect x="0" y="0" width="200" height="200" fill="#fcc2d7" filter="url(#note-shadow)"/>');
+    expect(out).toMatch(/<g fill="#1e1e1e" text-anchor="middle" clip-path="url\(#note-clip-1\)" font-family="system-ui, sans-serif" font-size="[\d.]+">/);
+    // The text runs past 168 units at size 32, so it is wrapped onto two lines.
+    expect(out).toMatch(/<text x="100" y="[\d.]+"[^>]*>Login<\/text>/);
+    expect(out).toMatch(/<text x="100" y="[\d.]+"[^>]*>service<\/text>/);
+    for (const [, y] of out.matchAll(/<text x="100" y="([\d.]+)"/g)) {
+      expect(Number(y)).toBeGreaterThan(0);
+      expect(Number(y)).toBeLessThan(200);
+    }
+  });
+
+  it("gives every note its own clip, and an empty note no text", () => {
+    const a: BoardObject = { id: "a", type: "note", x: 0, y: 0, w: 200, h: 200, text: "A", color: "#ffec99" };
+    const b: BoardObject = { id: "b", type: "note", x: 300, y: 0, w: 200, h: 200, text: "", color: "#ffec99" };
+    const c: BoardObject = { id: "c", type: "note", x: 600, y: 0, w: 200, h: 200, text: "C", color: "#ffec99" };
+    const out = svg([a, b, c]);
+    expect(out.match(/<filter /g)).toHaveLength(1);
+    expect(out).toContain('id="note-clip-1"');
+    expect(out).not.toContain('id="note-clip-2"');
+    expect(out).toContain('id="note-clip-3"');
+    expect(out.match(/<text /g)).toHaveLength(2);
+  });
+
+  it("keeps the drawing order", () => {
+    const ellipse: BoardObject = { id: "e", type: "ellipse", x: 0, y: 0, w: 10, h: 10, color: "#1971c2", width: 3 };
+    const out = svg([ellipse, rect]);
+    expect(out.indexOf("<ellipse")).toBeLessThan(out.indexOf('<rect x="100"'));
+  });
+});

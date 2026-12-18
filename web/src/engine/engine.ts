@@ -17,6 +17,7 @@ import { SelectTool } from "./tools/select";
 import { ShapeTool } from "./tools/shape";
 import { TextTool } from "./tools/text";
 import { boundsOf } from "./transform";
+import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Point, Tool, ToolContext, ToolName } from "./tools/tool";
 import type { BoardObject, View } from "./types";
 
@@ -68,6 +69,9 @@ export interface Engine {
   /** Calls `listener` after every change to the board's objects: each recorded change, undo
    * and redo. Live steps of a drag are not changes. Returns a function to stop. */
   onBoardChange(listener: () => void): () => void;
+  /** An image of the selected objects, or of the whole board when nothing is selected, after
+   * finishing an open text or note; null when there is nothing to export (board-export spec). */
+  exportImage(format: "png" | "svg", background: Background): Promise<Blob> | null;
   destroy(): void;
 }
 
@@ -131,6 +135,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const font = fontFor(size);
     if (measureCtx.font !== font) measureCtx.font = font;
     return measureCtx.measureText(line).width;
+  };
+  // How far the canvas puts the alphabetic baseline below the top it draws text from, so that
+  // SVG text, which is placed by its baseline, lines up with the board.
+  const ascent: Ascent = (size) => {
+    const font = fontFor(size);
+    if (measureCtx.font !== font) measureCtx.font = font;
+    measureCtx.textBaseline = "alphabetic";
+    const fromBaseline = measureCtx.measureText("Hg").fontBoundingBoxAscent;
+    measureCtx.textBaseline = "top";
+    const fromTop = measureCtx.measureText("Hg").fontBoundingBoxAscent;
+    measureCtx.textBaseline = "alphabetic";
+    const offset = fromBaseline - fromTop;
+    return Number.isFinite(offset) ? offset : 0.8 * size;
   };
 
   function makeCanvas(): HTMLCanvasElement {
@@ -430,8 +447,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setView(zoomAt(view, ...screenPoint(e), wheelZoomFactor(pixels)));
   }
 
-  function isTextField(target: EventTarget | null): boolean {
+  /** Whether a key or clipboard event belongs to something other than the board: a text field,
+   * or a dialog, where Escape, Delete or a letter must not change the board (board-export
+   * spec, "Keys in the dialog"). */
+  function notForBoard(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) return false;
+    if (target.closest("dialog")) return true;
     if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
     return target instanceof HTMLInputElement && !["range", "checkbox", "radio", "button"].includes(target.type);
   }
@@ -446,7 +467,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** Writes the selection to the clipboard of `e`; false when there is nothing to copy. */
   function copy(e: ClipboardEvent): boolean {
-    if (isTextField(e.target) || !e.clipboardData || selection.size === 0 || gesture.kind !== "none") return false;
+    if (notForBoard(e.target) || !e.clipboardData || selection.size === 0 || gesture.kind !== "none") return false;
     const { text, html } = toClipboard(selectedObjects());
     e.clipboardData.setData("text/plain", text);
     e.clipboardData.setData("text/html", html);
@@ -464,7 +485,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function onPaste(e: ClipboardEvent): void {
     // A field takes the paste itself (spec: "Paste while writing").
-    if (isTextField(e.target) || !e.clipboardData || gesture.kind !== "none") return;
+    if (notForBoard(e.target) || !e.clipboardData || gesture.kind !== "none") return;
     const [sx, sy] = pointer ?? [width / 2, height / 2];
     const [x, y] = toCanvas(view, sx, sy);
     const objects = fromHtml(e.clipboardData.getData("text/html"));
@@ -493,7 +514,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function onKeyDown(e: KeyboardEvent): void {
-    if (isTextField(e.target)) return;
+    if (notForBoard(e.target)) return;
     if (e.key === "Shift") tool.shiftChanged?.(true);
     if (e.key === "Alt") {
       // Keeps Firefox from showing its menu bar when Alt is released.
@@ -683,6 +704,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     onBoardChange(listener) {
       boardListeners.add(listener);
       return () => boardListeners.delete(listener);
+    },
+    exportImage(format, background) {
+      if (gesture.kind === "none") tool.finish?.();
+      const objects = selection.size ? board.objects.filter((o) => selection.has(o.id)) : board.objects;
+      if (objects.length === 0) return null;
+      if (format === "svg") {
+        const svg = toSvg(objects, measure, ascent, background)!;
+        return Promise.resolve(new Blob([svg], { type: "image/svg+xml" }));
+      }
+      const canvas = drawPng(objects, measure, background)!;
+      return new Promise((resolve, reject) =>
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not draw the image."))), "image/png"),
+      );
     },
     destroy() {
       tool.finish?.();
