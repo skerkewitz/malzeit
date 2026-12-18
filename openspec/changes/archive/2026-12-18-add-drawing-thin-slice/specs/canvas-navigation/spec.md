@@ -1,0 +1,68 @@
+# Spec Delta
+
+## Purpose
+
+The canvas is the endless white surface everything in malzeit is drawn on. This capability
+covers how it fills the page and how a user moves around it with a mouse.
+
+## ADDED Requirements
+
+### Requirement: Endless white canvas
+The canvas SHALL fill the browser window, have a plain white background, and have no edges:
+it can be moved in every direction without limit.
+
+#### Scenario: Open the app
+- **WHEN** the app's page has loaded
+- **THEN** a white canvas fills the whole window, with no scroll bars
+
+#### Scenario: Window resized
+- **WHEN** the user resizes the browser window
+- **THEN** the canvas fills the new size, and what was drawn keeps its position relative to the top left corner of the window
+
+### Requirement: Pan with the mouse
+The user SHALL move the view by dragging with the middle mouse button, or with the left button
+while holding the space bar. Panning SHALL NOT draw.
+
+#### Scenario: Middle-button drag
+- **WHEN** the user drags with the middle mouse button pressed
+- **THEN** the canvas moves with the pointer, and no stroke is drawn
+
+#### Scenario: Space and drag
+- **WHEN** the user holds the space bar and drags with the left mouse button
+- **THEN** the canvas moves with the pointer, and no stroke is drawn
+
+### Requirement: Zoom at the pointer
+Turning the mouse wheel SHALL zoom in and out around the point under the pointer, between 10%
+and 800%.
+
+#### Scenario: Zoom in
+- **WHEN** the user turns the wheel away from them with the pointer over a point of a drawing
+- **THEN** the view zooms in, and that point of the drawing stays under the pointer
+
+#### Scenario: Zoom limits
+- **WHEN** the user keeps zooming in past 800% or out past 10%
+- **THEN** the zoom stays at the limit
+
+### Requirement: Show and reset the zoom
+The page SHALL show the current zoom as a percentage. Clicking it SHALL set the zoom back to
+100% around the centre of the window.
+
+#### Scenario: Reset the zoom
+- **WHEN** the zoom is 250% and the user clicks the zoom display
+- **THEN** the zoom becomes 100% and the display shows 100%
+
+### Requirement: Canvas gestures stay on the canvas
+Wheel turns and drags on the canvas SHALL NOT scroll or zoom the browser page, and the
+browser's context menu SHALL NOT open on the canvas.
+
+#### Scenario: Ctrl and wheel
+- **WHEN** the user holds Ctrl and turns the wheel over the canvas
+- **THEN** the canvas zooms and the browser's page zoom stays as it was
+
+### Requirement: Sharp on high-density screens
+The canvas SHALL be drawn at the screen's device pixel ratio, so lines are not blurred on
+high-density screens.
+
+#### Scenario: Screen with device pixel ratio 2
+- **WHEN** the app runs on a screen with a device pixel ratio of 2
+- **THEN** the canvas is drawn with two device pixels for each CSS pixel in both directions

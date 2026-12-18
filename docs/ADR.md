@@ -29,3 +29,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HK9Y68F | [The browser app is TypeScript built with Vite, with Svelte for the UI and plain TypeScript for the canvas](adr/6HK9Y68F-the-browser-app-is-typescript-built-with-vite-with.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y7A7 | [Live updates start with Server-Sent Events and POST behind a transport interface](adr/6HK9Y7A7-live-updates-start-with-server-sent-events-and.md) | Accepted | 2026-12-18 |
 | ADR-6HKAXG55 | [Feature branches are squash-merged into main until the first release, then into develop](adr/6HKAXG55-feature-branches-are-squash-merged-into-main-until.md) | Accepted | 2026-12-18 |
+| ADR-6HKC2RSF | [The canvas engine renders with the Canvas 2D API](adr/6HKC2RSF-the-canvas-engine-renders-with-the-canvas-2d-api.md) | Accepted | 2026-12-18 |

@@ -24,7 +24,19 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
   the transport, which sits behind one interface on each side, because a switch to WebSocket
   is expected (ADR-6HK9Y7A7).
 
-There is no code yet. The first OpenSpec change sets up the layout.
+## Code layout
+
+- `server/`: the Python server. `server/run.py` is the entry point the start scripts
+  `malzeit.sh` and `malzeit.cmd` call; the package is `server/malzeit_server/`, its tests
+  (`unittest`, no pytest) are in `server/tests/`. Code must run on Python 3.9: no `match`, no
+  `X | Y` outside annotations, `from __future__ import annotations` where annotations use
+  newer syntax.
+- `web/`: the browser app. `web/src/engine/` is the canvas engine (no Svelte, no imports from
+  `ui/`; `web/tests/engine-boundary.test.ts` checks it), `web/src/ui/` the Svelte components,
+  `web/tests/` the Vitest tests. The build goes to `web/dist/`, which the server serves.
+- The page is not a secure context when a colleague opens it over plain HTTP at a network
+  address. Use only browser APIs that work without one: `crypto.getRandomValues`, not
+  `crypto.randomUUID`.
 
 ## How work is done
 
@@ -86,10 +98,11 @@ The steps are the `sker-pr` skill. For this project:
   with `git branch -D`. If the remote branch was already deleted on GitHub, skip
   `git push origin --delete`.
 - Worktrees: `malzeit-wt/<branch>`, next to the main checkout. After creating one, run
-  `./apmw install` in it.
-- Verify: `python3 dev/check_adr.py` and `OPENSPEC_TELEMETRY=0 npx -y @fission-ai/openspec@2.4.1
-  validate --all --strict`. CI runs the same on every pull request. The app's build and tests
-  join this list with the first code.
+  `./apmw install` and `cd web && npm ci` in it.
+- Verify: `python3 dev/check_adr.py`, `OPENSPEC_TELEMETRY=0 openspec validate --all --strict`,
+  `python3 -m unittest discover -s server/tests -t server`, and in `web/`: `npm run check`,
+  `npm run build`, `npm test` (after the build, so the test of the built files runs). CI runs
+  the same on every pull request, the server tests on Python 3.9 and 3.14.
 - What follows, in a description: the OpenSpec change it implements and archives, the
   documents of the table above that it brought in step, and any new record with what it
   decides.

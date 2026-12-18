@@ -1,0 +1,63 @@
+"""The HTTP server and the addresses it can be reached at."""
+
+from __future__ import annotations
+
+import functools
+import os
+import socket
+import socketserver
+from http.server import ThreadingHTTPServer
+
+from malzeit_server.handler import AppHandler
+
+ALL_INTERFACES = "0.0.0.0"
+
+
+class AppServer(ThreadingHTTPServer):
+    """Serves the app folder with one thread per connection."""
+
+    daemon_threads = True
+    # On Windows SO_REUSEADDR lets a second process bind a port that is in use, without an
+    # error. Elsewhere it only lets a restart bind while old connections time out.
+    allow_reuse_address = os.name != "nt"
+
+    def __init__(self, address: tuple[str, int], app_dir: str, quiet: bool = False):
+        self.quiet = quiet
+        handler = functools.partial(AppHandler, directory=app_dir)
+        super().__init__(address, handler)
+
+    def server_bind(self):
+        # HTTPServer.server_bind looks up the host's full name, a DNS query that can hang on
+        # company networks. Nothing here needs the name.
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = host
+        self.server_port = port
+
+
+def local_ipv4_addresses() -> list[str]:
+    """The machine's IPv4 addresses other than loopback, sorted."""
+    found = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            found.add(info[4][0])
+    except OSError:
+        pass
+    # Connecting a UDP socket sends no packet; it only picks the interface that would be used
+    # for that address, which adds the address of the default route.
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("10.255.255.255", 1))
+            found.add(probe.getsockname()[0])
+    except OSError:
+        pass
+    return sorted(a for a in found if not a.startswith("127.") and a != "0.0.0.0")
+
+
+def share_urls(host: str, port: int, addresses: list[str]) -> tuple[list[str], list[str]]:
+    """The URLs to open on this machine and the URLs to give to colleagues."""
+    if host in (ALL_INTERFACES, ""):
+        return ["http://localhost:%d/" % port], ["http://%s:%d/" % (a, port) for a in addresses]
+    if host in ("127.0.0.1", "localhost"):
+        return ["http://localhost:%d/" % port], []
+    return ["http://%s:%d/" % (host, port)], ["http://%s:%d/" % (host, port)]
