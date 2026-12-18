@@ -1,11 +1,50 @@
-/** A freehand stroke. `points` is a flat list x0, y0, x1, y1, ... in canvas units (ADR-6HK9Y5RS). */
+// The objects on the board, in canvas units (ADR-6HK9Y5RS). The .malzeit file format and live
+// collaboration build on these shapes later.
+
 export interface Stroke {
   id: string;
   type: "stroke";
+  /** Flat list x0, y0, x1, y1, ... */
   points: number[];
+  color: string;
   width: number;
+}
+
+export interface LineObject {
+  id: string;
+  type: "line" | "arrow";
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color: string;
+  width: number;
+}
+
+/** Rectangles and ellipses are stored normalised: (x, y) is the top left corner, w and h >= 0. */
+export interface BoxObject {
+  id: string;
+  type: "rect" | "ellipse";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: string;
+  width: number;
+}
+
+/** (x, y) is the top left corner of the first line; `size` is the font size. */
+export interface TextObject {
+  id: string;
+  type: "text";
+  x: number;
+  y: number;
+  text: string;
+  size: number;
   color: string;
 }
+
+export type BoardObject = Stroke | LineObject | BoxObject | TextObject;
 
 /** What part of the canvas the window shows: canvas point p appears at (p - (x, y)) * zoom. */
 export interface View {

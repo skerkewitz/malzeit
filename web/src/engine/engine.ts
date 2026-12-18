@@ -1,34 +1,72 @@
-// The canvas engine: two stacked canvases, the view, the strokes, and the mouse input.
+// The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
+import { Board, type Op } from "./board";
 import { panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
-import { isDot, traceCurve } from "./curve";
-import { newId } from "./ids";
-import { DEFAULT_PEN, StrokeBuilder, type PenSettings } from "./smoothing";
-import type { Stroke, View } from "./types";
+import { drawObject } from "./render";
+import { DEFAULT_PEN, type PenSettings } from "./smoothing";
+import { COLORS, DEFAULT_STYLE, WIDTHS, type Style } from "./style";
+import { fontFor, type Measure } from "./text";
+import { EraserTool } from "./tools/eraser";
+import { PenTool } from "./tools/pen";
+import { ShapeTool } from "./tools/shape";
+import { TextTool } from "./tools/text";
+import type { Point, Tool, ToolContext, ToolName } from "./tools/tool";
+import type { BoardObject, View } from "./types";
+
+export interface EngineState {
+  tool: ToolName;
+  color: string;
+  width: number;
+  canUndo: boolean;
+  canRedo: boolean;
+}
 
 export interface Engine {
   /** Changes the pen settings; they apply from the next stroke on. */
   setSettings(settings: Partial<PenSettings>): void;
   getSettings(): PenSettings;
+  setTool(tool: ToolName): void;
+  /** One of the values of COLORS; other values are ignored. */
+  setColor(color: string): void;
+  /** One of the values of WIDTHS; other values are ignored. */
+  setWidth(width: number): void;
+  undo(): void;
+  redo(): void;
   /** Sets the zoom back to 100% around the centre of the window. */
   resetZoom(): void;
   /** Calls `listener` now and whenever the view changes. Returns a function to stop. */
   onViewChange(listener: (view: View) => void): () => void;
+  /** Calls `listener` now and whenever the tool, the style or what can be undone changes. */
+  onStateChange(listener: (state: EngineState) => void): () => void;
+  /** A copy of the objects on the board, in drawing order. */
+  getObjects(): BoardObject[];
   destroy(): void;
 }
 
-const STROKE_COLOR = "#000";
+/** The single-letter keys that pick a tool (tool-selection spec). */
+export const TOOL_KEYS: Record<string, ToolName> = {
+  p: "pen",
+  l: "line",
+  r: "rect",
+  o: "ellipse",
+  a: "arrow",
+  t: "text",
+  e: "eraser",
+};
 
 type Gesture =
   | { kind: "none" }
-  | { kind: "draw"; pointerId: number; builder: StrokeBuilder; width: number }
+  | { kind: "tool"; pointerId: number }
   | { kind: "pan"; pointerId: number; lastX: number; lastY: number };
 
 export function createEngine(container: HTMLElement, settings: Partial<PenSettings> = {}): Engine {
   let pen: PenSettings = { ...DEFAULT_PEN, ...settings };
+  let style: Style = { ...DEFAULT_STYLE };
   let view: View = { x: 0, y: 0, zoom: 1 };
-  const strokes: Stroke[] = [];
-  const listeners = new Set<(view: View) => void>();
+  const board = new Board();
+  const hidden = new Set<string>();
+  const viewListeners = new Set<(view: View) => void>();
+  const stateListeners = new Set<(state: EngineState) => void>();
   let gesture: Gesture = { kind: "none" };
   let spaceDown = false;
   let width = 0;
@@ -43,16 +81,102 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const scene = makeCanvas();
   const live = makeCanvas();
   live.style.touchAction = "none";
-  live.style.cursor = "crosshair";
   container.append(scene, live);
   const sceneCtx = scene.getContext("2d")!;
   // desynchronized lowers the delay between drawing and the screen where browsers support it.
   const liveCtx = (live.getContext("2d", { desynchronized: true }) ?? live.getContext("2d"))!;
 
+  // One context for measuring text, shared by hit testing and the text field.
+  const measureCtx = document.createElement("canvas").getContext("2d")!;
+  const measure: Measure = (line, size) => {
+    const font = fontFor(size);
+    if (measureCtx.font !== font) measureCtx.font = font;
+    return measureCtx.measureText(line).width;
+  };
+
   function makeCanvas(): HTMLCanvasElement {
     const canvas = document.createElement("canvas");
     Object.assign(canvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", display: "block" });
     return canvas;
+  }
+
+  // --- tools --------------------------------------------------------------------------
+
+  const context: ToolContext = {
+    board,
+    view: () => view,
+    style: () => style,
+    pen: () => pen,
+    commit(op: Op) {
+      board.commit(op);
+      sceneChanged();
+      emitState();
+    },
+    record(op: Op) {
+      board.record(op);
+      sceneChanged();
+      emitState();
+    },
+    sceneChanged,
+    previewChanged() {
+      liveDirty = true;
+      schedule();
+    },
+    measure,
+    hidden,
+    container,
+  };
+  const tools: Record<ToolName, Tool> = {
+    pen: new PenTool(context),
+    line: new ShapeTool(context, "line"),
+    rect: new ShapeTool(context, "rect"),
+    ellipse: new ShapeTool(context, "ellipse"),
+    arrow: new ShapeTool(context, "arrow"),
+    text: new TextTool(context),
+    eraser: new EraserTool(context),
+  };
+  let toolName: ToolName = "pen";
+  let tool: Tool = tools.pen;
+
+  function setTool(name: ToolName): void {
+    if (!(name in tools) || name === toolName) return;
+    if (gesture.kind === "tool") return;
+    tool.finish?.();
+    toolName = name;
+    tool = tools[name];
+    updateCursor();
+    liveDirty = true;
+    schedule();
+    emitState();
+  }
+
+  function updateCursor(): void {
+    if (gesture.kind === "pan") live.style.cursor = "grabbing";
+    else if (spaceDown && gesture.kind === "none") live.style.cursor = "grab";
+    else live.style.cursor = tool.cursor;
+  }
+
+  function state(): EngineState {
+    return { tool: toolName, color: style.color, width: style.width, canUndo: board.canUndo, canRedo: board.canRedo };
+  }
+
+  function emitState(): void {
+    const current = state();
+    for (const listener of stateListeners) listener(current);
+  }
+
+  function undo(): void {
+    if (gesture.kind === "tool") return;
+    tool.finish?.();
+    if (board.undo()) sceneChanged();
+    emitState();
+  }
+
+  function redo(): void {
+    if (gesture.kind === "tool") return;
+    tool.finish?.();
+    if (board.redo()) sceneChanged();
+    emitState();
   }
 
   // --- size and drawing ---------------------------------------------------------------
@@ -76,17 +200,22 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (!frame) frame = requestAnimationFrame(render);
   }
 
+  function sceneChanged(): void {
+    sceneDirty = true;
+    schedule();
+  }
+
   function render(): void {
     frame = 0;
     if (sceneDirty) {
       sceneDirty = false;
       prepare(sceneCtx);
-      for (const stroke of strokes) drawStroke(sceneCtx, stroke.points, stroke.width, stroke.color);
+      for (const object of board.objects) if (!hidden.has(object.id)) drawObject(sceneCtx, object);
     }
     if (liveDirty) {
       liveDirty = false;
       prepare(liveCtx);
-      if (gesture.kind === "draw") drawStroke(liveCtx, gesture.builder.preview(), gesture.width, STROKE_COLOR);
+      tool.preview(liveCtx);
     }
   }
 
@@ -98,27 +227,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     ctx.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
   }
 
-  function drawStroke(ctx: CanvasRenderingContext2D, points: number[], lineWidth: number, color: string): void {
-    ctx.beginPath();
-    if (isDot(points)) {
-      ctx.arc(points[0], points[1], lineWidth / 2, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.fill();
-      return;
-    }
-    traceCurve(ctx, points);
-    ctx.lineWidth = lineWidth;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = color;
-    ctx.stroke();
-  }
-
   function setView(next: View): void {
     view = next;
     sceneDirty = liveDirty = true;
     schedule();
-    for (const listener of listeners) listener(view);
+    tool.viewChanged?.();
+    for (const listener of viewListeners) listener(view);
   }
 
   // --- input --------------------------------------------------------------------------
@@ -127,22 +241,25 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return [e.clientX - left, e.clientY - top];
   }
 
+  function canvasPoint(e: PointerEvent): Point {
+    const [x, y] = toCanvas(view, ...screenPoint(e));
+    return { x, y };
+  }
+
   function onPointerDown(e: PointerEvent): void {
     if (gesture.kind !== "none") return;
     const pan = e.button === 1 || (e.button === 0 && spaceDown);
     if (!pan && e.button !== 0) return;
     e.preventDefault();
     live.setPointerCapture(e.pointerId);
-    const [sx, sy] = screenPoint(e);
     if (pan) {
+      const [sx, sy] = screenPoint(e);
       gesture = { kind: "pan", pointerId: e.pointerId, lastX: sx, lastY: sy };
-      live.style.cursor = "grabbing";
+      updateCursor();
       return;
     }
-    const [x, y] = toCanvas(view, sx, sy);
-    gesture = { kind: "draw", pointerId: e.pointerId, builder: new StrokeBuilder(x, y, pen, view.zoom), width: pen.width };
-    liveDirty = true;
-    schedule();
+    gesture = { kind: "tool", pointerId: e.pointerId };
+    tool.down(canvasPoint(e), e);
   }
 
   function onPointerMove(e: PointerEvent): void {
@@ -158,24 +275,18 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     }
     // Coalesced events hold the positions the browser merged into this one event.
     const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
-    for (const event of events.length ? events : [e]) {
-      const [x, y] = toCanvas(view, ...screenPoint(event));
-      gesture.builder.add(x, y);
-    }
-    liveDirty = true;
-    schedule();
+    tool.move((events.length ? events : [e]).map(canvasPoint), e);
   }
 
   function onPointerUp(e: PointerEvent): void {
     if (gesture.kind === "none" || e.pointerId !== gesture.pointerId) return;
-    if (gesture.kind === "draw") {
-      strokes.push({ id: newId(), type: "stroke", points: gesture.builder.finish(), width: gesture.width, color: STROKE_COLOR });
-      sceneDirty = true;
-    }
+    const ended = gesture;
     gesture = { kind: "none" };
-    live.style.cursor = spaceDown ? "grab" : "crosshair";
-    liveDirty = true;
-    schedule();
+    if (ended.kind === "tool") {
+      if (e.type === "pointercancel") tool.cancel();
+      else tool.up(canvasPoint(e), e);
+    }
+    updateCursor();
   }
 
   function onWheel(e: WheelEvent): void {
@@ -193,23 +304,47 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function onKeyDown(e: KeyboardEvent): void {
-    if (e.code !== "Space" || isTextField(e.target)) return;
-    e.preventDefault();
-    if (!spaceDown) {
-      spaceDown = true;
-      if (gesture.kind === "none") live.style.cursor = "grab";
+    if (isTextField(e.target)) return;
+    if (e.key === "Shift") tool.shiftChanged?.(true);
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (!spaceDown) {
+        spaceDown = true;
+        updateCursor();
+      }
+      return;
+    }
+    const key = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      // Ctrl on Windows and Linux, Command on macOS (undo-history spec).
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if ((key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey)) {
+        e.preventDefault();
+        redo();
+      }
+      return;
+    }
+    if (e.altKey || e.ctrlKey || e.metaKey || gesture.kind !== "none") return;
+    const name = TOOL_KEYS[key];
+    if (name) {
+      e.preventDefault();
+      setTool(name);
     }
   }
 
   function onKeyUp(e: KeyboardEvent): void {
+    if (e.key === "Shift") tool.shiftChanged?.(false);
     if (e.code !== "Space") return;
     spaceDown = false;
-    if (gesture.kind === "none") live.style.cursor = "crosshair";
+    updateCursor();
   }
 
   function onBlur(): void {
     spaceDown = false;
-    if (gesture.kind === "none") live.style.cursor = "crosshair";
+    tool.shiftChanged?.(false);
+    updateCursor();
   }
 
   const preventDefault = (e: Event) => e.preventDefault();
@@ -222,10 +357,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   live.addEventListener("pointermove", onPointerMove);
   live.addEventListener("pointerup", onPointerUp);
   live.addEventListener("pointercancel", onPointerUp);
-  live.addEventListener("wheel", onWheel, { passive: false });
   live.addEventListener("contextmenu", preventDefault);
   live.addEventListener("mousedown", onMouseDown);
   live.addEventListener("auxclick", preventDefault);
+  // On the container, so the wheel also zooms over the text field.
+  container.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
@@ -235,6 +371,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   // another screen; the container's size does not always change with it.
   window.addEventListener("resize", resize);
   resize();
+  updateCursor();
 
   return {
     setSettings(next) {
@@ -243,24 +380,50 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     getSettings() {
       return { ...pen };
     },
+    setTool,
+    setColor(color) {
+      if (!COLORS.some((c) => c.value === color) || color === style.color) return;
+      style = { ...style, color };
+      tool.styleChanged?.();
+      emitState();
+    },
+    setWidth(next) {
+      if (!WIDTHS.some((w) => w.value === next) || next === style.width) return;
+      style = { ...style, width: next };
+      tool.styleChanged?.();
+      emitState();
+    },
+    undo,
+    redo,
     resetZoom() {
       setView(zoomTo(view, width / 2, height / 2, 1));
     },
     onViewChange(listener) {
-      listeners.add(listener);
+      viewListeners.add(listener);
       listener(view);
-      return () => listeners.delete(listener);
+      return () => viewListeners.delete(listener);
+    },
+    onStateChange(listener) {
+      stateListeners.add(listener);
+      listener(state());
+      return () => stateListeners.delete(listener);
+    },
+    getObjects() {
+      return structuredClone(board.objects);
     },
     destroy() {
+      tool.finish?.();
       cancelAnimationFrame(frame);
       observer.disconnect();
+      container.removeEventListener("wheel", onWheel);
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
       scene.remove();
       live.remove();
-      listeners.clear();
+      viewListeners.clear();
+      stateListeners.clear();
     },
   };
 }

@@ -1,0 +1,28 @@
+// The colours and widths new objects are drawn with (drawing-style spec).
+
+export const COLORS = [
+  { name: "Black", value: "#1e1e1e" },
+  { name: "Red", value: "#e03131" },
+  { name: "Blue", value: "#1971c2" },
+  { name: "Green", value: "#2f9e44" },
+  { name: "Orange", value: "#f08c00" },
+  { name: "Grey", value: "#868e96" },
+] as const;
+
+export const WIDTHS = [
+  { name: "Thin", value: 1.5, textSize: 16 },
+  { name: "Medium", value: 3, textSize: 24 },
+  { name: "Thick", value: 6, textSize: 36 },
+] as const;
+
+export interface Style {
+  color: string;
+  width: number;
+}
+
+export const DEFAULT_STYLE: Style = { color: COLORS[0].value, width: WIDTHS[1].value };
+
+/** The font size of text written with `width` selected. */
+export function textSizeFor(width: number): number {
+  return (WIDTHS.find((w) => w.value === width) ?? WIDTHS[1]).textSize;
+}

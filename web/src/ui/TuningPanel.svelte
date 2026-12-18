@@ -11,7 +11,6 @@
   const fields: { key: keyof PenSettings; label: string; unit: string }[] = [
     { key: "smoothing", label: "Smoothing", unit: "" },
     { key: "minDistance", label: "Min. point distance", unit: " px" },
-    { key: "width", label: "Width", unit: "" },
   ];
 
   function apply(): void {

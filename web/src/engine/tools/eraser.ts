@@ -1,0 +1,76 @@
+// The eraser: removes every object the pointer touches; one drag is one undo step.
+import type { Placed } from "../board";
+import { hits } from "../hit";
+import type { Point, Tool, ToolContext } from "./tool";
+
+/** How far from an object's line, in screen pixels, the eraser still reaches. */
+export const ERASER_REACH = 6;
+
+const CIRCLE =
+  `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">` +
+  `<circle cx="8" cy="8" r="${ERASER_REACH}" fill="white" fill-opacity="0.6" stroke="black" stroke-width="1"/></svg>`;
+
+export class EraserTool implements Tool {
+  readonly cursor = `url("data:image/svg+xml,${encodeURIComponent(CIRCLE)}") 8 8, crosshair`;
+  private drag: { last: Point; removed: Placed[]; original: Map<string, number> } | null = null;
+
+  constructor(private readonly ctx: ToolContext) {}
+
+  down(p: Point): void {
+    // Indices before the drag, so undo puts each object back where it was.
+    const original = new Map(this.ctx.board.objects.map((o, i) => [o.id, i] as [string, number]));
+    this.drag = { last: p, removed: [], original };
+    this.eraseAt(p);
+  }
+
+  move(points: Point[]): void {
+    if (!this.drag) return;
+    // Step along the path so a fast move does not jump over a thin line.
+    const reach = ERASER_REACH / this.ctx.view().zoom;
+    for (const p of points) {
+      const { last } = this.drag;
+      const steps = Math.max(1, Math.ceil(Math.hypot(p.x - last.x, p.y - last.y) / reach));
+      for (let i = 1; i <= steps; i++) {
+        this.eraseAt({ x: last.x + ((p.x - last.x) * i) / steps, y: last.y + ((p.y - last.y) * i) / steps });
+      }
+      this.drag.last = p;
+    }
+  }
+
+  up(): void {
+    this.endDrag();
+  }
+
+  cancel(): void {
+    this.endDrag();
+  }
+
+  preview(): void {}
+
+  busy(): boolean {
+    return this.drag !== null;
+  }
+
+  private eraseAt(p: Point): void {
+    if (!this.drag) return;
+    const objects = this.ctx.board.objects;
+    const reach = ERASER_REACH / this.ctx.view().zoom;
+    let changed = false;
+    for (let i = objects.length - 1; i >= 0; i--) {
+      const o = objects[i];
+      if (!this.ctx.hidden.has(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) {
+        objects.splice(i, 1);
+        this.drag.removed.push({ object: o, index: this.drag.original.get(o.id)! });
+        changed = true;
+      }
+    }
+    if (changed) this.ctx.sceneChanged();
+  }
+
+  private endDrag(): void {
+    if (!this.drag) return;
+    const { removed } = this.drag;
+    this.drag = null;
+    if (removed.length) this.ctx.record({ kind: "remove", items: removed.sort((a, b) => a.index - b.index) });
+  }
+}

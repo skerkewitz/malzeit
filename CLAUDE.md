@@ -33,7 +33,8 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
   newer syntax.
 - `web/`: the browser app. `web/src/engine/` is the canvas engine (no Svelte, no imports from
   `ui/`; `web/tests/engine-boundary.test.ts` checks it), `web/src/ui/` the Svelte components,
-  `web/tests/` the Vitest tests. The build goes to `web/dist/`, which the server serves.
+  `web/tests/` the Vitest tests, `web/e2e/` the browser tests (Playwright, against the Python
+  server and the build; `npx playwright install chromium` once per machine). The build goes to `web/dist/`, which the server serves.
 - The page is not a secure context when a colleague opens it over plain HTTP at a network
   address. Use only browser APIs that work without one: `crypto.getRandomValues`, not
   `crypto.randomUUID`.
@@ -101,8 +102,9 @@ The steps are the `sker-pr` skill. For this project:
   `./apmw install` and `cd web && npm ci` in it.
 - Verify: `python3 dev/check_adr.py`, `OPENSPEC_TELEMETRY=0 openspec validate --all --strict`,
   `python3 -m unittest discover -s server/tests -t server`, and in `web/`: `npm run check`,
-  `npm run build`, `npm test` (after the build, so the test of the built files runs). CI runs
-  the same on every pull request, the server tests on Python 3.9 and 3.14.
+  `npm run build`, `npm test` (after the build, so the test of the built files runs),
+  `npm run e2e` (the browser tests, on that build). CI runs the same on every pull request,
+  the server tests on Python 3.9 and 3.14, the browser tests in Chromium.
 - What follows, in a description: the OpenSpec change it implements and archives, the
   documents of the table above that it brought in step, and any new record with what it
   decides.

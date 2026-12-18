@@ -4,5 +4,5 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [svelte()],
   build: { outDir: "dist", emptyOutDir: true },
-  test: { environment: "node" },
+  test: { environment: "node", include: ["tests/**/*.test.ts"] },
 });

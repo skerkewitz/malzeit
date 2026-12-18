@@ -1,3 +1,5 @@
-export { createEngine, type Engine } from "./engine";
+export { createEngine, TOOL_KEYS, type Engine, type EngineState } from "./engine";
 export { DEFAULT_PEN, PEN_LIMITS, type PenSettings } from "./smoothing";
-export type { Stroke, View } from "./types";
+export { COLORS, DEFAULT_STYLE, WIDTHS, type Style } from "./style";
+export type { ToolName } from "./tools/tool";
+export type { BoardObject, View } from "./types";
