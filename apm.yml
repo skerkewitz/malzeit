@@ -1,0 +1,11 @@
+name: malzeit
+version: 0.1.0
+description: Agent skills malzeit installs with ./apmw install
+targets:
+  - claude
+dependencies:
+  apm:
+    - skerkewitz/agent-packages/packages/sker-project#sker-project/v1.2.0
+  mcp: []
+includes: auto
+scripts: {}

@@ -1,0 +1,21 @@
+schema: spec-driven
+skillsScope: project
+
+# Constraints an agent cannot infer from the code. Why each holds is in docs/adr/.
+context: |
+  malzeit is an endless-canvas whiteboard in the browser for sketching during calls at work;
+  docs/vision.md describes the product. Hard constraints:
+  - Running malzeit needs nothing but Python 3: the server uses the standard library only (ADR-6HK9Y1XX).
+  - No requests to external services at run time: no CDN, every library is bundled (ADR-6HK9Y204).
+  - Rooms are joined by a UUID link and a screen name, never accounts (ADR-6HK9Y3J5).
+  - One driver changes the board at a time; the others watch (ADR-6HK9Y421).
+  - Board content is vector objects, saved as versioned JSON (.malzeit) (ADR-6HK9Y5RS).
+  - Canvas engine in plain TypeScript, UI in Svelte, built with Vite (ADR-6HK9Y68F).
+  - Messages are transport-independent JSON; the transport sits behind one interface (ADR-6HK9Y7A7).
+  - Most users draw with a mouse.
+
+rules:
+  design:
+    - Cite ADRs by ID instead of repeating their reasons. A lasting decision made here gets a new ADR in the same pull request.
+  specs:
+    - Behaviour that has to feel right (stroke smoothing, latency, shape recognition) is specified only after a prototype has settled it.

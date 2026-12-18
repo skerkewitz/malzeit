@@ -1,0 +1,30 @@
+# Architecture decision records
+
+Decisions taken for this project, oldest first. Each record is a file of its own in `docs/adr/`,
+named by its ID and the start of its title, and states the context, the decision, the
+alternatives weighed where there were any, and what follows from it. To change a decision, add a
+new record that supersedes or amends the old one instead of editing it, and change the status of
+the old one in this table. The status of a record is kept here only, so that an old record need
+not be edited when a later one changes it.
+
+A record's ID is 8 characters of Crockford's Base32, the digits and the capital letters without
+I, L, O and U: 6 for the moment it was made, in seconds since 2020-01-01 00:00 UTC, and 2 for a
+hash of its title. Records are cited by ID, as `ADR-<ID>`. The IDs sort by time, and so does this
+table; the date of a row is the day of its ID in UTC. Records written on different branches at
+the same time do not collide.
+
+`python3 dev/new_adr.py "Title"` makes the ID, the file and the row. `python3 dev/check_adr.py`
+checks that the table and the files agree and that every record cited exists.
+
+| ID | Decision | Status | Date |
+|---|---|---|---|
+| ADR-6HK9XVY0 | [Decisions are recorded as ADRs with IDs made from the time and the title](adr/6HK9XVY0-decisions-are-recorded-as-adrs-with-ids-made-from.md) | Accepted | 2026-12-18 |
+| ADR-6HK9XYQS | [Workflow skills come from the sker-project package, pinned in apm.yml](adr/6HK9XYQS-workflow-skills-come-from-the-sker-project-package.md) | Accepted | 2026-12-18 |
+| ADR-6HK9Y0TY | [What malzeit does is specified in OpenSpec, and changes go through OpenSpec change proposals](adr/6HK9Y0TY-what-malzeit-does-is-specified-in-openspec-and.md) | Accepted | 2026-12-18 |
+| ADR-6HK9Y1XX | [malzeit ships as a release zip whose server is Python with the standard library only](adr/6HK9Y1XX-malzeit-ships-as-a-release-zip-whose-server-is.md) | Accepted | 2026-12-18 |
+| ADR-6HK9Y204 | [malzeit makes no requests to external services at run time](adr/6HK9Y204-malzeit-makes-no-requests-to-external-services-at.md) | Accepted | 2026-12-18 |
+| ADR-6HK9Y3J5 | [Rooms are joined through an unguessable link and a screen name, without accounts](adr/6HK9Y3J5-rooms-are-joined-through-an-unguessable-link-and-a.md) | Accepted | 2026-12-18 |
+| ADR-6HK9Y421 | [One person at a time drives the board, and control is handed over](adr/6HK9Y421-one-person-at-a-time-drives-the-board-and-control.md) | Accepted | 2026-12-18 |
+| ADR-6HK9Y5RS | [The board is made of vector objects and saved as a JSON file](adr/6HK9Y5RS-the-board-is-made-of-vector-objects-and-saved-as-a.md) | Accepted | 2026-12-18 |
+| ADR-6HK9Y68F | [The browser app is TypeScript built with Vite, with Svelte for the UI and plain TypeScript for the canvas](adr/6HK9Y68F-the-browser-app-is-typescript-built-with-vite-with.md) | Accepted | 2026-12-18 |
+| ADR-6HK9Y7A7 | [Live updates start with Server-Sent Events and POST behind a transport interface](adr/6HK9Y7A7-live-updates-start-with-server-sent-events-and.md) | Accepted | 2026-12-18 |

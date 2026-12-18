@@ -1,0 +1,17 @@
+# Node and the Vite build
+node_modules/
+dist/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors
+.idea/
+.vscode/
+
+# APM (./apmw install): the downloaded packages and the skills they put into .claude/skills.
+apm_modules/
+.apm-local/
+.claude/skills/sker-*/
