@@ -7,8 +7,8 @@ Python 3 and contacts no service outside.
 
 **State:** prototype. You can draw with a pen, lines, rectangles, ellipses, arrows and text,
 place sticky notes, connect them with arrows, select, move, resize, copy and paste, erase,
-undo, pan and zoom. Nothing is saved yet, and there is no collaboration yet. `docs/vision.md` describes what malzeit is for and what the first version
-contains.
+undo, pan and zoom, and save the board to a file. There is no collaboration yet.
+`docs/vision.md` describes what malzeit is for and what the first version contains.
 
 ## Run it
 
@@ -57,6 +57,11 @@ instead (yellow, orange, pink, purple, blue, green); picking one while a note is
 recolours that note. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
 (Command on macOS), as do the arrows at the end of the toolbar. One eraser drag is one change,
 and so is one move or resize.
+
+Ctrl+S or the Save button next to undo and redo downloads the board as a `.malzeit` file
+(Command+S on macOS), also while you write a text or note. A new board is named after the
+date and time, such as `malzeit-2026-12-18-1430.malzeit`. Where the file goes is up to the
+browser.
 
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
 wheel to zoom; click the percentage in the bottom right corner to go back to 100%. Add

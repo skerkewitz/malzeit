@@ -79,6 +79,11 @@ export class Board {
     return this.page.evaluate(() => (window as unknown as { malzeit: { selection(): string[] } }).malzeit.selection());
   }
 
+  /** How many changes to the board the engine has reported since the page loaded. */
+  async boardChanges(): Promise<number> {
+    return this.page.evaluate(() => (window as unknown as { malzeit: { boardChanges(): number } }).malzeit.boardChanges());
+  }
+
   /** The ids of all objects on the board, in drawing order. */
   async ids(): Promise<string[]> {
     return (await this.objects()).map((o) => o.id);

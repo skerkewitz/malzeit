@@ -52,6 +52,13 @@ export interface Engine {
   getObjects(): BoardObject[];
   /** The ids of the selected objects, in drawing order. */
   getSelection(): string[];
+  /** Finishes a text or note that is open for writing, as a click outside it would. */
+  finishWriting(): void;
+  /** Whether a drag is in progress. */
+  busy(): boolean;
+  /** Calls `listener` after every change to the board's objects: each recorded change, undo
+   * and redo. Live steps of a drag are not changes. Returns a function to stop. */
+  onBoardChange(listener: () => void): () => void;
   destroy(): void;
 }
 
@@ -83,6 +90,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const selection = new Set<string>();
   const viewListeners = new Set<(view: View) => void>();
   const stateListeners = new Set<(state: EngineState) => void>();
+  const boardListeners = new Set<() => void>();
   let gesture: Gesture = { kind: "none" };
   let spaceDown = false;
   /** Where the pointer is over the canvas, in screen pixels, or null when it is elsewhere. */
@@ -215,6 +223,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     }
     board.record(op);
     boardChanged();
+    notifyBoard();
+  }
+
+  function notifyBoard(): void {
+    for (const listener of boardListeners) listener();
   }
 
   /** After a change to the board: drop selected ids that are gone, redraw, report. */
@@ -264,15 +277,17 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function undo(): void {
     if (gesture.kind === "tool") return;
     tool.finish?.();
-    board.undo();
+    const changed = board.undo();
     boardChanged();
+    if (changed) notifyBoard();
   }
 
   function redo(): void {
     if (gesture.kind === "tool") return;
     tool.finish?.();
-    board.redo();
+    const changed = board.redo();
     boardChanged();
+    if (changed) notifyBoard();
   }
 
   // --- size and drawing ---------------------------------------------------------------
@@ -623,6 +638,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     getSelection() {
       return board.objects.filter((o) => selection.has(o.id)).map((o) => o.id);
     },
+    finishWriting() {
+      if (gesture.kind === "none") tool.finish?.();
+    },
+    busy() {
+      return gesture.kind !== "none";
+    },
+    onBoardChange(listener) {
+      boardListeners.add(listener);
+      return () => boardListeners.delete(listener);
+    },
     destroy() {
       tool.finish?.();
       cancelAnimationFrame(frame);
@@ -639,6 +664,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       live.remove();
       viewListeners.clear();
       stateListeners.clear();
+      boardListeners.clear();
     },
   };
 }

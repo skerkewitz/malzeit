@@ -2,13 +2,13 @@
 
 ## 1. Format
 
-- [ ] 1.1 Add `format.ts` with the format version, `serializeBoard` and `parseBoard` (errors `not-malzeit`, `newer`, `invalid`; duplicate ids refused; bindings to missing ids dropped), and move the object check out of `clipboard.ts` into it; verify with Vitest tests for a round trip of every object type, each error, duplicate ids and dropped bindings, and that the clipboard tests still pass
+- [x] 1.1 Add `format.ts` with the format version, `serializeBoard` and `parseBoard` (errors `not-malzeit`, `newer`, `invalid`; duplicate ids refused; bindings to missing ids dropped), and move the object check out of `clipboard.ts` into it; verify with Vitest tests for a round trip of every object type, each error, duplicate ids and dropped bindings, and that the clipboard tests still pass
 
 ## 2. Saving
 
-- [ ] 2.1 Add `finishWriting()` and `onBoardChange(listener)` to the engine (called after every recorded change, undo and redo, not for live steps of a drag); verify with a browser test that a listener in the `?test` hook counts one call per stroke and per undo, and none while dragging
-- [ ] 2.2 Add `files.ts` (download through a blob and `<a download>`, the file name from the last file or the local date and time), the Save button and Ctrl+S in the capture phase (also while writing, finishing the field first; nothing during a drag); verify with Vitest tests for the file name and browser tests for the `board-files` scenarios "Save with the key", "Save while writing", "Everything comes back" (saving half) and "New board" with a fixed clock
-- [ ] 2.3 Write the decision record with `python3 dev/new_adr.py` (boards are saved as files through the browser and kept in its `localStorage`; the server stores no boards for now), and describe saving in `README.md`; verify with `python3 dev/check_adr.py`
+- [x] 2.1 Add `finishWriting()` and `onBoardChange(listener)` to the engine (called after every recorded change, undo and redo, not for live steps of a drag); verify with a browser test that a listener in the `?test` hook counts one call per stroke and per undo, and none while dragging
+- [x] 2.2 Add `files.ts` (download through a blob and `<a download>`, the file name from the last file or the local date and time), the Save button and Ctrl+S in the capture phase (also while writing, finishing the field first; nothing during a drag); verify with Vitest tests for the file name and browser tests for the `board-files` scenarios "Save with the key", "Save while writing", "Everything comes back" (saving half) and "New board" with a fixed clock
+- [x] 2.3 Write the decision record with `python3 dev/new_adr.py` (boards are saved as files through the browser and kept in its `localStorage`; the server stores no boards for now), and describe saving in `README.md`; verify with `python3 dev/check_adr.py`
 
 ## 3. Opening
 
