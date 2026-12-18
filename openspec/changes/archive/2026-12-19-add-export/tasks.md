@@ -18,7 +18,7 @@
 
 ## 4. Trying it
 
-- [ ] 4.1 The owner exports a selection and a whole board as PNG and SVG, opens the SVG in another program, and pastes a copied image into a Teams chat; record the result in the pull request
+- [x] 4.1 The owner exports a selection and a whole board as PNG and SVG, opens the SVG in another program, and pastes a copied image into a Teams chat; record the result in the pull request
 
 ## Workflow follow-up
 
