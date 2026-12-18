@@ -27,13 +27,13 @@
 
 ## 6. Clipboard
 
-- [ ] 6.1 Write and read the clipboard payload (plain text lines, HTML with the `data-malzeit` attribute, field checks, new ids, bindings kept inside the copy); verify with Vitest tests for a round trip, remapped ids and bindings, and a payload that fails the check
-- [ ] 6.2 Handle `copy`, `cut` and `paste` on the document (placement at the pointer or the middle of the window, pasted objects selected with the Select tool active, plain text as a text object, text fields left alone); verify with browser tests for the `clipboard` scenarios, including pasting in a second tab
+- [x] 6.1 Write and read the clipboard payload (plain text lines, HTML with the `data-malzeit` attribute, field checks, new ids, bindings kept inside the copy); verify with Vitest tests for a round trip, remapped ids and bindings, and a payload that fails the check
+- [x] 6.2 Handle `copy`, `cut` and `paste` on the document (placement at the pointer or the middle of the window, pasted objects selected with the Select tool active, plain text as a text object, text fields left alone); verify with browser tests for the `clipboard` scenarios, including pasting in a second tab
 
 ## 7. Double-click and documentation
 
-- [ ] 7.1 Open a text or note on a double-click with the Select tool, with the field following the view and Select staying active; verify with a browser test for "Double-click to write"
-- [ ] 7.2 Describe selecting, the lasso and Alt, moving, resizing, sticky arrows, deleting and the clipboard in `README.md`; verify the keys described match the browser tests
+- [x] 7.1 Open a text or note on a double-click with the Select tool, with the field following the view and Select staying active; verify with a browser test for "Double-click to write"
+- [x] 7.2 Describe selecting, the lasso and Alt, moving, resizing, sticky arrows, deleting and the clipboard in `README.md`; verify the keys described match the browser tests
 
 ## 8. Trying it
 

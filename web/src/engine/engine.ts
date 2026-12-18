@@ -1,7 +1,9 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
 import { applyOp, Board, placesOf, type Change, type Op } from "./board";
+import { copiesAt, fromHtml, toClipboard } from "./clipboard";
 import { followUps, touchedIds } from "./connectors";
+import { newId } from "./ids";
 import { panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { drawObject } from "./render";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
@@ -83,6 +85,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const stateListeners = new Set<(state: EngineState) => void>();
   let gesture: Gesture = { kind: "none" };
   let spaceDown = false;
+  /** Where the pointer is over the canvas, in screen pixels, or null when it is elsewhere. */
+  let pointer: [number, number] | null = null;
   let altDown = false;
   let width = 0;
   let height = 0;
@@ -360,6 +364,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function onPointerMove(e: PointerEvent): void {
+    pointer = screenPoint(e);
     if (gesture.kind === "none" && tool.hover) {
       tool.hover(canvasPoint(e));
       updateCursor();
@@ -402,6 +407,55 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (!(target instanceof HTMLElement)) return false;
     if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
     return target instanceof HTMLInputElement && !["range", "checkbox", "radio", "button"].includes(target.type);
+  }
+
+  // --- clipboard (clipboard spec) ---------------------------------------------------------
+  // The document's copy, cut and paste events work without a secure context, unlike
+  // navigator.clipboard, and a paste from the Windows clipboard history arrives as one too.
+
+  function selectedObjects(): BoardObject[] {
+    return board.objects.filter((o) => selection.has(o.id));
+  }
+
+  /** Writes the selection to the clipboard of `e`; false when there is nothing to copy. */
+  function copy(e: ClipboardEvent): boolean {
+    if (isTextField(e.target) || !e.clipboardData || selection.size === 0 || gesture.kind !== "none") return false;
+    const { text, html } = toClipboard(selectedObjects());
+    e.clipboardData.setData("text/plain", text);
+    e.clipboardData.setData("text/html", html);
+    e.preventDefault();
+    return true;
+  }
+
+  function onCopy(e: ClipboardEvent): void {
+    copy(e);
+  }
+
+  function onCut(e: ClipboardEvent): void {
+    if (copy(e)) deleteSelection();
+  }
+
+  function onPaste(e: ClipboardEvent): void {
+    // A field takes the paste itself (spec: "Paste while writing").
+    if (isTextField(e.target) || !e.clipboardData || gesture.kind !== "none") return;
+    const [sx, sy] = pointer ?? [width / 2, height / 2];
+    const [x, y] = toCanvas(view, sx, sy);
+    const objects = fromHtml(e.clipboardData.getData("text/html"));
+    let added: BoardObject[];
+    if (objects) {
+      added = copiesAt(objects, x, y, measure);
+    } else {
+      const text = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n").replace(/\s+$/, "");
+      if (!text.trim()) return;
+      added = [{ id: newId(), type: "text", x, y, text, size: textSizeFor(style.width), color: style.color }];
+    }
+    e.preventDefault();
+    setTool("select");
+    const start = board.objects.length;
+    context.commit({ kind: "add", items: added.map((object, i) => ({ object, index: start + i })) });
+    selection.clear();
+    for (const o of added) selection.add(o.id);
+    context.selectionChanged();
   }
 
   function setAlt(alt: boolean): void {
@@ -493,6 +547,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool.doubleClick?.({ x, y });
   };
   live.addEventListener("dblclick", onDoubleClick);
+  const onPointerLeave = () => {
+    pointer = null;
+  };
+  live.addEventListener("pointerleave", onPointerLeave);
+  document.addEventListener("copy", onCopy);
+  document.addEventListener("cut", onCut);
+  document.addEventListener("paste", onPaste);
   // On the container, so the wheel also zooms over the text field.
   container.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("keydown", onKeyDown);
@@ -571,6 +632,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCut);
+      document.removeEventListener("paste", onPaste);
       scene.remove();
       live.remove();
       viewListeners.clear();

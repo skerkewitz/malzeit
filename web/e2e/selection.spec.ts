@@ -232,3 +232,20 @@ test("Ctrl+A, Delete, Backspace and Escape act on the field while a note is writ
   expect((await board.objects()).map((o) => [o.type, o.text])).toEqual([["rect", undefined], ["note", ""]]);
   expect(await board.tool()).toBe("Select");
 });
+
+test("a note opened with a double-click follows the zoom", async ({ board, page }) => {
+  await note(board, 400, 400, "API");
+  await board.press("v");
+  await page.mouse.dblclick(400, 400);
+  await board.frame();
+  await page.mouse.move(700, 600);
+  await page.mouse.wheel(0, -200);
+  await board.frame();
+  const { x, zoom } = await board.view();
+  expect(zoom).toBeGreaterThan(1);
+  const box = (await board.noteField().boundingBox())!;
+  expect(box.x).toBeCloseTo((316 - x) * zoom, 0);
+  await expect(board.noteField()).toBeFocused();
+  expect(await board.tool()).toBe("Select");
+  await board.press("Escape");
+});

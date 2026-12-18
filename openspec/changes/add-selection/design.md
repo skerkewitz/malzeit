@@ -98,12 +98,15 @@ the objects as they were at the start, and record one `update` batch on release,
 does. A press and release closer than 3 screen pixels is a click.
 
 Resize: the opposite corner of the selection's bounds is the anchor; the scale per axis is the
-pointer's distance from the anchor over the original size. Shift, or a text in the selection,
+pointer's distance from the anchor over the original size. The handles are drawn and grabbed
+on the frame, 4 pixels outside the bounds, but the scale goes by the bounds, so the objects'
+corner moves exactly as far as the pointer. Shift, or a text in the selection,
 uses the larger of the two for both. The scale is clamped so the selection keeps at least 8
 screen pixels per side and never turns over.
 
-Double-click: the Select tool listens for the canvas's `dblclick`. On a text or note it asks
-the text or note tool to open that object. The engine then forwards `viewChanged` and
+Double-click: the Select tool listens for the canvas's `dblclick`. On the topmost text or note
+under the pointer, also one below a line (a connector's end often lies on a note), it asks the
+text or note tool to open that object. The Select tool then forwards `viewChanged` and
 `finish` to that tool until its field closes, so the open field behaves as with its own tool
 while Select stays active.
 

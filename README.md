@@ -6,8 +6,8 @@ colleague take over the board while you watch. It runs on your own machine with 
 Python 3 and contacts no service outside.
 
 **State:** prototype. You can draw with a pen, lines, rectangles, ellipses, arrows and text,
-place sticky notes, erase, undo, pan and zoom. Nothing is saved yet, and there is no
-collaboration yet. `docs/vision.md` describes what malzeit is for and what the first version
+place sticky notes, connect them with arrows, select, move, resize, copy and paste, erase,
+undo, pan and zoom. Nothing is saved yet, and there is no collaboration yet. `docs/vision.md` describes what malzeit is for and what the first version
 contains.
 
 ## Run it
@@ -29,21 +29,34 @@ mouse button. A tool stays active until you pick another.
 
 | Key | Tool | What a drag does |
 |---|---|---|
+| `V` | Select | On an object: moves it, or the whole selection. On empty space: selects what lies inside the box; with Alt held, inside a lasso |
+| `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
-| `L` | Line | Draws a straight line; with Shift in steps of 45° |
+| `L` | Line | Draws a straight line; with Shift in steps of 45°. An end drawn on a rectangle, ellipse, note or text sticks to it |
 | `R` | Rectangle | Draws a rectangle from corner to corner; with Shift a square |
 | `O` | Ellipse | Draws an ellipse in the box from corner to corner; with Shift a circle |
-| `A` | Arrow | Draws a line with a head at the end; with Shift in steps of 45° |
+| `A` | Arrow | Draws a line with a head at the end; with Shift in steps of 45°. Its ends stick as a line's do |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note |
 | `E` | Eraser | Removes every object the pointer touches: a note anywhere, a rectangle or ellipse only at its outline |
 
+With the Select tool, a click selects an object and a click with Shift adds it to the
+selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
+proportions; a text always keeps them), or the handle at an end of a single selected line or
+arrow to move that end. Ctrl+A selects everything, Escape selects nothing, and Delete or
+Backspace removes the selection. A double-click opens a text or note for writing. Ctrl+C,
+Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and
+from the Windows clipboard history (Windows+V); a paste lands under the pointer, and text
+from another program becomes a text. The stuck end of a line or arrow follows its object when
+that is moved or resized, and lets go when the line is moved without it.
+
 The toolbar has six colours and three widths (thin, medium, thick); they apply to everything
-drawn after you pick them. Text takes its size from the width. While the note tool is active,
-the toolbar shows six note colours instead (yellow, orange, pink, purple, blue, green);
-picking one while a note is open recolours that note. Notes cannot be moved yet. Ctrl+Z undoes
-the last change and Ctrl+Y or Ctrl+Shift+Z redoes it (Command on macOS), as do the arrows at
-the end of the toolbar. One eraser drag is one change.
+drawn after you pick them, and to the selected objects. Text takes its size from the width.
+While the note tool is active, or only notes are selected, the toolbar shows six note colours
+instead (yellow, orange, pink, purple, blue, green); picking one while a note is open
+recolours that note. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
+(Command on macOS), as do the arrows at the end of the toolbar. One eraser drag is one change,
+and so is one move or resize.
 
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
 wheel to zoom; click the percentage in the bottom right corner to go back to 100%. Add
