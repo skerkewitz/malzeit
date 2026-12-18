@@ -1,0 +1,34 @@
+# Spec Delta
+
+## Purpose
+
+Taking things off the board: whole objects at a time, as quickly as drawing them.
+
+## ADDED Requirements
+
+### Requirement: Erase what the pointer touches
+With the eraser, every object that the pointer comes within 6 screen pixels of while the left
+button is held SHALL be removed from the board at once. For strokes, lines, arrows and shapes
+this means their drawn line; for text, the box around the text.
+
+#### Scenario: Wipe over two strokes
+- **WHEN** the eraser is active and the user drags across two strokes
+- **THEN** both strokes disappear as the pointer reaches them
+
+#### Scenario: Click on a line
+- **WHEN** the eraser is active and the user clicks on a line
+- **THEN** the line is removed
+
+### Requirement: Only the outline counts
+Inside a rectangle or ellipse, away from its outline, the eraser SHALL NOT remove the shape.
+
+#### Scenario: Drag inside a rectangle
+- **WHEN** the user drags the eraser inside a large rectangle without touching its outline
+- **THEN** the rectangle stays
+
+### Requirement: The eraser's pointer
+While the eraser is active, the pointer over the canvas SHALL show as a small circle.
+
+#### Scenario: Pick the eraser
+- **WHEN** the user presses `E` with the pointer over the canvas
+- **THEN** the pointer shows as a circle
