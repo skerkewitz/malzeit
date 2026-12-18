@@ -100,6 +100,25 @@ export class Board {
   textField() {
     return this.page.getByRole("textbox", { name: "Text" });
   }
+
+  noteField() {
+    return this.page.getByRole("textbox", { name: "Note" });
+  }
+
+  /** How many CSS pixels within `r` of (x, y) are dark, such as text on a note. */
+  async darkPixels(x: number, y: number, r: number): Promise<number> {
+    return this.page.evaluate(
+      ([x, y, r]) => {
+        let count = 0;
+        const c = document.querySelector("canvas")!;
+        const dpr = c.width / c.clientWidth;
+        const d = c.getContext("2d")!.getImageData(Math.round((x - r) * dpr), Math.round((y - r) * dpr), Math.round(2 * r * dpr), Math.round(2 * r * dpr)).data;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] < 100 && d[i + 1] < 100 && d[i + 2] < 100) count++;
+        return count / (dpr * dpr);
+      },
+      [x, y, r],
+    );
+  }
 }
 
 /** Every test checks at its end that the page logged no error and asked no other host. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLORS, DEFAULT_STYLE, textSizeFor, WIDTHS } from "../src/engine/style";
+import { COLORS, DEFAULT_STYLE, NOTE_COLORS, textSizeFor, WIDTHS } from "../src/engine/style";
 
 describe("style", () => {
   it("has the six colours of the spec", () => {
@@ -10,8 +10,12 @@ describe("style", () => {
     expect(WIDTHS.map((w) => w.value)).toEqual([1.5, 3, 6]);
   });
 
-  it("starts with black and medium", () => {
-    expect(DEFAULT_STYLE).toEqual({ color: "#1e1e1e", width: 3 });
+  it("has the six note colours of the spec, yellow first", () => {
+    expect(NOTE_COLORS.map((c) => c.value)).toEqual(["#ffec99", "#ffd8a8", "#fcc2d7", "#d0bfff", "#a5d8ff", "#b2f2bb"]);
+  });
+
+  it("starts with black, medium and a yellow note", () => {
+    expect(DEFAULT_STYLE).toEqual({ color: "#1e1e1e", width: 3, noteColor: "#ffec99" });
   });
 
   it("gives text the size of the width", () => {

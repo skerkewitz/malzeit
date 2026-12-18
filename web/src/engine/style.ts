@@ -15,12 +15,23 @@ export const WIDTHS = [
   { name: "Thick", value: 6, textSize: 36 },
 ] as const;
 
+/** The colours of sticky notes (sticky-notes spec); light, so dark text stays readable. */
+export const NOTE_COLORS = [
+  { name: "Yellow", value: "#ffec99" },
+  { name: "Orange", value: "#ffd8a8" },
+  { name: "Pink", value: "#fcc2d7" },
+  { name: "Purple", value: "#d0bfff" },
+  { name: "Blue", value: "#a5d8ff" },
+  { name: "Green", value: "#b2f2bb" },
+] as const;
+
 export interface Style {
   color: string;
   width: number;
+  noteColor: string;
 }
 
-export const DEFAULT_STYLE: Style = { color: COLORS[0].value, width: WIDTHS[1].value };
+export const DEFAULT_STYLE: Style = { color: COLORS[0].value, width: WIDTHS[1].value, noteColor: NOTE_COLORS[0].value };
 
 /** The font size of text written with `width` selected. */
 export function textSizeFor(width: number): number {

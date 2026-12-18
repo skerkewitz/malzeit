@@ -1,0 +1,80 @@
+// The field a text or a note is written in: a plain <textarea> over the canvas
+// (ADR-6HK9Y68F). Its owner decides where it sits and how large its font is.
+import { FONT_FAMILY, LINE_HEIGHT } from "../text";
+
+export interface FieldOwner {
+  /** Puts the field in place; called when its text changes. */
+  place(): void;
+  /** Ends writing: on Escape, and when the focus moves to another part of the page. */
+  finish(): void;
+}
+
+export interface FieldOptions {
+  /** The accessible name, such as "Text". */
+  label: string;
+  /** Whether lines wrap at the field's width (a note) or only at typed breaks (a text). */
+  wrap: boolean;
+}
+
+export class EditField {
+  readonly element: HTMLTextAreaElement;
+
+  constructor(
+    container: HTMLElement,
+    private readonly owner: FieldOwner,
+    options: FieldOptions,
+  ) {
+    const field = document.createElement("textarea");
+    field.wrap = options.wrap ? "soft" : "off";
+    field.spellcheck = false;
+    field.setAttribute("aria-label", options.label);
+    Object.assign(field.style, {
+      position: "absolute",
+      margin: "0",
+      padding: "0",
+      border: "0",
+      outline: "1px dashed #adb5bd",
+      background: "transparent",
+      resize: "none",
+      overflow: "hidden",
+      whiteSpace: options.wrap ? "pre-wrap" : "pre",
+      overflowWrap: options.wrap ? "anywhere" : "normal",
+      textAlign: options.wrap ? "center" : "left",
+      fontFamily: FONT_FAMILY,
+      lineHeight: String(LINE_HEIGHT),
+    });
+    field.addEventListener("input", () => owner.place());
+    field.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        owner.finish();
+      }
+    });
+    field.addEventListener("blur", this.onBlur);
+    container.append(field);
+    this.element = field;
+  }
+
+  get value(): string {
+    return this.element.value;
+  }
+
+  /** Shows `text` and puts the caret at its end. */
+  focus(text: string): void {
+    this.element.value = text;
+    this.owner.place();
+    this.element.focus();
+    this.element.setSelectionRange(text.length, text.length);
+  }
+
+  close(): void {
+    this.element.removeEventListener("blur", this.onBlur);
+    this.element.remove();
+  }
+
+  /** Leaving the field for another element of the page finishes writing; switching to
+   * another window does not, so a text survives a look at the call. */
+  private readonly onBlur = (): void => {
+    if (document.hasFocus()) this.owner.finish();
+  };
+}

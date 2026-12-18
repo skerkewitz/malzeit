@@ -1,6 +1,6 @@
 <script lang="ts">
   // The tools, colours, widths, undo and redo (tool-selection, drawing-style, undo-history specs).
-  import { COLORS, TOOL_KEYS, WIDTHS, type Engine, type EngineState, type ToolName } from "../engine";
+  import { COLORS, NOTE_COLORS, TOOL_KEYS, WIDTHS, type Engine, type EngineState, type ToolName } from "../engine";
 
   let { engine, state }: { engine: Engine; state: EngineState } = $props();
 
@@ -14,8 +14,14 @@
     { name: "ellipse", label: "Ellipse", icon: "M12 6c4.4 0 8 2.7 8 6s-3.6 6-8 6-8-2.7-8-6 3.6-6 8-6z" },
     { name: "arrow", label: "Arrow", icon: "M5 19 19 5M10 5h9v9" },
     { name: "text", label: "Text", icon: "M5 6V4h14v2M12 4v16M9 20h6" },
+    { name: "note", label: "Note", icon: "M4 4h16v10l-6 6H4zM20 14h-6v6" },
     { name: "eraser", label: "Eraser", icon: "m15 4 5 5-9 9H7l-3-3zM10 9l5 5M9 20h11" },
   ];
+
+  // The note tool has colours of its own and no widths (sticky-notes spec).
+  let notes = $derived(state.tool === "note");
+  let colors = $derived(notes ? NOTE_COLORS : COLORS);
+  let selectedColor = $derived(notes ? state.noteColor : state.color);
 
   // Keeps the focus where it is, so a click on the toolbar does not end the text being written
   // through a lost focus, and Space does not press the button again.
@@ -36,13 +42,13 @@
     </button>
   {/each}
   <span class="divider"></span>
-  {#each COLORS as color (color.value)}
+  {#each colors as color (color.value)}
     <button
       type="button"
       class="swatch"
       title={color.name}
       aria-label={color.name}
-      aria-pressed={state.color === color.value}
+      aria-pressed={selectedColor === color.value}
       onmousedown={keepFocus}
       onclick={() => engine.setColor(color.value)}
     >
@@ -56,7 +62,8 @@
       class="width"
       title={width.name}
       aria-label={width.name}
-      aria-pressed={state.width === width.value}
+      aria-pressed={!notes && state.width === width.value}
+      disabled={notes}
       onmousedown={keepFocus}
       onclick={() => engine.setWidth(width.value)}
     >
@@ -130,6 +137,8 @@
     width: 16px;
     height: 16px;
     border-radius: 50%;
+    /* The light note colours need an edge on the white toolbar. */
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
   }
 
   .swatch[aria-pressed="true"] {
@@ -144,6 +153,10 @@
 
   .width[aria-pressed="true"] span {
     background: #1971c2;
+  }
+
+  .width:disabled span {
+    background: #ccc;
   }
 
   .divider {

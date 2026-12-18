@@ -58,7 +58,7 @@ export class ShapeTool implements Tool {
 
   preview(c: CanvasRenderingContext2D): void {
     const shape = this.shape();
-    if (shape) drawObject(c, shape);
+    if (shape) drawObject(c, shape, this.ctx.measure);
   }
 
   busy(): boolean {

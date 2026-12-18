@@ -5,7 +5,7 @@ import type { Style } from "../style";
 import type { Measure } from "../text";
 import type { View } from "../types";
 
-export type ToolName = "pen" | "line" | "rect" | "ellipse" | "arrow" | "text" | "eraser";
+export type ToolName = "pen" | "line" | "rect" | "ellipse" | "arrow" | "text" | "note" | "eraser";
 
 export interface ToolContext {
   readonly board: Board;
@@ -21,8 +21,8 @@ export interface ToolContext {
   /** Redraw the live layer, where the tool's preview is. */
   previewChanged(): void;
   measure: Measure;
-  /** Objects the scene must not draw, such as a text that is being written. */
-  readonly hidden: Set<string>;
+  /** Objects being written in a field: the scene leaves out a text, and a note's text. */
+  readonly editing: Set<string>;
   /** The element the canvases are in, for the text field. */
   readonly container: HTMLElement;
 }

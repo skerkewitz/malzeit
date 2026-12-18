@@ -39,7 +39,7 @@ export class PenTool implements Tool {
   preview(c: CanvasRenderingContext2D): void {
     if (!this.drawing) return;
     const { builder, color, width } = this.drawing;
-    drawObject(c, { id: "", type: "stroke", points: builder.preview(), color, width });
+    drawObject(c, { id: "", type: "stroke", points: builder.preview(), color, width }, this.ctx.measure);
   }
 
   busy(): boolean {

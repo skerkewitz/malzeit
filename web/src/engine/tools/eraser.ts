@@ -58,7 +58,7 @@ export class EraserTool implements Tool {
     let changed = false;
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
-      if (!this.ctx.hidden.has(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) {
+      if (!this.ctx.editing.has(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) {
         objects.splice(i, 1);
         this.drag.removed.push({ object: o, index: this.drag.original.get(o.id)! });
         changed = true;

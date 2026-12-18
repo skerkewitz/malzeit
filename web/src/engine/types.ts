@@ -44,7 +44,19 @@ export interface TextObject {
   color: string;
 }
 
-export type BoardObject = Stroke | LineObject | BoxObject | TextObject;
+/** A sticky note: (x, y) is its top left corner. Its font size follows from text and size. */
+export interface NoteObject {
+  id: string;
+  type: "note";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text: string;
+  color: string;
+}
+
+export type BoardObject = Stroke | LineObject | BoxObject | TextObject | NoteObject;
 
 /** What part of the canvas the window shows: canvas point p appears at (p - (x, y)) * zoom. */
 export interface View {

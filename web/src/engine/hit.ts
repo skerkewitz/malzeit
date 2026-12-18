@@ -32,7 +32,14 @@ function ellipsePolyline(x: number, y: number, w: number, h: number): number[] {
   return points;
 }
 
-/** Distance from (px, py) to the drawn centre line of `o`; for text, 0 inside its box. */
+/** Distance to a filled box: 0 inside it. */
+function distanceToBox(px: number, py: number, box: { x: number; y: number; w: number; h: number }): number {
+  const dx = Math.max(box.x - px, 0, px - (box.x + box.w));
+  const dy = Math.max(box.y - py, 0, py - (box.y + box.h));
+  return Math.hypot(dx, dy);
+}
+
+/** Distance from (px, py) to the drawn centre line of `o`; for text and notes, 0 inside them. */
 export function distanceTo(o: BoardObject, px: number, py: number, measure: Measure): number {
   switch (o.type) {
     case "stroke":
@@ -51,17 +58,15 @@ export function distanceTo(o: BoardObject, px: number, py: number, measure: Meas
       return distanceToPolyline(px, py, [o.x, o.y, o.x + o.w, o.y, o.x + o.w, o.y + o.h, o.x, o.y + o.h, o.x, o.y]);
     case "ellipse":
       return distanceToPolyline(px, py, ellipsePolyline(o.x, o.y, o.w, o.h));
-    case "text": {
-      const box = textBox(o, measure);
-      const dx = Math.max(box.x - px, 0, px - (box.x + box.w));
-      const dy = Math.max(box.y - py, 0, py - (box.y + box.h));
-      return Math.hypot(dx, dy);
-    }
+    case "text":
+      return distanceToBox(px, py, textBox(o, measure));
+    case "note":
+      return distanceToBox(px, py, o);
   }
 }
 
 /** Whether (px, py) touches `o` with `reach` canvas units of tolerance beyond its line. */
 export function hits(o: BoardObject, px: number, py: number, reach: number, measure: Measure): boolean {
-  const halfWidth = o.type === "text" ? 0 : o.width / 2;
+  const halfWidth = o.type === "text" || o.type === "note" ? 0 : o.width / 2;
   return distanceTo(o, px, py, measure) <= halfWidth + reach;
 }

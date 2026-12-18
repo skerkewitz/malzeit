@@ -67,4 +67,13 @@ describe("hits", () => {
     expect(hits(text, 67, 30, reach, measure)).toBe(false);
     expect(hits(text, 30, 67, reach, measure)).toBe(false);
   });
+
+  it("touches a note anywhere inside it and within the reach of its edge", () => {
+    const note: BoardObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "", color: "#ffec99" };
+    expect(hits(note, 100, 100, reach, measure)).toBe(true);
+    expect(hits(note, 205, 100, reach, measure)).toBe(true);
+    expect(hits(note, 207, 100, reach, measure)).toBe(false);
+    expect(hits(note, 100, 100, 0, measure)).toBe(true);
+    expect(hits(note, 201, 100, 0, measure)).toBe(false);
+  });
 });
