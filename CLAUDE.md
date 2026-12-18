@@ -73,10 +73,18 @@ When a change touches what a document describes, update that document in the sam
 
 The steps are the `sker-pr` skill. For this project:
 
-- Branches: changes go into `main`; there is no release branch. A release is a tag
+- Branches: until the first release, changes go into `main`, and there is no `develop`. With
+  the first release, `develop` is created from `main`; from then on changes go into `develop`,
+  and a release goes from `develop` into `main` (ADR-6HKAXG55). A release is tagged
   `v<version>` on `main` with the zip attached; there is none yet, and no rule for the version,
   so ask for it. Reviewer: `skerkewitz`. Every GitHub write (`gh`, `git commit`, `git push`,
   `git tag`) goes through `~/bin/gh-as-bot`.
+- Merging: a feature branch is squash-merged (`gh pr merge <N> --squash`), not merged with a
+  merge commit as `sker-pr` does by default. Only the release pull request from `develop` into
+  `main` is merged with a merge commit (`--merge`). After a squash merge, `git branch -d`
+  refuses the branch: check that `gh pr view <N> --json state` says `MERGED`, then delete it
+  with `git branch -D`. If the remote branch was already deleted on GitHub, skip
+  `git push origin --delete`.
 - Worktrees: `malzeit-wt/<branch>`, next to the main checkout. After creating one, run
   `./apmw install` in it.
 - Verify: `python3 dev/check_adr.py` and `OPENSPEC_TELEMETRY=0 npx -y @fission-ai/openspec@2.4.1
