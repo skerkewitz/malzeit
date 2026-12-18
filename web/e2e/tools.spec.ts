@@ -1,10 +1,10 @@
 // tool-selection and drawing-style.
 import { expect, test } from "./fixtures";
 
-const TOOLS = ["Pen", "Line", "Rectangle", "Ellipse", "Arrow", "Text", "Note", "Eraser"];
+const TOOLS = ["Select", "Lasso", "Pen", "Line", "Rectangle", "Ellipse", "Arrow", "Text", "Note", "Eraser"];
 
-test("the toolbar shows the eight tools with their keys, the pen pressed", async ({ board }) => {
-  for (const [name, key] of TOOLS.map((t, i) => [t, "PLROATNE"[i]])) {
+test("the toolbar shows the ten tools with their keys, the pen pressed", async ({ board }) => {
+  for (const [name, key] of TOOLS.map((t, i) => [t, "VSPLROATNE"[i]])) {
     await expect(board.button(name)).toHaveAttribute("title", `${name} (${key})`);
   }
   expect(await board.tool()).toBe("Pen");
@@ -16,7 +16,7 @@ test("a click on a tool button picks it", async ({ board }) => {
 });
 
 test("each key picks its tool", async ({ board }) => {
-  for (const [key, name] of [["r", "Rectangle"], ["l", "Line"], ["o", "Ellipse"], ["a", "Arrow"], ["t", "Text"], ["n", "Note"], ["e", "Eraser"], ["p", "Pen"]]) {
+  for (const [key, name] of [["r", "Rectangle"], ["l", "Line"], ["o", "Ellipse"], ["a", "Arrow"], ["t", "Text"], ["n", "Note"], ["e", "Eraser"], ["v", "Select"], ["s", "Lasso"], ["p", "Pen"]]) {
     await board.press(key);
     expect(await board.tool()).toBe(name);
   }

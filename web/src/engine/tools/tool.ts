@@ -5,7 +5,7 @@ import type { Style } from "../style";
 import type { Measure } from "../text";
 import type { View } from "../types";
 
-export type ToolName = "pen" | "line" | "rect" | "ellipse" | "arrow" | "text" | "note" | "eraser";
+export type ToolName = "select" | "lasso" | "pen" | "line" | "rect" | "ellipse" | "arrow" | "text" | "note" | "eraser";
 
 export interface ToolContext {
   readonly board: Board;
@@ -25,6 +25,12 @@ export interface ToolContext {
   readonly editing: Set<string>;
   /** The element the canvases are in, for the text field. */
   readonly container: HTMLElement;
+  /** The ids of the selected objects; tools change it and then call selectionChanged. */
+  readonly selection: Set<string>;
+  selectionChanged(): void;
+  /** Opens the text or note at `p` for writing with the text or note tool's field, while the
+   * active tool stays; returns that tool, which then owns the open field. */
+  openForWriting(type: "text" | "note", p: Point): Tool;
 }
 
 export interface Point {
@@ -33,6 +39,7 @@ export interface Point {
 }
 
 export interface Tool {
+  /** The pointer over the canvas; read again after hover, Shift and Alt changes. */
   readonly cursor: string;
   down(p: Point, e: PointerEvent): void;
   /** `points` are the positions since the last move, oldest first; the last is where the pointer is. */
@@ -46,6 +53,12 @@ export interface Tool {
   busy(): boolean;
   /** Shift was pressed or released. */
   shiftChanged?(shift: boolean): void;
+  /** Alt was pressed or released. */
+  altChanged?(alt: boolean): void;
+  /** The pointer moved over the canvas without a button pressed. */
+  hover?(p: Point): void;
+  /** A double-click on the canvas. */
+  doubleClick?(p: Point): void;
   /** The view panned or zoomed. */
   viewChanged?(): void;
   /** Ends what the tool has open, such as a text being written: before another tool becomes

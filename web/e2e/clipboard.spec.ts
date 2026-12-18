@@ -1,0 +1,127 @@
+// clipboard.
+import { Board, expect, test } from "./fixtures";
+
+test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+async function note(board: Board, x: number, y: number, text: string): Promise<void> {
+  await board.press("n");
+  await board.click(x, y);
+  await board.page.keyboard.type(text);
+  await board.press("Escape");
+}
+
+async function rect(board: Board, x1: number, y1: number, x2: number, y2: number): Promise<void> {
+  await board.press("r");
+  await board.drag([[x1, y1], [x2, y2]]);
+}
+
+async function pasteAt(board: Board, x: number, y: number): Promise<void> {
+  await board.page.mouse.move(x, y);
+  await board.press("Control+v");
+}
+
+test("a cut note is gone and a paste brings a copy back, selected", async ({ board }) => {
+  await note(board, 300, 300, "API");
+  const [cut] = await board.objects();
+  await board.press("Control+a");
+  await board.press("Control+x");
+  expect(await board.objects()).toEqual([]);
+  await pasteAt(board, 600, 400);
+  const [pasted] = await board.objects();
+  expect(pasted).toMatchObject({ type: "note", x: 500, y: 300, text: "API", color: cut.color });
+  expect(pasted.id).not.toBe(cut.id);
+  expect(await board.selection()).toEqual([pasted.id]);
+  expect(await board.tool()).toBe("Select");
+});
+
+test("two pastes of a rectangle land under the pointer each time", async ({ board }) => {
+  await rect(board, 200, 200, 300, 300);
+  await board.press("Control+a");
+  await board.press("Control+c");
+  await pasteAt(board, 600, 300);
+  await pasteAt(board, 800, 500);
+  const objects = await board.objects();
+  expect(objects.map((o) => [o.x, o.y, o.w, o.h])).toEqual([
+    [200, 200, 100, 100],
+    [550, 250, 100, 100],
+    [750, 450, 100, 100],
+  ]);
+  expect(new Set(objects.map((o) => o.id)).size).toBe(3);
+  // One undo takes back one paste.
+  await board.press("Control+z");
+  expect(await board.objects()).toHaveLength(2);
+});
+
+test("with the pointer off the canvas, a paste lands in the middle of the window", async ({ board }) => {
+  await rect(board, 200, 200, 300, 300);
+  await board.press("Control+a");
+  await board.press("Control+c");
+  await board.button("Pen").hover();
+  await board.press("Control+v");
+  expect((await board.objects())[1]).toMatchObject({ x: 550, y: 350 });
+  expect(await board.tool()).toBe("Select");
+});
+
+test("a note copied in one tab pastes into another", async ({ board, context }) => {
+  await board.press("n");
+  await board.button("Pink").click();
+  await note(board, 300, 300, "shared");
+  await board.press("Control+a");
+  await board.press("Control+c");
+  const other = new Board(await context.newPage());
+  await other.page.goto("/?test");
+  await expect(other.page.getByRole("toolbar")).toBeVisible();
+  await pasteAt(other, 600, 400);
+  expect(await other.objects()).toEqual([expect.objectContaining({ type: "note", text: "shared", color: "#fcc2d7" })]);
+});
+
+test("a copied arrow stays stuck to the rectangle copied with it", async ({ board }) => {
+  await rect(board, 200, 200, 300, 300);
+  await board.press("a");
+  await board.drag([[250, 250], [500, 250]]);
+  await board.press("Control+a");
+  await board.press("Control+c");
+  await pasteAt(board, 600, 600);
+  const [, , pastedRect, pastedArrow] = await board.objects();
+  expect(pastedArrow).toMatchObject({ type: "arrow", start: { id: pastedRect.id } });
+  // It follows the pasted rectangle, not the first one.
+  await board.press("Escape");
+  await board.drag([[pastedRect.x as number, (pastedRect.y as number) + 50], [(pastedRect.x as number) - 100, (pastedRect.y as number) + 50]]);
+  const [, firstArrow, , moved] = await board.objects();
+  expect(moved.x1).toBe((pastedArrow.x1 as number) - 100);
+  expect(firstArrow.x1).toBe(250);
+});
+
+test("plain text from another program becomes a text at the pointer", async ({ board, page }) => {
+  await page.evaluate(() => navigator.clipboard.writeText("deadline"));
+  await pasteAt(board, 300, 400);
+  const [text] = await board.objects();
+  expect(text).toMatchObject({ type: "text", x: 300, y: 400, text: "deadline", size: 24, color: "#1e1e1e" });
+  expect(await board.selection()).toEqual([text.id]);
+});
+
+test("copied notes reach other programs as their texts, one per line", async ({ board, page }) => {
+  await note(board, 300, 300, "one");
+  await note(board, 700, 300, "two");
+  await board.press("Control+a");
+  await board.press("Control+c");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("one\ntwo");
+});
+
+test("a paste while writing a note goes into the note", async ({ board, page }) => {
+  await page.evaluate(() => navigator.clipboard.writeText("later"));
+  await board.press("n");
+  await board.click(400, 400);
+  await page.keyboard.type("do ");
+  await board.press("Control+v");
+  await expect(board.noteField()).toHaveValue("do later");
+  await board.press("Escape");
+  expect(await board.objects()).toEqual([expect.objectContaining({ type: "note", text: "do later" })]);
+});
+
+test("Ctrl+C with nothing selected leaves the clipboard alone", async ({ board, page }) => {
+  await page.evaluate(() => navigator.clipboard.writeText("before"));
+  await rect(board, 200, 200, 300, 300);
+  await board.press("Control+c");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("before");
+});

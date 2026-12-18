@@ -10,6 +10,14 @@ export interface Stroke {
   width: number;
 }
 
+/** Where the end of a line or arrow sticks to another object: the object's id and the end's
+ * place as fractions of the object's box (connectors spec). */
+export interface Binding {
+  id: string;
+  fx: number;
+  fy: number;
+}
+
 export interface LineObject {
   id: string;
   type: "line" | "arrow";
@@ -19,6 +27,10 @@ export interface LineObject {
   y2: number;
   color: string;
   width: number;
+  /** The object the start (x1, y1) sticks to, if any. */
+  start?: Binding;
+  /** The object the end (x2, y2) sticks to, if any. */
+  end?: Binding;
 }
 
 /** Rectangles and ellipses are stored normalised: (x, y) is the top left corner, w and h >= 0. */

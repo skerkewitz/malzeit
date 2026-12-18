@@ -1,0 +1,400 @@
+// The Select and Lasso tools: pick objects, move them, resize them, move the ends of a line
+// (selection and move-and-resize specs, design of add-selection).
+import type { Change } from "../board";
+import { bindTo, followUps, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
+import { constrainLine } from "../geometry";
+import { hits } from "../hit";
+import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
+import type { BoardObject } from "../types";
+import { ERASER_REACH } from "./eraser";
+import { cornersOf, drawHighlight, FRAME_GAP, HANDLE_REACH, selectedObjects, singleLine, widen } from "./handles";
+import type { Point, Tool, ToolContext } from "./tool";
+
+/** Presses and releases closer than this many screen pixels are clicks. */
+export const CLICK_DISTANCE = 3;
+/** The smallest side a resized selection keeps, in screen pixels. */
+export const MIN_SIZE = 8;
+
+type Drag =
+  | { kind: "none" }
+  /** A press that only finished an open text or note. */
+  | { kind: "swallowed" }
+  /** A press on an object; a move turns it into "move", a release is a click. */
+  | { kind: "pressed"; start: Point; id: string; wasSelected: boolean }
+  | { kind: "move"; start: Point; originals: BoardObject[] }
+  | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; keepRatio: boolean; shift: boolean; last: Point }
+  | { kind: "end"; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; target: Target | null }
+  | { kind: "box"; start: Point; end: Point; add: boolean }
+  | { kind: "lasso"; points: number[]; add: boolean };
+
+export class SelectTool implements Tool {
+  private drag: Drag = { kind: "none" };
+  private alt = false;
+  private hovered: string = "default";
+  /** The text or note tool while it has a field open that a double-click opened. */
+  private writing: Tool | null = null;
+  /** Lines not in the selection whose stuck ends followed the drag, as they were before it. */
+  private readonly followed = new Map<string, BoardObject>();
+
+  /** `lasso`: every drag on empty space draws a loop (the Lasso tool). */
+  constructor(
+    private readonly ctx: ToolContext,
+    private readonly lasso: boolean,
+  ) {}
+
+  get cursor(): string {
+    if (this.hovered !== "default") return this.hovered;
+    return this.lasso || this.alt ? "crosshair" : "default";
+  }
+
+  down(p: Point, e: PointerEvent): void {
+    // The field may have been closed by the field itself (Escape).
+    if (this.writing && this.ctx.editing.size === 0) this.writing = null;
+    if (this.writing) {
+      // A press while writing only finishes the text or note.
+      this.finish();
+      this.drag = { kind: "swallowed" };
+      return;
+    }
+    const handle = this.handleAt(p, e.shiftKey);
+    if (handle) {
+      this.drag = handle;
+      return;
+    }
+    const target = this.objectAt(p);
+    const { selection } = this.ctx;
+    if (target && !(this.lasso && !selection.has(target.id))) {
+      if (e.shiftKey) {
+        if (selection.has(target.id)) selection.delete(target.id);
+        else selection.add(target.id);
+        this.ctx.selectionChanged();
+        this.drag = { kind: "swallowed" };
+        return;
+      }
+      const wasSelected = selection.has(target.id);
+      if (!wasSelected) {
+        selection.clear();
+        selection.add(target.id);
+        this.ctx.selectionChanged();
+      }
+      this.drag = { kind: "pressed", start: p, id: target.id, wasSelected };
+      return;
+    }
+    if (!e.shiftKey && selection.size) {
+      selection.clear();
+      this.ctx.selectionChanged();
+    }
+    this.drag = this.lasso || e.altKey ? { kind: "lasso", points: [p.x, p.y], add: e.shiftKey } : { kind: "box", start: p, end: p, add: e.shiftKey };
+    this.ctx.previewChanged();
+  }
+
+  move(points: Point[], e: PointerEvent): void {
+    const p = points[points.length - 1];
+    const drag = this.drag;
+    switch (drag.kind) {
+      case "pressed":
+        if (this.distance(drag.start, p) < CLICK_DISTANCE) return;
+        this.drag = { kind: "move", start: drag.start, originals: this.selectedOriginals() };
+        this.moveTo(p);
+        return;
+      case "move":
+        this.moveTo(p);
+        return;
+      case "resize":
+        drag.shift = e.shiftKey;
+        drag.last = p;
+        this.resizeTo();
+        return;
+      case "end":
+        drag.shift = e.shiftKey;
+        drag.last = p;
+        this.endTo();
+        return;
+      case "box":
+        drag.end = p;
+        this.ctx.previewChanged();
+        return;
+      case "lasso":
+        for (const q of points) drag.points.push(q.x, q.y);
+        this.ctx.previewChanged();
+        return;
+    }
+  }
+
+  up(p: Point, e: PointerEvent): void {
+    this.move([p], e);
+    const drag = this.drag;
+    this.drag = { kind: "none" };
+    const { selection } = this.ctx;
+    switch (drag.kind) {
+      case "pressed":
+        // A click on a selected object makes it the only selected one.
+        if (drag.wasSelected && selection.size > 1) {
+          selection.clear();
+          selection.add(drag.id);
+          this.ctx.selectionChanged();
+        }
+        return;
+      case "move":
+      case "resize":
+        this.recordChanges(drag.originals);
+        return;
+      case "end":
+        this.recordChanges([drag.original]);
+        return;
+      case "box":
+      case "lasso": {
+        const box = drag.kind === "box" ? boxBetween(drag.start, drag.end) : null;
+        for (const o of this.ctx.board.objects) {
+          if (this.ctx.editing.has(o.id)) continue;
+          const inside = box ? insideBox(o, box, this.ctx.measure) : drag.kind === "lasso" && insideLoop(o, drag.points, this.ctx.measure);
+          if (inside) selection.add(o.id);
+        }
+        this.ctx.selectionChanged();
+        this.ctx.previewChanged();
+        return;
+      }
+    }
+  }
+
+  cancel(): void {
+    const drag = this.drag;
+    this.drag = { kind: "none" };
+    if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
+    else if (drag.kind === "end") this.restore([drag.original]);
+    this.ctx.previewChanged();
+  }
+
+  /** `o` without the bindings to objects that do not move with the selection (connectors spec,
+   * "Unstick"). */
+  private unbindOutside(o: BoardObject): BoardObject {
+    if (o.type !== "line" && o.type !== "arrow") return o;
+    let next = o;
+    for (const which of ["start", "end"] as const) {
+      const binding = next[which];
+      if (binding && !this.ctx.selection.has(binding.id)) next = withBinding(next, which, null);
+    }
+    return next;
+  }
+
+  preview(c: CanvasRenderingContext2D): void {
+    const drag = this.drag;
+    const px = 1 / this.ctx.view().zoom;
+    if (drag.kind === "end" && drag.target) drawHighlight(c, drag.target, this.ctx.measure, this.ctx.view().zoom);
+    if (drag.kind !== "box" && drag.kind !== "lasso") return;
+    c.save();
+    c.strokeStyle = "#1971c2";
+    c.lineWidth = px;
+    c.setLineDash([4 * px, 3 * px]);
+    if (drag.kind === "box") {
+      const box = boxBetween(drag.start, drag.end);
+      c.fillStyle = "rgba(25, 113, 194, 0.06)";
+      c.fillRect(box.x, box.y, box.w, box.h);
+      c.strokeRect(box.x, box.y, box.w, box.h);
+    } else {
+      c.beginPath();
+      c.moveTo(drag.points[0], drag.points[1]);
+      for (let i = 2; i + 1 < drag.points.length; i += 2) c.lineTo(drag.points[i], drag.points[i + 1]);
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  busy(): boolean {
+    return this.drag.kind !== "none";
+  }
+
+  shiftChanged(shift: boolean): void {
+    const drag = this.drag;
+    if (drag.kind === "resize") {
+      drag.shift = shift;
+      this.resizeTo();
+    } else if (drag.kind === "end") {
+      drag.shift = shift;
+      this.endTo();
+    }
+  }
+
+  altChanged(alt: boolean): void {
+    this.alt = alt;
+  }
+
+  hover(p: Point): void {
+    const handle = this.handleAt(p, false);
+    if (handle?.kind === "resize") {
+      const { corner, anchor } = handle;
+      this.hovered = (corner.x - anchor.x) * (corner.y - anchor.y) > 0 ? "nwse-resize" : "nesw-resize";
+    } else if (handle?.kind === "end") this.hovered = "move";
+    else {
+      const target = this.objectAt(p);
+      this.hovered = target && (!this.lasso || this.ctx.selection.has(target.id)) ? "move" : "default";
+    }
+  }
+
+  doubleClick(p: Point): void {
+    // A text or note under a line, such as one with a connector's end on it, still opens.
+    const target = this.objectAt(p, (o) => o.type === "text" || o.type === "note");
+    if (target?.type !== "text" && target?.type !== "note") return;
+    this.ctx.selection.clear();
+    this.ctx.selectionChanged();
+    // Opened through its middle, so the text tool cannot miss it and start a new text.
+    const box = bounds(target, this.ctx.measure);
+    this.writing = this.ctx.openForWriting(target.type, { x: box.x + box.w / 2, y: box.y + box.h / 2 });
+  }
+
+  viewChanged(): void {
+    this.writing?.viewChanged?.();
+  }
+
+  finish(): void {
+    const writing = this.writing;
+    this.writing = null;
+    writing?.finish?.();
+  }
+
+  // --- helpers ------------------------------------------------------------------------
+
+  private distance(a: Point, b: Point): number {
+    return Math.hypot(a.x - b.x, a.y - b.y) * this.ctx.view().zoom;
+  }
+
+  /** The topmost object under `p` that `wanted` accepts, hit as by the eraser. */
+  private objectAt(p: Point, wanted: (o: BoardObject) => boolean = () => true): BoardObject | null {
+    const objects = this.ctx.board.objects;
+    const reach = ERASER_REACH / this.ctx.view().zoom;
+    for (let i = objects.length - 1; i >= 0; i--) {
+      const o = objects[i];
+      if (wanted(o) && !this.ctx.editing.has(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) return o;
+    }
+    return null;
+  }
+
+  /** A drag on a handle of the selection, if `p` is on one. */
+  private handleAt(p: Point, shift: boolean): Drag | null {
+    const { board, selection, measure } = this.ctx;
+    const zoom = this.ctx.view().zoom;
+    const near = (q: Point) => this.distance(p, q) <= HANDLE_REACH;
+    const line = singleLine(board.objects, selection);
+    if (line) {
+      for (const which of [2, 1] as const) {
+        const end = which === 1 ? { x: line.x1, y: line.y1 } : { x: line.x2, y: line.y2 };
+        if (near(end)) return { kind: "end", start: p, original: line, which, shift, last: p, target: null };
+      }
+      return null;
+    }
+    const box = boundsOf(selectedObjects(board.objects, selection), measure);
+    if (!box) return null;
+    // The handles sit on the frame; the scaling goes by the objects' own corners, so the
+    // corner of the objects follows the pointer.
+    const handles = cornersOf(widen(box, FRAME_GAP, zoom));
+    const corners = cornersOf(box);
+    for (let i = 0; i < 4; i++) {
+      if (!near(handles[i])) continue;
+      const originals = this.selectedOriginals();
+      return {
+        kind: "resize",
+        start: p,
+        corner: corners[i],
+        anchor: corners[(i + 2) % 4],
+        originals,
+        keepRatio: originals.some((o) => o.type === "text"),
+        shift,
+        last: p,
+      };
+    }
+    return null;
+  }
+
+  private selectedOriginals(): BoardObject[] {
+    return this.ctx.board.objects.filter((o) => this.ctx.selection.has(o.id));
+  }
+
+  /** Puts objects in the place of the objects with their ids, and with `follow` moves the
+   * ends stuck to them along. */
+  private put(objects: BoardObject[], follow = true): void {
+    const all = this.ctx.board.objects;
+    const byId = new Map(objects.map((o) => [o.id, o] as [string, BoardObject]));
+    if (follow) {
+      for (const { before, after } of followUps(this.withPut(all, byId), new Set(byId.keys()), this.ctx.measure)) {
+        if (byId.has(before.id)) continue;
+        if (!this.followed.has(before.id)) this.followed.set(before.id, before);
+        byId.set(after.id, after);
+      }
+    }
+    for (let i = 0; i < all.length; i++) {
+      const next = byId.get(all[i].id);
+      if (next) all[i] = next;
+    }
+    this.ctx.sceneChanged();
+    this.ctx.previewChanged();
+  }
+
+  private withPut(all: readonly BoardObject[], byId: Map<string, BoardObject>): BoardObject[] {
+    return all.map((o) => byId.get(o.id) ?? o);
+  }
+
+  private restore(originals: BoardObject[]): void {
+    this.put([...originals, ...this.followed.values()], false);
+    this.followed.clear();
+  }
+
+  private moveTo(p: Point): void {
+    const drag = this.drag;
+    if (drag.kind !== "move") return;
+    const t = translation(p.x - drag.start.x, p.y - drag.start.y);
+    this.put(drag.originals.map((o) => this.unbindOutside(transform(o, t))));
+  }
+
+  private resizeTo(): void {
+    const drag = this.drag;
+    if (drag.kind !== "resize") return;
+    const { corner, anchor, start, last } = drag;
+    const zoom = this.ctx.view().zoom;
+    const scale = (from: number, to: number, size: number) => {
+      if (Math.abs(size) < 1e-9) return 1;
+      return Math.max((to - from) / size, MIN_SIZE / zoom / Math.abs(size));
+    };
+    let sx = scale(anchor.x, corner.x + last.x - start.x, corner.x - anchor.x);
+    let sy = scale(anchor.y, corner.y + last.y - start.y, corner.y - anchor.y);
+    if (drag.keepRatio || drag.shift) sx = sy = Math.max(sx, sy);
+    const t = scalingAbout(anchor.x, anchor.y, sx, sy);
+    this.put(drag.originals.map((o) => this.unbindOutside(transform(o, t))));
+  }
+
+  private endTo(): void {
+    const drag = this.drag;
+    if (drag.kind !== "end" || (drag.original.type !== "line" && drag.original.type !== "arrow")) return;
+    const o = drag.original;
+    const [fx, fy] = drag.which === 1 ? [o.x2, o.y2] : [o.x1, o.y1];
+    const [ex, ey] = drag.which === 1 ? [o.x1, o.y1] : [o.x2, o.y2];
+    // The end keeps its offset from the pointer, so it does not jump when grabbed.
+    let dx = ex + drag.last.x - drag.start.x - fx;
+    let dy = ey + drag.last.y - drag.start.y - fy;
+    if (drag.shift) [dx, dy] = constrainLine(dx, dy);
+    const [x, y] = [fx + dx, fy + dy];
+    // The end sticks to what it is dropped on, or to nothing (connectors spec).
+    const zoom = this.ctx.view().zoom;
+    drag.target = targetAt(this.ctx.board.objects, x, y, STICK_REACH / zoom, this.ctx.measure, this.ctx.editing);
+    const binding = drag.target && bindTo(drag.target, x, y, this.ctx.measure);
+    const moved = drag.which === 1 ? { ...o, x1: x, y1: y } : { ...o, x2: x, y2: y };
+    this.put([withBinding(moved, drag.which === 1 ? "start" : "end", binding)]);
+  }
+
+  /** Records the difference between `originals` and the board as one step. */
+  private recordChanges(changed: BoardObject[]): void {
+    const now = new Map(this.ctx.board.objects.map((o) => [o.id, o] as [string, BoardObject]));
+    const originals = [...changed, ...this.followed.values()];
+    this.followed.clear();
+    const items: Change[] = [];
+    for (const before of originals) {
+      const after = now.get(before.id);
+      if (after && after !== before) items.push({ before, after });
+    }
+    if (items.length) this.ctx.record({ kind: "update", items });
+    this.ctx.previewChanged();
+  }
+}
+
+function boxBetween(a: Point, b: Point): Box {
+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+}

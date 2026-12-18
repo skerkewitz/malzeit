@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { bindTo, boundPoint, followUps, targetAt, touchedIds } from "../src/engine/connectors";
+import type { Measure } from "../src/engine/text";
+import type { BoardObject, LineObject } from "../src/engine/types";
+
+const measure: Measure = (line, size) => line.length * size * 0.5;
+const c = { color: "#1e1e1e" };
+const rect: BoardObject = { id: "r", type: "rect", x: 0, y: 0, w: 100, h: 50, width: 3, ...c };
+const note: BoardObject = { id: "n", type: "note", x: 300, y: 0, w: 200, h: 200, text: "", color: "#ffec99" };
+const ellipse: BoardObject = { id: "e", type: "ellipse", x: 0, y: 300, w: 200, h: 100, width: 3, ...c };
+const stroke: BoardObject = { id: "s", type: "stroke", points: [0, 0, 500, 500], width: 3, ...c };
+/** From the middle of the rectangle's right side to the middle of the note. */
+const arrow: LineObject = {
+  id: "a",
+  type: "arrow",
+  x1: 100,
+  y1: 25,
+  x2: 400,
+  y2: 100,
+  width: 3,
+  ...c,
+  start: { id: "r", fx: 1, fy: 0.5 },
+  end: { id: "n", fx: 0.5, fy: 0.5 },
+};
+
+describe("targetAt", () => {
+  it("finds a target under the point, inside it or near its outline", () => {
+    expect(targetAt([rect], 50, 25, 6, measure)?.id).toBe("r");
+    expect(targetAt([rect], 104, 25, 6, measure)?.id).toBe("r");
+    expect(targetAt([rect], 120, 25, 6, measure)).toBeNull();
+  });
+
+  it("follows an ellipse's outline, not its box", () => {
+    expect(targetAt([ellipse], 100, 350, 6, measure)?.id).toBe("e");
+    expect(targetAt([ellipse], 10, 310, 6, measure)).toBeNull();
+  });
+
+  it("takes the topmost target and never a stroke or line", () => {
+    const over: BoardObject = { ...rect, id: "over" };
+    expect(targetAt([rect, over], 50, 25, 6, measure)?.id).toBe("over");
+    expect(targetAt([stroke], 250, 250, 6, measure)).toBeNull();
+    expect(targetAt([rect, over], 50, 25, 6, measure, new Set(["over"]))?.id).toBe("r");
+  });
+});
+
+describe("bindings", () => {
+  it("keep the end's place as fractions of the target's box", () => {
+    const b = bindTo(rect as never, 100, 25, measure);
+    expect(b).toEqual({ id: "r", fx: 1, fy: 0.5 });
+    expect(boundPoint({ ...rect, x: 50, w: 200 } as never, b, measure)).toEqual({ x: 250, y: 25 });
+  });
+});
+
+describe("followUps", () => {
+  it("moves the end stuck to a moved target", () => {
+    const moved = { ...note, y: 200 };
+    const [change] = followUps([rect, moved, arrow], new Set(["n"]), measure);
+    expect(change.before).toBe(arrow);
+    expect(change.after).toMatchObject({ x1: 100, y1: 25, x2: 400, y2: 300 });
+  });
+
+  it("keeps an end on the side of a resized target", () => {
+    // Made wider to the left, the right side stays, and so does the end.
+    expect(followUps([{ ...rect, x: -100, w: 200 }, note, arrow], new Set(["r"]), measure)).toEqual([]);
+    const wider = { ...rect, w: 200 };
+    const [change] = followUps([wider, note, arrow], new Set(["r"]), measure);
+    expect(change.after).toMatchObject({ x1: 200, y1: 25 });
+    const taller = { ...rect, h: 100 };
+    expect(followUps([taller, note, arrow], new Set(["r"]), measure)[0].after).toMatchObject({ x1: 100, y1: 50 });
+  });
+
+  it("drops the binding of a removed target and leaves the end where it is", () => {
+    const [change] = followUps([note, arrow], new Set(["r"]), measure);
+    expect(change.after).toMatchObject({ x1: 100, y1: 25, end: arrow.end });
+    expect((change.after as LineObject).start).toBeUndefined();
+  });
+
+  it("changes nothing for an unbound line, an untouched target, or an end already in place", () => {
+    const plain: LineObject = { id: "l", type: "line", x1: 0, y1: 0, x2: 50, y2: 50, width: 3, ...c };
+    expect(followUps([rect, plain], new Set(["r"]), measure)).toEqual([]);
+    expect(followUps([rect, note, arrow], new Set(["s"]), measure)).toEqual([]);
+    expect(followUps([rect, note, arrow], new Set(["r", "n"]), measure)).toEqual([]);
+  });
+});
+
+describe("touchedIds", () => {
+  it("collects the ids of every kind of operation", () => {
+    const ids = touchedIds({
+      kind: "batch",
+      ops: [
+        { kind: "add", items: [{ object: rect, index: 0 }] },
+        { kind: "update", items: [{ before: note, after: note }] },
+        { kind: "remove", items: [{ object: stroke, index: 2 }] },
+      ],
+    });
+    expect([...ids].sort()).toEqual(["n", "r", "s"]);
+  });
+});

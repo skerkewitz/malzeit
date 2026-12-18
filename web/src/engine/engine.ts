@@ -1,14 +1,19 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
-import { Board, type Op } from "./board";
+import { applyOp, Board, placesOf, type Change, type Op } from "./board";
+import { copiesAt, fromHtml, toClipboard } from "./clipboard";
+import { followUps, touchedIds } from "./connectors";
+import { newId } from "./ids";
 import { panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { drawObject } from "./render";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
-import { COLORS, DEFAULT_STYLE, NOTE_COLORS, WIDTHS, type Style } from "./style";
+import { COLORS, DEFAULT_STYLE, NOTE_COLORS, textSizeFor, WIDTHS, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
+import { drawSelection } from "./tools/handles";
 import { NoteTool } from "./tools/note";
 import { PenTool } from "./tools/pen";
+import { SelectTool } from "./tools/select";
 import { ShapeTool } from "./tools/shape";
 import { TextTool } from "./tools/text";
 import type { Point, Tool, ToolContext, ToolName } from "./tools/tool";
@@ -22,6 +27,8 @@ export interface EngineState {
   noteColor: string;
   canUndo: boolean;
   canRedo: boolean;
+  /** How many objects are selected, and whether all of them are notes. */
+  selection: { count: number; onlyNotes: boolean };
 }
 
 export interface Engine {
@@ -43,11 +50,15 @@ export interface Engine {
   onStateChange(listener: (state: EngineState) => void): () => void;
   /** A copy of the objects on the board, in drawing order. */
   getObjects(): BoardObject[];
+  /** The ids of the selected objects, in drawing order. */
+  getSelection(): string[];
   destroy(): void;
 }
 
 /** The single-letter keys that pick a tool (tool-selection spec). */
 export const TOOL_KEYS: Record<string, ToolName> = {
+  v: "select",
+  s: "lasso",
   p: "pen",
   l: "line",
   r: "rect",
@@ -69,10 +80,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let view: View = { x: 0, y: 0, zoom: 1 };
   const board = new Board();
   const editing = new Set<string>();
+  const selection = new Set<string>();
   const viewListeners = new Set<(view: View) => void>();
   const stateListeners = new Set<(state: EngineState) => void>();
   let gesture: Gesture = { kind: "none" };
   let spaceDown = false;
+  /** Where the pointer is over the canvas, in screen pixels, or null when it is elsewhere. */
+  let pointer: [number, number] | null = null;
+  let altDown = false;
   let width = 0;
   let height = 0;
   let dpr = 1;
@@ -112,14 +127,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     style: () => style,
     pen: () => pen,
     commit(op: Op) {
-      board.commit(op);
-      sceneChanged();
-      emitState();
+      applyOp(board.objects, op);
+      recordWithFollowUps(op);
     },
     record(op: Op) {
-      board.record(op);
-      sceneChanged();
-      emitState();
+      recordWithFollowUps(op);
     },
     sceneChanged,
     previewChanged() {
@@ -129,15 +141,30 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     measure,
     editing,
     container,
+    selection,
+    selectionChanged() {
+      liveDirty = true;
+      schedule();
+      emitState();
+    },
+    openForWriting(type, p) {
+      const writer = type === "text" ? textTool : noteTool;
+      writer.open(p);
+      return writer;
+    },
   };
+  const textTool = new TextTool(context);
+  const noteTool = new NoteTool(context);
   const tools: Record<ToolName, Tool> = {
+    select: new SelectTool(context, false),
+    lasso: new SelectTool(context, true),
     pen: new PenTool(context),
     line: new ShapeTool(context, "line"),
     rect: new ShapeTool(context, "rect"),
     ellipse: new ShapeTool(context, "ellipse"),
     arrow: new ShapeTool(context, "arrow"),
-    text: new TextTool(context),
-    note: new NoteTool(context),
+    text: textTool,
+    note: noteTool,
     eraser: new EraserTool(context),
   };
   let toolName: ToolName = "pen";
@@ -149,6 +176,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool.finish?.();
     toolName = name;
     tool = tools[name];
+    tool.altChanged?.(altDown);
+    if (name !== "select" && name !== "lasso") clearSelection();
     updateCursor();
     liveDirty = true;
     schedule();
@@ -163,7 +192,68 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function state(): EngineState {
     const { color, width, noteColor } = style;
-    return { tool: toolName, color, width, noteColor, canUndo: board.canUndo, canRedo: board.canRedo };
+    const selected = board.objects.filter((o) => selection.has(o.id));
+    return {
+      tool: toolName,
+      color,
+      width,
+      noteColor,
+      canUndo: board.canUndo,
+      canRedo: board.canRedo,
+      selection: { count: selected.length, onlyNotes: selected.length > 0 && selected.every((o) => o.type === "note") },
+    };
+  }
+
+  /** Records `op`, already applied, together with the changes that keep connectors stuck to
+   * what it changed, as one step (connectors and undo-history specs). */
+  function recordWithFollowUps(op: Op): void {
+    const follow = followUps(board.objects, touchedIds(op), measure);
+    if (follow.length) {
+      const update: Op = { kind: "update", items: follow };
+      applyOp(board.objects, update);
+      op = { kind: "batch", ops: [op, update] };
+    }
+    board.record(op);
+    boardChanged();
+  }
+
+  /** After a change to the board: drop selected ids that are gone, redraw, report. */
+  function boardChanged(): void {
+    const present = new Set(board.objects.map((o) => o.id));
+    for (const id of selection) if (!present.has(id)) selection.delete(id);
+    sceneChanged();
+    liveDirty = true;
+    emitState();
+  }
+
+  function clearSelection(): void {
+    if (selection.size === 0) return;
+    selection.clear();
+    context.selectionChanged();
+  }
+
+  function selectAll(): void {
+    setTool("select");
+    for (const o of board.objects) selection.add(o.id);
+    context.selectionChanged();
+  }
+
+  /** Changes the selected objects with `change`, as one step (drawing-style spec, "Style
+   * applies to the selection"). */
+  function restyle(change: (o: BoardObject) => BoardObject): void {
+    if (selection.size === 0 || gesture.kind !== "none") return;
+    const items: Change[] = [];
+    for (const before of board.objects) {
+      if (!selection.has(before.id)) continue;
+      const after = change(before);
+      if (JSON.stringify(after) !== JSON.stringify(before)) items.push({ before, after });
+    }
+    if (items.length) context.commit({ kind: "update", items });
+  }
+
+  function deleteSelection(): void {
+    if (selection.size === 0) return;
+    context.commit({ kind: "remove", items: placesOf(board.objects, selection) });
   }
 
   function emitState(): void {
@@ -174,15 +264,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function undo(): void {
     if (gesture.kind === "tool") return;
     tool.finish?.();
-    if (board.undo()) sceneChanged();
-    emitState();
+    board.undo();
+    boardChanged();
   }
 
   function redo(): void {
     if (gesture.kind === "tool") return;
     tool.finish?.();
-    if (board.redo()) sceneChanged();
-    emitState();
+    board.redo();
+    boardChanged();
   }
 
   // --- size and drawing ---------------------------------------------------------------
@@ -226,6 +316,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       liveDirty = false;
       prepare(liveCtx);
       tool.preview(liveCtx);
+      drawSelection(liveCtx, board.objects, selection, measure, view.zoom);
     }
   }
 
@@ -273,6 +364,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function onPointerMove(e: PointerEvent): void {
+    pointer = screenPoint(e);
+    if (gesture.kind === "none" && tool.hover) {
+      tool.hover(canvasPoint(e));
+      updateCursor();
+    }
     if (gesture.kind === "none" || e.pointerId !== gesture.pointerId) return;
     if (gesture.kind === "pan") {
       const [sx, sy] = screenPoint(e);
@@ -313,9 +409,71 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return target instanceof HTMLInputElement && !["range", "checkbox", "radio", "button"].includes(target.type);
   }
 
+  // --- clipboard (clipboard spec) ---------------------------------------------------------
+  // The document's copy, cut and paste events work without a secure context, unlike
+  // navigator.clipboard, and a paste from the Windows clipboard history arrives as one too.
+
+  function selectedObjects(): BoardObject[] {
+    return board.objects.filter((o) => selection.has(o.id));
+  }
+
+  /** Writes the selection to the clipboard of `e`; false when there is nothing to copy. */
+  function copy(e: ClipboardEvent): boolean {
+    if (isTextField(e.target) || !e.clipboardData || selection.size === 0 || gesture.kind !== "none") return false;
+    const { text, html } = toClipboard(selectedObjects());
+    e.clipboardData.setData("text/plain", text);
+    e.clipboardData.setData("text/html", html);
+    e.preventDefault();
+    return true;
+  }
+
+  function onCopy(e: ClipboardEvent): void {
+    copy(e);
+  }
+
+  function onCut(e: ClipboardEvent): void {
+    if (copy(e)) deleteSelection();
+  }
+
+  function onPaste(e: ClipboardEvent): void {
+    // A field takes the paste itself (spec: "Paste while writing").
+    if (isTextField(e.target) || !e.clipboardData || gesture.kind !== "none") return;
+    const [sx, sy] = pointer ?? [width / 2, height / 2];
+    const [x, y] = toCanvas(view, sx, sy);
+    const objects = fromHtml(e.clipboardData.getData("text/html"));
+    let added: BoardObject[];
+    if (objects) {
+      added = copiesAt(objects, x, y, measure);
+    } else {
+      const text = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n").replace(/\s+$/, "");
+      if (!text.trim()) return;
+      added = [{ id: newId(), type: "text", x, y, text, size: textSizeFor(style.width), color: style.color }];
+    }
+    e.preventDefault();
+    setTool("select");
+    const start = board.objects.length;
+    context.commit({ kind: "add", items: added.map((object, i) => ({ object, index: start + i })) });
+    selection.clear();
+    for (const o of added) selection.add(o.id);
+    context.selectionChanged();
+  }
+
+  function setAlt(alt: boolean): void {
+    if (alt === altDown) return;
+    altDown = alt;
+    tool.altChanged?.(alt);
+    updateCursor();
+  }
+
   function onKeyDown(e: KeyboardEvent): void {
     if (isTextField(e.target)) return;
     if (e.key === "Shift") tool.shiftChanged?.(true);
+    if (e.key === "Alt") {
+      // Keeps Firefox from showing its menu bar when Alt is released.
+      e.preventDefault();
+      setAlt(true);
+      return;
+    }
     if (e.code === "Space") {
       e.preventDefault();
       if (!spaceDown) {
@@ -333,10 +491,22 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       } else if ((key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey)) {
         e.preventDefault();
         redo();
+      } else if (key === "a" && !e.shiftKey && gesture.kind === "none") {
+        e.preventDefault();
+        selectAll();
       }
       return;
     }
     if (e.altKey || e.ctrlKey || e.metaKey || gesture.kind !== "none") return;
+    if (e.key === "Escape") {
+      clearSelection();
+      return;
+    }
+    if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      deleteSelection();
+      return;
+    }
     const name = TOOL_KEYS[key];
     if (name) {
       e.preventDefault();
@@ -346,6 +516,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function onKeyUp(e: KeyboardEvent): void {
     if (e.key === "Shift") tool.shiftChanged?.(false);
+    if (e.key === "Alt") setAlt(false);
     if (e.code !== "Space") return;
     spaceDown = false;
     updateCursor();
@@ -354,6 +525,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function onBlur(): void {
     spaceDown = false;
     tool.shiftChanged?.(false);
+    setAlt(false);
     updateCursor();
   }
 
@@ -370,6 +542,18 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   live.addEventListener("contextmenu", preventDefault);
   live.addEventListener("mousedown", onMouseDown);
   live.addEventListener("auxclick", preventDefault);
+  const onDoubleClick = (e: MouseEvent) => {
+    const [x, y] = toCanvas(view, e.clientX - left, e.clientY - top);
+    tool.doubleClick?.({ x, y });
+  };
+  live.addEventListener("dblclick", onDoubleClick);
+  const onPointerLeave = () => {
+    pointer = null;
+  };
+  live.addEventListener("pointerleave", onPointerLeave);
+  document.addEventListener("copy", onCopy);
+  document.addEventListener("cut", onCut);
+  document.addEventListener("paste", onPaste);
   // On the container, so the wheel also zooms over the text field.
   container.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("keydown", onKeyDown);
@@ -394,17 +578,26 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setColor(color) {
       // The two lists share no value, so the colour says which one it is.
       if (NOTE_COLORS.some((c) => c.value === color)) {
+        restyle((o) => (o.type === "note" ? { ...o, color } : o));
         if (color === style.noteColor) return;
         style = { ...style, noteColor: color };
       } else {
-        if (!COLORS.some((c) => c.value === color) || color === style.color) return;
+        if (!COLORS.some((c) => c.value === color)) return;
+        restyle((o) => (o.type === "note" ? o : { ...o, color }));
+        if (color === style.color) return;
         style = { ...style, color };
       }
       tool.styleChanged?.();
       emitState();
     },
     setWidth(next) {
-      if (!WIDTHS.some((w) => w.value === next) || next === style.width) return;
+      if (!WIDTHS.some((w) => w.value === next)) return;
+      restyle((o) => {
+        if (o.type === "note") return o;
+        if (o.type === "text") return { ...o, size: textSizeFor(next) };
+        return { ...o, width: next };
+      });
+      if (next === style.width) return;
       style = { ...style, width: next };
       tool.styleChanged?.();
       emitState();
@@ -427,6 +620,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     getObjects() {
       return structuredClone(board.objects);
     },
+    getSelection() {
+      return board.objects.filter((o) => selection.has(o.id)).map((o) => o.id);
+    },
     destroy() {
       tool.finish?.();
       cancelAnimationFrame(frame);
@@ -436,6 +632,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCut);
+      document.removeEventListener("paste", onPaste);
       scene.remove();
       live.remove();
       viewListeners.clear();
