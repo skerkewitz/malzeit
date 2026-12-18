@@ -37,7 +37,7 @@
 
 ## 8. Trying it
 
-- [ ] 8.1 The owner selects, moves, resizes, connects, copies and pastes with a real mouse, including Windows+V on Windows, and reports what feels wrong (handle size, grab reach, how ends stick); record the result in the pull request and, if values or the clipboard fallback change, in `design.md`
+- [x] 8.1 The owner selects, moves, resizes, connects, copies and pastes with a real mouse, including Windows+V on Windows, and reports what feels wrong (handle size, grab reach, how ends stick); record the result in the pull request and, if values or the clipboard fallback change, in `design.md`
 
 ## Workflow follow-up
 

@@ -1,0 +1,104 @@
+# selection Specification
+
+## Purpose
+
+Choosing objects on the board so that they can be moved, resized, restyled, copied or
+removed: one at a time with a click, or many at once with a box or a lasso.
+
+## Requirements
+
+### Requirement: Click to select
+With the Select tool, a click on an object SHALL make it the only selected object. An object is
+under the pointer as for the eraser: within 6 screen pixels of its drawn line, or inside a text
+or note. Where objects overlap, the one drawn last SHALL be chosen. A click where there is no
+object SHALL clear the selection.
+
+#### Scenario: Select a rectangle
+- **WHEN** the Select tool is active and the user clicks on the outline of a rectangle
+- **THEN** the rectangle is selected
+
+#### Scenario: Click on empty space
+- **WHEN** objects are selected and the user clicks where there is no object
+- **THEN** nothing is selected
+
+### Requirement: Shift adds and removes
+With Shift held, a click on an object SHALL add it to the selection, or take it out if it is
+already selected; a box or lasso SHALL add what it encloses to the selection.
+
+#### Scenario: Two objects
+- **WHEN** the user clicks a stroke, then holds Shift and clicks a note
+- **THEN** both the stroke and the note are selected
+
+#### Scenario: Take one out
+- **WHEN** a stroke and a note are selected and the user Shift-clicks the note
+- **THEN** only the stroke is selected
+
+### Requirement: Select with a box
+With the Select tool, a drag that starts where there is no object SHALL show a box from the
+start point to the pointer, and on release select every object that lies entirely inside it.
+
+#### Scenario: Box around two shapes
+- **WHEN** the user drags a box around two rectangles and through the middle of a third
+- **THEN** the two rectangles are selected and the third is not
+
+### Requirement: Select with a lasso
+With the Lasso tool, a drag SHALL draw a loop along the pointer's path, and on release select
+every object that lies entirely inside the loop closed from its end back to its start. With the
+Select tool, holding Alt SHALL make a drag on an empty spot a lasso, for as long as Alt is held
+when the drag starts.
+
+#### Scenario: Lasso around a stroke
+- **WHEN** the Lasso tool is active and the user draws a loop that encloses one stroke and crosses another
+- **THEN** the enclosed stroke is selected and the crossed one is not
+
+#### Scenario: Alt with Select
+- **WHEN** the Select tool is active and the user holds Alt and drags a loop around a note
+- **THEN** a lasso is drawn instead of a box, and the note is selected
+
+### Requirement: Select all and clear
+Ctrl+A (Command+A on macOS) SHALL make the Select tool active and select every object on the
+board. Escape SHALL clear the selection. Switching to a tool other than Select or Lasso SHALL
+clear the selection.
+
+#### Scenario: Select all
+- **WHEN** the pen is active and the user presses Ctrl+A
+- **THEN** the Select tool is active and every object is selected
+
+#### Scenario: Back to drawing
+- **WHEN** objects are selected and the user presses `P`
+- **THEN** nothing is selected and the pen is active
+
+### Requirement: The selection shows
+Each selected object SHALL show a thin frame around it, and the selection as a whole a frame
+with a handle at each corner. A single selected line or arrow SHALL show a handle at each end
+instead of the frame.
+
+#### Scenario: One rectangle selected
+- **WHEN** a rectangle is selected
+- **THEN** a frame with four corner handles is shown around it
+
+#### Scenario: One arrow selected
+- **WHEN** an arrow is selected on its own
+- **THEN** a handle is shown on each of its two ends
+
+### Requirement: Delete the selection
+Delete and Backspace SHALL remove the selected objects from the board.
+
+#### Scenario: Delete two objects
+- **WHEN** a stroke and a note are selected and the user presses Delete
+- **THEN** both are gone from the board
+
+### Requirement: Double-click to write
+With the Select tool, a double-click on a text or a note SHALL open it for writing, as a click
+with the text or note tool does. The tool SHALL stay Select.
+
+#### Scenario: Edit a note from Select
+- **WHEN** the Select tool is active and the user double-clicks a note
+- **THEN** the note opens for writing, and after Escape the Select tool is still active
+
+### Requirement: Selection through undo
+After undo or redo, the selection SHALL hold those of its objects that are still on the board.
+
+#### Scenario: Undo a move
+- **WHEN** the user moves a selected rectangle and undoes
+- **THEN** the rectangle is back in its old place and still selected
