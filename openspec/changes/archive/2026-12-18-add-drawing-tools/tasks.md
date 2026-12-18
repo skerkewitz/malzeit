@@ -36,7 +36,7 @@
 
 ## 7. Trying it
 
-- [ ] 7.1 The owner draws a small diagram with every tool using a real mouse and reports what feels wrong; record the result in the pull request
+- [x] 7.1 The owner draws a small diagram with every tool using a real mouse and reports what feels wrong; record the result in the pull request
 
 ## Workflow follow-up
 

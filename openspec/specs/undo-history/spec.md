@@ -1,0 +1,51 @@
+# undo-history Specification
+
+## Purpose
+
+Taking back the last changes to the board and doing them again, so that no slip of the hand
+and no erasing is final.
+
+## Requirements
+
+### Requirement: What counts as one change
+Each of these SHALL be one change that can be undone: adding a stroke, shape or text;
+changing a text; removing a text by emptying it; one drag of the eraser, with all objects it
+removed.
+
+#### Scenario: Undo an eraser drag
+- **WHEN** the user removes three strokes in one eraser drag and then undoes
+- **THEN** all three strokes are back
+
+### Requirement: Undo and redo
+Ctrl+Z SHALL undo the last change. Ctrl+Y and Ctrl+Shift+Z SHALL redo the last change that was
+undone. On macOS the Command key SHALL work in place of Ctrl. The toolbar SHALL have an undo and
+a redo button, which are disabled when there is nothing to undo or redo.
+
+#### Scenario: Undo a rectangle
+- **WHEN** the user draws a rectangle and presses Ctrl+Z
+- **THEN** the rectangle is gone, and Ctrl+Y brings it back
+
+#### Scenario: Nothing to undo
+- **WHEN** the page has just loaded
+- **THEN** the undo and redo buttons are disabled
+
+### Requirement: A new change ends redo
+After an undo, any new change SHALL clear the changes that could be redone.
+
+#### Scenario: Draw after undo
+- **WHEN** the user draws A, undoes it, then draws B
+- **THEN** redo does nothing and A does not come back
+
+### Requirement: Undo leaves the view alone
+Undo and redo SHALL NOT pan or zoom the view.
+
+#### Scenario: Undo after panning
+- **WHEN** the user draws a stroke, pans away and undoes
+- **THEN** the view stays where the user panned to
+
+### Requirement: History lasts for the page visit
+The history SHALL last until the page is reloaded or closed.
+
+#### Scenario: Reload
+- **WHEN** the user reloads the page
+- **THEN** there is nothing to undo
