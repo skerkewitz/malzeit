@@ -1,0 +1,47 @@
+# Spec Delta
+
+## Purpose
+
+Making sure a reload or a closed tab does not lose the board: the browser keeps the current
+board and gives it back when malzeit is opened again.
+
+## ADDED Requirements
+
+### Requirement: The board comes back
+The browser SHALL keep the current board as it changes, and malzeit SHALL show it again when
+the page is opened again in the same browser at the same address: the objects, the file name,
+whether there were unsaved changes, and the view. The history and the selection SHALL NOT come
+back.
+
+#### Scenario: Reload
+- **WHEN** the user draws a rectangle and a note and reloads the page
+- **THEN** the rectangle and the note are on the board, in the same view, and there is nothing to undo
+
+#### Scenario: Unsaved changes stay unsaved
+- **WHEN** the user opens `architecture.malzeit`, draws a stroke and closes the tab, then opens malzeit again
+- **THEN** the board has the stroke, and the title shows "architecture" with the unsaved mark
+
+### Requirement: Kept without delay
+A change SHALL be kept by the time the user can reload or close the page after it, including a
+text or note that is open for writing at that moment.
+
+#### Scenario: Reload right after drawing
+- **WHEN** the user draws a stroke and reloads at once
+- **THEN** the stroke is on the board
+
+### Requirement: Several tabs
+When malzeit is open in several tabs of the same browser, the board kept SHALL be the one of
+the tab where the board changed last.
+
+#### Scenario: Two tabs
+- **WHEN** the user draws a stroke in tab A, then a rectangle in tab B, and opens malzeit in a third tab
+- **THEN** the third tab shows tab B's board
+
+### Requirement: When the browser cannot keep the board
+When the browser refuses to keep the board, because its storage is full or switched off,
+malzeit SHALL go on working, and SHALL say once per page visit that the board is not kept and
+should be saved to a file.
+
+#### Scenario: Storage full
+- **WHEN** the browser's storage is full and the user draws a stroke
+- **THEN** the stroke is drawn, and a message says to save the board to a file
