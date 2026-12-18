@@ -1,0 +1,155 @@
+<script lang="ts">
+  // The tools, colours, widths, undo and redo (tool-selection, drawing-style, undo-history specs).
+  import { COLORS, TOOL_KEYS, WIDTHS, type Engine, type EngineState, type ToolName } from "../engine";
+
+  let { engine, state }: { engine: Engine; state: EngineState } = $props();
+
+  const keyOf = Object.fromEntries(Object.entries(TOOL_KEYS).map(([key, tool]) => [tool, key.toUpperCase()]));
+
+  // Inline icons on a 24 x 24 grid, drawn with the current colour (ADR-6HK9Y204: nothing loaded).
+  const tools: { name: ToolName; label: string; icon: string }[] = [
+    { name: "pen", label: "Pen", icon: "M4 19c3-1 4-6 7-9s5-4 7-3-1 4-4 7-6 4-7 7" },
+    { name: "line", label: "Line", icon: "M5 19 19 5" },
+    { name: "rect", label: "Rectangle", icon: "M4 6h16v12H4z" },
+    { name: "ellipse", label: "Ellipse", icon: "M12 6c4.4 0 8 2.7 8 6s-3.6 6-8 6-8-2.7-8-6 3.6-6 8-6z" },
+    { name: "arrow", label: "Arrow", icon: "M5 19 19 5M10 5h9v9" },
+    { name: "text", label: "Text", icon: "M5 6V4h14v2M12 4v16M9 20h6" },
+    { name: "eraser", label: "Eraser", icon: "m15 4 5 5-9 9H7l-3-3zM10 9l5 5M9 20h11" },
+  ];
+
+  // Keeps the focus where it is, so a click on the toolbar does not end the text being written
+  // through a lost focus, and Space does not press the button again.
+  const keepFocus = (e: MouseEvent) => e.preventDefault();
+</script>
+
+<div class="toolbar" role="toolbar" aria-label="Drawing tools">
+  {#each tools as tool (tool.name)}
+    <button
+      type="button"
+      title="{tool.label} ({keyOf[tool.name]})"
+      aria-label={tool.label}
+      aria-pressed={state.tool === tool.name}
+      onmousedown={keepFocus}
+      onclick={() => engine.setTool(tool.name)}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={tool.icon} /></svg>
+    </button>
+  {/each}
+  <span class="divider"></span>
+  {#each COLORS as color (color.value)}
+    <button
+      type="button"
+      class="swatch"
+      title={color.name}
+      aria-label={color.name}
+      aria-pressed={state.color === color.value}
+      onmousedown={keepFocus}
+      onclick={() => engine.setColor(color.value)}
+    >
+      <span style:background={color.value}></span>
+    </button>
+  {/each}
+  <span class="divider"></span>
+  {#each WIDTHS as width (width.value)}
+    <button
+      type="button"
+      class="width"
+      title={width.name}
+      aria-label={width.name}
+      aria-pressed={state.width === width.value}
+      onmousedown={keepFocus}
+      onclick={() => engine.setWidth(width.value)}
+    >
+      <span style:width="{width.value + 3}px" style:height="{width.value + 3}px"></span>
+    </button>
+  {/each}
+  <span class="divider"></span>
+  <button type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!state.canUndo} onmousedown={keepFocus} onclick={() => engine.undo()}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
+  </button>
+  <button type="button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={!state.canRedo} onmousedown={keepFocus} onclick={() => engine.redo()}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" /></svg>
+  </button>
+</div>
+
+<style>
+  .toolbar {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    user-select: none;
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #333;
+    cursor: pointer;
+  }
+
+  button:hover:not(:disabled) {
+    background: #f1f3f5;
+  }
+
+  button[aria-pressed="true"] {
+    background: #e7f0fa;
+    color: #1971c2;
+  }
+
+  button:disabled {
+    color: #ccc;
+    cursor: default;
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .swatch span {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+  }
+
+  .swatch[aria-pressed="true"] {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px #1971c2;
+  }
+
+  .width span {
+    border-radius: 50%;
+    background: #333;
+  }
+
+  .width[aria-pressed="true"] span {
+    background: #1971c2;
+  }
+
+  .divider {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: #ddd;
+  }
+</style>

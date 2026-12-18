@@ -1,0 +1,68 @@
+// canvas-navigation, ported from the first slice's browser check.
+import { expect, test } from "./fixtures";
+
+test("a white canvas fills the window at device pixel ratio 2", async ({ board, page }) => {
+  const layout = await page.evaluate(() => {
+    const c = document.querySelector("canvas")!;
+    return {
+      size: [c.clientWidth, c.clientHeight, c.width, c.height],
+      scrolls: document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight,
+      background: getComputedStyle(document.body).backgroundColor,
+    };
+  });
+  expect(layout).toEqual({ size: [1200, 800, 2400, 1600], scrolls: false, background: "rgb(255, 255, 255)" });
+  await expect(board.zoomDisplay()).toHaveText("100%");
+});
+
+test("a resize keeps drawings in place relative to the top left corner", async ({ board, page }) => {
+  await board.click(300, 600);
+  await page.setViewportSize({ width: 900, height: 700 });
+  await board.frame();
+  expect(await page.evaluate(() => document.querySelector("canvas")!.clientWidth)).toBe(900);
+  expect(await board.ink(300, 600)).toBeGreaterThan(100);
+});
+
+test("a middle-button drag pans and draws nothing", async ({ board }) => {
+  await board.click(300, 600);
+  await board.drag([[600, 600], [700, 550]], { button: "middle" });
+  expect(await board.ink(400, 550)).toBeGreaterThan(100);
+  expect(await board.ink(300, 600)).toBe(0);
+  expect(await board.objects()).toHaveLength(1);
+});
+
+test("space and a left drag pan and draw nothing", async ({ board, page }) => {
+  await board.click(300, 600);
+  await page.keyboard.down("Space");
+  await board.drag([[700, 700], [600, 750]]);
+  await page.keyboard.up("Space");
+  expect(await board.ink(200, 650)).toBeGreaterThan(100);
+  expect(await board.objects()).toHaveLength(1);
+});
+
+test("the wheel zooms at the pointer, within 10% and 800%, and the display resets it", async ({ board, page }) => {
+  await board.click(300, 600);
+  await page.mouse.move(300, 600);
+  await page.mouse.wheel(0, -100);
+  await board.frame();
+  expect(parseInt(await board.zoomDisplay().innerText())).toBeGreaterThan(100);
+  expect(await board.ink(300, 600)).toBeGreaterThan(100);
+  for (let i = 0; i < 40; i++) await page.mouse.wheel(0, -200);
+  await expect(board.zoomDisplay()).toHaveText("800%");
+  for (let i = 0; i < 60; i++) await page.mouse.wheel(0, 200);
+  await expect(board.zoomDisplay()).toHaveText("10%");
+  await board.zoomDisplay().click();
+  await expect(board.zoomDisplay()).toHaveText("100%");
+});
+
+test("ctrl and wheel stay on the canvas, and there is no context menu", async ({ board, page }) => {
+  await board.frame();
+  const prevented = await page.evaluate(() => {
+    const c = document.querySelectorAll("canvas")[1];
+    const wheel = new WheelEvent("wheel", { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true, clientX: 600, clientY: 400 });
+    c.dispatchEvent(wheel);
+    const menu = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 600, clientY: 400 });
+    c.dispatchEvent(menu);
+    return [wheel.defaultPrevented, menu.defaultPrevented];
+  });
+  expect(prevented).toEqual([true, true]);
+});

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { curveSegments, isDot, type Segment } from "../src/engine/curve";
 import { DEFAULT_PEN, StrokeBuilder, type PenSettings } from "../src/engine/smoothing";
 
-const settings: PenSettings = { smoothing: 0.5, minDistance: 2, width: 3 };
+const settings: PenSettings = { smoothing: 0.5, minDistance: 2 };
 
 function direction(ax: number, ay: number, bx: number, by: number): [number, number] {
   const length = Math.hypot(bx - ax, by - ay);
@@ -50,7 +50,7 @@ describe("curve", () => {
 
 describe("pen defaults", () => {
   it("are the settings settled by drawing with a mouse", () => {
-    expect(DEFAULT_PEN).toEqual({ smoothing: 0.5, minDistance: 1.5, width: 3 });
+    expect(DEFAULT_PEN).toEqual({ smoothing: 0.5, minDistance: 1.5 });
   });
 });
 

@@ -5,8 +5,8 @@ Draw lines, shapes, arrows and text, add sticky notes and Mermaid diagrams, and 
 colleague take over the board while you watch. It runs on your own machine with nothing but
 Python 3 and contacts no service outside.
 
-**State:** first prototype. You can draw freehand strokes with a smoothed pen, pan and zoom.
-Nothing is saved yet, and there is no collaboration yet. `docs/vision.md` describes what
+**State:** prototype. You can draw with a pen, lines, rectangles, ellipses, arrows and text,
+erase, undo, pan and zoom. Nothing is saved yet, and there is no collaboration yet. `docs/vision.md` describes what
 malzeit is for and what the first version contains.
 
 ## Run it
@@ -23,10 +23,27 @@ The server prints the address to open on your machine and the addresses colleagu
 same network can open. Options: `--port 9000` for another port, `--host 127.0.0.1` to allow
 only your own machine; `./malzeit.sh --help` lists them all.
 
-How to use it: drag with the left mouse button to draw. Drag with the middle button, or hold
-the space bar and drag, to move the canvas. Turn the wheel to zoom; click the percentage in
-the bottom right corner to go back to 100%. Add `?tune` to the address for a panel that
-changes how strongly the pen smooths.
+How to use it: pick a tool in the toolbar at the top, or with its key, and drag with the left
+mouse button. A tool stays active until you pick another.
+
+| Key | Tool | What a drag does |
+|---|---|---|
+| `P` | Pen | Draws a freehand stroke; a click draws a dot |
+| `L` | Line | Draws a straight line; with Shift in steps of 45° |
+| `R` | Rectangle | Draws a rectangle from corner to corner; with Shift a square |
+| `O` | Ellipse | Draws an ellipse in the box from corner to corner; with Shift a circle |
+| `A` | Arrow | Draws a line with a head at the end; with Shift in steps of 45° |
+| `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
+| `E` | Eraser | Removes every object the pointer touches; the inside of a shape does not count |
+
+The toolbar has six colours and three widths (thin, medium, thick); they apply to everything
+drawn after you pick them. Text takes its size from the width. Ctrl+Z undoes the last change
+and Ctrl+Y or Ctrl+Shift+Z redoes it (Command on macOS), as do the arrows at the end of the
+toolbar. One eraser drag is one change.
+
+Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
+wheel to zoom; click the percentage in the bottom right corner to go back to 100%. Add
+`?tune` to the address for a panel that changes how strongly the pen smooths.
 
 ## Develop
 
@@ -36,6 +53,8 @@ npm run dev             # Vite dev server with hot reload, at http://localhost:5
 npm run check           # types (svelte-check)
 npm run build           # build into web/dist, which the Python server serves
 npm test                # unit tests (Vitest); after a build also checks the built files
+npm run e2e             # browser tests (Playwright) on the build, through the Python server;
+                        # once per machine first: npx playwright install chromium
 cd ..
 python3 -m unittest discover -s server/tests -t server   # server tests
 python3 dev/check_adr.py                                 # decision records
@@ -47,7 +66,7 @@ python3 dev/check_adr.py                                 # decision records
 |---|---|
 | `malzeit.sh`, `malzeit.cmd` | Start scripts; they pass their arguments to the server |
 | `server/` | The Python server (standard library only) and its tests |
-| `web/` | The browser app: `src/engine/` is the canvas engine in plain TypeScript, `src/ui/` the Svelte components around it |
+| `web/` | The browser app: `src/engine/` is the canvas engine in plain TypeScript, `src/ui/` the Svelte components around it, `tests/` the unit tests, `e2e/` the browser tests |
 | `docs/vision.md` | The product: the problem, the users, the first version, open questions |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |

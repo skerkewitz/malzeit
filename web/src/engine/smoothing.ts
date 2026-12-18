@@ -5,17 +5,14 @@ export interface PenSettings {
   smoothing: number;
   /** Points closer than this many screen pixels to the previous one are dropped. */
   minDistance: number;
-  /** Stroke width in canvas units. */
-  width: number;
 }
 
 // Settled by drawing with a mouse; the freehand-drawing spec states them.
-export const DEFAULT_PEN: PenSettings = { smoothing: 0.5, minDistance: 1.5, width: 3 };
+export const DEFAULT_PEN: PenSettings = { smoothing: 0.5, minDistance: 1.5 };
 
 export const PEN_LIMITS = {
   smoothing: { min: 0, max: 0.95, step: 0.05 },
   minDistance: { min: 0, max: 10, step: 0.5 },
-  width: { min: 1, max: 12, step: 0.5 },
 } as const;
 
 /** Builds one stroke from pointer positions in canvas coordinates. */

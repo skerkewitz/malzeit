@@ -64,3 +64,34 @@ jobs:
       # After the build, so the test of the built files runs too.
       - name: Tests
         run: npm test
+
+  e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Use SHA-256 for new git repositories
+        run: git config --global init.defaultObjectFormat sha256
+        working-directory: .
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      # Against the Python server of the runner, which serves the build.
+      - name: Browser tests
+        run: npm run e2e
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: web/test-results/
+          retention-days: 7
