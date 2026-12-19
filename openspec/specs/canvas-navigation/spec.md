@@ -8,16 +8,16 @@ covers how it fills the page and how a user moves around it with a mouse.
 ## Requirements
 
 ### Requirement: Endless white canvas
-The canvas SHALL fill the browser window, have a plain white background, and have no edges:
-it can be moved in every direction without limit.
+The canvas SHALL fill the browser window beside the inspector, have a plain white background,
+and have no edges: it can be moved in every direction without limit.
 
 #### Scenario: Open the app
 - **WHEN** the app's page has loaded
-- **THEN** a white canvas fills the whole window, with no scroll bars
+- **THEN** a white canvas fills the window beside the inspector, with no scroll bars
 
 #### Scenario: Window resized
 - **WHEN** the user resizes the browser window
-- **THEN** the canvas fills the new size, and what was drawn keeps its position relative to the top left corner of the window
+- **THEN** the canvas fills the new size beside the inspector, and what was drawn keeps its position relative to the top left corner of the canvas
 
 ### Requirement: Pan with the mouse
 The user SHALL move the view by dragging with the middle mouse button, or with the left button
@@ -45,7 +45,7 @@ and 800%.
 
 ### Requirement: Show and reset the zoom
 The page SHALL show the current zoom as a percentage. Clicking it SHALL set the zoom back to
-100% around the centre of the window.
+100% around the centre of the canvas.
 
 #### Scenario: Reset the zoom
 - **WHEN** the zoom is 250% and the user clicks the zoom display

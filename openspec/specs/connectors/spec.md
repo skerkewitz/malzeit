@@ -8,10 +8,10 @@ rectangles, ellipses, notes and texts they were drawn to.
 ## Requirements
 
 ### Requirement: Ends stick where they are drawn
-When a line or arrow is drawn, an end that is placed on a rectangle, ellipse, note or text SHALL
-stick to it. On means inside it or within 6 screen pixels of its outline. Where such objects
-overlap, the end SHALL stick to the one drawn last. The end SHALL stay where the user put it,
-not jump to another point of the object.
+When a line or arrow is drawn, an end that is placed on a rectangle, ellipse, note, text or
+Mermaid diagram SHALL stick to it. On means inside it or within 6 screen pixels of its outline.
+Where such objects overlap, the end SHALL stick to the one drawn last. The end SHALL stay where
+the user put it, not jump to another point of the object.
 
 #### Scenario: Arrow between two notes
 - **WHEN** the user draws an arrow from inside one note to inside another
@@ -20,6 +20,10 @@ not jump to another point of the object.
 #### Scenario: End on empty space
 - **WHEN** the user draws an arrow from a rectangle to an empty spot
 - **THEN** only the arrow's start sticks
+
+#### Scenario: Arrow to a diagram
+- **WHEN** the user draws an arrow from a note to inside a Mermaid diagram
+- **THEN** the arrow's end sticks to the diagram
 
 ### Requirement: Show where an end will stick
 While the user drags the end of a line or arrow, the object it would stick to SHALL be
@@ -31,8 +35,9 @@ highlighted.
 
 ### Requirement: Stuck ends follow
 When an object is moved or resized, every end stuck to it SHALL move with it and keep its place
-relative to the object. When a text's size changes because its text is changed, its stuck ends
-SHALL keep their place relative to its box.
+relative to the object. When a text's size changes because its text is changed, or a Mermaid
+diagram's size because its source is changed, its stuck ends SHALL keep their place relative to
+its box.
 
 #### Scenario: Move a connected note
 - **WHEN** an arrow runs from note A to note B and the user moves note B 200 pixels down
@@ -40,6 +45,10 @@ SHALL keep their place relative to its box.
 
 #### Scenario: Resize a connected rectangle
 - **WHEN** an arrow ends at the middle of a rectangle's right side and the rectangle is made twice as wide from its left side
+- **THEN** the arrow ends at the middle of the new right side
+
+#### Scenario: A diagram grows
+- **WHEN** an arrow ends at the middle of a diagram's right side and the diagram becomes wider because a box is added to its source
 - **THEN** the arrow ends at the middle of the new right side
 
 ### Requirement: Unstick

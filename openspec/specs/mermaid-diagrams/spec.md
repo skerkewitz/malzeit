@@ -1,0 +1,106 @@
+# mermaid-diagrams Specification
+
+## Purpose
+
+Diagrams that are faster to type than to draw: Mermaid source text on the board, drawn as a
+diagram that stays editable through its source.
+
+## Requirements
+
+### Requirement: Insert a diagram
+The toolbar's Mermaid button and the key `M` SHALL add a Mermaid diagram whose source is a
+flowchart from a box "Start" to a box "End", centred under the pointer when it is over the
+board, otherwise in the middle of the board. The new diagram SHALL be the only selected object,
+the Select tool SHALL become active, and the source editor SHALL open. `M` SHALL do nothing
+while the user is typing, while Ctrl, Alt or Meta is held, or during a drag.
+
+#### Scenario: Insert with the key
+- **WHEN** the pointer is over the board and the user presses `M`
+- **THEN** a diagram of two boxes "Start" and "End" appears centred under the pointer, it is selected, and the source editor is open
+
+#### Scenario: Typing an M
+- **WHEN** the user is writing in a note and types `m`
+- **THEN** the letter goes into the note and no diagram is added
+
+### Requirement: The diagram follows its source
+A Mermaid diagram SHALL show what Mermaid draws from its source, for every diagram type Mermaid
+offers. A new diagram SHALL take the size Mermaid draws it at, one board unit per pixel. Until
+a diagram is drawn, for instance while the code for its type loads, its area SHALL show as a
+light grey box.
+
+#### Scenario: A sequence diagram
+- **WHEN** the user sets a diagram's source to a sequence diagram in which Alice sends "Hello" to Bob
+- **THEN** the board shows Alice and Bob with an arrow labelled "Hello" between them
+
+#### Scenario: A mind map
+- **WHEN** the user sets a diagram's source to a mind map with the root "malzeit" and two branches
+- **THEN** the board shows the mind map with "malzeit" and both branches
+
+### Requirement: The look of diagrams
+Diagrams SHALL be drawn with malzeit's black for lines and text, white fills, and the board's
+font, so that they sit with the drawn shapes on the white board. Parts that a diagram tells
+apart by colour, such as sections of a mind map, slices of a pie chart or series of a chart,
+SHALL be in greys. Sankey, architecture and C4 diagrams MAY keep Mermaid's own colours.
+
+#### Scenario: A flowchart box
+- **WHEN** the board shows a flowchart with the box "Start"
+- **THEN** the box has a dark outline, a white inside and dark text in the board's font
+
+### Requirement: Edit the source live
+Changing the source in the inspector or in the source editor SHALL redraw the diagram on the
+board no later than half a second after the user stops typing, without closing the editor or
+leaving the text box.
+
+#### Scenario: Add a box
+- **WHEN** the source editor is open on a diagram "A --> B" and the user adds the line "B --> C" and waits
+- **THEN** the board shows the boxes A, B and C while the editor is still open
+
+### Requirement: Sources with errors
+While a diagram's source cannot be drawn, the board SHALL keep showing its last drawing, and
+the inspector and the source editor SHALL show Mermaid's error message, with the line where the
+error is. A diagram that has never been drawn, such as one opened from a file with a broken
+source, SHALL show a light grey box of its size with the words "Mermaid error".
+
+#### Scenario: Half-typed line
+- **WHEN** a diagram shows "A --> B" and the user types "B -->" on a new line and waits
+- **THEN** the board still shows A and B, and the editor shows an error that names line 3
+
+#### Scenario: Broken source in a file
+- **WHEN** the user opens a file with a diagram whose source is "flowchart LR\n A -->"
+- **THEN** the diagram's area shows a grey box with "Mermaid error", and the inspector shows the error once it is selected
+
+### Requirement: Size follows the source
+When a new source draws a diagram of a different size, the diagram SHALL keep its top left
+corner and the scale it was resized to, and take the new drawing's size at that scale.
+
+#### Scenario: Larger after a resize
+- **WHEN** a diagram was resized to twice its drawn size and the user adds boxes so that Mermaid draws it 100 units wider
+- **THEN** the diagram becomes 200 units wider on the board, with its top left corner where it was
+
+### Requirement: Source editor
+The source editor SHALL open from the inspector's button, by double-clicking a diagram, and on
+inserting one. It SHALL float above the page with the rest of the page dimmed; nothing else on
+the page SHALL react until it is closed. It SHALL hold the source with the cursor in it, show
+the error line, be movable by its title bar and resizable, and close with its Close button or
+Escape. Only one editor SHALL be open at a time.
+
+#### Scenario: Write in the editor
+- **WHEN** the user double-clicks a diagram, types in the editor and presses Escape
+- **THEN** the editor closes, the diagram shows the new source, and it is still selected
+
+#### Scenario: The page waits
+- **WHEN** the source editor is open and the user clicks the pen button in the toolbar
+- **THEN** the tool does not change and the editor stays open
+
+#### Scenario: Resize the editor
+- **WHEN** the user drags the editor's bottom right corner 200 pixels to the right
+- **THEN** the editor and its text area are 200 pixels wider
+
+### Requirement: Nothing from outside
+A diagram SHALL NOT load anything from another host, run scripts or follow links, whatever its
+source asks for, also when the source comes from a file, the clipboard or the browser's
+storage.
+
+#### Scenario: An image in a label
+- **WHEN** a diagram's source has a label with an image from `http://example.com/x.png`
+- **THEN** no request goes to example.com, and the diagram shows the label as text

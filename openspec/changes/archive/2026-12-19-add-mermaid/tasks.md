@@ -23,7 +23,7 @@
 
 ## 4. Trying it
 
-- [ ] 4.1 The owner inserts, edits and pastes diagrams of several types, uses the inspector and the editor, and exports a board with diagrams; record the result in the pull request
+- [x] 4.1 The owner inserts, edits and pastes diagrams of several types, uses the inspector and the editor, and exports a board with diagrams; record the result in the pull request
 
 ## Workflow follow-up
 
