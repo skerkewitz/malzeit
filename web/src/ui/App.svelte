@@ -26,12 +26,22 @@
   import { newClientId, RoomSession, type Person } from "../room/session";
   import { SseTransport, type TransportState } from "../room/transport";
   import { loadPenSettings } from "./penSettings";
+  import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import Toolbar from "./Toolbar.svelte";
   import TuningPanel from "./TuningPanel.svelte";
   import ZoomDisplay from "./ZoomDisplay.svelte";
 
   let board: HTMLDivElement | undefined = $state();
   let engine: Engine | undefined = $state();
+  // Live shape recognition, kept in the browser (shape-recognition spec).
+  let recognizing = $state(loadRecognizing());
+  let toolbarHeight = $state(42);
+
+  function toggleRecognition(): void {
+    recognizing = !recognizing;
+    engine?.setRecognition({ on: recognizing });
+    saveRecognizing(recognizing);
+  }
   let zoom = $state(1);
   let engineState: EngineState = $state({
     tool: "pen",
@@ -380,6 +390,7 @@
 
   onMount(() => {
     const created = createEngine(board!, loadPenSettings());
+    created.setRecognition({ ...loadTuning(), on: recognizing });
     engine = created;
     const joining = roomId;
     if (joining) {
@@ -463,10 +474,13 @@
       onshare={share}
       onlink={showLinks}
       onleave={leave}
+      {recognizing}
+      onrecognize={toggleRecognition}
+      bind:height={toolbarHeight}
     />
   {/if}
   {#if roomId && you}
-    <PeopleRow {people} {you} {following} lost={roomState === "lost"} onfollow={(client) => session?.follow(client)} />
+    <PeopleRow top={toolbarHeight + 22} {people} {you} {following} lost={roomState === "lost"} onfollow={(client) => session?.follow(client)} />
   {/if}
   <ZoomDisplay {zoom} onreset={() => engine?.resetZoom()} />
 </div>

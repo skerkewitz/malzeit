@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The tools, a new diagram, colours, widths, saving, export, sharing, undo and redo
-  // (tool-selection, mermaid-diagrams, drawing-style, board-files, board-export, rooms,
-  // undo-history specs).
+  // The tools, live shape recognition, a new diagram, colours, widths, saving, export, sharing,
+  // undo and redo (tool-selection, shape-recognition, mermaid-diagrams, drawing-style,
+  // board-files, board-export, rooms, undo-history specs).
   import { COLORS, NOTE_COLORS, TOOL_KEYS, WIDTHS, type Engine, type EngineState, type ToolName } from "../engine";
 
   let {
@@ -15,6 +15,9 @@
     onshare,
     onlink,
     onleave,
+    recognizing,
+    onrecognize,
+    height = $bindable(0),
   }: {
     engine: Engine;
     state: EngineState;
@@ -26,6 +29,10 @@
     onshare: () => void;
     onlink: () => void;
     onleave: () => void;
+    recognizing: boolean;
+    onrecognize: () => void;
+    /** The toolbar's height, which grows when it wraps onto a second row. */
+    height?: number;
   } = $props();
 
   const keyOf = Object.fromEntries(Object.entries(TOOL_KEYS).map(([key, tool]) => [tool, key.toUpperCase()]));
@@ -57,7 +64,7 @@
   const keepFocus = (e: MouseEvent) => e.preventDefault();
 </script>
 
-<div class="toolbar" role="toolbar" aria-label="Drawing tools">
+<div class="toolbar" role="toolbar" aria-label="Drawing tools" bind:offsetHeight={height}>
   {#each tools as tool (tool.name)}
     <button
       type="button"
@@ -69,6 +76,20 @@
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={tool.icon} /></svg>
     </button>
+    {#if tool.name === "pen"}
+      <!-- Not a tool: it switches live shape recognition for the pen (shape-recognition spec). -->
+      <button
+        type="button"
+        class="switch"
+        title="Recognise shapes"
+        aria-label="Recognise shapes"
+        aria-pressed={recognizing}
+        onmousedown={keepFocus}
+        onclick={onrecognize}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h9v9H3zM16.5 11a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM14 4.5c1.5-1 3-1 4 0s1 2.5 0 3.5" /></svg>
+      </button>
+    {/if}
   {/each}
   <!-- Not a tool: it adds a diagram and opens its source (mermaid-diagrams spec). -->
   <button type="button" title="Mermaid diagram (M)" aria-label="Mermaid diagram" onmousedown={keepFocus} onclick={ondiagram}>
@@ -142,6 +163,13 @@
     left: 50%;
     transform: translateX(-50%);
     display: flex;
+    /* Never wider than the board: on a narrow board the buttons wrap onto a second row
+       instead of running under the inspector. */
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    box-sizing: border-box;
     align-items: center;
     gap: 2px;
     padding: 4px;

@@ -8,6 +8,7 @@ import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomT
 import { MAX_SOURCE } from "./format";
 import { Diagrams, STARTER_SOURCE, worthAsking, type Drawing } from "./mermaid";
 import { drawObject, type DiagramLook } from "./render";
+import { DEFAULT_RECOGNITION } from "./recognize";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { COLORS, DEFAULT_STYLE, NOTE_COLORS, textSizeFor, WIDTHS, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
@@ -22,7 +23,7 @@ import { boundsOf } from "./transform";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
 import { drawPointer, POINTER_GLIDE } from "./presence";
-import type { Point, Tool, ToolContext, ToolName } from "./tools/tool";
+import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
 import type { BoardObject, MermaidObject, View } from "./types";
 
 export interface EngineState {
@@ -69,6 +70,10 @@ export interface Engine {
   /** Changes the pen settings; they apply from the next stroke on. */
   setSettings(settings: Partial<PenSettings>): void;
   getSettings(): PenSettings;
+  /** Switches live shape recognition on or off, and changes how it works; from the next
+   * stroke on (shape-recognition spec). */
+  setRecognition(recognition: Partial<Recognition>): void;
+  getRecognition(): Recognition;
   setTool(tool: ToolName): void;
   /** One of the values of COLORS, or of NOTE_COLORS for notes; other values are ignored. */
   setColor(color: string): void;
@@ -172,6 +177,9 @@ type Gesture =
 
 export function createEngine(container: HTMLElement, settings: Partial<PenSettings> = {}): Engine {
   let pen: PenSettings = { ...DEFAULT_PEN, ...settings };
+  let recognition: Recognition = { on: false, trigger: "release", hold: 500, settings: { ...DEFAULT_RECOGNITION } };
+  /** The user's own changes so far, undo and redo included (ToolContext.changeCount). */
+  let ownChanges = 0;
   let style: Style = { ...DEFAULT_STYLE };
   let view: View = { x: 0, y: 0, zoom: 1 };
   const board = new Board();
@@ -243,6 +251,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     view: () => view,
     style: () => style,
     pen: () => pen,
+    recognition: () => recognition,
+    changeCount: () => ownChanges,
     commit(op: Op) {
       applyOp(board.objects, op);
       recordWithFollowUps(op);
@@ -341,6 +351,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function changed(patches: Patch[]): void {
     if (patches.length === 0) return;
+    ownChanges++;
     for (const listener of changeListeners) listener(patches);
   }
 
@@ -920,6 +931,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     getSettings() {
       return { ...pen };
+    },
+    setRecognition(next) {
+      recognition = { ...recognition, ...next, settings: { ...recognition.settings, ...next.settings } };
+    },
+    getRecognition() {
+      return { ...recognition, settings: { ...recognition.settings } };
     },
     setTool,
     setColor(color) {

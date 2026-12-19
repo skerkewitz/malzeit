@@ -44,18 +44,20 @@ settings to a shape or nothing. It does not touch the board, so it is tested wit
 2. **Closed or open:** a stroke is closed when its ends are close compared with its length, or
    when it comes back near its start.
 3. **Open strokes:** a line when no point lies further from the chord between the ends than a
-   share of its length. Otherwise the stroke is simplified (Ramer-Douglas-Peucker, tolerance
-   relative to its size); an arrow when the longest segment ends at a vertex and everything
-   after that vertex is short compared with the shaft and stays behind the vertex, within a
-   cone around the shaft. The vertex is the arrow's point.
-4. **Closed strokes:** the simplified outline gives corners. A rectangle when there are four
-   corners near 90° and the sides lie within an angle of horizontal and vertical; an ellipse
-   when the points' distance from the centre of the stroke's box, measured against the
-   ellipse in that box, stays within a share of its size. When both fit, the one with the
-   smaller error wins.
-5. **Head strokes:** a short open stroke whose simplified form is a V with an angle within a
-   range is a head; it belongs to a line when its point lies near one of the line's ends and the
-   V opens back along the line.
+   share of its length, and the stroke is not much longer than the chord (which rules out going
+   back and forth). An arrow when the stroke runs straight to the point farthest from its start
+   and everything after it is short compared with the shaft, stays behind that point and
+   reaches out to both sides of the shaft. The shaft ends where the stroke first comes within
+   2% of that distance, because the smoothing rounds the turn into the head.
+4. **Closed strokes** are fitted to the box they span. A rectangle when the points lie near the
+   box's outline on average, an ellipse when they lie near the ellipse in the box; either only
+   when the stroke is not much longer than that outline, so a scribble is neither. A tilted box
+   fits neither, because its sides cut across the box. When both fit, the one with the smaller
+   error, as a share of its threshold, wins. Counting corners was the first idea; the pen's
+   smoothing rounds them off, so fitting the box is the steadier test.
+5. **Head strokes:** a short open stroke shaped like a V (two straight-ish sides of similar
+   length, an angle within a range) is a head; it belongs to a line when its point lies near
+   one of the line's ends and the V opens back along the line.
 
 Tolerances that matter on screen (minimum size, how near a head's point must be) are in screen
 pixels and divided by the zoom; the others are shares of the stroke's size.
