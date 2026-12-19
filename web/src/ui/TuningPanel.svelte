@@ -1,8 +1,10 @@
 <script lang="ts">
-  // A prototype aid, shown with ?tune in the address: try pen settings while drawing.
+  // A prototype aid, shown with ?tune in the address: try pen and shape recognition settings
+  // while drawing.
   import { untrack } from "svelte";
-  import { DEFAULT_PEN, PEN_LIMITS, type Engine, type PenSettings } from "../engine";
+  import { DEFAULT_PEN, DEFAULT_RECOGNITION, PEN_LIMITS, RECOGNITION_LIMITS, type Engine, type PenSettings, type RecognitionSettings } from "../engine";
   import { clearPenSettings, savePenSettings } from "./penSettings";
+  import { clearTuning, saveTuning } from "./recognition";
 
   let { engine }: { engine: Engine } = $props();
   // The engine does not change while the panel is shown; read its settings once.
@@ -23,6 +25,32 @@
     engine.setSettings(settings);
     clearPenSettings();
   }
+
+  let tuning: RecognitionSettings = $state(untrack(() => engine.getRecognition().settings));
+
+  const recognitionFields: { key: keyof RecognitionSettings; label: string }[] = [
+    { key: "minSize", label: "Min. size (px)" },
+    { key: "closeGap", label: "Closed when gap below" },
+    { key: "straightness", label: "Line straightness" },
+    { key: "rectError", label: "Rectangle error" },
+    { key: "ellipseError", label: "Ellipse error" },
+    { key: "maxLoop", label: "Max. length vs outline" },
+    { key: "headShare", label: "Head vs shaft" },
+    { key: "headReach", label: "Head reach (px)" },
+    { key: "headMinAngle", label: "Head min. angle (°)" },
+    { key: "headMaxAngle", label: "Head max. angle (°)" },
+  ];
+
+  function applyTuning(): void {
+    engine.setRecognition({ settings: $state.snapshot(tuning) });
+    saveTuning($state.snapshot(tuning));
+  }
+
+  function resetTuning(): void {
+    tuning = { ...DEFAULT_RECOGNITION };
+    engine.setRecognition({ settings: { ...DEFAULT_RECOGNITION } });
+    clearTuning();
+  }
 </script>
 
 <aside>
@@ -41,6 +69,21 @@
     </label>
   {/each}
   <button type="button" onclick={reset}>Defaults</button>
+  <h2>Shape recognition</h2>
+  {#each recognitionFields as field (field.key)}
+    <label>
+      <span>{field.label} <output>{tuning[field.key]}</output></span>
+      <input
+        type="range"
+        min={RECOGNITION_LIMITS[field.key].min}
+        max={RECOGNITION_LIMITS[field.key].max}
+        step={RECOGNITION_LIMITS[field.key].step}
+        bind:value={tuning[field.key]}
+        oninput={applyTuning}
+      />
+    </label>
+  {/each}
+  <button type="button" onclick={resetTuning}>Defaults</button>
 </aside>
 
 <style>
@@ -49,6 +92,9 @@
     top: 12px;
     right: 12px;
     width: 220px;
+    max-height: calc(100% - 24px);
+    overflow-y: auto;
+    box-sizing: border-box;
     padding: 10px 12px;
     border: 1px solid #ddd;
     border-radius: 8px;

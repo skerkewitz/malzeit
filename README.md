@@ -6,7 +6,7 @@ board with colleagues so that everyone draws on it at the same time. It runs on 
 Python 3 and contacts no service outside.
 
 **State:** prototype. You can draw with a pen, lines, rectangles, ellipses, arrows and text,
-place sticky notes and Mermaid diagrams, connect them with arrows, select, move, resize, copy
+let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, connect them with arrows, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for and what the first version
 contains.
@@ -40,6 +40,16 @@ mouse button. A tool stays active until you pick another.
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note |
 | `E` | Eraser | Removes every object the pointer touches: a note or diagram anywhere, a rectangle or ellipse only at its outline |
+
+The button after the pen switches shape recognition on and off; the browser remembers it. While
+it is on, a pen stroke that looks like a line, an arrow, a rectangle or an ellipse becomes that
+shape when you let go of the button, in the stroke's colour and width. A rectangle or ellipse
+fills the box the stroke spans; a box drawn clearly tilted stays a stroke. Draw an arrow in
+one stroke (the line, then the two sides of the head), or draw a line and then its head as
+your next stroke. A line or arrow made this way sticks to what its ends are on. Handwriting
+stays as drawn, and a stroke smaller than 24 pixels never becomes a shape. Ctrl+Z gives back the stroke as
+you drew it. With pen strokes selected, Tidy up in the inspector turns those that look like
+shapes into shapes, as one change, whether recognition is on or not.
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
@@ -116,7 +126,8 @@ of the same browser; one tab per person is the normal case.
 
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
 wheel to zoom; click the percentage in the bottom right corner to go back to 100%. Add
-`?tune` to the address for a panel that changes how strongly the pen smooths.
+`?tune` to the address for a panel that changes how strongly the pen smooths and how closely
+a stroke has to match a shape to be recognised.
 
 ## Develop
 

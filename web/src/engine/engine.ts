@@ -2,12 +2,14 @@
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
 import { applyOp, Board, placesOf, type Change, type Op } from "./board";
 import { copiesAt, fromHtml, toClipboard } from "./clipboard";
-import { followUps, touchedIds } from "./connectors";
+import { bindTo, followUps, STICK_REACH, targetAt, touchedIds } from "./connectors";
 import { newId } from "./ids";
 import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { MAX_SOURCE } from "./format";
 import { Diagrams, STARTER_SOURCE, worthAsking, type Drawing } from "./mermaid";
 import { drawObject, type DiagramLook } from "./render";
+import { DEFAULT_RECOGNITION } from "./recognize";
+import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { COLORS, DEFAULT_STYLE, NOTE_COLORS, textSizeFor, WIDTHS, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
@@ -22,8 +24,8 @@ import { boundsOf } from "./transform";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
 import { drawPointer, POINTER_GLIDE } from "./presence";
-import type { Point, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardObject, MermaidObject, View } from "./types";
+import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
+import type { BoardObject, LineObject, MermaidObject, View } from "./types";
 
 export interface EngineState {
   tool: ToolName;
@@ -34,7 +36,9 @@ export interface EngineState {
   canUndo: boolean;
   canRedo: boolean;
   /** How many objects are selected, and whether all of them are notes. */
-  selection: { count: number; onlyNotes: boolean };
+  /** `strokes`: the selection holds at least one pen stroke, which Tidy up can turn into a
+   * shape (inspector spec). */
+  selection: { count: number; onlyNotes: boolean; strokes: boolean };
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
   diagram: { id: string; source: string; error: string | null } | null;
@@ -69,6 +73,14 @@ export interface Engine {
   /** Changes the pen settings; they apply from the next stroke on. */
   setSettings(settings: Partial<PenSettings>): void;
   getSettings(): PenSettings;
+  /** Switches live shape recognition on or off, and changes how it works; from the next
+   * stroke on (shape-recognition spec). */
+  setRecognition(recognition: Partial<Recognition>): void;
+  getRecognition(): Recognition;
+  /** Turns the selected strokes that look like shapes into those shapes, as one change, and
+   * selects the results; returns how many objects it replaced, 0 when it changed nothing
+   * (shape-recognition spec, "Tidy up a selection"). */
+  tidyUp(): number;
   setTool(tool: ToolName): void;
   /** One of the values of COLORS, or of NOTE_COLORS for notes; other values are ignored. */
   setColor(color: string): void;
@@ -172,6 +184,9 @@ type Gesture =
 
 export function createEngine(container: HTMLElement, settings: Partial<PenSettings> = {}): Engine {
   let pen: PenSettings = { ...DEFAULT_PEN, ...settings };
+  let recognition: Recognition = { on: false, settings: { ...DEFAULT_RECOGNITION } };
+  /** The user's own changes so far, undo and redo included (ToolContext.changeCount). */
+  let ownChanges = 0;
   let style: Style = { ...DEFAULT_STYLE };
   let view: View = { x: 0, y: 0, zoom: 1 };
   const board = new Board();
@@ -243,6 +258,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     view: () => view,
     style: () => style,
     pen: () => pen,
+    recognition: () => recognition,
+    changeCount: () => ownChanges,
     commit(op: Op) {
       applyOp(board.objects, op);
       recordWithFollowUps(op);
@@ -320,7 +337,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       noteColor,
       canUndo: board.canUndo,
       canRedo: board.canRedo,
-      selection: { count: selected.length, onlyNotes: selected.length > 0 && selected.every((o) => o.type === "note") },
+      selection: {
+        count: selected.length,
+        onlyNotes: selected.length > 0 && selected.every((o) => o.type === "note"),
+        strokes: selected.some((o) => o.type === "stroke"),
+      },
       diagram: selected.length === 1 && selected[0].type === "mermaid" ? diagramInfo(selected[0]) : null,
     };
   }
@@ -341,6 +362,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function changed(patches: Patch[]): void {
     if (patches.length === 0) return;
+    ownChanges++;
     for (const listener of changeListeners) listener(patches);
   }
 
@@ -406,6 +428,27 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function emitState(): void {
     const current = state();
     for (const listener of stateListeners) listener(current);
+  }
+
+  function tidyUp(): number {
+    if (gesture.kind === "tool") return 0;
+    tool.finish?.();
+    const reach = STICK_REACH / view.zoom;
+    const stick = (line: LineObject): LineObject => {
+      const out = { ...line };
+      const start = targetAt(board.objects, line.x1, line.y1, reach, measure, editing);
+      const end = targetAt(board.objects, line.x2, line.y2, reach, measure, editing);
+      if (start) out.start = bindTo(start, line.x1, line.y1, measure);
+      if (end) out.end = bindTo(end, line.x2, line.y2, measure);
+      return out;
+    };
+    const { op, selection: next } = tidy(board.objects, selection, view.zoom, recognition.settings, stick);
+    if (!op || op.kind !== "batch") return 0;
+    context.commit(op);
+    selection.clear();
+    for (const id of next) selection.add(id);
+    context.selectionChanged();
+    return op.ops.filter((o) => o.kind === "remove").length;
   }
 
   function undo(): void {
@@ -921,6 +964,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     getSettings() {
       return { ...pen };
     },
+    setRecognition(next) {
+      recognition = { ...recognition, ...next, settings: { ...recognition.settings, ...next.settings } };
+    },
+    getRecognition() {
+      return { ...recognition, settings: { ...recognition.settings } };
+    },
     setTool,
     setColor(color) {
       // The two lists share no value, so the colour says which one it is.
@@ -1037,6 +1086,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       });
     },
     insertDiagram,
+    tidyUp,
     onChange(listener) {
       changeListeners.add(listener);
       return () => changeListeners.delete(listener);

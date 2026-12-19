@@ -4,15 +4,17 @@
   import type { Person } from "../room/session";
 
   let {
+    top = 64,
     people,
     you,
     following,
     lost,
     onfollow,
-  }: { people: Person[]; you: Person | null; following: string | null; lost: boolean; onfollow: (client: string | null) => void } = $props();
+  }: { top?: number; people: Person[]; you: Person | null; following: string | null; lost: boolean; onfollow: (client: string | null) => void } = $props();
 </script>
 
-<div class="row" aria-label="People in the room">
+<!-- Below the toolbar, however many rows it has. -->
+<div class="row" aria-label="People in the room" style:top="{top}px">
   {#if lost}
     <span class="lost" role="status">Connection lost. Keep drawing: your changes are sent when it is back.</span>
   {/if}
@@ -39,7 +41,6 @@
 <style>
   .row {
     position: absolute;
-    top: 64px;
     right: 12px;
     max-width: calc(100% - 24px);
     display: flex;

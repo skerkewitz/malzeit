@@ -12,6 +12,19 @@ export type ShapeKind = "line" | "arrow" | "rect" | "ellipse";
 /** Drags shorter than this many screen pixels add no shape. */
 export const MIN_DRAG_PIXELS = 3;
 
+/** The object an end of a line at (x, y) would stick to (connectors spec). */
+export function stickTarget(ctx: ToolContext, x: number, y: number): Target | null {
+  return targetAt(ctx.board.objects, x, y, STICK_REACH / ctx.view().zoom, ctx.measure, ctx.editing);
+}
+
+/** `line` with its ends stuck to `start` and `end` where they are given. */
+export function stuck(ctx: ToolContext, line: LineObject, start: Target | null, end: Target | null): LineObject {
+  const out = { ...line };
+  if (start) out.start = bindTo(start, line.x1, line.y1, ctx.measure);
+  if (end) out.end = bindTo(end, line.x2, line.y2, ctx.measure);
+  return out;
+}
+
 export class ShapeTool implements Tool {
   readonly cursor = "crosshair";
   private drag: { id: string; start: Point; end: Point; shift: boolean; color: string; width: number; startTarget: Target | null } | null = null;
@@ -43,10 +56,7 @@ export class ShapeTool implements Tool {
     this.drag = null;
     if (shape && (shape.type === "line" || shape.type === "arrow")) {
       // The ends stick to what they were drawn on (connectors spec).
-      const endTarget = this.targetAt(shape.x2, shape.y2);
-      shape = { ...shape };
-      if (startTarget) shape.start = bindTo(startTarget, shape.x1, shape.y1, this.ctx.measure);
-      if (endTarget) shape.end = bindTo(endTarget, shape.x2, shape.y2, this.ctx.measure);
+      shape = stuck(this.ctx, shape, startTarget, this.targetAt(shape.x2, shape.y2));
     }
     if (shape && Math.hypot(end.x - start.x, end.y - start.y) * this.ctx.view().zoom >= MIN_DRAG_PIXELS) {
       this.ctx.commit({ kind: "add", items: [{ object: shape, index: this.ctx.board.objects.length }] });
@@ -83,7 +93,7 @@ export class ShapeTool implements Tool {
   /** The object a line's end at (x, y) sticks to; boxes and ellipses have none. */
   private targetAt(x: number, y: number): Target | null {
     if (this.kind !== "line" && this.kind !== "arrow") return null;
-    return targetAt(this.ctx.board.objects, x, y, STICK_REACH / this.ctx.view().zoom, this.ctx.measure, this.ctx.editing);
+    return stickTarget(this.ctx, x, y);
   }
 
   busy(): boolean {

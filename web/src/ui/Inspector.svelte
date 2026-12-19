@@ -26,7 +26,8 @@
 
 <script lang="ts">
   // The attributes of the selection, on the right edge of the window (inspector spec). For now
-  // the source of a selected Mermaid diagram.
+  // the source of a selected Mermaid diagram, and Tidy up for selected pen strokes
+  // (shape-recognition spec).
   import type { Engine, EngineState } from "../engine";
   import { editSource, type SourceEditing } from "./sourceEditing";
 
@@ -35,7 +36,24 @@
     diagram,
     collapsed = $bindable(),
     oneditor,
-  }: { engine: Engine; diagram: EngineState["diagram"]; collapsed: boolean; oneditor: (id: string) => void } = $props();
+    strokes = false,
+  }: { engine: Engine; diagram: EngineState["diagram"]; collapsed: boolean; oneditor: (id: string) => void; strokes?: boolean } = $props();
+
+  /** How long "No shape found" stays after a Tidy up that changed nothing, in milliseconds. */
+  const NOTHING_FOUND_TIME = 3000;
+  let nothingFound = $state(false);
+  let nothingTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function tidyUp(): void {
+    clearTimeout(nothingTimer);
+    nothingFound = engine.tidyUp() === 0;
+    if (nothingFound) nothingTimer = setTimeout(() => (nothingFound = false), NOTHING_FOUND_TIME);
+  }
+
+  // A new selection does not keep the last message.
+  $effect(() => {
+    if (!strokes) nothingFound = false;
+  });
 
   let text = $state("");
   let editing: SourceEditing | null = null;
@@ -89,8 +107,13 @@
         <pre class="error" role="status">{diagram.error}</pre>
       {/if}
       <button type="button" class="open" onclick={() => diagram && oneditor(diagram.id)}>Open editor</button>
+    {:else if strokes}
+      <button type="button" class="open" onclick={tidyUp}>Tidy up</button>
+      {#if nothingFound}
+        <p class="hint" role="status">No shape found.</p>
+      {/if}
     {:else}
-      <p class="hint">Select a Mermaid diagram to see and edit its source here.</p>
+      <p class="hint">Select a Mermaid diagram to see and edit its source here, or pen strokes to tidy them up into shapes.</p>
     {/if}
   {/if}
 </aside>
