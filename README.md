@@ -110,7 +110,10 @@ its file. Where the file goes is up to the browser. Ctrl+O or the Open button op
 `.malzeit` file, and so does dropping one on the page. The opened board replaces the current
 one and starts a new undo history; if the current board has unsaved changes, malzeit asks
 first. The window title shows the board's name, with a bullet while it has unsaved changes.
-A file holds the pictures of its images as base64; a board without images is saved in the
+With nothing selected, the inspector shows the board: type a name into "Board name" to rename
+it, which is not an undo step. "New board" starts an empty board without a name and with a
+new undo history, after asking when the board is not empty; what is not saved to a file is
+gone then. A file holds the pictures of its images as base64; a board without images is saved in the
 format malzeit 0.1.0 reads.
 
 The browser also keeps the board you are working on: after a reload, or when you open the
@@ -138,7 +141,10 @@ right lists everyone in the room; click a name to follow that person, so that yo
 what theirs shows, and click it again, or pan or zoom yourself, to stop. Undo and redo take
 back only your own changes, also when you erased or moved what a colleague drew. Opening a
 file in a room asks first, because it replaces the board for everyone. Leave goes back to
-your own board, which a room never changes; Room link shows the link again.
+your own board, which a room never changes; Room link shows the link again, and so does the
+inspector when nothing is selected, with a Copy button. There the button reads "New room": it
+leaves the room, which goes on for the others, and starts a new, empty one, for example for
+another group of people.
 
 A room lives in the server's memory: it stays while the server runs, also when everyone has
 left, and is gone when the server stops. Your browser keeps a copy of the last five rooms you

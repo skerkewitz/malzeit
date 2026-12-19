@@ -22,14 +22,28 @@
       // A browser that keeps nothing opens it again next time.
     }
   }
+
+  /** The board, shown when nothing is selected (inspector spec, "The board in the inspector"). */
+  export interface BoardInfo {
+    /** The board's name, or null before it is saved, opened or named. */
+    name: string | null;
+    /** The name the next save would use. */
+    placeholder: string;
+    /** Whether the page is in a room. */
+    room: boolean;
+    /** The room's links to send, as the link dialog shows them. */
+    links: string[];
+  }
 </script>
 
 <script lang="ts">
   // The attributes of the selection, on the right edge of the window (inspector spec). For now
   // the source of a selected Mermaid diagram, the details, name and description of a selected
-  // image (images spec), and Tidy up for selected pen strokes (shape-recognition spec).
+  // image (images spec), Tidy up for selected pen strokes (shape-recognition spec), and the
+  // board itself when nothing is selected.
   import type { Engine, EngineState } from "../engine";
   import { formatBytes } from "./bytes";
+  import { copyText } from "./copy";
   import { editSource, type SourceEditing } from "./sourceEditing";
 
   let {
@@ -39,6 +53,9 @@
     collapsed = $bindable(),
     oneditor,
     strokes = false,
+    board = null,
+    onrename = () => {},
+    onnew = () => {},
   }: {
     engine: Engine;
     diagram: EngineState["diagram"];
@@ -46,7 +63,30 @@
     collapsed: boolean;
     oneditor: (id: string) => void;
     strokes?: boolean;
+    board?: BoardInfo | null;
+    onrename?: (name: string) => void;
+    onnew?: () => void;
   } = $props();
+
+  let boardName = $state("");
+  /** Whether the name field has the focus: the trimmed name must not undo spaces typed. */
+  let naming = false;
+  let copied: string | null = $state(null);
+
+  $effect(() => {
+    const name = board?.name ?? "";
+    if (!naming) boardName = name;
+  });
+
+  function nameBlur(): void {
+    naming = false;
+    boardName = board?.name ?? "";
+  }
+
+  async function copy(link: string, field: HTMLInputElement): Promise<void> {
+    await copyText(link, field);
+    copied = link;
+  }
 
   const FORMATS: Record<string, string> = { "image/png": "PNG", "image/jpeg": "JPEG" };
 
@@ -185,6 +225,27 @@
       {#if nothingFound}
         <p class="hint" role="status">No shape found.</p>
       {/if}
+    {:else if board}
+      <label for="board-name">Board name</label>
+      <input
+        id="board-name"
+        maxlength="200"
+        placeholder={board.placeholder}
+        bind:value={boardName}
+        onfocus={() => (naming = true)}
+        onblur={nameBlur}
+        oninput={() => onrename(boardName)}
+      />
+      {#if board.room}
+        <span class="label">Link to send</span>
+        {#each board.links as link, i (link)}
+          <div class="link">
+            <input id="room-link-{i}" readonly value={link} aria-label="Link to send" onfocus={(e) => e.currentTarget.select()} />
+            <button type="button" onclick={() => copy(link, document.getElementById(`room-link-${i}`) as HTMLInputElement)}>{copied === link ? "Copied" : "Copy"}</button>
+          </div>
+        {/each}
+      {/if}
+      <button type="button" class="open" onclick={onnew}>{board.room ? "New room" : "New board"}</button>
     {:else}
       <p class="hint">
         Select a Mermaid diagram to see and edit its source here, an image to see its details and name it, or pen strokes to tidy them up
@@ -244,8 +305,29 @@
     background: #f1f3f5;
   }
 
-  label {
+  label,
+  .label {
     color: #555;
+  }
+
+  .link {
+    display: flex;
+    gap: 6px;
+  }
+
+  .link input {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+  }
+
+  .link button {
+    padding: 4px 10px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    background: #fff;
+    font: inherit;
+    cursor: pointer;
   }
 
   textarea {

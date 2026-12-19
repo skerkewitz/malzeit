@@ -13,7 +13,8 @@
     type EngineState,
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
-  import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed } from "./Inspector.svelte";
+  import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed, type BoardInfo } from "./Inspector.svelte";
+  import ConfirmDialog from "./ConfirmDialog.svelte";
   import SourceEditor from "./SourceEditor.svelte";
   import { boardBlob, boardName, defaultName, download, EXTENSION } from "./files";
   import Notice from "./Notice.svelte";
@@ -116,6 +117,30 @@
   let naming: { purpose: "share" | "join"; answer: (name: string | null) => void } | null = $state(null);
   /** The links to send, while the link dialog is open. */
   let links: string[] | null = $state(null);
+  /** The room's links, for the inspector while in a room. */
+  let roomLinkList: string[] = $state([]);
+  /** The question before a new board or a new room, while it is asked. */
+  let confirming: { title: string; text: string; confirm: string; answer: (yes: boolean) => void } | null = $state(null);
+
+  /** The board for the inspector, when nothing is selected. The placeholder takes the time
+   * again each time the selection empties. */
+  const boardInfo: BoardInfo | null = $derived(
+    engineState.selection.count === 0 ? { name, placeholder: defaultName(new Date()), room: roomId !== null, links: roomLinkList } : null,
+  );
+
+  function confirmFirst(title: string, text: string, confirm: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      confirming = {
+        title,
+        text,
+        confirm,
+        answer: (yes) => {
+          confirming = null;
+          resolve(yes);
+        },
+      };
+    });
+  }
   /** Shown when the room of the link is gone: whether a copy of its board is kept. */
   let gone: { id: string; hasCopy: boolean } | null = $state(null);
 
@@ -147,6 +172,10 @@
     keeper = new BoardKeeper(currentBoard, onRefused, roomKey(id), keepPictures);
     keepRoom(id);
     roomId = id;
+    roomLinkList = [];
+    void roomLinks(id, location).then((list) => {
+      if (roomId === id) roomLinkList = list;
+    });
     const client = newClientId();
     session = new RoomSession(
       engine!,
@@ -176,6 +205,7 @@
 
   function leaveRoomState(): void {
     pictureSource(null);
+    roomLinkList = [];
     session = null;
     roomId = null;
     people = [];
@@ -244,6 +274,44 @@
     session.leave();
     leaveRoomState();
     showOwnBoard();
+  }
+
+  /** The inspector's New button: a new board, or in a room a new room (board-files spec,
+   * "Start a new board"; rooms spec, "Start a new room"). */
+  async function startNew(): Promise<void> {
+    if (!engine || engine.busy() || asking || exporting || confirming || naming) return;
+    engine.finishWriting();
+    if (roomId) return newRoom();
+    const empty = engine.getObjects().length === 0;
+    if (!empty && !(await confirmFirst("Start a new board?", "Everything on the board that is not saved to a file is lost.", "New board"))) return;
+    if (!engine || engine.busy() || roomId) return;
+    engine.load([]);
+    engine.setView({ x: 0, y: 0, zoom: 1 });
+    name = null;
+    unsaved = false;
+    keeper.changed();
+    keeper.claim();
+  }
+
+  async function newRoom(): Promise<void> {
+    const text = "You leave this room. Its board stays for the others, and this browser keeps a copy.";
+    if (!(await confirmFirst("Start a new room?", text, "New room")) || !engine || !session) return;
+    const screenName = you?.name ?? loadName();
+    engine.finishWriting();
+    session.leave();
+    leaveRoomState();
+    name = null;
+    await startRoom([], screenName, false);
+    // Without a new room, the own board, as after leaving.
+    if (!roomId) showOwnBoard();
+  }
+
+  /** The inspector's name field: the board's name, or none when it is emptied (inspector
+   * spec, "Rename the board in the inspector"). */
+  function rename(text: string): void {
+    const trimmed = text.trim();
+    name = trimmed === "" ? null : trimmed;
+    keeper.changed();
   }
 
   function roomGone(id: string): void {
@@ -439,7 +507,7 @@
     if (e.shiftKey ? key !== "e" : key !== "s" && key !== "o") return;
     e.preventDefault();
     // A dialog waits for its answer first.
-    if (asking || exporting || editorFor || naming || links || gone) return;
+    if (asking || exporting || editorFor || naming || links || gone || confirming) return;
     if (key === "e") openExport();
     else if (key === "s") void save();
     else chooseFile();
@@ -561,6 +629,9 @@
     diagram={engineState.diagram}
     image={engineState.image}
     strokes={engineState.selection.strokes}
+    board={boardInfo}
+    onrename={rename}
+    onnew={() => void startNew()}
     bind:collapsed
     oneditor={(id) => (editorFor = id)}
   />
@@ -574,6 +645,9 @@
   />
 {/if}
 <input class="file" type="file" accept=".malzeit" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onFileChosen} />
+{#if confirming}
+  <ConfirmDialog title={confirming.title} text={confirming.text} confirm={confirming.confirm} onanswer={confirming.answer} />
+{/if}
 {#if asking}
   <ReplaceDialog fileName={asking.fileName} forEveryone={asking.forEveryone} onanswer={asking.answer} />
 {/if}
