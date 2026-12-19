@@ -2,9 +2,9 @@
   // A prototype aid, shown with ?tune in the address: try pen and shape recognition settings
   // while drawing.
   import { untrack } from "svelte";
-  import { DEFAULT_PEN, PEN_LIMITS, RECOGNITION_LIMITS, type Engine, type PenSettings, type RecognitionSettings } from "../engine";
+  import { DEFAULT_PEN, DEFAULT_RECOGNITION, PEN_LIMITS, RECOGNITION_LIMITS, type Engine, type PenSettings, type RecognitionSettings } from "../engine";
   import { clearPenSettings, savePenSettings } from "./penSettings";
-  import { clearTuning, DEFAULT_TUNING, HOLD_LIMITS, saveTuning, type Tuning } from "./recognition";
+  import { clearTuning, saveTuning } from "./recognition";
 
   let { engine }: { engine: Engine } = $props();
   // The engine does not change while the panel is shown; read its settings once.
@@ -26,10 +26,7 @@
     clearPenSettings();
   }
 
-  let tuning: Tuning = $state(untrack(() => {
-    const { trigger, hold, settings } = engine.getRecognition();
-    return { trigger, hold, settings };
-  }));
+  let tuning: RecognitionSettings = $state(untrack(() => engine.getRecognition().settings));
 
   const recognitionFields: { key: keyof RecognitionSettings; label: string }[] = [
     { key: "minSize", label: "Min. size (px)" },
@@ -45,13 +42,13 @@
   ];
 
   function applyTuning(): void {
-    engine.setRecognition($state.snapshot(tuning));
+    engine.setRecognition({ settings: $state.snapshot(tuning) });
     saveTuning($state.snapshot(tuning));
   }
 
   function resetTuning(): void {
-    tuning = { ...DEFAULT_TUNING, settings: { ...DEFAULT_TUNING.settings } };
-    engine.setRecognition($state.snapshot(tuning));
+    tuning = { ...DEFAULT_RECOGNITION };
+    engine.setRecognition({ settings: { ...DEFAULT_RECOGNITION } });
     clearTuning();
   }
 </script>
@@ -73,27 +70,15 @@
   {/each}
   <button type="button" onclick={reset}>Defaults</button>
   <h2>Shape recognition</h2>
-  <label>
-    <span>Trigger</span>
-    <select bind:value={tuning.trigger} onchange={applyTuning}>
-      <option value="release">On release</option>
-      <option value="hold">Hold still at the end</option>
-      <option value="both">Release, shown early on hold</option>
-    </select>
-  </label>
-  <label>
-    <span>Hold time <output>{tuning.hold} ms</output></span>
-    <input type="range" min={HOLD_LIMITS.min} max={HOLD_LIMITS.max} step={HOLD_LIMITS.step} bind:value={tuning.hold} oninput={applyTuning} />
-  </label>
   {#each recognitionFields as field (field.key)}
     <label>
-      <span>{field.label} <output>{tuning.settings[field.key]}</output></span>
+      <span>{field.label} <output>{tuning[field.key]}</output></span>
       <input
         type="range"
         min={RECOGNITION_LIMITS[field.key].min}
         max={RECOGNITION_LIMITS[field.key].max}
         step={RECOGNITION_LIMITS[field.key].step}
-        bind:value={tuning.settings[field.key]}
+        bind:value={tuning[field.key]}
         oninput={applyTuning}
       />
     </label>

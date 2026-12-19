@@ -138,3 +138,12 @@ describe("headEnd", () => {
     expect(headEnd(stroke([[250, 60], [400, 200], [250, 340]], 1), line, 1)).toBeNull();
   });
 });
+
+describe("recognize, strokes from the browser", () => {
+  it("makes an arrow whose tip the smoothing cut short an arrow", () => {
+    // The pen's stroke for a mouse drag 150 -> 550 in steps of 40 units, then a head: the
+    // smoothed tip turns at 539 and the farthest point lies on the way back.
+    const points = [150, 300, 170, 300, 200, 300, 235, 300, 273, 300, 311, 300, 351, 300, 390, 300, 430, 300, 470, 300, 510, 300, 529, 299, 536, 298, 539, 296, 538, 294, 537, 292, 534, 290, 532, 288, 529, 286, 526, 284, 523, 282, 524, 283, 527, 284, 529, 286, 532, 288, 535, 290, 538, 292, 541, 294, 544, 296, 547, 298, 547, 300, 546, 302, 543, 304, 541, 307, 538, 309, 535, 311, 532, 313, 529, 315, 526, 318, 523, 320, 520, 322];
+    expect(recognize(points, 1)).toMatchObject({ type: "arrow", x1: 150 });
+  });
+});

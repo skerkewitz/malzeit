@@ -26,13 +26,18 @@ the next visit. The switch SHALL NOT change the active tool.
 
 ### Requirement: Strokes become shapes
 While live recognition is on, a pen stroke SHALL be replaced by a line, arrow, rectangle or
-ellipse when the user finishes it, if it looks like one. The shape SHALL take the stroke's
-colour and width and its place in the drawing order. A stroke that looks like none of these,
-and a dot made by a click, SHALL stay as drawn.
+ellipse when the user releases the button, if it looks like one. The shape SHALL take the
+stroke's colour and width and its place in the drawing order. A stroke that looks like none of
+these, a stroke less than 24 screen pixels across, and a dot made by a click, SHALL stay as
+drawn. These values were settled by drawing with a mouse.
 
 #### Scenario: A scribble
 - **WHEN** live recognition is on and the user writes a word with the pen
 - **THEN** the strokes stay as drawn
+
+#### Scenario: A small o
+- **WHEN** live recognition is on and the user writes an "o" 15 screen pixels across
+- **THEN** it stays as drawn
 
 #### Scenario: A dot
 - **WHEN** live recognition is on and the user clicks with the pen
@@ -46,15 +51,15 @@ closed with four corners and sides close to horizontal and vertical, and an elli
 closed and round; either SHALL fill the box the stroke spans.
 
 #### Scenario: A rough box
-- **WHEN** live recognition is on and the user draws a closed box with wobbly sides and finishes the stroke
+- **WHEN** live recognition is on and the user draws a closed box with wobbly sides and releases the button
 - **THEN** the stroke is replaced by a rectangle of the box it spans, in the stroke's colour and width
 
 #### Scenario: A wobbly circle
-- **WHEN** live recognition is on and the user draws a closed round loop and finishes the stroke
+- **WHEN** live recognition is on and the user draws a closed round loop and releases the button
 - **THEN** the stroke is replaced by an ellipse filling the box it spans
 
 #### Scenario: A straight-ish line
-- **WHEN** live recognition is on and the user draws a nearly straight stroke and finishes it
+- **WHEN** live recognition is on and the user draws a nearly straight stroke and releases the button
 - **THEN** the stroke is replaced by a line between its two ends
 
 #### Scenario: An arrow in one stroke

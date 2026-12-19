@@ -154,10 +154,11 @@ function oneStrokeArrow(ps: readonly P[], s: RecognitionSettings): Recognized | 
   const start = ps[0];
   let tip = 0;
   for (let i = 1; i < ps.length; i++) if (dist(start, ps[i]) > dist(start, ps[tip])) tip = i;
-  // The shaft ends where the stroke first comes near the tip: the smoothing rounds the turn
-  // into the head, so its first side may start before the farthest point.
+  // The shaft ends where the stroke, near the tip, first stops moving away from the start: the
+  // smoothing rounds the turn into the head, so the farthest point may lie on the way back.
+  const far = dist(start, ps[tip]);
   let turn = 0;
-  while (dist(start, ps[turn]) < 0.98 * dist(start, ps[tip])) turn++;
+  while (turn < tip && !(dist(start, ps[turn]) >= 0.9 * far && dist(start, ps[turn + 1]) < dist(start, ps[turn]))) turn++;
   const shaft = ps.slice(0, turn + 1);
   const head = ps.slice(turn);
   if (shaft.length < 2 || head.length < 3 || !straight(shaft, s.straightness)) return null;

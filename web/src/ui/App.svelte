@@ -48,7 +48,7 @@
     ...DEFAULT_STYLE,
     canUndo: false,
     canRedo: false,
-    selection: { count: 0, onlyNotes: false },
+    selection: { count: 0, onlyNotes: false, strokes: false },
     diagram: null,
   });
   const params = new URLSearchParams(location.search);
@@ -390,7 +390,7 @@
 
   onMount(() => {
     const created = createEngine(board!, loadPenSettings());
-    created.setRecognition({ ...loadTuning(), on: recognizing });
+    created.setRecognition({ on: recognizing, settings: loadTuning() });
     engine = created;
     const joining = roomId;
     if (joining) {
@@ -485,7 +485,7 @@
   <ZoomDisplay {zoom} onreset={() => engine?.resetZoom()} />
 </div>
 {#if engine}
-  <Inspector {engine} diagram={engineState.diagram} bind:collapsed oneditor={(id) => (editorFor = id)} />
+  <Inspector {engine} diagram={engineState.diagram} strokes={engineState.selection.strokes} bind:collapsed oneditor={(id) => (editorFor = id)} />
 {/if}
 {#if engine && editorFor}
   <SourceEditor

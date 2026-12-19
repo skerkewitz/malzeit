@@ -8,16 +8,10 @@ import type { BoardObject, View } from "../types";
 
 export type ToolName = "select" | "lasso" | "pen" | "line" | "rect" | "ellipse" | "arrow" | "text" | "note" | "eraser";
 
-/** When the pen turns a stroke into a shape: when the button comes up, only after the pointer
- * was held still at the end, or when it comes up with the shape shown early on a hold. */
-export type Trigger = "release" | "hold" | "both";
-
 export interface Recognition {
-  /** Live recognition is switched on. */
+  /** Live recognition is switched on: the pen turns a stroke into a shape when the button
+   * comes up. */
   on: boolean;
-  trigger: Trigger;
-  /** How long the pointer is held still for the hold trigger, in milliseconds. */
-  hold: number;
   settings: RecognitionSettings;
 }
 

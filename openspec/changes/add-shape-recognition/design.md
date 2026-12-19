@@ -47,8 +47,9 @@ settings to a shape or nothing. It does not touch the board, so it is tested wit
    share of its length, and the stroke is not much longer than the chord (which rules out going
    back and forth). An arrow when the stroke runs straight to the point farthest from its start
    and everything after it is short compared with the shaft, stays behind that point and
-   reaches out to both sides of the shaft. The shaft ends where the stroke first comes within
-   2% of that distance, because the smoothing rounds the turn into the head.
+   reaches out to both sides of the shaft. The shaft ends where the stroke, past 90% of that
+   distance, first stops moving away from the start: the smoothing rounds the turn into the
+   head, so the farthest point can lie on the way back.
 4. **Closed strokes** are fitted to the box they span. A rectangle when the points lie near the
    box's outline on average, an ellipse when they lie near the ellipse in the box; either only
    when the stroke is not much longer than that outline, so a scribble is neither. A tilted box
@@ -68,22 +69,31 @@ rotated box like a straight one, while malzeit needs boxes along the axes. A lib
 small enough does this, and a few hundred lines of geometry are easier to tune than someone
 else's model.
 
-### What the prototype settles
+### Settled by the prototype
 
-The settings start as constants in `recognize.ts` and the pen's trigger as a setting, all
-shown in the `?tune` panel while they are tried:
+The prototype showed the trigger and every tolerance in the `?tune` panel. Two triggers were
+built: on release (the shape replaces the stroke when the button comes up), and on hold (holding
+the pointer still at the end showed the shape while the button was down; releasing without
+holding kept the stroke). The owner drew boxes, circles, lines, arrows in one and in two
+strokes, and handwriting with the mouse, and settled:
 
-- **Trigger:** on release (the shape replaces the stroke when the button comes up), or on hold
-  (holding the pointer still for a time at the end shows the shape in place of the stroke while
-  the button is down; releasing without holding keeps the stroke). Both are built; the owner
-  picks one, or both side by side if they work together.
-- **Tolerances:** the minimum size, closure, straightness, corner and side angles, ellipse
-  error, the head's size and how near its point must be.
+- **Trigger: on release.** The hold trigger and its timer were removed.
+- **Tolerances: the starting values felt right** and stay the defaults in `recognize.ts`:
 
-The owner draws boxes, circles, lines, arrows and handwriting with the mouse with each setting.
-What they settle becomes the defaults here, in a section "Settled by the prototype", and the
-trigger and any tolerance a user can notice go into the spec ("Strokes become shapes") before
-the rest is built.
+| Setting | Value |
+|---|---|
+| Smallest shape (`minSize`) | 24 screen pixels |
+| Closed when the end comes back within (`closeGap`) | 15% of the stroke's length |
+| Line straightness (`straightness`) | 6% of its length |
+| Rectangle error (`rectError`) | 0.12 of half its smaller side |
+| Ellipse error (`ellipseError`) | 0.10 of its radius |
+| Longest closed stroke (`maxLoop`) | 1.5 times its outline |
+| Longest head (`headShare`) | half the shaft |
+| Head drawn second, reach (`headReach`) | 24 screen pixels |
+| Angle between a head's sides | 20° to 130° |
+
+The tolerances stay in the `?tune` panel, as the pen's smoothing did, so they can be tried
+again on another machine or with a touchpad. Tried on one machine with a mouse only.
 
 ### Live recognition in the pen
 
@@ -93,10 +103,6 @@ and adds the shape at the stroke's index, with a new id, the stroke's colour and
 for a line or arrow, its ends bound with `targetAt` and `bindTo` as the shape tool does (that
 code moves into a helper both tools use). Two commits give the two undo steps the spec asks for,
 and in a room the others get the stroke and then its replacement.
-
-With the hold trigger, the pen's `previewObjects` returns the shape instead of the stroke while
-the pointer is held, so the user and, through work in progress, the others see it before the
-release.
 
 For a head drawn second, the pen remembers the id of the line it last made by recognition. The
 engine forgets it on any other change the user commits or records, so "the next stroke" means

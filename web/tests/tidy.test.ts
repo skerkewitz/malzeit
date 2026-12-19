@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { applyOp, type Op } from "../src/engine/board";
+import { DEFAULT_RECOGNITION } from "../src/engine/recognize";
+import { tidy } from "../src/engine/tidy";
+import type { BoardObject, LineObject, Stroke } from "../src/engine/types";
+
+/** A stroke along `path`, sampled every 4 units with a little wobble. */
+function stroke(id: string, path: [number, number][]): Stroke {
+  let s = 7;
+  const r = () => {
+    s = (s * 1664525 + 1013904223) % 2 ** 32;
+    return (s / 2 ** 32) * 2 - 1;
+  };
+  const points: number[] = [...path[0]];
+  for (let i = 1; i < path.length; i++) {
+    const [ax, ay] = path[i - 1];
+    const [bx, by] = path[i];
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 4));
+    for (let k = 1; k <= n; k++) points.push(ax + ((bx - ax) * k) / n + r(), ay + ((by - ay) * k) / n + r());
+  }
+  return { id, type: "stroke", points, color: "#1971c2", width: 3 };
+}
+
+const box = stroke("box", [[100, 100], [300, 100], [300, 220], [100, 220], [100, 104]]);
+const ring = stroke(
+  "ring",
+  Array.from({ length: 37 }, (_, k): [number, number] => [500 + 80 * Math.cos((k * Math.PI) / 18), 200 + 60 * Math.sin((k * Math.PI) / 18)]),
+);
+const word = stroke("word", [[100, 400], [110, 380], [120, 400], [130, 380], [140, 400]]);
+const line: LineObject = { id: "line", type: "line", x1: 100, y1: 600, x2: 500, y2: 600, color: "#1e1e1e", width: 3 };
+const head = stroke("head", [[470, 580], [501, 601], [470, 622]]);
+const note: BoardObject = { id: "note", type: "note", x: 700, y: 500, w: 200, h: 200, text: "", color: "#ffec99" };
+const board: BoardObject[] = [box, note, ring, word, line, head];
+
+const run = (selected: string[]) => tidy(board, new Set(selected), 1, DEFAULT_RECOGNITION, (l) => l);
+
+function after(op: Op | null): BoardObject[] {
+  const objects = structuredClone(board);
+  if (op) applyOp(objects, op);
+  return objects;
+}
+
+describe("tidy", () => {
+  it("turns strokes that look like shapes into them, in place, and leaves the rest", () => {
+    const { op, selection } = run(["box", "note", "ring", "word"]);
+    const objects = after(op);
+    expect(objects.map((o) => o.type)).toEqual(["rect", "note", "ellipse", "stroke", "line", "stroke"]);
+    expect(objects[0]).toMatchObject({ color: "#1971c2", width: 3 });
+    // The new shapes and the unchanged objects are selected, in drawing order.
+    expect(selection).toEqual([objects[0].id, "note", objects[2].id, "word"]);
+  });
+
+  it("makes a selected line and a head at its end one arrow", () => {
+    const { op, selection } = run(["line", "head"]);
+    const objects = after(op);
+    expect(objects.map((o) => o.type)).toEqual(["stroke", "note", "stroke", "stroke", "arrow"]);
+    expect(objects[4]).toMatchObject({ x1: 100, x2: 500 });
+    expect(selection).toEqual([objects[4].id]);
+  });
+
+  it("leaves a head alone when its line is not selected", () => {
+    expect(run(["head"]).op).toBeNull();
+  });
+
+  it("changes nothing when nothing looks like a shape", () => {
+    const { op, selection } = run(["word", "note"]);
+    expect(op).toBeNull();
+    expect(selection).toEqual(["word", "note"]);
+  });
+
+  it("binds the ends of a new line with the given function", () => {
+    const straight = stroke("straight", [[100, 800], [400, 820]]);
+    const { op } = tidy([straight], new Set(["straight"]), 1, DEFAULT_RECOGNITION, (l) => ({ ...l, end: { id: "note", fx: 0, fy: 0.5 } }));
+    const objects: BoardObject[] = [straight];
+    applyOp(objects, op!);
+    expect(objects[0]).toMatchObject({ type: "line", end: { id: "note" } });
+  });
+});

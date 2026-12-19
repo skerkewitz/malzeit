@@ -1,11 +1,9 @@
-// Keeps whether live shape recognition is on, and the tuning panel's recognition settings
-// while they are tried, in localStorage (shape-recognition spec, "Switch for live recognition").
-import { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type Recognition, type RecognitionSettings, type Trigger } from "../engine";
+// Keeps whether live shape recognition is on, and the tuning panel's recognition tolerances,
+// in localStorage (shape-recognition spec, "Switch for live recognition").
+import { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type RecognitionSettings } from "../engine";
 
 const ON_KEY = "malzeit.recognize";
 const TUNING_KEY = "malzeit.recognition";
-const TRIGGERS: Trigger[] = ["release", "hold", "both"];
-export const HOLD_LIMITS = { min: 100, max: 1500, step: 50 } as const;
 
 export function loadRecognizing(): boolean {
   try {
@@ -24,30 +22,24 @@ export function saveRecognizing(on: boolean): void {
   }
 }
 
-export type Tuning = Omit<Recognition, "on">;
-
-export const DEFAULT_TUNING: Tuning = { trigger: "release", hold: 500, settings: { ...DEFAULT_RECOGNITION } };
-
-export function loadTuning(): Tuning {
+export function loadTuning(): RecognitionSettings {
+  const settings = { ...DEFAULT_RECOGNITION };
   try {
-    const stored = JSON.parse(localStorage.getItem(TUNING_KEY) ?? "{}") as { trigger?: unknown; hold?: unknown; settings?: Record<string, unknown> };
-    const tuning: Tuning = { ...DEFAULT_TUNING, settings: { ...DEFAULT_RECOGNITION } };
-    if (TRIGGERS.includes(stored.trigger as Trigger)) tuning.trigger = stored.trigger as Trigger;
-    if (typeof stored.hold === "number" && stored.hold >= HOLD_LIMITS.min && stored.hold <= HOLD_LIMITS.max) tuning.hold = stored.hold;
+    const stored = JSON.parse(localStorage.getItem(TUNING_KEY) ?? "{}") as Record<string, unknown>;
     for (const key of Object.keys(RECOGNITION_LIMITS) as (keyof RecognitionSettings)[]) {
-      const value = stored.settings?.[key];
+      const value = stored[key];
       const { min, max } = RECOGNITION_LIMITS[key];
-      if (typeof value === "number" && value >= min && value <= max) tuning.settings[key] = value;
+      if (typeof value === "number" && value >= min && value <= max) settings[key] = value;
     }
-    return tuning;
   } catch {
-    return { ...DEFAULT_TUNING, settings: { ...DEFAULT_RECOGNITION } };
+    // Unreadable: the defaults.
   }
+  return settings;
 }
 
-export function saveTuning(tuning: Tuning): void {
+export function saveTuning(settings: RecognitionSettings): void {
   try {
-    localStorage.setItem(TUNING_KEY, JSON.stringify(tuning));
+    localStorage.setItem(TUNING_KEY, JSON.stringify(settings));
   } catch {
     // See saveRecognizing.
   }
