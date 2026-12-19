@@ -57,7 +57,11 @@ Mermaid in wikis and tickets.
 - `eraser`: a Mermaid diagram counts as a whole, like a note.
 - `drawing-style`: colours and widths leave Mermaid diagrams unchanged.
 - `clipboard`: pasted Mermaid text becomes a diagram; a copied diagram arrives in other
-  programs as its source.
+  programs as its source; without the pointer over the canvas, a paste lands in the middle of
+  the canvas, which no longer is the middle of the window.
+- `canvas-navigation`: the canvas fills the window beside the inspector; the zoom resets
+  around the centre of the canvas.
+- `board-files`: an opened board is fitted into the canvas.
 - `board-export`: an SVG export holds a diagram as the vector drawing Mermaid makes.
 - `undo-history`: inserting a diagram and one editing session of its source are one change
   each.

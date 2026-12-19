@@ -68,8 +68,14 @@ configuration is fixed:
     primaryBorderColor: "#1e1e1e", lineColor: "#1e1e1e", textColor: "#1e1e1e", ... } }
 ```
 
-The full set of theme variables is settled while building, by looking at every diagram type
-once; the spec only asks for black lines and text, white fills and the board's font.
+Every diagram type Mermaid 13 offers was drawn once with this configuration and looked at.
+Most come out black on white. Types that colour their parts by section (mind maps, timelines,
+git graphs, kanban boards, treemaps, radar charts) derive light greys from the white base; pure
+white would hide their edges, so the greys stay. Two settings were added: `plotColorArray`, a
+ramp of greys, because XY charts drew pale orange bars that were hard to see, and `pie1` to
+`pie12`, greys far enough apart that the legend tells the slices apart (all white, it could
+not). Sankey, architecture and C4 diagrams keep Mermaid's own colours, which the theme does not
+reach; the spec names them.
 
 A `Diagrams` cache maps a source to its state: pending, drawn (the SVG string, its `viewBox`
 size, and an `HTMLImageElement` made from the SVG with `width` and `height` set to the
@@ -169,9 +175,10 @@ button; Escape closes it. Opening it starts an edit session, closing ends it.
   close to the board's width] → the toolbar may wrap to a second row on narrow windows; the
   inspector can be collapsed. Browser tests that draw near the right edge move left.
 - [A diagram drawn as an image may be blurry when zoomed in far, if the browser rasterises the
-  SVG image once at its own size] → checked while building at 400% zoom; if it is blurry, the
-  engine makes the image at a size that follows the zoom.
+  SVG image once at its own size] → checked while building: Chromium draws the SVG image at
+  the target size, and a flowchart at 286% zoom on a screen with two device pixels per CSS
+  pixel is as sharp as the board's own lines, so the image does not follow the zoom.
 - [The first diagram or paste of a visit waits for Mermaid's chunks to load from the local
   server] → tens of milliseconds on `localhost`; the grey box shows meanwhile.
-- [Theme variables differ between diagram types] → each type is looked at once while
-  building; a type that ignores a variable keeps Mermaid's neutral grey, which still fits.
+- [Theme variables differ between diagram types] → each type was looked at once while
+  building (see "Mermaid in the engine, loaded on first use"); an update of Mermaid may change them again.

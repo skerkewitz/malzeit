@@ -6,8 +6,8 @@ colleague take over the board while you watch. It runs on your own machine with 
 Python 3 and contacts no service outside.
 
 **State:** prototype. You can draw with a pen, lines, rectangles, ellipses, arrows and text,
-place sticky notes, connect them with arrows, select, move, resize, copy and paste, erase,
-undo, pan and zoom, save the board to a file and export it as PNG or SVG. There is no
+place sticky notes and Mermaid diagrams, connect them with arrows, select, move, resize, copy
+and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG. There is no
 collaboration yet. `docs/vision.md` describes what malzeit is for and what the first version
 contains.
 
@@ -33,31 +33,46 @@ mouse button. A tool stays active until you pick another.
 | `V` | Select | On an object: moves it, or the whole selection. On empty space: selects what lies inside the box; with Alt held, inside a lasso |
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
-| `L` | Line | Draws a straight line; with Shift in steps of 45°. An end drawn on a rectangle, ellipse, note or text sticks to it |
+| `L` | Line | Draws a straight line; with Shift in steps of 45°. An end drawn on a rectangle, ellipse, note, text or diagram sticks to it |
 | `R` | Rectangle | Draws a rectangle from corner to corner; with Shift a square |
 | `O` | Ellipse | Draws an ellipse in the box from corner to corner; with Shift a circle |
 | `A` | Arrow | Draws a line with a head at the end; with Shift in steps of 45°. Its ends stick as a line's do |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note |
-| `E` | Eraser | Removes every object the pointer touches: a note anywhere, a rectangle or ellipse only at its outline |
+| `E` | Eraser | Removes every object the pointer touches: a note or diagram anywhere, a rectangle or ellipse only at its outline |
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
-proportions; a text always keeps them), or the handle at an end of a single selected line or
+proportions; a text or diagram always keeps them), or the handle at an end of a single selected line or
 arrow to move that end. Ctrl+A selects everything, Escape selects nothing, and Delete or
-Backspace removes the selection. A double-click opens a text or note for writing. Ctrl+C,
+Backspace removes the selection. A double-click opens a text or note for writing, or the
+source editor of a diagram. Ctrl+C,
 Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and
 from the Windows clipboard history (Windows+V); a paste lands under the pointer, and text
-from another program becomes a text. The stuck end of a line or arrow follows its object when
+from another program becomes a text, or a diagram if Mermaid reads it as one. The stuck end of a line or arrow follows its object when
 that is moved or resized, and lets go when the line is moved without it.
 
 The toolbar has six colours and three widths (thin, medium, thick); they apply to everything
 drawn after you pick them, and to the selected objects. Text takes its size from the width.
 While the note tool is active, or only notes are selected, the toolbar shows six note colours
 instead (yellow, orange, pink, purple, blue, green); picking one while a note is open
-recolours that note. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
+recolours that note. Diagrams keep their look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
 (Command on macOS), as do the arrows at the end of the toolbar. One eraser drag is one change,
 and so is one move or resize.
+
+`M` or the diagram button after the tools adds a Mermaid diagram under the pointer, a
+flowchart from "Start" to "End", and opens its source editor. The editor floats above the page
+and dims it; move it by its title bar, resize it at its bottom right corner, and close it with
+Close or Escape. The board redraws the diagram shortly after you stop typing. While the source
+has an error, the board keeps the last drawing and the editor shows Mermaid's message with the
+line. Every diagram type Mermaid offers works, drawn in black and white in the board's font.
+The inspector on the right edge shows the source of the one selected diagram, to edit in
+place, with a button that opens the editor; its arrow collapses it to a strip, and the browser
+remembers that. When a new source draws larger or smaller, the diagram keeps its top left
+corner and the scale you resized it to. Inserting a diagram is one change, and so is one edit
+of its source, from opening the editor to closing it. A copied diagram pastes into other
+programs as its source. A diagram loads nothing from outside: an image in a label shows as
+text, and links do nothing.
 
 Ctrl+S or the Save button next to undo and redo downloads the board as a `.malzeit` file
 (Command+S on macOS), also while you write a text or note. A new board is named after the
@@ -76,7 +91,7 @@ one may arrive as `name (1).malzeit`), so save boards you want to keep to a file
 Ctrl+Shift+E or the Export button next to Save exports the selected objects, or the whole board
 when nothing is selected, as an image cropped to them with a small margin. Pick a white or a
 transparent background, then download a PNG, at two pixels per board unit, or an SVG, whose
-texts stay text. The file takes the board's name, such as `architecture.png`. Copy image puts
+texts stay text, the labels of diagrams included. The file takes the board's name, such as `architecture.png`. Copy image puts
 the PNG on the clipboard, ready to paste into a chat; browsers allow that only on `localhost`,
 so a colleague who opens malzeit at a network address downloads the image instead.
 

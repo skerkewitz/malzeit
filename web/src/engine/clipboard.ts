@@ -8,13 +8,13 @@ import { boundsOf, transform, translation } from "./transform";
 import type { BoardObject } from "./types";
 
 export interface ClipboardContent {
-  /** The texts of the copied texts and notes, one per line. */
+  /** The texts of the copied texts and notes and the sources of diagrams, one per line. */
   text: string;
   html: string;
 }
 
 export function toClipboard(objects: BoardObject[]): ClipboardContent {
-  const lines = objects.flatMap((o) => (o.type === "text" || o.type === "note") && o.text ? [o.text] : []);
+  const lines = objects.flatMap((o) => ((o.type === "text" || o.type === "note") && o.text ? [o.text] : o.type === "mermaid" ? [o.source] : []));
   const payload = encodeURIComponent(JSON.stringify({ malzeit: FORMAT_VERSION, objects }));
   const shown = lines.map(escapeHtml).join("<br>").replace(/\n/g, "<br>");
   return { text: lines.join("\n"), html: `<div data-malzeit="${payload}">${shown}</div>` };

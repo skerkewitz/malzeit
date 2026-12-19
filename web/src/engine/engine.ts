@@ -5,7 +5,9 @@ import { copiesAt, fromHtml, toClipboard } from "./clipboard";
 import { followUps, touchedIds } from "./connectors";
 import { newId } from "./ids";
 import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
-import { drawObject } from "./render";
+import { MAX_SOURCE } from "./format";
+import { Diagrams, STARTER_SOURCE, worthAsking, type Drawing } from "./mermaid";
+import { drawObject, type DiagramLook } from "./render";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { COLORS, DEFAULT_STYLE, NOTE_COLORS, textSizeFor, WIDTHS, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
@@ -19,7 +21,7 @@ import { TextTool } from "./tools/text";
 import { boundsOf } from "./transform";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Point, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardObject, View } from "./types";
+import type { BoardObject, MermaidObject, View } from "./types";
 
 export interface EngineState {
   tool: ToolName;
@@ -31,6 +33,9 @@ export interface EngineState {
   canRedo: boolean;
   /** How many objects are selected, and whether all of them are notes. */
   selection: { count: number; onlyNotes: boolean };
+  /** The diagram when it is the only selected object: its source, and Mermaid's error while
+   * the source cannot be drawn (inspector spec). */
+  diagram: { id: string; source: string; error: string | null } | null;
 }
 
 export interface Engine {
@@ -72,6 +77,21 @@ export interface Engine {
   /** An image of the selected objects, or of the whole board when nothing is selected, after
    * finishing an open text or note; null when there is nothing to export (board-export spec). */
   exportImage(format: "png" | "svg", background: Background): Promise<Blob> | null;
+  /** Adds a diagram with the starter source under the pointer, or in the middle of the board,
+   * selects it and asks for its source editor (mermaid-diagrams spec, "Insert a diagram"). */
+  insertDiagram(): Promise<void>;
+  /** Calls `listener` with a diagram's id when its source editor should open: after inserting
+   * and on a double-click. Returns a function to stop. */
+  onOpenSourceEditor(listener: (id: string) => void): () => void;
+  /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. */
+  editSource(id: string): void;
+  /** Sets the source of the diagram being edited; the board shows it once Mermaid drew it. */
+  setSource(source: string): void;
+  /** Ends editing a source and records what changed as one step. */
+  endEdit(): void;
+  /** What the diagram `id` shows: its drawing, a grey box while it is drawn, or the error box;
+   * null for no diagram. */
+  diagramState(id: string): "drawn" | "pending" | "failed" | null;
   destroy(): void;
 }
 
@@ -107,6 +127,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const viewListeners = new Set<(view: View) => void>();
   const stateListeners = new Set<(state: EngineState) => void>();
   const boardListeners = new Set<() => void>();
+  const editorListeners = new Set<(id: string) => void>();
   let gesture: Gesture = { kind: "none" };
   let spaceDown = false;
   /** Where the pointer is over the canvas, in screen pixels, or null when it is elsewhere. */
@@ -189,6 +210,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       writer.open(p);
       return writer;
     },
+    openSourceEditor(id) {
+      for (const listener of editorListeners) listener(id);
+    },
   };
   const textTool = new TextTool(context);
   const noteTool = new NoteTool(context);
@@ -238,6 +262,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       canUndo: board.canUndo,
       canRedo: board.canRedo,
       selection: { count: selected.length, onlyNotes: selected.length > 0 && selected.every((o) => o.type === "note") },
+      diagram: selected.length === 1 && selected[0].type === "mermaid" ? diagramInfo(selected[0]) : null,
     };
   }
 
@@ -306,6 +331,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function undo(): void {
     if (gesture.kind === "tool") return;
     tool.finish?.();
+    endEdit();
     const changed = board.undo();
     boardChanged();
     if (changed) notifyBoard();
@@ -314,9 +340,151 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function redo(): void {
     if (gesture.kind === "tool") return;
     tool.finish?.();
+    endEdit();
     const changed = board.redo();
     boardChanged();
     if (changed) notifyBoard();
+  }
+
+  // --- Mermaid diagrams (mermaid-diagrams spec) ----------------------------------------
+
+  const diagrams = new Diagrams(diagramDrawn);
+  /** The drawing each diagram showed last: it stays while the source has an error, or while
+   * a new source is being drawn (spec "Sources with errors"). */
+  const lastDrawn = new Map<string, Drawing>();
+  /** The objects an edit of a diagram's source changed, as they were before it. */
+  let session: { id: string; befores: Map<string, BoardObject> } | null = null;
+
+  const look: DiagramLook = (o) => {
+    const state = diagrams.state(o.source);
+    if (state.kind === "drawn") {
+      lastDrawn.set(o.id, state.drawing);
+      return state;
+    }
+    const last = lastDrawn.get(o.id);
+    return last ? { kind: "drawn", drawing: last } : state;
+  };
+
+  function diagramInfo(o: MermaidObject): EngineState["diagram"] {
+    const state = diagrams.state(o.source);
+    return { id: o.id, source: o.source, error: state.kind === "failed" ? state.error : null };
+  }
+
+  function diagramDrawn(source: string): void {
+    sceneChanged();
+    const o = session && objectById(session.id);
+    if (o?.type === "mermaid" && o.source === source) sizeToDrawing(o);
+    emitState();
+  }
+
+  function objectById(id: string): BoardObject | undefined {
+    return board.objects.find((o) => o.id === id);
+  }
+
+  /** Puts `after` on the board during an edit, with the ends stuck to it, remembering what
+   * each changed object was before the edit. */
+  function liveChange(after: BoardObject): void {
+    if (!session) return;
+    const at = board.objects.findIndex((o) => o.id === after.id);
+    if (at < 0) return;
+    const befores = session.befores;
+    if (!befores.has(after.id)) befores.set(after.id, board.objects[at]);
+    board.objects[at] = after;
+    for (const change of followUps(board.objects, new Set([after.id]), measure)) {
+      if (!befores.has(change.before.id)) befores.set(change.before.id, change.before);
+      applyOp(board.objects, { kind: "update", items: [change] });
+    }
+    sceneChanged();
+    liveDirty = true;
+    emitState();
+  }
+
+  /** Gives a diagram whose new source is drawn the size of the new drawing at the scale it
+   * was shown at, keeping its top left corner (spec "Size follows the source"). */
+  function sizeToDrawing(o: MermaidObject): void {
+    const state = diagrams.state(o.source);
+    const shown = lastDrawn.get(o.id);
+    if (state.kind !== "drawn" || !shown || shown === state.drawing) return;
+    const scale = Math.min(o.w / shown.width, o.h / shown.height);
+    lastDrawn.set(o.id, state.drawing);
+    const w = state.drawing.width * scale;
+    const h = state.drawing.height * scale;
+    if (w !== o.w || h !== o.h) liveChange({ ...o, w, h });
+    else sceneChanged();
+  }
+
+  function editSource(id: string): void {
+    if (session?.id === id) return;
+    endEdit();
+    if (objectById(id)?.type !== "mermaid") return;
+    tool.finish?.();
+    session = { id, befores: new Map() };
+  }
+
+  function setSource(source: string): void {
+    const o = session && objectById(session.id);
+    if (o?.type !== "mermaid" || o.source === source || source.length > MAX_SOURCE) return;
+    const next = { ...o, source };
+    liveChange(next);
+    sizeToDrawing(next);
+  }
+
+  function endEdit(): void {
+    if (!session) return;
+    const { befores } = session;
+    session = null;
+    const items: Change[] = [];
+    for (const [id, before] of befores) {
+      const after = objectById(id);
+      if (after && after !== before) items.push({ before, after });
+    }
+    diagrams.keepOnly(new Set(board.objects.flatMap((o) => (o.type === "mermaid" ? [o.source] : []))));
+    if (!items.length) return;
+    board.record({ kind: "update", items });
+    boardChanged();
+    notifyBoard();
+  }
+
+  /** Adds `added` at the end of the board as one step and selects only them, with Select. */
+  function addSelected(added: BoardObject[]): void {
+    setTool("select");
+    const start = board.objects.length;
+    context.commit({ kind: "add", items: added.map((object, i) => ({ object, index: start + i })) });
+    selection.clear();
+    for (const o of added) selection.add(o.id);
+    context.selectionChanged();
+  }
+
+  /** A diagram of `source` centred at (cx, cy), at the size Mermaid draws it. */
+  async function diagramAt(source: string, cx: number, cy: number): Promise<MermaidObject> {
+    const state = await diagrams.whenDone(source);
+    const { width, height } = state.kind === "drawn" ? state.drawing : { width: 240, height: 120 };
+    return { id: newId(), type: "mermaid", x: cx - width / 2, y: cy - height / 2, w: width, h: height, source };
+  }
+
+  /** Where new things go: under the pointer when it is over the board, else the middle. */
+  function placeForNew(): [number, number] {
+    const [sx, sy] = pointer ?? [width / 2, height / 2];
+    return toCanvas(view, sx, sy);
+  }
+
+  async function insertDiagram(): Promise<void> {
+    if (gesture.kind !== "none") return;
+    tool.finish?.();
+    endEdit();
+    const [x, y] = placeForNew();
+    const diagram = await diagramAt(STARTER_SOURCE, x, y);
+    if (gesture.kind !== "none") return;
+    addSelected([diagram]);
+    context.openSourceEditor(diagram.id);
+  }
+
+  /** Pasted text becomes a diagram when Mermaid reads it as one, else a text (clipboard spec). */
+  async function pasteText(text: string, x: number, y: number): Promise<void> {
+    const isDiagram = text.length <= MAX_SOURCE && (await diagrams.isDiagram(text));
+    addSelected([
+      isDiagram ? await diagramAt(text, x, y) : { id: newId(), type: "text", x, y, text, size: textSizeFor(style.width), color: style.color },
+    ]);
   }
 
   // --- size and drawing ---------------------------------------------------------------
@@ -352,7 +520,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       prepare(sceneCtx);
       for (const object of board.objects) {
         // An object being written in a field: a text is left out, a note drawn without its text.
-        if (!editing.has(object.id)) drawObject(sceneCtx, object, measure);
+        if (!editing.has(object.id)) drawObject(sceneCtx, object, measure, false, look);
         else if (object.type === "note") drawObject(sceneCtx, object, measure, true);
       }
     }
@@ -486,24 +654,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function onPaste(e: ClipboardEvent): void {
     // A field takes the paste itself (spec: "Paste while writing").
     if (notForBoard(e.target) || !e.clipboardData || gesture.kind !== "none") return;
-    const [sx, sy] = pointer ?? [width / 2, height / 2];
-    const [x, y] = toCanvas(view, sx, sy);
+    const [x, y] = placeForNew();
     const objects = fromHtml(e.clipboardData.getData("text/html"));
-    let added: BoardObject[];
     if (objects) {
-      added = copiesAt(objects, x, y, measure);
-    } else {
-      const text = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n").replace(/\s+$/, "");
-      if (!text.trim()) return;
-      added = [{ id: newId(), type: "text", x, y, text, size: textSizeFor(style.width), color: style.color }];
+      e.preventDefault();
+      addSelected(copiesAt(objects, x, y, measure));
+      return;
     }
+    const text = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n").replace(/\s+$/, "");
+    if (!text.trim()) return;
     e.preventDefault();
-    setTool("select");
-    const start = board.objects.length;
-    context.commit({ kind: "add", items: added.map((object, i) => ({ object, index: start + i })) });
-    selection.clear();
-    for (const o of added) selection.add(o.id);
-    context.selectionChanged();
+    // Only text of more than one word goes to Mermaid, which takes a moment; a word is added at once.
+    if (worthAsking(text)) void pasteText(text, x, y);
+    else addSelected([{ id: newId(), type: "text", x, y, text, size: textSizeFor(style.width), color: style.color }]);
   }
 
   function setAlt(alt: boolean): void {
@@ -553,6 +716,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
       deleteSelection();
+      return;
+    }
+    if (key === "m") {
+      e.preventDefault();
+      void insertDiagram();
       return;
     }
     const name = TOOL_KEYS[key];
@@ -631,7 +799,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         style = { ...style, noteColor: color };
       } else {
         if (!COLORS.some((c) => c.value === color)) return;
-        restyle((o) => (o.type === "note" ? o : { ...o, color }));
+        restyle((o) => (o.type === "note" || o.type === "mermaid" ? o : { ...o, color }));
         if (color === style.color) return;
         style = { ...style, color };
       }
@@ -641,7 +809,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setWidth(next) {
       if (!WIDTHS.some((w) => w.value === next)) return;
       restyle((o) => {
-        if (o.type === "note") return o;
+        // Diagrams keep their look (drawing-style spec).
+        if (o.type === "note" || o.type === "mermaid") return o;
         if (o.type === "text") return { ...o, size: textSizeFor(next) };
         return { ...o, width: next };
       });
@@ -673,6 +842,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     load(objects) {
       tool.finish?.();
+      endEdit();
+      lastDrawn.clear();
       board.replace(structuredClone(objects));
       selection.clear();
       boardChanged();
@@ -697,6 +868,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     finishWriting() {
       if (gesture.kind === "none") tool.finish?.();
+      endEdit();
     },
     busy() {
       return gesture.kind !== "none";
@@ -707,16 +879,30 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     exportImage(format, background) {
       if (gesture.kind === "none") tool.finish?.();
-      const objects = selection.size ? board.objects.filter((o) => selection.has(o.id)) : board.objects;
+      endEdit();
+      const objects = selection.size ? board.objects.filter((o) => selection.has(o.id)) : [...board.objects];
       if (objects.length === 0) return null;
-      if (format === "svg") {
-        const svg = toSvg(objects, measure, ascent, background)!;
-        return Promise.resolve(new Blob([svg], { type: "image/svg+xml" }));
-      }
-      const canvas = drawPng(objects, measure, background)!;
-      return new Promise((resolve, reject) =>
-        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not draw the image."))), "image/png"),
-      );
+      // Every diagram is drawn, or has failed, before the image is made.
+      const drawn = Promise.all(objects.flatMap((o) => (o.type === "mermaid" ? [diagrams.whenDone(o.source)] : [])));
+      if (format === "svg") return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, look)!], { type: "image/svg+xml" }));
+      return drawn.then(() => {
+        const canvas = drawPng(objects, measure, background, look)!;
+        return new Promise<Blob>((resolve, reject) =>
+          canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not draw the image."))), "image/png"),
+        );
+      });
+    },
+    insertDiagram,
+    onOpenSourceEditor(listener) {
+      editorListeners.add(listener);
+      return () => editorListeners.delete(listener);
+    },
+    editSource,
+    setSource,
+    endEdit,
+    diagramState(id) {
+      const o = objectById(id);
+      return o?.type === "mermaid" ? look(o).kind : null;
     },
     destroy() {
       tool.finish?.();
@@ -735,6 +921,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       viewListeners.clear();
       stateListeners.clear();
       boardListeners.clear();
+      editorListeners.clear();
     },
   };
 }

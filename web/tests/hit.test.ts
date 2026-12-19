@@ -76,4 +76,11 @@ describe("hits", () => {
     expect(hits(note, 100, 100, 0, measure)).toBe(true);
     expect(hits(note, 201, 100, 0, measure)).toBe(false);
   });
+
+  it("touches a diagram anywhere inside it, like a note", () => {
+    const diagram: BoardObject = { id: "m", type: "mermaid", x: 0, y: 0, w: 300, h: 100, source: "graph TD" };
+    expect(hits(diagram, 150, 50, 0, measure)).toBe(true);
+    expect(hits(diagram, 305, 50, reach, measure)).toBe(true);
+    expect(hits(diagram, 307, 50, reach, measure)).toBe(false);
+  });
 });

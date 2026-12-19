@@ -68,7 +68,19 @@ export interface NoteObject {
   color: string;
 }
 
-export type BoardObject = Stroke | LineObject | BoxObject | TextObject | NoteObject;
+/** A Mermaid diagram (mermaid-diagrams spec): its source, and the box on the board its drawing
+ * is fitted into. The drawing is not stored; it is made from the source again. */
+export interface MermaidObject {
+  id: string;
+  type: "mermaid";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  source: string;
+}
+
+export type BoardObject = Stroke | LineObject | BoxObject | TextObject | NoteObject | MermaidObject;
 
 /** What part of the canvas the window shows: canvas point p appears at (p - (x, y)) * zoom. */
 export interface View {

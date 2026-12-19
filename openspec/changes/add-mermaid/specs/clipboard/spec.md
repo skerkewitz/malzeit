@@ -2,12 +2,27 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Paste objects
+Pasting objects from the clipboard SHALL add new copies of them, placed with the centre of
+their bounds under the pointer when the pointer is over the canvas, otherwise in the middle of
+the canvas. The pasted objects SHALL be selected and the Select tool active. Pasting SHALL work
+with Ctrl+V and with any other way the system pastes into the page, such as the Windows
+clipboard history (Windows+V).
+
+#### Scenario: Paste twice
+- **WHEN** the user copies a rectangle and pastes twice at different pointer positions
+- **THEN** the board has three rectangles of the same size, two of them centred where the pointer was
+
+#### Scenario: Between tabs
+- **WHEN** the user copies a note in one tab of malzeit and pastes in another tab
+- **THEN** the other tab's board has a copy of the note with the same text and colour
+
 ### Requirement: Paste text from other programs
 Plain text pasted from another program SHALL become a Mermaid diagram when Mermaid reads it as
 a diagram, centred under the pointer when the pointer is over the canvas, otherwise in the
-middle of the window. Other text SHALL become a text object in the selected colour and size,
+middle of the canvas. Other text SHALL become a text object in the selected colour and size,
 with its top left corner under the pointer when the pointer is over the canvas, otherwise in
-the middle of the window. The new object SHALL be selected.
+the middle of the canvas. The new object SHALL be selected.
 
 #### Scenario: Paste a word
 - **WHEN** the clipboard holds the text "deadline" copied from another program and the user presses Ctrl+V over the canvas

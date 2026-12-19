@@ -308,6 +308,53 @@ test("a note's text stays text, inside the note", async ({ board, page }) => {
   }
 });
 
+/** Adds the starter diagram with M at (x, y) and closes its editor. */
+async function starterDiagram(board: Board, x: number, y: number): Promise<{ x: number; y: number; w: number; h: number }> {
+  await board.page.mouse.move(x, y);
+  await board.press("m");
+  const editor = board.page.getByRole("dialog", { name: "Mermaid source" });
+  await expect(editor).toBeVisible();
+  await board.press("Escape");
+  await expect(editor).toBeHidden();
+  return (await board.objects())[0] as unknown as { x: number; y: number; w: number; h: number };
+}
+
+test("a diagram's labels stay text in the SVG, inside the diagram's area", async ({ board, page }) => {
+  const diagram = await starterDiagram(board, 400, 400);
+  const svg = await exportSvg(board);
+  // Laid out by the browser, in board units: the outer SVG is one pixel per unit.
+  const labels = await page.evaluate((text) => {
+    const host = document.createElement("div");
+    host.innerHTML = text;
+    document.body.append(host);
+    const outer = host.querySelector("svg")!;
+    const [ax, ay] = outer.getAttribute("viewBox")!.split(" ").map(Number);
+    const origin = outer.getBoundingClientRect();
+    const found = [...outer.querySelectorAll("svg text")].flatMap((t) => {
+      const box = t.getBoundingClientRect();
+      const label = t.textContent!.trim();
+      return label ? [{ label, x1: box.left - origin.left + ax, y1: box.top - origin.top + ay, x2: box.right - origin.left + ax, y2: box.bottom - origin.top + ay }] : [];
+    });
+    host.remove();
+    return found;
+  }, svg);
+  expect(labels.map((l) => l.label).sort()).toEqual(["End", "Start"]);
+  for (const l of labels) {
+    expect(l.x1).toBeGreaterThan(diagram.x);
+    expect(l.x2).toBeLessThan(diagram.x + diagram.w);
+    expect(l.y1).toBeGreaterThan(diagram.y);
+    expect(l.y2).toBeLessThan(diagram.y + diagram.h);
+  }
+});
+
+test("a PNG shows a diagram's drawing inside its area", async ({ board, page }) => {
+  const diagram = await starterDiagram(board, 400, 400);
+  const png = await exportPng(board);
+  const { regions } = await readPng(page, png, [{ x: 48, y: 48, w: Math.floor(diagram.w * 2), h: Math.floor(diagram.h * 2) }]);
+  expect(regions[0].dark).toBeGreaterThan(200);
+  expect(regions[0].white).toBeGreaterThan(regions[0].dark);
+});
+
 test("an SVG text keeps its spaces and is as wide as on the board", async ({ board, page }) => {
   await openBoard(board, "spaces.malzeit", [{ id: "t", type: "text", x: 0, y: 0, text: "a    b", size: 24, color: "#1e1e1e" }]);
   const svg = await exportSvg(board);

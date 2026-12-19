@@ -23,6 +23,11 @@ describe("toClipboard", () => {
     expect(toClipboard([rect]).text).toBe("");
   });
 
+  it("writes the source of a diagram as plain text, between the texts in board order", () => {
+    const diagram: BoardObject = { id: "m", type: "mermaid", x: 0, y: 0, w: 100, h: 50, source: "graph TD\n  A --> B" };
+    expect(toClipboard([one, diagram, two]).text).toBe("one\ngraph TD\n  A --> B\ntwo <b>");
+  });
+
   it("writes HTML that shows the texts and carries the objects", () => {
     const { html } = toClipboard([one, two]);
     expect(html).toContain("one<br>two &lt;b&gt;");

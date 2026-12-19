@@ -1,12 +1,14 @@
 // Images of the board, drawn from its objects (board-export spec, ADR-6HK9Y5RS): a PNG through
-// the board's own drawing code, and an SVG written from the same geometry.
+// the board's own drawing code, and an SVG written from the same geometry, with each Mermaid
+// diagram as the SVG Mermaid drew.
 import { curveSegments, isDot } from "./curve";
 import { arrowHead } from "./geometry";
 import { noteLayout } from "./note";
-import { drawObject, HALF_LEADING, NOTE_TEXT_COLOR, noteTextTop } from "./render";
+import { fitInto, withRootAttributes } from "./mermaid";
+import { DIAGRAM_ERROR, DIAGRAM_PLACEHOLDER, drawObject, HALF_LEADING, NOTE_TEXT_COLOR, noteTextTop, type DiagramLook } from "./render";
 import { FONT_FAMILY, LINE_HEIGHT, splitLines, type Measure } from "./text";
 import { boundsOf, type Box } from "./transform";
-import type { BoardObject } from "./types";
+import type { BoardObject, MermaidObject } from "./types";
 
 /** The room around the objects, in board units: it holds half the thickest line, the ends of
  * an arrow head's lines and a note's shadow, which lie outside the box along the centres. */
@@ -34,7 +36,7 @@ export function pngScale(area: Box): number {
 }
 
 /** A canvas with `objects` drawn as the board draws them, or null for none. */
-export function drawPng(objects: BoardObject[], measure: Measure, background: Background): HTMLCanvasElement | null {
+export function drawPng(objects: BoardObject[], measure: Measure, background: Background, look?: DiagramLook): HTMLCanvasElement | null {
   const area = exportArea(objects, measure);
   if (!area) return null;
   const scale = pngScale(area);
@@ -47,12 +49,13 @@ export function drawPng(objects: BoardObject[], measure: Measure, background: Ba
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   ctx.setTransform(scale, 0, 0, scale, -area.x * scale, -area.y * scale);
-  for (const o of objects) drawObject(ctx, o, measure);
+  for (const o of objects) drawObject(ctx, o, measure, false, look);
   return canvas;
 }
 
-/** An SVG document of `objects` in board units, or null for none. */
-export function toSvg(objects: BoardObject[], measure: Measure, ascent: Ascent, background: Background): string | null {
+/** An SVG document of `objects` in board units, or null for none. `look` gives the drawings of
+ * diagrams; without it, or without a drawing, a diagram is a grey box. */
+export function toSvg(objects: BoardObject[], measure: Measure, ascent: Ascent, background: Background, look?: DiagramLook): string | null {
   const area = exportArea(objects, measure);
   if (!area) return null;
   const defs: string[] = [];
@@ -69,6 +72,8 @@ export function toSvg(objects: BoardObject[], measure: Measure, ascent: Ascent, 
       }
       notes++;
       body.push(...noteSvg(o, notes, measure, ascent, defs));
+    } else if (o.type === "mermaid") {
+      body.push(...diagramSvg(o, look));
     } else {
       body.push(...objectSvg(o, ascent));
     }
@@ -82,7 +87,23 @@ export function toSvg(objects: BoardObject[], measure: Measure, ascent: Ascent, 
   ].join("\n");
 }
 
-function objectSvg(o: Exclude<BoardObject, { type: "note" }>, ascent: Ascent): string[] {
+/** Mermaid's own SVG, nested and fitted into the diagram's box, so its labels stay text. */
+function diagramSvg(o: MermaidObject, look: DiagramLook | undefined): string[] {
+  const state = look ? look(o) : ({ kind: "pending" } as const);
+  if (state.kind === "drawn") {
+    const fit = fitInto(o, state.drawing.width, state.drawing.height);
+    return [withRootAttributes(state.drawing.svg, { x: n(fit.x), y: n(fit.y), width: n(fit.w), height: n(fit.h) })];
+  }
+  const out = [`<rect x="${n(o.x)}" y="${n(o.y)}" width="${n(o.w)}" height="${n(o.h)}" fill="${DIAGRAM_PLACEHOLDER}"/>`];
+  if (state.kind === "failed") {
+    out.push(
+      `<text x="${n(o.x + o.w / 2)}" y="${n(o.y + o.h / 2)}" font-family="${attr(FONT_FAMILY)}" font-size="${n(Math.min(16, o.h / 3))}" text-anchor="middle" dominant-baseline="middle" fill="#868e96">${DIAGRAM_ERROR}</text>`,
+    );
+  }
+  return out;
+}
+
+function objectSvg(o: Exclude<BoardObject, { type: "note" | "mermaid" }>, ascent: Ascent): string[] {
   if (o.type === "text") {
     const lines = splitLines(o.text).map((t, i) => ({ text: t, x: o.x, y: o.y + (i * LINE_HEIGHT + HALF_LEADING) * o.size + ascent(o.size) }));
     return textGroup(`fill="${attr(o.color)}"`, o.size, lines);

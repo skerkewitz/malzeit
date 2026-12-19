@@ -13,6 +13,7 @@ const rect: BoardObject = { id: "r", type: "rect", x: 10, y: 20, w: 100, h: 50, 
 const ellipse: BoardObject = { id: "e", type: "ellipse", x: 0, y: 0, w: 200, h: 100, width: 3, ...c };
 const text: BoardObject = { id: "t", type: "text", x: 0, y: 0, text: "hello", size: 24, ...c };
 const note: BoardObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "", color: "#ffec99" };
+const diagram: BoardObject = { id: "m", type: "mermaid", x: 0, y: 300, w: 300, h: 100, source: "graph TD" };
 
 describe("bounds", () => {
   it("is the box of a stroke's and a line's points", () => {
@@ -32,6 +33,7 @@ describe("bounds", () => {
     expect(bounds(ellipse, measure)).toEqual({ x: 0, y: 0, w: 200, h: 100 });
     expect(bounds(note, measure)).toEqual({ x: 0, y: 0, w: 200, h: 200 });
     expect(bounds(text, measure)).toEqual({ x: 0, y: 0, w: 60, h: 30 });
+    expect(bounds(diagram, measure)).toEqual({ x: 0, y: 300, w: 300, h: 100 });
   });
 
   it("covers several objects", () => {
@@ -86,6 +88,11 @@ describe("transform", () => {
     expect(transform(rect, t)).toMatchObject({ x: 15, y: 15, w: 100, h: 50 });
     expect(transform(text, t)).toMatchObject({ x: 5, y: -5, size: 24 });
     expect(transform(note, t)).toMatchObject({ x: 5, y: -5, w: 200, h: 200 });
+    expect(transform(diagram, t)).toEqual({ ...diagram, x: 5, y: 295 });
+  });
+
+  it("scales a diagram's box and keeps its source", () => {
+    expect(transform(diagram, scalingAbout(0, 300, 2, 2))).toEqual({ ...diagram, w: 600, h: 200 });
   });
 
   it("scales about a point and keeps line widths", () => {

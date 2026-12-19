@@ -232,8 +232,16 @@ export class SelectTool implements Tool {
   }
 
   doubleClick(p: Point): void {
-    // A text or note under a line, such as one with a connector's end on it, still opens.
-    const target = this.objectAt(p, (o) => o.type === "text" || o.type === "note");
+    // A text, note or diagram under a line, such as one with a connector's end on it, still opens.
+    const target = this.objectAt(p, (o) => o.type === "text" || o.type === "note" || o.type === "mermaid");
+    if (target?.type === "mermaid") {
+      // Its source editor opens, with the diagram selected (selection spec).
+      this.ctx.selection.clear();
+      this.ctx.selection.add(target.id);
+      this.ctx.selectionChanged();
+      this.ctx.openSourceEditor(target.id);
+      return;
+    }
     if (target?.type !== "text" && target?.type !== "note") return;
     this.ctx.selection.clear();
     this.ctx.selectionChanged();
@@ -297,7 +305,8 @@ export class SelectTool implements Tool {
         corner: corners[i],
         anchor: corners[(i + 2) % 4],
         originals,
-        keepRatio: originals.some((o) => o.type === "text"),
+        // Texts and diagrams keep their proportions (move-and-resize spec).
+        keepRatio: originals.some((o) => o.type === "text" || o.type === "mermaid"),
         shift,
         last: p,
       };
