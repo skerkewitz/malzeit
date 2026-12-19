@@ -240,8 +240,8 @@ for (const [what, name, content, says] of [
 
 test("a small board opens centred at 100%", async ({ board }) => {
   await openFile(board, "one.malzeit", boardFile([{ ...NOTE, id: "n", x: 1000, y: 1000 }]));
-  // The note's middle (1100, 1100) in the middle of the 1200 x 800 window.
-  expect(await board.view()).toEqual({ x: 500, y: 700, zoom: 1 });
+  // The note's middle (1100, 1100) in the middle of the 920 x 800 canvas beside the inspector.
+  expect(await board.view()).toEqual({ x: 640, y: 700, zoom: 1 });
 });
 
 test("a large board opens zoomed out so that everything shows", async ({ board }) => {
@@ -252,7 +252,7 @@ test("a large board opens zoomed out so that everything shows", async ({ board }
   for (const cx of [0, 4800]) {
     const sx = (cx - x) * zoom;
     expect(sx).toBeGreaterThanOrEqual(0);
-    expect(sx).toBeLessThanOrEqual(1200);
+    expect(sx).toBeLessThanOrEqual(920);
   }
   expect((50 - y) * zoom).toBeCloseTo(400, 0);
 });

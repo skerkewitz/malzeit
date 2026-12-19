@@ -52,13 +52,14 @@ test("two pastes of a rectangle land under the pointer each time", async ({ boar
   expect(await board.objects()).toHaveLength(2);
 });
 
-test("with the pointer off the canvas, a paste lands in the middle of the window", async ({ board }) => {
+test("with the pointer off the canvas, a paste lands in the middle of the canvas", async ({ board }) => {
   await rect(board, 200, 200, 300, 300);
   await board.press("Control+a");
   await board.press("Control+c");
   await board.button("Pen").hover();
   await board.press("Control+v");
-  expect((await board.objects())[1]).toMatchObject({ x: 550, y: 350 });
+  // The middle of the 920 x 800 canvas beside the open inspector.
+  expect((await board.objects())[1]).toMatchObject({ x: 410, y: 350 });
   expect(await board.tool()).toBe("Select");
 });
 
@@ -101,6 +102,34 @@ test("plain text from another program becomes a text at the pointer", async ({ b
   const [text] = await board.objects();
   expect(text).toMatchObject({ type: "text", x: 300, y: 400, text: "deadline", size: 24, color: "#1e1e1e" });
   expect(await board.selection()).toEqual([text.id]);
+});
+
+test("Mermaid text from another program becomes a diagram centred at the pointer", async ({ board, page }) => {
+  await page.evaluate(() => navigator.clipboard.writeText("graph TD\nA --> B"));
+  await pasteAt(board, 300, 400);
+  await expect.poll(async () => (await board.objects()).length).toBe(1);
+  const [diagram] = await board.objects();
+  expect(diagram).toMatchObject({ type: "mermaid", source: "graph TD\nA --> B" });
+  expect((diagram.x as number) + (diagram.w as number) / 2).toBeCloseTo(300, 0);
+  expect((diagram.y as number) + (diagram.h as number) / 2).toBeCloseTo(400, 0);
+  expect(await board.selection()).toEqual([diagram.id]);
+  expect(await board.tool()).toBe("Select");
+});
+
+test("text that only starts like Mermaid becomes a text at the pointer", async ({ board, page }) => {
+  await page.evaluate(() => navigator.clipboard.writeText("graph paper is cheaper"));
+  await pasteAt(board, 300, 400);
+  await expect.poll(async () => (await board.objects()).length).toBe(1);
+  expect((await board.objects())[0]).toMatchObject({ type: "text", x: 300, y: 400, text: "graph paper is cheaper" });
+});
+
+test("a copied diagram reaches other programs as its source", async ({ board, page }) => {
+  await board.page.mouse.move(400, 400);
+  await board.press("m");
+  await expect(page.getByRole("dialog", { name: "Mermaid source" })).toBeVisible();
+  await board.press("Escape");
+  await board.press("Control+c");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("flowchart LR\n  A[Start] --> B[End]");
 });
 
 test("copied notes reach other programs as their texts, one per line", async ({ board, page }) => {

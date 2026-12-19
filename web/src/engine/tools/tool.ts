@@ -31,6 +31,8 @@ export interface ToolContext {
   /** Opens the text or note at `p` for writing with the text or note tool's field, while the
    * active tool stays; returns that tool, which then owns the open field. */
   openForWriting(type: "text" | "note", p: Point): Tool;
+  /** Asks the UI to open the source editor of the diagram `id` (mermaid-diagrams spec). */
+  openSourceEditor(id: string): void;
 }
 
 export interface Point {

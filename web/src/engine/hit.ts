@@ -1,4 +1,5 @@
-// Whether a point touches an object: distance to its drawn line, or inside a text's box.
+// Whether a point touches an object: distance to its drawn line, or inside a text's box, a note
+// or a Mermaid diagram.
 import { arrowHead } from "./geometry";
 import { textBox, type Measure } from "./text";
 import type { BoardObject } from "./types";
@@ -39,7 +40,8 @@ function distanceToBox(px: number, py: number, box: { x: number; y: number; w: n
   return Math.hypot(dx, dy);
 }
 
-/** Distance from (px, py) to the drawn centre line of `o`; for text and notes, 0 inside them. */
+/** Distance from (px, py) to the drawn centre line of `o`; for texts, notes and diagrams, 0
+ * inside them. */
 export function distanceTo(o: BoardObject, px: number, py: number, measure: Measure): number {
   switch (o.type) {
     case "stroke":
@@ -61,12 +63,13 @@ export function distanceTo(o: BoardObject, px: number, py: number, measure: Meas
     case "text":
       return distanceToBox(px, py, textBox(o, measure));
     case "note":
+    case "mermaid":
       return distanceToBox(px, py, o);
   }
 }
 
 /** Whether (px, py) touches `o` with `reach` canvas units of tolerance beyond its line. */
 export function hits(o: BoardObject, px: number, py: number, reach: number, measure: Measure): boolean {
-  const halfWidth = o.type === "text" || o.type === "note" ? 0 : o.width / 2;
+  const halfWidth = o.type === "text" || o.type === "note" || o.type === "mermaid" ? 0 : o.width / 2;
   return distanceTo(o, px, py, measure) <= halfWidth + reach;
 }

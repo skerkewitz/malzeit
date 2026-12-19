@@ -24,9 +24,9 @@ less than 3 screen pixels SHALL NOT move anything.
 ### Requirement: Resize with the corner handles
 Dragging a corner handle of the selection SHALL scale the selected objects from the opposite
 corner, following the pointer. Shift SHALL keep the selection's proportions. A selection that
-contains a text SHALL always keep its proportions, and the text's size SHALL scale with it.
-Line widths SHALL stay as they are. The selection SHALL NOT turn over: it stops at a small
-minimum size.
+contains a text or a Mermaid diagram SHALL always keep its proportions; a text's size SHALL
+scale with it, and a diagram's drawing SHALL scale with its box. Line widths SHALL stay as they
+are. The selection SHALL NOT turn over: it stops at a small minimum size.
 
 #### Scenario: Larger rectangle
 - **WHEN** a 100 by 100 rectangle is selected and the user drags its bottom right handle 50 pixels right and 100 pixels down
@@ -39,6 +39,10 @@ minimum size.
 #### Scenario: Text keeps its proportions
 - **WHEN** a text of size 24 is selected and the user drags a corner so that the selection becomes twice as wide
 - **THEN** the text is size 48, and the selection is twice as wide and twice as high
+
+#### Scenario: Diagram keeps its proportions
+- **WHEN** a Mermaid diagram 300 wide and 100 high is selected and the user drags its bottom right handle until the selection is 600 wide
+- **THEN** the diagram is 600 wide and 200 high, and its drawing is twice as large
 
 ### Requirement: Move the end of a line or arrow
 When a single line or arrow is selected, dragging the handle on one of its ends SHALL move that

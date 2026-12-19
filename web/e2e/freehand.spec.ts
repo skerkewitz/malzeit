@@ -25,15 +25,16 @@ test("a click draws a dot", async ({ board }) => {
 });
 
 test("a stroke continues when the pointer leaves the window and comes back", async ({ board, page }) => {
-  await page.mouse.move(900, 200);
+  // Out over the inspector and past the window's edge, then back onto the canvas.
+  await page.mouse.move(600, 200);
   await page.mouse.down();
-  await page.mouse.move(1100, 100, { steps: 5 });
+  await page.mouse.move(1000, 100, { steps: 5 });
   await page.mouse.move(1300, -50, { steps: 5 });
-  await page.mouse.move(1000, 300, { steps: 5 });
+  await page.mouse.move(700, 300, { steps: 5 });
   await page.mouse.up();
   await board.frame();
   expect(await board.objects()).toHaveLength(1);
-  expect(await board.ink(1000, 300)).toBeGreaterThan(100);
+  expect(await board.ink(700, 300)).toBeGreaterThan(100);
 });
 
 test("a stroke gets twice as wide on screen at 200%", async ({ board, page }) => {
@@ -81,7 +82,8 @@ test("a stroke comes back after a reload, with nothing to undo", async ({ board,
 test("the tuning panel shows with ?tune and has no width any more", async ({ board, page }) => {
   await page.goto("/?tune&test");
   await board.frame();
-  await expect(page.locator("aside")).toBeVisible();
-  await expect(page.locator("aside input[type=range]")).toHaveCount(2);
-  await expect(page.locator("aside")).not.toContainText("Width");
+  const panel = page.locator("aside", { hasText: "Pen tuning" });
+  await expect(panel).toBeVisible();
+  await expect(panel.locator("input[type=range]")).toHaveCount(2);
+  await expect(panel).not.toContainText("Width");
 });

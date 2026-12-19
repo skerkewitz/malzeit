@@ -11,6 +11,8 @@
     type EngineState,
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
+  import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed } from "./Inspector.svelte";
+  import SourceEditor from "./SourceEditor.svelte";
   import { boardBlob, boardName, defaultName, download, EXTENSION } from "./files";
   import Notice from "./Notice.svelte";
   import ReplaceDialog from "./ReplaceDialog.svelte";
@@ -29,6 +31,7 @@
     canUndo: false,
     canRedo: false,
     selection: { count: 0, onlyNotes: false },
+    diagram: null,
   });
   const params = new URLSearchParams(location.search);
   /** The board's name: the last file opened or saved, without the extension. */
@@ -37,6 +40,11 @@
   let unsaved = $state(false);
   /** The question before replacing unsaved changes, while it is asked. */
   let asking: { fileName: string; answer: (replace: boolean) => void } | null = $state(null);
+  /** Whether the inspector is folded to a strip, as on the last visit (inspector spec). */
+  let collapsed = $state(loadCollapsed());
+  $effect(() => saveCollapsed(collapsed));
+  /** The diagram whose source editor is open. */
+  let editorFor: string | null = $state(null);
   /** Whether the export dialog is open. */
   let exporting = $state(false);
   /** The background of exported images, kept for the page visit (board-export spec). */
@@ -183,7 +191,7 @@
     if (e.shiftKey ? key !== "e" : key !== "s" && key !== "o") return;
     e.preventDefault();
     // A dialog waits for its answer first.
-    if (asking || exporting) return;
+    if (asking || exporting || editorFor) return;
     if (key === "e") openExport();
     else if (key === "s") save();
     else chooseFile();
@@ -206,6 +214,7 @@
       keeper.viewChanged();
     });
     const stopState = created.onStateChange((next) => (engineState = next));
+    const stopEditor = created.onOpenSourceEditor((id) => (editorFor = id));
     const stopBoard = created.onBoardChange(() => {
       unsaved = true;
       keeper.changed();
@@ -222,6 +231,7 @@
           selection: () => created.getSelection(),
           view: () => ({ ...view }),
           boardChanges: () => boardChanges,
+          diagramState: (id: string) => created.diagramState(id),
         },
       });
     }
@@ -229,15 +239,31 @@
       stopView();
       stopState();
       stopBoard();
+      stopEditor();
       created.destroy();
     };
   });
 </script>
 
 <svelte:window onkeydowncapture={onKeyDown} ondragover={onDragOver} ondrop={onDrop} onpagehide={onPageHide} />
-<div class="board" bind:this={board}></div>
+<!-- The board, with its toolbar and zoom display, takes the window beside the inspector. -->
+<div class="stage" style:right="{collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px">
+  <div class="board" bind:this={board}></div>
+  {#if engine}
+    <Toolbar {engine} state={engineState} onsave={save} onopen={chooseFile} onexport={openExport} ondiagram={() => engine?.insertDiagram()} />
+  {/if}
+  <ZoomDisplay {zoom} onreset={() => engine?.resetZoom()} />
+</div>
 {#if engine}
-  <Toolbar {engine} state={engineState} onsave={save} onopen={chooseFile} onexport={openExport} />
+  <Inspector {engine} diagram={engineState.diagram} bind:collapsed oneditor={(id) => (editorFor = id)} />
+{/if}
+{#if engine && editorFor}
+  <SourceEditor
+    {engine}
+    id={editorFor}
+    error={engineState.diagram?.id === editorFor ? engineState.diagram.error : null}
+    onclose={() => (editorFor = null)}
+  />
 {/if}
 <input class="file" type="file" accept=".malzeit" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onFileChosen} />
 {#if asking}
@@ -249,12 +275,18 @@
 {#if message}
   <Notice {message} ondismiss={() => (message = null)} />
 {/if}
-<ZoomDisplay {zoom} onreset={() => engine?.resetZoom()} />
 {#if tuning && engine}
   <TuningPanel {engine} />
 {/if}
 
 <style>
+  .stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+  }
+
   .board {
     position: absolute;
     inset: 0;

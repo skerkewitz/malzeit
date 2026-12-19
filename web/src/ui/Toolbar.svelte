@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The tools, colours, widths, saving, export, undo and redo (tool-selection, drawing-style,
-  // board-files, board-export, undo-history specs).
+  // The tools, a new diagram, colours, widths, saving, export, undo and redo (tool-selection,
+  // mermaid-diagrams, drawing-style, board-files, board-export, undo-history specs).
   import { COLORS, NOTE_COLORS, TOOL_KEYS, WIDTHS, type Engine, type EngineState, type ToolName } from "../engine";
 
   let {
@@ -9,7 +9,8 @@
     onsave,
     onopen,
     onexport,
-  }: { engine: Engine; state: EngineState; onsave: () => void; onopen: () => void; onexport: () => void } = $props();
+    ondiagram,
+  }: { engine: Engine; state: EngineState; onsave: () => void; onopen: () => void; onexport: () => void; ondiagram: () => void } = $props();
 
   const keyOf = Object.fromEntries(Object.entries(TOOL_KEYS).map(([key, tool]) => [tool, key.toUpperCase()]));
 
@@ -53,6 +54,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={tool.icon} /></svg>
     </button>
   {/each}
+  <!-- Not a tool: it adds a diagram and opens its source (mermaid-diagrams spec). -->
+  <button type="button" title="Mermaid diagram (M)" aria-label="Mermaid diagram" onmousedown={keepFocus} onclick={ondiagram}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6v6H3zM15 4h6v6h-6zM15 14h6v6h-6zM9 12h3m0-5v10m0-10h3m-3 10h3" /></svg>
+  </button>
   <span class="divider"></span>
   {#each colors as color (color.value)}
     <button

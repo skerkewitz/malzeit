@@ -1,6 +1,9 @@
 // The board format: the version and the check every object from outside passes, for files,
 // the clipboard and the browser's storage (board-files spec, ADR-6HK9Y5RS).
 import { COLORS, NOTE_COLORS } from "./style";
+
+/** The longest Mermaid source malzeit takes, as long as Mermaid itself draws. */
+export const MAX_SOURCE = 50_000;
 import type { Binding, BoardObject } from "./types";
 
 /** The format version written; files with a higher one come from a newer malzeit. */
@@ -102,6 +105,9 @@ export function checkedObject(raw: unknown): BoardObject | null {
     case "note":
       if (typeof color !== "string" || !PAPER_COLORS.has(color) || typeof raw.text !== "string" || !numbers(raw, ["x", "y", "w", "h"]) || (raw.w as number) <= 0 || (raw.h as number) <= 0) return null;
       return { id, type: "note", x: raw.x as number, y: raw.y as number, w: raw.w as number, h: raw.h as number, text: raw.text, color };
+    case "mermaid":
+      if (typeof raw.source !== "string" || raw.source.length > MAX_SOURCE || !numbers(raw, ["x", "y", "w", "h"]) || (raw.w as number) <= 0 || (raw.h as number) <= 0) return null;
+      return { id, type: "mermaid", x: raw.x as number, y: raw.y as number, w: raw.w as number, h: raw.h as number, source: raw.source };
     default:
       return null;
   }

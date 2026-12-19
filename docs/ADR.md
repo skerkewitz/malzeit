@@ -31,3 +31,5 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HKAXG55 | [Feature branches are squash-merged into main until the first release, then into develop](adr/6HKAXG55-feature-branches-are-squash-merged-into-main-until.md) | Accepted | 2026-12-18 |
 | ADR-6HKC2RSF | [The canvas engine renders with the Canvas 2D API](adr/6HKC2RSF-the-canvas-engine-renders-with-the-canvas-2d-api.md) | Accepted | 2026-12-18 |
 | ADR-6HKP79KV | [Boards are saved as files through the browser and kept in its local storage](adr/6HKP79KV-boards-are-saved-as-files-through-the-browser-and.md) | Accepted | 2026-12-18 |
+| ADR-6HKVVH0Q | [Selection attributes are edited in an inspector beside the board, long text in a window-modal editor](adr/6HKVVH0Q-selection-attributes-are-edited-in-an-inspector.md) | Accepted | 2026-12-19 |
+| ADR-6HKVVHXA | [Mermaid diagrams are drawn in the browser by the bundled Mermaid from their source](adr/6HKVVHXA-mermaid-diagrams-are-drawn-in-the-browser-by-the.md) | Accepted | 2026-12-19 |

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EXPORT_MARGIN, exportArea, pngScale, PNG_MAX_SIDE, toSvg } from "../src/engine/export";
 import { HALF_LEADING } from "../src/engine/render";
 import { LINE_HEIGHT, type Measure } from "../src/engine/text";
+import type { DiagramState } from "../src/engine/mermaid";
 import type { BoardObject } from "../src/engine/types";
 
 // Every character is half as wide as the font size; the baseline is 0.8 sizes below the top.
@@ -119,6 +120,24 @@ describe("toSvg", () => {
     expect(out).not.toContain('id="note-clip-2"');
     expect(out).toContain('id="note-clip-3"');
     expect(out.match(/<text /g)).toHaveLength(2);
+  });
+
+  describe("a diagram", () => {
+    const diagram: BoardObject = { id: "m", type: "mermaid", x: 100, y: 0, w: 600, h: 600, source: "graph TD" };
+    const drawing = { svg: '<svg width="300" height="100" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100"><text>Start</text></svg>', width: 300, height: 100, image: null };
+    const withLook = (state: DiagramState) => toSvg([diagram], measure, ascent, "white", () => state)!;
+
+    it("nests Mermaid's drawing fitted into the diagram's box, its labels as text", () => {
+      const out = withLook({ kind: "drawn", drawing });
+      expect(out).toContain('<svg x="100" y="200" width="600" height="200" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100"><text>Start</text></svg>');
+    });
+
+    it("draws a grey box while it is not drawn, with the words when it failed", () => {
+      const pending = withLook({ kind: "pending" });
+      expect(pending).toContain('<rect x="100" y="0" width="600" height="600" fill="#f1f3f5"/>');
+      expect(pending).not.toContain("Mermaid error");
+      expect(withLook({ kind: "failed", error: "Parse error" })).toMatch(/<text x="400" y="300"[^>]*>Mermaid error<\/text>/);
+    });
   });
 
   it("keeps the drawing order", () => {

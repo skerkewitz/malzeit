@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FORMAT_VERSION, parseBoard, serializeBoard } from "../src/engine/format";
+import { FORMAT_VERSION, MAX_SOURCE, parseBoard, serializeBoard } from "../src/engine/format";
 import type { BoardObject, LineObject } from "../src/engine/types";
 
 const c = { color: "#1e1e1e", width: 3 };
@@ -10,10 +10,11 @@ const ellipse: BoardObject = { id: "e", type: "ellipse", x: 200, y: 0, w: 100, h
 const text: BoardObject = { id: "t", type: "text", x: 0, y: 100, text: "hello\nworld", size: 24, color: "#1971c2" };
 const note: BoardObject = { id: "n", type: "note", x: 0, y: 200, w: 200, h: 200, text: "API", color: "#fcc2d7" };
 const arrow: LineObject = { id: "a", type: "arrow", x1: 100, y1: 25, x2: 100, y2: 300, ...c, start: { id: "r", fx: 1, fy: 0.5 }, end: { id: "n", fx: 0.5, fy: 0.5 } };
+const diagram: BoardObject = { id: "m", type: "mermaid", x: 300, y: 0, w: 240, h: 120, source: "flowchart LR\n  A --> B" };
 
 describe("serializeBoard and parseBoard", () => {
   it("round-trip every object type in order, bindings included", () => {
-    const all = [stroke, line, rect, ellipse, text, note, arrow];
+    const all = [stroke, line, rect, ellipse, text, note, arrow, diagram];
     const text_ = serializeBoard(all);
     expect(JSON.parse(text_)).toMatchObject({ malzeit: FORMAT_VERSION });
     expect(parseBoard(text_)).toEqual({ objects: all });
@@ -36,6 +37,14 @@ describe("serializeBoard and parseBoard", () => {
   it("refuse an object malzeit cannot draw, and two objects with one id", () => {
     expect(parseBoard(JSON.stringify({ malzeit: 1, objects: [rect, { ...rect, id: "x", w: "big" }] }))).toEqual({ error: "invalid" });
     expect(parseBoard(JSON.stringify({ malzeit: 1, objects: [rect, { ...ellipse, id: "r" }] }))).toEqual({ error: "invalid" });
+  });
+
+  it("refuse a diagram without a source, with a source too long, or without a size", () => {
+    const { source: _, ...noSource } = diagram as Extract<BoardObject, { type: "mermaid" }>;
+    for (const bad of [noSource, { ...diagram, source: 7 }, { ...diagram, source: "x".repeat(MAX_SOURCE + 1) }, { ...diagram, w: 0 }, { ...diagram, h: -1 }]) {
+      expect(parseBoard(JSON.stringify({ malzeit: 1, objects: [bad] }))).toEqual({ error: "invalid" });
+    }
+    expect(parseBoard(JSON.stringify({ malzeit: 1, objects: [{ ...diagram, source: "x".repeat(MAX_SOURCE) }] }))).not.toHaveProperty("error");
   });
 
   it("drop the bindings to objects that are not in the file", () => {
