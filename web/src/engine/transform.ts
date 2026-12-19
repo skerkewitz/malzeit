@@ -52,6 +52,7 @@ export function outlinePoints(o: BoardObject, measure: Measure): number[] {
     case "rect":
     case "note":
     case "mermaid":
+    case "image":
       return corners(o);
     case "text":
       return corners(textBox(o, measure));
@@ -84,6 +85,7 @@ export function bounds(o: BoardObject, measure: Measure): Box {
     case "ellipse":
     case "note":
     case "mermaid":
+    case "image":
       return { x: o.x, y: o.y, w: o.w, h: o.h };
     case "text":
       return textBox(o, measure);
@@ -134,7 +136,7 @@ export function insideLoop(o: BoardObject, loop: number[], measure: Measure): bo
 }
 
 /** `o` moved and scaled by `t`. Line widths stay; a text's size scales by `t.sx`, which
- * callers keep equal to `t.sy` for texts and diagrams. Scales are expected to be positive. */
+ * callers keep equal to `t.sy` for texts, diagrams and images. Scales are expected to be positive. */
 export function transform(o: BoardObject, t: Transform): BoardObject {
   const x = (v: number) => v * t.sx + t.tx;
   const y = (v: number) => v * t.sy + t.ty;
@@ -148,6 +150,7 @@ export function transform(o: BoardObject, t: Transform): BoardObject {
     case "ellipse":
     case "note":
     case "mermaid":
+    case "image":
       return { ...o, x: x(o.x), y: y(o.y), w: o.w * t.sx, h: o.h * t.sy };
     case "text":
       return { ...o, x: x(o.x), y: y(o.y), size: o.size * t.sx };

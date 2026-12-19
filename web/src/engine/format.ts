@@ -1,10 +1,14 @@
 // The board format: the version and the check every object from outside passes, for files,
 // the clipboard and the browser's storage (board-files spec, ADR-6HK9Y5RS).
+import { isPictureName } from "./picture";
 import { COLORS, NOTE_COLORS } from "./style";
+import type { Binding, BoardObject, ImageObject } from "./types";
 
 /** The longest Mermaid source malzeit takes, as long as Mermaid itself draws. */
 export const MAX_SOURCE = 50_000;
-import type { Binding, BoardObject } from "./types";
+/** The longest name and description of an image (images spec, "Name and description"). */
+export const MAX_IMAGE_NAME = 200;
+export const MAX_IMAGE_DESCRIPTION = 5000;
 
 /** The format version written; files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 1;
@@ -108,6 +112,16 @@ export function checkedObject(raw: unknown): BoardObject | null {
     case "mermaid":
       if (typeof raw.source !== "string" || raw.source.length > MAX_SOURCE || !numbers(raw, ["x", "y", "w", "h"]) || (raw.w as number) <= 0 || (raw.h as number) <= 0) return null;
       return { id, type: "mermaid", x: raw.x as number, y: raw.y as number, w: raw.w as number, h: raw.h as number, source: raw.source };
+    case "image": {
+      if (!isPictureName(raw.picture) || !numbers(raw, ["x", "y", "w", "h"]) || (raw.w as number) <= 0 || (raw.h as number) <= 0) return null;
+      const { name, description } = raw;
+      if (name !== undefined && (typeof name !== "string" || name.length > MAX_IMAGE_NAME)) return null;
+      if (description !== undefined && (typeof description !== "string" || description.length > MAX_IMAGE_DESCRIPTION)) return null;
+      const image: ImageObject = { id, type: "image", x: raw.x as number, y: raw.y as number, w: raw.w as number, h: raw.h as number, picture: raw.picture };
+      if (name !== undefined) image.name = name;
+      if (description !== undefined) image.description = description;
+      return image;
+    }
     default:
       return null;
   }

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import {
     createEngine,
+    PICTURE_FILE_TYPES,
     DEFAULT_STYLE,
     parseBoard,
     serializeBoard,
@@ -26,6 +27,7 @@
   import { newClientId, RoomSession, type Person } from "../room/session";
   import { SseTransport, type TransportState } from "../room/transport";
   import { loadPenSettings } from "./penSettings";
+  import { loadPictureSettings } from "./pictureSettings";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import Toolbar from "./Toolbar.svelte";
   import TuningPanel from "./TuningPanel.svelte";
@@ -50,6 +52,8 @@
     canRedo: false,
     selection: { count: 0, onlyNotes: false, strokes: false },
     diagram: null,
+    image: null,
+    lastPicture: null,
   });
   const params = new URLSearchParams(location.search);
   /** The board's name: the last file opened or saved, without the extension. */
@@ -366,11 +370,18 @@
     e.dataTransfer!.dropEffect = "copy";
   }
 
+  // Picture files become images where they are dropped; any other file is opened as a board
+  // (board-files spec, "Open a file"; images spec, "Drop a picture").
   function onDrop(e: DragEvent): void {
     if (!carriesFiles(e)) return;
     e.preventDefault();
-    const file = e.dataTransfer!.files[0];
-    if (file) void open(file);
+    const files = [...e.dataTransfer!.files];
+    const pictures = files.filter((f) => PICTURE_FILE_TYPES.includes(f.type));
+    if (pictures.length) {
+      void engine?.addPictures(pictures, { clientX: e.clientX, clientY: e.clientY });
+      return;
+    }
+    if (files[0]) void open(files[0]);
   }
 
   // In the capture phase, so the keys work while a field has the focus, before the browser
@@ -391,6 +402,7 @@
   onMount(() => {
     const created = createEngine(board!, loadPenSettings());
     created.setRecognition({ on: recognizing, settings: loadTuning() });
+    created.setPictureSettings(loadPictureSettings());
     engine = created;
     const joining = roomId;
     if (joining) {
@@ -418,6 +430,7 @@
     });
     const stopState = created.onStateChange((next) => (engineState = next));
     const stopEditor = created.onOpenSourceEditor((id) => (editorFor = id));
+    const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {
       unsaved = true;
       keeper.changed();
@@ -437,6 +450,10 @@
           diagramState: (id: string) => created.diagramState(id),
           room: () => session?.people() ?? null,
           area: () => created.visibleArea(),
+          picture: (name: string) => {
+            const p = created.pictures.get(name);
+            return p ? { type: p.type, width: p.width, height: p.height, bytes: p.bytes.length } : null;
+          },
         },
       });
     }
@@ -446,6 +463,7 @@
       stopState();
       stopBoard();
       stopEditor();
+      stopMessages();
       created.destroy();
     };
   });

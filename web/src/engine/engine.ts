@@ -5,9 +5,10 @@ import { copiesAt, fromHtml, toClipboard } from "./clipboard";
 import { bindTo, followUps, STICK_REACH, targetAt, touchedIds } from "./connectors";
 import { newId } from "./ids";
 import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
-import { MAX_SOURCE } from "./format";
+import { MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, MAX_SOURCE } from "./format";
 import { Diagrams, STARTER_SOURCE, worthAsking, type Drawing } from "./mermaid";
-import { drawObject, type DiagramLook } from "./render";
+import { DEFAULT_PICTURE_SETTINGS, encodePicture, newImageSize, Pictures, type EncodeReport, type PictureSettings } from "./picture";
+import { drawObject, type DiagramLook, type PictureLook } from "./render";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
@@ -25,7 +26,7 @@ import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
 import { drawPointer, POINTER_GLIDE } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardObject, LineObject, MermaidObject, View } from "./types";
+import type { BoardObject, ImageObject, LineObject, MermaidObject, View } from "./types";
 
 export interface EngineState {
   tool: ToolName;
@@ -42,7 +43,25 @@ export interface EngineState {
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
   diagram: { id: string; source: string; error: string | null } | null;
+  /** The image when it is the only selected object, with its picture's size, format and bytes
+   * once the picture is there (inspector spec, "Image details"). */
+  image: ImageInfo | null;
+  /** What encoding the last pasted or dropped picture found, for the tuning panel. */
+  lastPicture: EncodeReport | null;
 }
+
+export interface ImageInfo {
+  id: string;
+  name: string;
+  description: string;
+  picture: { width: number; height: number; type: string; bytes: number } | null;
+}
+
+/** The kinds of picture file malzeit takes (images spec, "Drop a picture"). */
+export const PICTURE_FILE_TYPES: readonly string[] = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"];
+
+/** The gap between pictures dropped together, in board units. */
+const PICTURE_GAP = 24;
 
 /** What a person shows on screen in place of the shared board while they draw, drag or erase:
  * objects new or changed, and the ids of objects taken away (shared-board spec). */
@@ -157,6 +176,24 @@ export interface Engine {
   /** What the diagram `id` shows: its drawing, a grey box while it is drawn, or the error box;
    * null for no diagram. */
   diagramState(id: string): "drawn" | "pending" | "failed" | null;
+  /** The pictures of the images, kept once each (picture.ts). The UI keeps them in the
+   * browser's storage and the room session sends them to the server. */
+  readonly pictures: Pictures;
+  /** Makes images of picture files or clipboard pictures, as one change, and selects them:
+   * centred at the page point `at` (one) or in a row from it (several), else under the
+   * pointer or in the middle of the board (images spec). Pictures that cannot be read or are
+   * too large are left out with a message. */
+  addPictures(files: Blob[], at?: { clientX: number; clientY: number }): Promise<void>;
+  setPictureSettings(settings: Partial<PictureSettings>): void;
+  getPictureSettings(): PictureSettings;
+  /** Starts editing the name and description of the image `id`; the changes up to endEdit are
+   * one step (images spec, "Image changes in the history"). */
+  editImage(id: string): void;
+  /** Sets the name or description of the image being edited, cut to their longest length. */
+  setImageFields(fields: { name?: string; description?: string }): void;
+  /** Calls `listener` with a message for the user, such as why a picture was not added.
+   * Returns a function to stop. */
+  onMessage(listener: (message: string) => void): () => void;
   destroy(): void;
 }
 
@@ -343,6 +380,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         strokes: selected.some((o) => o.type === "stroke"),
       },
       diagram: selected.length === 1 && selected[0].type === "mermaid" ? diagramInfo(selected[0]) : null,
+      image: selected.length === 1 && selected[0].type === "image" ? imageInfo(selected[0]) : null,
+      lastPicture,
     };
   }
 
@@ -619,6 +658,87 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     ]);
   }
 
+  // --- images (images spec) ---------------------------------------------------------------
+
+  const pictures = new Pictures(() => {
+    sceneChanged();
+    emitState();
+  });
+  let pictureSettings: PictureSettings = { ...DEFAULT_PICTURE_SETTINGS };
+  let lastPicture: EncodeReport | null = null;
+  const messageListeners = new Set<(message: string) => void>();
+
+  const pictureLook: PictureLook = (o) => {
+    const state = pictures.state(o.picture);
+    return state.kind === "ready" ? state.image : null;
+  };
+
+  function say(message: string): void {
+    for (const listener of messageListeners) listener(message);
+  }
+
+  function imageInfo(o: ImageObject): ImageInfo {
+    const picture = pictures.get(o.picture);
+    return {
+      id: o.id,
+      name: o.name ?? "",
+      description: o.description ?? "",
+      picture: picture ? { width: picture.width, height: picture.height, type: picture.type, bytes: picture.bytes.length } : null,
+    };
+  }
+
+  async function addPictures(files: Blob[], at?: { clientX: number; clientY: number }): Promise<void> {
+    if (files.length === 0 || gesture.kind !== "none") return;
+    tool.finish?.();
+    endEdit();
+    const [cx, cy] = at ? toCanvas(view, at.clientX - left, at.clientY - top) : placeForNew();
+    const made: { name: string; w: number; h: number }[] = [];
+    let unreadable = 0;
+    let tooLarge = 0;
+    for (const file of files) {
+      const result = await encodePicture(file, pictureSettings);
+      if (result.report) lastPicture = result.report;
+      if ("error" in result) {
+        if (result.error === "unreadable") unreadable++;
+        else tooLarge++;
+        continue;
+      }
+      pictures.add(result.picture);
+      const { original } = result.report!;
+      made.push({ name: result.picture.name, ...newImageSize(original.width, original.height, dpr, view.zoom, width, height) });
+    }
+    emitState();
+    if (unreadable) say(unreadable === 1 && files.length === 1 ? "The picture cannot be read." : "Some pictures cannot be read.");
+    if (tooLarge) say(`The picture is larger than ${Math.floor(pictureSettings.maxBytes / 1048576)} MB, even made smaller, so it was not added.`);
+    if (made.length === 0 || gesture.kind !== "none") return;
+    // One picture centred on the point; several in a row from it, centred on it vertically.
+    let x = made.length === 1 ? cx - made[0].w / 2 : cx;
+    const added: ImageObject[] = made.map((m) => {
+      const image: ImageObject = { id: newId(), type: "image", x, y: cy - m.h / 2, w: m.w, h: m.h, picture: m.name };
+      x += m.w + PICTURE_GAP;
+      return image;
+    });
+    addSelected(added);
+  }
+
+  function editImage(id: string): void {
+    if (session?.id === id) return;
+    endEdit();
+    if (objectById(id)?.type !== "image") return;
+    tool.finish?.();
+    session = { id, befores: new Map() };
+  }
+
+  function setImageFields(fields: { name?: string; description?: string }): void {
+    const o = session && objectById(session.id);
+    if (o?.type !== "image") return;
+    const next: ImageObject = { ...o };
+    if (fields.name !== undefined) next.name = fields.name.slice(0, MAX_IMAGE_NAME);
+    if (fields.description !== undefined) next.description = fields.description.slice(0, MAX_IMAGE_DESCRIPTION);
+    if (next.name === o.name && next.description === o.description) return;
+    liveChange(next);
+  }
+
   // --- size and drawing ---------------------------------------------------------------
 
   function resize(): void {
@@ -662,10 +782,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         replaced.delete(object.id);
         if (hidden.has(object.id)) continue;
         // An object being written in a field: a text is left out, a note drawn without its text.
-        if (!editing.has(object.id)) drawObject(sceneCtx, theirs ?? object, measure, false, look);
+        if (!editing.has(object.id)) drawObject(sceneCtx, theirs ?? object, measure, false, look, pictureLook);
         else if (object.type === "note") drawObject(sceneCtx, object, measure, true);
       }
-      for (const o of replaced.values()) drawObject(sceneCtx, o, measure, false, look);
+      for (const o of replaced.values()) drawObject(sceneCtx, o, measure, false, look, pictureLook);
     }
     if (liveDirty) {
       liveDirty = false;
@@ -835,6 +955,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       addSelected(copiesAt(objects, x, y, measure));
       return;
     }
+    // A picture wins over text; a picture given only as an address in HTML is not loaded
+    // (images spec, "Paste a picture"; ADR-6HK9Y204).
+    const files = [...e.clipboardData.files].filter((f) => PICTURE_FILE_TYPES.includes(f.type));
+    if (files.length) {
+      e.preventDefault();
+      void addPictures(files);
+      return;
+    }
     const text = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n").replace(/\s+$/, "");
     if (!text.trim()) return;
     e.preventDefault();
@@ -979,7 +1107,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         style = { ...style, noteColor: color };
       } else {
         if (!COLORS.some((c) => c.value === color)) return;
-        restyle((o) => (o.type === "note" || o.type === "mermaid" ? o : { ...o, color }));
+        restyle((o) => (o.type === "note" || o.type === "mermaid" || o.type === "image" ? o : { ...o, color }));
         if (color === style.color) return;
         style = { ...style, color };
       }
@@ -989,8 +1117,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setWidth(next) {
       if (!WIDTHS.some((w) => w.value === next)) return;
       restyle((o) => {
-        // Diagrams keep their look (drawing-style spec).
-        if (o.type === "note" || o.type === "mermaid") return o;
+        // Diagrams and images keep their look (drawing-style and images specs).
+        if (o.type === "note" || o.type === "mermaid" || o.type === "image") return o;
         if (o.type === "text") return { ...o, size: textSizeFor(next) };
         return { ...o, width: next };
       });
@@ -1075,11 +1203,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       endEdit();
       const objects = selection.size ? board.objects.filter((o) => selection.has(o.id)) : [...board.objects];
       if (objects.length === 0) return null;
-      // Every diagram is drawn, or has failed, before the image is made.
-      const drawn = Promise.all(objects.flatMap((o) => (o.type === "mermaid" ? [diagrams.whenDone(o.source)] : [])));
-      if (format === "svg") return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, look)!], { type: "image/svg+xml" }));
+      // Every diagram is drawn, or has failed, and every picture is there or missing, before
+      // the image is made.
+      const drawn = Promise.all(
+        objects.flatMap((o): Promise<unknown>[] => (o.type === "mermaid" ? [diagrams.whenDone(o.source)] : o.type === "image" ? [pictures.whenSettled(o.picture)] : [])),
+      );
+      if (format === "svg")
+        return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, look, (name) => pictures.get(name))!], { type: "image/svg+xml" }));
       return drawn.then(() => {
-        const canvas = drawPng(objects, measure, background, look)!;
+        const canvas = drawPng(objects, measure, background, look, pictureLook)!;
         return new Promise<Blob>((resolve, reject) =>
           canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not draw the image."))), "image/png"),
         );
@@ -1147,6 +1279,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const o = objectById(id);
       return o?.type === "mermaid" ? look(o).kind : null;
     },
+    pictures,
+    addPictures,
+    setPictureSettings(next) {
+      pictureSettings = { ...pictureSettings, ...next };
+    },
+    getPictureSettings() {
+      return { ...pictureSettings };
+    },
+    editImage,
+    setImageFields,
+    onMessage(listener) {
+      messageListeners.add(listener);
+      return () => messageListeners.delete(listener);
+    },
     destroy() {
       tool.finish?.();
       cancelAnimationFrame(frame);
@@ -1167,6 +1313,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       editorListeners.clear();
       changeListeners.clear();
       userViewListeners.clear();
+      messageListeners.clear();
     },
   };
 }
