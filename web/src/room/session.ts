@@ -1,0 +1,386 @@
+// Being in a room: the board everyone agreed on, the user's changes on their way, and the
+// others with their work in progress and pointers (design of add-collaboration, "The room
+// module and the transport"). Plain TypeScript between the engine and the transport; the
+// engine knows nothing of rooms, the transport nothing of boards.
+import { applyPatches, checkedObject, type Area, type BoardObject, type Engine, type Other, type Patch, type Progress } from "../engine";
+import { SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
+
+/** How often work in progress and the pointer are sent at most, in milliseconds (design,
+ * "How often things are sent"). */
+export const SEND_INTERVAL = 33;
+/** How long to wait before sending again after the server could not be reached, in ms. */
+export const RESEND_DELAY = 1000;
+
+export interface Person {
+  client: string;
+  name: string;
+  colour: string;
+}
+
+export interface RoomListener {
+  /** The people in the room changed; `you` is the user. */
+  people(people: Person[], you: Person): void;
+  /** The room can be reached, is being reached again, or is gone. */
+  state(state: TransportState): void;
+  /** The board of the room arrived: `first` when the user just joined, else after a drop. */
+  welcomed(first: boolean): void;
+  /** The person the user follows, or null. */
+  following(client: string | null): void;
+  /** The server refused a change of the user's; it is taken back. */
+  refused(status: number): void;
+}
+
+interface Pending {
+  id: string;
+  patches: Patch[];
+}
+
+const NO_PROGRESS: Progress = { objects: [], hidden: [] };
+
+function randomId(bytes: number): string {
+  // getRandomValues, not randomUUID: the page may not be a secure context.
+  return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** A new id for this page in a room. */
+export function newClientId(): string {
+  return randomId(12);
+}
+
+/** Whether `v` is a part of the board with finite numbers. */
+function isArea(v: unknown): v is Area {
+  if (typeof v !== "object" || v === null) return false;
+  const a = v as Record<string, unknown>;
+  return [a.x, a.y, a.w, a.h].every((n) => typeof n === "number" && Number.isFinite(n));
+}
+
+function isPoint(v: unknown): v is { x: number; y: number } {
+  if (typeof v !== "object" || v === null) return false;
+  const p = v as Record<string, unknown>;
+  return [p.x, p.y].every((n) => typeof n === "number" && Number.isFinite(n));
+}
+
+/**
+ * The patches of a change from the room that malzeit can draw: an added object, and an object
+ * after a `set`, must pass the file format's check (ADR-6HK9Y5RS). Every browser drops the same
+ * ones, so all boards stay the same.
+ */
+export function drawablePatches(objects: readonly BoardObject[], patches: unknown): Patch[] {
+  if (!Array.isArray(patches)) return [];
+  const work = [...objects];
+  const out: Patch[] = [];
+  for (const raw of patches) {
+    if (typeof raw !== "object" || raw === null) continue;
+    const p = raw as Record<string, unknown>;
+    let patch: Patch | null = null;
+    if ("add" in p) {
+      const object = checkedObject(p.add);
+      const index = p.index;
+      if (object) patch = typeof index === "number" && Number.isInteger(index) && index >= 0 ? { add: object, index } : { add: object };
+    } else if ("remove" in p && typeof p.remove === "string") {
+      patch = { remove: p.remove };
+    } else if ("set" in p && typeof p.set === "string" && typeof p.props === "object" && p.props !== null && !Array.isArray(p.props)) {
+      const candidate: Patch = { set: p.set, props: p.props as Record<string, unknown> };
+      const trial = [...work];
+      applyPatches(trial, [candidate]);
+      const changed = trial.find((o) => o.id === p.set);
+      if (!changed || checkedObject(changed)) patch = candidate;
+    }
+    if (!patch) continue;
+    applyPatches(work, [patch]);
+    out.push(patch);
+  }
+  return out;
+}
+
+export class RoomSession {
+  readonly client: string;
+  private confirmed: BoardObject[] = [];
+  private pending: Pending[] = [];
+  /** Changes to send, in order; the pending changes not yet sent. */
+  private outbox: Pending[] = [];
+  private inFlight = false;
+  private joined = false;
+  private state: TransportState = "connecting";
+  /** Set while sending fails: no batch goes before this time (Date.now()). */
+  private resendAt = 0;
+  private you: Person | null = null;
+  private readonly others = new Map<string, Person & { pointer: Other["pointer"]; view: Area | null; progress: Progress }>();
+  private followed: string | null = null;
+  private counter = 0;
+  private lastProgress = JSON.stringify(NO_PROGRESS);
+  private lastPresence = "";
+  private boardDirty = false;
+  private othersDirty = false;
+  private frame = 0;
+  private readonly timer: ReturnType<typeof setInterval>;
+  private readonly stops: (() => void)[] = [];
+
+  constructor(
+    private readonly engine: Engine,
+    private readonly transport: Transport,
+    private readonly listener: RoomListener,
+    client: string,
+  ) {
+    this.client = client;
+    this.stops.push(engine.onChange((patches) => this.ownChange(patches)));
+    this.stops.push(
+      engine.onUserView(() => {
+        if (this.followed) this.follow(null);
+      }),
+    );
+    transport.onMessage((m) => this.receive(m));
+    transport.onState((s) => this.setState(s));
+    this.timer = setInterval(() => this.tick(), SEND_INTERVAL);
+  }
+
+  /** Follows the view of `client`, or stops following for null (presence spec). */
+  follow(client: string | null): void {
+    this.followed = client && this.others.has(client) ? client : null;
+    const view = this.followed ? this.others.get(this.followed)?.view : null;
+    if (view) this.engine.showArea(view);
+    this.listener.following(this.followed);
+  }
+
+  /** Leaves the room: the others see the user go at once. */
+  leave(): void {
+    this.transport.sendLast([{ type: "leave" }]);
+    this.stop();
+  }
+
+  stop(): void {
+    clearInterval(this.timer);
+    cancelAnimationFrame(this.frame);
+    for (const stop of this.stops) stop();
+    this.transport.close();
+    this.engine.setOthers([]);
+  }
+
+  /** What the room's people look like right now, for the browser tests. */
+  people(): { people: Person[]; you: Person | null; following: string | null; state: TransportState; pending: number } {
+    return { people: this.list(), you: this.you, following: this.followed, state: this.shownState(), pending: this.pending.length };
+  }
+
+  // --- sending ----------------------------------------------------------------------------
+
+  private ownChange(patches: Patch[]): void {
+    const change = { id: `${this.client}-${++this.counter}`, patches };
+    this.pending.push(change);
+    this.outbox.push(change);
+    this.flush();
+  }
+
+  private tick(): void {
+    if (this.state !== "open" || !this.joined) return;
+    this.flush();
+  }
+
+  /** Sends what is waiting, one batch at a time, so the server gets the user's messages in the
+   * order they were made. */
+  private flush(): void {
+    if (this.inFlight || this.state !== "open" || !this.joined || Date.now() < this.resendAt) return;
+    const messages: Outgoing[] = [];
+    const sent = this.outbox.splice(0);
+    for (const change of sent) messages.push({ type: "change", id: change.id, patches: change.patches });
+    const progress = JSON.stringify(this.engine.progress());
+    if (progress !== this.lastProgress) {
+      messages.push({ type: "progress", ...(JSON.parse(progress) as Progress) });
+      this.lastProgress = progress;
+    }
+    const presence = JSON.stringify({ pointer: this.engine.pointerPosition(), view: this.engine.visibleArea() });
+    if (presence !== this.lastPresence) {
+      messages.push({ type: "presence", ...(JSON.parse(presence) as object) });
+      this.lastPresence = presence;
+    }
+    if (messages.length === 0) return;
+    this.inFlight = true;
+    this.transport.send(messages).then(
+      () => {
+        this.inFlight = false;
+        if (this.resendAt) {
+          this.resendAt = 0;
+          this.listener.state(this.shownState());
+        }
+        // A change made meanwhile goes at once, not at the next tick.
+        if (this.outbox.length) this.flush();
+      },
+      (error: unknown) => {
+        this.inFlight = false;
+        const status = error instanceof SendError ? error.status : 0;
+        this.lastPresence = this.lastProgress = "";
+        if (status === 0) {
+          // The server was not reached: the changes go again in a moment, in the same order.
+          // A change the server did get meanwhile it ignores.
+          const waiting = new Set(this.pending.map((c) => c.id));
+          this.outbox = [...sent.filter((c) => waiting.has(c.id)), ...this.outbox];
+          const first = this.resendAt === 0;
+          this.resendAt = Date.now() + RESEND_DELAY;
+          if (first) this.listener.state(this.shownState());
+          return;
+        }
+        if (status === 403 || status === 404) {
+          // Out of the room for now: the pending changes go again once it is back (welcome).
+          return;
+        }
+        // Refused as wrong or too large: take the changes back.
+        const refused = new Set(sent.map((c) => c.id));
+        this.pending = this.pending.filter((c) => !refused.has(c.id));
+        this.boardDirty = true;
+        this.schedule();
+        this.listener.refused(status);
+      },
+    );
+  }
+
+  // --- receiving --------------------------------------------------------------------------
+
+  private setState(state: TransportState): void {
+    this.state = state;
+    this.listener.state(this.shownState());
+    if (state === "gone") this.stop();
+  }
+
+  /** The state to show: lost also while sending fails with the event stream still open. */
+  private shownState(): TransportState {
+    return this.state === "open" && this.resendAt ? "lost" : this.state;
+  }
+
+  private receive(m: Incoming): void {
+    switch (m.type) {
+      case "welcome":
+        return this.welcome(m);
+      case "change":
+        return this.change(m);
+      case "progress": {
+        const other = this.others.get(String(m.from));
+        if (!other) return;
+        const objects = Array.isArray(m.objects) ? m.objects.map(checkedObject).filter((o): o is BoardObject => o !== null) : [];
+        const hidden = Array.isArray(m.hidden) ? m.hidden.filter((id): id is string => typeof id === "string") : [];
+        other.progress = { objects, hidden };
+        this.othersDirty = true;
+        return this.schedule();
+      }
+      case "presence": {
+        const other = this.others.get(String(m.from));
+        if (!other) return;
+        other.pointer = isPoint(m.pointer) ? { x: m.pointer.x, y: m.pointer.y } : null;
+        other.view = isArea(m.view) ? m.view : null;
+        if (this.followed === other.client && other.view) this.engine.showArea(other.view);
+        this.othersDirty = true;
+        return this.schedule();
+      }
+      case "joined": {
+        const person = asPerson(m);
+        if (person && person.client !== this.client) {
+          this.others.set(person.client, { ...person, pointer: null, view: null, progress: NO_PROGRESS });
+          this.peopleChanged();
+        }
+        return;
+      }
+      case "left": {
+        const client = String(m.client);
+        if (!this.others.delete(client)) return;
+        if (this.followed === client) this.follow(null);
+        this.othersDirty = true;
+        this.schedule();
+        this.peopleChanged();
+        return;
+      }
+    }
+  }
+
+  private welcome(m: Incoming): void {
+    const objects = (Array.isArray(m.objects) ? m.objects : []).map(checkedObject).filter((o): o is BoardObject => o !== null);
+    const you = asPerson(m.you);
+    if (!you) return;
+    this.you = you;
+    this.confirmed = objects;
+    // Changes that arrived before the drop are on the board already; the rest go again.
+    const applied = new Set(Array.isArray(m.applied) ? m.applied : []);
+    this.pending = this.pending.filter((c) => !applied.has(c.id));
+    this.outbox = [...this.pending];
+    this.resendAt = 0;
+    const before = new Map(this.others);
+    this.others.clear();
+    for (const raw of Array.isArray(m.people) ? m.people : []) {
+      const person = asPerson(raw);
+      if (person && person.client !== this.client) {
+        const known = before.get(person.client);
+        this.others.set(person.client, known ? { ...known, ...person } : { ...person, pointer: null, view: null, progress: NO_PROGRESS });
+      }
+    }
+    if (this.followed && !this.others.has(this.followed)) this.follow(null);
+    const first = !this.joined;
+    this.joined = true;
+    this.lastPresence = this.lastProgress = "";
+    if (first) this.engine.load(this.board());
+    else this.boardDirty = true;
+    this.othersDirty = true;
+    this.schedule();
+    this.peopleChanged();
+    this.listener.welcomed(first);
+    this.flush();
+  }
+
+  private change(m: Incoming): void {
+    const patches = drawablePatches(this.confirmed, m.patches);
+    applyPatches(this.confirmed, patches);
+    if (m.from === this.client) {
+      const at = this.pending.findIndex((c) => c.id === m.id);
+      if (at >= 0) this.pending.splice(at, 1);
+    } else {
+      // Their change replaces what they showed while making it.
+      const other = this.others.get(String(m.from));
+      if (other && (other.progress.objects.length || other.progress.hidden.length)) {
+        other.progress = NO_PROGRESS;
+        this.othersDirty = true;
+      }
+    }
+    this.boardDirty = true;
+    this.schedule();
+  }
+
+  /** The board on screen: the confirmed board with the user's pending changes on top. */
+  private board(): BoardObject[] {
+    const objects = [...this.confirmed];
+    for (const change of this.pending) applyPatches(objects, change.patches);
+    return objects;
+  }
+
+  /** Hands what arrived to the engine once per frame, board and others together, so that a
+   * finished stroke never shows a frame without both its preview and itself. */
+  private schedule(): void {
+    if (!this.frame) this.frame = requestAnimationFrame(() => this.toEngine());
+  }
+
+  private toEngine(): void {
+    this.frame = 0;
+    if (this.boardDirty) {
+      this.boardDirty = false;
+      this.engine.receive(this.board());
+    }
+    if (this.othersDirty) {
+      this.othersDirty = false;
+      this.engine.setOthers(
+        [...this.others.values()].map((o) => ({ id: o.client, name: o.name, color: o.colour, pointer: o.pointer, progress: o.progress })),
+      );
+    }
+  }
+
+  private list(): Person[] {
+    const others = [...this.others.values()].map(({ client, name, colour }) => ({ client, name, colour }));
+    return this.you ? [this.you, ...others] : others;
+  }
+
+  private peopleChanged(): void {
+    if (this.you) this.listener.people(this.list(), this.you);
+  }
+}
+
+function asPerson(v: unknown): Person | null {
+  if (typeof v !== "object" || v === null) return null;
+  const p = v as Record<string, unknown>;
+  if (typeof p.client !== "string" || typeof p.name !== "string" || typeof p.colour !== "string") return null;
+  if (!/^#[0-9a-f]{6}$/i.test(p.colour)) return null;
+  return { client: p.client, name: p.name, colour: p.colour };
+}

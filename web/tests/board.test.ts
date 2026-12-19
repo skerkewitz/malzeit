@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { applyOp, Board, invertOp, placesOf, type Op } from "../src/engine/board";
+import { applyOp, Board, placesOf, type Op } from "../src/engine/board";
+import type { Patch } from "../src/engine/patch";
 import type { BoardObject } from "../src/engine/types";
+
+const w = (o: BoardObject, props: Record<string, unknown>) => ({ ...o, ...props }) as BoardObject;
 
 const line = (id: string): BoardObject => ({ id, type: "line", x1: 0, y1: 0, x2: 1, y2: 1, color: "#000", width: 3 });
 const ids = (objects: BoardObject[]) => objects.map((o) => o.id);
@@ -12,63 +15,30 @@ describe("operations", () => {
     expect(ids(objects)).toEqual(["a", "b", "c", "d"]);
   });
 
-  it("remove and its inverse restore the drawing order", () => {
+  it("remove takes objects out by id", () => {
     const objects = ["a", "b", "c", "d", "e"].map(line);
-    const op: Op = { kind: "remove", items: placesOf(objects, ["b", "d"]) };
-    applyOp(objects, op);
+    applyOp(objects, { kind: "remove", items: placesOf(objects, ["b", "d"]) });
     expect(ids(objects)).toEqual(["a", "c", "e"]);
-    applyOp(objects, invertOp(op));
-    expect(ids(objects)).toEqual(["a", "b", "c", "d", "e"]);
-  });
-
-  it("update replaces the object and its inverse brings the old one back", () => {
-    const before = { ...line("a"), color: "#000" };
-    const after = { ...line("a"), color: "#e03131" };
-    const objects: BoardObject[] = [before];
-    const op: Op = { kind: "update", items: [{ before, after }] };
-    applyOp(objects, op);
-    expect(objects[0]).toBe(after);
-    applyOp(objects, invertOp(op));
-    expect(objects[0]).toBe(before);
   });
 
   it("update changes several objects", () => {
     const objects = ["a", "b", "c"].map(line);
-    const items = [objects[0], objects[2]].map((before) => ({ before, after: { ...before, width: 6 } }));
+    const items = [objects[0], objects[2]].map((before) => ({ before, after: w(before, { width: 6 }) }));
     applyOp(objects, { kind: "update", items });
     expect(objects.map((o) => (o.type === "line" ? o.width : 0))).toEqual([6, 3, 6]);
   });
 
-  it("a batch applies in order and its inverse undoes in reverse order", () => {
+  it("a batch applies in order", () => {
     const objects = ["a", "b", "c"].map(line);
-    const start = objects.slice();
-    const moved = { ...objects[1], x1: 5 };
-    // Change b, then remove it: the inverse must add the changed b back, then restore it.
-    const op: Op = {
+    const moved = w(objects[1], { x1: 5 });
+    applyOp(objects, {
       kind: "batch",
       ops: [
         { kind: "update", items: [{ before: objects[1], after: moved }] },
         { kind: "remove", items: [{ object: moved, index: 1 }] },
       ],
-    };
-    applyOp(objects, op);
+    });
     expect(ids(objects)).toEqual(["a", "c"]);
-    applyOp(objects, invertOp(op));
-    expect(objects).toEqual(start);
-    expect(objects[1]).toBe(start[1]);
-  });
-
-  it("an op followed by its inverse leaves the list unchanged", () => {
-    const start = ["a", "b", "c"].map(line);
-    for (const op of [
-      { kind: "add", items: [{ object: line("x"), index: 2 }] },
-      { kind: "remove", items: placesOf(start, ["a", "c"]) },
-    ] as Op[]) {
-      const objects = [...start];
-      applyOp(objects, op);
-      applyOp(objects, invertOp(op));
-      expect(ids(objects)).toEqual(["a", "b", "c"]);
-    }
   });
 });
 
@@ -92,7 +62,7 @@ describe("history", () => {
     board.undo();
     board.commit({ kind: "add", items: [{ object: line("b"), index: 0 }] });
     expect(board.canRedo).toBe(false);
-    expect(board.redo()).toBe(false);
+    expect(board.redo()).toEqual([]);
     expect(ids(board.objects)).toEqual(["b"]);
   });
 
@@ -106,5 +76,143 @@ describe("history", () => {
     expect(ids(board.objects)).toEqual(["b"]);
     board.undo();
     expect(ids(board.objects)).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+const add = (o: BoardObject): Op => ({ kind: "add", items: [{ object: o, index: Number.MAX_SAFE_INTEGER }] });
+const note = (id: string, x = 0): BoardObject => ({ id, type: "note", x, y: 0, w: 100, h: 100, text: "", color: "#ffe066" });
+const at = (board: Board, id: string) => board.objects.find((o) => o.id === id) as Record<string, unknown> | undefined;
+
+/** The shared board with `patches` from someone else applied, as a room would hand it over. */
+function fromOthers(board: Board, patches: Patch[]): BoardObject[] {
+  const shared = [...board.sharedObjects()];
+  for (const p of patches) {
+    if ("add" in p) shared.push(p.add);
+    else if ("remove" in p) shared.splice(shared.findIndex((o) => o.id === p.remove), 1);
+    else {
+      const i = shared.findIndex((o) => o.id === p.set);
+      shared[i] = { ...shared[i], ...p.props } as BoardObject;
+    }
+  }
+  return shared;
+}
+
+describe("history over others' changes", () => {
+  it("records a recolour as the changed property only", () => {
+    const board = new Board();
+    board.commit(add(note("n")));
+    const before = board.objects[0];
+    expect(board.commit({ kind: "update", items: [{ before, after: w(before, { color: "#a5d8ff" }) }] })).toEqual([{ set: "n", props: { color: "#a5d8ff" } }]);
+  });
+
+  it("undoing a move keeps a colleague's recolour (Undo a move after a colleague's change)", () => {
+    const board = new Board();
+    board.commit(add(note("n", 0)));
+    const before = board.objects[0];
+    board.commit({ kind: "update", items: [{ before, after: w(before, { x: 200 }) }] });
+    board.receive(fromOthers(board, [{ set: "n", props: { color: "#a5d8ff" } }]));
+    expect(board.undo()).toEqual([{ set: "n", props: { x: 0, y: 0, w: 100, h: 100 } }]);
+    expect(at(board, "n")).toMatchObject({ x: 0, color: "#a5d8ff" });
+  });
+
+  it("undoing a move of an object erased since does nothing (The object is gone)", () => {
+    const board = new Board();
+    board.commit(add(note("n")));
+    board.commit(add(line("l")));
+    const before = board.objects[0];
+    board.commit({ kind: "update", items: [{ before, after: w(before, { x: 200 }) }] });
+    board.receive(fromOthers(board, [{ remove: "n" }]));
+    expect(board.undo()).toEqual([]);
+    expect(ids(board.objects)).toEqual(["l"]);
+    expect(board.canRedo).toBe(false);
+  });
+
+  it("undoing an erase brings a colleague's stroke back (Undo erasing a colleague's stroke)", () => {
+    const board = new Board();
+    board.receive([line("theirs")]);
+    board.commit({ kind: "remove", items: placesOf(board.objects, ["theirs"]) });
+    expect(ids(board.objects)).toEqual([]);
+    board.undo();
+    expect(ids(board.objects)).toEqual(["theirs"]);
+  });
+
+  it("others' changes do not end redo, and redo keeps them (Others do not end my redo)", () => {
+    const board = new Board();
+    board.commit(add(line("mine")));
+    board.undo();
+    board.receive(fromOthers(board, [{ add: line("theirs") }]));
+    expect(board.canRedo).toBe(true);
+    board.redo();
+    expect(ids(board.objects).sort()).toEqual(["mine", "theirs"]);
+  });
+
+  it("redo is taken from the board at the time of undoing", () => {
+    const board = new Board();
+    board.commit(add(note("n", 0)));
+    const before = board.objects[0];
+    board.commit({ kind: "update", items: [{ before, after: w(before, { x: 100 }) }] });
+    board.undo();
+    // A colleague moves it after the undo; redo puts back my x of 100.
+    board.receive(fromOthers(board, [{ set: "n", props: { x: 300, color: "#a5d8ff" } }]));
+    board.redo();
+    expect(at(board, "n")).toMatchObject({ x: 100, color: "#a5d8ff" });
+  });
+
+  it("a change made during a gesture does not take in what others changed meanwhile", () => {
+    const board = new Board();
+    board.commit(add(note("n", 0)));
+    const original = board.objects[0];
+    // The note tool writes in the note while a colleague moves it.
+    board.receive(fromOthers(board, [{ set: "n", props: { x: 500 } }]));
+    const current = board.objects[0];
+    expect(board.commit({ kind: "update", items: [{ before: original, after: w(current, { text: "API" }) }] })).toEqual([
+      { set: "n", props: { text: "API" } },
+    ]);
+    board.undo();
+    expect(at(board, "n")).toMatchObject({ x: 500, text: "" });
+  });
+});
+
+describe("receiving a board during a gesture", () => {
+  it("keeps the objects a drag moves and shows the others' new objects", () => {
+    const board = new Board();
+    board.commit(add(note("n", 0)));
+    board.objects[0] = { ...board.objects[0], x: 40 } as BoardObject; // a drag in progress
+    const received = board.receive(fromOthers(board, [{ add: line("theirs") }]));
+    expect(received.lost).toEqual([]);
+    expect(ids(board.objects)).toEqual(["n", "theirs"]);
+    expect(at(board, "n")).toMatchObject({ x: 40 });
+    expect(board.live()).toEqual({ objects: [board.objects[0]], hidden: [] });
+  });
+
+  it("reports a moved object that someone erased", () => {
+    const board = new Board();
+    board.commit(add(note("n", 0)));
+    board.objects[0] = { ...board.objects[0], x: 40 } as BoardObject;
+    expect(board.receive(fromOthers(board, [{ remove: "n" }])).lost).toEqual(["n"]);
+    expect(ids(board.objects)).toEqual([]);
+  });
+
+  it("keeps objects an eraser drag took away, and new objects not recorded yet", () => {
+    const board = new Board();
+    board.commit(add(line("a")));
+    board.commit(add(line("b")));
+    board.objects.splice(0, 1); // erased so far
+    board.objects.push(note("open")); // a note being written
+    board.receive(fromOthers(board, [{ add: line("c") }]));
+    expect(ids(board.objects)).toEqual(["b", "c", "open"]);
+    expect(board.live()).toEqual({ objects: [board.objects[2]], hidden: ["a"] });
+  });
+
+  it("shows the shared board once the gesture is recorded", () => {
+    const board = new Board();
+    board.commit(add(note("n", 0)));
+    const original = board.objects[0];
+    board.objects[0] = { ...original, x: 40 } as BoardObject;
+    board.receive(fromOthers(board, [{ set: "n", props: { color: "#a5d8ff" } }]));
+    // The drag shows its own copy until it ends; its record keeps only the move.
+    board.record({ kind: "update", items: [{ before: original, after: board.objects[0] }] });
+    expect(at(board, "n")).toMatchObject({ x: 40, color: "#a5d8ff" });
+    expect(board.live()).toEqual({ objects: [], hidden: [] });
   });
 });

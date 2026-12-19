@@ -20,6 +20,8 @@ import { ShapeTool } from "./tools/shape";
 import { TextTool } from "./tools/text";
 import { boundsOf } from "./transform";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
+import type { Patch } from "./patch";
+import { drawPointer, POINTER_GLIDE } from "./presence";
 import type { Point, Tool, ToolContext, ToolName } from "./tools/tool";
 import type { BoardObject, MermaidObject, View } from "./types";
 
@@ -36,6 +38,31 @@ export interface EngineState {
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
   diagram: { id: string; source: string; error: string | null } | null;
+}
+
+/** What a person shows on screen in place of the shared board while they draw, drag or erase:
+ * objects new or changed, and the ids of objects taken away (shared-board spec). */
+export interface Progress {
+  objects: BoardObject[];
+  hidden: string[];
+}
+
+/** Someone else in the room, as the board shows them (presence spec). */
+export interface Other {
+  id: string;
+  name: string;
+  color: string;
+  /** Where their pointer is on the board, or null while it is off their board. */
+  pointer: { x: number; y: number } | null;
+  progress: Progress;
+}
+
+/** A part of the board, in canvas units. */
+export interface Area {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export interface Engine {
@@ -62,6 +89,9 @@ export interface Engine {
   /** Puts `objects` in place of the board, with nothing selected and an empty history
    * (board-files spec, "Open a file"). */
   load(objects: BoardObject[]): void;
+  /** Puts `objects` in place of the board as one change that can be undone, with nothing
+   * selected (board-files spec, "Open a file in a room"). */
+  replaceBoard(objects: BoardObject[]): void;
   /** Shows all objects, centred, at the zoom that fits them but not above 100%; an empty board
    * at 100% from the origin (board-files spec, "The view after opening"). */
   showAll(): void;
@@ -80,6 +110,29 @@ export interface Engine {
   /** Adds a diagram with the starter source under the pointer, or in the middle of the board,
    * selects it and asks for its source editor (mermaid-diagrams spec, "Insert a diagram"). */
   insertDiagram(): Promise<void>;
+  /** Calls `listener` with the patches of each change the user makes: every recorded change,
+   * undo and redo, in the order made. Returns a function to stop. */
+  onChange(listener: (patches: Patch[]) => void): () => void;
+  /** Puts the shared board of a room in place: what everyone agreed on plus the user's own
+   * changes on their way. A drag keeps going; a drag on an object that is gone ends, and a
+   * field or source edit of an object that is gone closes (shared-board spec). The history
+   * stays. The engine keeps the objects: the caller must not change them afterwards. */
+  receive(objects: BoardObject[]): void;
+  /** What the user shows in place of the shared board right now: the object being drawn,
+   * dragged or written in a diagram's source, and the objects being erased. Texts and notes
+   * being written are left out until they are finished. */
+  progress(): Progress;
+  /** Draws the others in the room: their work in progress on the board, and their pointers. */
+  setOthers(others: Other[]): void;
+  /** Where the pointer is on the board, or null while it is not over the board. */
+  pointerPosition(): { x: number; y: number } | null;
+  /** The part of the board the canvas shows. */
+  visibleArea(): Area;
+  /** Shows all of `area`, centred, at the zoom that fits it (presence spec, "Follow a person"). */
+  showArea(area: Area): void;
+  /** Calls `listener` when the user pans or zooms; not for setView, showAll or showArea.
+   * Returns a function to stop. */
+  onUserView(listener: () => void): () => void;
   /** Calls `listener` with a diagram's id when its source editor should open: after inserting
    * and on a double-click. Returns a function to stop. */
   onOpenSourceEditor(listener: (id: string) => void): () => void;
@@ -128,6 +181,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const stateListeners = new Set<(state: EngineState) => void>();
   const boardListeners = new Set<() => void>();
   const editorListeners = new Set<(id: string) => void>();
+  const changeListeners = new Set<(patches: Patch[]) => void>();
+  const userViewListeners = new Set<() => void>();
+  let others: Other[] = [];
+  /** Where each other person's pointer is drawn: it glides towards where it is. */
+  const glide = new Map<string, { x: number; y: number }>();
+  let lastLiveFrame = 0;
   let gesture: Gesture = { kind: "none" };
   let spaceDown = false;
   /** Where the pointer is over the canvas, in screen pixels, or null when it is elsewhere. */
@@ -275,9 +334,30 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       applyOp(board.objects, update);
       op = { kind: "batch", ops: [op, update] };
     }
-    board.record(op);
+    changed(board.record(op));
     boardChanged();
     notifyBoard();
+  }
+
+  function changed(patches: Patch[]): void {
+    if (patches.length === 0) return;
+    for (const listener of changeListeners) listener(patches);
+  }
+
+  /** Whether nothing holds objects changed on screen only: no drag, no open field, no source
+   * edit. Then the screen shows the shared board as it is. */
+  function idle(): boolean {
+    return gesture.kind === "none" && !tool.busy() && editing.size === 0 && session === null;
+  }
+
+  /** After a gesture ended without a change, such as a cancelled drag: show the shared board,
+   * so that what others changed during the gesture shows. */
+  function settle(): void {
+    if (!idle()) return;
+    const live = board.live();
+    if (live.objects.length === 0 && live.hidden.length === 0) return;
+    board.reset();
+    boardChanged();
   }
 
   function notifyBoard(): void {
@@ -332,18 +412,24 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (gesture.kind === "tool") return;
     tool.finish?.();
     endEdit();
-    const changed = board.undo();
+    const patches = board.undo();
     boardChanged();
-    if (changed) notifyBoard();
+    if (patches.length) {
+      changed(patches);
+      notifyBoard();
+    }
   }
 
   function redo(): void {
     if (gesture.kind === "tool") return;
     tool.finish?.();
     endEdit();
-    const changed = board.redo();
+    const patches = board.redo();
     boardChanged();
-    if (changed) notifyBoard();
+    if (patches.length) {
+      changed(patches);
+      notifyBoard();
+    }
   }
 
   // --- Mermaid diagrams (mermaid-diagrams spec) ----------------------------------------
@@ -439,8 +525,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (after && after !== before) items.push({ before, after });
     }
     diagrams.keepOnly(new Set(board.objects.flatMap((o) => (o.type === "mermaid" ? [o.source] : []))));
-    if (!items.length) return;
-    board.record({ kind: "update", items });
+    if (!items.length) {
+      settle();
+      return;
+    }
+    changed(board.record({ kind: "update", items }));
     boardChanged();
     notifyBoard();
   }
@@ -518,18 +607,58 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (sceneDirty) {
       sceneDirty = false;
       prepare(sceneCtx);
+      // What the others are drawing, dragging or erasing shows in place (shared-board spec).
+      const replaced = new Map<string, BoardObject>();
+      const hidden = new Set<string>();
+      for (const other of others) {
+        for (const o of other.progress.objects) replaced.set(o.id, o);
+        for (const id of other.progress.hidden) hidden.add(id);
+      }
       for (const object of board.objects) {
+        const theirs = replaced.get(object.id);
+        replaced.delete(object.id);
+        if (hidden.has(object.id)) continue;
         // An object being written in a field: a text is left out, a note drawn without its text.
-        if (!editing.has(object.id)) drawObject(sceneCtx, object, measure, false, look);
+        if (!editing.has(object.id)) drawObject(sceneCtx, theirs ?? object, measure, false, look);
         else if (object.type === "note") drawObject(sceneCtx, object, measure, true);
       }
+      for (const o of replaced.values()) drawObject(sceneCtx, o, measure, false, look);
     }
     if (liveDirty) {
       liveDirty = false;
       prepare(liveCtx);
       tool.preview(liveCtx);
       drawSelection(liveCtx, board.objects, selection, measure, view.zoom);
+      drawPointers();
     }
+  }
+
+  /** Draws the others' pointers in screen pixels, gliding each towards its latest place, and
+   * asks for another frame while one is still on its way. */
+  function drawPointers(): void {
+    const now = performance.now();
+    const dt = lastLiveFrame ? Math.min(100, now - lastLiveFrame) : 16;
+    lastLiveFrame = now;
+    const step = 1 - Math.exp(-dt / POINTER_GLIDE);
+    let moving = false;
+    liveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const other of others) {
+      if (!other.pointer) {
+        glide.delete(other.id);
+        continue;
+      }
+      let at = glide.get(other.id);
+      if (!at) glide.set(other.id, (at = { ...other.pointer }));
+      at.x += (other.pointer.x - at.x) * step;
+      at.y += (other.pointer.y - at.y) * step;
+      if (Math.hypot(other.pointer.x - at.x, other.pointer.y - at.y) * view.zoom > 0.5) moving = true;
+      else Object.assign(at, other.pointer);
+      drawPointer(liveCtx, (at.x - view.x) * view.zoom, (at.y - view.y) * view.zoom, other.name, other.color);
+    }
+    if (moving) {
+      liveDirty = true;
+      schedule();
+    } else lastLiveFrame = 0;
   }
 
   /** Clears the context and maps canvas units to device pixels for the current view. */
@@ -540,12 +669,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     ctx.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
   }
 
-  function setView(next: View): void {
+  function setView(next: View, byUser = false): void {
     view = next;
     sceneDirty = liveDirty = true;
     schedule();
     tool.viewChanged?.();
     for (const listener of viewListeners) listener(view);
+    if (byUser) for (const listener of userViewListeners) listener();
   }
 
   // --- input --------------------------------------------------------------------------
@@ -588,7 +718,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const dy = sy - gesture.lastY;
       gesture.lastX = sx;
       gesture.lastY = sy;
-      setView(panBy(view, dx, dy));
+      setView(panBy(view, dx, dy), true);
       return;
     }
     // Coalesced events hold the positions the browser merged into this one event.
@@ -603,6 +733,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (ended.kind === "tool") {
       if (e.type === "pointercancel") tool.cancel();
       else tool.up(canvasPoint(e), e);
+      settle();
     }
     updateCursor();
   }
@@ -612,7 +743,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     e.preventDefault();
     const pixels = wheelPixels(e.deltaY, e.deltaMode, height);
     if (pixels === 0) return;
-    setView(zoomAt(view, ...screenPoint(e), wheelZoomFactor(pixels)));
+    setView(zoomAt(view, ...screenPoint(e), wheelZoomFactor(pixels)), true);
   }
 
   /** Whether a key or clipboard event belongs to something other than the board: a text field,
@@ -822,7 +953,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     undo,
     redo,
     resetZoom() {
-      setView(zoomTo(view, width / 2, height / 2, 1));
+      setView(zoomTo(view, width / 2, height / 2, 1), true);
     },
     onViewChange(listener) {
       viewListeners.add(listener);
@@ -848,6 +979,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       selection.clear();
       boardChanged();
       notifyBoard();
+    },
+    replaceBoard(objects) {
+      tool.finish?.();
+      endEdit();
+      const fresh = structuredClone(objects);
+      selection.clear();
+      context.commit({
+        kind: "batch",
+        ops: [
+          { kind: "remove", items: placesOf(board.objects, board.objects.map((o) => o.id)) },
+          { kind: "add", items: fresh.map((object, index) => ({ object, index })) },
+        ],
+      });
     },
     showAll() {
       const box = boundsOf(board.objects, measure);
@@ -893,6 +1037,55 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       });
     },
     insertDiagram,
+    onChange(listener) {
+      changeListeners.add(listener);
+      return () => changeListeners.delete(listener);
+    },
+    receive(objects) {
+      const { lost } = board.receive(objects);
+      const present = new Set(board.objects.map((o) => o.id));
+      // Someone deleted what the user is dragging: the drag ends (shared-board spec).
+      if (lost.length && gesture.kind === "tool") {
+        gesture = { kind: "none" };
+        tool.cancel();
+        updateCursor();
+      }
+      if ([...editing].some((id) => !present.has(id))) tool.finish?.();
+      if (session && !present.has(session.id)) endEdit();
+      if (lost.length) settle();
+      boardChanged();
+      notifyBoard();
+    },
+    progress() {
+      const live = board.live();
+      return {
+        objects: [...live.objects.filter((o) => !editing.has(o.id)), ...(tool.previewObjects?.() ?? [])],
+        hidden: live.hidden,
+      };
+    },
+    setOthers(next) {
+      others = next;
+      for (const id of glide.keys()) if (!others.some((o) => o.id === id)) glide.delete(id);
+      sceneDirty = liveDirty = true;
+      schedule();
+    },
+    pointerPosition() {
+      if (!pointer) return null;
+      const [x, y] = toCanvas(view, ...pointer);
+      return { x, y };
+    },
+    visibleArea() {
+      return { x: view.x, y: view.y, w: width / view.zoom, h: height / view.zoom };
+    },
+    showArea(area) {
+      if (![area.x, area.y, area.w, area.h].every(Number.isFinite) || area.w <= 0 || area.h <= 0 || width <= 0 || height <= 0) return;
+      const zoom = clampZoom(Math.min(width / area.w, height / area.h));
+      setView({ x: area.x + area.w / 2 - width / 2 / zoom, y: area.y + area.h / 2 - height / 2 / zoom, zoom });
+    },
+    onUserView(listener) {
+      userViewListeners.add(listener);
+      return () => userViewListeners.delete(listener);
+    },
     onOpenSourceEditor(listener) {
       editorListeners.add(listener);
       return () => editorListeners.delete(listener);
@@ -922,6 +1115,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       stateListeners.clear();
       boardListeners.clear();
       editorListeners.clear();
+      changeListeners.clear();
+      userViewListeners.clear();
     },
   };
 }

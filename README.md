@@ -1,14 +1,14 @@
 # malzeit
 
 An endless-canvas whiteboard that runs in the browser, for sketching during calls at work.
-Draw lines, shapes, arrows and text, add sticky notes and Mermaid diagrams, and let a
-colleague take over the board while you watch. It runs on your own machine with nothing but
+Draw lines, shapes, arrows and text, add sticky notes and Mermaid diagrams, and share the
+board with colleagues so that everyone draws on it at the same time. It runs on your own machine with nothing but
 Python 3 and contacts no service outside.
 
 **State:** prototype. You can draw with a pen, lines, rectangles, ellipses, arrows and text,
 place sticky notes and Mermaid diagrams, connect them with arrows, select, move, resize, copy
-and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG. There is no
-collaboration yet. `docs/vision.md` describes what malzeit is for and what the first version
+and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
+share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for and what the first version
 contains.
 
 ## Run it
@@ -95,6 +95,25 @@ texts stay text, the labels of diagrams included. The file takes the board's nam
 the PNG on the clipboard, ready to paste into a chat; browsers allow that only on `localhost`,
 so a colleague who opens malzeit at a network address downloads the image instead.
 
+The Share button turns the board into a room: malzeit asks for your screen name the first
+time, and the address becomes the room's link, which the dialog lets you copy. On the machine
+running the server it shows one link per network address, for colleagues to open. Whoever
+opens the link types a screen name and is in. Everyone in the room draws at the same time; a
+stroke, a move or an erase shows on the other boards while it happens. Each person's pointer
+shows on the others' boards as a dot in their colour with their name. The row at the top
+right lists everyone in the room; click a name to follow that person, so that your view shows
+what theirs shows, and click it again, or pan or zoom yourself, to stop. Undo and redo take
+back only your own changes, also when you erased or moved what a colleague drew. Opening a
+file in a room asks first, because it replaces the board for everyone. Leave goes back to
+your own board, which a room never changes; Room link shows the link again.
+
+A room lives in the server's memory: it stays while the server runs, also when everyone has
+left, and is gone when the server stops. Your browser keeps a copy of the last five rooms you
+were in; when the server no longer knows a room, malzeit offers to share that copy as a new
+room. Each browser tab in a room keeps one connection to the
+server open, and a browser opens at most six to one server, so use a room in at most five tabs
+of the same browser; one tab per person is the normal case.
+
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
 wheel to zoom; click the percentage in the bottom right corner to go back to 100%. Add
 `?tune` to the address for a panel that changes how strongly the pen smooths.
@@ -109,10 +128,24 @@ npm run build           # build into web/dist, which the Python server serves
 npm test                # unit tests (Vitest); after a build also checks the built files
 npm run e2e             # browser tests (Playwright) on the build, through the Python server;
                         # once per machine first: npx playwright install chromium
+MALZEIT_LOAD=1 npx playwright test e2e/load.spec.ts
+                        # eight pages on a board of 2000 objects for a minute; prints the
+                        # lag of each change and the server's processor time
 cd ..
 python3 -m unittest discover -s server/tests -t server   # server tests
 python3 dev/check_adr.py                                 # decision records
 ```
+
+The server's room interface takes and gives JSON; live updates come as Server-Sent Events,
+behind one transport interface in `web/src/room/`, so that WebSocket can replace them later.
+
+| Request | What it does |
+|---|---|
+| `POST /api/rooms` with `{"objects": [...]}` | Creates a room with that board; answers `{"id": "<uuid>"}` |
+| `GET /r/<uuid>` | The app's page, which then joins the room |
+| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left` |
+| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order |
+| `GET /api/addresses` | The links for colleagues the server printed at start |
 
 ## Layout
 

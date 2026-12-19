@@ -24,12 +24,14 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HK9Y1XX | [malzeit ships as a release zip whose server is Python with the standard library only](adr/6HK9Y1XX-malzeit-ships-as-a-release-zip-whose-server-is.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y204 | [malzeit makes no requests to external services at run time](adr/6HK9Y204-malzeit-makes-no-requests-to-external-services-at.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y3J5 | [Rooms are joined through an unguessable link and a screen name, without accounts](adr/6HK9Y3J5-rooms-are-joined-through-an-unguessable-link-and-a.md) | Accepted | 2026-12-18 |
-| ADR-6HK9Y421 | [One person at a time drives the board, and control is handed over](adr/6HK9Y421-one-person-at-a-time-drives-the-board-and-control.md) | Accepted | 2026-12-18 |
+| ADR-6HK9Y421 | [One person at a time drives the board, and control is handed over](adr/6HK9Y421-one-person-at-a-time-drives-the-board-and-control.md) | Superseded; superseded by ADR-6HM0645P | 2026-12-18 |
 | ADR-6HK9Y5RS | [The board is made of vector objects and saved as a JSON file](adr/6HK9Y5RS-the-board-is-made-of-vector-objects-and-saved-as-a.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y68F | [The browser app is TypeScript built with Vite, with Svelte for the UI and plain TypeScript for the canvas](adr/6HK9Y68F-the-browser-app-is-typescript-built-with-vite-with.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y7A7 | [Live updates start with Server-Sent Events and POST behind a transport interface](adr/6HK9Y7A7-live-updates-start-with-server-sent-events-and.md) | Accepted | 2026-12-18 |
 | ADR-6HKAXG55 | [Feature branches are squash-merged into main until the first release, then into develop](adr/6HKAXG55-feature-branches-are-squash-merged-into-main-until.md) | Accepted | 2026-12-18 |
 | ADR-6HKC2RSF | [The canvas engine renders with the Canvas 2D API](adr/6HKC2RSF-the-canvas-engine-renders-with-the-canvas-2d-api.md) | Accepted | 2026-12-18 |
-| ADR-6HKP79KV | [Boards are saved as files through the browser and kept in its local storage](adr/6HKP79KV-boards-are-saved-as-files-through-the-browser-and.md) | Accepted | 2026-12-18 |
+| ADR-6HKP79KV | [Boards are saved as files through the browser and kept in its local storage](adr/6HKP79KV-boards-are-saved-as-files-through-the-browser-and.md) | Accepted; amended by ADR-6HM066BZ | 2026-12-18 |
 | ADR-6HKVVH0Q | [Selection attributes are edited in an inspector beside the board, long text in a window-modal editor](adr/6HKVVH0Q-selection-attributes-are-edited-in-an-inspector.md) | Accepted | 2026-12-19 |
 | ADR-6HKVVHXA | [Mermaid diagrams are drawn in the browser by the bundled Mermaid from their source](adr/6HKVVHXA-mermaid-diagrams-are-drawn-in-the-browser-by-the.md) | Accepted | 2026-12-19 |
+| ADR-6HM0645P | [Everyone in a room draws at the same time, and the server orders the changes](adr/6HM0645P-everyone-in-a-room-draws-at-the-same-time-and-the.md) | Accepted; supersedes ADR-6HK9Y421 | 2026-12-19 |
+| ADR-6HM066BZ | [A room's board lives in the server's memory while the server runs](adr/6HM066BZ-a-room-s-board-lives-in-the-server-s-memory-while.md) | Accepted; amends ADR-6HKP79KV | 2026-12-19 |

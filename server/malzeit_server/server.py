@@ -9,6 +9,7 @@ import socketserver
 from http.server import ThreadingHTTPServer
 
 from malzeit_server.handler import AppHandler
+from malzeit_server.rooms import Rooms
 
 ALL_INTERFACES = "0.0.0.0"
 
@@ -21,10 +22,21 @@ class AppServer(ThreadingHTTPServer):
     # error. Elsewhere it only lets a restart bind while old connections time out.
     allow_reuse_address = os.name != "nt"
 
-    def __init__(self, address: tuple[str, int], app_dir: str, quiet: bool = False):
+    def __init__(self, address: tuple[str, int], app_dir: str, quiet: bool = False, rooms: Rooms | None = None):
         self.quiet = quiet
+        self.rooms = rooms if rooms is not None else Rooms()
         handler = functools.partial(AppHandler, directory=app_dir)
         super().__init__(address, handler)
+
+    def colleague_urls(self) -> list[str]:
+        """The addresses colleagues can open, as the server printed them at start."""
+        host, port = self.server_address[:2]
+        return share_urls(host, port, local_ipv4_addresses())[1]
+
+    def server_close(self):
+        # Ends the event streams, so that their threads finish.
+        self.rooms.close()
+        super().server_close()
 
     def server_bind(self):
         # HTTPServer.server_bind looks up the host's full name, a DNS query that can hang on

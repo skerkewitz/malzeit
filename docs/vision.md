@@ -7,8 +7,8 @@ edited once drawn, and nobody else can draw in it. Afterwards your colleagues ha
 and they cannot point at your drawing or add to it.
 
 malzeit should open as quickly as Paint and put a pen in your hand at once. When colleagues
-have questions, one of them takes over the board and you watch. At the end you save the board
-to continue later, or export it as a picture.
+have questions, they draw on the same board, and everyone sees where the others point. At the
+end you save the board to continue later, or export it as a picture.
 
 The name puns on the German *malen* (to draw) and *Zeit* (time), and sounds like *Mahlzeit*.
 
@@ -39,8 +39,10 @@ recognition can turn rough strokes into clean shapes: live while drawing if you 
 or afterwards on a selection.
 
 To share a board, you open a room and send its link; whoever opens it types a screen name and
-joins, without an account (ADR-6HK9Y3J5). One person at a time drives the board and the
-others watch; control is handed over (ADR-6HK9Y421).
+joins, without an account (ADR-6HK9Y3J5). Everyone in the room draws at the same time, and
+everyone's pointer shows on the others' boards like a laser pointer; anyone can follow another
+person's view (ADR-6HM0645P). The room lives in the server's memory: it ends when the server
+stops, and each browser keeps a copy that can be shared again as a new room (ADR-6HM066BZ).
 
 ## First version
 
@@ -54,15 +56,12 @@ change.
 | Whiteboard | Sticky notes, Mermaid blocks whose source can be edited again |
 | Recognition | Live recognition that can be switched on and off, and "tidy up" on a selection |
 | Canvas | Endless, pan and zoom, plain white |
-| Collaboration | Room link with a UUID, screen name, one driver, handing over control |
+| Collaboration | Room link with a UUID, screen name, everyone drawing at once, pointers, following a person's view |
 | Files | Save and open `.malzeit` files, export as PNG and SVG |
 | Delivery | Zip from GitHub, start script, Python standard library only, nothing loaded from outside |
 
 ## Open questions
 
-- How control is handed over: does a watcher ask and the driver agree, or can anyone take it?
-- What happens to a room when the server stops: is it lost unless someone saved it, or does
-  the server keep it on disk?
 - Can colleagues reach a server running on a laptop at all? Company firewalls and VPNs often
   block connections between client machines. The test: start malzeit and ask a colleague to
   open one of the addresses it prints. On Windows, start it with `malzeit.cmd`, not inside
@@ -70,6 +69,5 @@ change.
   which other machines cannot reach. If the test fails, malzeit has to run on a server at
   work.
 - Which Python version is on the work machines? It sets the oldest version malzeit supports.
-- Ideas raised but not decided: a follow mode in which watchers see exactly what the driver
-  sees, the room's creator being able to take control back at any time, image exports that
-  carry the board's JSON so they can be opened again, pasting screenshots onto the board.
+- Ideas raised but not decided: image exports that carry the board's JSON so they can be
+  opened again, pasting screenshots onto the board.
