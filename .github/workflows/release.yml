@@ -1,0 +1,60 @@
+name: release
+
+# Pushing a tag v<version> on main makes the release: the workflow builds the zip with
+# build.sh and attaches it to a GitHub release of that tag. The tag's message is the text of
+# the release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # The repository uses SHA-256 object IDs; actions/checkout runs "git init",
+      # which would create a SHA-1 repository that cannot fetch them.
+      - name: Use SHA-256 for new git repositories
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          # All of history, to check that the tag is on main.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Check the tag
+        run: |
+          tag="$GITHUB_REF_NAME"
+          version=$(node -p "require('./web/package.json').version")
+          if [ "$tag" != "v$version" ]; then
+            echo "The tag $tag does not match the version $version in web/package.json." >&2
+            exit 1
+          fi
+          # actions/checkout may leave a lightweight copy of the tag: fetch the tag itself.
+          git fetch --force origin "refs/tags/$tag:refs/tags/$tag"
+          if [ "$(git cat-file -t "refs/tags/$tag")" != "tag" ]; then
+            echo "The tag $tag has no message for the release text: tag with git tag -a." >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$tag^{commit}" origin/main; then
+            echo "The tag $tag is not on main." >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build
+        run: ./build.sh
+      - name: Tests
+        run: |
+          python3 -m unittest discover -s server/tests -t server
+          cd web && npm test
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" "release/malzeit-$VERSION.zip"
+          --title "malzeit $VERSION" --notes-from-tag --verify-tag

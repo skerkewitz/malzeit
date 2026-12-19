@@ -89,9 +89,11 @@ The steps are the `sker-pr` skill. For this project:
 
 - Branches: until the first release, changes go into `main`, and there is no `develop`. With
   the first release, `develop` is created from `main`; from then on changes go into `develop`,
-  and a release goes from `develop` into `main` (ADR-6HKAXG55). A release is tagged
-  `v<version>` on `main` with the zip attached; there is none yet, and no rule for the version,
-  so ask for it. Reviewer: `skerkewitz`. Every GitHub write (`gh`, `git commit`, `git push`,
+  and a release goes from `develop` into `main` (ADR-6HKAXG55). A release is an annotated tag
+  `v<version>` on `main`, whose message is the release text; pushing it starts
+  `.github/workflows/release.yml`, which builds the zip and makes the GitHub release. The
+  version is the one in `web/package.json`, and the workflow refuses a tag that does not match
+  it. There is no release yet, and no rule for the version, so ask for it. Reviewer: `skerkewitz`. Every GitHub write (`gh`, `git commit`, `git push`,
   `git tag`) goes through `~/bin/gh-as-bot`.
 - Merging: a feature branch is squash-merged (`gh pr merge <N> --squash`), not merged with a
   merge commit as `sker-pr` does by default. Only the release pull request from `develop` into
