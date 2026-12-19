@@ -4,7 +4,7 @@ import { arrowHead } from "./geometry";
 import { fitInto, type DiagramState } from "./mermaid";
 import { noteLayout } from "./note";
 import { fontFor, LINE_HEIGHT, splitLines, type Measure } from "./text";
-import type { BoardObject, MermaidObject, NoteObject } from "./types";
+import type { BoardObject, ImageObject, MermaidObject, NoteObject } from "./types";
 
 /** Where the glyphs of a line start below the top of its line box, as in a textarea. */
 export const HALF_LEADING = (LINE_HEIGHT - 1) / 2;
@@ -19,6 +19,10 @@ export function noteTextTop(note: NoteObject, size: number, lineCount: number): 
 /** What a diagram shows: its drawing, or why there is none yet. */
 export type DiagramLook = (o: MermaidObject) => DiagramState;
 
+/** What an image shows: its decoded picture, or null while there is none (images spec, "Images
+ * in a room": a grey box marks its place). */
+export type PictureLook = (o: ImageObject) => CanvasImageSource | null;
+
 /** The grey of a diagram's box while there is no drawing to show. */
 export const DIAGRAM_PLACEHOLDER = "#f1f3f5";
 const DIAGRAM_PLACEHOLDER_LINE = "#ced4da";
@@ -27,8 +31,20 @@ const DIAGRAM_ERROR_TEXT = "#868e96";
 export const DIAGRAM_ERROR = "Mermaid error";
 
 /** Draws `o`. `withoutText` leaves out a note's text while it is being written in the field;
- * `look` says what each diagram shows, a grey box without it. */
-export function drawObject(ctx: CanvasRenderingContext2D, o: BoardObject, measure: Measure, withoutText = false, look?: DiagramLook): void {
+ * `look` says what each diagram shows and `picture` what each image shows, a grey box without
+ * them. */
+export function drawObject(
+  ctx: CanvasRenderingContext2D,
+  o: BoardObject,
+  measure: Measure,
+  withoutText = false,
+  look?: DiagramLook,
+  picture?: PictureLook,
+): void {
+  if (o.type === "image") {
+    drawImage(ctx, o, picture ? picture(o) : null);
+    return;
+  }
   if (o.type === "note") {
     drawNote(ctx, o, measure, withoutText);
     return;
@@ -82,12 +98,19 @@ export function drawObject(ctx: CanvasRenderingContext2D, o: BoardObject, measur
   ctx.stroke();
 }
 
-function drawDiagram(ctx: CanvasRenderingContext2D, o: MermaidObject, state: DiagramState): void {
-  if (state.kind === "drawn" && state.drawing.image) {
-    const fit = fitInto(o, state.drawing.width, state.drawing.height);
-    ctx.drawImage(state.drawing.image, fit.x, fit.y, fit.w, fit.h);
+function drawImage(ctx: CanvasRenderingContext2D, o: ImageObject, image: CanvasImageSource | null): void {
+  if (image) {
+    ctx.save();
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, o.x, o.y, o.w, o.h);
+    ctx.restore();
     return;
   }
+  drawPlaceholder(ctx, o);
+}
+
+/** A grey box with a thin outline, where a diagram or picture is not there yet. */
+function drawPlaceholder(ctx: CanvasRenderingContext2D, o: { x: number; y: number; w: number; h: number }): void {
   const scale = ctx.getTransform().a;
   ctx.save();
   ctx.fillStyle = DIAGRAM_PLACEHOLDER;
@@ -95,14 +118,25 @@ function drawDiagram(ctx: CanvasRenderingContext2D, o: MermaidObject, state: Dia
   ctx.strokeStyle = DIAGRAM_PLACEHOLDER_LINE;
   ctx.lineWidth = 1 / (scale || 1);
   ctx.strokeRect(o.x, o.y, o.w, o.h);
+  ctx.restore();
+}
+
+function drawDiagram(ctx: CanvasRenderingContext2D, o: MermaidObject, state: DiagramState): void {
+  if (state.kind === "drawn" && state.drawing.image) {
+    const fit = fitInto(o, state.drawing.width, state.drawing.height);
+    ctx.drawImage(state.drawing.image, fit.x, fit.y, fit.w, fit.h);
+    return;
+  }
+  drawPlaceholder(ctx, o);
   if (state.kind === "failed") {
+    ctx.save();
     ctx.font = fontFor(Math.min(16, o.h / 3));
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = DIAGRAM_ERROR_TEXT;
     ctx.fillText(DIAGRAM_ERROR, o.x + o.w / 2, o.y + o.h / 2, o.w);
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function drawNote(ctx: CanvasRenderingContext2D, note: NoteObject, measure: Measure, withoutText: boolean): void {

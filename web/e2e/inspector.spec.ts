@@ -69,7 +69,7 @@ test("with a rectangle selected the inspector shows the hint and no text box", a
   await board.press("v");
   await board.click(100, 550);
   expect(await board.selection()).toHaveLength(1);
-  await expect(inspector(board).getByText("Select a Mermaid diagram to see and edit its source here, or pen strokes to tidy them up into shapes.")).toBeVisible();
+  await expect(inspector(board).getByText("Select a Mermaid diagram to see and edit its source here, an image to see its details and name it, or pen strokes to tidy them up into shapes.")).toBeVisible();
   await expect(source(board)).toHaveCount(0);
 });
 

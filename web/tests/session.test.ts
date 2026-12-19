@@ -3,6 +3,7 @@ import { Board, type Op } from "../src/engine/board";
 import type { Engine, Other } from "../src/engine";
 import type { Patch } from "../src/engine/patch";
 import type { BoardObject } from "../src/engine/types";
+import type { RoomPictures } from "../src/room/pictures";
 import { drawablePatches, RoomSession } from "../src/room/session";
 import { SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "../src/room/transport";
 
@@ -113,21 +114,47 @@ afterEach(() => {
 const anna = { client: "anna", name: "Anna", colour: "#e03131" };
 const stefan = { client: "stefan", name: "Stefan", colour: "#1971c2" };
 
-async function join(objects: BoardObject[] = [note("n")]) {
+/** The room's pictures: uploads wait until `finish` is called, with a status for each. */
+class FakePictures implements RoomPictures {
+  readonly uploads: string[] = [];
+  readonly arrivals: string[] = [];
+  private readonly waiting: (() => void)[] = [];
+  status = new Map<string, number>();
+  upload(name: string) {
+    this.uploads.push(name);
+    return new Promise<void>((resolve, reject) => {
+      this.waiting.push(() => {
+        const status = this.status.get(name);
+        if (status === undefined) resolve();
+        else reject(new SendError(status));
+      });
+    });
+  }
+  arrived(name: string) {
+    this.arrivals.push(name);
+  }
+  finish() {
+    for (const f of this.waiting.splice(0)) f();
+  }
+}
+
+async function join(objects: BoardObject[] = [note("n")], pictures = new FakePictures()) {
   const engine = new FakeEngine();
   const transport = new FakeTransport();
+  const refusedPictures: number[] = [];
   const session = new RoomSession(
     engine as unknown as Engine,
     transport,
-    { people() {}, state() {}, welcomed() {}, following() {}, refused() {} },
+    { people() {}, state() {}, welcomed() {}, following() {}, refused() {}, refusedPicture: (status) => refusedPictures.push(status) },
     "anna",
+    pictures,
   );
   sessions.push(session);
   transport.state("open");
   transport.deliver({ type: "welcome", seq: 0, objects, people: [anna, stefan], you: anna, applied: [] });
   frame();
   await settle();
-  return { engine, transport, session };
+  return { engine, transport, session, pictures, refusedPictures };
 }
 
 /** The server's echo of the user's change number `n`, or a change from Stefan. */
@@ -247,6 +274,60 @@ describe("a room session", () => {
     expect(engine.shown).toEqual({ x: 10, y: 20, w: 300, h: 200 });
     transport.deliver({ type: "left", client: "stefan" });
     expect(session.people().following).toBeNull();
+  });
+});
+
+describe("pictures in a room session", () => {
+  const image = (id: string, picture: string): BoardObject => ({ id, type: "image", x: 0, y: 0, w: 100, h: 50, picture });
+  const A = "sha256-" + "a".repeat(64);
+  const B = "sha256-" + "b".repeat(64);
+
+  it("puts a picture before the change that shows it", async () => {
+    const { engine, transport, pictures } = await join([]);
+    engine.make({ kind: "add", items: [{ object: image("i", A), index: 0 }] });
+    await settle();
+    expect(pictures.uploads).toEqual([A]);
+    expect(transport.changes()).toEqual([]);
+    expect(engine.ids).toEqual(["i"]);
+    pictures.finish();
+    await settle();
+    expect(transport.changes().map((c) => (c.patches as Patch[])[0])).toEqual([{ add: image("i", A) }]);
+  });
+
+  it("drops the change and takes the image off the board when the room refuses its picture", async () => {
+    const { engine, transport, pictures, refusedPictures } = await join([]);
+    pictures.status.set(B, 413);
+    engine.make({ kind: "add", items: [{ object: image("a", A), index: 0 }] });
+    engine.make({ kind: "add", items: [{ object: image("b", B), index: 1 }] });
+    engine.make({ kind: "add", items: [{ object: note("n"), index: 2 }] });
+    // The first change goes alone; the other two wait for it and go together.
+    for (let i = 0; i < 3; i++) {
+      await settle();
+      pictures.finish();
+    }
+    await settle();
+    frame();
+    expect(refusedPictures).toEqual([413]);
+    expect(engine.ids).toEqual(["a", "n"]);
+    expect(transport.changes().map((c) => ((c.patches as Patch[])[0] as { add: BoardObject }).add.id)).toEqual(["a", "n"]);
+  });
+
+  it("sends again later when the server cannot be reached for a picture", async () => {
+    const { engine, transport, pictures, refusedPictures } = await join([]);
+    pictures.status.set(A, 0);
+    engine.make({ kind: "add", items: [{ object: image("a", A), index: 0 }] });
+    await settle();
+    pictures.finish();
+    await settle();
+    expect(transport.changes()).toEqual([]);
+    expect(refusedPictures).toEqual([]);
+    expect(engine.ids).toEqual(["a"]);
+  });
+
+  it("notes the pictures of the room's board and of the others' changes", async () => {
+    const { transport, pictures } = await join([image("a", A), note("n")]);
+    transport.deliver(fromStefan([{ add: image("b", B) }]));
+    expect(pictures.arrivals).toEqual([A, B]);
   });
 });
 

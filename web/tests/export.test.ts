@@ -3,7 +3,9 @@ import { EXPORT_MARGIN, exportArea, pngScale, PNG_MAX_SIDE, toSvg } from "../src
 import { HALF_LEADING } from "../src/engine/render";
 import { LINE_HEIGHT, type Measure } from "../src/engine/text";
 import type { DiagramState } from "../src/engine/mermaid";
+import { pictureFrom, toBase64 } from "../src/engine/picture";
 import type { BoardObject } from "../src/engine/types";
+import { pngHeader } from "./pictureBytes";
 
 // Every character is half as wide as the font size; the baseline is 0.8 sizes below the top.
 const measure: Measure = (line, size) => line.length * size * 0.5;
@@ -140,7 +142,28 @@ describe("toSvg", () => {
     });
   });
 
-  it("keeps the drawing order", () => {
+  describe("an image", () => {
+    const png = pictureFrom(pngHeader(400, 300, 20))!;
+    const image: BoardObject = { id: "i", type: "image", x: 100, y: 50, w: 200, h: 150, picture: png.name };
+
+    it("holds its picture as a data URL, scaled to the image's box", () => {
+      const out = toSvg([image], measure, ascent, "white", undefined, (name) => (name === png.name ? png : undefined))!;
+      expect(out).toContain(`<image x="100" y="50" width="200" height="150" preserveAspectRatio="none" xlink:href="data:image/png;base64,${toBase64(png.bytes)}"/>`);
+      expect(out).toContain('xmlns:xlink="http://www.w3.org/1999/xlink"');
+    });
+
+    it("is a grey box when its picture is not there", () => {
+      const out = toSvg([image], measure, ascent, "white")!;
+      expect(out).toContain('<rect x="100" y="50" width="200" height="150" fill="#f1f3f5"/>');
+      expect(out).not.toContain("<image");
+    });
+
+    it("needs no xlink namespace on a board without images", () => {
+      expect(svg([rect])).not.toContain("xmlns:xlink");
+    });
+  });
+
+    it("keeps the drawing order", () => {
     const ellipse: BoardObject = { id: "e", type: "ellipse", x: 0, y: 0, w: 10, h: 10, color: "#1971c2", width: 3 };
     const out = svg([ellipse, rect]);
     expect(out.indexOf("<ellipse")).toBeLessThan(out.indexOf('<rect x="100"'));

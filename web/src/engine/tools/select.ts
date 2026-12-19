@@ -306,7 +306,7 @@ export class SelectTool implements Tool {
         anchor: corners[(i + 2) % 4],
         originals,
         // Texts and diagrams keep their proportions (move-and-resize spec).
-        keepRatio: originals.some((o) => o.type === "text" || o.type === "mermaid"),
+        keepRatio: originals.some((o) => o.type === "text" || o.type === "mermaid" || o.type === "image"),
         shift,
         last: p,
       };

@@ -1,4 +1,4 @@
-"""The HTTP request handler: serves the files of the built app and nothing else."""
+"""The HTTP request handler: serves the files of the built app and the room interface."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import sys
 from http.server import SimpleHTTPRequestHandler
 from urllib.parse import parse_qs, urlsplit
 
-from malzeit_server.rooms import MAX_REQUEST, MessageError, Room
+from malzeit_server.rooms import MAX_REQUEST, PICTURE_NAME, MessageError, Room
 
 # Set explicitly: on Windows, Python takes content types from the registry, where .js is
 # sometimes text/plain, and browsers refuse to run module scripts served that way.
@@ -35,6 +35,8 @@ _UUID = r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
 ROOM_PAGE = re.compile(r"^/r/%s/?$" % _UUID)
 ROOM_EVENTS = re.compile(r"^/api/rooms/%s/events$" % _UUID)
 ROOM_MESSAGES = re.compile(r"^/api/rooms/%s/messages$" % _UUID)
+# Any last part, so that a wrong picture name gets a 400 that says why rather than a 404.
+ROOM_PICTURE = re.compile(r"^/api/rooms/%s/pictures/([^/]*)$" % _UUID)
 
 
 class AppHandler(SimpleHTTPRequestHandler):
@@ -78,6 +80,9 @@ class AppHandler(SimpleHTTPRequestHandler):
         events = ROOM_EVENTS.match(path)
         if events:
             return self._events(events.group(1))
+        picture = ROOM_PICTURE.match(path)
+        if picture:
+            return self._picture(picture.group(1), picture.group(2))
         if path == "/api/addresses":
             return self._json(200, {"links": self.server.colleague_urls()})
         if path.startswith("/api/"):
@@ -109,21 +114,57 @@ class AppHandler(SimpleHTTPRequestHandler):
         except MessageError as error:
             return self.send_error(error.status, str(error))
 
+    def do_PUT(self):
+        picture = ROOM_PICTURE.match(urlsplit(self.path).path)
+        if not picture:
+            return self.send_error(404)
+        try:
+            room = self._room(picture.group(1))
+            room.put_picture(picture.group(2), self._read_body())
+            return self._empty(204)
+        except MessageError as error:
+            return self.send_error(error.status, str(error))
+
+    def _picture(self, room_id: str, name: str) -> None:
+        """The bytes of a picture of a room's images; they never change (server spec, "Room
+        pictures")."""
+        try:
+            room = self._room(room_id)
+            if not PICTURE_NAME.match(name):
+                raise MessageError("a picture's name is the 64 hex digits of its SHA-256 hash")
+            found = room.picture(name)
+            if found is None:
+                raise MessageError("no such picture", 404)
+        except MessageError as error:
+            return self.send_error(error.status, str(error))
+        kind, data = found
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self._long_cache = True
+        self.end_headers()
+        self.wfile.write(data)
+
     def _room(self, room_id: str) -> Room:
         room = self.server.rooms.get(room_id)
         if room is None:
             raise MessageError("no such room", 404)
         return room
 
-    def _read_json(self):
+    def _read_body(self) -> bytes:
         length = self.headers.get("Content-Length")
         if length is None or not length.isdigit():
             raise MessageError("a length is needed", 411)
         if int(length) > MAX_REQUEST:
             self.close_connection = True
             raise MessageError("the request is larger than %d bytes" % MAX_REQUEST, 413)
+        return self.rfile.read(int(length))
+
+    def _read_json(self):
+        body = self._read_body()
         try:
-            return json.loads(self.rfile.read(int(length)).decode("utf-8"))
+            return json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
             raise MessageError("not JSON") from None
 
@@ -175,7 +216,9 @@ class AppHandler(SimpleHTTPRequestHandler):
         return None
 
     def end_headers(self):
-        if self.path.startswith("/assets/"):
+        # A room's picture is named by its hash, so it never changes either.
+        long_cache, self._long_cache = getattr(self, "_long_cache", False), False
+        if self.path.startswith("/assets/") or long_cache:
             self.send_header("Cache-Control", LONG_CACHE)
         else:
             self.send_header("Cache-Control", "no-cache")

@@ -1,7 +1,7 @@
 // Keeping the current board in the browser, so a reload or a closed tab does not lose it
 // (board-storage spec, ADR-6HKP79KV). The user's own board and each room's board have keys of
 // their own, so a room never writes over the own board (spec "Room boards kept apart").
-import { FORMAT_VERSION, parseBoard, type BoardObject, type View } from "../engine";
+import { FIRST_VERSION, FORMAT_VERSION, parseBoard, type BoardObject, type View } from "../engine";
 
 const BOARD_KEY = "malzeit.board";
 /** The tab that wrote the board last, apart from the board, so it is cheap to read. */
@@ -50,7 +50,8 @@ export function restoreBoard(key = BOARD_KEY): KeptBoard | null {
     return null;
   }
   if (!text) return null;
-  const parsed = parseBoard(text);
+  // The pictures are kept apart, in IndexedDB (pictureStore.ts).
+  const parsed = parseBoard(text, { picturesElsewhere: true });
   if ("error" in parsed) return null;
   const data = JSON.parse(text) as Record<string, unknown>;
   const view = data.view as Record<string, unknown> | undefined;
@@ -61,6 +62,22 @@ export function restoreBoard(key = BOARD_KEY): KeptBoard | null {
     unsaved: data.unsaved === true,
     view: isView ? { x: view.x as number, y: view.y as number, zoom: view.zoom as number } : { x: 0, y: 0, zoom: 1 },
   };
+}
+
+/** The pictures the kept boards show: the own board and the kept copies of room boards. */
+export function keptPictures(): Set<string> {
+  const names = new Set<string>();
+  let rooms: unknown = [];
+  try {
+    rooms = JSON.parse(localStorage.getItem(ROOMS_KEY) ?? "[]");
+  } catch {
+    // Only the own board then.
+  }
+  const keys = [BOARD_KEY, ...(Array.isArray(rooms) ? rooms.filter((r): r is string => typeof r === "string").map(roomKey) : [])];
+  for (const key of keys) {
+    for (const o of restoreBoard(key)?.objects ?? []) if (o.type === "image") names.add(o.picture);
+  }
+  return names;
 }
 
 function randomId(): string {
@@ -76,12 +93,18 @@ export class BoardKeeper {
   private readonly tab = randomId();
   private timer: ReturnType<typeof setTimeout> | null = null;
 
+  /** Whether this keeper has written its board. */
+  private wrote = false;
+
   /** `key`: where the board goes, the own board by default. Only the own board notes which
-   * tab wrote it last. */
+   * tab wrote it last. `onWritten` is called after each write with the objects written and
+   * whether the board just became this tab's, from another tab's or from none: the pictures
+   * then go to the browser again, in case they were removed in between. */
   constructor(
     private readonly current: () => KeptBoard,
     private readonly onRefused: () => void,
     private readonly key = BOARD_KEY,
+    private readonly onWritten: (objects: BoardObject[], became: boolean) => void = () => {},
   ) {}
 
   /** The board, its name or its unsaved state changed. */
@@ -125,11 +148,18 @@ export class BoardKeeper {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
     const board = this.current();
+    let became = !this.wrote;
     try {
-      localStorage.setItem(this.key, JSON.stringify({ malzeit: FORMAT_VERSION, ...board }));
+      if (this.key === BOARD_KEY) became = localStorage.getItem(TAB_KEY) !== this.tab;
+      // Version 1 without images, so that an older malzeit in this browser still reads it.
+      const version = board.objects.some((o) => o.type === "image") ? FORMAT_VERSION : FIRST_VERSION;
+      localStorage.setItem(this.key, JSON.stringify({ malzeit: version, ...board }));
       if (this.key === BOARD_KEY) localStorage.setItem(TAB_KEY, this.tab);
     } catch {
       this.onRefused();
+      return;
     }
+    this.wrote = true;
+    this.onWritten(board.objects, became);
   }
 }

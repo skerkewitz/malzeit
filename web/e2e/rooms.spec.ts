@@ -28,8 +28,10 @@ test("Copy the link: the button puts the link on the clipboard", async ({ people
   const stefan = await people.open("Stefan");
   await stefan.button("Share").click();
   const link = await stefan.page.getByRole("textbox", { name: "Room link" }).inputValue();
-  await stefan.page.getByRole("button", { name: "Copy" }).click();
-  await expect(stefan.page.getByRole("button", { name: "Copied" })).toBeVisible();
+  // The dialog's button; the inspector behind it has one too.
+  const dialog = stefan.page.getByRole("dialog", { name: "Invite colleagues" });
+  await dialog.getByRole("button", { name: "Copy" }).click();
+  await expect(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await stefan.page.evaluate(() => navigator.clipboard.readText())).toBe(link);
   await stefan.page.getByRole("button", { name: "Done" }).click();
   // The link button in the room shows it again.

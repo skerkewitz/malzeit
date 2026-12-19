@@ -5,10 +5,11 @@ import { curveSegments, isDot } from "./curve";
 import { arrowHead } from "./geometry";
 import { noteLayout } from "./note";
 import { fitInto, withRootAttributes } from "./mermaid";
-import { DIAGRAM_ERROR, DIAGRAM_PLACEHOLDER, drawObject, HALF_LEADING, NOTE_TEXT_COLOR, noteTextTop, type DiagramLook } from "./render";
+import { dataUrl, type Picture } from "./picture";
+import { DIAGRAM_ERROR, DIAGRAM_PLACEHOLDER, drawObject, HALF_LEADING, NOTE_TEXT_COLOR, noteTextTop, type DiagramLook, type PictureLook } from "./render";
 import { FONT_FAMILY, LINE_HEIGHT, splitLines, type Measure } from "./text";
 import { boundsOf, type Box } from "./transform";
-import type { BoardObject, MermaidObject } from "./types";
+import type { BoardObject, ImageObject, MermaidObject } from "./types";
 
 /** The room around the objects, in board units: it holds half the thickest line, the ends of
  * an arrow head's lines and a note's shadow, which lie outside the box along the centres. */
@@ -36,7 +37,13 @@ export function pngScale(area: Box): number {
 }
 
 /** A canvas with `objects` drawn as the board draws them, or null for none. */
-export function drawPng(objects: BoardObject[], measure: Measure, background: Background, look?: DiagramLook): HTMLCanvasElement | null {
+export function drawPng(
+  objects: BoardObject[],
+  measure: Measure,
+  background: Background,
+  look?: DiagramLook,
+  picture?: PictureLook,
+): HTMLCanvasElement | null {
   const area = exportArea(objects, measure);
   if (!area) return null;
   const scale = pngScale(area);
@@ -49,13 +56,21 @@ export function drawPng(objects: BoardObject[], measure: Measure, background: Ba
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   ctx.setTransform(scale, 0, 0, scale, -area.x * scale, -area.y * scale);
-  for (const o of objects) drawObject(ctx, o, measure, false, look);
+  for (const o of objects) drawObject(ctx, o, measure, false, look, picture);
   return canvas;
 }
 
 /** An SVG document of `objects` in board units, or null for none. `look` gives the drawings of
- * diagrams; without it, or without a drawing, a diagram is a grey box. */
-export function toSvg(objects: BoardObject[], measure: Measure, ascent: Ascent, background: Background, look?: DiagramLook): string | null {
+ * diagrams and `pictureOf` the pictures of images; without them, a diagram or an image is a
+ * grey box. */
+export function toSvg(
+  objects: BoardObject[],
+  measure: Measure,
+  ascent: Ascent,
+  background: Background,
+  look?: DiagramLook,
+  pictureOf?: (name: string) => Picture | undefined,
+): string | null {
   const area = exportArea(objects, measure);
   if (!area) return null;
   const defs: string[] = [];
@@ -74,12 +89,14 @@ export function toSvg(objects: BoardObject[], measure: Measure, ascent: Ascent, 
       body.push(...noteSvg(o, notes, measure, ascent, defs));
     } else if (o.type === "mermaid") {
       body.push(...diagramSvg(o, look));
+    } else if (o.type === "image") {
+      body.push(imageSvg(o, pictureOf?.(o.picture)));
     } else {
       body.push(...objectSvg(o, ascent));
     }
   }
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${n(area.w)}" height="${n(area.h)}" viewBox="${n(area.x)} ${n(area.y)} ${n(area.w)} ${n(area.h)}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg"${objects.some((o) => o.type === "image") ? ' xmlns:xlink="http://www.w3.org/1999/xlink"' : ""} width="${n(area.w)}" height="${n(area.h)}" viewBox="${n(area.x)} ${n(area.y)} ${n(area.w)} ${n(area.h)}">`,
     ...(defs.length ? ["<defs>", ...defs, "</defs>"] : []),
     ...body,
     "</svg>",
@@ -103,7 +120,15 @@ function diagramSvg(o: MermaidObject, look: DiagramLook | undefined): string[] {
   return out;
 }
 
-function objectSvg(o: Exclude<BoardObject, { type: "note" | "mermaid" }>, ascent: Ascent): string[] {
+/** An image's picture, held in the file as a data URL (board-export spec, "Images in an SVG").
+ * `xlink:href` rather than SVG 2's `href`, because viewers that know only SVG 1.1 read it too. */
+function imageSvg(o: ImageObject, picture: Picture | undefined): string {
+  const box = `x="${n(o.x)}" y="${n(o.y)}" width="${n(o.w)}" height="${n(o.h)}"`;
+  if (!picture) return `<rect ${box} fill="${DIAGRAM_PLACEHOLDER}"/>`;
+  return `<image ${box} preserveAspectRatio="none" xlink:href="${dataUrl(picture)}"/>`;
+}
+
+function objectSvg(o: Exclude<BoardObject, { type: "note" | "mermaid" | "image" }>, ascent: Ascent): string[] {
   if (o.type === "text") {
     const lines = splitLines(o.text).map((t, i) => ({ text: t, x: o.x, y: o.y + (i * LINE_HEIGHT + HALF_LEADING) * o.size + ascent(o.size) }));
     return textGroup(`fill="${attr(o.color)}"`, o.size, lines);

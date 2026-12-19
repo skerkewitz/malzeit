@@ -10,7 +10,7 @@ context: |
   - Rooms are joined by a UUID link and a screen name, never accounts (ADR-6HK9Y3J5).
   - Everyone in a room draws at once; the server orders changes, a property's last value wins, deletion wins, undo is per person (ADR-6HM0645P).
   - A room's board lives in the server's memory until the server stops; browsers keep copies (ADR-6HM066BZ).
-  - Board content is vector objects, saved as versioned JSON (.malzeit) (ADR-6HK9Y5RS).
+  - Board content is vector objects, saved as versioned JSON (.malzeit) (ADR-6HK9Y5RS); images are the one bitmap object, their pictures stored once by hash (ADR-6HNT3ZTP).
   - Canvas engine in plain TypeScript, UI in Svelte, built with Vite (ADR-6HK9Y68F).
   - Messages are transport-independent JSON; the transport sits behind one interface (ADR-6HK9Y7A7).
   - Most users draw with a mouse.

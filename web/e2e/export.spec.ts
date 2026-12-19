@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { Board, expect, test } from "./fixtures";
+import { images, pastePicture } from "./pictures";
 
 function dialog(board: Board) {
   return board.page.getByRole("dialog", { name: "Export" });
@@ -482,4 +483,50 @@ test("a refused copy shows a message", async ({ board, page }) => {
   await openExport(board);
   await dialog(board).getByRole("button", { name: "Copy image" }).click();
   await expect(page.getByRole("alert")).toContainText("did not allow copying");
+});
+
+test.describe("images in an export", () => {
+  test("a PNG shows the screenshot", async ({ board }) => {
+    // 400 × 300 pixels: 200 × 150 units, so the PNG has the picture's own pixels.
+    await pastePicture(board, "screenshot", 400, 300);
+    await images(board);
+    await board.press("Escape");
+    const { width, height, regions } = await readPng(board.page, await exportPng(board), [{ x: 60, y: 52, w: 300, h: 30 }]);
+    expect([width, height]).toEqual([248 * 2, 198 * 2]);
+    // The blue title bar along the top of the screenshot.
+    expect(regions[0].blue).toBeGreaterThan(300 * 30 * 0.95);
+  });
+
+  test("An image in an SVG: the file shows the screenshot without network access", async ({ board, browser }) => {
+    await pastePicture(board, "screenshot", 400, 300);
+    const [image] = await images(board);
+    await board.press("Escape");
+    const svg = await exportSvg(board);
+    expect(svg).toContain(`<image x="${image.x}" y="${image.y}" width="200" height="150" preserveAspectRatio="none" xlink:href="data:image/png;base64,`);
+    // A page that can reach nothing: no server, no network.
+    const context = await browser.newContext();
+    let requests = 0;
+    await context.route("**/*", (route) => {
+      requests++;
+      return route.abort();
+    });
+    const page = await context.newPage();
+    await page.setContent("<!DOCTYPE html><title>SVG</title>");
+    const color = await page.evaluate(async (svg) => {
+      const image = new Image();
+      image.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(image, 0, 0);
+      // Inside the title bar: 24 units of margin, then 20 units of blue.
+      const [r, g, b] = ctx.getImageData(100, 30, 1, 1).data;
+      return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+    }, svg);
+    expect(color).toBe("#1971c2");
+    expect(requests).toBe(0);
+    await context.close();
+  });
 });

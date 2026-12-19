@@ -40,8 +40,8 @@ function distanceToBox(px: number, py: number, box: { x: number; y: number; w: n
   return Math.hypot(dx, dy);
 }
 
-/** Distance from (px, py) to the drawn centre line of `o`; for texts, notes and diagrams, 0
- * inside them. */
+/** Distance from (px, py) to the drawn centre line of `o`; for texts, notes, diagrams and
+ * images, 0 inside them. */
 export function distanceTo(o: BoardObject, px: number, py: number, measure: Measure): number {
   switch (o.type) {
     case "stroke":
@@ -64,12 +64,13 @@ export function distanceTo(o: BoardObject, px: number, py: number, measure: Meas
       return distanceToBox(px, py, textBox(o, measure));
     case "note":
     case "mermaid":
+    case "image":
       return distanceToBox(px, py, o);
   }
 }
 
 /** Whether (px, py) touches `o` with `reach` canvas units of tolerance beyond its line. */
 export function hits(o: BoardObject, px: number, py: number, reach: number, measure: Measure): boolean {
-  const halfWidth = o.type === "text" || o.type === "note" || o.type === "mermaid" ? 0 : o.width / 2;
+  const halfWidth = o.type === "text" || o.type === "note" || o.type === "mermaid" || o.type === "image" ? 0 : o.width / 2;
   return distanceTo(o, px, py, measure) <= halfWidth + reach;
 }

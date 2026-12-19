@@ -1,6 +1,7 @@
 <script lang="ts">
   // The room's link to send, with a button that copies it (rooms spec, "The link to send").
   import { onMount } from "svelte";
+  import { copyText } from "./copy";
 
   let { links, onclose }: { links: string[]; onclose: () => void } = $props();
   let dialog: HTMLDialogElement | undefined = $state();
@@ -8,16 +9,8 @@
 
   onMount(() => dialog?.showModal());
 
-  /** navigator.clipboard needs a secure context; a colleague's page at a network address is
-   * not one, and copying the selected text works there too. */
   async function copy(link: string, field: HTMLInputElement): Promise<void> {
-    try {
-      if (!window.isSecureContext || !navigator.clipboard) throw new Error("no clipboard");
-      await navigator.clipboard.writeText(link);
-    } catch {
-      field.select();
-      document.execCommand("copy");
-    }
+    await copyText(link, field);
     copied = link;
   }
 

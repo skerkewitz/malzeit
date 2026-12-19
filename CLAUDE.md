@@ -19,6 +19,7 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
 - Everyone in a room draws at the same time; the server orders the changes, the last value of
   a property wins, deletion wins, and each person undoes only their own changes (ADR-6HM0645P).
 - Board content is vector objects, saved as versioned JSON in `.malzeit` files (ADR-6HK9Y5RS).
+  Images are the one bitmap object; their pictures are stored once by hash (ADR-6HNT3ZTP).
 - Browser app: Vite build, Svelte for the controls, plain TypeScript for the canvas engine,
   with no Svelte inside the engine (ADR-6HK9Y68F).
 - Live updates use Server-Sent Events and POST for now. Messages are JSON and do not depend on
@@ -87,14 +88,14 @@ When a change touches what a document describes, update that document in the sam
 
 The steps are the `sker-pr` skill. For this project:
 
-- Branches: until the first release, changes go into `main`, and there is no `develop`. With
-  the first release, `develop` is created from `main`; from then on changes go into `develop`,
-  and a release goes from `develop` into `main` (ADR-6HKAXG55). A release is an annotated tag
-  `v<version>` on `main`, whose message is the release text; pushing it starts
-  `.github/workflows/release.yml`, which builds the zip and makes the GitHub release. The
-  version is the one in `web/package.json`, and the workflow refuses a tag that does not match
-  it. There is no release yet, and no rule for the version, so ask for it. Reviewer: `skerkewitz`. Every GitHub write (`gh`, `git commit`, `git push`,
-  `git tag`) goes through `~/bin/gh-as-bot`.
+- Branches: changes go into `develop`, and a release goes from `develop` into `main`
+  (ADR-6HKAXG55). A release is an annotated tag `v<version>` on `main`, whose message is the
+  release text; pushing it starts `.github/workflows/release.yml`, which builds the zip and
+  makes the GitHub release. The version is the one in `web/package.json`, and the workflow
+  refuses a tag that does not match it, so a release first raises it there in a pull request
+  into `develop`. There is no rule for the version yet, so ask for it. Reviewer:
+  `skerkewitz`. Every GitHub write (`gh`, `git commit`, `git push`, `git tag`) goes through
+  `~/bin/gh-as-bot`.
 - Merging: a feature branch is squash-merged (`gh pr merge <N> --squash`), not merged with a
   merge commit as `sker-pr` does by default. Only the release pull request from `develop` into
   `main` is merged with a merge commit (`--merge`). After a squash merge, `git branch -d`

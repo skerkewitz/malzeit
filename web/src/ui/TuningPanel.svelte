@@ -1,9 +1,23 @@
 <script lang="ts">
-  // A prototype aid, shown with ?tune in the address: try pen and shape recognition settings
-  // while drawing.
-  import { untrack } from "svelte";
-  import { DEFAULT_PEN, DEFAULT_RECOGNITION, PEN_LIMITS, RECOGNITION_LIMITS, type Engine, type PenSettings, type RecognitionSettings } from "../engine";
+  // A prototype aid, shown with ?tune in the address: try pen, shape recognition and picture
+  // settings while drawing.
+  import { onDestroy, untrack } from "svelte";
+  import {
+    DEFAULT_PEN,
+    DEFAULT_PICTURE_SETTINGS,
+    DEFAULT_RECOGNITION,
+    PEN_LIMITS,
+    PICTURE_LIMITS,
+    RECOGNITION_LIMITS,
+    type EncodeReport,
+    type Engine,
+    type PenSettings,
+    type PictureSettings,
+    type RecognitionSettings,
+  } from "../engine";
+  import { formatBytes } from "./bytes";
   import { clearPenSettings, savePenSettings } from "./penSettings";
+  import { clearPictureSettings, savePictureSettings } from "./pictureSettings";
   import { clearTuning, saveTuning } from "./recognition";
 
   let { engine }: { engine: Engine } = $props();
@@ -51,6 +65,28 @@
     engine.setRecognition({ settings: { ...DEFAULT_RECOGNITION } });
     clearTuning();
   }
+
+  let picture: PictureSettings = $state(untrack(() => engine.getPictureSettings()));
+  let last: EncodeReport | null = $state(null);
+  onDestroy(untrack(() => engine.onStateChange((s) => (last = s.lastPicture))));
+
+  const pictureFields: { key: keyof PictureSettings; label: string; show: (v: number) => string }[] = [
+    { key: "maxPixels", label: "Pixel budget", show: (v) => `${(v / 1_000_000).toFixed(2)} MP` },
+    { key: "pngLimit", label: "PNG up to", show: formatBytes },
+    { key: "jpegQuality", label: "JPEG quality", show: (v) => v.toFixed(2) },
+    { key: "maxBytes", label: "Largest picture", show: formatBytes },
+  ];
+
+  function applyPicture(): void {
+    engine.setPictureSettings($state.snapshot(picture));
+    savePictureSettings($state.snapshot(picture));
+  }
+
+  function resetPicture(): void {
+    picture = { ...DEFAULT_PICTURE_SETTINGS };
+    engine.setPictureSettings({ ...DEFAULT_PICTURE_SETTINGS });
+    clearPictureSettings();
+  }
 </script>
 
 <aside>
@@ -84,6 +120,27 @@
     </label>
   {/each}
   <button type="button" onclick={resetTuning}>Defaults</button>
+  <h2>Pictures</h2>
+  {#each pictureFields as field (field.key)}
+    <label>
+      <span>{field.label} <output>{field.show(picture[field.key])}</output></span>
+      <input
+        type="range"
+        min={PICTURE_LIMITS[field.key].min}
+        max={PICTURE_LIMITS[field.key].max}
+        step={PICTURE_LIMITS[field.key].step}
+        bind:value={picture[field.key]}
+        oninput={applyPicture}
+      />
+    </label>
+  {/each}
+  <button type="button" onclick={resetPicture}>Defaults</button>
+  {#if last}
+    <p class="last" aria-label="Last picture">
+      Last: {last.original.width} × {last.original.height}<br />
+      PNG {formatBytes(last.pngBytes)}{#if last.jpegBytes !== null}, JPEG {formatBytes(last.jpegBytes)}{/if}
+    </p>
+  {/if}
 </aside>
 
 <style>
@@ -124,5 +181,10 @@
 
   button {
     font: inherit;
+  }
+
+  .last {
+    margin: 8px 0 0;
+    color: #555;
   }
 </style>
