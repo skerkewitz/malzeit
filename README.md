@@ -128,6 +128,9 @@ npm run build           # build into web/dist, which the Python server serves
 npm test                # unit tests (Vitest); after a build also checks the built files
 npm run e2e             # browser tests (Playwright) on the build, through the Python server;
                         # once per machine first: npx playwright install chromium
+MALZEIT_LOAD=1 npx playwright test e2e/load.spec.ts
+                        # eight pages on a board of 2000 objects for a minute; prints the
+                        # lag of each change and the server's processor time
 cd ..
 python3 -m unittest discover -s server/tests -t server   # server tests
 python3 dev/check_adr.py                                 # decision records
