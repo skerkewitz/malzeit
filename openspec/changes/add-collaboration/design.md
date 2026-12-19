@@ -49,7 +49,10 @@ A change leaving a browser is a list of patches, not whole objects:
 
 `update` operations become `set` patches holding only the properties that differ between
 before and after, so a move and a recolour of the same note are two patches on different
-properties. A change gets an id (the client's random id and a counter) and is sent in a batch
+properties. An object's place and size (`x`, `y`, `w`, `h`, a line's ends and their bindings,
+a stroke's points) count as one property: a `set` that changes any of them carries all of
+them, so two people dragging the same note leave it where one of them put it, never at the
+`x` of one and the `y` of the other. A change gets an id (the client's random id and a counter) and is sent in a batch
 with the client's other messages every few tens of milliseconds.
 
 The server applies changes one at a time under the room's lock, in the order they arrive,

@@ -1,6 +1,7 @@
 <script lang="ts">
-  // The tools, a new diagram, colours, widths, saving, export, undo and redo (tool-selection,
-  // mermaid-diagrams, drawing-style, board-files, board-export, undo-history specs).
+  // The tools, a new diagram, colours, widths, saving, export, sharing, undo and redo
+  // (tool-selection, mermaid-diagrams, drawing-style, board-files, board-export, rooms,
+  // undo-history specs).
   import { COLORS, NOTE_COLORS, TOOL_KEYS, WIDTHS, type Engine, type EngineState, type ToolName } from "../engine";
 
   let {
@@ -10,7 +11,22 @@
     onopen,
     onexport,
     ondiagram,
-  }: { engine: Engine; state: EngineState; onsave: () => void; onopen: () => void; onexport: () => void; ondiagram: () => void } = $props();
+    inRoom,
+    onshare,
+    onlink,
+    onleave,
+  }: {
+    engine: Engine;
+    state: EngineState;
+    onsave: () => void;
+    onopen: () => void;
+    onexport: () => void;
+    ondiagram: () => void;
+    inRoom: boolean;
+    onshare: () => void;
+    onlink: () => void;
+    onleave: () => void;
+  } = $props();
 
   const keyOf = Object.fromEntries(Object.entries(TOOL_KEYS).map(([key, tool]) => [tool, key.toUpperCase()]));
 
@@ -97,6 +113,19 @@
   <button type="button" title="Export (Ctrl+Shift+E)" aria-label="Export" onmousedown={keepFocus} onclick={onexport}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9h.01" /></svg>
   </button>
+  <span class="divider"></span>
+  {#if inRoom}
+    <button type="button" title="Invite colleagues" aria-label="Room link" onmousedown={keepFocus} onclick={onlink}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
+    </button>
+    <button type="button" title="Leave the room" aria-label="Leave" onmousedown={keepFocus} onclick={onleave}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" /></svg>
+    </button>
+  {:else}
+    <button type="button" title="Share the board" aria-label="Share" onmousedown={keepFocus} onclick={onshare}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 10.7l6.8-3.4M8.6 13.3l6.8 3.4M18 8a2.5 2.5 0 1 0 0-.01M6 14.5a2.5 2.5 0 1 0 0-.01M18 19a2.5 2.5 0 1 0 0-.01" /></svg>
+    </button>
+  {/if}
   <span class="divider"></span>
   <button type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!state.canUndo} onmousedown={keepFocus} onclick={() => engine.undo()}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg>

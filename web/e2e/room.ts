@@ -1,0 +1,129 @@
+// Helpers for browser tests with several people in one room: each person is a page of their
+// own browser context, checked like the single page of fixtures.ts.
+import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
+import { Board, type BoardObject } from "./fixtures";
+
+export interface RoomInfo {
+  people: { client: string; name: string; colour: string }[];
+  you: { client: string; name: string; colour: string } | null;
+  following: string | null;
+  state: string;
+  pending: number;
+}
+
+/** One person's page in a room. */
+export class Person extends Board {
+  constructor(
+    page: Page,
+    readonly context: BrowserContext,
+  ) {
+    super(page);
+  }
+
+  async room(): Promise<RoomInfo | null> {
+    return this.page.evaluate(() => (window as unknown as { malzeit: { room(): RoomInfo | null } }).malzeit.room());
+  }
+
+  /** The names in the row of people, as it shows them. */
+  async row(): Promise<string[]> {
+    return this.page.getByLabel("People in the room").locator(".person").allInnerTexts();
+  }
+
+  /** Shares the board and returns the room's link, closing the link dialog. */
+  async share(): Promise<string> {
+    await this.button("Share").click();
+    const link = this.page.getByRole("textbox", { name: "Room link" });
+    await expect(link).toBeVisible();
+    const url = await link.inputValue();
+    await this.page.getByRole("button", { name: "Done" }).click();
+    await this.joined();
+    return url;
+  }
+
+  /** Waits until the room's board is here. */
+  async joined(): Promise<void> {
+    await expect.poll(async () => {
+      const room = await this.room();
+      return room?.state === "open" && room.you !== null;
+    }).toBe(true);
+    await this.frame();
+  }
+
+  /** Waits until the user's changes have come back from the server. */
+  async synced(): Promise<void> {
+    await expect.poll(async () => (await this.room())?.pending).toBe(0);
+    await this.frame();
+  }
+
+  /** The part of the board the canvas shows. */
+  async area(): Promise<{ x: number; y: number; w: number; h: number }> {
+    return this.page.evaluate(() => (window as unknown as { malzeit: { area(): { x: number; y: number; w: number; h: number } } }).malzeit.area());
+  }
+
+  async find(predicate: (o: BoardObject) => boolean): Promise<BoardObject | undefined> {
+    return (await this.objects()).find(predicate);
+  }
+}
+
+export interface People {
+  /** Opens malzeit for a new person, with `name` remembered as their screen name. */
+  open(name: string | null, path?: string, viewport?: { width: number; height: number }): Promise<Person>;
+  /** Opens a room link for a new person and joins as `name`. */
+  join(name: string, link: string, viewport?: { width: number; height: number }): Promise<Person>;
+}
+
+/** The objects of a board without their ids' randomness: type and a few fields, sorted. */
+export function shapeOf(objects: BoardObject[]): string[] {
+  return objects.map((o) => JSON.stringify(o));
+}
+
+export const test = base.extend<{ people: People }>({
+  people: async ({ browser, baseURL }, use) => {
+    const origin = new URL(baseURL!).origin;
+    const opened: { context: BrowserContext; errors: string[]; foreign: string[] }[] = [];
+    const open = async (name: string | null, path = "/?test", viewport = { width: 1200, height: 800 }): Promise<Person> => {
+      const context = await browser.newContext({
+        baseURL,
+        viewport,
+        deviceScaleFactor: 2,
+        permissions: ["clipboard-read", "clipboard-write"],
+      });
+      if (name !== null) await context.addInitScript((n) => localStorage.setItem("malzeit.name", n), name);
+      const page = await context.newPage();
+      const errors: string[] = [];
+      const foreign: string[] = [];
+      page.on("pageerror", (e) => errors.push(String(e)));
+      page.on("console", (m) => {
+        // A room that is gone answers 404, and an offline page cannot send; the browser logs
+        // both as failed requests.
+        if (m.type() === "error" && !/status of 40[34]|ERR_INTERNET_DISCONNECTED/.test(m.text())) errors.push(m.text());
+      });
+      page.on("request", (r) => {
+        const url = r.url();
+        if (!url.startsWith(origin) && !url.startsWith("data:")) foreign.push(url);
+      });
+      opened.push({ context, errors, foreign });
+      await page.goto(path);
+      await expect(page.getByRole("toolbar")).toBeVisible();
+      const person = new Person(page, context);
+      await person.frame();
+      return person;
+    };
+    const join = async (name: string, link: string, viewport?: { width: number; height: number }): Promise<Person> => {
+      const person = await open(null, new URL(link).pathname + "?test", viewport);
+      const field = person.page.getByLabel("Your name");
+      await field.fill(name);
+      await person.page.getByRole("button", { name: "Join" }).click();
+      await person.joined();
+      return person;
+    };
+    await use({ open, join });
+    for (const { context, errors, foreign } of opened) {
+      await context.close();
+      expect(errors, "errors in the console").toEqual([]);
+      expect(foreign, "requests to other hosts").toEqual([]);
+    }
+  },
+});
+
+export { expect };

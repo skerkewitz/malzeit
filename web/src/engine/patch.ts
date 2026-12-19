@@ -17,6 +17,11 @@ export type Patch =
 /** Properties a `set` never changes. */
 const FIXED = new Set(["id", "type"]);
 
+/** Where an object is and how large: one property as far as changes meeting go, so that a
+ * move or resize lands whole and two moves never mix into a place neither chose
+ * (shared-board spec, "Both drag the same note"). */
+const GEOMETRY = ["x", "y", "w", "h", "x1", "y1", "x2", "y2", "start", "end", "size", "points"];
+
 function same(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
@@ -83,7 +88,8 @@ export function applyPatches(objects: BoardObject[], patches: readonly Patch[]):
  * becomes a `set` of the properties the tool changed (those that differ between its before and
  * after) whose values `base` does not hold already. So a drag that started before a colleague
  * recoloured the object keeps the new colour, and a note written while a colleague moved it
- * does not move it again. Updates of objects that are not in `base`, and updates that change
+ * does not move it again. When the place or size changes, the `set` holds all of the
+ * object's geometry. Updates of objects that are not in `base`, and updates that change
  * nothing there, are left out.
  */
 export function patchesOf(op: Op, base: readonly BoardObject[]): Patch[] {
@@ -118,6 +124,14 @@ export function patchesOf(op: Op, base: readonly BoardObject[]): Patch[] {
           const props: Props = {};
           for (const [key, value] of Object.entries(diff(current, after))) if (key in mine) props[key] = value;
           if (Object.keys(props).length === 0) continue;
+          if (GEOMETRY.some((key) => key in props)) {
+            const a = after as unknown as Props;
+            const c = current as unknown as Props;
+            for (const key of GEOMETRY) {
+              if (key in a) props[key] = a[key];
+              else if (key in c) props[key] = null;
+            }
+          }
           const patch: Patch = { set: after.id, props };
           applyPatches(work, [patch]);
           out.push(patch);

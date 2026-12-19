@@ -22,7 +22,7 @@ describe("patchesOf", () => {
     const base = [note("n")];
     const move: Op = { kind: "update", items: [{ before: base[0], after: w(base[0], { x: 30, y: 40 }) }] };
     const recolour: Op = { kind: "update", items: [{ before: base[0], after: w(base[0], { color: "#a5d8ff" }) }] };
-    expect(patchesOf(move, base)).toEqual([{ set: "n", props: { x: 30, y: 40 } }]);
+    expect(patchesOf(move, base)).toEqual([{ set: "n", props: { x: 30, y: 40, w: 100, h: 100 } }]);
     expect(patchesOf(recolour, base)).toEqual([{ set: "n", props: { color: "#a5d8ff" } }]);
   });
 
@@ -36,8 +36,8 @@ describe("patchesOf", () => {
       ],
     };
     expect(patchesOf(op, base)).toEqual([
-      { set: "n", props: { x: 50 } },
-      { set: "a", props: { x2: 50 } },
+      { set: "n", props: { x: 50, y: 0, w: 100, h: 100 } },
+      { set: "a", props: { x1: 0, y1: 0, x2: 50, y2: 0, end: { id: "n", fx: 0, fy: 0.5 } } },
     ]);
   });
 
@@ -52,6 +52,20 @@ describe("patchesOf", () => {
     expect(patchesOf({ kind: "update", items: [{ before: n, after: w(n, { x: 5 }) }] }, [])).toEqual([]);
     expect(patchesOf({ kind: "update", items: [{ before: n, after: n }] }, [n])).toEqual([]);
     expect(patchesOf({ kind: "remove", items: [{ object: n, index: 0 }] }, [])).toEqual([]);
+  });
+
+  it("gives a move that changes only y the whole place, so two moves never mix", () => {
+    const base = [note("n", 10)];
+    const down: Op = { kind: "update", items: [{ before: base[0], after: w(base[0], { y: 300 }) }] };
+    expect(patchesOf(down, base)).toEqual([{ set: "n", props: { x: 10, y: 300, w: 100, h: 100 } }]);
+  });
+
+  it("drops a line end's binding with the rest of its geometry", () => {
+    const bound = { ...arrow("a"), end: { id: "n", fx: 0, fy: 0.5 } };
+    const loose = { ...arrow("a"), x2: 30 };
+    expect(patchesOf({ kind: "update", items: [{ before: bound, after: loose }] }, [bound])).toEqual([
+      { set: "a", props: { x1: 0, y1: 0, x2: 30, y2: 0, end: null } },
+    ]);
   });
 });
 

@@ -55,6 +55,27 @@ export class Board {
     );
   }
 
+  /** The colour seen within `r` CSS pixels of (x, y): the most opaque pixel of the topmost
+   * canvas that is nearly opaque there, so a pointer drawn on the live layer wins over a note
+   * under it. Falls back to `colorAt`. */
+  async seenAt(x: number, y: number, r = 2): Promise<string> {
+    const top = await this.page.evaluate(
+      ([x, y, r]) => {
+        for (const c of [...document.querySelectorAll("canvas")].reverse()) {
+          const dpr = c.width / c.clientWidth;
+          const half = Math.round(r * dpr);
+          const d = c.getContext("2d")!.getImageData(Math.round(x * dpr) - half, Math.round(y * dpr) - half, 2 * half + 1, 2 * half + 1).data;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] >= 200) return "#" + [d[i], d[i + 1], d[i + 2]].map((v) => v.toString(16).padStart(2, "0")).join("");
+          }
+        }
+        return "";
+      },
+      [x, y, r],
+    );
+    return top || this.colorAt(x, y, r);
+  }
+
   async drag(points: [number, number][], options: { button?: "left" | "middle"; steps?: number } = {}): Promise<void> {
     const { button = "left", steps = 4 } = options;
     const mouse = this.page.mouse;

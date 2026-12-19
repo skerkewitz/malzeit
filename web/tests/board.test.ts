@@ -98,11 +98,11 @@ function fromOthers(board: Board, patches: Patch[]): BoardObject[] {
 }
 
 describe("history over others' changes", () => {
-  it("records a move as the changed properties only", () => {
+  it("records a recolour as the changed property only", () => {
     const board = new Board();
     board.commit(add(note("n")));
     const before = board.objects[0];
-    expect(board.commit({ kind: "update", items: [{ before, after: w(before, { x: 50 }) }] })).toEqual([{ set: "n", props: { x: 50 } }]);
+    expect(board.commit({ kind: "update", items: [{ before, after: w(before, { color: "#a5d8ff" }) }] })).toEqual([{ set: "n", props: { color: "#a5d8ff" } }]);
   });
 
   it("undoing a move keeps a colleague's recolour (Undo a move after a colleague's change)", () => {
@@ -111,7 +111,7 @@ describe("history over others' changes", () => {
     const before = board.objects[0];
     board.commit({ kind: "update", items: [{ before, after: w(before, { x: 200 }) }] });
     board.receive(fromOthers(board, [{ set: "n", props: { color: "#a5d8ff" } }]));
-    expect(board.undo()).toEqual([{ set: "n", props: { x: 0 } }]);
+    expect(board.undo()).toEqual([{ set: "n", props: { x: 0, y: 0, w: 100, h: 100 } }]);
     expect(at(board, "n")).toMatchObject({ x: 0, color: "#a5d8ff" });
   });
 

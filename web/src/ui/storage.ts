@@ -1,5 +1,6 @@
 // Keeping the current board in the browser, so a reload or a closed tab does not lose it
-// (board-storage spec, ADR-6HKP79KV).
+// (board-storage spec, ADR-6HKP79KV). The user's own board and each room's board have keys of
+// their own, so a room never writes over the own board (spec "Room boards kept apart").
 import { FORMAT_VERSION, parseBoard, type BoardObject, type View } from "../engine";
 
 const BOARD_KEY = "malzeit.board";
@@ -7,6 +8,29 @@ const BOARD_KEY = "malzeit.board";
 const TAB_KEY = "malzeit.board.tab";
 /** How long after a change the board is written, in milliseconds. */
 export const WRITE_DELAY = 300;
+/** The rooms whose boards are kept, the latest first. */
+const ROOMS_KEY = "malzeit.rooms";
+/** How many rooms' boards the browser keeps: the oldest goes when another comes. */
+export const KEPT_ROOMS = 5;
+
+/** The key of the copy of room `id`'s board. */
+export function roomKey(id: string): string {
+  return `malzeit.room.${id}`;
+}
+
+/** Notes room `id` as the latest whose board is kept, and drops the copies of rooms beyond
+ * KEPT_ROOMS. */
+export function keepRoom(id: string): void {
+  try {
+    let rooms: unknown = JSON.parse(localStorage.getItem(ROOMS_KEY) ?? "[]");
+    if (!Array.isArray(rooms)) rooms = [];
+    const list = [id, ...(rooms as unknown[]).filter((r): r is string => typeof r === "string" && r !== id)];
+    for (const old of list.slice(KEPT_ROOMS)) localStorage.removeItem(roomKey(old));
+    localStorage.setItem(ROOMS_KEY, JSON.stringify(list.slice(0, KEPT_ROOMS)));
+  } catch {
+    // Nothing is kept anyway.
+  }
+}
 
 export interface KeptBoard {
   objects: BoardObject[];
@@ -16,11 +40,12 @@ export interface KeptBoard {
   view: View;
 }
 
-/** The board this browser kept, or null if there is none or it cannot be read. */
-export function restoreBoard(): KeptBoard | null {
+/** The board this browser kept under `key`, the own board by default, or null if there is
+ * none or it cannot be read. */
+export function restoreBoard(key = BOARD_KEY): KeptBoard | null {
   let text: string | null;
   try {
-    text = localStorage.getItem(BOARD_KEY);
+    text = localStorage.getItem(key);
   } catch {
     return null;
   }
@@ -51,9 +76,12 @@ export class BoardKeeper {
   private readonly tab = randomId();
   private timer: ReturnType<typeof setTimeout> | null = null;
 
+  /** `key`: where the board goes, the own board by default. Only the own board notes which
+   * tab wrote it last. */
   constructor(
     private readonly current: () => KeptBoard,
     private readonly onRefused: () => void,
+    private readonly key = BOARD_KEY,
   ) {}
 
   /** The board, its name or its unsaved state changed. */
@@ -65,6 +93,10 @@ export class BoardKeeper {
   /** Only the view changed: kept only if this tab wrote the board last, so that panning in
    * an old tab does not replace a newer board of another tab (spec "Several tabs"). */
   viewChanged(): void {
+    if (this.key !== BOARD_KEY) {
+      this.changed();
+      return;
+    }
     let owner: string | null = null;
     try {
       owner = localStorage.getItem(TAB_KEY);
@@ -81,6 +113,7 @@ export class BoardKeeper {
 
   /** Makes this tab the one that wrote last, for a board just restored from the storage. */
   claim(): void {
+    if (this.key !== BOARD_KEY) return;
     try {
       localStorage.setItem(TAB_KEY, this.tab);
     } catch {
@@ -93,8 +126,8 @@ export class BoardKeeper {
     this.timer = null;
     const board = this.current();
     try {
-      localStorage.setItem(BOARD_KEY, JSON.stringify({ malzeit: FORMAT_VERSION, ...board }));
-      localStorage.setItem(TAB_KEY, this.tab);
+      localStorage.setItem(this.key, JSON.stringify({ malzeit: FORMAT_VERSION, ...board }));
+      if (this.key === BOARD_KEY) localStorage.setItem(TAB_KEY, this.tab);
     } catch {
       this.onRefused();
     }

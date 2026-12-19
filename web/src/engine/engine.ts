@@ -89,6 +89,9 @@ export interface Engine {
   /** Puts `objects` in place of the board, with nothing selected and an empty history
    * (board-files spec, "Open a file"). */
   load(objects: BoardObject[]): void;
+  /** Puts `objects` in place of the board as one change that can be undone, with nothing
+   * selected (board-files spec, "Open a file in a room"). */
+  replaceBoard(objects: BoardObject[]): void;
   /** Shows all objects, centred, at the zoom that fits them but not above 100%; an empty board
    * at 100% from the origin (board-files spec, "The view after opening"). */
   showAll(): void;
@@ -976,6 +979,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       selection.clear();
       boardChanged();
       notifyBoard();
+    },
+    replaceBoard(objects) {
+      tool.finish?.();
+      endEdit();
+      const fresh = structuredClone(objects);
+      selection.clear();
+      context.commit({
+        kind: "batch",
+        ops: [
+          { kind: "remove", items: placesOf(board.objects, board.objects.map((o) => o.id)) },
+          { kind: "add", items: fresh.map((object, index) => ({ object, index })) },
+        ],
+      });
     },
     showAll() {
       const box = boundsOf(board.objects, measure);
