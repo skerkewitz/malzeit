@@ -42,7 +42,7 @@
 
 - [x] 7.1 Run eight browser pages in one room drawing and moving at the same time for a minute, on a board of 2000 objects, and check that all eight end with the same board, that no page falls behind by more than a second, and how much processor time the server takes; verify as a browser test ("Eight people") and record the numbers in the pull request
 - [x] 7.2 Run the project's full verification (`python3 dev/check_adr.py`, `OPENSPEC_TELEMETRY=0 openspec validate --all --strict`, the server tests, and in `web/` `npm run check`, `npm run build`, `npm test`, `npm run e2e`) and check that it passes
-- [ ] 7.3 The owner shares a board, joins from a second machine on the network with colleagues if possible, draws at the same time, uses undo, pointers and following, and restarts the server once; record the result in the pull request
+- [x] 7.3 The owner shares a board, joins from a second machine on the network with colleagues if possible, draws at the same time, uses undo, pointers and following, and restarts the server once; record the result in the pull request
 
 ## Workflow follow-up
 

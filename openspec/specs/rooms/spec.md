@@ -1,0 +1,91 @@
+# rooms Specification
+
+## Purpose
+Getting colleagues onto one board: sharing a board as a room, joining it through its link with
+a screen name, seeing who is in it, and what happens when a room is left or gone.
+
+## Requirements
+
+### Requirement: Share the board
+The toolbar's Share button SHALL turn the current board into a new room on the server: the
+room starts with the board's objects, the page's address changes to the room's link, which
+holds a random UUID, and the user is in the room. If the browser knows no screen name yet, the
+user SHALL be asked for one first.
+
+#### Scenario: Share a board
+- **WHEN** the board has a rectangle and the user clicks Share and enters the name "Stefan"
+- **THEN** the address is a room link, and the board still has the rectangle
+
+### Requirement: The link to send
+After sharing, and from a button while in a room, a dialog SHALL show the room's link with a
+button to copy it. When the page was opened on the server's own machine, the dialog SHALL show
+the link with each network address the server prints for colleagues instead of `localhost`.
+
+#### Scenario: Copy the link
+- **WHEN** the user has shared the board
+- **THEN** the dialog shows the room's link, and its button puts the link on the clipboard
+
+#### Scenario: Link for colleagues
+- **WHEN** the user opened malzeit at `http://localhost:8080/` on a server whose network address is 192.168.1.20, and shares
+- **THEN** the dialog shows a link that starts with `http://192.168.1.20:8080/`
+
+### Requirement: Join through the link
+Opening a room link SHALL ask for a screen name, filled in with the name the browser
+remembers, and then show the room's board as it is at that moment, at the view that shows all
+of it. The user SHALL be able to draw at once. The browser SHALL remember the name for the
+next room.
+
+#### Scenario: Join a room
+- **WHEN** Stefan's room has a note "API" and Anna opens the link and enters "Anna"
+- **THEN** Anna's board shows the note "API", and Stefan's row of people shows Anna
+
+#### Scenario: Name remembered
+- **WHEN** Anna has joined a room as "Anna" before and opens another room link
+- **THEN** the name field already holds "Anna"
+
+### Requirement: Screen names and colours
+A screen name SHALL be one to 40 characters, not only spaces. Two people MAY use the same
+name. Each person in a room SHALL get a colour of their own, different from the colours of the
+others in the room as long as fewer than nine people are in it.
+
+#### Scenario: Two people named alike
+- **WHEN** two people join the same room as "Tom"
+- **THEN** both are in the room, each with a different colour
+
+### Requirement: The people in the room
+While the user is in a room, a row at the top right of the board SHALL show everyone in the
+room with their colour and name, the user marked as themselves. A person who joins SHALL appear
+in everyone's row, and a person who leaves or closes the page SHALL disappear from it.
+
+#### Scenario: Someone leaves
+- **WHEN** Anna and Stefan are in a room and Anna closes her tab
+- **THEN** Stefan's row no longer shows Anna
+
+### Requirement: Leave a room
+The toolbar's Leave button, shown while the user is in a room, SHALL take the user out of the
+room and back to the board they had before they shared or joined, at malzeit's own address.
+The room SHALL go on for the others.
+
+#### Scenario: Leave
+- **WHEN** Anna had a stroke on her own board, joins Stefan's room and clicks Leave
+- **THEN** Anna's board has her stroke and none of the room's objects, and Stefan's row no longer shows Anna
+
+### Requirement: A room that is gone
+When a room link leads to no room, because the server was restarted or the link is wrong,
+malzeit SHALL say that the room is gone. If the browser has kept a copy of that room's board,
+malzeit SHALL offer to share that copy as a new room; it SHALL also offer to go to the user's
+own board.
+
+#### Scenario: Server restarted
+- **WHEN** Stefan was in a room with a note "API", the server is restarted, and Stefan reloads the page
+- **THEN** malzeit says the room is gone, and sharing the kept copy gives a new room whose board has the note "API"
+
+### Requirement: Losing the connection
+When the connection to the server drops, malzeit SHALL say so, SHALL let the user go on
+drawing, and SHALL send the user's changes when the connection is back, after which the board
+SHALL hold everyone's changes. If the room is gone by then, malzeit SHALL treat it as a room
+that is gone, with the user's changes in the kept copy.
+
+#### Scenario: Short drop
+- **WHEN** Anna's connection drops for ten seconds, she draws a stroke meanwhile, and Stefan draws a rectangle
+- **THEN** once Anna is connected again, both boards have the stroke and the rectangle

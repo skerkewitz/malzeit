@@ -1,11 +1,10 @@
-# Spec Delta
+# shared-board Specification
 
 ## Purpose
-
 One board that everyone in a room changes at the same time: every change reaches everyone, and
 when two changes meet, the outcome is the same on every board.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Everyone draws at the same time
 Everyone in a room SHALL be able to use every tool at any moment, without waiting for anyone
@@ -47,9 +46,8 @@ objects in the same drawing order with the same properties.
 ### Requirement: When two changes meet
 When two people change the same property of the same object at about the same time, the
 change put last in the room's order SHALL win on every board. Changes to different properties
-of the same object SHALL both be kept. An object that someone deletes SHALL stay deleted, also
-when someone else changes it at the same moment; a person who is moving, resizing or writing
-in that object at that moment SHALL see it disappear and their gesture end.
+of the same object SHALL both be kept. An object's place and size SHALL count as one
+property, so that two moves never mix into a place neither person chose.
 
 #### Scenario: Both drag the same note
 - **WHEN** Anna and Stefan drag the same note at the same time to different places
@@ -58,6 +56,11 @@ in that object at that moment SHALL see it disappear and their gesture end.
 #### Scenario: Move and recolour
 - **WHEN** Anna moves a note while Stefan makes it blue
 - **THEN** on both boards the note is blue and where Anna put it
+
+### Requirement: Deleted objects stay deleted
+An object that someone deletes SHALL stay deleted, also when someone else changes it at the
+same moment. A person who is moving, resizing or writing in that object at that moment SHALL
+see it disappear and their gesture end.
 
 #### Scenario: Erased while moved
 - **WHEN** Anna drags a rectangle while Stefan erases it
