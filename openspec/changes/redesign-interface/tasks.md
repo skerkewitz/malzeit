@@ -30,9 +30,9 @@
 
 ## 5. Documents and record
 
-- [ ] 5.1 Write `docs/ui-philosophy.md` with the principles behind the layout (controls placed by how often they are used, keys shown, nothing covers what is being edited, quiet chrome around a white board, the inspector as the full view and the quick bar as the short one) and how to place a new control; verify by checking each principle against the built app
-- [ ] 5.2 Write the decision record for the layout with `python3 dev/new_adr.py`, citing the four prototypes; verify with `python3 dev/check_adr.py`
-- [ ] 5.3 List `docs/ui-philosophy.md` in `README.md` (layout table, and the state line if it names the toolbar) and in the documentation table of `CLAUDE.md`; verify by reading both against the files
+- [x] 5.1 Write `docs/ui-philosophy.md` with the principles behind the layout (controls placed by how often they are used, keys shown, nothing covers what is being edited, quiet chrome around a white board, the inspector as the full view and the quick bar as the short one) and how to place a new control; verify by checking each principle against the built app
+- [x] 5.2 Write the decision record for the layout with `python3 dev/new_adr.py`, citing the four prototypes; verify with `python3 dev/check_adr.py`
+- [x] 5.3 List `docs/ui-philosophy.md` in `README.md` (layout table, and the state line if it names the toolbar) and in the documentation table of `CLAUDE.md`; verify by reading both against the files
 
 ## 6. Check it all
 
