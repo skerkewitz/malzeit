@@ -1,5 +1,5 @@
 // eraser.
-import { expect, test } from "./fixtures";
+import { expect, test, type Board } from "./fixtures";
 
 test("a drag across two strokes removes both", async ({ board, page }) => {
   await board.drag([[300, 200], [300, 400]]);
@@ -52,4 +52,31 @@ test("the eraser shows as a circle", async ({ board, page }) => {
   const cursor = await page.evaluate(() => getComputedStyle(document.querySelectorAll("canvas")[1]).cursor);
   expect(cursor).toContain("data:image/svg+xml");
   expect(decodeURIComponent(cursor)).toContain("<circle");
+});
+
+/** Writes `text` into the shape at (x, y) with the Select tool. */
+async function label(board: Board, x: number, y: number, text: string): Promise<void> {
+  await board.press("v");
+  await board.page.mouse.dblclick(x, y);
+  await board.page.keyboard.type(text);
+  await board.press("Escape");
+}
+
+test("a click in the middle of a filled diamond removes it", async ({ board }) => {
+  await board.press("r");
+  await board.style("Light blue").click();
+  await board.chooseShape("Diamond");
+  await board.drag([[200, 200], [400, 300]]);
+  await board.press("e");
+  await board.click(300, 250);
+  expect(await board.objects()).toEqual([]);
+});
+
+test("a drag across the text of an outlined rectangle leaves the rectangle and its text", async ({ board }) => {
+  await board.press("r");
+  await board.drag([[200, 200], [400, 300]]);
+  await label(board, 300, 250, "API");
+  await board.press("e");
+  await board.drag([[260, 250], [340, 250]]);
+  expect(await board.objects()).toEqual([expect.objectContaining({ text: "API" })]);
 });

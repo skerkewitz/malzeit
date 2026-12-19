@@ -17,9 +17,9 @@ certain.
 | Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
 |---|---|---|---|---|
 | Pen ready at once, smoothed | Pen, behind a tool | Marker | Yes | **Yes, pen ready on load** |
-| Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, line, arrow |
-| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | No: outlines only, 6 colours, 3 widths |
-| Text inside shapes | Yes | Yes | Yes | No |
+| Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow |
+| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Six light fills, dashed and dotted outlines, 6 colours, 3 widths; no opacity control |
+| Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
 | Arrows that stick to shapes | Yes | Yes | Yes | Yes |
 | Bent or curved connectors | Yes | Yes | Yes | No, straight only |
 | Shape recognition | Yes | Not known | No | **Yes: live, and tidy-up afterwards** |
@@ -81,8 +81,6 @@ it would work before it can be planned. **Good for now** works, could be better,
 
 | Feature | Notes |
 |---|---|
-| Shapes | One of the biggest gaps. More shapes (diamond, cylinder, cloud, rounded box), and shapes that can be customised: fill, dashed or dotted outline. |
-| Text inside shapes | The other big gap in shapes. |
 | Connectors | Line and arrow become one connector: a line with an optional head at either end, in several head shapes, thin or thick, solid, dashed or dotted, straight, bent or curved. Connectors and shapes both need a way to draw curves. |
 | Group, lock, bring to front or back | A big gap. |
 | Align, distribute, snap, grid | A big gap. |
@@ -107,7 +105,7 @@ it would work before it can be planned. **Good for now** works, could be better,
 | Feature | Notes |
 |---|---|
 | Shape recognition | Works, but knows few shapes. It can learn the new ones later. |
-| Mermaid | All diagram types work and the source stays editable, but diagrams cannot be styled and changing one means editing its source. A visual editor for each diagram type, opened from a context menu, would help, and so would converting a diagram into shapes, which needs the new shapes first. |
+| Mermaid | All diagram types work and the source stays editable, but diagrams cannot be styled and changing one means editing its source. A visual editor for each diagram type, opened from a context menu, would help, and so would converting a diagram into shapes, now that malzeit has the shapes for it. |
 
 ### Unclear
 
@@ -131,7 +129,7 @@ it would work before it can be planned. **Good for now** works, could be better,
 The second version builds on itself, so the order matters:
 
 1. Shapes, text in shapes and connectors. All three change what an object on the board can be,
-   and the file format with it.
+   and the file format with it. Shapes and text in shapes are built; connectors are next.
 2. Group, lock, bring to front or back.
 3. Align, distribute, snap and grid.
 4. Frames, which hold other objects.

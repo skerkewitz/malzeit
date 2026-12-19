@@ -332,3 +332,57 @@ test.describe("Moving and pinning", () => {
     await expect(pinnedBar(board)).toBeVisible();
   });
 });
+
+test.describe("Shapes in the quick bar", () => {
+  test("Two shapes: the kind shows no kind, the fill light blue, then colours, widths and Delete", async ({ board, page }) => {
+    await board.press("r");
+    await board.style("Light blue").click();
+    await rect(board, 200, 300, 300, 400);
+    await board.chooseShape("Diamond");
+    await board.drag([[500, 300], [600, 400]]);
+    await board.press("Control+a");
+    const bar = board.quickBar();
+    expect(await buttons(bar)).toEqual(["Shape", "Fill", "Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick", "Delete", "Pin the quick bar"]);
+    await expect(bar.getByRole("button", { name: "Shape" })).toHaveAttribute("title", "Shape: Mixed");
+    await expect(bar.getByRole("button", { name: "Fill" })).toHaveAttribute("title", "Fill: Light blue");
+    await bar.getByRole("button", { name: "Shape" }).click();
+    const kinds = page.getByRole("menu", { name: "Shape" }).getByRole("menuitemradio");
+    await expect(kinds).toHaveCount(6);
+    for (const checked of await kinds.evaluateAll((els) => els.map((el) => el.getAttribute("aria-checked")))) expect(checked).toBe("false");
+    await board.press("Escape");
+    await expect(kinds).toHaveCount(0);
+    expect(await board.selection()).toHaveLength(2);
+  });
+
+  test("Fill from the quick bar: the rectangle and the next shape are light green", async ({ board, page }) => {
+    await rect(board, 200, 300, 300, 400);
+    await select(board, 200, 350);
+    await board.quickBar().getByRole("button", { name: "Fill" }).click();
+    await page.getByRole("menuitemradio", { name: "Light green" }).click();
+    await expect(page.getByRole("menu", { name: "Fill" })).toHaveCount(0);
+    expect((await board.objects())[0]).toMatchObject({ fill: "#d3f9d8" });
+    await rect(board, 500, 300, 600, 400);
+    expect((await board.objects())[1]).toMatchObject({ fill: "#d3f9d8" });
+  });
+
+  test("A shape and a stroke: no kind and no fill", async ({ board }) => {
+    await rect(board, 200, 300, 300, 400);
+    await board.press("p");
+    await board.drag([[500, 300], [600, 350], [550, 400]]);
+    await board.press("Control+a");
+    expect(await buttons(board.quickBar())).toEqual(["Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick", "Delete", "Pin the quick bar"]);
+  });
+
+  test("a kind through a pinned bar changes only its own shape", async ({ board, page }) => {
+    await rect(board, 200, 300, 300, 400);
+    await ellipse(board, 600, 300, 700, 400);
+    await select(board, 200, 350);
+    await board.quickBar().getByRole("button", { name: "Pin the quick bar" }).click();
+    await select(board, 600, 350);
+    await pinnedBar(board).getByRole("button", { name: "Shape" }).click();
+    await page.getByRole("menuitemradio", { name: "Cylinder" }).click();
+    const [r, e] = await board.objects();
+    expect(r).toMatchObject({ shape: "cylinder" });
+    expect(e).toMatchObject({ shape: "ellipse" });
+  });
+});

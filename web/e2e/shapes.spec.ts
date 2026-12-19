@@ -1,5 +1,25 @@
-// shape-tools.
-import { expect, test } from "./fixtures";
+// shape-tools, and the fill and outline styles of drawing-style.
+import { Board, expect, test } from "./fixtures";
+import { openFile } from "./files";
+
+const LIGHT_BLUE = "#d0ebff";
+const LIGHT_GREEN = "#d3f9d8";
+const LIGHT_GREY = "#f1f3f5";
+
+/** Opens the toolbar's shape chooser and picks `kind`, such as "Diamond". */
+async function choose(board: Board, kind: string): Promise<void> {
+  await board.button("Choose the shape").click();
+  await board.page.getByRole("menuitemradio", { name: kind, exact: true }).click();
+  await board.frame();
+}
+
+/** Draws a shape of `kind` from (x1, y1) to (x2, y2) and returns it. */
+async function shape(board: Board, kind: string, x1: number, y1: number, x2: number, y2: number) {
+  await choose(board, kind);
+  await board.drag([[x1, y1], [x2, y2]]);
+  const objects = await board.objects();
+  return objects[objects.length - 1];
+}
 
 test("a rectangle spans the two points of the drag, also dragged up and left", async ({ board }) => {
   await board.press("r");
@@ -87,7 +107,7 @@ test("pressing Shift during a drag changes the preview without a move", async ({
   await page.mouse.up();
 });
 
-test("shapes are outlines: a stroke inside a rectangle stays visible", async ({ board }) => {
+test("a shape without a fill leaves a stroke inside it visible", async ({ board }) => {
   await board.drag([[280, 250], [320, 250]]);
   await board.press("r");
   await board.drag([[200, 200], [400, 300]]);
@@ -101,4 +121,217 @@ test("a click with a shape tool adds nothing", async ({ board }) => {
     await board.drag([[300, 300], [301, 301]]);
   }
   expect(await board.objects()).toEqual([]);
+});
+
+test.describe("Six shapes", () => {
+  test("Diamond: its corners are at the middles of the box's sides", async ({ board }) => {
+    expect(await shape(board, "Diamond", 200, 200, 400, 300)).toMatchObject({ type: "shape", shape: "diamond", x: 200, y: 200, w: 200, h: 100 });
+    for (const [x, y] of [[300, 202], [398, 250], [300, 298], [202, 250]] as const) expect(await board.ink(x, y)).toBeGreaterThan(100);
+    expect(await board.ink(205, 205, 2)).toBe(0);
+    expect(await board.ink(395, 295, 2)).toBe(0);
+  });
+
+  test("Cylinder: upright, filling the box, with the front edge of its top", async ({ board }) => {
+    expect(await shape(board, "Cylinder", 200, 200, 300, 400)).toMatchObject({ shape: "cylinder", x: 200, y: 200, w: 100, h: 200 });
+    // The sides, the top and the bottom of the box are touched.
+    for (const [x, y] of [[200, 300], [300, 300], [250, 200], [250, 400]] as const) expect(await board.ink(x, y)).toBeGreaterThan(100);
+    // The top's front edge crosses the middle line below the top.
+    let front = 0;
+    for (let y = 205; y < 260; y++) if ((await board.ink(250, y, 0)) > 100) front++;
+    expect(front).toBeGreaterThan(0);
+  });
+
+  test("Rounded box and cloud stay in their box", async ({ board }) => {
+    expect(await shape(board, "Rounded box", 200, 200, 400, 300)).toMatchObject({ shape: "roundrect" });
+    expect(await board.ink(300, 200)).toBeGreaterThan(100);
+    expect(await board.ink(201, 201, 1)).toBe(0);
+    expect(await shape(board, "Cloud", 500, 200, 700, 320)).toMatchObject({ shape: "cloud" });
+    expect(await board.ink(600, 260, 20)).toBe(0);
+    expect(await board.ink(600, 205, 6)).toBeGreaterThan(100);
+  });
+
+  test("Square diamond: Shift gives a 120 by 120 box", async ({ board, page }) => {
+    await choose(board, "Diamond");
+    await page.keyboard.down("Shift");
+    await board.drag([[200, 200], [320, 280]]);
+    await page.keyboard.up("Shift");
+    expect((await board.objects())[0]).toMatchObject({ shape: "diamond", x: 200, y: 200, w: 120, h: 120 });
+  });
+});
+
+test.describe("Choose the shape", () => {
+  test("Pick the cloud: the shape tool is active, shows a cloud and draws one", async ({ board }) => {
+    await board.press("p");
+    await choose(board, "Cloud");
+    expect(await board.tool()).toBe("Shape");
+    await expect(board.button("Shape")).toHaveAttribute("title", "Cloud (R)");
+    await board.drag([[200, 200], [400, 320]]);
+    expect((await board.objects())[0]).toMatchObject({ type: "shape", shape: "cloud" });
+  });
+
+  test("The chooser does not draw: Escape closes it and the pen stays", async ({ board, page }) => {
+    await board.press("p");
+    await board.button("Choose the shape").click();
+    await expect(page.getByRole("menuitemradio", { name: "Cloud" })).toBeVisible();
+    await board.press("Escape");
+    await expect(page.getByRole("menuitemradio", { name: "Cloud" })).toBeHidden();
+    expect(await board.tool()).toBe("Pen");
+    expect(await board.objects()).toEqual([]);
+  });
+
+  test("the inspector shows the six shapes for the shape tool", async ({ board }) => {
+    await board.press("r");
+    for (const name of ["Rectangle", "Ellipse", "Diamond", "Rounded box", "Cylinder", "Cloud"]) await expect(board.style(name)).toBeVisible();
+    await expect(board.style("Rectangle")).toHaveAttribute("aria-pressed", "true");
+    await board.style("Cylinder").click();
+    await expect(board.button("Shape")).toHaveAttribute("title", "Cylinder (R)");
+  });
+});
+
+test.describe("Change a shape's kind", () => {
+  test("Rectangle to diamond: the box, the text and the stuck arrow stay; undo brings the rectangle back", async ({ board, page }) => {
+    await board.press("r");
+    await board.drag([[300, 300], [500, 400]]);
+    await board.press("v");
+    await page.mouse.dblclick(400, 350);
+    await page.keyboard.type("ok?");
+    await board.press("Escape");
+    await board.press("a");
+    await board.drag([[800, 350], [500, 350]]);
+    const [rect] = await board.objects();
+    await board.press("v");
+    await board.click(300, 350);
+    await board.quickBar().getByRole("button", { name: "Shape", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Diamond" }).click();
+    await board.frame();
+    const [diamond, arrow] = await board.objects();
+    expect(diamond).toMatchObject({ id: rect.id, shape: "diamond", x: 300, y: 300, w: 200, h: 100, text: "ok?" });
+    expect(arrow).toMatchObject({ end: { id: rect.id }, x2: 500, y2: 350 });
+    // The change is the shape tool's chosen shape now.
+    await expect(board.button("Shape")).toHaveAttribute("title", "Diamond (R)");
+    await board.press("Control+z");
+    expect((await board.objects())[0]).toMatchObject({ shape: "rect", text: "ok?" });
+  });
+
+  test("Undo the change: a cloud made from a rectangle turns back", async ({ board }) => {
+    await board.press("r");
+    await board.drag([[300, 300], [500, 400]]);
+    await board.press("v");
+    await board.click(300, 350);
+    await board.style("Cloud").click();
+    expect((await board.objects())[0]).toMatchObject({ shape: "cloud" });
+    await board.press("Control+z");
+    expect(await board.objects()).toEqual([expect.objectContaining({ shape: "rect" })]);
+  });
+});
+
+test.describe("Fill and outline", () => {
+  test("Pick a fill: the next rectangle is filled light blue", async ({ board }) => {
+    await board.press("r");
+    await expect(board.style("No fill")).toHaveAttribute("aria-pressed", "true");
+    await expect(board.style("Solid")).toHaveAttribute("aria-pressed", "true");
+    await board.style("Light blue").click();
+    await board.drag([[200, 200], [400, 300]]);
+    expect((await board.objects())[0]).toMatchObject({ fill: LIGHT_BLUE });
+    expect(await board.colorAt(300, 250, 0)).toBe(LIGHT_BLUE);
+  });
+
+  test("inside a filled diamond the fill shows, outside its outline nothing", async ({ board }) => {
+    await board.press("r");
+    await board.style("Light blue").click();
+    await shape(board, "Diamond", 200, 200, 400, 300);
+    expect(await board.colorAt(300, 250, 0)).toBe(LIGHT_BLUE);
+    expect(await board.colorAt(250, 230, 0)).toBe(LIGHT_BLUE);
+    expect(await board.ink(210, 210, 2)).toBe(0);
+  });
+
+  test("the preview while dragging shows the fill", async ({ board, page }) => {
+    await board.press("r");
+    await board.style("Light blue").click();
+    await page.mouse.move(200, 200);
+    await page.mouse.down();
+    await page.mouse.move(400, 300, { steps: 3 });
+    await board.frame();
+    expect(await board.colorAt(300, 250, 0)).toBe(LIGHT_BLUE);
+    await page.mouse.up();
+  });
+
+  test("Dashed ellipse: the outline has gaps", async ({ board }) => {
+    await board.press("o");
+    await board.style("Dashed").click();
+    await board.drag([[300, 300], [600, 450]]);
+    expect((await board.objects())[0]).toMatchObject({ shape: "ellipse", outline: "dashed" });
+    let ink = 0;
+    let gaps = 0;
+    for (let x = 400; x <= 500; x++) {
+      const t = (x - 450) / 150;
+      const y = 375 - 75 * Math.sqrt(1 - t * t);
+      if ((await board.ink(x, y, 0)) > 100) ink++;
+      else gaps++;
+    }
+    expect(ink).toBeGreaterThan(20);
+    expect(gaps).toBeGreaterThan(20);
+  });
+
+  test("A fill from elsewhere: a transparent blue shows, and no fill looks selected", async ({ board }) => {
+    const file = { malzeit: 3, objects: [{ id: "a", type: "shape", shape: "rect", x: 0, y: 0, w: 200, h: 100, color: "#1e1e1e", width: 3, fill: "#1971c240" }] };
+    await openFile(board, "fill.malzeit", JSON.stringify(file));
+    const { x, y, zoom } = await board.view();
+    const sx = (100 - x) * zoom;
+    const sy = (50 - y) * zoom;
+    const alpha = await board.ink(sx, sy, 0);
+    expect(alpha).toBeGreaterThan(40);
+    expect(alpha).toBeLessThan(100);
+    // The canvas keeps colours premultiplied, so they come back a little off.
+    const rgb = (await board.colorAt(sx, sy, 0)).match(/[0-9a-f]{2}/g)!.map((v) => parseInt(v, 16));
+    [0x19, 0x71, 0xc2].forEach((v, i) => expect(Math.abs(rgb[i] - v)).toBeLessThan(6));
+    await board.press("Control+a");
+    const fills = board.inspector().getByRole("group", { name: "Fill" }).getByRole("button");
+    await expect(fills).toHaveCount(7);
+    for (const pressed of await fills.evaluateAll((els) => els.map((el) => el.getAttribute("aria-pressed")))) expect(pressed).toBe("false");
+  });
+
+  test("Fill stays for the next shape, through another tool", async ({ board }) => {
+    await board.press("r");
+    await board.style("Light green").click();
+    await shape(board, "Diamond", 200, 200, 400, 300);
+    await board.press("p");
+    await board.press("o");
+    await board.drag([[500, 200], [700, 300]]);
+    expect((await board.objects()).map((o) => [o.shape, o.fill])).toEqual([["diamond", LIGHT_GREEN], ["ellipse", LIGHT_GREEN]]);
+  });
+
+  test("Fill a selection: the shapes change, the stroke does not, in one step", async ({ board }) => {
+    await board.press("r");
+    await board.drag([[200, 200], [300, 300]]);
+    await shape(board, "Cylinder", 400, 200, 500, 300);
+    await board.press("p");
+    await board.drag([[600, 200], [700, 250], [650, 300]]);
+    const before = await board.objects();
+    await board.press("Control+a");
+    await board.style("Light orange").click();
+    await board.style("Dotted").click();
+    const after = await board.objects();
+    expect(after[0]).toMatchObject({ shape: "rect", fill: "#ffe8cc", outline: "dotted" });
+    expect(after[1]).toMatchObject({ shape: "cylinder", fill: "#ffe8cc", outline: "dotted" });
+    expect(after[2]).toEqual(before[2]);
+    // Both are the style for new shapes now.
+    await board.press("Escape");
+    await board.press("r");
+    await expect(board.style("Light orange")).toHaveAttribute("aria-pressed", "true");
+    await expect(board.style("Dotted")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("No fill takes the fill away again", async ({ board }) => {
+    await board.press("r");
+    await board.style("Light grey").click();
+    await board.drag([[200, 200], [400, 300]]);
+    expect(await board.colorAt(300, 250, 0)).toBe(LIGHT_GREY);
+    await board.press("v");
+    await board.click(200, 250);
+    await board.style("No fill").click();
+    await board.frame();
+    expect((await board.objects())[0].fill).toBeUndefined();
+    expect(await board.ink(300, 250, 0)).toBe(0);
+  });
 });

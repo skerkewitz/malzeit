@@ -157,3 +157,18 @@ test("Ctrl+C with nothing selected leaves the clipboard alone", async ({ board, 
   await board.press("Control+c");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("before");
 });
+
+test("copied shapes reach other programs as their texts, empty shapes as nothing", async ({ board, page }) => {
+  for (const [kind, x, text] of [["Rectangle", 200, "API"], ["Diamond", 500, "ok?"], ["Ellipse", 800, ""]] as const) {
+    await board.chooseShape(kind);
+    await board.drag([[x, 300], [x + 200, 400]]);
+    if (!text) continue;
+    await board.press("v");
+    await page.mouse.dblclick(x + 100, 350);
+    await page.keyboard.type(text);
+    await board.press("Escape");
+  }
+  await board.press("Control+a");
+  await board.press("Control+c");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("API\nok?");
+});

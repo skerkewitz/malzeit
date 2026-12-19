@@ -211,6 +211,14 @@ export class Board {
     await openMenu(this.page, item);
   }
 
+  /** Opens the toolbar's shape chooser and picks `kind`, such as "Diamond" (shape-tools spec,
+   * "Choose the shape"); the shape tool is active afterwards. */
+  async chooseShape(kind: string): Promise<void> {
+    await this.button("Choose the shape").click();
+    await this.page.getByRole("menuitemradio", { name: kind, exact: true }).click();
+    await this.frame();
+  }
+
   async press(key: string): Promise<void> {
     await this.page.keyboard.press(key);
     await this.frame();

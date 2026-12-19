@@ -2,9 +2,9 @@
 
 ### Requirement: Shapes in the quick bar
 When the selection holds only shapes, the quick bar SHALL also hold the shape kind and the fill,
-each as a button that shows the selected shapes' common value and opens the choices in a
-popover beside the selection (see "Choose the shape" in `shape-tools` and "Fill colours" in
-`drawing-style`). A choice SHALL change the selected shapes and become the style for new shapes.
+each as a button that shows the selected shapes' common value and opens the choices in a small
+menu below the button, which closes after a pick (see "Choose the shape" in `shape-tools` and
+"Fill colours" in `drawing-style`). A choice SHALL change the selected shapes and become the style for new shapes.
 
 #### Scenario: Two shapes
 - **WHEN** a rectangle and a diamond with a light blue fill are selected

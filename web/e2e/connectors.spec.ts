@@ -168,3 +168,13 @@ test("an end stuck to a text keeps its place on the text box when the text grows
   expect(after.x2 as number).toBeGreaterThan(tx + 20);
   expect(after.end).toEqual(drawn.end);
 });
+
+test("an arrow from the tip of a diamond to the side of a cylinder sticks to both", async ({ board }) => {
+  await board.chooseShape("Diamond");
+  await board.drag([[200, 200], [400, 300]]);
+  await board.chooseShape("Cylinder");
+  await board.drag([[600, 150], [700, 350]]);
+  const [diamond, cylinder] = await board.ids();
+  const drawn = await arrow(board, 400, 250, 600, 250);
+  expect(drawn).toMatchObject({ start: { id: diamond }, end: { id: cylinder }, x1: 400, y1: 250, x2: 600, y2: 250 });
+});

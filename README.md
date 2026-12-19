@@ -5,7 +5,9 @@ Draw lines, shapes, arrows and text, add sticky notes and Mermaid diagrams, and 
 board with colleagues so that everyone draws on it at the same time. It runs on your own machine with nothing but
 Python 3 and contacts no service outside.
 
-**State:** prototype. You can draw with a pen, lines, rectangles, ellipses, arrows and text,
+**State:** prototype. You can draw with a pen, lines, arrows, text and six shapes (rectangle,
+ellipse, diamond, rounded box, cylinder, cloud) with a fill, a dashed or dotted outline and text
+inside,
 let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with arrows, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
@@ -46,13 +48,13 @@ selection.
 | `V` | Select | On an object: moves it, or the whole selection. On empty space: selects what lies inside the box; with Alt held, inside a lasso |
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
-| `L` | Line | Draws a straight line; with Shift in steps of 45°. An end drawn on a rectangle, ellipse, note, text or diagram sticks to it |
-| `R` | Rectangle | Draws a rectangle from corner to corner; with Shift a square |
-| `O` | Ellipse | Draws an ellipse in the box from corner to corner; with Shift a circle |
+| `L` | Line | Draws a straight line; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it |
+| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The arrow beside the button chooses one of six shapes; `R` keeps the last one |
+| `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
 | `A` | Arrow | Draws a line with a head at the end; with Shift in steps of 45°. Its ends stick as a line's do |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note |
-| `E` | Eraser | Removes every object the pointer touches: a note or diagram anywhere, a rectangle or ellipse only at its outline |
+| `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline |
 
 The switch at the end of the toolbar turns shape recognition on and off; the browser remembers it. While
 it is on, a pen stroke that looks like a line, an arrow, a rectangle or an ellipse becomes that
@@ -63,6 +65,12 @@ your next stroke. A line or arrow made this way sticks to what its ends are on. 
 stays as drawn, and a stroke smaller than 24 pixels never becomes a shape. Ctrl+Z gives back the stroke as
 you drew it. With pen strokes selected, Tidy up in the inspector turns those that look like
 shapes into shapes, as one change, whether recognition is on or not.
+
+To write in a shape, double-click it with Select, or select it and press Enter. The text sits
+in the middle of the shape in its outline colour. In the inspector it can shrink to fit (the
+default), make the shape grow downwards, or run out of the shape. The inspector and the quick
+bar also change a selected shape's kind and fill; the inspector its outline style and text size.
+A board saved with only plain rectangles and ellipses opens in older versions of malzeit.
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the

@@ -106,7 +106,36 @@ test("A rectangle selected: the inspector shows its colours and widths and no te
   expect(await board.selection()).toHaveLength(1);
   await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
   await expect(board.style("Medium")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Rectangle")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("No fill")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Solid")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Medium text")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Shrink")).toHaveAttribute("aria-pressed", "true");
   await expect(source(board)).toHaveCount(0);
+});
+
+test("The shape tool active: kinds, colours, widths, fills and outlines, and no text fits", async ({ board }) => {
+  await board.press("r");
+  await expect(inspector(board).getByRole("heading", { name: "Shape" })).toBeVisible();
+  for (const group of ["Shape", "Width", "Outline style", "Fill"]) await expect(inspector(board).getByRole("group", { name: group })).toBeVisible();
+  await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
+  await expect(inspector(board).getByRole("group", { name: "Text size" })).toHaveCount(0);
+  await expect(inspector(board).getByRole("group", { name: "Text fit" })).toHaveCount(0);
+});
+
+test("a stroke and a rectangle selected: the shape rows change only the rectangle", async ({ board }) => {
+  await board.drag([[600, 500], [700, 550], [650, 600]]);
+  await board.press("r");
+  await board.drag([[100, 500], [300, 650]]);
+  const [stroke] = await board.objects();
+  await board.press("Control+a");
+  await board.style("Dashed").click();
+  await board.style("Diamond").click();
+  const [after, shape] = await board.objects();
+  expect(after).toEqual(stroke);
+  expect(shape).toMatchObject({ shape: "diamond", outline: "dashed" });
+  await board.press("Control+z");
+  expect((await board.objects())[1]).toMatchObject({ shape: "rect", outline: "dashed" });
 });
 
 test("keys typed into the inspector while the board catches up are kept", async ({ board, page }) => {

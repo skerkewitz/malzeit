@@ -1,6 +1,7 @@
 // board-files, and opening in undo-history.
 import { Board, expect, test, toolbar, kindOf, type BoardObject } from "./fixtures";
 import { openFile, question, save } from "./files";
+import { pastePicture } from "./pictures";
 
 /** Drops a file with the given name and content on the page at (x, y). */
 async function dropFile(board: Board, name: string, content: string, x: number, y: number): Promise<void> {
@@ -316,4 +317,87 @@ test("opening a file starts a new history", async ({ board }) => {
   await expect(board.history("Undo")).toBeDisabled();
   await board.press("Control+z");
   expect((await board.objects()).map((o) => o.id)).toEqual(["n1", "n2"]);
+});
+
+test.describe("Shapes in files", () => {
+  test("Shapes come back: a dashed cylinder filled light grey, with large growing text", async ({ board, browser, baseURL, page }) => {
+    await board.press("r");
+    await board.style("Light grey").click();
+    await board.style("Dashed").click();
+    await board.chooseShape("Cylinder");
+    await board.drag([[300, 200], [450, 400]]);
+    await board.press("v");
+    await page.mouse.dblclick(375, 300);
+    await page.keyboard.type("orders");
+    await board.press("Escape");
+    await board.click(300, 300);
+    await board.style("Large text").click();
+    await board.style("Grow").click();
+    const objects = await board.objects();
+    expect(objects[0]).toMatchObject({ shape: "cylinder", fill: "#f1f3f5", outline: "dashed", text: "orders", textSize: 36, fit: "grow" });
+    const { name, data } = await save(board);
+    expect(data.malzeit).toBe(3);
+    expect(data.objects).toEqual(objects);
+    const context = await browser.newContext({ baseURL });
+    const other = new Board(await context.newPage());
+    await other.page.goto("/?test");
+    await expect(toolbar(other.page)).toBeVisible();
+    await openFile(other, name, JSON.stringify(data));
+    expect(await other.objects()).toEqual(objects);
+    await context.close();
+  });
+
+  test("Plain shapes: a rectangle and an ellipse are saved as version 1 in their old form", async ({ board }) => {
+    await board.press("r");
+    await board.drag([[200, 200], [300, 300]]);
+    await board.press("o");
+    await board.drag([[400, 200], [500, 300]]);
+    const { data } = await save(board);
+    expect(data.malzeit).toBe(1);
+    expect(data.objects.map((o) => o.type)).toEqual(["rect", "ellipse"]);
+    expect(data.objects[0]).not.toHaveProperty("shape");
+  });
+
+  test("A new shape: a diamond, or a rectangle with text, is saved as version 3", async ({ board, page }) => {
+    await board.chooseShape("Diamond");
+    await board.drag([[200, 200], [300, 300]]);
+    expect((await save(board)).data.malzeit).toBe(3);
+    await board.press("Control+a");
+    await board.press("Delete");
+    await board.chooseShape("Rectangle");
+    await board.drag([[200, 200], [300, 300]]);
+    expect((await save(board)).data.malzeit).toBe(1);
+    await board.press("v");
+    await page.mouse.dblclick(250, 250);
+    await page.keyboard.type("API");
+    await board.press("Escape");
+    const { data } = await save(board);
+    expect(data.malzeit).toBe(3);
+    expect(data.objects[0]).toMatchObject({ type: "shape", shape: "rect", text: "API" });
+  });
+
+  test("An old file: a board with an image and plain shapes is version 2, and opens with shapes that take a fill and text", async ({ board, page }) => {
+    await board.press("r");
+    await board.drag([[200, 200], [400, 300]]);
+    await board.press("o");
+    await board.drag([[200, 400], [400, 500]]);
+    await pastePicture(board, "screenshot", 200, 150, 700, 500);
+    const { name, data } = await save(board);
+    // What malzeit 0.2.0 writes and reads: rectangles and ellipses in their old form.
+    expect(data.malzeit).toBe(2);
+    expect(data.objects.map((o) => o.type)).toEqual(["rect", "ellipse", "image"]);
+    await openFile(board, name, JSON.stringify(data));
+    const objects = await board.objects();
+    expect(objects.map(kindOf)).toEqual(["rect", "ellipse", "image"]);
+    expect(objects[0]).toEqual({ ...data.objects[0], type: "shape", shape: "rect" });
+    const { x, y, zoom } = await board.view();
+    const at = (bx: number, by: number): [number, number] => [(bx - x) * zoom, (by - y) * zoom];
+    await board.press("v");
+    await board.click(...at(200, 250));
+    await board.style("Light blue").click();
+    await page.mouse.dblclick(...at(300, 250));
+    await page.keyboard.type("API");
+    await board.press("Escape");
+    expect((await board.objects())[0]).toMatchObject({ fill: "#d0ebff", text: "API" });
+  });
 });

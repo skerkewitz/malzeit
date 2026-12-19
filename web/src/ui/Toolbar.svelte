@@ -137,10 +137,23 @@
   }
 
   /* The arrow beside the shape tool that opens the six kinds. */
+  /* The button sits in ChoiceMenu, so the scoped button rules above do not reach it. */
   :global(.toolbar .chooser) {
+    display: grid;
+    place-items: center;
     width: 12px;
+    height: 32px;
     margin-left: -1px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius);
+    background: transparent;
     color: var(--ui-text-2);
+    cursor: pointer;
+  }
+
+  :global(.toolbar .chooser:hover) {
+    background: var(--ui-hover);
   }
 
   button:hover {

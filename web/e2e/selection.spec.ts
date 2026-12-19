@@ -250,3 +250,20 @@ test("a note opened with a double-click follows the zoom", async ({ board, page 
   expect(await board.tool()).toBe("Select");
   await board.press("Escape");
 });
+
+test("a click in the middle of a filled cloud selects it", async ({ board }) => {
+  await board.press("r");
+  await board.style("Light grey").click();
+  await board.chooseShape("Cloud");
+  await board.drag([[200, 200], [500, 400]]);
+  await board.press("v");
+  await board.click(350, 300);
+  expect(await board.selection()).toEqual(await board.ids());
+});
+
+test("a click in the middle of an outlined rectangle selects nothing", async ({ board }) => {
+  await rect(board, 200, 200, 500, 400);
+  await board.press("v");
+  await board.click(350, 300);
+  expect(await board.selection()).toEqual([]);
+});

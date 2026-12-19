@@ -43,7 +43,7 @@ through the note tool and back.
 - **THEN** green is still selected and the ellipse is drawn in green
 
 #### Scenario: Fill stays for the next shape
-- **WHEN** the user picks light green, draws a diamond, presses `P`, then `R`, and draws a rectangle
+- **WHEN** the user picks light green, draws a diamond, presses `P`, then `O`, and draws an ellipse
 - **THEN** both shapes are filled light green
 
 ### Requirement: Style applies to the selection

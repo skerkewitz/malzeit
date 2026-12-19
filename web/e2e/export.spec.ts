@@ -530,3 +530,22 @@ test.describe("images in an export", () => {
     await context.close();
   });
 });
+
+test("an SVG draws a filled dashed diamond with its text", async ({ board, page }) => {
+  await board.press("r");
+  await board.style("Light red").click();
+  await board.style("Dashed").click();
+  await board.chooseShape("Diamond");
+  await board.drag([[200, 200], [400, 300]]);
+  await board.press("v");
+  await page.mouse.dblclick(300, 250);
+  await page.keyboard.type("ok?");
+  await board.press("Escape");
+  const svg = await exportSvg(board);
+  expect(svg).toMatch(/<path d="M300 200 L400 250 L300 300 L200 250 Z" fill="#ffe3e3" stroke="#1e1e1e" stroke-width="3" [^>]*stroke-dasharray="12 9"/);
+  const text = /<g fill="#1e1e1e" text-anchor="middle"[^>]*>\s*<text x="([\d.]+)" y="([\d.]+)"[^>]*>ok\?<\/text>/.exec(svg);
+  expect(text).not.toBeNull();
+  expect(Number(text![1])).toBe(300);
+  expect(Number(text![2])).toBeGreaterThan(250);
+  expect(Number(text![2])).toBeLessThan(270);
+});

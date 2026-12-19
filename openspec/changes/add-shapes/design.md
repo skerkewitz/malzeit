@@ -111,8 +111,8 @@ The geometry of each kind, all filling the box:
 | roundrect | corner radius min(w, h) / 6, at most 24 | the box |
 | ellipse | touches the four sides | the inscribed rectangle, w and h divided by √2 |
 | diamond | corners at the middles of the sides | the middle half, w / 2 by h / 2 |
-| cylinder | top and bottom ellipses of height min(h / 4, w / 4); the bottom one shows its front half, the top one in full | below the top ellipse, above the bottom one |
-| cloud | bulges along an inner ellipse, their number from the perimeter, between 6 and 12 | the inscribed rectangle of that inner ellipse |
+| cylinder | top and bottom ellipses with a vertical radius of min(w, h) / 6; the bottom one shows its front half, the top one in full | below the top ellipse, above the bottom one |
+| cloud | half circles on points spaced evenly along an inner ellipse, between 8 and 12 of them, more for a longer box | the inscribed rectangle of that inner ellipse |
 
 Each text area is shrunk by a margin of 8 units. The cloud has no randomness, so every browser
 and every export draws the same cloud.
@@ -170,9 +170,11 @@ colours' palette, so that black and coloured outlines and text stay readable on 
 
 `R` and `O` both pick the shape tool; `O` sets the chosen kind to ellipse first. The shape
 button in `Toolbar.svelte` shows the chosen kind as a small icon and has an arrow that opens a
-popover with the six kinds, laid out as the other popovers in `docs/ui-philosophy.md`. The kind
-and fill in the quick bar are buttons that open popovers beside the selection, as Details does,
-so the bar stays one row. The inspector shows all shape controls in its style section through
+small menu of the six kinds below it. The kind and fill in the quick bar are buttons that open
+the same kind of menu below them, so the bar stays one row; a pick closes the menu, as do Escape
+and a click elsewhere. One component, `ChoiceMenu.svelte`, makes all three menus. A popover
+beside the selection, as Details opens, was the first idea; a menu is lighter for a single pick
+and leaves the selection's popovers to things that stay open. The inspector shows all shape controls in its style section through
 `StyleControls.svelte`; `styleChoice.ts` works out which controls apply to a selection and
 their common values.
 
