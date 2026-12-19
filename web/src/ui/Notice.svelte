@@ -27,10 +27,10 @@
     gap: 12px;
     padding: 10px 8px 10px 16px;
     border-radius: 8px;
-    background: #1e1e1e;
-    color: #fff;
+    background: var(--ui-menu);
+    color: var(--ui-menu-text);
     font-size: 14px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    box-shadow: var(--ui-menu-shadow);
   }
 
   button {

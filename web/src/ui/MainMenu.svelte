@@ -141,8 +141,8 @@
     align-items: center;
     gap: 2px;
     padding: 4px;
-    border-radius: 8px;
-    background: #fff;
+    border-radius: var(--ui-panel-radius);
+    background: var(--ui-surface);
     box-shadow: var(--ui-shadow);
     font: var(--ui-font);
     color: var(--ui-text);
@@ -201,7 +201,7 @@
 
   .name:focus {
     border-color: var(--ui-accent);
-    background: #fff;
+    background: var(--ui-surface);
     outline: none;
   }
 
@@ -218,10 +218,10 @@
     left: 0;
     min-width: 220px;
     padding: 4px;
-    border-radius: 8px;
-    background: #1e1e1e;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-    color: #fff;
+    border-radius: var(--ui-panel-radius);
+    background: var(--ui-menu);
+    box-shadow: var(--ui-menu-shadow);
+    color: var(--ui-menu-text);
   }
 
   [role="menuitem"] {
@@ -251,18 +251,18 @@
   }
 
   .keys {
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--ui-menu-muted);
     font-variant-numeric: tabular-nums;
   }
 
   [role="menuitem"]:hover .keys {
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--ui-menu-text);
   }
 
   .separator {
     display: block;
     height: 1px;
     margin: 4px 0;
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--ui-menu-line);
   }
 </style>

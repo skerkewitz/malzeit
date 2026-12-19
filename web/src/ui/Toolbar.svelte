@@ -134,7 +134,7 @@
     right: 2px;
     bottom: 1px;
     color: var(--ui-text-3);
-    font: 600 8.5px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+    font: var(--ui-key-font);
   }
 
   .tool[aria-pressed="true"] .key {
@@ -158,7 +158,7 @@
     width: 22px;
     height: 12px;
     border-radius: 6px;
-    background: #d4d4d4;
+    background: var(--ui-off);
     transition: background 0.12s;
   }
 
@@ -169,8 +169,8 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    background: var(--ui-surface);
+    box-shadow: var(--ui-raise);
     transition: left 0.12s;
   }
 

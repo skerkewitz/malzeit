@@ -9,10 +9,12 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { COLORS, NOTE_COLORS, WIDTHS, type Area, type BoardObject, type Engine, type EngineState } from "../engine";
+  import type { Area, BoardObject, Engine, EngineState } from "../engine";
   import Icon from "./Icon.svelte";
   import ImageDetails from "./ImageDetails.svelte";
   import LinkLine from "./LinkLine.svelte";
+  import StyleControls from "./StyleControls.svelte";
+  import { objectsStyle } from "./styleChoice";
   import { barPlace, everyFrame, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
 
   let {
@@ -55,8 +57,6 @@
   /** The bands the tool bar at the top and the zoom at the bottom take. */
   const BANDS = { top: 60, bottom: 56 };
   const POPOVER_WIDTH = 260;
-  /** The objects that take a colour and a width (drawing-style spec). */
-  const STYLED = new Set(["stroke", "line", "arrow", "rect", "ellipse", "text"]);
 
   // --- following the objects ----------------------------------------------------------------
 
@@ -86,17 +86,7 @@
     void es;
     return engine.describe(ids);
   });
-  let notes = $derived(info.selection.onlyNotes);
-  let styled = $derived(objects.length > 0 && objects.every((o) => STYLED.has(o.type)));
-
-  /** The value all objects share, or null. */
-  function shared<T>(values: T[]): T | null {
-    return values.length && values.every((v) => v === values[0]) ? values[0] : null;
-  }
-  let color = $derived(shared(objects.map((o) => ("color" in o ? o.color : null))));
-  let width = $derived(
-    shared(objects.map((o) => (o.type === "text" ? (WIDTHS.find((w) => w.textSize === o.size)?.value ?? null) : "width" in o ? o.width : null))),
-  );
+  let style = $derived(objectsStyle(objects));
 
   // The live bar acts as the inspector does, so that new objects take the style too; a pinned
   // bar changes only its own objects.
@@ -189,50 +179,17 @@
     <!-- The grip moves the bar by pointer only; the keyboard needs no moving. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <span class="ui-grip" title="Drag to move" onpointerdown={(e) => grab(e, bar, area, onmove)}><Icon name="grip" size={14} /></span>
-    {#if notes || styled}
-      <div class="swatches">
-        {#each notes ? NOTE_COLORS : COLORS as c (c.value)}
-          <button
-            type="button"
-            class="swatch"
-            title={c.name}
-            aria-label={c.name}
-            aria-pressed={color === c.value}
-            onmousedown={keepFocus}
-            onclick={() => setColor(c.value)}
-          >
-            <span style:background={c.value}></span>
-          </button>
-        {/each}
-      </div>
-    {/if}
-    {#if styled}
-      <span class="ui-divider"></span>
-      <div class="segments" role="group" aria-label="Width">
-        {#each WIDTHS as w (w.value)}
-          <button
-            type="button"
-            title={w.name}
-            aria-label={w.name}
-            aria-pressed={width === w.value}
-            onmousedown={keepFocus}
-            onclick={() => setWidth(w.value)}
-          >
-            <span class="stroke" style:height="{Math.max(1, w.value * 0.75)}px"></span>
-          </button>
-        {/each}
-      </div>
-    {/if}
+    <StyleControls choice={style} layout="bar" oncolor={setColor} onwidth={setWidth} />
     {#if info.diagram}
       {@const diagram = info.diagram}
-      <button type="button" class="text-btn" title="Edit the Mermaid source" onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>
+      <button type="button" class="ui-text-btn" title="Edit the Mermaid source" onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>
         <Icon name="code" size={14} />Edit source
         {#if diagram.error}<span class="error-dot" role="status" aria-label="The source has an error"></span>{/if}
       </button>
     {:else if image}
       <button
         type="button"
-        class="text-btn"
+        class="ui-text-btn"
         title={popPinnedHere ? "The details of this image are pinned" : "Name, description and details of the image"}
         aria-expanded={details || popPinnedHere}
         onmousedown={keepFocus}
@@ -241,7 +198,7 @@
         <Icon name="info" size={14} />Details
       </button>
     {/if}
-    {#if notes || styled || info.diagram || image}<span class="ui-divider"></span>{/if}
+    {#if style.kind || info.diagram || image}<span class="ui-divider"></span>{/if}
     <button type="button" class="ui-icon-btn ui-small" title="Delete (Del)" aria-label="Delete" onmousedown={keepFocus} onclick={() => engine.deleteObjects(ids)}>
       <Icon name="trash" size={15} />
     </button>
@@ -284,99 +241,10 @@
     white-space: nowrap;
   }
 
-  .swatches {
-    display: flex;
-    gap: 1px;
-  }
-
-  .swatch {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 0;
-    border-radius: 5px;
-    background: transparent;
-    cursor: pointer;
-  }
-
-  .swatch:hover {
-    background: var(--ui-hover);
-  }
-
-  .swatch span {
-    width: 16px;
-    height: 16px;
-    border-radius: 4px;
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
-  }
-
-  .swatch[aria-pressed="true"] {
-    box-shadow: inset 0 0 0 1.5px var(--ui-accent);
-  }
-
-  .segments {
-    display: flex;
-    padding: 2px;
-    border-radius: var(--ui-radius);
-    background: var(--ui-field);
-  }
-
-  .segments button {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 20px;
-    padding: 0 5px;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    cursor: pointer;
-  }
-
-  .segments button[aria-pressed="true"] {
-    background: #fff;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.08);
-  }
-
-  .stroke {
-    width: 100%;
-    border-radius: 3px;
-    background: var(--ui-text-2);
-  }
-
-  .segments button[aria-pressed="true"] .stroke {
-    background: var(--ui-text);
-  }
-
-  .text-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 26px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: var(--ui-radius);
-    background: transparent;
-    color: var(--ui-text);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .text-btn:hover,
-  .text-btn[aria-expanded="true"] {
-    background: var(--ui-hover);
-  }
-
-  .text-btn[aria-expanded="true"] {
-    color: var(--ui-accent);
-  }
-
   .error-dot {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #e03131;
+    background: var(--ui-error);
   }
 </style>

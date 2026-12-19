@@ -31,14 +31,16 @@
   // is going on: the style of the selection and what the selected object has (a diagram's
   // source, an image's name and description, Tidy up for pen strokes); the style of new
   // objects while a drawing tool is active; and the room when nothing is selected. The board's
-  // name is at the top left of the board, beside the menu.
-  import { COLORS, NOTE_COLORS, WIDTHS, type Engine, type EngineState, type ToolName } from "../engine";
+  // name is at the top left of the board, beside the menu (page-layout spec).
+  import type { Engine, EngineState, ToolName } from "../engine";
   import type { Person } from "../room/session";
-  import { formatBytes } from "./bytes";
   import { copyText } from "./copy";
   import Icon from "./Icon.svelte";
+  import ImageFields from "./ImageFields.svelte";
   import PeopleRow from "./PeopleRow.svelte";
   import { editSource, type SourceEditing } from "./sourceEditing";
+  import StyleControls from "./StyleControls.svelte";
+  import { objectsStyle, toolStyle } from "./styleChoice";
 
   let {
     engine,
@@ -90,53 +92,22 @@
     note: "Note",
     eraser: "Eraser",
   };
-  /** A drawing tool whose new objects have a style. */
-  let styledTool = $derived(es.tool !== "select" && es.tool !== "lasso" && es.tool !== "eraser");
-  // The note tool has colours of its own and no widths (sticky-notes spec), and so has a
-  // selection of only notes (drawing-style spec).
-  let notes = $derived(count > 0 ? es.selection.onlyNotes : es.tool === "note");
 
-  // Keeps the focus where it is, so a click on a swatch does not end the text being written
-  // through a lost focus.
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
+  // The selection's colours and widths come from the selected objects; with nothing selected,
+  // the active tool's style for new objects (inspector spec, "Style in the inspector"). The
+  // engine sends a new state after every change to the board, so `es` stands for the objects.
+  let selectionStyle = $derived.by(() => {
+    void es;
+    const selected = new Set(engine.getSelection());
+    return objectsStyle(engine.getObjects().filter((o) => selected.has(o.id)));
+  });
+  let newStyle = $derived(toolStyle(es));
 
   let copied: string | null = $state(null);
 
   async function copy(link: string, field: HTMLInputElement): Promise<void> {
     await copyText(link, field);
     copied = link;
-  }
-
-  const FORMATS: Record<string, string> = { "image/png": "PNG", "image/jpeg": "JPEG" };
-
-  let imageName = $state("");
-  let imageDescription = $state("");
-  /** Whether one of the image's fields has the focus: its echo must not undo keys typed. */
-  let imageEditing = false;
-  let imageShown: string | null = null;
-
-  $effect(() => {
-    if (!image) {
-      imageShown = null;
-      return;
-    }
-    if (imageEditing && image.id === imageShown) return;
-    imageShown = image.id;
-    imageName = image.name;
-    imageDescription = image.description;
-  });
-
-  // Each field is one step in the history, from its first change until it is left (images
-  // spec, "Image changes in the history").
-  function imageFocus(): void {
-    if (!image) return;
-    engine.editImage(image.id);
-    imageEditing = true;
-  }
-
-  function imageBlur(): void {
-    engine.endEdit();
-    imageEditing = false;
   }
 
   /** How long "No shape found" stays after a Tidy up that changed nothing, in milliseconds. */
@@ -193,51 +164,11 @@
   {/if}
 {/snippet}
 
-{#snippet colours()}
-  <div class="row">
-    <span class="key">{notes ? "Fill" : "Colour"}</span>
-    <div class="swatches">
-      {#each notes ? NOTE_COLORS : COLORS as color (color.value)}
-        <button
-          type="button"
-          class="swatch"
-          title={color.name}
-          aria-label={color.name}
-          aria-pressed={(notes ? es.noteColor : es.color) === color.value}
-          onmousedown={keepFocus}
-          onclick={() => engine.setColor(color.value)}
-        >
-          <span style:background={color.value}></span>
-        </button>
-      {/each}
-    </div>
-  </div>
-  {#if !notes}
-    <div class="row">
-      <span class="key">{es.tool === "text" && count === 0 ? "Size" : "Width"}</span>
-      <div class="segments" role="group" aria-label="Width">
-        {#each WIDTHS as width (width.value)}
-          <button
-            type="button"
-            title={width.name}
-            aria-label={width.name}
-            aria-pressed={es.width === width.value}
-            onmousedown={keepFocus}
-            onclick={() => engine.setWidth(width.value)}
-          >
-            <span class="stroke" style:height="{Math.max(1, width.value * 0.75)}px"></span>
-          </button>
-        {/each}
-      </div>
-    </div>
-  {/if}
-{/snippet}
-
 <aside class="inspector" class:collapsed aria-label="Inspector" style:width={collapsed ? null : `${INSPECTOR_WIDTH}px`}>
   {#if collapsed}
     {#if inRoom}<PeopleRow {people} {you} {following} {onfollow} />{/if}
     {@render share()}
-    <button type="button" class="icon" title="Show the inspector" aria-label="Expand inspector" onclick={toggle}><Icon name="panel" /></button>
+    <button type="button" class="ui-icon-btn quiet" title="Show the inspector" aria-label="Expand inspector" onclick={toggle}><Icon name="panel" /></button>
   {:else}
     <header>
       {#if inRoom}
@@ -247,23 +178,23 @@
       {/if}
       <span class="spacer"></span>
       {@render share()}
-      <button type="button" class="icon" title="Hide the inspector" aria-label="Collapse inspector" onclick={toggle}><Icon name="panel" /></button>
+      <button type="button" class="ui-icon-btn quiet" title="Hide the inspector" aria-label="Collapse inspector" onclick={toggle}><Icon name="panel" /></button>
     </header>
 
     <div class="sections">
       {#if count > 0}
-        {#if !diagram && !image}
+        {#if selectionStyle.kind}
           <section>
             <div class="heading">
-              <h3>Selection</h3>
+              <h3 class="ui-title">Selection</h3>
               <span class="muted">{count === 1 ? "1 object" : `${count} objects`}</span>
             </div>
-            {@render colours()}
+            <StyleControls choice={selectionStyle} layout="panel" oncolor={(c) => engine.setColor(c)} onwidth={(w) => engine.setWidth(w)} />
           </section>
         {/if}
         {#if diagram}
           <section>
-            <h3>Diagram</h3>
+            <h3 class="ui-title">Diagram</h3>
             <textarea
               class="code"
               aria-label="Mermaid source"
@@ -276,99 +207,67 @@
             {#if diagram.error}
               <pre class="error" role="status">{diagram.error}</pre>
             {/if}
-            <button type="button" class="secondary wide" onclick={() => diagram && oneditor(diagram.id)}>
+            <button type="button" class="ui-button" onclick={() => diagram && oneditor(diagram.id)}>
               <Icon name="edit" size={14} />Open editor
             </button>
           </section>
         {:else if image}
-          <section class="image">
-            <h3>Image</h3>
-            <div class="row">
-              <label class="key" for="image-name">Name</label>
-              <input
-                id="image-name"
-                class="field"
-                maxlength="200"
-                bind:value={imageName}
-                onfocus={imageFocus}
-                onblur={imageBlur}
-                oninput={() => engine.setImageFields({ name: imageName })}
-              />
-            </div>
-            <div class="row top">
-              <label class="key" for="image-description">Description</label>
-              <textarea
-                id="image-description"
-                class="field"
-                maxlength="5000"
-                bind:value={imageDescription}
-                onfocus={imageFocus}
-                onblur={imageBlur}
-                oninput={() => engine.setImageFields({ description: imageDescription })}
-              ></textarea>
-            </div>
-          </section>
           <section>
-            <h3>Details</h3>
-            <dl class="details">
-              {#if image.picture}
-                <dt>Size</dt>
-                <dd>{image.picture.width} × {image.picture.height}</dd>
-                <dt>Format</dt>
-                <dd>{FORMATS[image.picture.type] ?? image.picture.type}</dd>
-                <dt>File size</dt>
-                <dd>{formatBytes(image.picture.bytes)}</dd>
-              {/if}
-              <dt>ID</dt>
-              <dd class="id">{image.id}</dd>
-            </dl>
+            <h3 class="ui-title">Image</h3>
+            <ImageFields {engine} {image} />
           </section>
         {:else if strokes}
           <section>
-            <h3>Shapes</h3>
-            <button type="button" class="secondary wide" onclick={tidyUp}>Tidy up</button>
+            <h3 class="ui-title">Shapes</h3>
+            <button type="button" class="ui-button" onclick={tidyUp}>Tidy up</button>
             {#if nothingFound}
-              <p class="hint" role="status">No shape found.</p>
+              <p class="ui-hint" role="status">No shape found.</p>
             {/if}
           </section>
-        {:else}
-          <p class="hint footnote">
+        {:else if !selectionStyle.kind}
+          <p class="ui-hint footnote">
             Select a Mermaid diagram to see and edit its source here, an image to see its details and name it, or pen strokes to tidy them up
             into shapes.
           </p>
         {/if}
       {:else}
-        {#if styledTool}
+        {#if newStyle.kind}
           <section>
             <div class="heading">
-              <h3>{TOOL_LABELS[es.tool]}</h3>
+              <h3 class="ui-title">{TOOL_LABELS[es.tool]}</h3>
               <span class="muted">New objects</span>
             </div>
-            {@render colours()}
+            <StyleControls
+              choice={newStyle}
+              layout="panel"
+              widthLabel={es.tool === "text" ? "Size" : "Width"}
+              oncolor={(c) => engine.setColor(c)}
+              onwidth={(w) => engine.setWidth(w)}
+            />
           </section>
         {/if}
         {#if inRoom}
           <section>
-            <h3>Room</h3>
-            <span class="caption">Link to send</span>
+            <h3 class="ui-title">Room</h3>
+            <span class="ui-key">Link to send</span>
             {#each links as link, i (link)}
               <div class="link">
-                <input id="room-link-{i}" class="field" readonly value={link} aria-label="Link to send" onfocus={(e) => e.currentTarget.select()} />
+                <input id="room-link-{i}" class="ui-field" readonly value={link} aria-label="Link to send" onfocus={(e) => e.currentTarget.select()} />
                 <button
                   type="button"
-                  class="secondary"
+                  class="ui-button"
                   onclick={() => copy(link, document.getElementById(`room-link-${i}`) as HTMLInputElement)}>{copied === link ? "Copied" : "Copy"}</button
                 >
               </div>
             {/each}
             <div class="pair">
-              <button type="button" class="secondary" onclick={onnew}><Icon name="newBoard" size={14} />New room</button>
-              <button type="button" class="secondary" aria-label="Leave" title="Leave the room" onclick={onleave}><Icon name="leave" size={14} />Leave</button>
+              <button type="button" class="ui-button" onclick={onnew}><Icon name="newBoard" size={14} />New room</button>
+              <button type="button" class="ui-button" aria-label="Leave" title="Leave the room" onclick={onleave}><Icon name="leave" size={14} />Leave</button>
             </div>
           </section>
         {/if}
-        {#if !styledTool && !inRoom}
-          <p class="hint footnote">Select something to see its properties here, or pick a drawing tool to set the style of what you draw.</p>
+        {#if !newStyle.kind && !inRoom}
+          <p class="ui-hint footnote">Select something to see its properties here, or pick a drawing tool to set the style of what you draw.</p>
         {/if}
       {/if}
     </div>
@@ -385,7 +284,7 @@
     display: flex;
     flex-direction: column;
     border-left: 1px solid var(--ui-line);
-    background: #fff;
+    background: var(--ui-surface);
     color: var(--ui-text);
     font: var(--ui-font);
     user-select: none;
@@ -400,7 +299,7 @@
     gap: 6px;
     padding: 4px 4px 4px 8px;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--ui-panel-radius);
     box-shadow: var(--ui-shadow);
   }
 
@@ -419,6 +318,10 @@
 
   .muted {
     color: var(--ui-text-3);
+  }
+
+  .quiet {
+    color: var(--ui-text-2);
   }
 
   .sections {
@@ -441,67 +344,8 @@
     justify-content: space-between;
   }
 
-  h3 {
-    margin: 0 0 2px;
-    font-size: 11px;
-    font-weight: 600;
-  }
-
-  .heading h3 {
-    margin: 0;
-  }
-
   .heading .muted {
-    font-size: 11px;
-  }
-
-  .row {
-    display: grid;
-    grid-template-columns: 52px 1fr;
-    align-items: center;
-    min-height: var(--ui-control);
-  }
-
-  .row.top {
-    align-items: start;
-  }
-
-  /* "Description" needs a wider label column. */
-  .image .row {
-    grid-template-columns: 70px 1fr;
-  }
-
-  .row.top .key {
-    padding-top: 6px;
-  }
-
-  .key,
-  .caption {
-    color: var(--ui-text-2);
-    font-size: 11px;
-  }
-
-  button {
-    font: inherit;
-    color: inherit;
-    cursor: pointer;
-  }
-
-  .icon {
-    display: grid;
-    place-items: center;
-    width: var(--ui-control);
-    height: var(--ui-control);
-    padding: 0;
-    border: 0;
-    border-radius: var(--ui-radius);
-    background: transparent;
-    color: var(--ui-text-2);
-  }
-
-  .icon:hover {
-    background: var(--ui-hover);
-    color: var(--ui-text);
+    font-size: var(--ui-small);
   }
 
   /* Quiet: the accent only in the text, until the pointer is on it. */
@@ -515,32 +359,13 @@
     border-radius: var(--ui-radius);
     background: transparent;
     color: var(--ui-accent);
+    font: inherit;
     font-weight: 500;
+    cursor: pointer;
   }
 
   .share:hover {
     background: var(--ui-accent-soft);
-  }
-
-  .secondary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    height: var(--ui-control);
-    padding: 0 10px;
-    border: 1px solid var(--ui-line);
-    border-radius: var(--ui-radius);
-    background: #fff;
-    white-space: nowrap;
-  }
-
-  .secondary:hover {
-    background: var(--ui-hover);
-  }
-
-  .wide {
-    width: 100%;
   }
 
   .pair {
@@ -548,107 +373,6 @@
     grid-template-columns: 1fr 1fr;
     gap: 6px;
     margin-top: 2px;
-  }
-
-  .swatches {
-    display: flex;
-    justify-content: space-between;
-    gap: 2px;
-  }
-
-  .swatch {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 0;
-    border-radius: 5px;
-    background: transparent;
-  }
-
-  .swatch:hover {
-    background: var(--ui-hover);
-  }
-
-  .swatch span {
-    width: 16px;
-    height: 16px;
-    border-radius: 4px;
-    /* The light note colours need an edge on the white panel. */
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
-  }
-
-  .swatch[aria-pressed="true"] {
-    box-shadow: inset 0 0 0 1.5px var(--ui-accent);
-  }
-
-  .segments {
-    display: flex;
-    padding: 2px;
-    border-radius: var(--ui-radius);
-    background: var(--ui-field);
-  }
-
-  .segments button {
-    flex: 1;
-    display: grid;
-    place-items: center;
-    height: 22px;
-    padding: 0 6px;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-  }
-
-  .segments button[aria-pressed="true"] {
-    background: #fff;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.08);
-  }
-
-  .stroke {
-    width: 100%;
-    max-width: 28px;
-    border-radius: 3px;
-    background: var(--ui-text-2);
-  }
-
-  .segments button[aria-pressed="true"] .stroke {
-    background: var(--ui-text);
-  }
-
-  .field {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    height: var(--ui-control);
-    padding: 0 7px;
-    border: 1px solid transparent;
-    border-radius: var(--ui-radius);
-    background: var(--ui-field);
-    color: var(--ui-text);
-    font: inherit;
-    user-select: text;
-  }
-
-  .field:hover {
-    border-color: var(--ui-line);
-  }
-
-  .field:focus {
-    outline: none;
-    border-color: var(--ui-accent);
-    background: #fff;
-  }
-
-  .field::placeholder {
-    color: var(--ui-text-3);
-  }
-
-  textarea.field {
-    height: 64px;
-    padding: 5px 7px;
-    resize: vertical;
   }
 
   .code {
@@ -660,7 +384,7 @@
     border-radius: var(--ui-radius);
     background: var(--ui-field);
     color: var(--ui-text);
-    font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font: var(--ui-small) / 1.45 var(--ui-mono);
     resize: vertical;
     user-select: text;
   }
@@ -668,15 +392,15 @@
   .code:focus {
     outline: none;
     border-color: var(--ui-accent);
-    background: #fff;
+    background: var(--ui-surface);
   }
 
   .error {
     margin: 0;
     max-height: 120px;
     overflow: auto;
-    color: #c92a2a;
-    font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--ui-error);
+    font: var(--ui-small) / 1.4 var(--ui-mono);
     white-space: pre-wrap;
   }
 
@@ -685,48 +409,19 @@
     gap: 4px;
   }
 
-  .link .field {
+  .link .ui-field {
     flex: 1;
     color: var(--ui-text-2);
-    font-size: 11px;
+    font-size: var(--ui-small);
     text-overflow: ellipsis;
   }
 
-  .link .secondary {
+  .link .ui-button {
     min-width: 58px;
-  }
-
-  .hint {
-    margin: 0;
-    color: var(--ui-text-2);
-    font-size: 11px;
   }
 
   .footnote {
     padding: 10px 12px;
     color: var(--ui-text-3);
-  }
-
-  .details {
-    display: grid;
-    grid-template-columns: 70px 1fr;
-    gap: 4px 0;
-    margin: 0;
-    font-size: 11px;
-  }
-
-  .details dt {
-    color: var(--ui-text-2);
-  }
-
-  .details dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .details .id {
-    color: var(--ui-text-3);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 </style>

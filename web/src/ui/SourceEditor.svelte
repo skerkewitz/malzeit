@@ -102,9 +102,9 @@
     max-height: calc(100vh - 16px);
     box-sizing: border-box;
     padding: 0 16px 16px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--ui-line);
     border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--ui-shadow);
     font-size: 14px;
     resize: both;
     overflow: hidden;
@@ -115,7 +115,7 @@
   }
 
   dialog::backdrop {
-    background: rgba(0, 0, 0, 0.15);
+    background: var(--ui-backdrop);
   }
 
   header {
@@ -135,9 +135,9 @@
 
   header button {
     padding: 6px 14px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--ui-edge-strong);
     border-radius: 6px;
-    background: #fff;
+    background: var(--ui-surface);
     font: inherit;
     cursor: pointer;
   }
@@ -146,7 +146,7 @@
     flex: 1;
     min-height: 0;
     padding: 8px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--ui-edge-strong);
     border-radius: 6px;
     font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     resize: none;
@@ -157,7 +157,7 @@
     margin: 0;
     max-height: 30%;
     overflow: auto;
-    color: #c92a2a;
+    color: var(--ui-error);
     font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     white-space: pre-wrap;
   }

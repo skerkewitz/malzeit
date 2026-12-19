@@ -2,8 +2,8 @@
 
 ## 1. Start from the prototype
 
-- [ ] 1.1 Cherry-pick prototype commits 19c5a93 (C) and 733a35c (D) onto this branch, resolving nothing but conflicts; verify that `npm run check`, `npm run build` and `npm test` pass in `web/`
-- [ ] 1.2 Move the look into shared CSS custom properties in `web/src/ui/global.css` (font sizes, control height, greys, accent, radius, border, shadow) and use them in every panel; verify by screenshots of the toolbar, menu, inspector, quick bar and bottom left that they share one look
+- [x] 1.1 Cherry-pick prototype commits 19c5a93 (C) and 733a35c (D) onto this branch, resolving nothing but conflicts; verify that `npm run check`, `npm run build` and `npm test` pass in `web/`
+- [x] 1.2 Move the look into shared CSS custom properties in `web/src/ui/global.css` (font sizes, control height, greys, accent, radius, border, shadow) and use them in every panel; verify by screenshots of the toolbar, menu, inspector, quick bar and bottom left that they share one look
 
 ## 2. Layout, menu and board name
 

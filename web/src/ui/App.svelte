@@ -731,8 +731,8 @@
     left: 50%;
     transform: translateX(-50%);
     padding: 6px 12px;
-    border-radius: 8px;
-    background: #fff3bf;
+    border-radius: var(--ui-panel-radius);
+    background: var(--ui-warning);
     box-shadow: var(--ui-shadow);
     font: var(--ui-font);
     white-space: nowrap;

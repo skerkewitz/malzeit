@@ -54,9 +54,9 @@
     height: 24px;
     margin-left: -4px;
     padding: 0;
-    border: 2px solid #fff;
+    border: 2px solid var(--ui-surface);
     border-radius: 50%;
-    color: #fff;
+    color: var(--ui-on-color);
     font: 600 10px/1 system-ui, sans-serif;
     text-shadow: 0 0 2px rgba(0, 0, 0, 0.35);
   }

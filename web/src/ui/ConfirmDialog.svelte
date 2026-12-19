@@ -27,14 +27,14 @@
   dialog {
     max-width: 420px;
     padding: 20px 24px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--ui-line);
     border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--ui-shadow);
     font-size: 14px;
   }
 
   dialog::backdrop {
-    background: rgba(0, 0, 0, 0.15);
+    background: var(--ui-backdrop);
   }
 
   h2 {
@@ -54,16 +54,16 @@
 
   button {
     padding: 6px 14px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--ui-edge-strong);
     border-radius: 6px;
-    background: #fff;
+    background: var(--ui-surface);
     font: inherit;
     cursor: pointer;
   }
 
   .primary {
-    border-color: #1971c2;
-    background: #1971c2;
-    color: #fff;
+    border-color: var(--ui-accent);
+    background: var(--ui-accent);
+    color: var(--ui-on-color);
   }
 </style>
