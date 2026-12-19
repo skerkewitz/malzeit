@@ -36,7 +36,7 @@
 
 ## 6. Check it all
 
-- [ ] 6.1 Run the project's full verification (`python3 dev/check_adr.py`, `OPENSPEC_TELEMETRY=0 openspec validate --all --strict`, the server tests, and in `web/` `npm run check`, `npm run build`, `npm test`, `npm run e2e`) and check that it passes
+- [x] 6.1 Run the project's full verification (`python3 dev/check_adr.py`, `OPENSPEC_TELEMETRY=0 openspec validate --all --strict`, the server tests, and in `web/` `npm run check`, `npm run build`, `npm test`, `npm run e2e`) and check that it passes
 - [ ] 6.2 The owner tries the built app: draws, styles through the quick bar and the inspector, pins a bar and a Details popover, shares into a room; record the result in the pull request
 
 ## Workflow follow-up
