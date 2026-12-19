@@ -2,7 +2,7 @@
 
 malzeit is an endless-canvas whiteboard in the browser for sketching during calls at work:
 drawing first, with sticky notes, Mermaid diagrams and live collaboration on top.
-`docs/vision.md` describes the product, its users and the first version. Read it before
+`docs/vision.md` describes the product, its users and the first and second version. Read it before
 proposing a change.
 
 Everything in the repository is English, in code and in the docs.
@@ -79,7 +79,8 @@ When a change touches what a document describes, update that document in the sam
 | Document | Describes | Update when |
 |---|---|---|
 | `README.md` | What the repository is, its state, how to run and build it, the layout | A command, a top folder or the state changes |
-| `docs/vision.md` | The product: the problem, the users, the first version, open questions | The scope changes or an open question is answered |
+| `docs/vision.md` | The product: the problem, the users, the first and second version, open questions | The scope changes or an open question is answered |
+| `docs/missing-features.md` | What malzeit lacks compared with similar tools, and what it should get when | A missing feature is built, or its priority changes |
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes | A control is added or moved, or the look changes |
 | `openspec/specs/` | What malzeit does, per capability | Archiving an OpenSpec change, in the same pull request |
 | `openspec/config.yaml` | Context and rules for every OpenSpec change | A hard constraint is added or changed |
