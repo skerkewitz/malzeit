@@ -1,7 +1,7 @@
 // board-export: the export dialog, PNG and SVG downloads, and copying the image.
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { Board, expect, test } from "./fixtures";
+import { Board, expect, test, toolbar } from "./fixtures";
 import { images, pastePicture } from "./pictures";
 
 function dialog(board: Board) {
@@ -105,9 +105,9 @@ test("Ctrl+Shift+E opens the dialog for the whole board", async ({ board }) => {
   }
 });
 
-test("the toolbar's Export button opens the dialog", async ({ board }) => {
+test("Export in the menu opens the dialog", async ({ board }) => {
   await rect(board, 300, 200, 500, 300);
-  await board.button("Export").click();
+  await board.menu("Export");
   await expect(dialog(board)).toBeVisible();
 });
 
@@ -179,10 +179,10 @@ test("an empty board has nothing to export", async ({ board, page }) => {
 });
 
 test("with a selection, only the selected objects are exported", async ({ board }) => {
-  await board.button("Red").click();
+  await board.style("Red").click();
   await rect(board, 200, 200, 400, 300);
   await board.press("o");
-  await board.button("Green").click();
+  await board.style("Green").click();
   await board.drag([[600, 200], [800, 300]]);
   await select(board, 600, 250);
   expect(await board.selection()).toHaveLength(1);
@@ -198,10 +198,10 @@ test("with a selection, only the selected objects are exported", async ({ board 
 });
 
 test("without a selection, the whole board is exported", async ({ board }) => {
-  await board.button("Red").click();
+  await board.style("Red").click();
   await rect(board, 200, 200, 400, 300);
   await board.press("o");
-  await board.button("Green").click();
+  await board.style("Green").click();
   await board.drag([[600, 200], [800, 300]]);
   const png = await exportPng(board);
   // From x 200 to 800 and y 200 to 300, with the margin, at two pixels per unit.
@@ -373,11 +373,11 @@ test("an SVG text keeps its spaces and is as wide as on the board", async ({ boa
 });
 
 test("an SVG draws a red thick rectangle and a blue arrow with its head", async ({ board }) => {
-  await board.button("Red").click();
-  await board.button("Thick").click();
+  await board.style("Red").click();
+  await board.style("Thick").click();
   await rect(board, 200, 200, 400, 300);
-  await board.button("Blue").click();
-  await board.button("Medium").click();
+  await board.style("Blue").click();
+  await board.style("Medium").click();
   await board.press("a");
   await board.drag([[500, 250], [700, 250]]);
   const svg = await exportSvg(board);
@@ -465,7 +465,7 @@ test("without clipboard access the dialog has no Copy image", async ({ board, pa
     delete (window as { ClipboardItem?: unknown }).ClipboardItem;
   });
   await page.reload();
-  await expect(page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(page)).toBeVisible();
   await rect(board, 300, 200, 500, 300);
   await openExport(board);
   await expect(dialog(board).getByRole("button", { name: "Download PNG" })).toBeVisible();
@@ -478,7 +478,7 @@ test("a refused copy shows a message", async ({ board, page }) => {
     navigator.clipboard.write = () => Promise.reject(new DOMException("Refused", "NotAllowedError"));
   });
   await page.reload();
-  await expect(page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(page)).toBeVisible();
   await rect(board, 300, 200, 500, 300);
   await openExport(board);
   await dialog(board).getByRole("button", { name: "Copy image" }).click();

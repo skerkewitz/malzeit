@@ -74,12 +74,13 @@ test("a box selects the objects entirely inside it", async ({ board, page }) => 
 
 test("a Shift box adds to the selection", async ({ board }) => {
   await rect(board, 200, 200, 260, 260);
-  await rect(board, 400, 200, 460, 260);
+  await rect(board, 400, 400, 460, 460);
   const [a, b] = await board.ids();
   await board.press("v");
   await board.click(202, 230);
+  // The box starts below the selection, clear of its quick bar.
   await board.page.keyboard.down("Shift");
-  await board.drag([[380, 180], [480, 280]]);
+  await board.drag([[380, 380], [480, 480]]);
   await board.page.keyboard.up("Shift");
   expect(await board.selection()).toEqual([a, b]);
 });

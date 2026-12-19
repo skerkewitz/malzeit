@@ -1,0 +1,258 @@
+<script lang="ts">
+  // One quick bar: for the selection (live), or pinned for the objects it was opened for. It
+  // holds colours, widths (note colours for notes), the one thing the objects have to offer (an
+  // image's details, a diagram's source) and Delete; for a mixed set only what all share.
+  //
+  // The live bar sits above the selection, below it when there is no room, and steps aside
+  // while the user drags, draws, pans or writes. Moved by its grip, it stays where it was
+  // dropped until the selection changes (QuickBar resets `at`). Pinned, it stays at `at` and
+  // keeps acting on its own objects. Its Details popover opens beside the objects, never over
+  // them, and can be moved and pinned too; a pinned popover is QuickBar's.
+  import { untrack } from "svelte";
+  import type { Area, BoardObject, Engine, EngineState } from "../engine";
+  import Icon from "./Icon.svelte";
+  import ImageDetails from "./ImageDetails.svelte";
+  import LinkLine from "./LinkLine.svelte";
+  import StyleControls from "./StyleControls.svelte";
+  import { objectsStyle } from "./styleChoice";
+  import { barPlace, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
+
+  let {
+    engine,
+    state: es,
+    ids,
+    live,
+    pinned,
+    at,
+    area,
+    hidden = false,
+    pinnedImages,
+    onmove,
+    onpin,
+    onpinpopover,
+    onshowpinned,
+    oneditor,
+  }: {
+    engine: Engine;
+    state: EngineState;
+    /** The objects the bar acts on: the selection, or those it was pinned for. */
+    ids: string[];
+    /** Whether this is the selection's bar. */
+    live: boolean;
+    pinned: boolean;
+    /** Where the bar was dropped or pinned; null while it follows its objects. */
+    at: Point | null;
+    area: Size;
+    /** Whether to leave the bar out, as for a selection that has a pinned bar already. */
+    hidden?: boolean;
+    /** The images that have a pinned Details popover. */
+    pinnedImages: Set<string>;
+    onmove: (at: Point) => void;
+    /** Pins the bar at `at`, or unpins it with null. */
+    onpin: (at: Point | null) => void;
+    /** Pins the Details popover of image `id` at `at`. */
+    onpinpopover: (id: string, at: Point) => void;
+    /** Brings the pinned Details popover of image `id` to the front. */
+    onshowpinned: (id: string) => void;
+    oneditor: (id: string) => void;
+  } = $props();
+
+  /** The bands the tool bar at the top and the zoom at the bottom take. */
+  const BANDS = { top: 60, bottom: 56 };
+  const POPOVER_WIDTH = 260;
+
+  // --- following the objects ----------------------------------------------------------------
+
+  let box: Area | null = $state(null);
+  let busy = $state(false);
+  /** Whether the bar's own objects are being dragged, which hides even a pinned bar. */
+  let dragged = $state(false);
+
+  $effect(() => {
+    const wanted = ids;
+    return untrack(() =>
+      followDrawn(engine, () => {
+        const next = wanted.length ? engine.boxOf(wanted) : null;
+        if (!sameRect(next, box)) box = next;
+        const now = engine.busy() || engine.writing();
+        if (now !== busy) busy = now;
+        const selected = engine.busy() ? engine.getSelection() : [];
+        const mine = selected.length > 0 && wanted.some((id) => selected.includes(id));
+        if (mine !== dragged) dragged = mine;
+      }),
+    );
+  });
+
+  // --- what the objects are -------------------------------------------------------------------
+
+  let objects: BoardObject[] = $derived.by(() => {
+    void es;
+    const wanted = new Set(ids);
+    return engine.getObjects().filter((o) => wanted.has(o.id));
+  });
+  let info = $derived.by(() => {
+    void es;
+    return engine.describe(ids);
+  });
+  let style = $derived(objectsStyle(objects));
+
+  // The live bar acts as the inspector does, so that new objects take the style too; a pinned
+  // bar changes only its own objects.
+  function setColor(value: string): void {
+    if (live) engine.setColor(value);
+    else engine.restyleObjects(ids, { color: value });
+  }
+
+  function setWidth(value: number): void {
+    if (live) engine.setWidth(value);
+    else engine.restyleObjects(ids, { width: value });
+  }
+
+  // --- place ----------------------------------------------------------------------------------
+
+  let barW = $state(0);
+  let barH = $state(0);
+  let shown = $derived(!hidden && objects.length > 0 && (pinned ? !dragged : box !== null && onScreen(box, area) && !busy));
+  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, BANDS) : null);
+  let bar: Rect | null = $derived.by(() => {
+    if (at) return { ...keepInside(at, { w: barW, h: barH }, area), w: barW, h: barH };
+    return auto ? { x: auto.x, y: auto.y, w: barW, h: barH } : null;
+  });
+
+  // --- the Details popover, while not pinned ----------------------------------------------
+
+  let image = $derived(info.image);
+  let details = $state(false);
+  let popAt: Point | null = $state(null);
+  let popH = $state(0);
+  let popPinnedHere = $derived(image !== null && pinnedImages.has(image.id));
+  let popShown = $derived(details && shown && image !== null && !popPinnedHere);
+  let pop: Rect | null = $derived.by(() => {
+    const size = { w: POPOVER_WIDTH, h: popH };
+    if (popAt) return { ...keepInside(popAt, size, area), ...size };
+    if (!box) return null;
+    // Below the objects, or below the bar when that is below them.
+    const under = !at && auto?.below ? auto.y + barH : box.y + box.h;
+    return { ...popoverPlace(box, size, area, BANDS, under), ...size };
+  });
+
+  function closeDetails(): void {
+    details = false;
+    popAt = null;
+  }
+
+  // Other objects (a new selection): the popover closes.
+  let shownFor = "";
+  $effect(() => {
+    const key = ids.join(",");
+    if (key === shownFor) return;
+    shownFor = key;
+    untrack(closeDetails);
+  });
+
+  function pinPopover(): void {
+    if (!image || !pop) return;
+    onpinpopover(image.id, { x: pop.x, y: pop.y });
+    closeDetails();
+  }
+
+  function togglePin(): void {
+    if (pinned) onpin(null);
+    else if (bar) onpin({ x: bar.x, y: bar.y });
+  }
+
+  // Keeps the focus where it is, so a click on the bar does not end the text being written
+  // through a lost focus.
+  const keepFocus = (e: MouseEvent) => e.preventDefault();
+</script>
+
+{#if shown && bar && (at || pinned)}
+  <LinkLine from={bar} to={box} width={area.w} height={area.h} />
+{/if}
+{#if popShown && pop && popAt}
+  <LinkLine from={pop} to={box} width={area.w} height={area.h} />
+{/if}
+
+{#if shown && bar}
+  <div
+    class="bar ui-panel"
+    class:ui-pinned={pinned}
+    role="toolbar"
+    aria-label={pinned ? "Pinned quick bar" : "Quick bar"}
+    style:left="{bar.x}px"
+    style:top="{bar.y}px"
+    bind:offsetWidth={barW}
+    bind:offsetHeight={barH}
+  >
+    <!-- The grip moves the bar by pointer only; the keyboard needs no moving. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <span class="ui-grip" title="Drag to move" onpointerdown={(e) => grab(e, bar, area, onmove)}><Icon name="grip" size={14} /></span>
+    <StyleControls choice={style} layout="bar" oncolor={setColor} onwidth={setWidth} />
+    {#if info.diagram}
+      {@const diagram = info.diagram}
+      <button type="button" class="ui-text-btn" title="Edit the Mermaid source" onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>
+        <Icon name="code" size={14} />Edit source
+        {#if diagram.error}<span class="error-dot" role="status" aria-label="The source has an error"></span>{/if}
+      </button>
+    {:else if image}
+      <button
+        type="button"
+        class="ui-text-btn"
+        title={popPinnedHere ? "The details of this image are pinned" : "Name, description and details of the image"}
+        aria-expanded={details || popPinnedHere}
+        onmousedown={keepFocus}
+        onclick={() => (popPinnedHere ? onshowpinned(image.id) : details ? closeDetails() : (details = true))}
+      >
+        <Icon name="info" size={14} />Details
+      </button>
+    {/if}
+    {#if style.kind || info.diagram || image}<span class="ui-divider"></span>{/if}
+    <button type="button" class="ui-icon-btn ui-small" title="Delete (Del)" aria-label="Delete" onmousedown={keepFocus} onclick={() => engine.deleteObjects(ids)}>
+      <Icon name="trash" size={15} />
+    </button>
+    <button
+      type="button"
+      class="ui-icon-btn ui-small ui-pin"
+      title={pinned ? "Unpin and close" : "Pin here: stays open for these objects"}
+      aria-label="Pin the quick bar"
+      aria-pressed={pinned}
+      onmousedown={keepFocus}
+      onclick={togglePin}
+    >
+      <Icon name="pin" size={14} />
+    </button>
+  </div>
+{/if}
+
+{#if popShown && pop && image}
+  <ImageDetails
+    {engine}
+    {image}
+    x={pop.x}
+    y={pop.y}
+    width={POPOVER_WIDTH}
+    bind:height={popH}
+    pinned={false}
+    ongrab={(e) => grab(e, pop, area, (p) => (popAt = p))}
+    onpin={pinPopover}
+    onclose={closeDetails}
+  />
+{/if}
+
+<style>
+  .bar {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 4px 3px 2px;
+    white-space: nowrap;
+  }
+
+  .error-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ui-error);
+  }
+</style>

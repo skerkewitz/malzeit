@@ -1,0 +1,79 @@
+# How malzeit's interface is arranged
+
+This page gives the principles behind the layout of the page and how to place a new control.
+The layout itself, and the prototypes it was chosen from, are in the decision record
+ADR-6HP8KHFY. `vision.md` says who uses malzeit: engineers in a call, drawing with a mouse
+about 95% of the time.
+
+## The page
+
+```
++--------------------------------------------------------------+-----------+
+| [=] Board name          [ tools with their keys ]            | Inspector |
+|                                                              |  people,  |
+|                   +---------------------+                    |  Share    |
+|                   | quick bar           |                    |-----------|
+|                   +---------------------+                    |  style    |
+|                      [ selection ]  [ popover ]              |  details  |
+|                                                              |  room     |
+| [- 100% +] [undo redo]                                       |  hint     |
++--------------------------------------------------------------+-----------+
+```
+
+## Principles
+
+**Place a control by how often it is used.** What is used all the time is closest to the work:
+the tools at the top centre, the quick bar at the selection itself. What is used now and then
+sits at the edge: zoom and undo at the bottom left, the inspector on the right. What is used a
+few times a session goes into the menu at the top left: open, save, export, a new board or room.
+
+**Show the keys.** Every tool button shows its key, and the menu shows the keys of its items.
+People learn the keys by seeing them, and in a call the hands are on the mouse most of the time,
+so a button is never only reachable by key.
+
+**Never cover what is being edited.** The quick bar goes above the selection, below it when
+there is no room above, and inside the board in any case. Popovers and the Mermaid source
+editor open beside their object, to the right, else the left, else below. While something is
+drawn, moved, written or the board is panned, the quick bar hides.
+
+**Keep the frame quiet.** The board is white and is the page. The controls around it are small,
+grey and flat, in one look shared through the custom properties in `web/src/ui/global.css`.
+Nothing is coloured to draw attention: Share is a plain button in the inspector's header, not
+a call to action. Colour on the controls means a state, such as the active tool or a pinned
+panel.
+
+**Two views of the same object: the inspector is the full one, the quick bar the short one.**
+The inspector shows everything about the selection, or about the next object of the active tool
+when nothing is selected. The quick bar holds what is changed most often, colours and widths or
+note colours, and leads to the rest through Details or Edit source. The quick bar's colours,
+widths, image details and diagram source are also in the inspector, and Delete is also the
+Delete key, so nothing is reachable only from the bar.
+
+**What the user moves stays where it was put.** A quick bar can be dragged by its grip and
+pinned. A pinned bar or popover stays tied to its own objects, whatever is selected later, and
+goes away only when it is unpinned, when a tool other than Select or Lasso is picked, or when
+its objects are deleted. A dashed line shows which objects it belongs to.
+
+**Things that belong together sit together.** The board's name is next to the menu that saves
+it, the people in the room next to Share, zoom next to undo because both are about the view and
+the history rather than about one object.
+
+**The controls do not draw.** A click or a drag on a control never reaches the board, and keys
+typed into a field are text, not tool keys.
+
+## Placing a new control
+
+Ask, in this order:
+
+1. **Does it act on the selected objects?** Then it goes into the inspector, in the section of
+   those objects. If people will change it several times in a sketch, it also goes into the quick
+   bar, as a button or a popover, not as a field.
+2. **Is it a tool, something that makes new objects?** Then it goes into the toolbar with a key.
+   Its style for new objects goes into the inspector's tool section.
+3. **Does it change the view or the history?** Then it goes to the bottom left.
+4. **Does it act on the whole board or the room?** Then it goes into the menu if it is used a few
+   times a session, or into the inspector's room section if it is about the people.
+5. **Does it open something larger, an editor or a dialog?** Then it opens beside the object it
+   belongs to, or in the middle of the board if it belongs to none.
+
+A control that fits none of these is a sign that the feature needs thought before a place.

@@ -19,7 +19,7 @@ test("a drag across two strokes removes both", async ({ board, page }) => {
 });
 
 test("a fast flick does not jump over a thin line", async ({ board, page }) => {
-  await board.button("Thin").click();
+  await board.style("Thin").click();
   await board.drag([[400, 200], [400, 400]]);
   await board.press("e");
   await page.mouse.move(100, 300);

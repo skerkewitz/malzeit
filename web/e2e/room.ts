@@ -1,7 +1,7 @@
 // Helpers for browser tests with several people in one room: each person is a page of their
 // own browser context, checked like the single page of fixtures.ts.
 import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
-import { Board, type BoardObject } from "./fixtures";
+import { Board, type BoardObject, toolbar } from "./fixtures";
 
 export interface RoomInfo {
   people: { client: string; name: string; colour: string }[];
@@ -26,12 +26,14 @@ export class Person extends Board {
 
   /** The names in the row of people, as it shows them. */
   async row(): Promise<string[]> {
-    return this.page.getByLabel("People in the room").locator(".person").allInnerTexts();
+    // The row shows initials; each person's name is in their label.
+    const people = this.page.getByRole("group", { name: "People in the room" }).locator(".person");
+    return people.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? ""));
   }
 
   /** Shares the board and returns the room's link, closing the link dialog. */
   async share(): Promise<string> {
-    await this.button("Share").click();
+    await this.inspector().getByRole("button", { name: "Share", exact: true }).click();
     const link = this.page.getByRole("textbox", { name: "Room link" });
     await expect(link).toBeVisible();
     const url = await link.inputValue();
@@ -106,7 +108,7 @@ export const test = base.extend<{ people: People }>({
       });
       opened.push({ context, errors, foreign });
       await page.goto(path);
-      await expect(page.getByRole("toolbar")).toBeVisible();
+      await expect(toolbar(page)).toBeVisible();
       const person = new Person(page, context);
       await person.frame();
       return person;

@@ -1,12 +1,27 @@
 <script lang="ts">
   // The source editor (mermaid-diagrams spec, "Source editor"): a modal dialog, so the browser
   // dims the page, keeps it from reacting and shows only one; moved by its title bar, resized
-  // at its corner. The whole edit, from opening to closing, is one step in the history.
+  // at its corner. The whole edit, from opening to closing, is one step in the history. It
+  // opens beside the diagram when there is room, so that the diagram stays in sight.
   import { onMount } from "svelte";
-  import type { Engine } from "../engine";
+  import type { Area, Engine } from "../engine";
+  import { popoverPlace } from "./placement";
   import { editSource, type SourceEditing } from "./sourceEditing";
 
-  let { engine, id, error, onclose }: { engine: Engine; id: string; error: string | null; onclose: () => void } = $props();
+  let {
+    engine,
+    id,
+    error,
+    near = null,
+    onclose,
+  }: {
+    engine: Engine;
+    id: string;
+    error: string | null;
+    /** The diagram on screen, in pixels from the window's top left corner, to open beside. */
+    near?: Area | null;
+    onclose: () => void;
+  } = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
   let area: HTMLTextAreaElement | undefined = $state();
@@ -18,6 +33,14 @@
     text = diagram?.type === "mermaid" ? diagram.source : "";
     editing = editSource(engine, id);
     dialog?.showModal();
+    if (dialog && near) {
+      const rect = dialog.getBoundingClientRect();
+      const room = { w: window.innerWidth, h: window.innerHeight };
+      const at = popoverPlace(near, { w: rect.width, h: rect.height }, room, { top: 8, bottom: 8 }, near.y + near.h);
+      // Only beside: the middle of the window when it would cover the diagram.
+      const covers = at.x < near.x + near.w && at.x + rect.width > near.x && at.y < near.y + near.h && at.y + rect.height > near.y;
+      if (!covers) Object.assign(dialog.style, { margin: "0", left: `${at.x}px`, top: `${at.y}px` });
+    }
     area?.focus();
     area?.setSelectionRange(text.length, text.length);
   });
@@ -79,9 +102,9 @@
     max-height: calc(100vh - 16px);
     box-sizing: border-box;
     padding: 0 16px 16px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--ui-line);
     border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--ui-shadow);
     font-size: 14px;
     resize: both;
     overflow: hidden;
@@ -92,7 +115,7 @@
   }
 
   dialog::backdrop {
-    background: rgba(0, 0, 0, 0.15);
+    background: var(--ui-backdrop);
   }
 
   header {
@@ -112,9 +135,9 @@
 
   header button {
     padding: 6px 14px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--ui-edge-strong);
     border-radius: 6px;
-    background: #fff;
+    background: var(--ui-surface);
     font: inherit;
     cursor: pointer;
   }
@@ -123,7 +146,7 @@
     flex: 1;
     min-height: 0;
     padding: 8px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--ui-edge-strong);
     border-radius: 6px;
     font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     resize: none;
@@ -134,7 +157,7 @@
     margin: 0;
     max-height: 30%;
     overflow: auto;
-    color: #c92a2a;
+    color: var(--ui-error);
     font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     white-space: pre-wrap;
   }

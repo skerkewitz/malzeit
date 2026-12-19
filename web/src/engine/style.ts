@@ -1,4 +1,5 @@
 // The colours and widths new objects are drawn with (drawing-style spec).
+import type { BoardObject } from "./types";
 
 export const COLORS = [
   { name: "Black", value: "#1e1e1e" },
@@ -36,4 +37,22 @@ export const DEFAULT_STYLE: Style = { color: COLORS[0].value, width: WIDTHS[1].v
 /** The font size of text written with `width` selected. */
 export function textSizeFor(width: number): number {
   return (WIDTHS.find((w) => w.value === width) ?? WIDTHS[1]).textSize;
+}
+
+/** `object` in `color`: a note colour recolours notes, a line colour every other object but
+ * diagrams and images, which keep their look; anything else is left as it is (drawing-style
+ * spec, "Style applies to the selection"; images spec, "Style leaves images alone"). */
+export function recoloured(object: BoardObject, color: string): BoardObject {
+  if (NOTE_COLORS.some((c) => c.value === color)) return object.type === "note" ? { ...object, color } : object;
+  if (!COLORS.some((c) => c.value === color)) return object;
+  return object.type === "note" || object.type === "mermaid" || object.type === "image" ? object : { ...object, color };
+}
+
+/** `object` at `width`: lines and shapes take the width, a text the size that goes with it;
+ * notes, diagrams and images are left as they are, and so is everything for another value. */
+export function rewidened(object: BoardObject, width: number): BoardObject {
+  if (!WIDTHS.some((w) => w.value === width)) return object;
+  if (object.type === "note" || object.type === "mermaid" || object.type === "image") return object;
+  if (object.type === "text") return { ...object, size: textSizeFor(width) };
+  return { ...object, width };
 }

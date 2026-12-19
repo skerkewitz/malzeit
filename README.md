@@ -9,7 +9,7 @@ Python 3 and contacts no service outside.
 let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with arrows, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for and what the first version
-contains.
+contains, `docs/ui-philosophy.md` how its controls are arranged.
 
 ## Run it
 
@@ -35,8 +35,11 @@ The server prints the address to open on your machine and the addresses colleagu
 same network can open. Options: `--port 9000` for another port, `--host 127.0.0.1` to allow
 only your own machine; `./malzeit.sh --help` lists them all.
 
-How to use it: pick a tool in the toolbar at the top, or with its key, and drag with the left
-mouse button. A tool stays active until you pick another.
+How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
+drag with the left mouse button. A tool stays active until you pick another. The menu at the
+top left opens, saves and exports boards and starts a new one, next to the board's name; zoom
+and undo are at the bottom left, and the inspector on the right shows everything about the
+selection.
 
 | Key | Tool | What a drag does |
 |---|---|---|
@@ -51,7 +54,7 @@ mouse button. A tool stays active until you pick another.
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note |
 | `E` | Eraser | Removes every object the pointer touches: a note or diagram anywhere, a rectangle or ellipse only at its outline |
 
-The button after the pen switches shape recognition on and off; the browser remembers it. While
+The switch at the end of the toolbar turns shape recognition on and off; the browser remembers it. While
 it is on, a pen stroke that looks like a line, an arrow, a rectangle or an ellipse becomes that
 shape when you let go of the button, in the stroke's colour and width. A rectangle or ellipse
 fills the box the stroke spans; a box drawn clearly tilted stays a stroke. Draw an arrow in
@@ -72,23 +75,32 @@ from the Windows clipboard history (Windows+V); a paste lands under the pointer,
 from another program becomes a text, or a diagram if Mermaid reads it as one. The stuck end of a line or arrow follows its object when
 that is moved or resized, and lets go when the line is moved without it.
 
-The toolbar has six colours and three widths (thin, medium, thick); they apply to everything
-drawn after you pick them, and to the selected objects. Text takes its size from the width.
-While the note tool is active, or only notes are selected, the toolbar shows six note colours
-instead (yellow, orange, pink, purple, blue, green); picking one while a note is open
-recolours that note. Diagrams keep their look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
-(Command on macOS), as do the arrows at the end of the toolbar. One eraser drag is one change,
-and so is one move or resize.
+With a drawing tool active, the inspector shows six colours and three widths (thin, medium,
+thick) for what you draw next. With objects selected it shows theirs, and picking one changes
+them and what you draw next. Text takes its size from the width. While the note tool is active,
+or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
+green); picking one while a note is open recolours that note. Diagrams and images keep their
+look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
+(Command on macOS), as do the buttons at the bottom left. One eraser drag is one change, and so
+is one move or resize.
+
+A quick bar appears above the selection, or below it when there is no room above, with the
+colours and widths or the note colours, Details for an image, Edit source for a diagram, and
+Delete. It hides while you draw, move, write or pan. Details opens a popover beside the image,
+never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
+keep it open for its own objects while you select others. A dashed line shows what it belongs
+to. A pinned panel goes away when you unpin it (unpinning a bar closes its popovers too), pick a
+tool other than Select or Lasso, or its objects are deleted.
 
 `M` or the diagram button after the tools adds a Mermaid diagram under the pointer, a
-flowchart from "Start" to "End", and opens its source editor. The editor floats above the page
-and dims it; move it by its title bar, resize it at its bottom right corner, and close it with
+flowchart from "Start" to "End", and opens its source editor. The editor opens beside the
+diagram, or in the middle when there is no room beside it, and dims the page; move it by its title bar, resize it at its bottom right corner, and close it with
 Close or Escape. The board redraws the diagram shortly after you stop typing. While the source
 has an error, the board keeps the last drawing and the editor shows Mermaid's message with the
 line. Every diagram type Mermaid offers works, drawn in black and white in the board's font.
-The inspector on the right edge shows the source of the one selected diagram, to edit in
-place, with a button that opens the editor; its arrow collapses it to a strip, and the browser
-remembers that. When a new source draws larger or smaller, the diagram keeps its top left
+The inspector shows the source of the one selected diagram, to edit in place, with a button
+that opens the editor. The button in the inspector's header collapses it to a small bar at the
+top right, and the browser remembers that. When a new source draws larger or smaller, the diagram keeps its top left
 corner and the scale you resized it to. Inserting a diagram is one change, and so is one edit
 of its source, from opening the editor to closing it. A copied diagram pastes into other
 programs as its source. A diagram loads nothing from outside: an image in a label shows as
@@ -103,15 +115,15 @@ above 4 MB. An image moves, resizes with its proportions kept and erases like a 
 stick to it. The inspector shows its size, format and file size, and takes a name and a
 description. A picture given only as a web address is not loaded.
 
-Ctrl+S or the Save button next to undo and redo downloads the board as a `.malzeit` file
+Ctrl+S or Save in the menu downloads the board as a `.malzeit` file
 (Command+S on macOS), also while you write a text or note. A new board is named after the
 date and time, such as `malzeit-2026-12-18-1430.malzeit`; an opened board keeps the name of
-its file. Where the file goes is up to the browser. Ctrl+O or the Open button opens a
+its file. Where the file goes is up to the browser. Ctrl+O or Open in the menu opens a
 `.malzeit` file, and so does dropping one on the page. The opened board replaces the current
 one and starts a new undo history; if the current board has unsaved changes, malzeit asks
 first. The window title shows the board's name, with a bullet while it has unsaved changes.
-With nothing selected, the inspector shows the board: type a name into "Board name" to rename
-it, which is not an undo step. "New board" starts an empty board without a name and with a
+Type a name into the field next to the menu to rename the board, which is not an undo step.
+"New board" in the menu starts an empty board without a name and with a
 new undo history, after asking when the board is not empty; what is not saved to a file is
 gone then. A file holds the pictures of its images as base64; a board without images is saved in the
 format malzeit 0.1.0 reads.
@@ -124,26 +136,27 @@ one may arrive as `name (1).malzeit`), so save boards you want to keep to a file
 into the browser's IndexedDB, which has more room, and those no kept board shows any more are
 removed when malzeit starts.
 
-Ctrl+Shift+E or the Export button next to Save exports the selected objects, or the whole board
+Ctrl+Shift+E or Export in the menu exports the selected objects, or the whole board
 when nothing is selected, as an image cropped to them with a small margin. Pick a white or a
 transparent background, then download a PNG, at two pixels per board unit, or an SVG, whose
 texts stay text, the labels of diagrams included. The file takes the board's name, such as `architecture.png`. Copy image puts
 the PNG on the clipboard, ready to paste into a chat; browsers allow that only on `localhost`,
 so a colleague who opens malzeit at a network address downloads the image instead.
 
-The Share button turns the board into a room: malzeit asks for your screen name the first
+Share in the inspector's header turns the board into a room: malzeit asks for your screen name the first
 time, and the address becomes the room's link, which the dialog lets you copy. On the machine
 running the server it shows one link per network address, for colleagues to open. Whoever
 opens the link types a screen name and is in. Everyone in the room draws at the same time; a
 stroke, a move or an erase shows on the other boards while it happens. Each person's pointer
-shows on the others' boards as a dot in their colour with their name. The row at the top
-right lists everyone in the room; click a name to follow that person, so that your view shows
+shows on the others' boards as a dot in their colour with their name. The inspector's
+header shows everyone in the room by the first letter of their name, also when it is collapsed;
+click someone to follow that person, so that your view shows
 what theirs shows, and click it again, or pan or zoom yourself, to stop. Undo and redo take
 back only your own changes, also when you erased or moved what a colleague drew. Opening a
-file in a room asks first, because it replaces the board for everyone. Leave goes back to
-your own board, which a room never changes; Room link shows the link again, and so does the
-inspector when nothing is selected, with a Copy button. There the button reads "New room": it
-leaves the room, which goes on for the others, and starts a new, empty one, for example for
+file in a room asks first, because it replaces the board for everyone. In a room the same
+button shows the link again, and so does the inspector when nothing is selected, with Copy,
+New room and Leave. Leave goes back to your own board, which a room never changes. New room,
+there or in the menu, leaves the room, which goes on for the others, and starts a new, empty one, for example for
 another group of people.
 
 A room lives in the server's memory: it stays while the server runs, also when everyone has
@@ -154,7 +167,8 @@ server open, and a browser opens at most six to one server, so use a room in at 
 of the same browser; one tab per person is the normal case.
 
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
-wheel to zoom; click the percentage in the bottom right corner to go back to 100%. Add
+wheel to zoom, or use the buttons at the bottom left, which step through 10% to 800%; click
+the percentage between them to go back to 100%. Add
 `?tune` to the address for a panel that changes how strongly the pen smooths, how closely
 a stroke has to match a shape to be recognised, and how pictures are scaled and encoded, with
 the format and size the last picture got.
@@ -207,6 +221,7 @@ behind one transport interface in `web/src/room/`, so that WebSocket can replace
 | `server/` | The Python server (standard library only) and its tests |
 | `web/` | The browser app: `src/engine/` is the canvas engine in plain TypeScript, `src/ui/` the Svelte components around it, `tests/` the unit tests, `e2e/` the browser tests |
 | `docs/vision.md` | The product: the problem, the users, the first version, open questions |
+| `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
 | `dev/` | Scripts for development: `new_adr.py`, `check_adr.py`, `package.py` |

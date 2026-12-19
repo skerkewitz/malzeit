@@ -80,6 +80,7 @@ When a change touches what a document describes, update that document in the sam
 |---|---|---|
 | `README.md` | What the repository is, its state, how to run and build it, the layout | A command, a top folder or the state changes |
 | `docs/vision.md` | The product: the problem, the users, the first version, open questions | The scope changes or an open question is answered |
+| `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes | A control is added or moved, or the look changes |
 | `openspec/specs/` | What malzeit does, per capability | Archiving an OpenSpec change, in the same pull request |
 | `openspec/config.yaml` | Context and rules for every OpenSpec change | A hard constraint is added or changed |
 | `docs/ADR.md`, `docs/adr/*.md` | Why a decision was taken | A decision is made or changed: a new record |

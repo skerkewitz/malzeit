@@ -1,5 +1,5 @@
 // board-files, and opening in undo-history.
-import { Board, expect, test } from "./fixtures";
+import { Board, expect, test, toolbar } from "./fixtures";
 import { openFile, question, save } from "./files";
 
 /** Drops a file with the given name and content on the page at (x, y). */
@@ -65,13 +65,13 @@ test("Ctrl+S downloads the board as a .malzeit file", async ({ board }) => {
   expect(data.malzeit).toBe(1);
   expect(data.objects).toEqual(await board.objects());
   // Saving changes nothing on the board.
-  await expect(board.button("Undo")).toBeEnabled();
+  await expect(board.history("Undo")).toBeEnabled();
   expect(await board.objects()).toHaveLength(2);
 });
 
 test("the Save button downloads the board too", async ({ board, page }) => {
   await board.drag([[200, 300], [400, 300]]);
-  const [download] = await Promise.all([page.waitForEvent("download"), board.button("Save").click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), board.menu("Save")]);
   expect(download.suggestedFilename()).toMatch(/\.malzeit$/);
 });
 
@@ -86,8 +86,8 @@ test("Ctrl+S while writing a note finishes it and saves it", async ({ board, pag
 
 test("a file holds every kind of object with all its properties", async ({ board, page }) => {
   await board.drag([[100, 600], [200, 650], [300, 600]]);
-  await board.button("Red").click();
-  await board.button("Thick").click();
+  await board.style("Red").click();
+  await board.style("Thick").click();
   await board.press("l");
   await board.drag([[100, 200], [300, 200]]);
   await board.press("o");
@@ -97,7 +97,7 @@ test("a file holds every kind of object with all its properties", async ({ board
   await page.keyboard.type("Hello");
   await board.press("Escape");
   await board.press("n");
-  await board.button("Pink").click();
+  await board.style("Pink").click();
   await board.click(800, 400);
   await page.keyboard.type("API");
   await board.press("Escape");
@@ -170,7 +170,7 @@ test("a file dropped on the canvas opens", async ({ board }) => {
 
 test("a saved board comes back whole when the file is opened", async ({ board, browser, baseURL }) => {
   await board.drag([[100, 600], [200, 650], [300, 600]]);
-  await board.button("Red").click();
+  await board.style("Red").click();
   await board.press("l");
   await board.drag([[100, 200], [300, 200]]);
   await note(board, 800, 400, "API");
@@ -181,7 +181,7 @@ test("a saved board comes back whole when the file is opened", async ({ board, b
   const context = await browser.newContext({ baseURL });
   const other = new Board(await context.newPage());
   await other.page.goto("/?test");
-  await expect(other.page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(other.page)).toBeVisible();
   await openFile(other, name, JSON.stringify(data));
   expect(await other.objects()).toEqual(objects);
   await context.close();
@@ -211,8 +211,8 @@ for (const [what, name, content, says] of [
 
 test("a small board opens centred at 100%", async ({ board }) => {
   await openFile(board, "one.malzeit", boardFile([{ ...NOTE, id: "n", x: 1000, y: 1000 }]));
-  // The note's middle (1100, 1100) in the middle of the 920 x 800 canvas beside the inspector.
-  expect(await board.view()).toEqual({ x: 640, y: 700, zoom: 1 });
+  // The note's middle (1100, 1100) in the middle of the 960 x 800 canvas beside the inspector.
+  expect(await board.view()).toEqual({ x: 620, y: 700, zoom: 1 });
 });
 
 test("a large board opens zoomed out so that everything shows", async ({ board }) => {
@@ -223,7 +223,7 @@ test("a large board opens zoomed out so that everything shows", async ({ board }
   for (const cx of [0, 4800]) {
     const sx = (cx - x) * zoom;
     expect(sx).toBeGreaterThanOrEqual(0);
-    expect(sx).toBeLessThanOrEqual(920);
+    expect(sx).toBeLessThanOrEqual(960);
   }
   expect((50 - y) * zoom).toBeCloseTo(400, 0);
 });
@@ -305,7 +305,7 @@ test("a new board takes the saved name for the title", async ({ board, page }) =
 test("opening a file starts a new history", async ({ board }) => {
   await board.drag([[200, 600], [400, 600]]);
   await openFile(board, "two.malzeit", twoNotes, { answer: "Replace" });
-  await expect(board.button("Undo")).toBeDisabled();
+  await expect(board.history("Undo")).toBeDisabled();
   await board.press("Control+z");
   expect((await board.objects()).map((o) => o.id)).toEqual(["n1", "n2"]);
 });

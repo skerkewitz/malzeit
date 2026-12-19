@@ -8,14 +8,19 @@ as a PNG or SVG image, as a download or on the clipboard.
 ## Requirements
 
 ### Requirement: Export dialog
-Ctrl+Shift+E (Command+Shift+E on macOS) and the toolbar's Export button SHALL open the export
-dialog, also while a text or note is open, which is finished first. The dialog SHALL say what
-will be exported and offer the background, Copy image, Download PNG, Download SVG and Cancel.
-Cancel and Escape SHALL close it without exporting; a download or a copy SHALL close it too.
+Ctrl+Shift+E (Command+Shift+E on macOS) and Export in the menu (see `page-layout`) SHALL open the
+export dialog, also while a text or note is open, which is finished first. The dialog SHALL say
+what will be exported and offer the background, Copy image, Download PNG, Download SVG and
+Cancel. Cancel and Escape SHALL close it without exporting; a download or a copy SHALL close it
+too.
 
 #### Scenario: Open with the key
 - **WHEN** the board has a rectangle and the user presses Ctrl+Shift+E
 - **THEN** the export dialog opens and says that the whole board will be exported
+
+#### Scenario: Open from the menu
+- **WHEN** the board has a rectangle and the user chooses Export in the menu
+- **THEN** the export dialog opens
 
 #### Scenario: Export while writing
 - **WHEN** the user is writing "API" in a new note and presses Ctrl+Shift+E

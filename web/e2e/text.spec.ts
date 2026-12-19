@@ -2,7 +2,7 @@
 import { expect, test } from "./fixtures";
 
 test("a click opens a field at that spot, and the text appears in the selected style", async ({ board, page }) => {
-  await board.button("Red").click();
+  await board.style("Red").click();
   await board.press("t");
   await board.click(200, 300);
   await expect(board.textField()).toBeFocused();

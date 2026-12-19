@@ -179,7 +179,7 @@ test.describe("the same board for everyone", () => {
     await anna.page.mouse.move(400, 300);
     await anna.page.mouse.down();
     await anna.page.mouse.move(600, 300, { steps: 4 });
-    await stefan.button("Blue").click();
+    await stefan.style("Blue").click();
     await anna.page.mouse.move(700, 300, { steps: 4 });
     await anna.page.mouse.up();
     await anna.synced();
@@ -255,7 +255,7 @@ test.describe("undo in a room", () => {
     await stefan.press("r");
     await stefan.drag([[600, 300], [700, 400]]);
     await expect.poll(() => types(anna)).toEqual(["rect"]);
-    await expect(anna.button("Redo")).toBeEnabled();
+    await expect(anna.history("Redo")).toBeEnabled();
     await anna.press("Control+y");
     await expect.poll(() => types(stefan)).toEqual(["rect", "stroke"]);
   });
@@ -270,7 +270,7 @@ test.describe("undo in a room", () => {
     await expect.poll(async () => (await stefan.objects())[0].x).toBe(500);
     await stefan.press("v");
     await stefan.click(600, 300);
-    await stefan.button("Blue").click();
+    await stefan.style("Blue").click();
     await expect.poll(async () => (await anna.objects())[0].color).toBe(BLUE_NOTE);
     await anna.press("Escape");
     await anna.press("Control+z");
@@ -316,7 +316,7 @@ test.describe("opening a file in a room", () => {
   };
 
   async function openFile(person: Person): Promise<void> {
-    const [chooser] = await Promise.all([person.page.waitForEvent("filechooser"), person.button("Open").click()]);
+    const [chooser] = await Promise.all([person.page.waitForEvent("filechooser"), person.menu("Open")]);
     await chooser.setFiles(file);
     await expect(person.page.getByRole("dialog", { name: "Replace the board for everyone?" })).toBeVisible();
   }

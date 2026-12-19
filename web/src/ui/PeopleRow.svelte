@@ -1,27 +1,23 @@
 <script lang="ts">
-  // The people in the room, at the top right of the board; a click on someone follows their
-  // view (rooms spec, "The people in the room"; presence spec, "Follow a person").
+  // The people in the room, as avatars in the inspector's header; a click on someone follows
+  // their view (rooms spec, "The people in the room"; presence spec, "Follow a person").
   import type { Person } from "../room/session";
 
   let {
-    top = 64,
     people,
     you,
     following,
-    lost,
     onfollow,
-  }: { top?: number; people: Person[]; you: Person | null; following: string | null; lost: boolean; onfollow: (client: string | null) => void } = $props();
+  }: { people: Person[]; you: Person | null; following: string | null; onfollow: (client: string | null) => void } = $props();
+
+  const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? "?";
 </script>
 
-<!-- Below the toolbar, however many rows it has. -->
-<div class="row" aria-label="People in the room" style:top="{top}px">
-  {#if lost}
-    <span class="lost" role="status">Connection lost. Keep drawing: your changes are sent when it is back.</span>
-  {/if}
+<div class="row" role="group" aria-label="People in the room">
   {#each people as person (person.client)}
     {#if person.client === you?.client}
-      <span class="person you" title="You">
-        <span class="dot" style:background={person.colour}></span>{person.name} (you)
+      <span class="person you" title="{person.name} (you)" aria-label="{person.name} (you)" style:background={person.colour}>
+        {initial(person.name)}
       </span>
     {:else}
       <button
@@ -29,10 +25,12 @@
         class="person"
         class:followed={following === person.client}
         aria-pressed={following === person.client}
+        aria-label={person.name}
         title={following === person.client ? `Stop following ${person.name}` : `Follow ${person.name}`}
+        style:background={person.colour}
         onclick={() => onfollow(following === person.client ? null : person.client)}
       >
-        <span class="dot" style:background={person.colour}></span>{person.name}
+        {initial(person.name)}
       </button>
     {/if}
   {/each}
@@ -40,53 +38,38 @@
 
 <style>
   .row {
-    position: absolute;
-    right: 12px;
-    max-width: calc(100% - 24px);
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 4px;
-    font-size: 13px;
-    pointer-events: none;
+    align-items: center;
+    gap: 2px 0;
+    padding-left: 4px;
+    min-width: 0;
   }
 
-  .person,
-  .lost {
-    pointer-events: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px 4px 8px;
-    border: 1px solid #ddd;
-    border-radius: 16px;
-    background: #fff;
-    font: inherit;
-    white-space: nowrap;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  .person {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    margin-left: -4px;
+    padding: 0;
+    border: 2px solid var(--ui-surface);
+    border-radius: 50%;
+    color: var(--ui-on-color);
+    font: 600 10px/1 system-ui, sans-serif;
+    text-shadow: 0 0 2px rgba(0, 0, 0, 0.35);
   }
 
   button.person {
     cursor: pointer;
   }
 
+  button.person:hover {
+    transform: translateY(-1px);
+  }
+
   .followed {
-    border-color: #1e1e1e;
-    box-shadow: 0 0 0 1px #1e1e1e;
-  }
-
-  .you {
-    color: #555;
-  }
-
-  .lost {
-    background: #fff3bf;
-    border-color: #f0c000;
-  }
-
-  .dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--ui-accent);
   }
 </style>

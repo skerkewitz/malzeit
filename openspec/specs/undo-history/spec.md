@@ -29,8 +29,9 @@ that moved them.
 
 ### Requirement: Undo and redo
 Ctrl+Z SHALL undo the last change. Ctrl+Y and Ctrl+Shift+Z SHALL redo the last change that was
-undone. On macOS the Command key SHALL work in place of Ctrl. The toolbar SHALL have an undo and
-a redo button, which are disabled when there is nothing to undo or redo.
+undone. On macOS the Command key SHALL work in place of Ctrl. The page SHALL have an undo and a
+redo button at the bottom left, beside the zoom controls, which are disabled when there is
+nothing to undo or redo.
 
 #### Scenario: Undo a rectangle
 - **WHEN** the user draws a rectangle and presses Ctrl+Z
@@ -39,6 +40,10 @@ a redo button, which are disabled when there is nothing to undo or redo.
 #### Scenario: Nothing to undo
 - **WHEN** the page has just loaded
 - **THEN** the undo and redo buttons are disabled
+
+#### Scenario: Undo with the button
+- **WHEN** the user draws a rectangle and clicks the undo button at the bottom left
+- **THEN** the rectangle is gone and the redo button is enabled
 
 ### Requirement: A new change ends redo
 After an undo, any new change SHALL clear the changes that could be redone.

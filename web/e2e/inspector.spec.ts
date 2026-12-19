@@ -1,5 +1,5 @@
 // inspector.
-import { Board, expect, test } from "./fixtures";
+import { Board, expect, test, toolbar } from "./fixtures";
 
 function inspector(board: Board) {
   return board.page.getByRole("complementary", { name: "Inspector" });
@@ -26,33 +26,67 @@ async function diagram(board: Board, x = 400, y = 400): Promise<string> {
 
 test("the inspector is open on the first visit and the board ends at its edge", async ({ board }) => {
   await expect(inspector(board)).toBeVisible();
-  expect((await inspector(board).boundingBox())!).toMatchObject({ x: 920, width: 280 });
-  expect(await canvasWidth(board)).toBe(920);
+  expect((await inspector(board).boundingBox())!).toMatchObject({ x: 960, width: 240 });
+  expect(await canvasWidth(board)).toBe(960);
   // A stroke up to the panel's edge is all on the board.
-  await board.drag([[700, 400], [918, 400]]);
-  expect(await board.ink(916, 400)).toBeGreaterThan(100);
+  await board.drag([[700, 400], [958, 400]]);
+  expect(await board.ink(956, 400)).toBeGreaterThan(100);
 });
 
-test("collapsing leaves a strip, widens the board and keeps the drawing in place", async ({ board }) => {
+test("Collapse: a small bar at the top right, the board to the right edge, the drawing in place", async ({ board }) => {
   await board.drag([[700, 400], [900, 400]]);
   await inspector(board).getByRole("button", { name: "Collapse inspector" }).click();
   await board.frame();
-  expect((await inspector(board).boundingBox())!.width).toBe(28);
-  expect(await canvasWidth(board)).toBe(1172);
+  expect(await canvasWidth(board)).toBe(1200);
   expect(await board.ink(800, 400)).toBeGreaterThan(100);
-  await expect(inspector(board).getByText("Select a Mermaid diagram")).toBeHidden();
+  const bar = (await inspector(board).boundingBox())!;
+  expect(bar.x + bar.width).toBeGreaterThan(1150);
+  expect(bar.y).toBeLessThan(30);
+  expect(bar.height).toBeLessThan(60);
+  await expect(inspector(board).getByRole("button", { name: "Share", exact: true })).toBeVisible();
+  await expect(inspector(board).getByText("Select something")).toBeHidden();
   await inspector(board).getByRole("button", { name: "Expand inspector" }).click();
   await board.frame();
-  expect(await canvasWidth(board)).toBe(920);
+  expect(await canvasWidth(board)).toBe(960);
   expect(await board.ink(800, 400)).toBeGreaterThan(100);
 });
 
-test("the inspector stays collapsed after a reload", async ({ board, page }) => {
+test("Collapsed after a reload: the inspector stays collapsed", async ({ board, page }) => {
   await inspector(board).getByRole("button", { name: "Collapse inspector" }).click();
   await page.reload();
-  await expect(page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(page)).toBeVisible();
   await expect(inspector(board).getByRole("button", { name: "Expand inspector" })).toBeVisible();
-  expect(await canvasWidth(board)).toBe(1172);
+  expect(await canvasWidth(board)).toBe(1200);
+});
+
+test("Outside a room: the header shows Only you, Share and the collapse button", async ({ board }) => {
+  const header = inspector(board).locator("header");
+  await expect(header).toContainText("Only you");
+  const names = await header.getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? el.textContent?.trim()));
+  expect(names).toEqual(["Share", "Collapse inspector"]);
+});
+
+test("The pen active: the inspector shows the pen's colour and width for new strokes", async ({ board }) => {
+  await expect(inspector(board).getByRole("heading", { name: "Pen" })).toBeVisible();
+  await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Medium")).toHaveAttribute("aria-pressed", "true");
+  await board.style("Thick").click();
+  await board.drag([[200, 400], [500, 400]]);
+  expect((await board.objects())[0]).toMatchObject({ type: "stroke", width: 6 });
+});
+
+test("The note tool active: note colours and no widths", async ({ board }) => {
+  await board.press("n");
+  await expect(inspector(board).getByRole("heading", { name: "Note" })).toBeVisible();
+  await expect(board.style("Yellow")).toHaveAttribute("aria-pressed", "true");
+  await expect(inspector(board).getByRole("group", { name: "Width" })).toHaveCount(0);
+});
+
+test("Nothing selected: a short hint and no board name", async ({ board }) => {
+  await board.press("v");
+  await expect(inspector(board).getByText("Select something to see its properties here")).toBeVisible();
+  await expect(inspector(board).getByRole("textbox")).toHaveCount(0);
+  await expect(board.style("Black")).toHaveCount(0);
 });
 
 test("with a diagram selected the inspector shows its source and opens the editor", async ({ board, page }) => {
@@ -62,14 +96,16 @@ test("with a diagram selected the inspector shows its source and opens the edito
   await expect(page.getByRole("dialog", { name: "Mermaid source" })).toBeVisible();
 });
 
-test("with a rectangle selected the inspector shows the hint and no text box", async ({ board }) => {
+test("A rectangle selected: the inspector shows its colours and widths and no text box", async ({ board }) => {
   await diagram(board, 600, 300);
   await board.press("r");
+  await board.style("Red").click();
   await board.drag([[100, 500], [300, 650]]);
   await board.press("v");
   await board.click(100, 550);
   expect(await board.selection()).toHaveLength(1);
-  await expect(inspector(board).getByText("Select a Mermaid diagram to see and edit its source here, an image to see its details and name it, or pen strokes to tidy them up into shapes.")).toBeVisible();
+  await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Medium")).toHaveAttribute("aria-pressed", "true");
   await expect(source(board)).toHaveCount(0);
 });
 

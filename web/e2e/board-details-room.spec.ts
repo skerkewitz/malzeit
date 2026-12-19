@@ -1,10 +1,40 @@
-// The board in the inspector while in a room: the link to send and a new room (inspector spec,
-// "The room link in the inspector"; rooms spec, "Start a new room").
+// The inspector in a room: the people in its header, the link to send, New room and Leave
+// (inspector spec, "The inspector's header", "The room link in the inspector"; rooms spec,
+// "Start a new room").
 import { expect, test, type Person } from "./room";
 
 function inspector(person: Person) {
   return person.page.getByRole("complementary", { name: "Inspector" });
 }
+
+test("In a room: the header shows both people, Share and the collapse button", async ({ people }) => {
+  const stefan = await people.open("Stefan");
+  const link = await stefan.share();
+  await people.join("Anna", link);
+  await expect.poll(() => stefan.row()).toEqual(["Stefan (you)", "Anna"]);
+  const header = inspector(stefan).locator("header");
+  await expect(header.getByRole("group", { name: "People in the room" })).toBeVisible();
+  await expect(header).not.toContainText("Only you");
+  await expect(header.getByRole("button", { name: "Share", exact: true })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Collapse inspector" })).toBeVisible();
+  // Collapsed, the small bar still shows the people.
+  await header.getByRole("button", { name: "Collapse inspector" }).click();
+  await expect.poll(() => stefan.row()).toEqual(["Stefan (you)", "Anna"]);
+});
+
+test("Room buttons: with nothing selected the inspector shows New room and Leave", async ({ people }) => {
+  const stefan = await people.open("Stefan");
+  await stefan.share();
+  await stefan.press("v");
+  await expect(inspector(stefan).getByRole("button", { name: "New room" })).toBeVisible();
+  await expect(inspector(stefan).getByRole("button", { name: "Leave", exact: true })).toBeVisible();
+  // With something selected the room section gives way to the selection.
+  await stefan.press("r");
+  await stefan.drag([[200, 200], [300, 300]]);
+  await stefan.press("v");
+  await stefan.click(200, 250);
+  await expect(inspector(stefan).getByRole("button", { name: "New room" })).toHaveCount(0);
+});
 
 test("Copy the room link from the inspector", async ({ people }) => {
   const stefan = await people.open("Stefan");
