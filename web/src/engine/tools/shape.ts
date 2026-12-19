@@ -14,7 +14,7 @@ export const MIN_DRAG_PIXELS = 3;
 
 export class ShapeTool implements Tool {
   readonly cursor = "crosshair";
-  private drag: { start: Point; end: Point; shift: boolean; color: string; width: number; startTarget: Target | null } | null = null;
+  private drag: { id: string; start: Point; end: Point; shift: boolean; color: string; width: number; startTarget: Target | null } | null = null;
 
   constructor(
     private readonly ctx: ToolContext,
@@ -23,7 +23,7 @@ export class ShapeTool implements Tool {
 
   down(p: Point, e: PointerEvent): void {
     const { color, width } = this.ctx.style();
-    this.drag = { start: p, end: p, shift: e.shiftKey, color, width, startTarget: this.targetAt(p.x, p.y) };
+    this.drag = { id: newId(), start: p, end: p, shift: e.shiftKey, color, width, startTarget: this.targetAt(p.x, p.y) };
     this.ctx.previewChanged();
   }
 
@@ -75,6 +75,11 @@ export class ShapeTool implements Tool {
     }
   }
 
+  previewObjects(): (LineObject | BoxObject)[] {
+    const shape = this.shape();
+    return shape ? [shape] : [];
+  }
+
   /** The object a line's end at (x, y) sticks to; boxes and ellipses have none. */
   private targetAt(x: number, y: number): Target | null {
     if (this.kind !== "line" && this.kind !== "arrow") return null;
@@ -88,14 +93,14 @@ export class ShapeTool implements Tool {
   /** The shape the current drag would make. */
   private shape(): LineObject | BoxObject | null {
     if (!this.drag) return null;
-    const { start, end, shift, color, width } = this.drag;
+    const { id, start, end, shift, color, width } = this.drag;
     let dx = end.x - start.x;
     let dy = end.y - start.y;
     if (this.kind === "line" || this.kind === "arrow") {
       if (shift) [dx, dy] = constrainLine(dx, dy);
-      return { id: newId(), type: this.kind, x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width };
+      return { id, type: this.kind, x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width };
     }
     if (shift) [dx, dy] = constrainBox(dx, dy);
-    return { id: newId(), type: this.kind, ...normaliseBox(start.x, start.y, dx, dy), color, width };
+    return { id, type: this.kind, ...normaliseBox(start.x, start.y, dx, dy), color, width };
   }
 }

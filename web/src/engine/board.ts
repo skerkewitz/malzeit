@@ -1,5 +1,7 @@
 // The board's objects as an ordered list (drawing order), changed only through operations.
-// Operations are data, so undo works on them, and later live collaboration can too.
+// Tools describe their changes as operations; the board turns them into patches (patch.ts),
+// which the history keeps and a room sends to the others.
+import { applyPatches, patchedIds, patchesOf, type Patch } from "./patch";
 import type { BoardObject } from "./types";
 
 export interface Placed {
@@ -47,17 +49,12 @@ export function applyOp(objects: BoardObject[], op: Op): void {
   }
 }
 
-export function invertOp(op: Op): Op {
-  switch (op.kind) {
-    case "add":
-      return { kind: "remove", items: op.items };
-    case "remove":
-      return { kind: "add", items: op.items };
-    case "update":
-      return { kind: "update", items: op.items.map(({ before, after }) => ({ before: after, after: before })) };
-    case "batch":
-      return { kind: "batch", ops: op.ops.map(invertOp).reverse() };
-  }
+/** The ids of the objects an operation adds, removes or changes. */
+export function touchedIds(op: Op, into: Set<string> = new Set()): Set<string> {
+  if (op.kind === "batch") for (const inner of op.ops) touchedIds(inner, into);
+  else if (op.kind === "update") for (const c of op.items) into.add(c.after.id);
+  else for (const p of op.items) into.add(p.object.id);
+  return into;
 }
 
 /** Where each object stands in `objects`, for an op that removes them. */
@@ -70,46 +67,149 @@ export function placesOf(objects: BoardObject[], ids: Iterable<string>): Placed[
   return items;
 }
 
-/** The board's objects with an undo and a redo stack of operations. */
+/** What a board received from a room took away from a gesture in progress. */
+export interface Received {
+  /** Objects the gesture had changed on screen that are no longer on the board. */
+  lost: string[];
+}
+
+/**
+ * The board: the objects on screen, the shared board they come from, and the history.
+ *
+ * `objects` is what the canvas shows and what tools change while a drag runs. The shared
+ * board is the board as everyone agrees on it plus this browser's changes still on their way;
+ * outside a room it is simply the board. A recorded change goes into the shared board as
+ * patches, and an object on screen that is not the very object of the shared board is one a
+ * gesture is changing (design of add-collaboration, "Confirmed board and pending changes").
+ *
+ * Undo and redo keep patches: each step holds the patches that take it back. Undoing leaves
+ * out the parts whose object is gone, and the step that redoes it is taken from the board at
+ * the moment of undoing, so others' changes meanwhile stay (undo-history spec).
+ */
 export class Board {
   readonly objects: BoardObject[] = [];
-  private readonly undoStack: Op[] = [];
-  private readonly redoStack: Op[] = [];
+  private shared: BoardObject[] = [];
+  private readonly undoStack: Patch[][] = [];
+  private readonly redoStack: Patch[][] = [];
 
-  /** Applies a new change; it can be undone, and it ends what could be redone. */
-  commit(op: Op): void {
+  /** Applies a new change and records it; returns its patches, empty when it changed nothing. */
+  commit(op: Op): Patch[] {
     applyOp(this.objects, op);
-    this.undoStack.push(op);
-    this.redoStack.length = 0;
+    return this.record(op);
   }
 
-  /** Records a change that is already applied to `objects`, such as an eraser drag. */
-  record(op: Op): void {
-    this.undoStack.push(op);
-    this.redoStack.length = 0;
+  /** Records a change that is already applied to `objects`, such as an eraser drag; it can be
+   * undone, and it ends what could be redone. Returns its patches, empty when it changed
+   * nothing on the shared board. */
+  record(op: Op): Patch[] {
+    const patches = patchesOf(op, this.shared);
+    const ids = touchedIds(op);
+    if (patches.length) {
+      const { inverse } = applyPatches(this.shared, patches);
+      this.undoStack.push(inverse);
+      this.redoStack.length = 0;
+      for (const id of patchedIds(patches)) ids.add(id);
+    }
+    this.settle(ids);
+    return patches;
   }
 
-  undo(): boolean {
-    const op = this.undoStack.pop();
-    if (!op) return false;
-    applyOp(this.objects, invertOp(op));
-    this.redoStack.push(op);
-    return true;
+  /** Takes back the last step; returns the patches that did it, empty when nothing changed. */
+  undo(): Patch[] {
+    return this.step(this.undoStack, this.redoStack);
   }
 
-  redo(): boolean {
-    const op = this.redoStack.pop();
-    if (!op) return false;
-    applyOp(this.objects, op);
-    this.undoStack.push(op);
-    return true;
+  /** Does the last undone step again; returns its patches, empty when nothing changed. */
+  redo(): Patch[] {
+    return this.step(this.redoStack, this.undoStack);
+  }
+
+  private step(from: Patch[][], to: Patch[][]): Patch[] {
+    const patches = from.pop();
+    if (!patches) return [];
+    const before = [...this.shared];
+    const { applied, inverse } = applyPatches(this.shared, patches);
+    if (applied.length) to.push(inverse);
+    this.rebuild(before);
+    return applied;
   }
 
   /** Puts `objects` in place of everything on the board and forgets the history. */
   replace(objects: BoardObject[]): void {
+    this.shared = [...objects];
     this.objects.splice(0, this.objects.length, ...objects);
     this.undoStack.length = 0;
     this.redoStack.length = 0;
+  }
+
+  /** Puts a shared board from the room in place, keeping what a gesture in progress changes
+   * on screen: the objects it changed or added, and those it erased so far. */
+  receive(shared: readonly BoardObject[]): Received {
+    const before = this.shared;
+    this.shared = [...shared];
+    return this.rebuild(before);
+  }
+
+  /** Shows the shared board as it is, dropping what a gesture changed on screen only. */
+  reset(): void {
+    this.objects.splice(0, this.objects.length, ...this.shared);
+  }
+
+  /** The shared board, in drawing order. */
+  sharedObjects(): readonly BoardObject[] {
+    return this.shared;
+  }
+
+  /** What a gesture in progress shows on screen in place of the shared board: objects changed
+   * or added, and the ids of objects taken away. */
+  live(): { objects: BoardObject[]; hidden: string[] } {
+    const byId = new Map(this.shared.map((o) => [o.id, o] as [string, BoardObject]));
+    const shown = new Set<string>();
+    const objects: BoardObject[] = [];
+    for (const o of this.objects) {
+      shown.add(o.id);
+      if (byId.get(o.id) !== o) objects.push(o);
+    }
+    return { objects, hidden: this.shared.filter((o) => !shown.has(o.id)).map((o) => o.id) };
+  }
+
+  /** Makes the objects on screen with the ids in `ids` the shared board's objects again, after
+   * a recorded change: the same values, without what others changed in between lost. */
+  private settle(ids: Set<string>): void {
+    const byId = new Map(this.shared.map((o) => [o.id, o] as [string, BoardObject]));
+    for (let i = this.objects.length - 1; i >= 0; i--) {
+      const id = this.objects[i].id;
+      if (!ids.has(id)) continue;
+      const o = byId.get(id);
+      if (o) this.objects[i] = o;
+      else this.objects.splice(i, 1);
+    }
+  }
+
+  /** Builds the objects on screen from the shared board, after it changed from `before`,
+   * keeping the gesture's changes. */
+  private rebuild(before: readonly BoardObject[]): Received {
+    const previous = new Map(before.map((o) => [o.id, o] as [string, BoardObject]));
+    const live = new Map<string, BoardObject>();
+    const shown = new Set<string>();
+    for (const o of this.objects) {
+      shown.add(o.id);
+      if (previous.get(o.id) !== o) live.set(o.id, o);
+    }
+    const next: BoardObject[] = [];
+    for (const o of this.shared) {
+      // Taken away by the gesture (an eraser drag) and not by the change.
+      if (previous.has(o.id) && !shown.has(o.id)) continue;
+      next.push(live.get(o.id) ?? o);
+      live.delete(o.id);
+    }
+    const lost: string[] = [];
+    for (const [id, o] of live) {
+      if (previous.has(id)) lost.push(id);
+      else next.push(o);
+    }
+    this.objects.splice(0, this.objects.length, ...next);
+    return { lost };
   }
 
   get canUndo(): boolean {

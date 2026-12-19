@@ -3,7 +3,7 @@ import type { Board, Op } from "../board";
 import type { PenSettings } from "../smoothing";
 import type { Style } from "../style";
 import type { Measure } from "../text";
-import type { View } from "../types";
+import type { BoardObject, View } from "../types";
 
 export type ToolName = "select" | "lasso" | "pen" | "line" | "rect" | "ellipse" | "arrow" | "text" | "note" | "eraser";
 
@@ -51,6 +51,9 @@ export interface Tool {
   cancel(): void;
   /** Draws what the tool is making on the live layer, in canvas units. */
   preview(ctx: CanvasRenderingContext2D): void;
+  /** What the tool is making that is not on the board yet, such as a stroke being drawn, for
+   * the others in a room to see. */
+  previewObjects?(): BoardObject[];
   /** Whether a drag is in progress. */
   busy(): boolean;
   /** Shift was pressed or released. */

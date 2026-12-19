@@ -1,7 +1,7 @@
 // Ends of lines and arrows that stick to rectangles, ellipses, notes, texts and Mermaid
 // diagrams (connectors spec). An end keeps its place as fractions of its target's box, so it
 // follows the target when that is moved or scaled, also unevenly.
-import type { Change, Op } from "./board";
+import type { Change } from "./board";
 import { hits } from "./hit";
 import type { Measure } from "./text";
 import { bounds, outlinePoints, pointInLoop } from "./transform";
@@ -90,10 +90,4 @@ export function followUps(objects: readonly BoardObject[], changed: ReadonlySet<
   return out;
 }
 
-/** The ids of the objects an operation adds, removes or changes. */
-export function touchedIds(op: Op, into: Set<string> = new Set()): Set<string> {
-  if (op.kind === "batch") for (const inner of op.ops) touchedIds(inner, into);
-  else if (op.kind === "update") for (const c of op.items) into.add(c.after.id);
-  else for (const p of op.items) into.add(p.object.id);
-  return into;
-}
+export { touchedIds } from "./board";
