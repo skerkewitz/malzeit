@@ -10,8 +10,8 @@ removed: one at a time with a click, or many at once with a box or a lasso.
 ### Requirement: Click to select
 With the Select tool, a click on an object SHALL make it the only selected object. An object is
 under the pointer as for the eraser: within 6 screen pixels of its drawn line, or inside a
-text, note or Mermaid diagram. Where objects overlap, the one drawn last SHALL be chosen. A
-click where there is no object SHALL clear the selection.
+text, note, Mermaid diagram or image. Where objects overlap, the one drawn last SHALL be chosen.
+A click where there is no object SHALL clear the selection.
 
 #### Scenario: Select a rectangle
 - **WHEN** the Select tool is active and the user clicks on the outline of a rectangle
@@ -24,6 +24,10 @@ click where there is no object SHALL clear the selection.
 #### Scenario: Select a diagram
 - **WHEN** the Select tool is active and the user clicks inside a Mermaid diagram, away from its lines
 - **THEN** the diagram is selected
+
+#### Scenario: Select an image
+- **WHEN** the Select tool is active and the user clicks in the middle of an image
+- **THEN** the image is selected
 
 ### Requirement: Shift adds and removes
 With Shift held, a click on an object SHALL add it to the selection, or take it out if it is

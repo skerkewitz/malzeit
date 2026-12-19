@@ -32,7 +32,7 @@
 - [x] 5.1 Write the decision record with `python3 dev/new_adr.py` (design, "A decision record"), and mark ADR-6HK9Y5RS "Accepted; amended by" it in `docs/ADR.md`; verify with `python3 dev/check_adr.py`
 - [x] 5.2 Update `docs/vision.md` (pictures in "What it is like", the idea moved out of the open questions) and `README.md` (the state line, how to paste and drop pictures, the new routes in the room interface table), and remove the `?tune` sliders for pictures or keep them as the owner decides in 1.4; verify by reading both against the built app
 - [x] 5.3 Run the project's full verification (`python3 dev/check_adr.py`, `OPENSPEC_TELEMETRY=0 openspec validate --all --strict`, the server tests, and in `web/` `npm run check`, `npm run build`, `npm test`, `npm run e2e`) and check that it passes
-- [ ] 5.4 The owner pastes screenshots in a room with a colleague over the network, saves the board, and opens it again; record the result in the pull request
+- [x] 5.4 The owner pastes screenshots in a room with a colleague over the network, saves the board, and opens it again; record the result in the pull request
 
 ## Workflow follow-up
 
