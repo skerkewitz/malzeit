@@ -1,5 +1,5 @@
 // Pure geometry for the shape tools: Shift constraints, boxes, arrow heads.
-import type { BoxObject } from "./types";
+import type { ShapeObject } from "./types";
 
 /** Snaps (dx, dy) to the nearest multiple of 45°, keeping its length. */
 export function constrainLine(dx: number, dy: number): [number, number] {
@@ -20,7 +20,7 @@ export function constrainBox(dx: number, dy: number): [number, number] {
 }
 
 /** The box from (x, y) with size (dx, dy), normalised to a positive size. */
-export function normaliseBox(x: number, y: number, dx: number, dy: number): Pick<BoxObject, "x" | "y" | "w" | "h"> {
+export function normaliseBox(x: number, y: number, dx: number, dy: number): Pick<ShapeObject, "x" | "y" | "w" | "h"> {
   return { x: Math.min(x, x + dx), y: Math.min(y, y + dy), w: Math.abs(dx), h: Math.abs(dy) };
 }
 

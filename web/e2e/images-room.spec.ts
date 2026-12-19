@@ -1,6 +1,7 @@
 // images in a room: pictures that travel with the board between people (images spec, "Images
 // in a room" and "A room without space for a picture"; board-storage, "A room that is gone").
 import { expect, test, type Person } from "./room";
+import { kindOf } from "./fixtures";
 import { images, pastePicture, pictureInfo, type PictureInfo } from "./pictures";
 
 /** Waits until `person` has the picture `name`, loaded from the room, and returns what it is. */
@@ -49,9 +50,9 @@ test("The room is full: the image is taken back and no one sees it", async ({ pe
   await pastePicture(stefan, "screenshot", 400, 300);
   await expect(stefan.page.getByRole("alert")).toContainText("This room has no space for more pictures.");
   await stefan.synced();
-  expect((await stefan.objects()).map((o) => o.type)).toEqual(["rect"]);
+  expect((await stefan.objects()).map(kindOf)).toEqual(["rect"]);
   await anna.page.waitForTimeout(300);
-  expect((await anna.objects()).map((o) => o.type)).toEqual(["rect"]);
+  expect((await anna.objects()).map(kindOf)).toEqual(["rect"]);
 });
 
 test("A room that is gone: the kept copy, shared as a new room, shows the screenshot", async ({ people }) => {

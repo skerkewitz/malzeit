@@ -3,7 +3,8 @@
 import type { Change } from "../board";
 import { bindTo, followUps, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
 import { constrainLine } from "../geometry";
-import { hits } from "../hit";
+import { hits, insideShape } from "../hit";
+import { grown } from "../shapes";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
 import type { BoardObject } from "../types";
 import { ERASER_REACH } from "./eraser";
@@ -232,8 +233,15 @@ export class SelectTool implements Tool {
   }
 
   doubleClick(p: Point): void {
-    // A text, note or diagram under a line, such as one with a connector's end on it, still opens.
-    const target = this.objectAt(p, (o) => o.type === "text" || o.type === "note" || o.type === "mermaid");
+    // A text, note, diagram or shape under a line, such as one with a connector's end on it,
+    // still opens; a shape also inside its outline when it has no fill (selection spec).
+    const target =
+      this.objectAt(p, (o) => o.type === "text" || o.type === "note" || o.type === "mermaid" || o.type === "shape") ??
+      this.shapeAround(p);
+    if (target?.type === "shape") {
+      this.writeShape(target.id);
+      return;
+    }
     if (target?.type === "mermaid") {
       // Its source editor opens, with the diagram selected (selection spec).
       this.ctx.selection.clear();
@@ -248,6 +256,15 @@ export class SelectTool implements Tool {
     // Opened through its middle, so the text tool cannot miss it and start a new text.
     const box = bounds(target, this.ctx.measure);
     this.writing = this.ctx.openForWriting(target.type, { x: box.x + box.w / 2, y: box.y + box.h / 2 });
+  }
+
+  /** Opens the text of the shape `id` for writing, with nothing selected (shape-text spec,
+   * "Write in a shape"). */
+  writeShape(id: string): void {
+    this.finish();
+    this.ctx.selection.clear();
+    this.ctx.selectionChanged();
+    this.writing = this.ctx.openShapeText(id);
   }
 
   viewChanged(): void {
@@ -273,6 +290,16 @@ export class SelectTool implements Tool {
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
       if (wanted(o) && !this.ctx.editing.has(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) return o;
+    }
+    return null;
+  }
+
+  /** The topmost shape whose outline `p` is inside. */
+  private shapeAround(p: Point): BoardObject | null {
+    const objects = this.ctx.board.objects;
+    for (let i = objects.length - 1; i >= 0; i--) {
+      const o = objects[i];
+      if (o.type === "shape" && !this.ctx.editing.has(o.id) && insideShape(o, p.x, p.y)) return o;
     }
     return null;
   }
@@ -367,7 +394,8 @@ export class SelectTool implements Tool {
     let sy = scale(anchor.y, corner.y + last.y - start.y, corner.y - anchor.y);
     if (drag.keepRatio || drag.shift) sx = sy = Math.max(sx, sy);
     const t = scalingAbout(anchor.x, anchor.y, sx, sy);
-    this.put(drag.originals.map((o) => this.unbindOutside(transform(o, t))));
+    // A shape that grows stays as tall as its text needs (shape-text spec).
+    this.put(drag.originals.map((o) => this.unbindOutside(transform(o, t))).map((o) => (o.type === "shape" ? grown(o, this.ctx.measure) : o)));
   }
 
   private endTo(): void {

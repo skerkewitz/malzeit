@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures";
 test("a rectangle spans the two points of the drag, also dragged up and left", async ({ board }) => {
   await board.press("r");
   await board.drag([[400, 300], [200, 200]]);
-  expect((await board.objects())[0]).toMatchObject({ type: "rect", x: 200, y: 200, w: 200, h: 100 });
+  expect((await board.objects())[0]).toMatchObject({ type: "shape", shape: "rect", x: 200, y: 200, w: 200, h: 100 });
   expect(await board.ink(300, 200)).toBeGreaterThan(100);
   expect(await board.ink(400, 250)).toBeGreaterThan(100);
 });
@@ -12,7 +12,7 @@ test("a rectangle spans the two points of the drag, also dragged up and left", a
 test("an ellipse touches the four sides of its box", async ({ board }) => {
   await board.press("o");
   await board.drag([[200, 200], [400, 300]]);
-  expect((await board.objects())[0]).toMatchObject({ type: "ellipse", x: 200, y: 200, w: 200, h: 100 });
+  expect((await board.objects())[0]).toMatchObject({ type: "shape", shape: "ellipse", x: 200, y: 200, w: 200, h: 100 });
   for (const [x, y] of [[300, 200], [400, 250], [300, 300], [200, 250]] as const) {
     expect(await board.ink(x, y)).toBeGreaterThan(100);
   }

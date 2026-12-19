@@ -85,8 +85,7 @@
     lasso: "Lasso",
     pen: "Pen",
     line: "Line",
-    rect: "Rectangle",
-    ellipse: "Ellipse",
+    shape: "Shape",
     arrow: "Arrow",
     text: "Text",
     note: "Note",
@@ -189,7 +188,17 @@
               <h3 class="ui-title">Selection</h3>
               <span class="muted">{count === 1 ? "1 object" : `${count} objects`}</span>
             </div>
-            <StyleControls choice={selectionStyle} layout="panel" oncolor={(c) => engine.setColor(c)} onwidth={(w) => engine.setWidth(w)} />
+            <StyleControls
+              choice={selectionStyle}
+              layout="panel"
+              oncolor={(c) => engine.setColor(c)}
+              onwidth={(w) => engine.setWidth(w)}
+              onkind={(k) => engine.setShapeKind(k)}
+              onfill={(f) => engine.setFill(f)}
+              onoutline={(o) => engine.setOutline(o)}
+              ontextsize={(s) => engine.setTextSize(s)}
+              onfit={(f) => engine.setTextFit(f)}
+            />
           </section>
         {/if}
         {#if diagram}
@@ -243,6 +252,9 @@
               widthLabel={es.tool === "text" ? "Size" : "Width"}
               oncolor={(c) => engine.setColor(c)}
               onwidth={(w) => engine.setWidth(w)}
+              onkind={(k) => engine.setShapeKind(k)}
+              onfill={(f) => engine.setFill(f)}
+              onoutline={(o) => engine.setOutline(o)}
             />
           </section>
         {/if}

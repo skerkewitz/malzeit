@@ -8,7 +8,7 @@ import { boundsOf, transform, translation } from "./transform";
 import type { BoardObject } from "./types";
 
 export interface ClipboardContent {
-  /** The texts of the copied texts and notes and the sources of diagrams, one per line. */
+  /** The texts of the copied texts, notes and shapes and the sources of diagrams, one per line. */
   text: string;
   html: string;
 }
@@ -16,7 +16,7 @@ export interface ClipboardContent {
 /** The clipboard content of `objects`; the payload has the shape of a file, with the pictures
  * of the images (design of add-images, "File format 2"). */
 export function toClipboard(objects: BoardObject[], pictureOf?: PictureLookup): ClipboardContent {
-  const lines = objects.flatMap((o) => ((o.type === "text" || o.type === "note") && o.text ? [o.text] : o.type === "mermaid" ? [o.source] : []));
+  const lines = objects.flatMap((o) => ((o.type === "text" || o.type === "note" || o.type === "shape") && o.text ? [o.text] : o.type === "mermaid" ? [o.source] : []));
   const payload = encodeURIComponent(JSON.stringify(boardData(objects, pictureOf).data));
   const shown = lines.map(escapeHtml).join("<br>").replace(/\n/g, "<br>");
   return { text: lines.join("\n"), html: `<div data-malzeit="${payload}">${shown}</div>` };

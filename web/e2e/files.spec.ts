@@ -1,5 +1,5 @@
 // board-files, and opening in undo-history.
-import { Board, expect, test, toolbar } from "./fixtures";
+import { Board, expect, test, toolbar, kindOf, type BoardObject } from "./fixtures";
 import { openFile, question, save } from "./files";
 
 /** Drops a file with the given name and content on the page at (x, y). */
@@ -37,6 +37,13 @@ async function note(board: Board, x: number, y: number, text: string): Promise<v
   await board.press("Escape");
 }
 
+/** An object as files of version 1 and 2 hold it: a shape as a `rect` or `ellipse` object
+ * (board-files spec, "Files older malzeit can open"). */
+function oldForm(o: BoardObject): BoardObject {
+  if (o.type !== "shape") return o;
+  return { id: o.id, type: o.shape as string, x: o.x, y: o.y, w: o.w, h: o.h, color: o.color, width: o.width };
+}
+
 test("the engine reports one change per stroke and per undo, none while dragging", async ({ board, page }) => {
   expect(await board.boardChanges()).toBe(0);
   await page.mouse.move(200, 300);
@@ -63,7 +70,8 @@ test("Ctrl+S downloads the board as a .malzeit file", async ({ board }) => {
   const { name, data } = await save(board);
   expect(name).toMatch(/^malzeit-\d{4}-\d{2}-\d{2}-\d{4}\.malzeit$/);
   expect(data.malzeit).toBe(1);
-  expect(data.objects).toEqual(await board.objects());
+  // A plain rectangle is written as malzeit 0.1.0 writes it.
+  expect(data.objects).toEqual((await board.objects()).map(oldForm));
   // Saving changes nothing on the board.
   await expect(board.history("Undo")).toBeEnabled();
   expect(await board.objects()).toHaveLength(2);
@@ -105,8 +113,8 @@ test("a file holds every kind of object with all its properties", async ({ board
   await board.drag([[600, 650], [800, 400]]);
   const { data } = await save(board);
   const objects = await board.objects();
-  expect(objects.map((o) => o.type)).toEqual(["stroke", "line", "ellipse", "text", "note", "arrow"]);
-  expect(data.objects).toEqual(objects);
+  expect(objects.map(kindOf)).toEqual(["stroke", "line", "ellipse", "text", "note", "arrow"]);
+  expect(data.objects).toEqual(objects.map(oldForm));
   expect(data.objects[1]).toMatchObject({ color: "#e03131", width: 6 });
   expect(data.objects[4]).toMatchObject({ color: "#fcc2d7" });
   expect(data.objects[5]).toMatchObject({ end: { id: objects[4].id } });
@@ -195,7 +203,7 @@ test("an opened board is saved under the file's name", async ({ board }) => {
 
 for (const [what, name, content, says] of [
   ["a picture", "photo.png", "\x89PNG\r\n\x1a\n\0\0\0\rIHDR", /not a malzeit board/],
-  ["a newer format", "future.malzeit", boardFile([], 3), /newer version of malzeit/],
+  ["a newer format", "future.malzeit", boardFile([], 4), /newer version of malzeit/],
   ["an object malzeit cannot draw", "odd.malzeit", boardFile([{ id: "x", type: "hexagon" }]), /cannot draw/],
 ] as const) {
   test(`${what} is refused with a message and the board stays`, async ({ board, page }) => {
@@ -242,13 +250,13 @@ test("opening asks before unsaved changes are replaced, and Cancel keeps them", 
   await expect(question(board)).toContainText('"two.malzeit"');
   await question(board).getByRole("button", { name: "Cancel" }).click();
   await expect(question(board)).toHaveCount(0);
-  expect((await board.objects()).map((o) => o.type)).toEqual(["stroke"]);
+  expect((await board.objects()).map(kindOf)).toEqual(["stroke"]);
   // Escape cancels too.
   await openFile(board, "two.malzeit", twoNotes);
   await expect(question(board)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(question(board)).toHaveCount(0);
-  expect((await board.objects()).map((o) => o.type)).toEqual(["stroke"]);
+  expect((await board.objects()).map(kindOf)).toEqual(["stroke"]);
 });
 
 test("Delete and Escape in the question leave the selected objects alone", async ({ board, page }) => {
@@ -262,7 +270,7 @@ test("Delete and Escape in the question leave the selected objects alone", async
   await page.keyboard.press("Delete");
   await page.keyboard.press("Escape");
   await expect(question(board)).toHaveCount(0);
-  expect((await board.objects()).map((o) => o.type)).toEqual(["stroke"]);
+  expect((await board.objects()).map(kindOf)).toEqual(["stroke"]);
   expect(await board.selection()).toEqual(selected);
 });
 

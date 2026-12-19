@@ -12,7 +12,8 @@ import { drawObject, type DiagramLook, type PictureLook } from "./render";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
-import { COLORS, DEFAULT_STYLE, NOTE_COLORS, recoloured, rewidened, textSizeFor, WIDTHS, type Style } from "./style";
+import { FILL_PATTERN, grown, isShapeKind } from "./shapes";
+import { COLORS, DEFAULT_STYLE, NOTE_COLORS, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, textSizeFor, WIDTHS, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
 import { drawSelection } from "./tools/handles";
@@ -20,13 +21,14 @@ import { NoteTool } from "./tools/note";
 import { PenTool } from "./tools/pen";
 import { SelectTool } from "./tools/select";
 import { ShapeTool } from "./tools/shape";
+import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
 import { boundsOf } from "./transform";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
 import { drawPointer, POINTER_GLIDE } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardObject, ImageObject, LineObject, MermaidObject, View } from "./types";
+import type { BoardObject, ImageObject, LineObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
 
 export interface EngineState {
   tool: ToolName;
@@ -34,6 +36,10 @@ export interface EngineState {
   width: number;
   /** The colour of new notes, and of the note that is open. */
   noteColor: string;
+  /** The fill of new shapes, null for none; their outline style; the kind the shape tool draws. */
+  fill: string | null;
+  outline: OutlineStyle;
+  shapeKind: ShapeKind;
   canUndo: boolean;
   canRedo: boolean;
   /** How many objects are selected, and whether all of them are notes. */
@@ -105,6 +111,17 @@ export interface Engine {
   setColor(color: string): void;
   /** One of the values of WIDTHS; other values are ignored. */
   setWidth(width: number): void;
+  /** The fill of the selected shapes and of new ones: a colour "#rrggbb" or "#rrggbbaa", or
+   * null for none (drawing-style spec, "Fill colours"). */
+  setFill(fill: string | null): void;
+  /** The outline style of the selected shapes and of new ones. */
+  setOutline(outline: OutlineStyle): void;
+  /** The kind of the selected shapes, and the kind the shape tool draws (shape-tools spec). */
+  setShapeKind(kind: ShapeKind): void;
+  /** The text size of the selected shapes, one of the values of TEXT_SIZES. */
+  setTextSize(size: number): void;
+  /** How the text of the selected shapes fits. */
+  setTextFit(fit: TextFit): void;
   undo(): void;
   redo(): void;
   /** Sets the zoom back to 100% around the centre of the window. */
@@ -114,9 +131,9 @@ export interface Engine {
   boxOf(ids: string[]): Area | null;
   /** What the objects `ids` are, as EngineState says it of the selection. */
   describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image">;
-  /** Gives the objects `ids` a colour or width as one change, as setColor and setWidth do for
-   * the selection, without changing the style of new objects. */
-  restyleObjects(ids: string[], style: { color?: string; width?: number }): void;
+  /** Gives the objects `ids` a colour, width, fill, outline style or kind as one change, as the
+   * setters do for the selection, without changing the style of new objects. */
+  restyleObjects(ids: string[], style: { color?: string; width?: number; fill?: string | null; outline?: OutlineStyle; shapeKind?: ShapeKind }): void;
   /** Removes the objects `ids` as one change, as the Delete key does for the selection. */
   deleteObjects(ids: string[]): void;
   /** Whether a text or note is open for writing. */
@@ -222,8 +239,7 @@ export const TOOL_KEYS: Record<string, ToolName> = {
   s: "lasso",
   p: "pen",
   l: "line",
-  r: "rect",
-  o: "ellipse",
+  r: "shape",
   a: "arrow",
   t: "text",
   n: "note",
@@ -340,10 +356,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       writer.open(p);
       return writer;
     },
+    openShapeText(id) {
+      shapeWriter.open(id);
+      return shapeWriter;
+    },
     openSourceEditor(id) {
       for (const listener of editorListeners) listener(id);
     },
   };
+  const shapeWriter = new ShapeWriter(context);
   const textTool = new TextTool(context);
   const noteTool = new NoteTool(context);
   const tools: Record<ToolName, Tool> = {
@@ -351,8 +372,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     lasso: new SelectTool(context, true),
     pen: new PenTool(context),
     line: new ShapeTool(context, "line"),
-    rect: new ShapeTool(context, "rect"),
-    ellipse: new ShapeTool(context, "ellipse"),
+    shape: new ShapeTool(context, "shape"),
     arrow: new ShapeTool(context, "arrow"),
     text: textTool,
     note: noteTool,
@@ -382,12 +402,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, noteColor } = style;
+    const { color, width, noteColor, fill, outline, shapeKind } = style;
     return {
       tool: toolName,
       color,
       width,
       noteColor,
+      fill,
+      outline,
+      shapeKind,
       canUndo: board.canUndo,
       canRedo: board.canRedo,
       ...summary(board.objects.filter((o) => selection.has(o.id))),
@@ -476,7 +499,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const items: Change[] = [];
     for (const before of board.objects) {
       if (!ids.has(before.id)) continue;
-      const after = change(before);
+      let after = change(before);
+      // A shape that grows stays as tall as its text needs, also in another kind or size.
+      if (after.type === "shape" && after !== before) after = grown(after, measure);
       if (JSON.stringify(after) !== JSON.stringify(before)) items.push({ before, after });
     }
     if (items.length) context.commit({ kind: "update", items });
@@ -485,6 +510,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function deleteSelection(ids: Set<string> = selection): void {
     if (![...ids].some((id) => objectById(id))) return;
     context.commit({ kind: "remove", items: placesOf(board.objects, ids) });
+  }
+
+  /** Makes `kind` the kind the shape tool draws. */
+  function chooseShape(kind: ShapeKind): void {
+    if (kind === style.shapeKind) return;
+    style = { ...style, shapeKind: kind };
+    emitState();
   }
 
   function emitState(): void {
@@ -812,7 +844,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         if (hidden.has(object.id)) continue;
         // An object being written in a field: a text is left out, a note drawn without its text.
         if (!editing.has(object.id)) drawObject(sceneCtx, theirs ?? object, measure, false, look, pictureLook);
-        else if (object.type === "note") drawObject(sceneCtx, object, measure, true);
+        else if (object.type === "note" || object.type === "shape") drawObject(sceneCtx, object, measure, true);
       }
       for (const o of replaced.values()) drawObject(sceneCtx, o, measure, false, look, pictureLook);
     }
@@ -1059,6 +1091,22 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       void insertDiagram();
       return;
     }
+    if (e.key === "Enter" && !e.shiftKey && tool instanceof SelectTool) {
+      // Enter on one selected shape opens it for writing (shape-text spec).
+      const selected = board.objects.filter((o) => selection.has(o.id));
+      if (selected.length === 1 && selected[0].type === "shape") {
+        e.preventDefault();
+        tool.writeShape(selected[0].id);
+      }
+      return;
+    }
+    if (key === "o") {
+      // The shape tool with the ellipse (tool-selection spec, "A key for each tool").
+      e.preventDefault();
+      chooseShape("ellipse");
+      setTool("shape");
+      return;
+    }
     const name = TOOL_KEYS[key];
     if (name) {
       e.preventDefault();
@@ -1156,6 +1204,32 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       tool.styleChanged?.();
       emitState();
     },
+    setFill(fill) {
+      if (fill !== null && !FILL_PATTERN.test(fill)) return;
+      restyle((o) => refilled(o, fill));
+      const next = fill === null ? null : fill.toLowerCase();
+      if (next === style.fill) return;
+      style = { ...style, fill: next };
+      emitState();
+    },
+    setOutline(outline) {
+      if (!["solid", "dashed", "dotted"].includes(outline)) return;
+      restyle((o) => reoutlined(o, outline));
+      if (outline === style.outline) return;
+      style = { ...style, outline };
+      emitState();
+    },
+    setShapeKind(kind) {
+      if (!isShapeKind(kind)) return;
+      restyle((o) => reshaped(o, kind));
+      chooseShape(kind);
+    },
+    setTextSize(size) {
+      restyle((o) => retextSized(o, size));
+    },
+    setTextFit(fit) {
+      restyle((o) => refitted(o, fit));
+    },
     undo,
     redo,
     resetZoom() {
@@ -1236,12 +1310,17 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const wanted = new Set(ids);
       return summary(board.objects.filter((o) => wanted.has(o.id)));
     },
-    restyleObjects(ids, { color, width: next }) {
+    restyleObjects(ids, changes) {
       const wanted = new Set(ids);
+      const { color, width: next, fill, outline, shapeKind } = changes;
       // One step in the history, whatever is given.
       restyle((o) => {
-        const coloured = color === undefined ? o : recoloured(o, color);
-        return next === undefined ? coloured : rewidened(coloured, next);
+        let out = color === undefined ? o : recoloured(o, color);
+        if (next !== undefined) out = rewidened(out, next);
+        if (fill !== undefined) out = refilled(out, fill);
+        if (outline !== undefined) out = reoutlined(out, outline);
+        if (shapeKind !== undefined) out = reshaped(out, shapeKind);
+        return out;
       }, wanted);
     },
     deleteObjects(ids) {

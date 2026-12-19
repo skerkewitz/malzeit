@@ -127,7 +127,7 @@ test.describe("What the quick bar holds", () => {
     // Red changes the rectangle and leaves the image as it is.
     await bar.getByRole("button", { name: "Blue", exact: true }).click();
     const objects = await board.objects();
-    expect(objects.find((o) => o.type === "rect")).toMatchObject({ color: BLUE });
+    expect(objects.find((o) => o.type === "shape")).toMatchObject({ color: BLUE });
     expect(objects.find((o) => o.type === "image")).not.toHaveProperty("color");
   });
 
@@ -234,14 +234,15 @@ test.describe("Moving and pinning", () => {
 
   test("Back to following: a new selection brings the bar back above it", async ({ board }) => {
     await rect(board, 400, 300, 560, 400);
-    await ellipse(board, 150, 500, 250, 600);
+    // Away from the window's edge, so the bar of shapes, wider with kind and fill, fits above it.
+    await ellipse(board, 300, 500, 400, 600);
     await select(board, 400, 350);
     const grip = await box(board.quickBar().getByTitle("Drag to move"));
     await board.drag([[grip.x + 5, grip.y + 5], [grip.x + 205, grip.y + 5]]);
-    await select(board, 150, 550);
+    await select(board, 300, 550);
     const b = await box(board.quickBar());
     expect(b.y + b.height).toBeLessThanOrEqual(500);
-    expect(Math.abs(b.x + b.width / 2 - 200)).toBeLessThan(2);
+    expect(Math.abs(b.x + b.width / 2 - 350)).toBeLessThan(2);
     await expect(linkLines(board)).toHaveCount(0);
   });
 
@@ -269,8 +270,8 @@ test.describe("Moving and pinning", () => {
     await expect(board.quickBar()).toBeVisible();
     await pinnedBar(board).getByRole("button", { name: "Red", exact: true }).click();
     const [r, e] = await board.objects();
-    expect(r).toMatchObject({ type: "rect", color: RED });
-    expect(e).toMatchObject({ type: "ellipse", color: BLACK });
+    expect(r).toMatchObject({ type: "shape", shape: "rect", color: RED });
+    expect(e).toMatchObject({ type: "shape", shape: "ellipse", color: BLACK });
     // A pinned bar changes only its own objects, not the style of new ones.
     await board.press("p");
     await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");

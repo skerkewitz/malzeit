@@ -3,8 +3,9 @@ import { isDot, traceCurve } from "./curve";
 import { arrowHead } from "./geometry";
 import { fitInto, type DiagramState } from "./mermaid";
 import { noteLayout } from "./note";
+import { dashPattern, shapePaths, shapeTextLayout, tracePath } from "./shapes";
 import { fontFor, LINE_HEIGHT, splitLines, type Measure } from "./text";
-import type { BoardObject, ImageObject, MermaidObject, NoteObject } from "./types";
+import type { BoardObject, ImageObject, MermaidObject, NoteObject, ShapeObject } from "./types";
 
 /** Where the glyphs of a line start below the top of its line box, as in a textarea. */
 export const HALF_LEADING = (LINE_HEIGHT - 1) / 2;
@@ -30,7 +31,8 @@ const DIAGRAM_ERROR_TEXT = "#868e96";
 /** The words in a diagram's box when its source has never been drawn (mermaid-diagrams spec). */
 export const DIAGRAM_ERROR = "Mermaid error";
 
-/** Draws `o`. `withoutText` leaves out a note's text while it is being written in the field;
+/** Draws `o`. `withoutText` leaves out a note's or shape's text while it is being written in
+ * the field;
  * `look` says what each diagram shows and `picture` what each image shows, a grey box without
  * them. */
 export function drawObject(
@@ -51,6 +53,10 @@ export function drawObject(
   }
   if (o.type === "mermaid") {
     drawDiagram(ctx, o, look ? look(o) : { kind: "pending" });
+    return;
+  }
+  if (o.type === "shape") {
+    drawShape(ctx, o, measure, withoutText);
     return;
   }
   ctx.beginPath();
@@ -84,18 +90,46 @@ export function drawObject(
       ctx.lineTo(...b);
       break;
     }
-    case "rect":
-      ctx.rect(o.x, o.y, o.w, o.h);
-      break;
-    case "ellipse":
-      ctx.ellipse(o.x + o.w / 2, o.y + o.h / 2, o.w / 2, o.h / 2, 0, 0, Math.PI * 2);
-      break;
   }
   ctx.lineWidth = o.width;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.strokeStyle = o.color;
   ctx.stroke();
+}
+
+/** A shape: its fill, then its outline and details, then its text in the outline's colour
+ * (design of add-shapes, "Fill, outline style and drawing order"). */
+function drawShape(ctx: CanvasRenderingContext2D, o: ShapeObject, measure: Measure, withoutText: boolean): void {
+  const paths = shapePaths(o);
+  ctx.save();
+  ctx.beginPath();
+  tracePath(ctx, paths.outline);
+  if (o.fill) {
+    ctx.fillStyle = o.fill;
+    ctx.fill();
+  }
+  ctx.lineWidth = o.width;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = o.color;
+  ctx.setLineDash(dashPattern(o));
+  ctx.stroke();
+  if (paths.detail.length) {
+    ctx.beginPath();
+    tracePath(ctx, paths.detail);
+    ctx.stroke();
+  }
+  ctx.restore();
+  if (withoutText || !o.text) return;
+  const { size, lines, top, area } = shapeTextLayout(o, measure);
+  ctx.save();
+  ctx.font = fontFor(size);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = o.color;
+  lines.forEach((line, i) => ctx.fillText(line, area.x + area.w / 2, top + (i * LINE_HEIGHT + HALF_LEADING) * size));
+  ctx.restore();
 }
 
 function drawImage(ctx: CanvasRenderingContext2D, o: ImageObject, image: CanvasImageSource | null): void {

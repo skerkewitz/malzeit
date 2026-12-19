@@ -7,6 +7,11 @@ export interface BoardObject {
   [key: string]: unknown;
 }
 
+/** What an object is: its type, or for a shape its kind, such as "rect" (ADR-6HPC35GD). */
+export function kindOf(o: BoardObject): string {
+  return o.type === "shape" ? String(o.shape) : o.type;
+}
+
 /** The toolbar at the top centre, which appears once the engine runs (tool-selection spec). */
 export function toolbar(page: Page) {
   return page.getByRole("toolbar", { name: "Drawing tools" });

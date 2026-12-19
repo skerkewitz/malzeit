@@ -1,19 +1,19 @@
-// Ends of lines and arrows that stick to rectangles, ellipses, notes, texts, Mermaid diagrams
-// and images (connectors spec). An end keeps its place as fractions of its target's box, so it
+// Ends of lines and arrows that stick to shapes, notes, texts, Mermaid diagrams and images
+// (connectors spec). An end keeps its place as fractions of its target's box, so it
 // follows the target when that is moved or scaled, also unevenly.
 import type { Change } from "./board";
 import { hits } from "./hit";
 import type { Measure } from "./text";
 import { bounds, outlinePoints, pointInLoop } from "./transform";
-import type { Binding, BoardObject, BoxObject, ImageObject, LineObject, MermaidObject, NoteObject, TextObject } from "./types";
+import type { Binding, BoardObject, ImageObject, LineObject, MermaidObject, NoteObject, ShapeObject, TextObject } from "./types";
 
 /** How close to a target's outline an end still sticks, in screen pixels. */
 export const STICK_REACH = 6;
 
-export type Target = BoxObject | NoteObject | TextObject | MermaidObject | ImageObject;
+export type Target = ShapeObject | NoteObject | TextObject | MermaidObject | ImageObject;
 
 export function isTarget(o: BoardObject): o is Target {
-  return o.type === "rect" || o.type === "ellipse" || o.type === "note" || o.type === "text" || o.type === "mermaid" || o.type === "image";
+  return o.type === "shape" || o.type === "note" || o.type === "text" || o.type === "mermaid" || o.type === "image";
 }
 
 /** Whether (x, y) is inside `o` or within `reach` canvas units of its outline. */

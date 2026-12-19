@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanceToSegment, hits } from "../src/engine/hit";
+import { distanceToSegment, hits, insideShape } from "../src/engine/hit";
 import type { Measure } from "../src/engine/text";
 import type { BoardObject } from "../src/engine/types";
 
@@ -45,18 +45,42 @@ describe("hits", () => {
   });
 
   it("touches a rectangle's outline but not its inside", () => {
-    const rect: BoardObject = { ...base, type: "rect", x: 0, y: 0, w: 200, h: 100 };
+    const rect: BoardObject = { ...base, type: "shape", shape: "rect", x: 0, y: 0, w: 200, h: 100 };
     expect(hits(rect, 0, 50, reach, measure)).toBe(true);
     expect(hits(rect, 100, 104, reach, measure)).toBe(true);
     expect(hits(rect, 100, 50, reach, measure)).toBe(false);
   });
 
   it("touches an ellipse's outline but not its inside", () => {
-    const ellipse: BoardObject = { ...base, type: "ellipse", x: 0, y: 0, w: 200, h: 100 };
+    const ellipse: BoardObject = { ...base, type: "shape", shape: "ellipse", x: 0, y: 0, w: 200, h: 100 };
     expect(hits(ellipse, 100, 0, reach, measure)).toBe(true);
     expect(hits(ellipse, 200, 50, reach, measure)).toBe(true);
     expect(hits(ellipse, 100, 50, reach, measure)).toBe(false);
     expect(hits(ellipse, 10, 10, reach, measure)).toBe(false);
+  });
+
+  it("touches a filled diamond anywhere inside, an unfilled one only at its outline (eraser spec)", () => {
+    const diamond: BoardObject = { ...base, type: "shape", shape: "diamond", x: 0, y: 0, w: 200, h: 100 };
+    expect(hits(diamond, 100, 50, reach, measure)).toBe(false);
+    expect(hits(diamond, 50, 25, reach, measure)).toBe(true);
+    // The corner of the box lies outside the diamond.
+    expect(hits(diamond, 5, 5, reach, measure)).toBe(false);
+    const filled: BoardObject = { ...diamond, fill: "#d0ebff" };
+    expect(hits(filled, 100, 50, reach, measure)).toBe(true);
+    expect(hits(filled, 5, 5, reach, measure)).toBe(false);
+  });
+
+  it("touches a cylinder at the front of its top, also without a fill", () => {
+    // 200 by 120: the top ellipse is 20 high on each side of y = 20, its front at y = 40.
+    const cylinder: BoardObject = { ...base, type: "shape", shape: "cylinder", x: 0, y: 0, w: 200, h: 120 };
+    expect(hits(cylinder, 100, 40, reach, measure)).toBe(true);
+    expect(hits(cylinder, 100, 70, reach, measure)).toBe(false);
+  });
+
+  it("knows whether a point is inside a shape, filled or not", () => {
+    const ellipse = { ...base, type: "shape" as const, shape: "ellipse" as const, x: 0, y: 0, w: 200, h: 100 };
+    expect(insideShape(ellipse, 100, 50)).toBe(true);
+    expect(insideShape(ellipse, 5, 5)).toBe(false);
   });
 
   it("touches a text inside its box and within the reach of it", () => {

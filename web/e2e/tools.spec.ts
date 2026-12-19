@@ -1,11 +1,12 @@
 // tool-selection and drawing-style.
-import { expect, test, toolbar } from "./fixtures";
+import { expect, test, toolbar, kindOf } from "./fixtures";
 
-const TOOLS = ["Select", "Lasso", "Pen", "Line", "Rectangle", "Ellipse", "Arrow", "Text", "Note", "Eraser"];
+const TOOLS = ["Select", "Lasso", "Pen", "Line", "Shape", "Arrow", "Text", "Note", "Eraser"];
 
-test("the toolbar shows the ten tools with their keys, the pen pressed", async ({ board }) => {
-  for (const [name, key] of TOOLS.map((t, i) => [t, "VSPLROATNE"[i]])) {
-    await expect(board.button(name)).toHaveAttribute("title", `${name} (${key})`);
+test("Toolbar on load: the nine tools with their keys, the shape button showing a rectangle, the pen pressed", async ({ board }) => {
+  for (const [name, key] of TOOLS.map((t, i) => [t, "VSPLRATNE"[i]])) {
+    // The shape button is named after the kind it draws.
+    await expect(board.button(name)).toHaveAttribute("title", `${name === "Shape" ? "Rectangle" : name} (${key})`);
   }
   expect(await board.tool()).toBe("Pen");
 });
@@ -19,26 +20,47 @@ test("Toolbar on load: at the top centre", async ({ board, page }) => {
 });
 
 test("Keys on the buttons: each tool shows its key", async ({ board }) => {
-  await expect(board.button("Rectangle")).toContainText("R");
+  await expect(board.button("Shape")).toContainText("R");
   await expect(board.button("Note")).toContainText("N");
   await expect(board.button("Mermaid diagram")).toContainText("M");
 });
 
 test("Only tools in the toolbar: no colours, widths, file, room or undo buttons", async ({ board }) => {
   const names = await board.toolbar().getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  expect(names).toEqual([...TOOLS, "Mermaid diagram", "Recognise shapes"]);
+  expect(names).toEqual([...TOOLS.slice(0, 5), "Choose the shape", ...TOOLS.slice(5), "Mermaid diagram", "Recognise shapes"]);
 });
 
 test("a click on a tool button picks it", async ({ board }) => {
-  await board.button("Rectangle").click();
-  expect(await board.tool()).toBe("Rectangle");
+  await board.button("Shape").click();
+  expect(await board.tool()).toBe("Shape");
 });
 
 test("each key picks its tool", async ({ board }) => {
-  for (const [key, name] of [["r", "Rectangle"], ["l", "Line"], ["o", "Ellipse"], ["a", "Arrow"], ["t", "Text"], ["n", "Note"], ["e", "Eraser"], ["v", "Select"], ["s", "Lasso"], ["p", "Pen"]]) {
+  for (const [key, name] of [["r", "Shape"], ["l", "Line"], ["o", "Shape"], ["a", "Arrow"], ["t", "Text"], ["n", "Note"], ["e", "Eraser"], ["v", "Select"], ["s", "Lasso"], ["p", "Pen"]]) {
     await board.press(key);
     expect(await board.tool()).toBe(name);
   }
+});
+
+test("Ellipse by key: O picks the shape tool with the ellipse, and R keeps it", async ({ board }) => {
+  await board.press("o");
+  expect(await board.tool()).toBe("Shape");
+  await expect(board.button("Shape")).toHaveAttribute("title", "Ellipse (R)");
+  await board.press("p");
+  await board.press("r");
+  await board.drag([[200, 200], [400, 300]]);
+  expect((await board.objects()).map(kindOf)).toEqual(["ellipse"]);
+});
+
+test("R keeps the chosen shape: the cylinder from the chooser", async ({ board, page }) => {
+  await board.button("Choose the shape").click();
+  await page.getByRole("menuitemradio", { name: "Cylinder" }).click();
+  expect(await board.tool()).toBe("Shape");
+  await board.press("p");
+  await board.press("r");
+  await expect(board.button("Shape")).toHaveAttribute("title", "Cylinder (R)");
+  await board.drag([[200, 200], [400, 300]]);
+  expect((await board.objects()).map(kindOf)).toEqual(["cylinder"]);
 });
 
 test("tool keys do nothing with Ctrl, Alt or Meta, or during a drag", async ({ board, page }) => {
@@ -58,12 +80,12 @@ test("the tool stays active after drawing", async ({ board }) => {
   await board.press("r");
   await board.drag([[200, 200], [300, 300]]);
   await board.drag([[400, 200], [500, 300]]);
-  expect(await board.tool()).toBe("Rectangle");
-  expect((await board.objects()).map((o) => o.type)).toEqual(["rect", "rect"]);
+  expect(await board.tool()).toBe("Shape");
+  expect((await board.objects()).map(kindOf)).toEqual(["rect", "rect"]);
 });
 
 test("clicks on the toolbar draw nothing", async ({ board }) => {
-  for (const name of ["Rectangle", "Ellipse", "Pen"]) await board.button(name).click();
+  for (const name of ["Shape", "Line", "Pen"]) await board.button(name).click();
   await board.style("Red").click();
   await board.style("Thick").click();
   expect(await board.objects()).toEqual([]);
@@ -101,7 +123,7 @@ test("the style stays when switching tools", async ({ board }) => {
   await board.press("o");
   await expect(board.style("Green")).toHaveAttribute("aria-pressed", "true");
   await board.drag([[200, 200], [400, 300]]);
-  expect((await board.objects())[0]).toMatchObject({ type: "ellipse", color: "#2f9e44" });
+  expect((await board.objects())[0]).toMatchObject({ type: "shape", shape: "ellipse", color: "#2f9e44" });
 });
 
 test("thick text is 36 units high", async ({ board, page }) => {

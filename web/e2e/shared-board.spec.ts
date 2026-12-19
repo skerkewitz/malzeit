@@ -2,6 +2,7 @@
 // opening a file in a room, pointers and following (shared-board, undo-history, board-files
 // and presence specs).
 import { expect, test, type Person } from "./room";
+import { kindOf } from "./fixtures";
 import type { People } from "./room";
 
 const YELLOW = "#ffec99";
@@ -17,7 +18,7 @@ async function pair(people: People): Promise<{ stefan: Person; anna: Person }> {
 }
 
 async function types(person: Person): Promise<string[]> {
-  return (await person.objects()).map((o) => o.type).sort();
+  return (await person.objects()).map(kindOf).sort();
 }
 
 /** A note centred at (x, y), written and closed. */

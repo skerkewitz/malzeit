@@ -1,5 +1,7 @@
-// The colours and widths new objects are drawn with (drawing-style spec).
-import type { BoardObject } from "./types";
+// The colours and widths new objects are drawn with, and the fill, outline and kind of new
+// shapes (drawing-style and shape-tools specs).
+import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isShapeKind, TEXT_SIZES } from "./shapes";
+import type { BoardObject, OutlineStyle, ShapeKind, TextFit } from "./types";
 
 export const COLORS = [
   { name: "Black", value: "#1e1e1e" },
@@ -30,9 +32,14 @@ export interface Style {
   color: string;
   width: number;
   noteColor: string;
+  /** The fill of new shapes, null for none. */
+  fill: string | null;
+  outline: OutlineStyle;
+  /** The kind the shape tool draws. */
+  shapeKind: ShapeKind;
 }
 
-export const DEFAULT_STYLE: Style = { color: COLORS[0].value, width: WIDTHS[1].value, noteColor: NOTE_COLORS[0].value };
+export const DEFAULT_STYLE: Style = { color: COLORS[0].value, width: WIDTHS[1].value, noteColor: NOTE_COLORS[0].value, fill: null, outline: "solid", shapeKind: "rect" };
 
 /** The font size of text written with `width` selected. */
 export function textSizeFor(width: number): number {
@@ -55,4 +62,46 @@ export function rewidened(object: BoardObject, width: number): BoardObject {
   if (object.type === "note" || object.type === "mermaid" || object.type === "image") return object;
   if (object.type === "text") return { ...object, size: textSizeFor(width) };
   return { ...object, width };
+}
+
+/** A shape turned into `kind`, keeping its box, colours, outline and text; anything else is
+ * left as it is (shape-tools spec, "Change a shape's kind"). */
+export function reshaped(object: BoardObject, kind: ShapeKind): BoardObject {
+  return object.type === "shape" && isShapeKind(kind) ? { ...object, shape: kind } : object;
+}
+
+/** A shape with the fill `fill`, or none for null; anything else is left as it is. */
+export function refilled(object: BoardObject, fill: string | null): BoardObject {
+  if (object.type !== "shape" || (fill !== null && !FILL_PATTERN.test(fill))) return object;
+  const next = { ...object };
+  if (fill === null) delete next.fill;
+  else next.fill = fill.toLowerCase();
+  return next;
+}
+
+/** A shape with the outline style `outline`; anything else is left as it is. */
+export function reoutlined(object: BoardObject, outline: OutlineStyle): BoardObject {
+  if (object.type !== "shape" || !["solid", "dashed", "dotted"].includes(outline)) return object;
+  const next = { ...object };
+  if (outline === "solid") delete next.outline;
+  else next.outline = outline;
+  return next;
+}
+
+/** A shape whose text has the size `size`, one of TEXT_SIZES; anything else is left as it is. */
+export function retextSized(object: BoardObject, size: number): BoardObject {
+  if (object.type !== "shape" || !TEXT_SIZES.some((s) => s.value === size)) return object;
+  const next = { ...object };
+  if (size === DEFAULT_TEXT_SIZE) delete next.textSize;
+  else next.textSize = size;
+  return next;
+}
+
+/** A shape whose text fits as `fit`; anything else is left as it is. */
+export function refitted(object: BoardObject, fit: TextFit): BoardObject {
+  if (object.type !== "shape" || !["shrink", "grow", "overflow"].includes(fit)) return object;
+  const next = { ...object };
+  if (fit === "shrink") delete next.fit;
+  else next.fit = fit as "grow" | "overflow";
+  return next;
 }

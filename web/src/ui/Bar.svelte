@@ -9,7 +9,7 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import type { Area, BoardObject, Engine, EngineState } from "../engine";
+  import type { Area, BoardObject, Engine, EngineState, ShapeKind } from "../engine";
   import Icon from "./Icon.svelte";
   import ImageDetails from "./ImageDetails.svelte";
   import LinkLine from "./LinkLine.svelte";
@@ -108,6 +108,16 @@
     else engine.restyleObjects(ids, { width: value });
   }
 
+  function setKind(value: ShapeKind): void {
+    if (live) engine.setShapeKind(value);
+    else engine.restyleObjects(ids, { shapeKind: value });
+  }
+
+  function setFill(value: string | null): void {
+    if (live) engine.setFill(value);
+    else engine.restyleObjects(ids, { fill: value });
+  }
+
   // --- place ----------------------------------------------------------------------------------
 
   let barW = $state(0);
@@ -187,7 +197,7 @@
     <!-- The grip moves the bar by pointer only; the keyboard needs no moving. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <span class="ui-grip" title="Drag to move" onpointerdown={(e) => grab(e, bar, area, onmove)}><Icon name="grip" size={14} /></span>
-    <StyleControls choice={style} layout="bar" oncolor={setColor} onwidth={setWidth} />
+    <StyleControls choice={style} layout="bar" oncolor={setColor} onwidth={setWidth} onkind={setKind} onfill={setFill} />
     {#if info.diagram}
       {@const diagram = info.diagram}
       <button type="button" class="ui-text-btn" title="Edit the Mermaid source" onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>

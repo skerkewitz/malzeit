@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { bindTo, boundPoint, followUps, targetAt, touchedIds } from "../src/engine/connectors";
 import type { Measure } from "../src/engine/text";
-import type { BoardObject, LineObject } from "../src/engine/types";
+import type { BoardObject, LineObject, ShapeObject } from "../src/engine/types";
 
 const measure: Measure = (line, size) => line.length * size * 0.5;
 const c = { color: "#1e1e1e" };
-const rect: BoardObject = { id: "r", type: "rect", x: 0, y: 0, w: 100, h: 50, width: 3, ...c };
+const rect: ShapeObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 100, h: 50, width: 3, ...c };
 const note: BoardObject = { id: "n", type: "note", x: 300, y: 0, w: 200, h: 200, text: "", color: "#ffec99" };
-const ellipse: BoardObject = { id: "e", type: "ellipse", x: 0, y: 300, w: 200, h: 100, width: 3, ...c };
+const ellipse: BoardObject = { id: "e", type: "shape", shape: "ellipse", x: 0, y: 300, w: 200, h: 100, width: 3, ...c };
 const stroke: BoardObject = { id: "s", type: "stroke", points: [0, 0, 500, 500], width: 3, ...c };
 /** From the middle of the rectangle's right side to the middle of the note. */
 const arrow: LineObject = {
@@ -22,6 +22,18 @@ const arrow: LineObject = {
   start: { id: "r", fx: 1, fy: 0.5 },
   end: { id: "n", fx: 0.5, fy: 0.5 },
 };
+
+describe("targets of every kind (connectors spec, 'Arrow from a diamond to a cylinder')", () => {
+  it("sticks to the tip of a diamond and the side of a cylinder, with or without a fill", () => {
+    const diamond: BoardObject = { id: "d", type: "shape", shape: "diamond", x: 0, y: 0, w: 100, h: 100, width: 3, ...c };
+    const cylinder: BoardObject = { id: "y", type: "shape", shape: "cylinder", x: 300, y: 0, w: 100, h: 160, width: 3, fill: "#f1f3f5", ...c };
+    expect(targetAt([diamond, cylinder], 100, 50, 6, measure)?.id).toBe("d");
+    expect(targetAt([diamond, cylinder], 50, 50, 6, measure)?.id).toBe("d");
+    expect(targetAt([diamond, cylinder], 300, 80, 6, measure)?.id).toBe("y");
+    // Outside the diamond, in the corner of its box.
+    expect(targetAt([diamond, cylinder], 8, 8, 2, measure)).toBeNull();
+  });
+});
 
 describe("targetAt", () => {
   it("finds a target under the point, inside it or near its outline", () => {

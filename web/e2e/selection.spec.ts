@@ -1,5 +1,5 @@
 // selection, and selecting in tool-selection and undo-history.
-import { expect, test, type Board } from "./fixtures";
+import { expect, test, type Board, kindOf } from "./fixtures";
 
 async function rect(board: Board, x1: number, y1: number, x2: number, y2: number): Promise<void> {
   await board.press("r");
@@ -174,7 +174,7 @@ test("Delete and Backspace remove the selection", async ({ board }) => {
   await board.press("Backspace");
   expect(await board.objects()).toEqual([]);
   await board.press("Control+z");
-  expect((await board.objects()).map((o) => o.type)).toEqual(["rect"]);
+  expect((await board.objects()).map(kindOf)).toEqual(["rect"]);
 });
 
 test("a double-click on a note opens it for writing and Select stays", async ({ board, page }) => {
@@ -230,7 +230,7 @@ test("Ctrl+A, Delete, Backspace and Escape act on the field while a note is writ
   expect(await board.selection()).toEqual([]);
   await board.press("Backspace");
   await board.press("Escape");
-  expect((await board.objects()).map((o) => [o.type, o.text])).toEqual([["rect", undefined], ["note", ""]]);
+  expect((await board.objects()).map((o) => [kindOf(o), o.text])).toEqual([["rect", undefined], ["note", ""]]);
   expect(await board.tool()).toBe("Select");
 });
 

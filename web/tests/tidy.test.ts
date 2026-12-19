@@ -44,8 +44,10 @@ describe("tidy", () => {
   it("turns strokes that look like shapes into them, in place, and leaves the rest", () => {
     const { op, selection } = run(["box", "note", "ring", "word"]);
     const objects = after(op);
-    expect(objects.map((o) => o.type)).toEqual(["rect", "note", "ellipse", "stroke", "line", "stroke"]);
-    expect(objects[0]).toMatchObject({ color: "#1971c2", width: 3 });
+    expect(objects.map((o) => (o.type === "shape" ? o.shape : o.type))).toEqual(["rect", "note", "ellipse", "stroke", "line", "stroke"]);
+    expect(objects[0]).toMatchObject({ type: "shape", shape: "rect", color: "#1971c2", width: 3 });
+    // Without fill and with a solid outline (shape-recognition spec, "Strokes become shapes").
+    for (const key of ["fill", "outline", "text"]) expect(objects[0]).not.toHaveProperty(key);
     // The new shapes and the unchanged objects are selected, in drawing order.
     expect(selection).toEqual([objects[0].id, "note", objects[2].id, "word"]);
   });
