@@ -27,3 +27,97 @@ body {
   position: fixed;
   inset: 0;
 }
+
+/* A panel floating over the board: the tool bar, the menu, the zoom, the quick bar and its
+   popovers. */
+.ui-panel {
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--ui-shadow);
+  color: var(--ui-text);
+  font: var(--ui-font);
+  user-select: none;
+}
+
+/* A square button with an icon, one control high. */
+.ui-icon-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--ui-control);
+  height: var(--ui-control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--ui-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ui-icon-btn:hover:not(:disabled) {
+  background: var(--ui-hover);
+}
+
+.ui-icon-btn:disabled {
+  color: var(--ui-text-3);
+  cursor: default;
+}
+
+.ui-divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--ui-line);
+}
+
+/* The grip that moves a quick bar or popover, and its pin. */
+.ui-grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--ui-text-2);
+  cursor: grab;
+  touch-action: none;
+}
+
+.ui-grip:hover {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+
+.ui-grip:active {
+  cursor: grabbing;
+}
+
+.ui-icon-btn.ui-small {
+  width: 26px;
+  height: 26px;
+}
+
+.ui-pin {
+  color: var(--ui-text-3);
+}
+
+.ui-pin svg {
+  transform: rotate(45deg);
+  transition: transform 0.12s;
+}
+
+.ui-pin[aria-pressed="true"] {
+  color: var(--ui-accent);
+}
+
+.ui-pin[aria-pressed="true"] svg {
+  transform: none;
+}
+
+/* A pinned panel shows it with an accent edge. */
+.ui-panel.ui-pinned {
+  box-shadow: 0 0 0 1px var(--ui-accent), 0 2px 6px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.06);
+}

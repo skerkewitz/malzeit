@@ -1,12 +1,27 @@
 <script lang="ts">
   // The source editor (mermaid-diagrams spec, "Source editor"): a modal dialog, so the browser
   // dims the page, keeps it from reacting and shows only one; moved by its title bar, resized
-  // at its corner. The whole edit, from opening to closing, is one step in the history.
+  // at its corner. The whole edit, from opening to closing, is one step in the history. It
+  // opens beside the diagram when there is room, so that the diagram stays in sight.
   import { onMount } from "svelte";
-  import type { Engine } from "../engine";
+  import type { Area, Engine } from "../engine";
+  import { popoverPlace } from "./placement";
   import { editSource, type SourceEditing } from "./sourceEditing";
 
-  let { engine, id, error, onclose }: { engine: Engine; id: string; error: string | null; onclose: () => void } = $props();
+  let {
+    engine,
+    id,
+    error,
+    near = null,
+    onclose,
+  }: {
+    engine: Engine;
+    id: string;
+    error: string | null;
+    /** The diagram on screen, in pixels from the window's top left corner, to open beside. */
+    near?: Area | null;
+    onclose: () => void;
+  } = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
   let area: HTMLTextAreaElement | undefined = $state();
@@ -18,6 +33,14 @@
     text = diagram?.type === "mermaid" ? diagram.source : "";
     editing = editSource(engine, id);
     dialog?.showModal();
+    if (dialog && near) {
+      const rect = dialog.getBoundingClientRect();
+      const room = { w: window.innerWidth, h: window.innerHeight };
+      const at = popoverPlace(near, { w: rect.width, h: rect.height }, room, { top: 8, bottom: 8 }, near.y + near.h);
+      // Only beside: the middle of the window when it would cover the diagram.
+      const covers = at.x < near.x + near.w && at.x + rect.width > near.x && at.y < near.y + near.h && at.y + rect.height > near.y;
+      if (!covers) Object.assign(dialog.style, { margin: "0", left: `${at.x}px`, top: `${at.y}px` });
+    }
     area?.focus();
     area?.setSelectionRange(text.length, text.length);
   });

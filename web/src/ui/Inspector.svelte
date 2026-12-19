@@ -23,26 +23,15 @@
       // A browser that keeps nothing opens it again next time.
     }
   }
-
-  /** The board, shown when nothing is selected (inspector spec, "The board in the inspector"). */
-  export interface BoardInfo {
-    /** The board's name, or null before it is saved, opened or named. */
-    name: string | null;
-    /** The name the next save would use. */
-    placeholder: string;
-    /** Whether the page is in a room. */
-    room: boolean;
-    /** The room's links to send, as the link dialog shows them. */
-    links: string[];
-  }
 </script>
 
 <script lang="ts">
   // The properties panel on the right edge of the window (inspector spec). Its header holds the
-  // people in the room, Share and the zoom. Below come sections that depend on what is going
-  // on: the style of the selection and what the selected object has (a diagram's source, an
-  // image's name and description, Tidy up for pen strokes); the style of new objects while a
-  // drawing tool is active; and the board and the room when nothing is selected.
+  // people in the room, Share and the collapse button. Below come sections that depend on what
+  // is going on: the style of the selection and what the selected object has (a diagram's
+  // source, an image's name and description, Tidy up for pen strokes); the style of new
+  // objects while a drawing tool is active; and the room when nothing is selected. The board's
+  // name is at the top left of the board, beside the menu.
   import { COLORS, NOTE_COLORS, WIDTHS, type Engine, type EngineState, type ToolName } from "../engine";
   import type { Person } from "../room/session";
   import { formatBytes } from "./bytes";
@@ -50,19 +39,14 @@
   import Icon from "./Icon.svelte";
   import PeopleRow from "./PeopleRow.svelte";
   import { editSource, type SourceEditing } from "./sourceEditing";
-  import ZoomDisplay from "./ZoomDisplay.svelte";
 
   let {
     engine,
     state: es,
     collapsed = $bindable(),
     oneditor,
-    board = null,
-    onrename = () => {},
+    links = [],
     onnew = () => {},
-    zoom,
-    onzoomreset,
-    onzoomstep,
     inRoom,
     people,
     you,
@@ -76,12 +60,9 @@
     state: EngineState;
     collapsed: boolean;
     oneditor: (id: string) => void;
-    board?: BoardInfo | null;
-    onrename?: (name: string) => void;
+    /** The room's links to send, as the link dialog shows them. */
+    links?: string[];
     onnew?: () => void;
-    zoom: number;
-    onzoomreset: () => void;
-    onzoomstep: (direction: 1 | -1) => void;
     inRoom: boolean;
     people: Person[];
     you: Person | null;
@@ -119,20 +100,7 @@
   // through a lost focus.
   const keepFocus = (e: MouseEvent) => e.preventDefault();
 
-  let boardName = $state("");
-  /** Whether the name field has the focus: the trimmed name must not undo spaces typed. */
-  let naming = false;
   let copied: string | null = $state(null);
-
-  $effect(() => {
-    const name = board?.name ?? "";
-    if (!naming) boardName = name;
-  });
-
-  function nameBlur(): void {
-    naming = false;
-    boardName = board?.name ?? "";
-  }
 
   async function copy(link: string, field: HTMLInputElement): Promise<void> {
     await copyText(link, field);
@@ -219,9 +187,9 @@
 
 {#snippet share()}
   {#if inRoom}
-    <button type="button" class="primary" title="Invite colleagues" aria-label="Room link" onclick={onlink}>Share</button>
+    <button type="button" class="share" title="Invite colleagues" aria-label="Room link" onclick={onlink}><Icon name="link" size={14} />Share</button>
   {:else}
-    <button type="button" class="primary" title="Share the board" aria-label="Share" onclick={onshare}>Share</button>
+    <button type="button" class="share" title="Share the board" aria-label="Share" onclick={onshare}><Icon name="link" size={14} />Share</button>
   {/if}
 {/snippet}
 
@@ -268,25 +236,18 @@
 <aside class="inspector" class:collapsed aria-label="Inspector" style:width={collapsed ? null : `${INSPECTOR_WIDTH}px`}>
   {#if collapsed}
     {#if inRoom}<PeopleRow {people} {you} {following} {onfollow} />{/if}
-    <ZoomDisplay {zoom} onreset={onzoomreset} onstep={onzoomstep} />
     {@render share()}
     <button type="button" class="icon" title="Show the inspector" aria-label="Expand inspector" onclick={toggle}><Icon name="panel" /></button>
   {:else}
     <header>
-      <div class="bar">
-        {#if inRoom}
-          <PeopleRow {people} {you} {following} {onfollow} />
-        {:else}
-          <span class="muted">Only you</span>
-        {/if}
-        <span class="spacer"></span>
-        {@render share()}
-      </div>
-      <div class="bar">
-        <ZoomDisplay {zoom} onreset={onzoomreset} onstep={onzoomstep} />
-        <span class="spacer"></span>
-        <button type="button" class="icon" title="Hide the inspector" aria-label="Collapse inspector" onclick={toggle}><Icon name="panel" /></button>
-      </div>
+      {#if inRoom}
+        <PeopleRow {people} {you} {following} {onfollow} />
+      {:else}
+        <span class="muted">Only you</span>
+      {/if}
+      <span class="spacer"></span>
+      {@render share()}
+      <button type="button" class="icon" title="Hide the inspector" aria-label="Collapse inspector" onclick={toggle}><Icon name="panel" /></button>
     </header>
 
     <div class="sections">
@@ -320,7 +281,7 @@
             </button>
           </section>
         {:else if image}
-          <section>
+          <section class="image">
             <h3>Image</h3>
             <div class="row">
               <label class="key" for="image-name">Name</label>
@@ -386,46 +347,28 @@
             {@render colours()}
           </section>
         {/if}
-        {#if board}
+        {#if inRoom}
           <section>
-            <h3>Board</h3>
-            <div class="row">
-              <span class="key" aria-hidden="true">Name</span>
-              <input
-                class="field"
-                aria-label="Board name"
-                maxlength="200"
-                placeholder={board.placeholder}
-                bind:value={boardName}
-                onfocus={() => (naming = true)}
-                onblur={nameBlur}
-                oninput={() => onrename(boardName)}
-              />
-            </div>
-            {#if !board.room}
-              <button type="button" class="secondary wide" onclick={onnew}><Icon name="newBoard" size={14} />New board</button>
-            {/if}
-          </section>
-          {#if board.room}
-            <section>
-              <h3>Room</h3>
-              <span class="caption">Link to send</span>
-              {#each board.links as link, i (link)}
-                <div class="link">
-                  <input id="room-link-{i}" class="field" readonly value={link} aria-label="Link to send" onfocus={(e) => e.currentTarget.select()} />
-                  <button
-                    type="button"
-                    class="secondary"
-                    onclick={() => copy(link, document.getElementById(`room-link-${i}`) as HTMLInputElement)}>{copied === link ? "Copied" : "Copy"}</button
-                  >
-                </div>
-              {/each}
-              <div class="pair">
-                <button type="button" class="secondary" onclick={onnew}><Icon name="newBoard" size={14} />New room</button>
-                <button type="button" class="secondary" aria-label="Leave" title="Leave the room" onclick={onleave}><Icon name="leave" size={14} />Leave</button>
+            <h3>Room</h3>
+            <span class="caption">Link to send</span>
+            {#each links as link, i (link)}
+              <div class="link">
+                <input id="room-link-{i}" class="field" readonly value={link} aria-label="Link to send" onfocus={(e) => e.currentTarget.select()} />
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => copy(link, document.getElementById(`room-link-${i}`) as HTMLInputElement)}>{copied === link ? "Copied" : "Copy"}</button
+                >
               </div>
-            </section>
-          {/if}
+            {/each}
+            <div class="pair">
+              <button type="button" class="secondary" onclick={onnew}><Icon name="newBoard" size={14} />New room</button>
+              <button type="button" class="secondary" aria-label="Leave" title="Leave the room" onclick={onleave}><Icon name="leave" size={14} />Leave</button>
+            </div>
+          </section>
+        {/if}
+        {#if !styledTool && !inRoom}
+          <p class="hint footnote">Select something to see its properties here, or pick a drawing tool to set the style of what you draw.</p>
         {/if}
       {/if}
     </div>
@@ -463,21 +406,11 @@
 
   header {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 6px 8px 4px 12px;
-    border-bottom: 1px solid var(--ui-line);
-  }
-
-  .bar {
-    display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     min-height: var(--ui-control);
-  }
-
-  .bar :global(.zoom) {
-    margin-left: -6px;
+    padding: 6px 6px 6px 12px;
+    border-bottom: 1px solid var(--ui-line);
   }
 
   .spacer {
@@ -533,6 +466,11 @@
     align-items: start;
   }
 
+  /* "Description" needs a wider label column. */
+  .image .row {
+    grid-template-columns: 70px 1fr;
+  }
+
   .row.top .key {
     padding-top: 6px;
   }
@@ -566,18 +504,22 @@
     color: var(--ui-text);
   }
 
-  .primary {
+  /* Quiet: the accent only in the text, until the pointer is on it. */
+  .share {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     height: 24px;
-    padding: 0 12px;
+    padding: 0 8px;
     border: 0;
     border-radius: var(--ui-radius);
-    background: var(--ui-accent);
-    color: #fff;
+    background: transparent;
+    color: var(--ui-accent);
     font-weight: 500;
   }
 
-  .primary:hover {
-    filter: brightness(0.94);
+  .share:hover {
+    background: var(--ui-accent-soft);
   }
 
   .secondary {
@@ -767,7 +709,7 @@
 
   .details {
     display: grid;
-    grid-template-columns: 52px 1fr;
+    grid-template-columns: 70px 1fr;
     gap: 4px 0;
     margin: 0;
     font-size: 11px;

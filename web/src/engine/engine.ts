@@ -109,6 +109,18 @@ export interface Engine {
   redo(): void;
   /** Sets the zoom back to 100% around the centre of the window. */
   resetZoom(): void;
+  /** The box around the objects `ids` that are on the board, in screen pixels from the
+   * canvas's top left corner; null when none is. Read-only, for controls placed beside them. */
+  boxOf(ids: string[]): Area | null;
+  /** What the objects `ids` are, as EngineState says it of the selection. */
+  describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image">;
+  /** Gives the objects `ids` a colour or width as one change, as setColor and setWidth do for
+   * the selection, without changing the style of new objects. */
+  restyleObjects(ids: string[], style: { color?: string; width?: number }): void;
+  /** Removes the objects `ids` as one change, as the Delete key does for the selection. */
+  deleteObjects(ids: string[]): void;
+  /** Whether a text or note is open for writing. */
+  writing(): boolean;
   /** Calls `listener` now and whenever the view changes. Returns a function to stop. */
   onViewChange(listener: (view: View) => void): () => void;
   /** Calls `listener` now and whenever the tool, the style or what can be undone changes. */
@@ -366,7 +378,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function state(): EngineState {
     const { color, width, noteColor } = style;
-    const selected = board.objects.filter((o) => selection.has(o.id));
     return {
       tool: toolName,
       color,
@@ -374,6 +385,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       noteColor,
       canUndo: board.canUndo,
       canRedo: board.canRedo,
+      ...summary(board.objects.filter((o) => selection.has(o.id))),
+      lastPicture,
+    };
+  }
+
+  /** What `selected` is, for EngineState and describe(). */
+  function summary(selected: BoardObject[]): Pick<EngineState, "selection" | "diagram" | "image"> {
+    return {
       selection: {
         count: selected.length,
         onlyNotes: selected.length > 0 && selected.every((o) => o.type === "note"),
@@ -381,7 +400,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       },
       diagram: selected.length === 1 && selected[0].type === "mermaid" ? diagramInfo(selected[0]) : null,
       image: selected.length === 1 && selected[0].type === "image" ? imageInfo(selected[0]) : null,
-      lastPicture,
     };
   }
 
@@ -448,20 +466,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** Changes the selected objects with `change`, as one step (drawing-style spec, "Style
    * applies to the selection"). */
-  function restyle(change: (o: BoardObject) => BoardObject): void {
-    if (selection.size === 0 || gesture.kind !== "none") return;
+  function restyle(change: (o: BoardObject) => BoardObject, ids: Set<string> = selection): void {
+    if (ids.size === 0 || gesture.kind !== "none") return;
     const items: Change[] = [];
     for (const before of board.objects) {
-      if (!selection.has(before.id)) continue;
+      if (!ids.has(before.id)) continue;
       const after = change(before);
       if (JSON.stringify(after) !== JSON.stringify(before)) items.push({ before, after });
     }
     if (items.length) context.commit({ kind: "update", items });
   }
 
-  function deleteSelection(): void {
-    if (selection.size === 0) return;
-    context.commit({ kind: "remove", items: placesOf(board.objects, selection) });
+  function deleteSelection(ids: Set<string> = selection): void {
+    if (![...ids].some((id) => objectById(id))) return;
+    context.commit({ kind: "remove", items: placesOf(board.objects, ids) });
   }
 
   function emitState(): void {
@@ -1194,6 +1212,40 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     busy() {
       return gesture.kind !== "none";
+    },
+    boxOf(ids) {
+      const wanted = new Set(ids);
+      const box = boundsOf(
+        board.objects.filter((o) => wanted.has(o.id)),
+        measure,
+      );
+      if (!box) return null;
+      return { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom, w: box.w * view.zoom, h: box.h * view.zoom };
+    },
+    describe(ids) {
+      const wanted = new Set(ids);
+      return summary(board.objects.filter((o) => wanted.has(o.id)));
+    },
+    restyleObjects(ids, { color, width: next }) {
+      const wanted = new Set(ids);
+      if (color !== undefined && NOTE_COLORS.some((c) => c.value === color)) {
+        restyle((o) => (o.type === "note" ? { ...o, color } : o), wanted);
+      } else if (color !== undefined && COLORS.some((c) => c.value === color)) {
+        restyle((o) => (o.type === "note" || o.type === "mermaid" || o.type === "image" ? o : { ...o, color }), wanted);
+      }
+      if (next !== undefined && WIDTHS.some((w) => w.value === next)) {
+        restyle((o) => {
+          if (o.type === "note" || o.type === "mermaid" || o.type === "image") return o;
+          if (o.type === "text") return { ...o, size: textSizeFor(next) };
+          return { ...o, width: next };
+        }, wanted);
+      }
+    },
+    deleteObjects(ids) {
+      if (gesture.kind === "none") deleteSelection(new Set(ids));
+    },
+    writing() {
+      return editing.size > 0;
     },
     onBoardChange(listener) {
       boardListeners.add(listener);

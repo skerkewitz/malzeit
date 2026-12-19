@@ -30,6 +30,12 @@ export const ICONS = {
   check: "m5 12 5 5 9-10",
   chevronDown: "m7 10 5 5 5-5",
   edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
+  grip: "M10 7v10M14 7v10",
+  pin: "M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
+  info: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v5M12 8h.01",
+  code: "m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14",
+  close: "M7 7l10 10M17 7 7 17",
 } as const;
 
 export type IconName = keyof typeof ICONS;

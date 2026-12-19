@@ -9,11 +9,14 @@
     type Background,
     type BoardError,
     type Engine,
+    type Area,
     type BoardObject,
     type EngineState,
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
-  import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed, type BoardInfo } from "./Inspector.svelte";
+  import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed } from "./Inspector.svelte";
+  import BottomBar from "./BottomBar.svelte";
+  import QuickBar from "./QuickBar.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import SourceEditor from "./SourceEditor.svelte";
   import { boardBlob, boardName, defaultName, download, EXTENSION } from "./files";
@@ -47,7 +50,7 @@
   }
   let zoom = $state(1);
 
-  /** The zooms the inspector's zoom out and in step through. */
+  /** The zooms the zoom out and in buttons step through. */
   const ZOOM_STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
 
   /** Zooms to the next step out or in, around the middle of the board, as the wheel does. */
@@ -86,6 +89,16 @@
   $effect(() => saveCollapsed(collapsed));
   /** The diagram whose source editor is open. */
   let editorFor: string | null = $state(null);
+  /** Where that diagram was on screen when its editor opened, to open beside it. */
+  let editorNear: Area | null = $state(null);
+
+  function openEditor(id: string): void {
+    editorNear = engine?.boxOf([id]) ?? null;
+    editorFor = id;
+  }
+  /** The size of the board's area, for the quick bar. */
+  let stageWidth = $state(0);
+  let stageHeight = $state(0);
   /** Whether the export dialog is open. */
   let exporting = $state(false);
   /** The background of exported images, kept for the page visit (board-export spec). */
@@ -138,11 +151,9 @@
   /** The question before a new board or a new room, while it is asked. */
   let confirming: { title: string; text: string; confirm: string; answer: (yes: boolean) => void } | null = $state(null);
 
-  /** The board for the inspector, when nothing is selected. The placeholder takes the time
-   * again each time the selection empties. */
-  const boardInfo: BoardInfo | null = $derived(
-    engineState.selection.count === 0 ? { name, placeholder: defaultName(new Date()), room: roomId !== null, links: roomLinkList } : null,
-  );
+  /** The name the next save would use, for the empty name field; it takes the time again
+   * each time the name is emptied. */
+  const placeholder = $derived(name === null ? defaultName(new Date()) : "");
 
   function confirmFirst(title: string, text: string, confirm: string): Promise<boolean> {
     return new Promise((resolve) => {
@@ -322,7 +333,7 @@
     if (!roomId) showOwnBoard();
   }
 
-  /** The inspector's name field: the board's name, or none when it is emptied (inspector
+  /** The name field at the top left: the board's name, or none when it is emptied (inspector
    * spec, "Rename the board in the inspector"). */
   function rename(text: string): void {
     const trimmed = text.trim();
@@ -566,7 +577,7 @@
       keeper.viewChanged();
     });
     const stopState = created.onStateChange((next) => (engineState = next));
-    const stopEditor = created.onOpenSourceEditor((id) => (editorFor = id));
+    const stopEditor = created.onOpenSourceEditor(openEditor);
     const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {
       unsaved = true;
@@ -614,20 +625,31 @@
   onpageshow={onPageShow}
   onpopstate={onPopState}
 />
-<!-- The board, with its menu and toolbar, takes the window beside the inspector. -->
-<div class="stage" style:right="{collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px">
+<!-- The board, with its menu, tool bar, zoom and quick bar, takes the window beside the inspector. -->
+<div class="stage" style:right="{collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
   <div class="board" bind:this={board}></div>
   {#if engine}
+    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} oneditor={openEditor} />
     <MainMenu
-      {engine}
-      state={engineState}
+      {name}
+      {placeholder}
       inRoom={roomId !== null}
       onopen={chooseFile}
       onsave={save}
       onexport={openExport}
       onnew={() => void startNew()}
+      onrename={rename}
     />
     <Toolbar {engine} state={engineState} ondiagram={() => engine?.insertDiagram()} {recognizing} onrecognize={toggleRecognition} />
+    <BottomBar
+      {zoom}
+      onreset={() => engine?.resetZoom()}
+      onstep={zoomStep}
+      canUndo={engineState.canUndo}
+      canRedo={engineState.canRedo}
+      onundo={() => engine?.undo()}
+      onredo={() => engine?.redo()}
+    />
   {/if}
   {#if roomId && you && roomState === "lost"}
     <span class="lost" role="status">Connection lost. Keep drawing: your changes are sent when it is back.</span>
@@ -637,14 +659,10 @@
   <Inspector
     {engine}
     state={engineState}
-    board={boardInfo}
-    onrename={rename}
+    links={roomLinkList}
     onnew={() => void startNew()}
     bind:collapsed
-    oneditor={(id) => (editorFor = id)}
-    {zoom}
-    onzoomreset={() => engine?.resetZoom()}
-    onzoomstep={zoomStep}
+    oneditor={openEditor}
     inRoom={roomId !== null && you !== null}
     {people}
     {you}
@@ -659,6 +677,7 @@
   <SourceEditor
     {engine}
     id={editorFor}
+    near={editorNear}
     error={engineState.diagram?.id === editorFor ? engineState.diagram.error : null}
     onclose={() => (editorFor = null)}
   />
@@ -708,7 +727,7 @@
 
   .lost {
     position: absolute;
-    top: 12px;
+    top: 60px;
     left: 50%;
     transform: translateX(-50%);
     padding: 6px 12px;

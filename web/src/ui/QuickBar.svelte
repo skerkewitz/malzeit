@@ -1,0 +1,145 @@
+<script lang="ts">
+  // The quick bars and their popovers (see Bar.svelte): the selection's bar, and the bars and
+  // Details popovers pinned for their own objects. A pinned panel goes away when it is
+  // unpinned (a bar takes the popovers pinned from it along), when a tool other than Select
+  // and Lasso is picked, and when its objects are gone, whoever removed them. Pins and places
+  // last for the page visit only.
+  import { untrack } from "svelte";
+  import type { Engine, EngineState } from "../engine";
+  import Bar from "./Bar.svelte";
+  import PinnedDetails from "./PinnedDetails.svelte";
+  import type { Point } from "./placement";
+
+  let {
+    engine,
+    state: es,
+    width,
+    height,
+    oneditor,
+  }: {
+    engine: Engine;
+    state: EngineState;
+    /** The size of the board's area, which the bars and popovers stay inside. */
+    width: number;
+    height: number;
+    oneditor: (id: string) => void;
+  } = $props();
+
+  interface PinnedBar {
+    key: number;
+    ids: string[];
+    at: Point;
+  }
+
+  interface PinnedPopover {
+    key: number;
+    /** The pinned bar it was opened from, or null for the selection's bar. */
+    parent: number | null;
+    /** The image it shows. */
+    id: string;
+    at: Point;
+  }
+
+  let area = $derived({ w: width, h: height });
+  let nextKey = 1;
+  let selection: string[] = $state([]);
+  /** Where the selection's bar was dropped, until the selection changes. */
+  let liveAt: Point | null = $state(null);
+  let bars: PinnedBar[] = $state([]);
+  let popovers: PinnedPopover[] = $state([]);
+
+  const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+
+  $effect(() => {
+    void es;
+    untrack(() => {
+      const next = engine.getSelection();
+      if (next.join(",") !== selection.join(",")) {
+        selection = next;
+        liveAt = null;
+      }
+      // A tool that draws ends every pin.
+      if (es.tool !== "select" && es.tool !== "lasso") {
+        if (bars.length) bars = [];
+        if (popovers.length) popovers = [];
+        return;
+      }
+      // Objects that are gone take their panels along.
+      if (!bars.length && !popovers.length) return;
+      const present = new Set(engine.getObjects().map((o) => o.id));
+      if (bars.some((b) => b.ids.some((id) => !present.has(id)))) {
+        bars = bars.flatMap((b) => {
+          const ids = b.ids.filter((id) => present.has(id));
+          return ids.length ? [{ ...b, ids }] : [];
+        });
+      }
+      if (popovers.some((p) => !present.has(p.id))) popovers = popovers.filter((p) => present.has(p.id));
+    });
+  });
+
+  /** The selection already has a pinned bar: no second one for it. */
+  let selectionPinned = $derived(bars.some((b) => sameSet(b.ids, selection)));
+  let pinnedImages = $derived(new Set(popovers.map((p) => p.id)));
+
+  function pinLive(at: Point | null): void {
+    if (!at || !selection.length) return;
+    const key = nextKey++;
+    bars = [...bars, { key, ids: [...selection], at }];
+    // Popovers pinned from the selection's bar now belong to the pinned one.
+    popovers = popovers.map((p) => (p.parent === null && selection.includes(p.id) ? { ...p, parent: key } : p));
+    liveAt = null;
+  }
+
+  function unpin(key: number): void {
+    bars = bars.filter((b) => b.key !== key);
+    popovers = popovers.filter((p) => p.parent !== key);
+  }
+
+  function pinPopover(parent: number | null, id: string, at: Point): void {
+    popovers = [...popovers.filter((p) => p.id !== id), { key: nextKey++, parent, id, at }];
+  }
+</script>
+
+{#each bars as b (b.key)}
+  <Bar
+    {engine}
+    state={es}
+    ids={b.ids}
+    live={false}
+    pinned={true}
+    at={b.at}
+    {area}
+    {pinnedImages}
+    onmove={(at) => (b.at = at)}
+    onpin={() => unpin(b.key)}
+    onpinpopover={(id, at) => pinPopover(b.key, id, at)}
+    {oneditor}
+  />
+{/each}
+{#each popovers as p (p.key)}
+  <PinnedDetails
+    {engine}
+    state={es}
+    id={p.id}
+    at={p.at}
+    {area}
+    onmove={(at) => (p.at = at)}
+    onunpin={() => (popovers = popovers.filter((q) => q.key !== p.key))}
+  />
+{/each}
+<!-- The selection's bar last, over the pinned panels. -->
+<Bar
+  {engine}
+  state={es}
+  ids={selection}
+  live={true}
+  pinned={false}
+  at={liveAt}
+  {area}
+  hidden={selectionPinned}
+  {pinnedImages}
+  onmove={(at) => (liveAt = at)}
+  onpin={pinLive}
+  onpinpopover={(id, at) => pinPopover(null, id, at)}
+  {oneditor}
+/>
