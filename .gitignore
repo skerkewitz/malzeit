@@ -2,6 +2,9 @@
 node_modules/
 dist/
 
+# The release zip (build.sh, dev/package.py)
+release/
+
 # Python
 __pycache__/
 *.pyc
