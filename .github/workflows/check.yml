@@ -64,6 +64,8 @@ jobs:
       # After the build, so the test of the built files runs too.
       - name: Tests
         run: npm test
+      - name: Release zip
+        run: python3 ../dev/package.py
 
   e2e:
     runs-on: ubuntu-latest

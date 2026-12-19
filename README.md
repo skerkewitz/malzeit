@@ -13,13 +13,23 @@ contains.
 
 ## Run it
 
-You need Python 3.9 or later to run malzeit, and Node.js 22.12 or later once to build the
-browser app.
+You need Python 3.9 or later to run malzeit, and nothing else. Download
+`malzeit-<version>.zip` from the
+[releases](https://github.com/skerkewitz/malzeit/releases), unzip it, and start the server:
 
 ```bash
-cd web && npm ci && npm run build && cd ..
 ./malzeit.sh            # Windows: malzeit.cmd
 ```
+
+From a checkout of the repository, build first; that also needs Node.js 22.12 or later:
+
+```bash
+./build.sh              # Windows: build.cmd
+./malzeit.sh
+```
+
+`build.sh` installs the browser app's packages, builds it into `web/dist`, and packs the
+release zip into `release/`.
 
 The server prints the address to open on your machine and the addresses colleagues on the
 same network can open. Options: `--port 9000` for another port, `--host 127.0.0.1` to allow
@@ -132,6 +142,7 @@ a stroke has to match a shape to be recognised.
 ## Develop
 
 ```bash
+./build.sh              # everything, as above: packages, build, release zip
 cd web
 npm run dev             # Vite dev server with hot reload, at http://localhost:5173/
 npm run check           # types (svelte-check)
@@ -145,6 +156,7 @@ MALZEIT_LOAD=1 npx playwright test e2e/load.spec.ts
 cd ..
 python3 -m unittest discover -s server/tests -t server   # server tests
 python3 dev/check_adr.py                                 # decision records
+python3 dev/package.py                                   # the release zip from web/dist
 ```
 
 The server's room interface takes and gives JSON; live updates come as Server-Sent Events,
@@ -163,12 +175,14 @@ behind one transport interface in `web/src/room/`, so that WebSocket can replace
 | Path | Holds |
 |---|---|
 | `malzeit.sh`, `malzeit.cmd` | Start scripts; they pass their arguments to the server |
+| `build.sh`, `build.cmd` | Build scripts: the browser app and the release zip |
+| `release/` | The release zip `build.sh` packs (not in the repository) |
 | `server/` | The Python server (standard library only) and its tests |
 | `web/` | The browser app: `src/engine/` is the canvas engine in plain TypeScript, `src/ui/` the Svelte components around it, `tests/` the unit tests, `e2e/` the browser tests |
 | `docs/vision.md` | The product: the problem, the users, the first version, open questions |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
-| `dev/` | Scripts for development: `new_adr.py`, `check_adr.py` |
+| `dev/` | Scripts for development: `new_adr.py`, `check_adr.py`, `package.py` |
 | `apm.yml`, `apmw` | The agent skills this project uses, installed with `./apmw install` |
 
 ## License
