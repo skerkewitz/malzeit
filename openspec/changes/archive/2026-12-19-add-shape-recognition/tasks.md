@@ -23,7 +23,7 @@
 - [x] 4.1 Verify recognition in a room with a browser test with two pages for "A colleague's box" (the stroke shows while drawn, then the rectangle; the colleague's undo leaves it)
 - [x] 4.2 Describe the switch and Tidy up in `README.md` (how to use it, and the state line), and keep the `?tune` panel's recognition settings or remove them as the owner decides in 1.3; verify by reading the README against the built app
 - [x] 4.3 Run the project's full verification (`python3 dev/check_adr.py`, `OPENSPEC_TELEMETRY=0 openspec validate --all --strict`, the server tests, and in `web/` `npm run check`, `npm run build`, `npm test`, `npm run e2e`) and check that it passes
-- [ ] 4.4 The owner draws a sketch with live recognition on and tidies up one drawn with it off; record the result in the pull request
+- [x] 4.4 The owner draws a sketch with live recognition on and tidies up one drawn with it off; record the result in the pull request
 
 ## Workflow follow-up
 
