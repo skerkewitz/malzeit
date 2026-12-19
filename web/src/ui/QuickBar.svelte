@@ -95,6 +95,21 @@
     popovers = popovers.filter((p) => p.parent !== key);
   }
 
+  /** The pinned popover that flashes for a moment after Details asked for it. */
+  let flashing: number | null = $state(null);
+  let flashTimer = 0;
+
+  /** Brings the pinned popover of image `id` to the front, drawn last, with a short highlight. */
+  function showPinned(id: string): void {
+    const found = popovers.find((p) => p.id === id);
+    if (!found) return;
+    popovers = [...popovers.filter((p) => p !== found), found];
+    flashing = null;
+    clearTimeout(flashTimer);
+    requestAnimationFrame(() => (flashing = found.key));
+    flashTimer = window.setTimeout(() => (flashing = null), 700);
+  }
+
   function pinPopover(parent: number | null, id: string, at: Point): void {
     popovers = [...popovers.filter((p) => p.id !== id), { key: nextKey++, parent, id, at }];
   }
@@ -113,6 +128,7 @@
     onmove={(at) => (b.at = at)}
     onpin={() => unpin(b.key)}
     onpinpopover={(id, at) => pinPopover(b.key, id, at)}
+    onshowpinned={showPinned}
     {oneditor}
   />
 {/each}
@@ -123,6 +139,7 @@
     id={p.id}
     at={p.at}
     {area}
+    flash={flashing === p.key}
     onmove={(at) => (p.at = at)}
     onunpin={() => (popovers = popovers.filter((q) => q.key !== p.key))}
   />
@@ -141,5 +158,6 @@
   onmove={(at) => (liveAt = at)}
   onpin={pinLive}
   onpinpopover={(id, at) => pinPopover(null, id, at)}
+  onshowpinned={showPinned}
   {oneditor}
 />

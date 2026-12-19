@@ -21,12 +21,12 @@
 
 ## 4. Quick bar
 
-- [ ] 4.1 Unit-test `web/src/ui/placement.ts`: bar above, below when there is no room, kept inside the board; popover right, else left, else below; verify with Vitest tests for each case
-- [ ] 4.2 Engine methods `boxOf`, `describe`, `restyleObjects`, `deleteObjects` and `writing`, each change one step in the history and sent like the selection's changes; verify with Vitest tests in `web/tests/` (restyling and deleting given objects, undo of each) and `web/tests/engine-boundary.test.ts`
-- [ ] 4.3 Replace the per-frame position loop with updates on view, state and board changes, coalesced to one per frame, keeping the loop only if a remote change is missed; verify with a browser test where a colleague moves the selected object and the bar follows
-- [ ] 4.4 Quick bar contents, changes and visibility; verify with browser tests for "Select a rectangle", "No room above", "Hidden while moving", "Shapes and a text", "A note and a rectangle", "An image", "Recolour from the quick bar" and "Delete from the quick bar"
-- [ ] 4.5 Details popover beside the image, grip, pin and the rules for when a pinned panel goes away; fix the dead Details button (bring the pinned popover to the front) and hide a pinned bar while its objects are dragged; verify with browser tests for "Open the details", "Name in the popover", "Move the bar away", "Back to following", "Pinned details stay with the image", "Change through a pinned bar", "Unpin the bar", "Another tool" and "The object is deleted" (with two pages)
-- [ ] 4.6 Source editor opens beside the diagram, also from Edit source; verify with browser tests for "Beside the diagram" and "No room beside it"
+- [x] 4.1 Unit-test `web/src/ui/placement.ts`: bar above, below when there is no room, kept inside the board; popover right, else left, else below; verify with Vitest tests for each case
+- [x] 4.2 Engine methods `boxOf`, `describe`, `restyleObjects`, `deleteObjects` and `writing`, each change one step in the history and sent like the selection's changes; verify with Vitest tests in `web/tests/` for the restyle rules the selection and the given objects share, `web/tests/engine-boundary.test.ts`, and browser tests for restyling and deleting given objects and undoing it (the engine needs a canvas, which the unit tests do not have)
+- [x] 4.3 Replace the per-frame position loop with an engine event after every drawn frame; verify with a browser test where a colleague moves the selected object and the bar follows
+- [x] 4.4 Quick bar contents, changes and visibility; verify with browser tests for "Select a rectangle", "No room above", "Hidden while moving", "Shapes and a text", "A note and a rectangle", "An image", "Recolour from the quick bar" and "Delete from the quick bar"
+- [x] 4.5 Details popover beside the image, grip, pin and the rules for when a pinned panel goes away; fix the dead Details button (bring the pinned popover to the front) and hide a pinned bar while its objects are dragged; verify with browser tests for "Open the details", "Name in the popover", "Move the bar away", "Back to following", "Pinned details stay with the image", "Change through a pinned bar", "Unpin the bar", "Another tool" and "The object is deleted" (with two pages)
+- [x] 4.6 Source editor opens beside the diagram, also from Edit source; verify with browser tests for "Beside the diagram" and "No room beside it"
 
 ## 5. Documents and record
 

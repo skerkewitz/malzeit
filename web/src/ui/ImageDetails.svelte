@@ -13,6 +13,7 @@
     width,
     height = $bindable(0),
     pinned,
+    flash = false,
     ongrab,
     onpin,
     onclose,
@@ -24,6 +25,8 @@
     width: number;
     height?: number;
     pinned: boolean;
+    /** Whether to highlight the popover for a moment, as when Details asks for it again. */
+    flash?: boolean;
     ongrab: (e: PointerEvent) => void;
     onpin: () => void;
     onclose: () => void;
@@ -35,6 +38,7 @@
 <div
   class="popover ui-panel"
   class:ui-pinned={pinned}
+  class:flash
   role="dialog"
   aria-label="Image details"
   style:left="{x}px"
@@ -75,6 +79,16 @@
     position: absolute;
     display: flex;
     flex-direction: column;
+  }
+
+  .flash {
+    animation: flash 0.6s ease-out;
+  }
+
+  @keyframes flash {
+    from {
+      box-shadow: 0 0 0 4px var(--ui-accent-soft), var(--ui-shadow);
+    }
   }
 
   .head {

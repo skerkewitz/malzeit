@@ -8,7 +8,7 @@
 </script>
 
 {#if line}
-  <svg {width} {height} aria-hidden="true">
+  <svg class="link-line" {width} {height} aria-hidden="true">
     <line x1={line[0].x} y1={line[0].y} x2={line[1].x} y2={line[1].y} />
   </svg>
 {/if}

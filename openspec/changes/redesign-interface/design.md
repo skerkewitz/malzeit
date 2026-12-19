@@ -49,9 +49,12 @@ selection's methods, so undo stays per person and room messages are unchanged (A
 existing `setColor`/`setWidth`, which do, as "Changes from the quick bar" asks.
 
 **Positions follow engine events.** The prototype re-reads the selection's box every animation
-frame while a bar is shown. Replace that with updates on `onViewChange`, `onStateChange` and
-board changes, coalesced to one per frame, so that an idle page does no work. If a remote
-change does not reach the bar this way, keep the frame loop only while a panel is shown.
+frame while a bar is shown. Replace that with an engine event, `onDrawn`, after every frame the
+engine draws: the engine draws only when the view, the objects, a drag, the selection or the
+others' work in progress change, which are exactly the moments a panel can have to move, and an
+idle page does no work. View, state and board events alone would miss the live steps of a drag,
+which are no board changes. The engine also draws a frame when a drag ends, so that a pan that
+changes nothing at its end still brings the hidden bar back.
 
 **Pinned panels watch the board.** `QuickBar` drops a pinned panel when one of its objects is
 no longer on the board after any change, local, undone or remote, and drops all pins when a tool

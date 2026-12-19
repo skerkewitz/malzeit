@@ -74,7 +74,7 @@ Keys typed into its fields SHALL go into the text.
 - **THEN** a popover with the image's size, format and name field opens to the right of the image, and the image is not covered
 
 #### Scenario: Name in the popover
-- **WHEN** the Details popover is open and the user types "Login error" and presses Delete once
+- **WHEN** the Details popover is open and the user types "Login error", presses Backspace and then Delete
 - **THEN** the image's name is "Login erro", and the image is still on the board
 
 ### Requirement: Move the quick bar and its popovers

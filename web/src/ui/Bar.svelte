@@ -15,7 +15,7 @@
   import LinkLine from "./LinkLine.svelte";
   import StyleControls from "./StyleControls.svelte";
   import { objectsStyle } from "./styleChoice";
-  import { barPlace, everyFrame, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
+  import { barPlace, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
 
   let {
     engine,
@@ -30,6 +30,7 @@
     onmove,
     onpin,
     onpinpopover,
+    onshowpinned,
     oneditor,
   }: {
     engine: Engine;
@@ -51,6 +52,8 @@
     onpin: (at: Point | null) => void;
     /** Pins the Details popover of image `id` at `at`. */
     onpinpopover: (id: string, at: Point) => void;
+    /** Brings the pinned Details popover of image `id` to the front. */
+    onshowpinned: (id: string) => void;
     oneditor: (id: string) => void;
   } = $props();
 
@@ -62,15 +65,20 @@
 
   let box: Area | null = $state(null);
   let busy = $state(false);
+  /** Whether the bar's own objects are being dragged, which hides even a pinned bar. */
+  let dragged = $state(false);
 
   $effect(() => {
     const wanted = ids;
     return untrack(() =>
-      everyFrame(() => {
+      followDrawn(engine, () => {
         const next = wanted.length ? engine.boxOf(wanted) : null;
         if (!sameRect(next, box)) box = next;
         const now = engine.busy() || engine.writing();
         if (now !== busy) busy = now;
+        const selected = engine.busy() ? engine.getSelection() : [];
+        const mine = selected.length > 0 && wanted.some((id) => selected.includes(id));
+        if (mine !== dragged) dragged = mine;
       }),
     );
   });
@@ -104,7 +112,7 @@
 
   let barW = $state(0);
   let barH = $state(0);
-  let shown = $derived(!hidden && objects.length > 0 && (pinned || (box !== null && onScreen(box, area) && !busy)));
+  let shown = $derived(!hidden && objects.length > 0 && (pinned ? !dragged : box !== null && onScreen(box, area) && !busy));
   let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, BANDS) : null);
   let bar: Rect | null = $derived.by(() => {
     if (at) return { ...keepInside(at, { w: barW, h: barH }, area), w: barW, h: barH };
@@ -193,7 +201,7 @@
         title={popPinnedHere ? "The details of this image are pinned" : "Name, description and details of the image"}
         aria-expanded={details || popPinnedHere}
         onmousedown={keepFocus}
-        onclick={() => (popPinnedHere ? null : details ? closeDetails() : (details = true))}
+        onclick={() => (popPinnedHere ? onshowpinned(image.id) : details ? closeDetails() : (details = true))}
       >
         <Icon name="info" size={14} />Details
       </button>

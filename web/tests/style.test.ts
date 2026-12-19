@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { COLORS, DEFAULT_STYLE, NOTE_COLORS, textSizeFor, WIDTHS } from "../src/engine/style";
+import { COLORS, DEFAULT_STYLE, NOTE_COLORS, recoloured, rewidened, textSizeFor, WIDTHS } from "../src/engine/style";
+import type { BoardObject } from "../src/engine/types";
 
 describe("style", () => {
   it("has the six colours of the spec", () => {
@@ -20,5 +21,35 @@ describe("style", () => {
 
   it("gives text the size of the width", () => {
     expect([1.5, 3, 6].map(textSizeFor)).toEqual([16, 24, 36]);
+  });
+});
+
+describe("recoloured and rewidened (drawing-style spec, 'Style applies to the selection')", () => {
+  const rect: BoardObject = { id: "r", type: "rect", x: 0, y: 0, w: 10, h: 10, width: 3, color: "#1e1e1e" };
+  const text: BoardObject = { id: "t", type: "text", x: 0, y: 0, text: "API", size: 16, color: "#1e1e1e" };
+  const note: BoardObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "", color: "#ffec99" };
+  const diagram: BoardObject = { id: "m", type: "mermaid", x: 0, y: 0, w: 10, h: 10, source: "flowchart LR\nA-->B" };
+  const image: BoardObject = { id: "i", type: "image", x: 0, y: 0, w: 10, h: 10, picture: "sha256-00" };
+
+  it("gives a line colour to shapes and texts, not to notes, diagrams or images", () => {
+    expect(recoloured(rect, "#e03131")).toMatchObject({ color: "#e03131" });
+    expect(recoloured(text, "#e03131")).toMatchObject({ color: "#e03131" });
+    for (const o of [note, diagram, image]) expect(recoloured(o, "#e03131")).toBe(o);
+  });
+
+  it("gives a note colour to notes only", () => {
+    expect(recoloured(note, "#fcc2d7")).toMatchObject({ color: "#fcc2d7" });
+    expect(recoloured(rect, "#fcc2d7")).toBe(rect);
+  });
+
+  it("leaves everything as it is for a colour of neither list", () => {
+    expect(recoloured(rect, "#123456")).toBe(rect);
+  });
+
+  it("gives lines and shapes the width and a text its size", () => {
+    expect(rewidened(rect, 6)).toMatchObject({ width: 6 });
+    expect(rewidened(text, 6)).toMatchObject({ size: 36 });
+    for (const o of [note, diagram, image]) expect(rewidened(o, 6)).toBe(o);
+    expect(rewidened(rect, 4)).toBe(rect);
   });
 });

@@ -74,16 +74,11 @@ export function linkLine(from: Rect, to: Rect): [Point, Point] | null {
   return [start, end];
 }
 
-/** Calls `read` now and before every frame until the returned function is called: for panels
- * that follow objects moved by drags, the view and the others' changes. */
-export function everyFrame(read: () => void): () => void {
-  let frame = 0;
-  const loop = () => {
-    read();
-    frame = requestAnimationFrame(loop);
-  };
-  loop();
-  return () => cancelAnimationFrame(frame);
+/** Calls `read` now and after every frame the engine draws, until the returned function is
+ * called: for panels that follow objects moved by drags, the view and the others' changes. */
+export function followDrawn(engine: { onDrawn(listener: () => void): () => void }, read: () => void): () => void {
+  read();
+  return engine.onDrawn(read);
 }
 
 export const sameRect = (a: Rect | null, b: Rect | null): boolean =>

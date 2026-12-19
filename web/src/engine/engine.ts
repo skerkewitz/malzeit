@@ -12,7 +12,7 @@ import { drawObject, type DiagramLook, type PictureLook } from "./render";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
-import { COLORS, DEFAULT_STYLE, NOTE_COLORS, textSizeFor, WIDTHS, type Style } from "./style";
+import { COLORS, DEFAULT_STYLE, NOTE_COLORS, recoloured, rewidened, textSizeFor, WIDTHS, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
 import { drawSelection } from "./tools/handles";
@@ -147,6 +147,10 @@ export interface Engine {
   /** Calls `listener` after every change to the board's objects: each recorded change, undo
    * and redo. Live steps of a drag are not changes. Returns a function to stop. */
   onBoardChange(listener: () => void): () => void;
+  /** Calls `listener` after every frame the engine draws: when the view, the objects, a drag,
+   * the selection or the others' work in progress changed what is on screen, never on an idle
+   * page. For controls that stay beside objects. Returns a function to stop. */
+  onDrawn(listener: () => void): () => void;
   /** An image of the selected objects, or of the whole board when nothing is selected, after
    * finishing an open text or note; null when there is nothing to export (board-export spec). */
   exportImage(format: "png" | "svg", background: Background): Promise<Blob> | null;
@@ -244,6 +248,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const viewListeners = new Set<(view: View) => void>();
   const stateListeners = new Set<(state: EngineState) => void>();
   const boardListeners = new Set<() => void>();
+  const drawnListeners = new Set<() => void>();
   const editorListeners = new Set<(id: string) => void>();
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
@@ -785,6 +790,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function render(): void {
     frame = 0;
+    const drew = sceneDirty || liveDirty;
+    draw();
+    if (drew) for (const listener of drawnListeners) listener();
+  }
+
+  function draw(): void {
     if (sceneDirty) {
       sceneDirty = false;
       prepare(sceneCtx);
@@ -917,6 +928,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       settle();
     }
     updateCursor();
+    // A frame after every drag, also a pan that changed nothing at its end, so that controls
+    // that step aside during a drag come back (onDrawn).
+    liveDirty = true;
+    schedule();
   }
 
   function onWheel(e: WheelEvent): void {
@@ -1121,12 +1136,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setColor(color) {
       // The two lists share no value, so the colour says which one it is.
       if (NOTE_COLORS.some((c) => c.value === color)) {
-        restyle((o) => (o.type === "note" ? { ...o, color } : o));
+        restyle((o) => recoloured(o, color));
         if (color === style.noteColor) return;
         style = { ...style, noteColor: color };
       } else {
         if (!COLORS.some((c) => c.value === color)) return;
-        restyle((o) => (o.type === "note" || o.type === "mermaid" || o.type === "image" ? o : { ...o, color }));
+        restyle((o) => recoloured(o, color));
         if (color === style.color) return;
         style = { ...style, color };
       }
@@ -1135,12 +1150,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     setWidth(next) {
       if (!WIDTHS.some((w) => w.value === next)) return;
-      restyle((o) => {
-        // Diagrams and images keep their look (drawing-style and images specs).
-        if (o.type === "note" || o.type === "mermaid" || o.type === "image") return o;
-        if (o.type === "text") return { ...o, size: textSizeFor(next) };
-        return { ...o, width: next };
-      });
+      restyle((o) => rewidened(o, next));
       if (next === style.width) return;
       style = { ...style, width: next };
       tool.styleChanged?.();
@@ -1228,18 +1238,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     restyleObjects(ids, { color, width: next }) {
       const wanted = new Set(ids);
-      if (color !== undefined && NOTE_COLORS.some((c) => c.value === color)) {
-        restyle((o) => (o.type === "note" ? { ...o, color } : o), wanted);
-      } else if (color !== undefined && COLORS.some((c) => c.value === color)) {
-        restyle((o) => (o.type === "note" || o.type === "mermaid" || o.type === "image" ? o : { ...o, color }), wanted);
-      }
-      if (next !== undefined && WIDTHS.some((w) => w.value === next)) {
-        restyle((o) => {
-          if (o.type === "note" || o.type === "mermaid" || o.type === "image") return o;
-          if (o.type === "text") return { ...o, size: textSizeFor(next) };
-          return { ...o, width: next };
-        }, wanted);
-      }
+      // One step in the history, whatever is given.
+      restyle((o) => {
+        const coloured = color === undefined ? o : recoloured(o, color);
+        return next === undefined ? coloured : rewidened(coloured, next);
+      }, wanted);
     },
     deleteObjects(ids) {
       if (gesture.kind === "none") deleteSelection(new Set(ids));
@@ -1250,6 +1253,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     onBoardChange(listener) {
       boardListeners.add(listener);
       return () => boardListeners.delete(listener);
+    },
+    onDrawn(listener) {
+      drawnListeners.add(listener);
+      return () => drawnListeners.delete(listener);
     },
     exportImage(format, background) {
       if (gesture.kind === "none") tool.finish?.();

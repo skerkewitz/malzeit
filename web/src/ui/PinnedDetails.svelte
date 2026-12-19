@@ -5,7 +5,7 @@
   import type { Area, Engine, EngineState } from "../engine";
   import ImageDetails from "./ImageDetails.svelte";
   import LinkLine from "./LinkLine.svelte";
-  import { everyFrame, grab, keepInside, sameRect, type Point, type Size } from "./placement";
+  import { followDrawn, grab, keepInside, sameRect, type Point, type Size } from "./placement";
 
   let {
     engine,
@@ -13,9 +13,20 @@
     id,
     at,
     area,
+    flash = false,
     onmove,
     onunpin,
-  }: { engine: Engine; state: EngineState; id: string; at: Point; area: Size; onmove: (at: Point) => void; onunpin: () => void } = $props();
+  }: {
+    engine: Engine;
+    state: EngineState;
+    id: string;
+    at: Point;
+    area: Size;
+    /** Whether to highlight the popover for a moment. */
+    flash?: boolean;
+    onmove: (at: Point) => void;
+    onunpin: () => void;
+  } = $props();
 
   const WIDTH = 260;
   let height = $state(0);
@@ -24,7 +35,7 @@
   $effect(() => {
     const wanted = [id];
     return untrack(() =>
-      everyFrame(() => {
+      followDrawn(engine, () => {
         const next = engine.boxOf(wanted);
         if (!sameRect(next, box)) box = next;
       }),
@@ -48,6 +59,7 @@
     width={WIDTH}
     bind:height
     pinned={true}
+    {flash}
     ongrab={(e) => grab(e, place, area, onmove)}
     onpin={onunpin}
     onclose={onunpin}
