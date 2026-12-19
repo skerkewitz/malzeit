@@ -48,8 +48,8 @@ stops, and each browser keeps a copy that can be shared again as a new room (ADR
 
 ## First version
 
-The scope discussed at the kickoff. It is not specified yet; each part becomes an OpenSpec
-change.
+The scope discussed at the kickoff. It is done: version 0.2.0 has all of it, specified in
+`openspec/specs/`.
 
 | Area | First version |
 |---|---|
@@ -62,6 +62,25 @@ change.
 | Files | Save and open `.malzeit` files, export as PNG and SVG |
 | Delivery | Zip from GitHub, start script, Python standard library only, nothing loaded from outside |
 
+## Second version
+
+What the first version lacks for sketching in a call, compared with Miro, Figma and Excalidraw.
+`docs/missing-features.md` has the comparison and the reasons. Each row becomes an OpenSpec
+change, in this order, because each builds on the ones before:
+
+| Area | Second version |
+|---|---|
+| Shapes | More shapes (diamond, cylinder, cloud, rounded box), fill, dashed and dotted outlines, text inside shapes |
+| Connectors | Line and arrow become one connector: an optional head at either end in several shapes, solid, dashed or dotted, straight, bent or curved |
+| Arranging | Group, lock, bring to front or back |
+| Layout | Align, distribute, snap, grid |
+| Frames | Frames that hold the objects inside them |
+
+After it come shape libraries, one mechanism for wireframe pieces, BPMN and architecture shapes;
+formatted text with Markdown and links; and search. UI design means sketching screens with
+low-fidelity pieces from such a library. Designing them in full (components, auto layout,
+clickable prototypes, hand-off to developers) is left to tools such as Figma.
+
 ## Open questions
 
 - Can colleagues reach a server running on a laptop at all? Company firewalls and VPNs often
@@ -72,4 +91,6 @@ change.
   work.
 - Which Python version is on the work machines? It sets the oldest version malzeit supports.
 - Ideas raised but not decided: image exports that carry the board's JSON so they can be
-  opened again.
+  opened again; a CLI or MCP tool on the local server through which coding agents read and
+  write boards; saving to the board's file automatically, which only Chrome and Edge can do,
+  and only at `localhost`.

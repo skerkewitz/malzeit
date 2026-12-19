@@ -8,8 +8,8 @@ Python 3 and contacts no service outside.
 **State:** prototype. You can draw with a pen, lines, rectangles, ellipses, arrows and text,
 let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with arrows, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
-share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for and what the first version
-contains, `docs/ui-philosophy.md` how its controls are arranged.
+share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
+contains and what the second will add, `docs/ui-philosophy.md` how its controls are arranged.
 
 ## Run it
 
@@ -220,7 +220,8 @@ behind one transport interface in `web/src/room/`, so that WebSocket can replace
 | `release/` | The release zip `build.sh` packs (not in the repository) |
 | `server/` | The Python server (standard library only) and its tests |
 | `web/` | The browser app: `src/engine/` is the canvas engine in plain TypeScript, `src/ui/` the Svelte components around it, `tests/` the unit tests, `e2e/` the browser tests |
-| `docs/vision.md` | The product: the problem, the users, the first version, open questions |
+| `docs/vision.md` | The product: the problem, the users, the first and second version, open questions |
+| `docs/missing-features.md` | What malzeit lacks compared with Miro, Figma and Excalidraw, and what it should get |
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
