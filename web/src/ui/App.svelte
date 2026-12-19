@@ -503,7 +503,14 @@
   <ZoomDisplay {zoom} onreset={() => engine?.resetZoom()} />
 </div>
 {#if engine}
-  <Inspector {engine} diagram={engineState.diagram} strokes={engineState.selection.strokes} bind:collapsed oneditor={(id) => (editorFor = id)} />
+  <Inspector
+    {engine}
+    diagram={engineState.diagram}
+    image={engineState.image}
+    strokes={engineState.selection.strokes}
+    bind:collapsed
+    oneditor={(id) => (editorFor = id)}
+  />
 {/if}
 {#if engine && editorFor}
   <SourceEditor

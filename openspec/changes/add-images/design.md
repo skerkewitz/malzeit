@@ -155,6 +155,13 @@ Pictures are the first content on the board that is not a vector object. A new r
 amending ADR-6HK9Y5RS states that images are bitmap objects whose pictures are stored once by
 hash: base64 in files, IndexedDB in the browser, plain HTTP resources in rooms.
 
+## Settled by the prototype
+
+The owner pasted real screenshots and photos with the four values on sliders in the `?tune`
+panel and kept the starting values: a budget of 4,000,000 pixels, PNG up to 1 MB, JPEG quality
+0.85, and 4 MB for the largest picture. The specs already state them. The sliders stay in the
+`?tune` panel next to those of the pen and of shape recognition.
+
 ## Risks / Trade-offs
 
 - [A room holds up to 100 MB of pictures in server memory, and rooms are not limited in

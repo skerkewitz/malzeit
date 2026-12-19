@@ -127,21 +127,16 @@ function drawDiagram(ctx: CanvasRenderingContext2D, o: MermaidObject, state: Dia
     ctx.drawImage(state.drawing.image, fit.x, fit.y, fit.w, fit.h);
     return;
   }
-  const scale = ctx.getTransform().a;
-  ctx.save();
-  ctx.fillStyle = DIAGRAM_PLACEHOLDER;
-  ctx.fillRect(o.x, o.y, o.w, o.h);
-  ctx.strokeStyle = DIAGRAM_PLACEHOLDER_LINE;
-  ctx.lineWidth = 1 / (scale || 1);
-  ctx.strokeRect(o.x, o.y, o.w, o.h);
+  drawPlaceholder(ctx, o);
   if (state.kind === "failed") {
+    ctx.save();
     ctx.font = fontFor(Math.min(16, o.h / 3));
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = DIAGRAM_ERROR_TEXT;
     ctx.fillText(DIAGRAM_ERROR, o.x + o.w / 2, o.y + o.h / 2, o.w);
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function drawNote(ctx: CanvasRenderingContext2D, note: NoteObject, measure: Measure, withoutText: boolean): void {

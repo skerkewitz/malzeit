@@ -26,18 +26,59 @@
 
 <script lang="ts">
   // The attributes of the selection, on the right edge of the window (inspector spec). For now
-  // the source of a selected Mermaid diagram, and Tidy up for selected pen strokes
-  // (shape-recognition spec).
+  // the source of a selected Mermaid diagram, the details, name and description of a selected
+  // image (images spec), and Tidy up for selected pen strokes (shape-recognition spec).
   import type { Engine, EngineState } from "../engine";
+  import { formatBytes } from "./bytes";
   import { editSource, type SourceEditing } from "./sourceEditing";
 
   let {
     engine,
     diagram,
+    image = null,
     collapsed = $bindable(),
     oneditor,
     strokes = false,
-  }: { engine: Engine; diagram: EngineState["diagram"]; collapsed: boolean; oneditor: (id: string) => void; strokes?: boolean } = $props();
+  }: {
+    engine: Engine;
+    diagram: EngineState["diagram"];
+    image?: EngineState["image"];
+    collapsed: boolean;
+    oneditor: (id: string) => void;
+    strokes?: boolean;
+  } = $props();
+
+  const FORMATS: Record<string, string> = { "image/png": "PNG", "image/jpeg": "JPEG" };
+
+  let imageName = $state("");
+  let imageDescription = $state("");
+  /** Whether one of the image's fields has the focus: its echo must not undo keys typed. */
+  let imageEditing = false;
+  let imageShown: string | null = null;
+
+  $effect(() => {
+    if (!image) {
+      imageShown = null;
+      return;
+    }
+    if (imageEditing && image.id === imageShown) return;
+    imageShown = image.id;
+    imageName = image.name;
+    imageDescription = image.description;
+  });
+
+  // Each field is one step in the history, from its first change until it is left (images
+  // spec, "Image changes in the history").
+  function imageFocus(): void {
+    if (!image) return;
+    engine.editImage(image.id);
+    imageEditing = true;
+  }
+
+  function imageBlur(): void {
+    engine.endEdit();
+    imageEditing = false;
+  }
 
   /** How long "No shape found" stays after a Tidy up that changed nothing, in milliseconds. */
   const NOTHING_FOUND_TIME = 3000;
@@ -107,13 +148,48 @@
         <pre class="error" role="status">{diagram.error}</pre>
       {/if}
       <button type="button" class="open" onclick={() => diagram && oneditor(diagram.id)}>Open editor</button>
+    {:else if image}
+      <dl class="details">
+        <dt>ID</dt>
+        <dd>{image.id}</dd>
+        {#if image.picture}
+          <dt>Size</dt>
+          <dd>{image.picture.width} × {image.picture.height}</dd>
+          <dt>Format</dt>
+          <dd>{FORMATS[image.picture.type] ?? image.picture.type}</dd>
+          <dt>File size</dt>
+          <dd>{formatBytes(image.picture.bytes)}</dd>
+        {/if}
+      </dl>
+      <label for="image-name">Name</label>
+      <input
+        id="image-name"
+        maxlength="200"
+        bind:value={imageName}
+        onfocus={imageFocus}
+        onblur={imageBlur}
+        oninput={() => engine.setImageFields({ name: imageName })}
+      />
+      <label for="image-description">Description</label>
+      <textarea
+        id="image-description"
+        class="description"
+        maxlength="5000"
+        bind:value={imageDescription}
+        onfocus={imageFocus}
+        onblur={imageBlur}
+        oninput={() => engine.setImageFields({ description: imageDescription })}
+      ></textarea>
     {:else if strokes}
       <button type="button" class="open" onclick={tidyUp}>Tidy up</button>
       {#if nothingFound}
         <p class="hint" role="status">No shape found.</p>
       {/if}
     {:else}
-      <p class="hint">Select a Mermaid diagram to see and edit its source here, or pen strokes to tidy them up into shapes.</p>
+      <p class="hint">
+        Select a Mermaid diagram to see and edit its source here, an image to see its details and name it, or pen strokes to tidy them up
+        into shapes.
+      </p>
     {/if}
   {/if}
 </aside>
@@ -204,5 +280,34 @@
   .hint {
     margin: 0;
     color: #777;
+  }
+
+  .details {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+    margin: 0 0 4px;
+  }
+
+  .details dt {
+    color: #555;
+  }
+
+  .details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  input {
+    padding: 6px 8px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font: inherit;
+  }
+
+  textarea.description {
+    flex: 0 1 120px;
+    min-height: 80px;
+    font: inherit;
   }
 </style>

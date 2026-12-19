@@ -1,7 +1,7 @@
 // images: pasting and dropping pictures, how they are stored, and how images behave on the board.
 // The browser runs at two screen pixels per page pixel (playwright.config.ts).
-import { expect, test } from "./fixtures";
-import { images, pastePicture, pictureInfo } from "./pictures";
+import { expect, test, type Board } from "./fixtures";
+import { dropPictures, images, pastePicture, pictureInfo, type ImageObject } from "./pictures";
 
 test.describe("PNG or JPEG", () => {
   test("a screenshot stays PNG", async ({ board }) => {
@@ -81,4 +81,167 @@ test("the tuning panel shows what encoding the last picture found", async ({ boa
   await expect(last).toContainText("1600 × 1200");
   await expect(last).toContainText("PNG");
   await expect(last).toContainText("JPEG");
+});
+
+test("Copy image in a browser: the picture is taken, its address is not loaded", async ({ board }) => {
+  // The fixture fails the test on any request to another host.
+  await pastePicture(board, "screenshot", 600, 400, 400, 400, '<img src="http://192.0.2.1/picture.png">');
+  const [image] = await images(board);
+  expect(image).toMatchObject({ w: 300, h: 200 });
+});
+
+test.describe("Drop a picture", () => {
+  test("Drop a screenshot file", async ({ board }) => {
+    await dropPictures(board, [{ name: "shot.png", type: "image/png", kind: "screenshot", width: 400, height: 200 }], 300, 300);
+    const [image] = await images(board);
+    expect(image).toMatchObject({ x: 200, y: 250, w: 200, h: 100 });
+    expect(await board.selection()).toEqual([image.id]);
+  });
+
+  test("Drop two pictures", async ({ board }) => {
+    await dropPictures(
+      board,
+      [
+        { name: "a.jpg", type: "image/jpeg", kind: "photo", width: 400, height: 200 },
+        { name: "b.jpg", type: "image/jpeg", kind: "photo", width: 200, height: 400 },
+      ],
+      200,
+      400,
+    );
+    const [a, b] = await images(board, 2);
+    expect(a).toMatchObject({ x: 200, y: 350, w: 200, h: 100 });
+    expect(b).toMatchObject({ x: 424, y: 300, w: 100, h: 200 });
+    expect(await board.selection()).toEqual([a.id, b.id]);
+    expect((await board.objects()).length).toBe(2);
+  });
+
+  test("Drop a picture next to a drawing", async ({ board }) => {
+    await board.drag([[100, 600], [300, 600]]);
+    await dropPictures(board, [{ name: "shot.png", type: "image/png", kind: "screenshot", width: 400, height: 200 }], 500, 300);
+    await images(board);
+    expect((await board.objects()).map((o) => o.type)).toEqual(["stroke", "image"]);
+  });
+
+  test("A broken file", async ({ board, page }) => {
+    await board.drag([[100, 600], [300, 600]]);
+    const before = await board.objects();
+    await dropPictures(board, [{ name: "photo.jpg", type: "image/jpeg", content: "not a picture" }], 400, 300);
+    await expect(page.getByRole("alert")).toContainText("cannot be read");
+    expect(await board.objects()).toEqual(before);
+  });
+});
+
+/** Pastes a 800 × 600 screenshot at (400, 350): an image at (200, 200), 400 × 300, selected. */
+async function screenshot(board: Board): Promise<ImageObject> {
+  await pastePicture(board, "screenshot", 800, 600, 400, 350);
+  const [image] = await images(board);
+  await expect.poll(() => board.colorAt(210, 205)).toBe("#1971c2");
+  return image;
+}
+
+test.describe("an image on the board", () => {
+  test("Select an image", async ({ board }) => {
+    const image = await screenshot(board);
+    await board.press("Escape");
+    expect(await board.selection()).toEqual([]);
+    await board.click(400, 350);
+    expect(await board.selection()).toEqual([image.id]);
+  });
+
+  test("Click inside an image with the eraser", async ({ board }) => {
+    await screenshot(board);
+    await board.press("e");
+    await board.click(400, 350);
+    expect(await board.objects()).toEqual([]);
+  });
+
+  test("Image keeps its proportions", async ({ board }) => {
+    await screenshot(board);
+    const box = (await board.selectionBox())!;
+    const [x, y] = [box.x2 - 4, box.y2 - 4];
+    // Half as wide and a little less than half as high: the proportions stay.
+    await board.drag([[x, y], [x - 200, y - 160]]);
+    const [image] = await images(board);
+    expect(image.w / image.h).toBeCloseTo(4 / 3, 5);
+    expect(image).toMatchObject({ x: 200, y: 200 });
+    expect(image.w).toBeCloseTo(200, 0);
+  });
+
+  test("Arrow to a part of a screenshot", async ({ board }) => {
+    await screenshot(board);
+    await board.press("n");
+    await board.click(800, 600);
+    await board.press("Escape");
+    await board.press("a");
+    await board.drag([[800, 600], [300, 300]]);
+    const arrow = (await board.objects()).find((o) => o.type === "arrow")!;
+    const image = (await images(board))[0];
+    expect(arrow.end).toMatchObject({ id: image.id });
+    // Twice as large from its top left corner: the end keeps its place in the picture.
+    await board.press("v");
+    await board.click(400, 350);
+    const box = (await board.selectionBox())!;
+    await board.drag([[box.x2 - 4, box.y2 - 4], [box.x2 - 4 + 400, box.y2 - 4 + 300]]);
+    const moved = (await board.objects()).find((o) => o.type === "arrow")!;
+    expect(moved.x2).toBeCloseTo(200 + 2 * 100, 0);
+    expect(moved.y2).toBeCloseTo(200 + 2 * 100, 0);
+  });
+
+  test("Recolour a mixed selection", async ({ board }) => {
+    const image = await screenshot(board);
+    await board.press("r");
+    await board.drag([[700, 600], [800, 700]]);
+    await board.press("Control+a");
+    await board.button("Red").click();
+    const [after, rect] = await board.objects();
+    expect(after).toEqual(image);
+    expect(rect).toMatchObject({ type: "rect", color: "#e03131" });
+  });
+
+  test("Undo a paste", async ({ board }) => {
+    await screenshot(board);
+    await board.press("Control+z");
+    expect(await board.objects()).toEqual([]);
+  });
+});
+
+test.describe("the image in the inspector", () => {
+  const inspector = (board: Board) => board.page.getByRole("complementary", { name: "Inspector" });
+
+  test("An image selected", async ({ board }) => {
+    const image = await screenshot(board);
+    const panel = inspector(board);
+    await expect(panel).toContainText(image.id);
+    await expect(panel).toContainText("800 × 600");
+    await expect(panel).toContainText("PNG");
+    await expect(panel).toContainText(/\d+ KB/);
+    await expect(panel.getByRole("textbox", { name: "Name" })).toHaveValue("");
+    await expect(panel.getByRole("textbox", { name: "Description" })).toHaveValue("");
+  });
+
+  test("Typing a name", async ({ board }) => {
+    const image = await screenshot(board);
+    const name = inspector(board).getByRole("textbox", { name: "Name" });
+    await name.click();
+    await board.page.keyboard.type("Delete me");
+    await board.page.keyboard.press("Backspace");
+    await board.page.keyboard.type("e");
+    expect((await images(board))[0]).toMatchObject({ id: image.id, name: "Delete me" });
+  });
+
+  test("Undo a name", async ({ board }) => {
+    await screenshot(board);
+    const panel = inspector(board);
+    await panel.getByRole("textbox", { name: "Name" }).fill("Login error");
+    await panel.getByRole("textbox", { name: "Description" }).fill("The error after the second try");
+    await board.click(600, 700);
+    expect((await images(board))[0]).toMatchObject({ name: "Login error", description: "The error after the second try" });
+    // Undo brings back the image as it was, without the fields it never had.
+    await board.press("Control+z");
+    let [image] = await images(board);
+    expect([image.name, image.description ?? ""]).toEqual(["Login error", ""]);
+    await board.press("Control+z");
+    [image] = await images(board);
+    expect([image.name ?? "", image.description ?? ""]).toEqual(["", ""]);
+  });
 });

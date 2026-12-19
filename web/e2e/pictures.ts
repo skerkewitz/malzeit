@@ -61,17 +61,19 @@ const MAKE = `async (kind, width, height) => {
 }`;
 
 /** Pastes a picture of `kind` as a clipboard event with the picture as a file, the way a
- * screenshot tool's Ctrl+V arrives, with the pointer at (x, y). */
-export async function pastePicture(board: Board, kind: PictureKind, width: number, height: number, x = 400, y = 400): Promise<void> {
+ * screenshot tool's Ctrl+V arrives, with the pointer at (x, y). `html` goes along as the
+ * clipboard's HTML, as a browser's "Copy image" puts it there. */
+export async function pastePicture(board: Board, kind: PictureKind, width: number, height: number, x = 400, y = 400, html = ""): Promise<void> {
   await board.page.mouse.move(x, y);
   await board.page.evaluate(
-    async ([make, kind, width, height]) => {
+    async ([make, kind, width, height, html]) => {
       const blob: Blob = await (0, eval)(make)(kind, width, height);
       const data = new DataTransfer();
+      if (html) data.setData("text/html", html);
       data.items.add(new File([blob], "image.png", { type: "image/png" }));
       document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
     },
-    [MAKE, kind, width, height] as const,
+    [MAKE, kind, width, height, html] as const,
   );
 }
 
