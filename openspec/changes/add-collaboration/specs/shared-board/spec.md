@@ -1,0 +1,68 @@
+# Spec Delta
+
+## Purpose
+
+One board that everyone in a room changes at the same time: every change reaches everyone, and
+when two changes meet, the outcome is the same on every board.
+
+## ADDED Requirements
+
+### Requirement: Everyone draws at the same time
+Everyone in a room SHALL be able to use every tool at any moment, without waiting for anyone
+and without asking for control. Each person's tool, colour, width, selection and view SHALL be
+their own. A room SHALL work with eight people drawing at once.
+
+#### Scenario: Two draw at once
+- **WHEN** Anna draws a stroke while Stefan draws a rectangle in the same room
+- **THEN** both boards show the stroke and the rectangle
+
+#### Scenario: Eight people
+- **WHEN** eight people in a room each draw a stroke at the same time
+- **THEN** every board shows all eight strokes
+
+### Requirement: Changes reach everyone as they happen
+Every change a person makes SHALL show on the boards of everyone else in the room as it
+happens. Work in progress SHALL show as well: a stroke while it is drawn, a line, shape or
+arrow while it is dragged, and objects while they are moved, resized or erased. A text or note
+being written SHALL show to the others once its writer finishes it; a Mermaid source being
+edited SHALL show whenever the editor's board redraws it.
+
+#### Scenario: A stroke in progress
+- **WHEN** Stefan presses the mouse button and draws a long stroke slowly
+- **THEN** Anna sees the stroke grow while Stefan still holds the button
+
+#### Scenario: A note being moved
+- **WHEN** Stefan drags a note across the board
+- **THEN** Anna sees the note move along before Stefan lets go
+
+### Requirement: The same board for everyone
+The changes of everyone in a room SHALL be put in one order, and every board in the room SHALL
+apply them in that order, so that once nobody changes anything, every board holds the same
+objects in the same drawing order with the same properties.
+
+#### Scenario: After a busy minute
+- **WHEN** four people draw, move and erase on the same board for a minute and then stop
+- **THEN** all four boards hold the same objects in the same order
+
+### Requirement: When two changes meet
+When two people change the same property of the same object at about the same time, the
+change put last in the room's order SHALL win on every board. Changes to different properties
+of the same object SHALL both be kept. An object that someone deletes SHALL stay deleted, also
+when someone else changes it at the same moment; a person who is moving, resizing or writing
+in that object at that moment SHALL see it disappear and their gesture end.
+
+#### Scenario: Both drag the same note
+- **WHEN** Anna and Stefan drag the same note at the same time to different places
+- **THEN** on both boards the note ends at the same one of the two places
+
+#### Scenario: Move and recolour
+- **WHEN** Anna moves a note while Stefan makes it blue
+- **THEN** on both boards the note is blue and where Anna put it
+
+#### Scenario: Erased while moved
+- **WHEN** Anna drags a rectangle while Stefan erases it
+- **THEN** the rectangle is gone on both boards, and Anna's drag ends
+
+#### Scenario: Erased while written in
+- **WHEN** Anna is writing in a note and Stefan erases it
+- **THEN** the note is gone on both boards and Anna's writing field closes
