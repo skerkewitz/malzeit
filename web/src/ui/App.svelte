@@ -2,9 +2,10 @@
   import { onMount } from "svelte";
   import {
     createEngine,
+    PICTURE_FILE_TYPES,
     DEFAULT_STYLE,
+    boardData,
     parseBoard,
-    serializeBoard,
     type Background,
     type BoardError,
     type Engine,
@@ -12,7 +13,8 @@
     type EngineState,
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
-  import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed } from "./Inspector.svelte";
+  import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed, type BoardInfo } from "./Inspector.svelte";
+  import ConfirmDialog from "./ConfirmDialog.svelte";
   import SourceEditor from "./SourceEditor.svelte";
   import { boardBlob, boardName, defaultName, download, EXTENSION } from "./files";
   import Notice from "./Notice.svelte";
@@ -22,10 +24,13 @@
   import PeopleRow from "./PeopleRow.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
   import { createRoom, loadName, roomIdFromPath, roomLinks, roomPath, saveName } from "./room";
-  import { BoardKeeper, keepRoom, restoreBoard, roomKey } from "./storage";
+  import { BoardKeeper, keepRoom, keptPictures, restoreBoard, roomKey } from "./storage";
+  import { PictureStore } from "./pictureStore";
   import { newClientId, RoomSession, type Person } from "../room/session";
-  import { SseTransport, type TransportState } from "../room/transport";
+  import { SseTransport, SendError, type TransportState } from "../room/transport";
+  import { HttpRoomPictures, pictureBytes, ROOM_PICTURES } from "../room/pictures";
   import { loadPenSettings } from "./penSettings";
+  import { loadPictureSettings } from "./pictureSettings";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import Toolbar from "./Toolbar.svelte";
   import TuningPanel from "./TuningPanel.svelte";
@@ -50,6 +55,8 @@
     canRedo: false,
     selection: { count: 0, onlyNotes: false, strokes: false },
     diagram: null,
+    image: null,
+    lastPicture: null,
   });
   const params = new URLSearchParams(location.search);
   /** The board's name: the last file opened or saved, without the extension. */
@@ -84,8 +91,17 @@
     refusedShown = true;
     message = "This browser does not keep the board. Save it to a file to keep it.";
   };
+  /** The pictures of the kept boards, in IndexedDB. */
+  const pictureStore = new PictureStore(onRefused);
+  /** After a board is kept: its pictures go to the store too, all again when the board has
+   * just become this tab's (design of add-images, "Browser storage"). */
+  const keepPictures = (objects: BoardObject[], became: boolean) => {
+    if (!engine) return;
+    const names = objects.flatMap((o) => (o.type === "image" ? [o.picture] : []));
+    for (const picture of engine.pictures.pick(names)) void pictureStore.put(picture, became);
+  };
   /** Keeps the user's own board; in a room, another keeper keeps the room's board. */
-  const ownKeeper = new BoardKeeper(currentBoard, onRefused);
+  const ownKeeper = new BoardKeeper(currentBoard, onRefused, undefined, keepPictures);
   let keeper = ownKeeper;
 
   // --- rooms (rooms, shared-board and presence specs) ------------------------------------
@@ -101,6 +117,30 @@
   let naming: { purpose: "share" | "join"; answer: (name: string | null) => void } | null = $state(null);
   /** The links to send, while the link dialog is open. */
   let links: string[] | null = $state(null);
+  /** The room's links, for the inspector while in a room. */
+  let roomLinkList: string[] = $state([]);
+  /** The question before a new board or a new room, while it is asked. */
+  let confirming: { title: string; text: string; confirm: string; answer: (yes: boolean) => void } | null = $state(null);
+
+  /** The board for the inspector, when nothing is selected. The placeholder takes the time
+   * again each time the selection empties. */
+  const boardInfo: BoardInfo | null = $derived(
+    engineState.selection.count === 0 ? { name, placeholder: defaultName(new Date()), room: roomId !== null, links: roomLinkList } : null,
+  );
+
+  function confirmFirst(title: string, text: string, confirm: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      confirming = {
+        title,
+        text,
+        confirm,
+        answer: (yes) => {
+          confirming = null;
+          resolve(yes);
+        },
+      };
+    });
+  }
   /** Shown when the room of the link is gone: whether a copy of its board is kept. */
   let gone: { id: string; hasCopy: boolean } | null = $state(null);
 
@@ -117,12 +157,25 @@
     });
   }
 
+  const ROOM_FULL = "This room has no space for more pictures.";
+
+  /** Where pictures this page lacks come from: the browser's storage, and in a room then the
+   * room's server. */
+  function pictureSource(room: HttpRoomPictures | null): void {
+    engine?.pictures.setSource(room ? async (name) => (await pictureStore.get(name)) ?? room.get(name) : (name) => pictureStore.get(name));
+  }
+
   /** Joins room `id` as `screenName`; `fit` shows all of its board once it arrives. */
-  function enterRoom(id: string, screenName: string, fit: boolean): void {
+  function enterRoom(id: string, screenName: string, fit: boolean, pictures = new HttpRoomPictures(id, engine!.pictures)): void {
     keeper.flush();
-    keeper = new BoardKeeper(currentBoard, onRefused, roomKey(id));
+    pictureSource(pictures);
+    keeper = new BoardKeeper(currentBoard, onRefused, roomKey(id), keepPictures);
     keepRoom(id);
     roomId = id;
+    roomLinkList = [];
+    void roomLinks(id, location).then((list) => {
+      if (roomId === id) roomLinkList = list;
+    });
     const client = newClientId();
     session = new RoomSession(
       engine!,
@@ -142,12 +195,17 @@
         },
         following: (client) => (following = client),
         refused: () => (message = "The server did not take your last change, so it was taken back."),
+        refusedPicture: (status) =>
+          (message = status === 413 ? `${ROOM_FULL} The image was taken back.` : "The server did not take the picture, so the image was taken back."),
       },
       client,
+      pictures,
     );
   }
 
   function leaveRoomState(): void {
+    pictureSource(null);
+    roomLinkList = [];
     session = null;
     roomId = null;
     people = [];
@@ -179,16 +237,29 @@
   }
 
   async function startRoom(objects: BoardObject[], screenName: string, fit: boolean): Promise<void> {
+    // The pictures go with the board: all of them must fit into the room (images spec, "A
+    // room without space for a picture").
+    const pictures = engine!.pictures;
+    const names = [...new Set(objects.flatMap((o) => (o.type === "image" ? [o.picture] : [])))];
+    await Promise.all(names.map((n) => pictures.whenSettled(n)));
+    if (pictureBytes(pictures.pick(names)) > ROOM_PICTURES) {
+      message = `${ROOM_FULL} The board was not shared.`;
+      return;
+    }
     let id: string;
+    let room: HttpRoomPictures;
     try {
       id = await createRoom(objects);
-    } catch {
-      message = "The server could not start a room.";
+      room = new HttpRoomPictures(id, pictures);
+      // Before the link is shown, so that whoever opens it finds the pictures there.
+      await Promise.all(pictures.pick(names).map((p) => room.upload(p.name)));
+    } catch (error) {
+      message = error instanceof SendError && error.status === 413 ? `${ROOM_FULL} The board was not shared.` : "The server could not start a room.";
       return;
     }
     ownKeeper.flush();
     history.pushState(null, "", roomPath(id) + location.search);
-    enterRoom(id, screenName, fit);
+    enterRoom(id, screenName, fit, room);
     links = await roomLinks(id, location);
   }
 
@@ -205,8 +276,47 @@
     showOwnBoard();
   }
 
+  /** The inspector's New button: a new board, or in a room a new room (board-files spec,
+   * "Start a new board"; rooms spec, "Start a new room"). */
+  async function startNew(): Promise<void> {
+    if (!engine || engine.busy() || asking || exporting || confirming || naming) return;
+    engine.finishWriting();
+    if (roomId) return newRoom();
+    const empty = engine.getObjects().length === 0;
+    if (!empty && !(await confirmFirst("Start a new board?", "Everything on the board that is not saved to a file is lost.", "New board"))) return;
+    if (!engine || engine.busy() || roomId) return;
+    engine.load([]);
+    engine.setView({ x: 0, y: 0, zoom: 1 });
+    name = null;
+    unsaved = false;
+    keeper.changed();
+    keeper.claim();
+  }
+
+  async function newRoom(): Promise<void> {
+    const text = "You leave this room. Its board stays for the others, and this browser keeps a copy.";
+    if (!(await confirmFirst("Start a new room?", text, "New room")) || !engine || !session) return;
+    const screenName = you?.name ?? loadName();
+    engine.finishWriting();
+    session.leave();
+    leaveRoomState();
+    name = null;
+    await startRoom([], screenName, false);
+    // Without a new room, the own board, as after leaving.
+    if (!roomId) showOwnBoard();
+  }
+
+  /** The inspector's name field: the board's name, or none when it is emptied (inspector
+   * spec, "Rename the board in the inspector"). */
+  function rename(text: string): void {
+    const trimmed = text.trim();
+    name = trimmed === "" ? null : trimmed;
+    keeper.changed();
+  }
+
   function roomGone(id: string): void {
     keeper.flush();
+    pictureSource(null);
     session = null;
     people = [];
     you = null;
@@ -269,12 +379,19 @@
   }
 
   /** Downloads the board (board-files spec, "Save to a file"). */
-  function save(): void {
+  async function save(): Promise<void> {
     if (!engine || engine.busy()) return;
     engine.finishWriting();
+    const objects = engine.getObjects();
+    // The file holds the pictures of its images: those not loaded yet are fetched first.
+    const pictures = engine.pictures;
+    const absent = new Set(objects.flatMap((o) => (o.type === "image" && !pictures.has(o.picture) ? [o.picture] : [])));
+    if (absent.size) await Promise.all([...absent].map((n) => pictures.whenSettled(n)));
     name ??= defaultName(new Date());
-    download(name + EXTENSION, boardBlob(serializeBoard(engine.getObjects())));
-    unsaved = false;
+    const { data, missing } = boardData(objects, (n) => pictures.get(n));
+    download(name + EXTENSION, boardBlob(JSON.stringify(data)));
+    if (missing) message = "Some pictures could not be loaded, so their images are not in the file.";
+    unsaved = missing > 0;
     keeper.changed();
   }
 
@@ -306,6 +423,7 @@
       // In a room the file replaces everyone's board, always after asking, as one change the
       // user can undo (board-files spec, "Open a file in a room").
       if (!(await askToReplace(file.name, true)) || engine.busy() || !roomId) return;
+      for (const picture of result.pictures) engine.pictures.add(picture);
       engine.replaceBoard(result.objects);
       engine.showAll();
       name = boardName(file.name);
@@ -315,6 +433,7 @@
     // An empty board has nothing to lose.
     if (unsaved && engine.getObjects().length > 0 && !(await askToReplace(file.name))) return;
     if (engine.busy()) return;
+    for (const picture of result.pictures) engine.pictures.add(picture);
     engine.load(result.objects);
     engine.showAll();
     name = boardName(file.name);
@@ -366,11 +485,18 @@
     e.dataTransfer!.dropEffect = "copy";
   }
 
+  // Picture files become images where they are dropped; any other file is opened as a board
+  // (board-files spec, "Open a file"; images spec, "Drop a picture").
   function onDrop(e: DragEvent): void {
     if (!carriesFiles(e)) return;
     e.preventDefault();
-    const file = e.dataTransfer!.files[0];
-    if (file) void open(file);
+    const files = [...e.dataTransfer!.files];
+    const pictures = files.filter((f) => PICTURE_FILE_TYPES.includes(f.type));
+    if (pictures.length) {
+      void engine?.addPictures(pictures, { clientX: e.clientX, clientY: e.clientY });
+      return;
+    }
+    if (files[0]) void open(files[0]);
   }
 
   // In the capture phase, so the keys work while a field has the focus, before the browser
@@ -381,9 +507,9 @@
     if (e.shiftKey ? key !== "e" : key !== "s" && key !== "o") return;
     e.preventDefault();
     // A dialog waits for its answer first.
-    if (asking || exporting || editorFor || naming || links || gone) return;
+    if (asking || exporting || editorFor || naming || links || gone || confirming) return;
     if (key === "e") openExport();
-    else if (key === "s") save();
+    else if (key === "s") void save();
     else chooseFile();
   }
   const tuning = params.has("tune");
@@ -391,6 +517,11 @@
   onMount(() => {
     const created = createEngine(board!, loadPenSettings());
     created.setRecognition({ on: recognizing, settings: loadTuning() });
+    created.setPictureSettings(loadPictureSettings());
+    // A picture goes to the browser's storage as soon as it is here, before its image is on
+    // the board; a picture not here is looked for there.
+    created.pictures.onAdded((picture) => void pictureStore.put(picture));
+    created.pictures.setSource((name) => pictureStore.get(name));
     engine = created;
     const joining = roomId;
     if (joining) {
@@ -412,12 +543,15 @@
         keeper.claim();
       }
     }
+    // Pictures no kept board shows any more go (board-storage spec, "Pictures come back").
+    void pictureStore.keepOnly(keptPictures());
     const stopView = created.onViewChange((view) => {
       zoom = view.zoom;
       keeper.viewChanged();
     });
     const stopState = created.onStateChange((next) => (engineState = next));
     const stopEditor = created.onOpenSourceEditor((id) => (editorFor = id));
+    const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {
       unsaved = true;
       keeper.changed();
@@ -437,6 +571,10 @@
           diagramState: (id: string) => created.diagramState(id),
           room: () => session?.people() ?? null,
           area: () => created.visibleArea(),
+          picture: (name: string) => {
+            const p = created.pictures.get(name);
+            return p ? { type: p.type, width: p.width, height: p.height, bytes: p.bytes.length } : null;
+          },
         },
       });
     }
@@ -446,6 +584,7 @@
       stopState();
       stopBoard();
       stopEditor();
+      stopMessages();
       created.destroy();
     };
   });
@@ -485,7 +624,17 @@
   <ZoomDisplay {zoom} onreset={() => engine?.resetZoom()} />
 </div>
 {#if engine}
-  <Inspector {engine} diagram={engineState.diagram} strokes={engineState.selection.strokes} bind:collapsed oneditor={(id) => (editorFor = id)} />
+  <Inspector
+    {engine}
+    diagram={engineState.diagram}
+    image={engineState.image}
+    strokes={engineState.selection.strokes}
+    board={boardInfo}
+    onrename={rename}
+    onnew={() => void startNew()}
+    bind:collapsed
+    oneditor={(id) => (editorFor = id)}
+  />
 {/if}
 {#if engine && editorFor}
   <SourceEditor
@@ -496,6 +645,9 @@
   />
 {/if}
 <input class="file" type="file" accept=".malzeit" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onFileChosen} />
+{#if confirming}
+  <ConfirmDialog title={confirming.title} text={confirming.text} confirm={confirming.confirm} onanswer={confirming.answer} />
+{/if}
 {#if asking}
   <ReplaceDialog fileName={asking.fileName} forEveryone={asking.forEveryone} onanswer={asking.answer} />
 {/if}

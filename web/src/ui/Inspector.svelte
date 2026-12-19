@@ -22,22 +22,103 @@
       // A browser that keeps nothing opens it again next time.
     }
   }
+
+  /** The board, shown when nothing is selected (inspector spec, "The board in the inspector"). */
+  export interface BoardInfo {
+    /** The board's name, or null before it is saved, opened or named. */
+    name: string | null;
+    /** The name the next save would use. */
+    placeholder: string;
+    /** Whether the page is in a room. */
+    room: boolean;
+    /** The room's links to send, as the link dialog shows them. */
+    links: string[];
+  }
 </script>
 
 <script lang="ts">
   // The attributes of the selection, on the right edge of the window (inspector spec). For now
-  // the source of a selected Mermaid diagram, and Tidy up for selected pen strokes
-  // (shape-recognition spec).
+  // the source of a selected Mermaid diagram, the details, name and description of a selected
+  // image (images spec), Tidy up for selected pen strokes (shape-recognition spec), and the
+  // board itself when nothing is selected.
   import type { Engine, EngineState } from "../engine";
+  import { formatBytes } from "./bytes";
+  import { copyText } from "./copy";
   import { editSource, type SourceEditing } from "./sourceEditing";
 
   let {
     engine,
     diagram,
+    image = null,
     collapsed = $bindable(),
     oneditor,
     strokes = false,
-  }: { engine: Engine; diagram: EngineState["diagram"]; collapsed: boolean; oneditor: (id: string) => void; strokes?: boolean } = $props();
+    board = null,
+    onrename = () => {},
+    onnew = () => {},
+  }: {
+    engine: Engine;
+    diagram: EngineState["diagram"];
+    image?: EngineState["image"];
+    collapsed: boolean;
+    oneditor: (id: string) => void;
+    strokes?: boolean;
+    board?: BoardInfo | null;
+    onrename?: (name: string) => void;
+    onnew?: () => void;
+  } = $props();
+
+  let boardName = $state("");
+  /** Whether the name field has the focus: the trimmed name must not undo spaces typed. */
+  let naming = false;
+  let copied: string | null = $state(null);
+
+  $effect(() => {
+    const name = board?.name ?? "";
+    if (!naming) boardName = name;
+  });
+
+  function nameBlur(): void {
+    naming = false;
+    boardName = board?.name ?? "";
+  }
+
+  async function copy(link: string, field: HTMLInputElement): Promise<void> {
+    await copyText(link, field);
+    copied = link;
+  }
+
+  const FORMATS: Record<string, string> = { "image/png": "PNG", "image/jpeg": "JPEG" };
+
+  let imageName = $state("");
+  let imageDescription = $state("");
+  /** Whether one of the image's fields has the focus: its echo must not undo keys typed. */
+  let imageEditing = false;
+  let imageShown: string | null = null;
+
+  $effect(() => {
+    if (!image) {
+      imageShown = null;
+      return;
+    }
+    if (imageEditing && image.id === imageShown) return;
+    imageShown = image.id;
+    imageName = image.name;
+    imageDescription = image.description;
+  });
+
+  // Each field is one step in the history, from its first change until it is left (images
+  // spec, "Image changes in the history").
+  function imageFocus(): void {
+    if (!image) return;
+    engine.editImage(image.id);
+    imageEditing = true;
+  }
+
+  function imageBlur(): void {
+    engine.endEdit();
+    imageEditing = false;
+  }
 
   /** How long "No shape found" stays after a Tidy up that changed nothing, in milliseconds. */
   const NOTHING_FOUND_TIME = 3000;
@@ -107,13 +188,69 @@
         <pre class="error" role="status">{diagram.error}</pre>
       {/if}
       <button type="button" class="open" onclick={() => diagram && oneditor(diagram.id)}>Open editor</button>
+    {:else if image}
+      <dl class="details">
+        <dt>ID</dt>
+        <dd>{image.id}</dd>
+        {#if image.picture}
+          <dt>Size</dt>
+          <dd>{image.picture.width} × {image.picture.height}</dd>
+          <dt>Format</dt>
+          <dd>{FORMATS[image.picture.type] ?? image.picture.type}</dd>
+          <dt>File size</dt>
+          <dd>{formatBytes(image.picture.bytes)}</dd>
+        {/if}
+      </dl>
+      <label for="image-name">Name</label>
+      <input
+        id="image-name"
+        maxlength="200"
+        bind:value={imageName}
+        onfocus={imageFocus}
+        onblur={imageBlur}
+        oninput={() => engine.setImageFields({ name: imageName })}
+      />
+      <label for="image-description">Description</label>
+      <textarea
+        id="image-description"
+        class="description"
+        maxlength="5000"
+        bind:value={imageDescription}
+        onfocus={imageFocus}
+        onblur={imageBlur}
+        oninput={() => engine.setImageFields({ description: imageDescription })}
+      ></textarea>
     {:else if strokes}
       <button type="button" class="open" onclick={tidyUp}>Tidy up</button>
       {#if nothingFound}
         <p class="hint" role="status">No shape found.</p>
       {/if}
+    {:else if board}
+      <label for="board-name">Board name</label>
+      <input
+        id="board-name"
+        maxlength="200"
+        placeholder={board.placeholder}
+        bind:value={boardName}
+        onfocus={() => (naming = true)}
+        onblur={nameBlur}
+        oninput={() => onrename(boardName)}
+      />
+      {#if board.room}
+        <span class="label">Link to send</span>
+        {#each board.links as link, i (link)}
+          <div class="link">
+            <input id="room-link-{i}" readonly value={link} aria-label="Link to send" onfocus={(e) => e.currentTarget.select()} />
+            <button type="button" onclick={() => copy(link, document.getElementById(`room-link-${i}`) as HTMLInputElement)}>{copied === link ? "Copied" : "Copy"}</button>
+          </div>
+        {/each}
+      {/if}
+      <button type="button" class="open" onclick={onnew}>{board.room ? "New room" : "New board"}</button>
     {:else}
-      <p class="hint">Select a Mermaid diagram to see and edit its source here, or pen strokes to tidy them up into shapes.</p>
+      <p class="hint">
+        Select a Mermaid diagram to see and edit its source here, an image to see its details and name it, or pen strokes to tidy them up
+        into shapes.
+      </p>
     {/if}
   {/if}
 </aside>
@@ -168,8 +305,29 @@
     background: #f1f3f5;
   }
 
-  label {
+  label,
+  .label {
     color: #555;
+  }
+
+  .link {
+    display: flex;
+    gap: 6px;
+  }
+
+  .link input {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+  }
+
+  .link button {
+    padding: 4px 10px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    background: #fff;
+    font: inherit;
+    cursor: pointer;
   }
 
   textarea {
@@ -204,5 +362,34 @@
   .hint {
     margin: 0;
     color: #777;
+  }
+
+  .details {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+    margin: 0 0 4px;
+  }
+
+  .details dt {
+    color: #555;
+  }
+
+  .details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  input {
+    padding: 6px 8px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font: inherit;
+  }
+
+  textarea.description {
+    flex: 0 1 120px;
+    min-height: 80px;
+    font: inherit;
   }
 </style>

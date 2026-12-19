@@ -36,7 +36,9 @@ diagrams (flowcharts, mind maps) are there when you need them. The canvas is pla
 
 Everything on the board is a vector object, so it stays editable (ADR-6HK9Y5RS). Shape
 recognition can turn rough strokes into clean shapes: live while drawing if you switch it on,
-or afterwards on a selection.
+or afterwards on a selection. Screenshots and other pictures can be pasted or dropped onto the
+board to draw on; they are the one kind of object made of pixels, and each picture is kept
+once however often it appears (ADR-6HNT3ZTP).
 
 To share a board, you open a room and send its link; whoever opens it types a screen name and
 joins, without an account (ADR-6HK9Y3J5). Everyone in the room draws at the same time, and
@@ -70,4 +72,4 @@ change.
   work.
 - Which Python version is on the work machines? It sets the oldest version malzeit supports.
 - Ideas raised but not decided: image exports that carry the board's JSON so they can be
-  opened again, pasting screenshots onto the board.
+  opened again.

@@ -6,7 +6,7 @@ board with colleagues so that everyone draws on it at the same time. It runs on 
 Python 3 and contacts no service outside.
 
 **State:** prototype. You can draw with a pen, lines, rectangles, ellipses, arrows and text,
-let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, connect them with arrows, select, move, resize, copy
+let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with arrows, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for and what the first version
 contains.
@@ -94,6 +94,15 @@ of its source, from opening the editor to closing it. A copied diagram pastes in
 programs as its source. A diagram loads nothing from outside: an image in a label shows as
 text, and links do nothing.
 
+Ctrl+V with a picture on the clipboard, such as a screenshot, puts it on the board as an
+image under the pointer, at the size it had on screen and at most four fifths of what the
+canvas shows; picture files dropped on the page become images in a row from where they land.
+malzeit stores each picture once, however many images show it: scaled to at most 4 million
+pixels, as a PNG, or as a JPEG when the PNG is over 1 MB and the JPEG is smaller, and refused
+above 4 MB. An image moves, resizes with its proportions kept and erases like a note; arrows
+stick to it. The inspector shows its size, format and file size, and takes a name and a
+description. A picture given only as a web address is not loaded.
+
 Ctrl+S or the Save button next to undo and redo downloads the board as a `.malzeit` file
 (Command+S on macOS), also while you write a text or note. A new board is named after the
 date and time, such as `malzeit-2026-12-18-1430.malzeit`; an opened board keeps the name of
@@ -101,12 +110,19 @@ its file. Where the file goes is up to the browser. Ctrl+O or the Open button op
 `.malzeit` file, and so does dropping one on the page. The opened board replaces the current
 one and starts a new undo history; if the current board has unsaved changes, malzeit asks
 first. The window title shows the board's name, with a bullet while it has unsaved changes.
+With nothing selected, the inspector shows the board: type a name into "Board name" to rename
+it, which is not an undo step. "New board" starts an empty board without a name and with a
+new undo history, after asking when the board is not empty; what is not saved to a file is
+gone then. A file holds the pictures of its images as base64; a board without images is saved in the
+format malzeit 0.1.0 reads.
 
 The browser also keeps the board you are working on: after a reload, or when you open the
 same address again in the same browser, the board is back with its name and view, though
 without its undo history. With malzeit open in several tabs, the tab that changed its board
 last wins. The browser keeps only a few megabytes, and each Save is a new download (a second
-one may arrive as `name (1).malzeit`), so save boards you want to keep to a file.
+one may arrive as `name (1).malzeit`), so save boards you want to keep to a file. Pictures go
+into the browser's IndexedDB, which has more room, and those no kept board shows any more are
+removed when malzeit starts.
 
 Ctrl+Shift+E or the Export button next to Save exports the selected objects, or the whole board
 when nothing is selected, as an image cropped to them with a small margin. Pick a white or a
@@ -125,7 +141,10 @@ right lists everyone in the room; click a name to follow that person, so that yo
 what theirs shows, and click it again, or pan or zoom yourself, to stop. Undo and redo take
 back only your own changes, also when you erased or moved what a colleague drew. Opening a
 file in a room asks first, because it replaces the board for everyone. Leave goes back to
-your own board, which a room never changes; Room link shows the link again.
+your own board, which a room never changes; Room link shows the link again, and so does the
+inspector when nothing is selected, with a Copy button. There the button reads "New room": it
+leaves the room, which goes on for the others, and starts a new, empty one, for example for
+another group of people.
 
 A room lives in the server's memory: it stays while the server runs, also when everyone has
 left, and is gone when the server stops. Your browser keeps a copy of the last five rooms you
@@ -136,8 +155,9 @@ of the same browser; one tab per person is the normal case.
 
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
 wheel to zoom; click the percentage in the bottom right corner to go back to 100%. Add
-`?tune` to the address for a panel that changes how strongly the pen smooths and how closely
-a stroke has to match a shape to be recognised.
+`?tune` to the address for a panel that changes how strongly the pen smooths, how closely
+a stroke has to match a shape to be recognised, and how pictures are scaled and encoded, with
+the format and size the last picture got.
 
 ## Develop
 
@@ -173,6 +193,8 @@ behind one transport interface in `web/src/room/`, so that WebSocket can replace
 | `GET /r/<uuid>` | The app's page, which then joins the room |
 | `GET /api/rooms/<uuid>/events?client=<id>&name=<name>` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left` |
 | `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order |
+| `PUT /api/rooms/<uuid>/pictures/<hex>` with a PNG or JPEG | Adds a picture to the room under the hex SHA-256 of its bytes, before the change that shows it; refused with 400 for a wrong name, type or hash, and with 413 above 4 MB or when the room's pictures would pass 100 MB |
+| `GET /api/rooms/<uuid>/pictures/<hex>` | The picture's bytes, which never change |
 | `GET /api/addresses` | The links for colleagues the server printed at start |
 
 ## Layout

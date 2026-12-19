@@ -80,7 +80,21 @@ export interface MermaidObject {
   source: string;
 }
 
-export type BoardObject = Stroke | LineObject | BoxObject | TextObject | NoteObject | MermaidObject;
+/** An image (images spec): the box on the board its picture is drawn into, and the name of the
+ * picture, which is stored once apart from the objects (picture.ts). */
+export interface ImageObject {
+  id: string;
+  type: "image";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  picture: string;
+  name?: string;
+  description?: string;
+}
+
+export type BoardObject = Stroke | LineObject | BoxObject | TextObject | NoteObject | MermaidObject | ImageObject;
 
 /** What part of the canvas the window shows: canvas point p appears at (p - (x, y)) * zoom. */
 export interface View {

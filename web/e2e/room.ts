@@ -96,9 +96,9 @@ export const test = base.extend<{ people: People }>({
       const foreign: string[] = [];
       page.on("pageerror", (e) => errors.push(String(e)));
       page.on("console", (m) => {
-        // A room that is gone answers 404, and an offline page cannot send; the browser logs
-        // both as failed requests.
-        if (m.type() === "error" && !/status of 40[34]|ERR_INTERNET_DISCONNECTED/.test(m.text())) errors.push(m.text());
+        // A room that is gone answers 404, a full room 413, and an offline page cannot send;
+        // the browser logs them as failed requests.
+        if (m.type() === "error" && !/status of (40[34]|413)|ERR_INTERNET_DISCONNECTED/.test(m.text())) errors.push(m.text());
       });
       page.on("request", (r) => {
         const url = r.url();

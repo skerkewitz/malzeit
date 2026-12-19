@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { copiesAt, fromHtml, toClipboard } from "../src/engine/clipboard";
+import { pictureFrom } from "../src/engine/picture";
 import type { Measure } from "../src/engine/text";
 import type { BoardObject, LineObject } from "../src/engine/types";
+import { pngHeader } from "./pictureBytes";
 
 const measure: Measure = (line, size) => line.length * size * 0.5;
 const c = { color: "#1e1e1e", width: 3 };
@@ -31,25 +33,25 @@ describe("toClipboard", () => {
   it("writes HTML that shows the texts and carries the objects", () => {
     const { html } = toClipboard([one, two]);
     expect(html).toContain("one<br>two &lt;b&gt;");
-    expect(fromHtml(html)).toEqual([one, two]);
+    expect(fromHtml(html)).toEqual({ objects: [one, two], pictures: [] });
   });
 
   it("round-trips every object type, bindings included", () => {
     const all = [stroke, rect, other, arrow, one, two];
-    expect(fromHtml(toClipboard(all).html)).toEqual(all);
+    expect(fromHtml(toClipboard(all).html)).toEqual({ objects: all, pictures: [] });
   });
 });
 
 describe("fromHtml", () => {
   it("finds the payload in the HTML a browser hands back", () => {
     const wrapped = `<html><body><!--StartFragment-->${toClipboard([rect]).html}<!--EndFragment--></body></html>`;
-    expect(fromHtml(wrapped)).toEqual([rect]);
+    expect(fromHtml(wrapped)?.objects).toEqual([rect]);
   });
 
   it("refuses HTML without a payload, a broken one, or one of another version", () => {
     expect(fromHtml("<p>hello</p>")).toBeNull();
     expect(fromHtml('<div data-malzeit="%7Bbroken">')).toBeNull();
-    expect(fromHtml(html({ malzeit: 2, objects: [rect] }))).toBeNull();
+    expect(fromHtml(html({ malzeit: 3, objects: [rect] }))).toBeNull();
     expect(fromHtml(html({ malzeit: 1, objects: [] }))).toBeNull();
   });
 
@@ -71,8 +73,24 @@ describe("fromHtml", () => {
   });
 
   it("keeps only the fields an object has", () => {
-    const [clean] = fromHtml(html({ malzeit: 1, objects: [{ ...rect, onclick: "x", text: "y" }] }))!;
+    const [clean] = fromHtml(html({ malzeit: 1, objects: [{ ...rect, onclick: "x", text: "y" }] }))!.objects;
     expect(clean).toEqual(rect);
+  });
+});
+
+describe("pictures on the clipboard", () => {
+  const png = pictureFrom(pngHeader(800, 450, 50))!;
+  const image: BoardObject = { id: "i", type: "image", x: 0, y: 0, w: 800, h: 450, picture: png.name };
+
+  it("carry the picture of a copied image once, as a file does", () => {
+    const copy = { ...image, id: "i2" };
+    const content = fromHtml(toClipboard([image, copy, rect], (name) => (name === png.name ? png : undefined)).html);
+    expect(content).toEqual({ objects: [image, copy, rect], pictures: [png] });
+  });
+
+  it("accept a payload of version 2 and refuse one whose picture is missing", () => {
+    expect(fromHtml(html({ malzeit: 2, objects: [rect] }))?.objects).toEqual([rect]);
+    expect(fromHtml(html({ malzeit: 2, objects: [image], images: {} }))).toBeNull();
   });
 });
 
