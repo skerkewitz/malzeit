@@ -1,5 +1,6 @@
 // Sharing a board, joining it, the people in the room and leaving (rooms and board-storage
 // specs), with one browser context per person.
+import { toolbar } from "./fixtures";
 import { expect, test } from "./room";
 
 test("Share a board: the address becomes a room link and the board stays", async ({ people }) => {
@@ -12,12 +13,23 @@ test("Share a board: the address becomes a room link and the board stays", async
   expect((await stefan.objects()).map((o) => o.type)).toEqual(["rect"]);
   expect(await stefan.row()).toEqual(["Stefan (you)"]);
   // Sharing starts a new history.
-  await expect(stefan.button("Undo")).toBeDisabled();
+  await expect(stefan.history("Undo")).toBeDisabled();
+});
+
+test("From the menu: in a room it offers New room instead of New board", async ({ people }) => {
+  const stefan = await people.open("Stefan");
+  await stefan.page.getByRole("button", { name: "Main menu" }).click();
+  await expect(stefan.page.getByRole("menuitem", { name: "New board", exact: true })).toBeVisible();
+  await stefan.press("Escape");
+  await stefan.share();
+  await stefan.page.getByRole("button", { name: "Main menu" }).click();
+  await expect(stefan.page.getByRole("menuitem", { name: "New room", exact: true })).toBeVisible();
+  await expect(stefan.page.getByRole("menuitem", { name: "New board", exact: true })).toHaveCount(0);
 });
 
 test("sharing without a known name asks for one first", async ({ people }) => {
   const anna = await people.open(null);
-  await anna.button("Share").click();
+  await anna.inspector().getByRole("button", { name: "Share", exact: true }).click();
   await anna.page.getByLabel("Your name").fill("Anna");
   await anna.page.getByRole("dialog").getByRole("button", { name: "Share" }).click();
   await expect(anna.page.getByRole("textbox", { name: "Room link" })).toBeVisible();
@@ -26,7 +38,7 @@ test("sharing without a known name asks for one first", async ({ people }) => {
 
 test("Copy the link: the button puts the link on the clipboard", async ({ people }) => {
   const stefan = await people.open("Stefan");
-  await stefan.button("Share").click();
+  await stefan.inspector().getByRole("button", { name: "Share", exact: true }).click();
   const link = await stefan.page.getByRole("textbox", { name: "Room link" }).inputValue();
   // The dialog's button; the inspector behind it has one too.
   const dialog = stefan.page.getByRole("dialog", { name: "Invite colleagues" });
@@ -35,7 +47,7 @@ test("Copy the link: the button puts the link on the clipboard", async ({ people
   expect(await stefan.page.evaluate(() => navigator.clipboard.readText())).toBe(link);
   await stefan.page.getByRole("button", { name: "Done" }).click();
   // The link button in the room shows it again.
-  await stefan.button("Room link").click();
+  await stefan.inspector().getByRole("button", { name: "Room link", exact: true }).click();
   await expect(stefan.page.getByRole("textbox", { name: "Room link" })).toHaveValue(link);
 });
 
@@ -51,7 +63,7 @@ test("Join a room: the board as it is, everyone in the row, drawing at once", as
   await expect.poll(() => stefan.row()).toEqual(["Stefan (you)", "Anna"]);
   expect(await anna.row()).toEqual(["Anna (you)", "Stefan"]);
   // Nothing to undo for the one who joined.
-  await expect(anna.button("Undo")).toBeDisabled();
+  await expect(anna.history("Undo")).toBeDisabled();
   await anna.press("p");
   await anna.drag([[200, 500], [300, 550]]);
   await expect.poll(async () => (await stefan.objects()).map((o) => o.type)).toEqual(["note", "stroke"]);
@@ -112,12 +124,12 @@ test("Leave: back to the own board, and the others see the user go", async ({ pe
   expect((await anna.objects()).map((o) => o.type)).toEqual(["rect"]);
   await anna.press("p");
   await anna.drag([[200, 400], [300, 460]]);
-  await anna.button("Leave").click();
+  await anna.inspector().getByRole("button", { name: "Leave", exact: true }).click();
   expect(new URL(anna.page.url()).pathname).toBe("/");
   expect((await anna.objects()).map((o) => o.type)).toEqual(["stroke"]);
   // What Anna drew in the room is not hers to undo on her own board.
-  await expect(anna.button("Undo")).toBeDisabled();
-  await expect(anna.button("Share")).toBeVisible();
+  await expect(anna.history("Undo")).toBeDisabled();
+  await expect(anna.inspector().getByRole("button", { name: "Share", exact: true })).toBeVisible();
   await expect.poll(() => stefan.row()).toEqual(["Stefan (you)"]);
 });
 
@@ -137,7 +149,7 @@ test("Own board untouched: another tab at the own address shows the own board", 
   await anna.page.waitForTimeout(400);
   const tab = await anna.context.newPage();
   await tab.goto("/?test");
-  await expect(tab.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(tab)).toBeVisible();
   const own = await tab.evaluate(() => (window as unknown as { malzeit: { objects(): { type: string }[] } }).malzeit.objects().map((o) => o.type));
   expect(own).toEqual(["stroke"]);
 });
@@ -173,7 +185,7 @@ test("a wrong room link offers the own board", async ({ people }) => {
   await expect(dialog.getByRole("button", { name: "Share the copy" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Go to my board" }).click();
   expect(new URL(anna.page.url()).pathname).toBe("/");
-  await expect(anna.button("Share")).toBeVisible();
+  await expect(anna.inspector().getByRole("button", { name: "Share", exact: true })).toBeVisible();
 });
 
 test("Short drop: changes made meanwhile reach everyone once connected again", async ({ people }) => {

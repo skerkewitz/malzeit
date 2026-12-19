@@ -72,8 +72,8 @@ test.describe("strokes become shapes", () => {
   });
 
   test("A rough box: a rectangle of the box it spans, in the stroke's colour and width", async ({ board }) => {
-    await board.button("Blue").click();
-    await board.button("Thick").click();
+    await board.style("Blue").click();
+    await board.style("Thick").click();
     await board.drag(wobbly(BOX), { steps: 6 });
     const rect = await only(board);
     expect(rect).toMatchObject({ type: "rect", color: "#1971c2" });
@@ -264,7 +264,7 @@ test.describe("tidy up", () => {
     await inspector(board).getByRole("button", { name: "Tidy up" }).click();
     await expect(inspector(board).getByRole("status")).toHaveText("No shape found.");
     expect(await board.objects()).toEqual(drawn);
-    await expect(board.button("Undo")).toBeEnabled();
+    await expect(board.history("Undo")).toBeEnabled();
     await board.press("Control+z");
     expect(await board.objects()).toEqual([]);
   });

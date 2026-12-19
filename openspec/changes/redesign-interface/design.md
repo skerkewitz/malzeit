@@ -66,6 +66,14 @@ spec says the panel goes away, and bringing it back would need a memory of close
 - An image's name and description can be edited in the inspector and in a popover at once: both
   write the same object through the engine, so the last edit wins; this stays.
 
+**Diagrams and images do not hide the colours.** The prototype offered line colours only when
+every selected object takes them, which made two requirements that stay unreachable from the
+page: a rectangle and a diagram restyled together (`drawing-style`, "A diagram in the
+selection") and a rectangle and an image (`images`, "Recolour a mixed selection"). The quick bar
+and the inspector offer the line colours when the selection holds an object that takes them and
+otherwise only diagrams and images, which keep their look. A note together with shapes still
+offers no colours, because the two palettes do not mix.
+
 **Shared style values.** `global.css` holds the look as CSS custom properties: font sizes,
 control height, greys, the accent colour, radius, border and shadow. Every panel uses them, so
 the inspector, the quick bar and the menus look alike. `docs/ui-philosophy.md` explains the

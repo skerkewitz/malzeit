@@ -27,13 +27,18 @@ drags, draws, pans or writes a text or note.
 - **THEN** the quick bar is hidden during the drag and shows above the rectangle's new place after it
 
 ### Requirement: What the quick bar holds
-The quick bar SHALL hold the line colours and widths when every selected object is a stroke,
-line, arrow, rectangle, ellipse or text; the note colours when only notes are selected; Details
-when exactly one image is selected; Edit source when exactly one Mermaid diagram is selected;
-and Delete always. The colour and width all selected objects share SHALL look selected.
+The quick bar SHALL hold the line colours and widths when the selection holds a stroke, line,
+arrow, rectangle, ellipse or text and otherwise only such objects, diagrams and images; the note
+colours when only notes are selected; Details when the selection is one image; Edit source when
+it is one Mermaid diagram; and Delete always. The colour and width that the styled objects all
+share SHALL look selected; diagrams and images keep their look (see `drawing-style`, `images`).
 
 #### Scenario: Shapes and a text
 - **WHEN** a red rectangle and a red text are selected
+- **THEN** the quick bar shows the line colours with red selected, the widths, and Delete
+
+#### Scenario: A rectangle and an image
+- **WHEN** a red rectangle and an image are selected
 - **THEN** the quick bar shows the line colours with red selected, the widths, and Delete
 
 #### Scenario: A note and a rectangle

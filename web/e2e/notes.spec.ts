@@ -134,22 +134,23 @@ test("the field wraps a long text into as many lines as the drawn note", async (
 
 test("note colours replace the line colours while the note tool is active", async ({ board }) => {
   await board.press("n");
-  await expect(board.button("Yellow")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.button("Black")).toHaveCount(0);
-  for (const width of ["Thin", "Medium", "Thick"]) await expect(board.button(width)).toBeDisabled();
-  await board.button("Pink").click();
+  await expect(board.style("Yellow")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Black")).toHaveCount(0);
+  // No widths for notes (sticky-notes spec, "Note colours").
+  await expect(board.inspector().getByRole("group", { name: "Width" })).toHaveCount(0);
+  await board.style("Pink").click();
   await board.click(400, 400);
   await board.press("Escape");
   expect((await board.objects())[0]).toMatchObject({ color: "#fcc2d7" });
 });
 
 test("the line colour is kept through the note tool", async ({ board }) => {
-  await board.button("Red").click();
+  await board.style("Red").click();
   await board.press("n");
-  await board.button("Pink").click();
+  await board.style("Pink").click();
   await board.press("p");
-  await expect(board.button("Red")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.button("Medium")).toBeEnabled();
+  await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Medium")).toBeEnabled();
   await board.drag([[200, 300], [400, 300]]);
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", color: "#e03131" });
 });
@@ -157,7 +158,7 @@ test("the line colour is kept through the note tool", async ({ board }) => {
 test("picking a colour recolours the open note", async ({ board }) => {
   await note(board, 400, 400, "x");
   await board.click(450, 450);
-  await board.button("Blue").click();
+  await board.style("Blue").click();
   await board.frame();
   expect(await board.colorAt(310, 310, 0)).toBe("#a5d8ff");
   await board.press("Escape");
@@ -211,7 +212,7 @@ test("undo takes back a change of text and colour in one step", async ({ board, 
   await board.click(450, 450);
   await page.keyboard.press("Control+a");
   await page.keyboard.type("two");
-  await board.button("Blue").click();
+  await board.style("Blue").click();
   await board.press("Escape");
   await board.press("Control+z");
   expect(await board.objects()).toEqual([expect.objectContaining({ text: "one", color: YELLOW })]);
@@ -227,7 +228,7 @@ test("the undo button closes an open note first and takes it back", async ({ boa
   await board.press("n");
   await board.click(400, 400);
   await page.keyboard.type("draft");
-  await board.button("Undo").click();
+  await board.history("Undo").click();
   await expect(board.noteField()).toHaveCount(0);
   expect(await board.objects()).toEqual([expect.objectContaining({ type: "stroke" })]);
 });

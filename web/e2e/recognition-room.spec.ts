@@ -17,7 +17,7 @@ test("A colleague's box: the stroke grows, then a rectangle; the colleague's und
   await mouse.move(300, 304, { steps: 12 });
   await mouse.up();
   await expect.poll(async () => (await stefan.objects()).map((o) => o.type)).toEqual(["rect"]);
-  await expect(stefan.button("Undo")).toBeDisabled();
+  await expect(stefan.history("Undo")).toBeDisabled();
   await stefan.press("Control+z");
   expect((await stefan.objects()).map((o) => o.type)).toEqual(["rect"]);
   await anna.synced();

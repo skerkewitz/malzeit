@@ -67,13 +67,17 @@
     if (open && root && !root.contains(e.target as Node)) open = false;
   }
 
+  /** Escape closes the open menu wherever the focus is, since the menu button keeps the focus
+   * where it was, and does nothing else (page-layout spec, "The menu"). */
+  function onWindowKey(e: KeyboardEvent): void {
+    if (!open || e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    open = false;
+  }
+
   function onKey(e: KeyboardEvent): void {
     if (!open) return;
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      open = false;
-      return;
-    }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
     const list = [...(root?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? [])];
@@ -87,7 +91,7 @@
   const keepFocus = (e: MouseEvent) => e.preventDefault();
 </script>
 
-<svelte:window onpointerdowncapture={onWindowDown} />
+<svelte:window onpointerdowncapture={onWindowDown} onkeydowncapture={onWindowKey} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="bar" bind:this={root} onkeydown={onKey}>

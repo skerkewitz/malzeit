@@ -5,6 +5,10 @@ import { WIDTHS, type BoardObject, type EngineState } from "../engine";
 /** The objects that take a line colour and a width. */
 const STYLED_TYPES = new Set<BoardObject["type"]>(["stroke", "line", "arrow", "rect", "ellipse", "text"]);
 
+/** The objects that keep their look when the selection is restyled (drawing-style spec, "Style
+ * applies to the selection"; images spec, "Style leaves images alone"). */
+const KEEP_LOOK = new Set<BoardObject["type"]>(["mermaid", "image"]);
+
 /** The tools whose new objects take a line colour and a width. */
 const STYLED_TOOLS = new Set<EngineState["tool"]>(["pen", "line", "rect", "ellipse", "arrow", "text"]);
 
@@ -29,18 +33,20 @@ function widthOf(object: BoardObject): number | null {
   return "width" in object ? object.width : null;
 }
 
-/** For objects on the board: line colours and widths when every object takes them, note colours
- * when all are notes, otherwise nothing; with the colour and width they all share. */
+/** For objects on the board: line colours and widths when some take them and the others are
+ * diagrams or images, which keep their look; note colours when all are notes; otherwise nothing.
+ * With the colour and width the styled objects share. */
 export function objectsStyle(objects: BoardObject[]): StyleChoice {
   if (objects.length === 0) return NOTHING;
   if (objects.every((o) => o.type === "note")) {
     return { kind: "note", color: shared(objects.map((o) => (o.type === "note" ? o.color : null))), width: null };
   }
-  if (!objects.every((o) => STYLED_TYPES.has(o.type))) return NOTHING;
+  const styled = objects.filter((o) => STYLED_TYPES.has(o.type));
+  if (styled.length === 0 || !objects.every((o) => STYLED_TYPES.has(o.type) || KEEP_LOOK.has(o.type))) return NOTHING;
   return {
     kind: "line",
-    color: shared(objects.map((o) => ("color" in o ? o.color : null))),
-    width: shared(objects.map(widthOf)),
+    color: shared(styled.map((o) => ("color" in o ? o.color : null))),
+    width: shared(styled.map(widthOf)),
   };
 }
 

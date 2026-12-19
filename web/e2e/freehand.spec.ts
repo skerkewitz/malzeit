@@ -63,8 +63,8 @@ test("a stroke moves with the canvas when panning", async ({ board }) => {
 });
 
 test("the stroke takes the selected colour and width", async ({ board }) => {
-  await board.button("Blue").click();
-  await board.button("Thin").click();
+  await board.style("Blue").click();
+  await board.style("Thin").click();
   await board.drag([[200, 400], [500, 400]]);
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", color: "#1971c2", width: 1.5 });
   expect(await board.colorAt(350, 400)).toBe("#1971c2");
@@ -73,7 +73,7 @@ test("the stroke takes the selected colour and width", async ({ board }) => {
 test("a stroke comes back after a reload, with nothing to undo", async ({ board, page }) => {
   await board.drag([[200, 400], [500, 400]]);
   await page.reload();
-  await expect(board.button("Undo")).toBeDisabled();
+  await expect(board.history("Undo")).toBeDisabled();
   await board.frame();
   expect(await board.ink(350, 400)).toBeGreaterThan(0);
   expect((await board.objects()).map((o) => o.type)).toEqual(["stroke"]);

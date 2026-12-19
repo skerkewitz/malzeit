@@ -19,7 +19,7 @@ export async function openFile(
 ): Promise<void> {
   const [chooser] = await Promise.all([
     board.page.waitForEvent("filechooser"),
-    options.trigger ? options.trigger() : board.button("Open").click(),
+    options.trigger ? options.trigger() : board.menu("Open"),
   ]);
   await chooser.setFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(content) });
   if (options.answer) await question(board).getByRole("button", { name: options.answer }).click();

@@ -2,18 +2,18 @@
 import { expect, test } from "./fixtures";
 
 test("undo and redo buttons are disabled on load", async ({ board }) => {
-  await expect(board.button("Undo")).toBeDisabled();
-  await expect(board.button("Redo")).toBeDisabled();
+  await expect(board.history("Undo")).toBeDisabled();
+  await expect(board.history("Redo")).toBeDisabled();
 });
 
 test("Ctrl+Z removes a rectangle and Ctrl+Y brings it back", async ({ board }) => {
   await board.press("r");
   await board.drag([[200, 200], [400, 300]]);
-  await expect(board.button("Undo")).toBeEnabled();
+  await expect(board.history("Undo")).toBeEnabled();
   await board.press("Control+z");
   expect(await board.objects()).toEqual([]);
   expect(await board.ink(300, 200)).toBe(0);
-  await expect(board.button("Redo")).toBeEnabled();
+  await expect(board.history("Redo")).toBeEnabled();
   await board.press("Control+y");
   expect(await board.objects()).toHaveLength(1);
   expect(await board.ink(300, 200)).toBeGreaterThan(100);
@@ -25,9 +25,9 @@ test("Ctrl+Shift+Z and Meta work too, and the buttons do the same", async ({ boa
   expect(await board.objects()).toEqual([]);
   await board.press("Control+Shift+z");
   expect(await board.objects()).toHaveLength(1);
-  await board.button("Undo").click();
+  await board.history("Undo").click();
   expect(await board.objects()).toEqual([]);
-  await board.button("Redo").click();
+  await board.history("Redo").click();
   expect(await board.objects()).toHaveLength(1);
 });
 
@@ -45,7 +45,7 @@ test("a new change ends redo", async ({ board }) => {
   await board.drag([[200, 200], [400, 200]]);
   await board.press("Control+z");
   await board.drag([[200, 300], [400, 300]]);
-  await expect(board.button("Redo")).toBeDisabled();
+  await expect(board.history("Redo")).toBeDisabled();
   await board.press("Control+y");
   expect(await board.objects()).toEqual([expect.objectContaining({ points: expect.arrayContaining([200, 300]) })]);
 });

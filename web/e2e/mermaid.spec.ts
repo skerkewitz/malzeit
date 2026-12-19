@@ -106,8 +106,8 @@ test("the toolbar's Mermaid button adds the diagram in the middle of the board",
   await board.button("Mermaid diagram").click();
   await expect(editor(board)).toBeVisible();
   const [o] = (await board.objects()) as unknown as { x: number; y: number; w: number; h: number }[];
-  // The middle of the 920 x 800 board beside the inspector.
-  expect(o.x + o.w / 2).toBeCloseTo(460, 0);
+  // The middle of the 960 x 800 board beside the inspector.
+  expect(o.x + o.w / 2).toBeCloseTo(480, 0);
   expect(o.y + o.h / 2).toBeCloseTo(400, 0);
 });
 
@@ -293,7 +293,8 @@ test("while the editor is open, the toolbar and the board do not react", async (
 });
 
 test("the editor closes with its Close button, moves by its title bar and resizes at its corner", async ({ board, page }) => {
-  await insert(board, 400, 400);
+  // On the left, so that the editor beside the diagram has room to grow inside the window.
+  await insert(board, 150, 400);
   const dialog = editor(board);
   const start = (await dialog.boundingBox())!;
   const text = (await editorText(board).boundingBox())!;
@@ -362,8 +363,8 @@ test("red and thick change a selected rectangle and leave a selected diagram as 
   await board.press("r");
   await board.drag([[100, 500], [300, 650]]);
   await board.press("Control+a");
-  await board.button("Red").click();
-  await board.button("Thick").click();
+  await board.style("Red").click();
+  await board.style("Thick").click();
   const rect = (await board.objects()).find((o) => o.type === "rect")!;
   expect(rect).toMatchObject({ color: "#e03131", width: 6 });
   expect(await diagram(board, id)).toEqual(before);

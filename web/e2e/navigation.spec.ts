@@ -10,7 +10,7 @@ test("a white canvas fills the window beside the inspector at device pixel ratio
       background: getComputedStyle(document.body).backgroundColor,
     };
   });
-  expect(layout).toEqual({ size: [920, 800, 1840, 1600], scrolls: false, background: "rgb(255, 255, 255)" });
+  expect(layout).toEqual({ size: [960, 800, 1920, 1600], scrolls: false, background: "rgb(255, 255, 255)" });
   await expect(board.zoomDisplay()).toHaveText("100%");
 });
 
@@ -18,8 +18,8 @@ test("a resize keeps drawings in place relative to the top left corner", async (
   await board.click(300, 600);
   await page.setViewportSize({ width: 900, height: 700 });
   await board.frame();
-  // 900 less the open inspector's 280.
-  expect(await page.evaluate(() => document.querySelector("canvas")!.clientWidth)).toBe(620);
+  // 900 less the open inspector's 240.
+  expect(await page.evaluate(() => document.querySelector("canvas")!.clientWidth)).toBe(660);
   expect(await board.ink(300, 600)).toBeGreaterThan(100);
 });
 

@@ -7,11 +7,11 @@
 
 ## 2. Layout, menu and board name
 
-- [ ] 2.1 Toolbar at the top centre with the keys on the buttons, Mermaid and the recognition switch, and nothing else; verify with browser tests for "Toolbar on load", "Keys on the buttons" and "Only tools in the toolbar" (`tool-selection`)
-- [ ] 2.2 Menu at the top left with Open, Save, Export, New board or New room and their keys; verify with browser tests for "Save from the menu", "Keys shown", "Close without choosing", "Open from the menu" (`board-export`), "From the menu" (`rooms`) and "Click the menu button" (`page-layout`)
-- [ ] 2.3 Board name at the top left with placeholder, renaming rules and keys; remove it from the inspector; verify with browser tests for "A board without a name", "Rename the board", "Not a change to the board" and "Typing letters and Delete" (`page-layout`)
-- [ ] 2.4 Zoom out, percentage, zoom in, undo and redo at the bottom left, with the zoom steps and following stopped by the buttons; verify with Vitest tests for the step function ("Between two steps", "At the limit") and browser tests for "Reset the zoom", "Zoom in with the button", "Nothing to undo" and "Undo with the button"
-- [ ] 2.5 Move the browser tests that used the old toolbar buttons (Open, Save, Export, Share, Leave, colours, widths, undo) to shared helpers in `web/e2e/` for the menu, the inspector and the quick bar; verify that `npm run e2e` passes for every file in `web/e2e/`, among them `files`, `export`, `rooms`, `restyle`, `notes`, `undo`, `inspector` and the `board-details` tests
+- [x] 2.1 Toolbar at the top centre with the keys on the buttons, Mermaid and the recognition switch, and nothing else; verify with browser tests for "Toolbar on load", "Keys on the buttons" and "Only tools in the toolbar" (`tool-selection`)
+- [x] 2.2 Menu at the top left with Open, Save, Export, New board or New room and their keys; verify with browser tests for "Save from the menu", "Keys shown", "Close without choosing", "Open from the menu" (`board-export`), "From the menu" (`rooms`) and "Click the menu button" (`page-layout`)
+- [x] 2.3 Board name at the top left with placeholder, renaming rules and keys; remove it from the inspector; verify with browser tests for "A board without a name", "Rename the board", "Not a change to the board" and "Typing letters and Delete" (`page-layout`)
+- [x] 2.4 Zoom out, percentage, zoom in, undo and redo at the bottom left, with the zoom steps and following stopped by the buttons; verify with Vitest tests for the step function ("Between two steps", "At the limit") and browser tests for "Reset the zoom", "Zoom in with the button", "Nothing to undo" and "Undo with the button"
+- [x] 2.5 Move the browser tests that used the old toolbar buttons (Open, Save, Export, Share, Leave, colours, widths, undo) to shared helpers in `web/e2e/` for the menu, the inspector and the quick bar; verify that `npm run e2e` passes for every file in `web/e2e/`, among them `files`, `export`, `rooms`, `restyle`, `notes`, `undo`, `inspector` and the `board-details` tests
 
 ## 3. Inspector
 

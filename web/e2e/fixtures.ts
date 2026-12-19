@@ -7,6 +7,17 @@ export interface BoardObject {
   [key: string]: unknown;
 }
 
+/** The toolbar at the top centre, which appears once the engine runs (tool-selection spec). */
+export function toolbar(page: Page) {
+  return page.getByRole("toolbar", { name: "Drawing tools" });
+}
+
+/** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
+export async function openMenu(page: Page, item: string): Promise<void> {
+  await page.getByRole("button", { name: "Main menu" }).click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
+}
+
 export class Board {
   constructor(readonly page: Page) {}
 
@@ -155,12 +166,44 @@ export class Board {
 
   /** The name of the tool whose toolbar button looks pressed. */
   async tool(): Promise<string | null> {
-    const pressed = this.page.getByRole("toolbar").locator("button[title*='('][aria-pressed='true']");
+    const pressed = this.toolbar().locator("button[title*='('][aria-pressed='true']");
     return (await pressed.count()) === 1 ? pressed.getAttribute("aria-label") : null;
   }
 
+  /** The toolbar at the top centre (tool-selection spec). */
+  toolbar() {
+    return toolbar(this.page);
+  }
+
+  /** A button of the toolbar: a tool, Mermaid diagram or Recognise shapes. */
   button(name: string) {
-    return this.page.getByRole("toolbar").getByRole("button", { name, exact: true });
+    return this.toolbar().getByRole("button", { name, exact: true });
+  }
+
+  /** The inspector on the right (inspector spec). */
+  inspector() {
+    return this.page.getByRole("complementary", { name: "Inspector" });
+  }
+
+  /** A colour or width in the inspector: of the selection, or for new objects of the active
+   * tool (inspector spec, "Style in the inspector"). */
+  style(name: string) {
+    return this.inspector().getByRole("button", { name, exact: true });
+  }
+
+  /** Undo or Redo at the bottom left (undo-history spec). */
+  history(name: "Undo" | "Redo") {
+    return this.page.getByRole("group", { name: "History" }).getByRole("button", { name, exact: true });
+  }
+
+  /** The selection's quick bar (quick-bar spec). */
+  quickBar() {
+    return this.page.getByRole("toolbar", { name: "Quick bar", exact: true });
+  }
+
+  /** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
+  async menu(item: "Open" | "Save" | "Export" | "New board" | "New room"): Promise<void> {
+    await openMenu(this.page, item);
   }
 
   async press(key: string): Promise<void> {
@@ -212,7 +255,7 @@ export const test = base.extend<{ board: Board }>({
     });
     await page.goto("/?test");
     // The toolbar appears once the engine runs.
-    await expect(page.getByRole("toolbar")).toBeVisible();
+    await expect(toolbar(page)).toBeVisible();
     const board = new Board(page);
     await board.frame();
     await use(board);

@@ -1,6 +1,6 @@
 // images: pasting and dropping pictures, how they are stored, and how images behave on the board.
 // The browser runs at two screen pixels per page pixel (playwright.config.ts).
-import { Board, expect, test } from "./fixtures";
+import { Board, expect, test, toolbar } from "./fixtures";
 import { openFile, save } from "./files";
 import { dropPictures, images, pastePicture, pictureInfo, type ImageObject } from "./pictures";
 
@@ -57,8 +57,8 @@ test.describe("Paste a picture", () => {
     // The board is 920 × 800 page pixels; 3000 × 1000 pixels are 1500 × 500 page pixels.
     await pastePicture(board, "screenshot", 3000, 1000, 460, 400);
     const [image] = await images(board);
-    expect(image.w).toBeCloseTo(0.8 * 920, 5);
-    expect(image.h).toBeCloseTo((0.8 * 920) / 3, 5);
+    expect(image.w).toBeCloseTo(0.8 * 960, 5);
+    expect(image.h).toBeCloseTo((0.8 * 960) / 3, 5);
   });
 
   test.describe(() => {
@@ -193,7 +193,7 @@ test.describe("an image on the board", () => {
     await board.press("r");
     await board.drag([[700, 600], [800, 700]]);
     await board.press("Control+a");
-    await board.button("Red").click();
+    await board.style("Red").click();
     const [after, rect] = await board.objects();
     expect(after).toEqual(image);
     expect(rect).toMatchObject({ type: "rect", color: "#e03131" });
@@ -272,7 +272,7 @@ test.describe("images in files and on the clipboard", () => {
     const context = await browser.newContext({ baseURL });
     const other = new Board(await context.newPage());
     await other.page.goto("/?test");
-    await expect(other.page.getByRole("toolbar")).toBeVisible();
+    await expect(toolbar(other.page)).toBeVisible();
     await openFile(other, name, JSON.stringify(data));
     expect(await other.objects()).toEqual(objects);
     expect(await pictureInfo(other.page, shot.picture)).toEqual(before);
@@ -325,7 +325,7 @@ test.describe("images in files and on the clipboard", () => {
     expect(decodeURIComponent(/data-malzeit="([^"]*)"/.exec(html)![1])).toContain(`"images":{"${image.picture}"`);
     const other = new Board(await context.newPage());
     await other.page.goto("/?test");
-    await expect(other.page.getByRole("toolbar")).toBeVisible();
+    await expect(toolbar(other.page)).toBeVisible();
     await other.page.mouse.move(500, 400);
     await other.press("Control+v");
     const [pasted] = await other.selection();
@@ -372,7 +372,7 @@ test.describe("pictures kept in the browser", () => {
 
   async function reload(board: Board): Promise<void> {
     await board.page.reload();
-    await expect(board.page.getByRole("toolbar")).toBeVisible();
+    await expect(toolbar(board.page)).toBeVisible();
     await board.frame();
   }
 

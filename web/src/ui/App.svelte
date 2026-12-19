@@ -37,6 +37,7 @@
   import Toolbar from "./Toolbar.svelte";
   import TuningPanel from "./TuningPanel.svelte";
   import MainMenu from "./MainMenu.svelte";
+  import { nextZoom } from "./zoomSteps";
 
   let board: HTMLDivElement | undefined = $state();
   let engine: Engine | undefined = $state();
@@ -50,17 +51,11 @@
   }
   let zoom = $state(1);
 
-  /** The zooms the zoom out and in buttons step through. */
-  const ZOOM_STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
-
   /** Zooms to the next step out or in, around the middle of the board, as the wheel does. */
   function zoomStep(direction: 1 | -1): void {
     if (!engine || !board) return;
     const view = engine.getView();
-    const next =
-      direction > 0
-        ? (ZOOM_STEPS.find((z) => z > view.zoom + 1e-6) ?? ZOOM_STEPS.at(-1)!)
-        : ([...ZOOM_STEPS].reverse().find((z) => z < view.zoom - 1e-6) ?? ZOOM_STEPS[0]);
+    const next = nextZoom(view.zoom, direction);
     const cx = board.clientWidth / 2;
     const cy = board.clientHeight / 2;
     engine.setView({ zoom: next, x: view.x + cx / view.zoom - cx / next, y: view.y + cy / view.zoom - cy / next });

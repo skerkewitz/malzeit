@@ -1,5 +1,5 @@
 // clipboard.
-import { Board, expect, test } from "./fixtures";
+import { Board, expect, test, toolbar } from "./fixtures";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -58,20 +58,20 @@ test("with the pointer off the canvas, a paste lands in the middle of the canvas
   await board.press("Control+c");
   await board.button("Pen").hover();
   await board.press("Control+v");
-  // The middle of the 920 x 800 canvas beside the open inspector.
-  expect((await board.objects())[1]).toMatchObject({ x: 410, y: 350 });
+  // The middle of the 960 x 800 canvas beside the open inspector.
+  expect((await board.objects())[1]).toMatchObject({ x: 430, y: 350 });
   expect(await board.tool()).toBe("Select");
 });
 
 test("a note copied in one tab pastes into another", async ({ board, context }) => {
   await board.press("n");
-  await board.button("Pink").click();
+  await board.style("Pink").click();
   await note(board, 300, 300, "shared");
   await board.press("Control+a");
   await board.press("Control+c");
   const other = new Board(await context.newPage());
   await other.page.goto("/?test");
-  await expect(other.page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(other.page)).toBeVisible();
   await pasteAt(other, 600, 400);
   // The other tab may also show the board kept in the browser; the paste is what is selected.
   const [pasted] = await other.selection();

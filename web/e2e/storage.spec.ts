@@ -1,5 +1,5 @@
 // board-storage.
-import { Board, expect, test } from "./fixtures";
+import { Board, expect, test, toolbar } from "./fixtures";
 
 async function note(board: Board, x: number, y: number, text: string): Promise<void> {
   await board.press("n");
@@ -12,7 +12,7 @@ async function note(board: Board, x: number, y: number, text: string): Promise<v
 async function newTab(board: Board): Promise<Board> {
   const tab = new Board(await board.page.context().newPage());
   await tab.page.goto("/?test");
-  await expect(tab.page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(tab.page)).toBeVisible();
   await tab.frame();
   return tab;
 }
@@ -43,17 +43,17 @@ test("after a reload the board is back in the same view, with no history and no 
   const objects = await board.objects();
   const view = await board.view();
   await page.reload();
-  await expect(page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(page)).toBeVisible();
   await board.frame();
   expect(await board.objects()).toEqual(objects);
   expect(await board.view()).toEqual(view);
   expect(await board.selection()).toEqual([]);
-  await expect(board.button("Undo")).toBeDisabled();
+  await expect(board.history("Undo")).toBeDisabled();
   await expect(page).toHaveTitle("\u2022 malzeit");
 });
 
 test("a board with unsaved changes comes back unsaved, with its name, after the tab is closed", async ({ board, page }) => {
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), board.button("Open").click()]);
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), board.menu("Open")]);
   const file = { malzeit: 1, objects: [{ id: "n", type: "note", x: 100, y: 100, w: 200, h: 200, text: "plan", color: "#ffec99" }] };
   await chooser.setFiles({ name: "architecture.malzeit", mimeType: "application/octet-stream", buffer: Buffer.from(JSON.stringify(file)) });
   await expect(page).toHaveTitle("architecture \u00b7 malzeit");
@@ -63,7 +63,7 @@ test("a board with unsaved changes comes back unsaved, with its name, after the 
   const reopened = new Board(await page.context().newPage());
   await page.close({ runBeforeUnload: true });
   await reopened.page.goto("/?test");
-  await expect(reopened.page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(reopened.page)).toBeVisible();
   expect(await reopened.objects()).toEqual(objects);
   await expect(reopened.page).toHaveTitle("\u2022 architecture \u00b7 malzeit");
 });
@@ -71,13 +71,13 @@ test("a board with unsaved changes comes back unsaved, with its name, after the 
 test("a reload right after drawing keeps the stroke, and a note still being written", async ({ board, page }) => {
   await board.drag([[200, 400], [500, 400]]);
   await page.reload();
-  await expect(page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(page)).toBeVisible();
   expect((await board.objects()).map((o) => o.type)).toEqual(["stroke"]);
   await board.press("n");
   await board.click(700, 400);
   await page.keyboard.type("API");
   await page.reload();
-  await expect(page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(page)).toBeVisible();
   expect((await board.objects()).map((o) => [o.type, o.text])).toEqual([["stroke", undefined], ["note", "API"]]);
 });
 
@@ -100,7 +100,7 @@ test("with two tabs, the board of the tab changed last is kept", async ({ board,
 test("a kept board that cannot be read is ignored", async ({ board, page }) => {
   await page.evaluate(() => localStorage.setItem("malzeit.board", "{broken"));
   await page.reload();
-  await expect(page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(page)).toBeVisible();
   expect(await board.objects()).toEqual([]);
   await board.drag([[200, 400], [500, 400]]);
   await keptIds(board, await board.ids());
@@ -113,7 +113,7 @@ test("when the browser refuses to keep the board, malzeit says so once and goes 
     };
   });
   await page.reload();
-  await expect(page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(page)).toBeVisible();
   await board.drag([[200, 400], [500, 400]]);
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("Save it to a file");
