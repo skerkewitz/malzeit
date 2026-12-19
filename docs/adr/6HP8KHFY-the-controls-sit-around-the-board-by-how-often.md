@@ -4,11 +4,10 @@
 and undo, and the inspector on the right showed little but a diagram's source, an image's
 fields and the board's name. In use the top bar felt crowded, the inspector looked empty for
 most objects, and the zoom display at the bottom right was hard to find. Changing the colour
-of a shape meant a trip from the object to the top of the page. Four prototypes were built and
-tried in the browser: A with a slim top bar and a style panel on the left (branch
-`ui-a-sketch`), B with floating panels next to the selection (`ui-b-floating`), C with a docked
-inspector that holds all styles (`ui-c-docked`), and D, C with a quick bar at the selection
-(`ui-d-hybrid`). The owner liked the keys on A's tools, its menu with the board's name and the
+of a shape meant a trip from the object to the top of the page. Four throwaway prototypes were
+built and tried in the browser: A with a slim top bar and a style panel on the left, B with
+floating panels next to the selection, C with a docked inspector that holds all styles, and D,
+C with a quick bar at the selection. The owner liked the keys on A's tools, its menu with the board's name and the
 zoom and undo at the bottom left; B's controls at the object; and C's inspector, its quiet
 Share and "Only you". A's large blue Share button and its panel on the left were disliked.
 
