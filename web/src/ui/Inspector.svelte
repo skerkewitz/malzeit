@@ -158,9 +158,9 @@
 
 {#snippet share()}
   {#if inRoom}
-    <button type="button" class="share" title="Invite colleagues" aria-label="Room link" onclick={onlink}><Icon name="link" size={14} />Share</button>
+    <button type="button" class="share" title="Show the room's link to send" onclick={onlink}><Icon name="link" size={14} />Share</button>
   {:else}
-    <button type="button" class="share" title="Share the board" aria-label="Share" onclick={onshare}><Icon name="link" size={14} />Share</button>
+    <button type="button" class="share" title="Share the board" onclick={onshare}><Icon name="link" size={14} />Share</button>
   {/if}
 {/snippet}
 

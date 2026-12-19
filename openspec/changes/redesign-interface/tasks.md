@@ -15,9 +15,9 @@
 
 ## 3. Inspector
 
-- [ ] 3.1 Header with the people or "Only you", a quiet Share and collapse; collapsed, a small bar at the top right with the people, Share and the open button; verify with browser tests for "Outside a room", "In a room", "Collapse" and "Collapsed after a reload"
-- [ ] 3.2 Sections: style for the selection or for the active tool, diagram source, image details, Tidy up, the room's link with Copy, New room and Leave, and the hint; verify with browser tests for "A rectangle selected", "The pen active", "The note tool active", "Nothing selected", "Room buttons", "Copy the room link" and the existing diagram, image and Tidy up tests
-- [ ] 3.3 Share in the header makes a room, and in a room opens the link dialog; Leave and New room from the room section; verify with browser tests for "Share a board", "Share again in a room", "Leave", "A new room for another group" and "Someone leaves"
+- [x] 3.1 Header with the people or "Only you", a quiet Share and collapse; collapsed, a small bar at the top right with the people, Share and the open button; verify with browser tests for "Outside a room", "In a room", "Collapse" and "Collapsed after a reload"
+- [x] 3.2 Sections: style for the selection or for the active tool, diagram source, image details, Tidy up, the room's link with Copy, New room and Leave, and the hint; verify with browser tests for "A rectangle selected", "The pen active", "The note tool active", "Nothing selected", "Room buttons", "Copy the room link" and the existing diagram, image and Tidy up tests
+- [x] 3.3 Share in the header makes a room, and in a room opens the link dialog; Leave and New room from the room section; verify with browser tests for "Share a board", "Share again in a room", "Leave", "A new room for another group" and "Someone leaves"
 
 ## 4. Quick bar
 

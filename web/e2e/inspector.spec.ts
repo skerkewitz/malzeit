@@ -59,6 +59,36 @@ test("Collapsed after a reload: the inspector stays collapsed", async ({ board, 
   expect(await canvasWidth(board)).toBe(1200);
 });
 
+test("Outside a room: the header shows Only you, Share and the collapse button", async ({ board }) => {
+  const header = inspector(board).locator("header");
+  await expect(header).toContainText("Only you");
+  const names = await header.getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? el.textContent?.trim()));
+  expect(names).toEqual(["Share", "Collapse inspector"]);
+});
+
+test("The pen active: the inspector shows the pen's colour and width for new strokes", async ({ board }) => {
+  await expect(inspector(board).getByRole("heading", { name: "Pen" })).toBeVisible();
+  await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Medium")).toHaveAttribute("aria-pressed", "true");
+  await board.style("Thick").click();
+  await board.drag([[200, 400], [500, 400]]);
+  expect((await board.objects())[0]).toMatchObject({ type: "stroke", width: 6 });
+});
+
+test("The note tool active: note colours and no widths", async ({ board }) => {
+  await board.press("n");
+  await expect(inspector(board).getByRole("heading", { name: "Note" })).toBeVisible();
+  await expect(board.style("Yellow")).toHaveAttribute("aria-pressed", "true");
+  await expect(inspector(board).getByRole("group", { name: "Width" })).toHaveCount(0);
+});
+
+test("Nothing selected: a short hint and no board name", async ({ board }) => {
+  await board.press("v");
+  await expect(inspector(board).getByText("Select something to see its properties here")).toBeVisible();
+  await expect(inspector(board).getByRole("textbox")).toHaveCount(0);
+  await expect(board.style("Black")).toHaveCount(0);
+});
+
 test("with a diagram selected the inspector shows its source and opens the editor", async ({ board, page }) => {
   await diagram(board);
   await expect(source(board)).toHaveValue("flowchart LR\n  A[Start] --> B[End]");

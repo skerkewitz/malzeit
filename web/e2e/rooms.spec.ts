@@ -46,9 +46,10 @@ test("Copy the link: the button puts the link on the clipboard", async ({ people
   await expect(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await stefan.page.evaluate(() => navigator.clipboard.readText())).toBe(link);
   await stefan.page.getByRole("button", { name: "Done" }).click();
-  // The link button in the room shows it again.
-  await stefan.inspector().getByRole("button", { name: "Room link", exact: true }).click();
+  // Share again in a room: the dialog with the link, and no new room.
+  await stefan.inspector().getByRole("button", { name: "Share", exact: true }).click();
   await expect(stefan.page.getByRole("textbox", { name: "Room link" })).toHaveValue(link);
+  expect(new URL(stefan.page.url()).pathname).toBe(new URL(link).pathname);
 });
 
 test("Join a room: the board as it is, everyone in the row, drawing at once", async ({ people }) => {
