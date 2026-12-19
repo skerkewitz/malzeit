@@ -95,6 +95,11 @@ texts stay text, the labels of diagrams included. The file takes the board's nam
 the PNG on the clipboard, ready to paste into a chat; browsers allow that only on `localhost`,
 so a colleague who opens malzeit at a network address downloads the image instead.
 
+A room lives in the server's memory: it stays while the server runs, also when everyone has
+left, and is gone when the server stops. Each browser tab in a room keeps one connection to the
+server open, and a browser opens at most six to one server, so use a room in at most five tabs
+of the same browser; one tab per person is the normal case.
+
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
 wheel to zoom; click the percentage in the bottom right corner to go back to 100%. Add
 `?tune` to the address for a panel that changes how strongly the pen smooths.
@@ -113,6 +118,17 @@ cd ..
 python3 -m unittest discover -s server/tests -t server   # server tests
 python3 dev/check_adr.py                                 # decision records
 ```
+
+The server's room interface takes and gives JSON; live updates come as Server-Sent Events,
+behind one transport interface in `web/src/room/`, so that WebSocket can replace them later.
+
+| Request | What it does |
+|---|---|
+| `POST /api/rooms` with `{"objects": [...]}` | Creates a room with that board; answers `{"id": "<uuid>"}` |
+| `GET /r/<uuid>` | The app's page, which then joins the room |
+| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left` |
+| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order |
+| `GET /api/addresses` | The links for colleagues the server printed at start |
 
 ## Layout
 
