@@ -7,19 +7,20 @@ a screen name, seeing who is in it, and what happens when a room is left or gone
 ## Requirements
 
 ### Requirement: Share the board
-The toolbar's Share button SHALL turn the current board into a new room on the server: the
-room starts with the board's objects, the page's address changes to the room's link, which
-holds a random UUID, and the user is in the room. If the browser knows no screen name yet, the
-user SHALL be asked for one first.
+The Share button in the inspector's header (see `inspector`) SHALL turn the current board into a
+new room on the server: the room starts with the board's objects, the page's address changes to
+the room's link, which holds a random UUID, and the user is in the room. If the browser knows no
+screen name yet, the user SHALL be asked for one first.
 
 #### Scenario: Share a board
 - **WHEN** the board has a rectangle and the user clicks Share and enters the name "Stefan"
 - **THEN** the address is a room link, and the board still has the rectangle
 
 ### Requirement: The link to send
-After sharing, and from a button while in a room, a dialog SHALL show the room's link with a
-button to copy it. When the page was opened on the server's own machine, the dialog SHALL show
-the link with each network address the server prints for colleagues instead of `localhost`.
+After sharing, and from the Share button while in a room, a dialog SHALL show the room's link
+with a button to copy it. When the page was opened on the server's own machine, the dialog SHALL
+show the link with each network address the server prints for colleagues instead of
+`localhost`.
 
 #### Scenario: Copy the link
 - **WHEN** the user has shared the board
@@ -28,6 +29,10 @@ the link with each network address the server prints for colleagues instead of `
 #### Scenario: Link for colleagues
 - **WHEN** the user opened malzeit at `http://localhost:8080/` on a server whose network address is 192.168.1.20, and shares
 - **THEN** the dialog shows a link that starts with `http://192.168.1.20:8080/`
+
+#### Scenario: Share again in a room
+- **WHEN** the user is in a room and clicks Share
+- **THEN** the dialog with the room's link opens, and no new room is made
 
 ### Requirement: Join through the link
 Opening a room link SHALL ask for a screen name, filled in with the name the browser
@@ -53,22 +58,23 @@ others in the room as long as fewer than nine people are in it.
 - **THEN** both are in the room, each with a different colour
 
 ### Requirement: The people in the room
-While the user is in a room, a row at the top right of the board SHALL show everyone in the
-room with their colour and name, the user marked as themselves. A person who joins SHALL appear
-in everyone's row, and a person who leaves or closes the page SHALL disappear from it.
+While the user is in a room, the inspector's header, or the small bar that replaces a collapsed
+inspector, SHALL show everyone in the room with their colour and name, the user marked as
+themselves. A person who joins SHALL appear for everyone, and a person who leaves or closes the
+page SHALL disappear.
 
 #### Scenario: Someone leaves
 - **WHEN** Anna and Stefan are in a room and Anna closes her tab
-- **THEN** Stefan's row no longer shows Anna
+- **THEN** Stefan's inspector header no longer shows Anna
 
 ### Requirement: Leave a room
-The toolbar's Leave button, shown while the user is in a room, SHALL take the user out of the
-room and back to the board they had before they shared or joined, at malzeit's own address.
-The room SHALL go on for the others.
+The Leave button in the inspector's room section (see "The room link in the inspector" in
+`inspector`) SHALL take the user out of the room and back to the board they had before they
+shared or joined, at malzeit's own address. The room SHALL go on for the others.
 
 #### Scenario: Leave
 - **WHEN** Anna had a stroke on her own board, joins Stefan's room and clicks Leave
-- **THEN** Anna's board has her stroke and none of the room's objects, and Stefan's row no longer shows Anna
+- **THEN** Anna's board has her stroke and none of the room's objects, and Stefan's inspector header no longer shows Anna
 
 ### Requirement: A room that is gone
 When a room link leads to no room, because the server was restarted or the link is wrong,
@@ -91,11 +97,12 @@ that is gone, with the user's changes in the kept copy.
 - **THEN** once Anna is connected again, both boards have the stroke and the rectangle
 
 ### Requirement: Start a new room
-In a room, the inspector's "New room" button SHALL ask whether to start a new room, saying that
-the user leaves the current room and its board stays for the others. If the user agrees,
-malzeit SHALL take the user out of the room, as the others see with Leave, start a new room with an empty
-board, change the address to its link, and show the dialog with the link to send. Clearing a
-room's board for everyone is not offered.
+In a room, New room in the menu (see `page-layout`) and the New room button in the inspector's
+room section SHALL ask whether to start a new room, saying that the user leaves the current room
+and its board stays for the others. If the user agrees, malzeit SHALL take the user out of the
+room, as the others see with Leave, start a new room with an empty board, change the address to
+its link, and show the dialog with the link to send. Clearing a room's board for everyone is not
+offered.
 
 #### Scenario: A new room for another group
 - **WHEN** Anna and Stefan are in a room with a note, and Stefan clicks "New room" and agrees
@@ -104,3 +111,7 @@ room's board for everyone is not offered.
 #### Scenario: Cancel
 - **WHEN** Stefan clicks "New room" and cancels the question
 - **THEN** Stefan is still in the room with its board
+
+#### Scenario: From the menu
+- **WHEN** Stefan is in a room and opens the menu
+- **THEN** the menu offers New room instead of New board
