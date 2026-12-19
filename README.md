@@ -159,6 +159,11 @@ python3 dev/check_adr.py                                 # decision records
 python3 dev/package.py                                   # the release zip from web/dist
 ```
 
+A release is an annotated tag `v<version>` on `main`, with the version of
+`web/package.json`. Pushing the tag starts the `release` workflow
+(`.github/workflows/release.yml`): it builds the zip, runs the tests and makes the GitHub
+release with the zip attached and the tag's message as its text.
+
 The server's room interface takes and gives JSON; live updates come as Server-Sent Events,
 behind one transport interface in `web/src/room/`, so that WebSocket can replace them later.
 
