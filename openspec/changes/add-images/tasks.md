@@ -17,21 +17,21 @@
 
 ## 3. Files, clipboard, storage and export
 
-- [ ] 3.1 Format version 2 in `format.ts`: write the `images` table only when the board has images (version 1 otherwise), read versions 1 and 2, check each picture's hash, and refuse an image whose picture is missing; verify with Vitest tests for both versions, a wrong hash and a missing picture, and browser tests for "Images come back", "No images" and "With images" (the 0.1.0 check as a test that a board without images saves with `"malzeit": 1`)
-- [ ] 3.2 Carry the pictures of copied images in the clipboard payload, accepting versions 1 and 2; verify with a browser test for "Between tabs" (images)
-- [ ] 3.3 Keep pictures in IndexedDB (design, "Browser storage"), remove unused ones on start, and count a refused write as a board that is not kept; verify with browser tests for "Reload with a screenshot", for pictures no kept board shows being removed after a reload, and for the message when IndexedDB refuses
-- [ ] 3.4 Draw images in the PNG export and embed them as data URLs in the SVG export; verify with Vitest tests on the SVG text and a browser test for "An image in an SVG" (the SVG opened in a page with no route to the server)
+- [x] 3.1 Format version 2 in `format.ts`: write the `images` table only when the board has images (version 1 otherwise), read versions 1 and 2, check each picture's hash, and refuse an image whose picture is missing; verify with Vitest tests for both versions, a wrong hash and a missing picture, and browser tests for "Images come back", "No images" and "With images" (the 0.1.0 check as a test that a board without images saves with `"malzeit": 1`)
+- [x] 3.2 Carry the pictures of copied images in the clipboard payload, accepting versions 1 and 2; verify with a browser test for "Between tabs" (images)
+- [x] 3.3 Keep pictures in IndexedDB (design, "Browser storage"), remove unused ones on start, and count a refused write as a board that is not kept; verify with browser tests for "Reload with a screenshot", for pictures no kept board shows being removed after a reload, and for the message when IndexedDB refuses
+- [x] 3.4 Draw images in the PNG export and embed them as data URLs in the SVG export; verify with Vitest tests on the SVG text and a browser test for "An image in an SVG" (the SVG opened in a page with no route to the server)
 
 ## 4. Rooms
 
-- [ ] 4.1 Server: `PUT` and `GET /api/rooms/<uuid>/pictures/<hex>` with the checks, the 4 MB and 100 MB limits and the statuses of the design, pictures kept in memory with the room; verify with `unittest` tests for "Load a colleague's picture", "A picture that does not match its name", "Too large", "The room is full", a wrong type, a picture put twice counting once, and a room that does not exist, on Python 3.9 and the current Python
-- [ ] 4.2 Room session: put a picture before the change that shows it, load missing pictures after the welcome and on changes, drop the change and take the image off the board when the put is refused, and check the room limit before sharing; verify with browser tests with two pages for "A colleague pastes a screenshot", "Share a board with images", "The room is full" (with the server's limit lowered for the test) and "A room that is gone" (board-storage)
+- [x] 4.1 Server: `PUT` and `GET /api/rooms/<uuid>/pictures/<hex>` with the checks, the 4 MB and 100 MB limits and the statuses of the design, pictures kept in memory with the room; verify with `unittest` tests for "Load a colleague's picture", "A picture that does not match its name", "Too large", "The room is full", a wrong type, a picture put twice counting once, and a room that does not exist, on Python 3.9 and the current Python
+- [x] 4.2 Room session: put a picture before the change that shows it, load missing pictures after the welcome and on changes, drop the change and take the image off the board when the put is refused, and check the room limit before sharing; verify with browser tests with two pages for "A colleague pastes a screenshot", "Share a board with images", "The room is full" (with the server's limit lowered for the test) and "A room that is gone" (board-storage)
 
 ## 5. Records, documents and trying it
 
-- [ ] 5.1 Write the decision record with `python3 dev/new_adr.py` (design, "A decision record"), and mark ADR-6HK9Y5RS "Accepted; amended by" it in `docs/ADR.md`; verify with `python3 dev/check_adr.py`
-- [ ] 5.2 Update `docs/vision.md` (pictures in "What it is like", the idea moved out of the open questions) and `README.md` (the state line, how to paste and drop pictures, the new routes in the room interface table), and remove the `?tune` sliders for pictures or keep them as the owner decides in 1.4; verify by reading both against the built app
-- [ ] 5.3 Run the project's full verification (`python3 dev/check_adr.py`, `OPENSPEC_TELEMETRY=0 openspec validate --all --strict`, the server tests, and in `web/` `npm run check`, `npm run build`, `npm test`, `npm run e2e`) and check that it passes
+- [x] 5.1 Write the decision record with `python3 dev/new_adr.py` (design, "A decision record"), and mark ADR-6HK9Y5RS "Accepted; amended by" it in `docs/ADR.md`; verify with `python3 dev/check_adr.py`
+- [x] 5.2 Update `docs/vision.md` (pictures in "What it is like", the idea moved out of the open questions) and `README.md` (the state line, how to paste and drop pictures, the new routes in the room interface table), and remove the `?tune` sliders for pictures or keep them as the owner decides in 1.4; verify by reading both against the built app
+- [x] 5.3 Run the project's full verification (`python3 dev/check_adr.py`, `OPENSPEC_TELEMETRY=0 openspec validate --all --strict`, the server tests, and in `web/` `npm run check`, `npm run build`, `npm test`, `npm run e2e`) and check that it passes
 - [ ] 5.4 The owner pastes screenshots in a room with a colleague over the network, saves the board, and opens it again; record the result in the pull request
 
 ## Workflow follow-up

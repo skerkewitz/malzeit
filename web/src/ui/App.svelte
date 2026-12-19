@@ -4,8 +4,8 @@
     createEngine,
     PICTURE_FILE_TYPES,
     DEFAULT_STYLE,
+    boardData,
     parseBoard,
-    serializeBoard,
     type Background,
     type BoardError,
     type Engine,
@@ -23,9 +23,11 @@
   import PeopleRow from "./PeopleRow.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
   import { createRoom, loadName, roomIdFromPath, roomLinks, roomPath, saveName } from "./room";
-  import { BoardKeeper, keepRoom, restoreBoard, roomKey } from "./storage";
+  import { BoardKeeper, keepRoom, keptPictures, restoreBoard, roomKey } from "./storage";
+  import { PictureStore } from "./pictureStore";
   import { newClientId, RoomSession, type Person } from "../room/session";
-  import { SseTransport, type TransportState } from "../room/transport";
+  import { SseTransport, SendError, type TransportState } from "../room/transport";
+  import { HttpRoomPictures, pictureBytes, ROOM_PICTURES } from "../room/pictures";
   import { loadPenSettings } from "./penSettings";
   import { loadPictureSettings } from "./pictureSettings";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
@@ -88,8 +90,17 @@
     refusedShown = true;
     message = "This browser does not keep the board. Save it to a file to keep it.";
   };
+  /** The pictures of the kept boards, in IndexedDB. */
+  const pictureStore = new PictureStore(onRefused);
+  /** After a board is kept: its pictures go to the store too, all again when the board has
+   * just become this tab's (design of add-images, "Browser storage"). */
+  const keepPictures = (objects: BoardObject[], became: boolean) => {
+    if (!engine) return;
+    const names = objects.flatMap((o) => (o.type === "image" ? [o.picture] : []));
+    for (const picture of engine.pictures.pick(names)) void pictureStore.put(picture, became);
+  };
   /** Keeps the user's own board; in a room, another keeper keeps the room's board. */
-  const ownKeeper = new BoardKeeper(currentBoard, onRefused);
+  const ownKeeper = new BoardKeeper(currentBoard, onRefused, undefined, keepPictures);
   let keeper = ownKeeper;
 
   // --- rooms (rooms, shared-board and presence specs) ------------------------------------
@@ -121,10 +132,19 @@
     });
   }
 
+  const ROOM_FULL = "This room has no space for more pictures.";
+
+  /** Where pictures this page lacks come from: the browser's storage, and in a room then the
+   * room's server. */
+  function pictureSource(room: HttpRoomPictures | null): void {
+    engine?.pictures.setSource(room ? async (name) => (await pictureStore.get(name)) ?? room.get(name) : (name) => pictureStore.get(name));
+  }
+
   /** Joins room `id` as `screenName`; `fit` shows all of its board once it arrives. */
-  function enterRoom(id: string, screenName: string, fit: boolean): void {
+  function enterRoom(id: string, screenName: string, fit: boolean, pictures = new HttpRoomPictures(id, engine!.pictures)): void {
     keeper.flush();
-    keeper = new BoardKeeper(currentBoard, onRefused, roomKey(id));
+    pictureSource(pictures);
+    keeper = new BoardKeeper(currentBoard, onRefused, roomKey(id), keepPictures);
     keepRoom(id);
     roomId = id;
     const client = newClientId();
@@ -146,12 +166,16 @@
         },
         following: (client) => (following = client),
         refused: () => (message = "The server did not take your last change, so it was taken back."),
+        refusedPicture: (status) =>
+          (message = status === 413 ? `${ROOM_FULL} The image was taken back.` : "The server did not take the picture, so the image was taken back."),
       },
       client,
+      pictures,
     );
   }
 
   function leaveRoomState(): void {
+    pictureSource(null);
     session = null;
     roomId = null;
     people = [];
@@ -183,16 +207,29 @@
   }
 
   async function startRoom(objects: BoardObject[], screenName: string, fit: boolean): Promise<void> {
+    // The pictures go with the board: all of them must fit into the room (images spec, "A
+    // room without space for a picture").
+    const pictures = engine!.pictures;
+    const names = [...new Set(objects.flatMap((o) => (o.type === "image" ? [o.picture] : [])))];
+    await Promise.all(names.map((n) => pictures.whenSettled(n)));
+    if (pictureBytes(pictures.pick(names)) > ROOM_PICTURES) {
+      message = `${ROOM_FULL} The board was not shared.`;
+      return;
+    }
     let id: string;
+    let room: HttpRoomPictures;
     try {
       id = await createRoom(objects);
-    } catch {
-      message = "The server could not start a room.";
+      room = new HttpRoomPictures(id, pictures);
+      // Before the link is shown, so that whoever opens it finds the pictures there.
+      await Promise.all(pictures.pick(names).map((p) => room.upload(p.name)));
+    } catch (error) {
+      message = error instanceof SendError && error.status === 413 ? `${ROOM_FULL} The board was not shared.` : "The server could not start a room.";
       return;
     }
     ownKeeper.flush();
     history.pushState(null, "", roomPath(id) + location.search);
-    enterRoom(id, screenName, fit);
+    enterRoom(id, screenName, fit, room);
     links = await roomLinks(id, location);
   }
 
@@ -211,6 +248,7 @@
 
   function roomGone(id: string): void {
     keeper.flush();
+    pictureSource(null);
     session = null;
     people = [];
     you = null;
@@ -273,12 +311,19 @@
   }
 
   /** Downloads the board (board-files spec, "Save to a file"). */
-  function save(): void {
+  async function save(): Promise<void> {
     if (!engine || engine.busy()) return;
     engine.finishWriting();
+    const objects = engine.getObjects();
+    // The file holds the pictures of its images: those not loaded yet are fetched first.
+    const pictures = engine.pictures;
+    const absent = new Set(objects.flatMap((o) => (o.type === "image" && !pictures.has(o.picture) ? [o.picture] : [])));
+    if (absent.size) await Promise.all([...absent].map((n) => pictures.whenSettled(n)));
     name ??= defaultName(new Date());
-    download(name + EXTENSION, boardBlob(serializeBoard(engine.getObjects())));
-    unsaved = false;
+    const { data, missing } = boardData(objects, (n) => pictures.get(n));
+    download(name + EXTENSION, boardBlob(JSON.stringify(data)));
+    if (missing) message = "Some pictures could not be loaded, so their images are not in the file.";
+    unsaved = missing > 0;
     keeper.changed();
   }
 
@@ -310,6 +355,7 @@
       // In a room the file replaces everyone's board, always after asking, as one change the
       // user can undo (board-files spec, "Open a file in a room").
       if (!(await askToReplace(file.name, true)) || engine.busy() || !roomId) return;
+      for (const picture of result.pictures) engine.pictures.add(picture);
       engine.replaceBoard(result.objects);
       engine.showAll();
       name = boardName(file.name);
@@ -319,6 +365,7 @@
     // An empty board has nothing to lose.
     if (unsaved && engine.getObjects().length > 0 && !(await askToReplace(file.name))) return;
     if (engine.busy()) return;
+    for (const picture of result.pictures) engine.pictures.add(picture);
     engine.load(result.objects);
     engine.showAll();
     name = boardName(file.name);
@@ -394,7 +441,7 @@
     // A dialog waits for its answer first.
     if (asking || exporting || editorFor || naming || links || gone) return;
     if (key === "e") openExport();
-    else if (key === "s") save();
+    else if (key === "s") void save();
     else chooseFile();
   }
   const tuning = params.has("tune");
@@ -403,6 +450,10 @@
     const created = createEngine(board!, loadPenSettings());
     created.setRecognition({ on: recognizing, settings: loadTuning() });
     created.setPictureSettings(loadPictureSettings());
+    // A picture goes to the browser's storage as soon as it is here, before its image is on
+    // the board; a picture not here is looked for there.
+    created.pictures.onAdded((picture) => void pictureStore.put(picture));
+    created.pictures.setSource((name) => pictureStore.get(name));
     engine = created;
     const joining = roomId;
     if (joining) {
@@ -424,6 +475,8 @@
         keeper.claim();
       }
     }
+    // Pictures no kept board shows any more go (board-storage spec, "Pictures come back").
+    void pictureStore.keepOnly(keptPictures());
     const stopView = created.onViewChange((view) => {
       zoom = view.zoom;
       keeper.viewChanged();

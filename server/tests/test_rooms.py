@@ -3,6 +3,7 @@ shared-board specs)."""
 
 from __future__ import annotations
 
+import hashlib
 import http.client
 import json
 import queue
@@ -11,7 +12,7 @@ import threading
 import time
 import unittest
 
-from malzeit_server.rooms import COLOURS, MAX_REQUEST, MessageError, Room, Rooms, apply_patches
+from malzeit_server.rooms import COLOURS, MAX_PICTURE, MAX_REQUEST, MAX_ROOM_PICTURES, MessageError, Room, Rooms, apply_patches
 from malzeit_server.server import AppServer
 
 from tests.test_server import AppFolder
@@ -192,6 +193,82 @@ class RoomTest(unittest.TestCase):
             module.MAX_BOARD = limit
 
 
+def png(size=100, seed=0):
+    """Bytes that start like a PNG, `size` long, different for each seed."""
+    head = b"\x89PNG\r\n\x1a\n"
+    return head + bytes((i * 7 + seed) % 256 for i in range(size - len(head)))
+
+
+def name_of(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+class PictureTest(unittest.TestCase):
+    def setUp(self):
+        self.room = Rooms().create([])
+
+    def refused(self, name, data):
+        with self.assertRaises(MessageError) as caught:
+            self.room.put_picture(name, data)
+        return caught.exception
+
+    def test_a_picture_comes_back_as_it_was_put(self):
+        data = png()
+        self.room.put_picture(name_of(data), data)
+        self.assertEqual(self.room.picture(name_of(data)), ("image/png", data))
+        jpeg = b"\xff\xd8\xff\xe0" + bytes(50)
+        self.room.put_picture(name_of(jpeg), jpeg)
+        self.assertEqual(self.room.picture(name_of(jpeg)), ("image/jpeg", jpeg))
+        self.assertIsNone(self.room.picture(name_of(b"other")))
+
+    def test_bytes_that_do_not_match_their_name_are_refused(self):
+        error = self.refused(name_of(png(seed=1)), png(seed=2))
+        self.assertEqual(error.status, 400)
+        self.assertIn("do not match", str(error))
+        self.assertEqual(self.room.pictures, {})
+
+    def test_a_wrong_name_or_type_is_refused(self):
+        data = png()
+        for name in ["", "abc", name_of(data).upper(), name_of(data) + "0", "sha256-" + name_of(data)]:
+            self.assertEqual(self.refused(name, data).status, 400)
+        gif = b"GIF89a" + bytes(20)
+        error = self.refused(name_of(gif), gif)
+        self.assertEqual(error.status, 400)
+        self.assertIn("PNG or a JPEG", str(error))
+
+    def test_a_picture_too_large_is_refused(self):
+        data = png(5 * 1024 * 1024)
+        error = self.refused(name_of(data), data)
+        self.assertEqual(error.status, 413)
+        self.assertEqual(MAX_PICTURE, 4 * 1024 * 1024)
+
+    def test_a_full_room_refuses_more_and_keeps_what_it_has(self):
+        self.assertEqual(MAX_ROOM_PICTURES, 100 * 1024 * 1024)
+        # 99 and 2 of 100 bytes stand for 99 MB and 2 MB of 100 MB.
+        room = Rooms(picture_limit=100).create([])
+        first = png(99)
+        room.put_picture(name_of(first), first)
+        second = png(10, seed=3)
+        with self.assertRaises(MessageError) as caught:
+            room.put_picture(name_of(second), second)
+        self.assertEqual(caught.exception.status, 413)
+        self.assertIn("room's pictures", str(caught.exception))
+        self.assertEqual(list(room.pictures), [name_of(first)])
+        self.assertEqual(room.picture_bytes, 99)
+
+    def test_a_picture_put_twice_counts_once(self):
+        room = Rooms(picture_limit=150).create([])
+        data = png(100)
+        room.put_picture(name_of(data), data)
+        room.put_picture(name_of(data), data)
+        self.assertEqual(room.picture_bytes, 100)
+
+    def test_rooms_keep_their_pictures_apart(self):
+        data = png()
+        self.room.put_picture(name_of(data), data)
+        self.assertIsNone(Rooms().create([]).picture(name_of(data)))
+
+
 class Events:
     """An event stream read in the background."""
 
@@ -339,6 +416,62 @@ class RoomHttpTest(unittest.TestCase):
         conn.endheaders()
         self.assertEqual(conn.getresponse().status, 413)
         conn.close()
+
+    def picture_request(self, method, room, name, data=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            headers = {"Content-Type": "image/png"} if data is not None else {}
+            conn.request(method, "/api/rooms/%s/pictures/%s" % (room, name), body=data, headers=headers)
+            response = conn.getresponse()
+            return response.status, dict(response.getheaders()), response.read()
+        finally:
+            conn.close()
+
+    def test_load_a_colleagues_picture(self):
+        room = self.create([])
+        data = png(1000)
+        self.assertEqual(self.picture_request("PUT", room, name_of(data), data)[0], 204)
+        status, headers, body = self.picture_request("GET", room, name_of(data))
+        self.assertEqual((status, body), (200, data))
+        self.assertEqual(headers["Content-Type"], "image/png")
+        self.assertIn("immutable", headers["Cache-Control"])
+        self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+
+    def test_picture_requests_are_checked(self):
+        room = self.create([])
+        data = png()
+        missing = "00000000-0000-4000-8000-000000000000"
+        self.assertEqual(self.picture_request("PUT", missing, name_of(data), data)[0], 404)
+        self.assertEqual(self.picture_request("GET", missing, name_of(data))[0], 404)
+        status, headers, _ = self.picture_request("GET", room, name_of(data))
+        # A picture not there yet may come later: its absence is not cached.
+        self.assertEqual(status, 404)
+        self.assertEqual(headers["Cache-Control"], "no-cache")
+        self.assertEqual(self.picture_request("GET", room, "abc")[0], 400)
+        self.assertEqual(self.picture_request("PUT", room, name_of(png(seed=1)), data)[0], 400)
+        self.assertEqual(self.picture_request("PUT", room, "abc", data)[0], 400)
+        text = b"<svg/>"
+        self.assertEqual(self.picture_request("PUT", room, name_of(text), text)[0], 400)
+        self.assertEqual(self.request("POST", "/api/rooms/%s/pictures/%s" % (room, name_of(data)), {})[0], 404)
+        # A picture said to be too large is refused before its body is read.
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.putrequest("PUT", "/api/rooms/%s/pictures/%s" % (room, name_of(data)))
+        conn.putheader("Content-Length", str(MAX_REQUEST + 1))
+        conn.endheaders()
+        self.assertEqual(conn.getresponse().status, 413)
+        conn.close()
+        self.assertEqual(self.rooms.get(room).pictures, {})
+
+    def test_the_room_is_full(self):
+        self.rooms.picture_limit = 150
+        room = self.create([])
+        first, second = png(100), png(100, seed=1)
+        self.assertEqual(self.picture_request("PUT", room, name_of(first), first)[0], 204)
+        self.assertEqual(self.picture_request("PUT", room, name_of(second), second)[0], 413)
+        self.assertEqual(self.picture_request("GET", room, name_of(first))[2], first)
+        # Other rooms go on as before.
+        other = self.create([])
+        self.assertEqual(self.picture_request("PUT", other, name_of(second), second)[0], 204)
 
     def test_addresses_for_colleagues(self):
         status, text = self.request("GET", "/api/addresses")

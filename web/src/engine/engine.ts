@@ -930,7 +930,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   /** Writes the selection to the clipboard of `e`; false when there is nothing to copy. */
   function copy(e: ClipboardEvent): boolean {
     if (notForBoard(e.target) || !e.clipboardData || selection.size === 0 || gesture.kind !== "none") return false;
-    const { text, html } = toClipboard(selectedObjects());
+    const { text, html } = toClipboard(selectedObjects(), (name) => pictures.get(name));
     e.clipboardData.setData("text/plain", text);
     e.clipboardData.setData("text/html", html);
     e.preventDefault();
@@ -949,10 +949,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // A field takes the paste itself (spec: "Paste while writing").
     if (notForBoard(e.target) || !e.clipboardData || gesture.kind !== "none") return;
     const [x, y] = placeForNew();
-    const objects = fromHtml(e.clipboardData.getData("text/html"));
-    if (objects) {
+    const content = fromHtml(e.clipboardData.getData("text/html"));
+    if (content) {
       e.preventDefault();
-      addSelected(copiesAt(objects, x, y, measure));
+      for (const picture of content.pictures) pictures.add(picture);
+      addSelected(copiesAt(content.objects, x, y, measure));
       return;
     }
     // A picture wins over text; a picture given only as an address in HTML is not loaded

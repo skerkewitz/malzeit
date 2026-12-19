@@ -19,6 +19,7 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
 - Everyone in a room draws at the same time; the server orders the changes, the last value of
   a property wins, deletion wins, and each person undoes only their own changes (ADR-6HM0645P).
 - Board content is vector objects, saved as versioned JSON in `.malzeit` files (ADR-6HK9Y5RS).
+  Images are the one bitmap object; their pictures are stored once by hash (ADR-6HNT3ZTP).
 - Browser app: Vite build, Svelte for the controls, plain TypeScript for the canvas engine,
   with no Svelte inside the engine (ADR-6HK9Y68F).
 - Live updates use Server-Sent Events and POST for now. Messages are JSON and do not depend on

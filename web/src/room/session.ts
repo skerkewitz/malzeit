@@ -3,6 +3,7 @@
 // module and the transport"). Plain TypeScript between the engine and the transport; the
 // engine knows nothing of rooms, the transport nothing of boards.
 import { applyPatches, checkedObject, type Area, type BoardObject, type Engine, type Other, type Patch, type Progress } from "../engine";
+import type { RoomPictures } from "./pictures";
 import { SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
 
 /** How often work in progress and the pointer are sent at most, in milliseconds (design,
@@ -28,6 +29,8 @@ export interface RoomListener {
   following(client: string | null): void;
   /** The server refused a change of the user's; it is taken back. */
   refused(status: number): void;
+  /** The server refused the picture of an image the user added; the image is taken back. */
+  refusedPicture(status: number): void;
 }
 
 interface Pending {
@@ -36,6 +39,18 @@ interface Pending {
 }
 
 const NO_PROGRESS: Progress = { objects: [], hidden: [] };
+
+const NO_PICTURES: RoomPictures = { upload: async () => {}, arrived: () => {} };
+
+/** The pictures the patches show: of added images, and set as an image's picture. */
+function picturesOf(patches: readonly Patch[]): string[] {
+  const names: string[] = [];
+  for (const p of patches) {
+    if ("add" in p && p.add.type === "image") names.push(p.add.picture);
+    else if ("set" in p && typeof p.props.picture === "string") names.push(p.props.picture);
+  }
+  return names;
+}
 
 function randomId(bytes: number): string {
   // getRandomValues, not randomUUID: the page may not be a secure context.
@@ -121,6 +136,7 @@ export class RoomSession {
     private readonly transport: Transport,
     private readonly listener: RoomListener,
     client: string,
+    private readonly pictures: RoomPictures = NO_PICTURES,
   ) {
     this.client = client;
     this.stops.push(engine.onChange((patches) => this.ownChange(patches)));
@@ -179,8 +195,59 @@ export class RoomSession {
    * order they were made. */
   private flush(): void {
     if (this.inFlight || this.state !== "open" || !this.joined || Date.now() < this.resendAt) return;
-    const messages: Outgoing[] = [];
     const sent = this.outbox.splice(0);
+    const names = [...new Set(sent.flatMap((c) => picturesOf(c.patches)))];
+    if (names.length) {
+      // The pictures go first, so that no one gets a change before its picture (design of
+      // add-images, "Rooms").
+      this.inFlight = true;
+      void this.uploadThenSend(sent, names);
+      return;
+    }
+    this.send(sent);
+  }
+
+  private async uploadThenSend(sent: Pending[], names: string[]): Promise<void> {
+    const results = await Promise.all(
+      names.map((name) =>
+        this.pictures.upload(name).then(
+          () => null,
+          (error: unknown) => (error instanceof SendError ? error.status : 0),
+        ),
+      ),
+    );
+    this.inFlight = false;
+    if (results.some((status) => status === 0 || status === 403 || status === 404)) {
+      // Not reached, or out of the room for now: everything goes again later, in order.
+      const waiting = new Set(this.pending.map((c) => c.id));
+      this.outbox = [...sent.filter((c) => waiting.has(c.id)), ...this.outbox];
+      if (results.includes(0)) {
+        const first = this.resendAt === 0;
+        this.resendAt = Date.now() + RESEND_DELAY;
+        if (first) this.listener.state(this.shownState());
+      }
+      return;
+    }
+    const refused = new Set(names.filter((_, i) => results[i] !== null));
+    if (refused.size) {
+      // The changes that show a refused picture are dropped, and the image leaves the board.
+      const dropped = new Set(sent.filter((c) => picturesOf(c.patches).some((n) => refused.has(n))).map((c) => c.id));
+      this.pending = this.pending.filter((c) => !dropped.has(c.id));
+      sent = sent.filter((c) => !dropped.has(c.id));
+      this.boardDirty = true;
+      this.schedule();
+      this.listener.refusedPicture(results.find((status) => status !== null)!);
+    }
+    if (this.state !== "open") {
+      this.outbox = [...sent, ...this.outbox];
+      return;
+    }
+    this.send(sent);
+  }
+
+  /** Sends the changes `sent` with the work in progress and the pointer, if anything moved. */
+  private send(sent: Pending[]): void {
+    const messages: Outgoing[] = [];
     for (const change of sent) messages.push({ type: "change", id: change.id, patches: change.patches });
     const progress = JSON.stringify(this.engine.progress());
     if (progress !== this.lastProgress) {
@@ -313,6 +380,7 @@ export class RoomSession {
     const first = !this.joined;
     this.joined = true;
     this.lastPresence = this.lastProgress = "";
+    for (const o of objects) if (o.type === "image") this.pictures.arrived(o.picture);
     if (first) this.engine.load(this.board());
     else this.boardDirty = true;
     this.othersDirty = true;
@@ -325,6 +393,7 @@ export class RoomSession {
   private change(m: Incoming): void {
     const patches = drawablePatches(this.confirmed, m.patches);
     applyPatches(this.confirmed, patches);
+    for (const name of picturesOf(patches)) this.pictures.arrived(name);
     if (m.from === this.client) {
       const at = this.pending.findIndex((c) => c.id === m.id);
       if (at >= 0) this.pending.splice(at, 1);

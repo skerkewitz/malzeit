@@ -1,7 +1,7 @@
 // What goes on the system clipboard and what comes back from it (clipboard spec, design of
 // add-selection). The objects travel in the `data-malzeit` attribute of an HTML fragment,
 // because the Windows clipboard history keeps HTML and drops formats of our own.
-import { checkedObject, FORMAT_VERSION, isRecord } from "./format";
+import { boardData, readBoard, type BoardContent, type PictureLookup } from "./format";
 import { newId } from "./ids";
 import type { Measure } from "./text";
 import { boundsOf, transform, translation } from "./transform";
@@ -13,15 +13,18 @@ export interface ClipboardContent {
   html: string;
 }
 
-export function toClipboard(objects: BoardObject[]): ClipboardContent {
+/** The clipboard content of `objects`; the payload has the shape of a file, with the pictures
+ * of the images (design of add-images, "File format 2"). */
+export function toClipboard(objects: BoardObject[], pictureOf?: PictureLookup): ClipboardContent {
   const lines = objects.flatMap((o) => ((o.type === "text" || o.type === "note") && o.text ? [o.text] : o.type === "mermaid" ? [o.source] : []));
-  const payload = encodeURIComponent(JSON.stringify({ malzeit: FORMAT_VERSION, objects }));
+  const payload = encodeURIComponent(JSON.stringify(boardData(objects, pictureOf).data));
   const shown = lines.map(escapeHtml).join("<br>").replace(/\n/g, "<br>");
   return { text: lines.join("\n"), html: `<div data-malzeit="${payload}">${shown}</div>` };
 }
 
-/** The objects in a pasted HTML fragment, or null when it holds none that pass the check. */
-export function fromHtml(html: string): BoardObject[] | null {
+/** The objects in a pasted HTML fragment and the pictures of its images, or null when it
+ * holds none that pass the check. */
+export function fromHtml(html: string): BoardContent | null {
   const match = /data-malzeit="([^"]*)"/.exec(html);
   if (!match) return null;
   let data: unknown;
@@ -30,14 +33,8 @@ export function fromHtml(html: string): BoardObject[] | null {
   } catch {
     return null;
   }
-  if (!isRecord(data) || data.malzeit !== FORMAT_VERSION || !Array.isArray(data.objects)) return null;
-  const objects: BoardObject[] = [];
-  for (const raw of data.objects) {
-    const o = checkedObject(raw);
-    if (!o) return null;
-    objects.push(o);
-  }
-  return objects.length ? objects : null;
+  const content = readBoard(data);
+  return "error" in content || !content.objects.length ? null : content;
 }
 
 /**

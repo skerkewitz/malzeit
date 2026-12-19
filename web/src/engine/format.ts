@@ -1,6 +1,6 @@
 // The board format: the version and the check every object from outside passes, for files,
 // the clipboard and the browser's storage (board-files spec, ADR-6HK9Y5RS).
-import { isPictureName } from "./picture";
+import { fromBase64, isPictureName, pictureFrom, toBase64, type Picture } from "./picture";
 import { COLORS, NOTE_COLORS } from "./style";
 import type { Binding, BoardObject, ImageObject } from "./types";
 
@@ -10,41 +10,110 @@ export const MAX_SOURCE = 50_000;
 export const MAX_IMAGE_NAME = 200;
 export const MAX_IMAGE_DESCRIPTION = 5000;
 
-/** The format version written; files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 1;
+/** The format version written for a board with images; files with a higher one come from a
+ * newer malzeit. */
+export const FORMAT_VERSION = 2;
+/** The version written for a board without images, the one malzeit 0.1.0 reads (board-files
+ * spec, "Files older malzeit can open"). */
+export const FIRST_VERSION = 1;
 
 export type BoardError = "not-malzeit" | "newer" | "invalid";
 
-/** The board as the text of a `.malzeit` file. */
-export function serializeBoard(objects: readonly BoardObject[]): string {
-  return JSON.stringify({ malzeit: FORMAT_VERSION, objects });
+/** What a board's text holds: its objects and the pictures of its images. */
+export interface BoardContent {
+  objects: BoardObject[];
+  pictures: Picture[];
+}
+
+/** Where the pictures of a board's images are. */
+export type PictureLookup = (name: string) => Picture | undefined;
+
+/**
+ * The data a board is written as, in files and on the clipboard: version 1 without images,
+ * version 2 with an `images` table that holds each picture once. Images whose picture
+ * `pictureOf` does not have are left out; `missing` counts them.
+ */
+export function boardData(objects: readonly BoardObject[], pictureOf: PictureLookup = () => undefined): { data: Record<string, unknown>; missing: number } {
+  const images: Record<string, { type: string; data: string }> = {};
+  const kept: BoardObject[] = [];
+  let missing = 0;
+  for (const o of objects) {
+    if (o.type === "image" && !images[o.picture]) {
+      const picture = pictureOf(o.picture);
+      if (!picture) {
+        missing++;
+        continue;
+      }
+      images[o.picture] = { type: picture.type, data: toBase64(picture.bytes) };
+    }
+    kept.push(o);
+  }
+  const ids = new Set(kept.map((o) => o.id));
+  const clean = missing ? kept.map((o) => withoutLooseEnds(o, ids)) : kept;
+  const data = Object.keys(images).length ? { malzeit: FORMAT_VERSION, objects: clean, images } : { malzeit: FIRST_VERSION, objects: clean };
+  return { data, missing };
+}
+
+/** The board as the text of a `.malzeit` file (see boardData). */
+export function serializeBoard(objects: readonly BoardObject[], pictureOf?: PictureLookup): string {
+  return JSON.stringify(boardData(objects, pictureOf).data);
 }
 
 /**
- * The objects of a `.malzeit` text, or why it cannot be read: `not-malzeit` for anything but
- * a malzeit board, `newer` for a version above FORMAT_VERSION, `invalid` for an object malzeit
- * cannot draw or two objects with one id. Ends stuck to an object that is not in the text no
- * longer stick.
+ * The objects of a `.malzeit` text and the pictures of its images, or why it cannot be read:
+ * `not-malzeit` for anything but a malzeit board, `newer` for a version above FORMAT_VERSION,
+ * `invalid` for an object malzeit cannot draw, two objects with one id, a picture whose bytes
+ * do not match its name, or an image whose picture the text lacks. With `picturesElsewhere`,
+ * as for the browser's storage, images need no picture in the text. Ends stuck to an object
+ * that is not in the text no longer stick.
  */
-export function parseBoard(text: string): { objects: BoardObject[] } | { error: BoardError } {
+export function parseBoard(text: string, options: { picturesElsewhere?: boolean } = {}): BoardContent | { error: BoardError } {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
     return { error: "not-malzeit" };
   }
+  return readBoard(data, options);
+}
+
+/** The board in parsed `data`, as parseBoard says; also for the clipboard's payload. */
+export function readBoard(data: unknown, options: { picturesElsewhere?: boolean } = {}): BoardContent | { error: BoardError } {
   if (!isRecord(data) || typeof data.malzeit !== "number") return { error: "not-malzeit" };
   if (data.malzeit > FORMAT_VERSION) return { error: "newer" };
-  if (data.malzeit !== FORMAT_VERSION || !Array.isArray(data.objects)) return { error: "not-malzeit" };
+  if ((data.malzeit !== FIRST_VERSION && data.malzeit !== FORMAT_VERSION) || !Array.isArray(data.objects)) return { error: "not-malzeit" };
+  const pictures = new Map<string, Picture>();
+  if (data.malzeit === FORMAT_VERSION && data.images !== undefined) {
+    if (!isRecord(data.images)) return { error: "invalid" };
+    for (const [name, entry] of Object.entries(data.images)) {
+      const picture = checkedPicture(name, entry);
+      if (!picture) return { error: "invalid" };
+      pictures.set(name, picture);
+    }
+  }
   const objects: BoardObject[] = [];
   const ids = new Set<string>();
+  const used = new Set<string>();
   for (const raw of data.objects) {
     const o = checkedObject(raw);
     if (!o || ids.has(o.id)) return { error: "invalid" };
+    if (o.type === "image") {
+      if (!pictures.has(o.picture) && !options.picturesElsewhere) return { error: "invalid" };
+      used.add(o.picture);
+    }
     ids.add(o.id);
     objects.push(o);
   }
-  return { objects: objects.map((o) => withoutLooseEnds(o, ids)) };
+  return { objects: objects.map((o) => withoutLooseEnds(o, ids)), pictures: [...pictures.values()].filter((p) => used.has(p.name)) };
+}
+
+/** The picture of an `images` entry, or null when its bytes are not a PNG or JPEG of the
+ * declared type whose hash is `name`. */
+function checkedPicture(name: string, entry: unknown): Picture | null {
+  if (!isPictureName(name) || !isRecord(entry) || typeof entry.data !== "string") return null;
+  const bytes = fromBase64(entry.data);
+  const picture = bytes && pictureFrom(bytes);
+  return picture && picture.name === name && picture.type === entry.type ? picture : null;
 }
 
 function withoutLooseEnds(o: BoardObject, ids: ReadonlySet<string>): BoardObject {

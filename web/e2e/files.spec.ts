@@ -1,35 +1,6 @@
 // board-files, and opening in undo-history.
-import { readFile } from "node:fs/promises";
-import { Board, expect, test, type BoardObject } from "./fixtures";
-
-/** Presses `key` (Ctrl+S by default) and returns the downloaded file's name and content. */
-async function save(board: Board, key = "Control+s"): Promise<{ name: string; data: { malzeit: number; objects: BoardObject[] } }> {
-  const [download] = await Promise.all([board.page.waitForEvent("download"), board.page.keyboard.press(key)]);
-  return { name: download.suggestedFilename(), data: JSON.parse(await readFile((await download.path())!, "utf8")) };
-}
-
-/** Opens a file with the given name and content through the file chooser, which `trigger`
- * brings up (the Open button by default), and gives `answer` to the question before unsaved
- * changes are replaced. */
-async function openFile(
-  board: Board,
-  name: string,
-  content: string | Buffer,
-  options: { trigger?: () => Promise<void>; answer?: "Replace" | "Cancel" } = {},
-): Promise<void> {
-  const [chooser] = await Promise.all([
-    board.page.waitForEvent("filechooser"),
-    options.trigger ? options.trigger() : board.button("Open").click(),
-  ]);
-  await chooser.setFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(content) });
-  if (options.answer) await question(board).getByRole("button", { name: options.answer }).click();
-  await board.frame();
-  await board.frame();
-}
-
-function question(board: Board) {
-  return board.page.getByRole("dialog", { name: "Replace the board?" });
-}
+import { Board, expect, test } from "./fixtures";
+import { openFile, question, save } from "./files";
 
 /** Drops a file with the given name and content on the page at (x, y). */
 async function dropFile(board: Board, name: string, content: string, x: number, y: number): Promise<void> {
@@ -224,7 +195,7 @@ test("an opened board is saved under the file's name", async ({ board }) => {
 
 for (const [what, name, content, says] of [
   ["a picture", "photo.png", "\x89PNG\r\n\x1a\n\0\0\0\rIHDR", /not a malzeit board/],
-  ["a newer format", "future.malzeit", boardFile([], 2), /newer version of malzeit/],
+  ["a newer format", "future.malzeit", boardFile([], 3), /newer version of malzeit/],
   ["an object malzeit cannot draw", "odd.malzeit", boardFile([{ id: "x", type: "hexagon" }]), /cannot draw/],
 ] as const) {
   test(`${what} is refused with a message and the board stays`, async ({ board, page }) => {

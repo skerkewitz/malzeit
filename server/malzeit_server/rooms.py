@@ -10,13 +10,14 @@ are; they never touch the board.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import queue
 import re
 import threading
 import uuid
 from collections import deque
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 # Eight colours that differ from each other and carry white text (rooms spec, "Screen names
 # and colours").
@@ -24,6 +25,10 @@ COLOURS = ["#e03131", "#1971c2", "#2f9e44", "#e8590c", "#9c36b5", "#0c8599", "#c
 
 MAX_REQUEST = 4 * 1024 * 1024
 """The largest request body, in bytes: far above a batch of a drawn board's changes."""
+MAX_PICTURE = MAX_REQUEST
+"""The largest picture of an image, in bytes (images spec, "Limits on room pictures")."""
+MAX_ROOM_PICTURES = 100 * 1024 * 1024
+"""The most bytes of pictures one room holds."""
 MAX_BOARD = 20 * 1024 * 1024
 """The largest board, in bytes of JSON: far above what a drawn board needs."""
 MAX_NAME = 40
@@ -38,6 +43,9 @@ KEEPALIVE = 15.0
 
 ROOM_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 CLIENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+PICTURE_NAME = re.compile(r"^[0-9a-f]{64}$")
+"""A picture's name in a room's address: the hex SHA-256 of its bytes."""
+PICTURE_TYPES = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"))
 FIXED = ("id", "type")
 
 
@@ -52,6 +60,28 @@ class MessageError(ValueError):
 def encode(event: Dict[str, Any]) -> str:
     """One event of the event stream."""
     return "data: %s\n\n" % json.dumps(event, separators=(",", ":"), ensure_ascii=False)
+
+
+def picture_type(data: bytes) -> Optional[str]:
+    """The type of a picture from its first bytes: PNG or JPEG, else None."""
+    for start, kind in PICTURE_TYPES:
+        if data.startswith(start):
+            return kind
+    return None
+
+
+def check_picture(name: str, data: bytes) -> str:
+    """Checks a picture put under `name` and returns its type; raises MessageError."""
+    if not PICTURE_NAME.match(name):
+        raise MessageError("a picture's name is the 64 hex digits of its SHA-256 hash")
+    if len(data) > MAX_PICTURE:
+        raise MessageError("the picture is larger than %d bytes" % MAX_PICTURE, 413)
+    kind = picture_type(data)
+    if kind is None:
+        raise MessageError("a picture is a PNG or a JPEG")
+    if hashlib.sha256(data).hexdigest() != name:
+        raise MessageError("the picture's bytes do not match its name")
+    return kind
 
 
 def _size(obj: Any) -> int:
@@ -191,7 +221,7 @@ class Person:
 class Room:
     """One room: its board, the number of the last change, and the people in it."""
 
-    def __init__(self, room_id: str, objects: List[Dict[str, Any]], grace: float):
+    def __init__(self, room_id: str, objects: List[Dict[str, Any]], grace: float, picture_limit: int = MAX_ROOM_PICTURES):
         self.id = room_id
         self.lock = threading.Lock()
         self.objects = list(objects)
@@ -201,6 +231,11 @@ class Room:
         self.seq = 0
         self.people: Dict[str, Person] = {}
         self.grace = grace
+        # The pictures of the images, by name: their type and bytes. They never change, as a
+        # name is the hash of the bytes.
+        self.pictures: Dict[str, Tuple[str, bytes]] = {}
+        self.picture_bytes = 0
+        self.picture_limit = picture_limit
 
     def _colour(self) -> str:
         used = {p.colour for p in self.people.values()}
@@ -314,6 +349,25 @@ class Room:
         person.applied.append(msg["id"])
         self._broadcast({"type": "change", "seq": self.seq, "from": person.client, "id": msg["id"], "patches": msg["patches"]})
 
+    def put_picture(self, name: str, data: bytes) -> None:
+        """Takes the picture `name` (server spec, "Room pictures"). One the room has already
+        succeeds without counting twice. Raises MessageError for a wrong name, type or hash,
+        a picture too large, and a room whose pictures would pass the limit."""
+        # The hash is worked out outside the lock: it takes a moment for 4 MB.
+        kind = check_picture(name, data)
+        with self.lock:
+            if name in self.pictures:
+                return
+            if self.picture_bytes + len(data) > self.picture_limit:
+                raise MessageError("the room's pictures would be larger than %d bytes" % self.picture_limit, 413)
+            self.pictures[name] = (kind, data)
+            self.picture_bytes += len(data)
+
+    def picture(self, name: str) -> Optional[Tuple[str, bytes]]:
+        """The type and bytes of the picture `name`, or None if the room does not have it."""
+        with self.lock:
+            return self.pictures.get(name)
+
     def close(self) -> None:
         """Ends every event stream of the room."""
         with self.lock:
@@ -326,9 +380,10 @@ class Rooms:
     """All rooms of the server, by id. Nothing is written to disk: when the server stops, the
     rooms are gone (server spec, "Rooms in memory")."""
 
-    def __init__(self, grace: float = GRACE, keepalive: float = KEEPALIVE):
+    def __init__(self, grace: float = GRACE, keepalive: float = KEEPALIVE, picture_limit: int = MAX_ROOM_PICTURES):
         self.grace = grace
         self.keepalive = keepalive
+        self.picture_limit = picture_limit
         self._rooms: Dict[str, Room] = {}
         self._lock = threading.Lock()
 
@@ -336,7 +391,7 @@ class Rooms:
         objects = check_objects(objects)
         if _size(objects) > MAX_BOARD:
             raise MessageError("the board is larger than %d bytes" % MAX_BOARD, 413)
-        room = Room(str(uuid.uuid4()), objects, self.grace)
+        room = Room(str(uuid.uuid4()), objects, self.grace, self.picture_limit)
         with self._lock:
             self._rooms[room.id] = room
         return room

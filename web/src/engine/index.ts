@@ -11,7 +11,7 @@ export {
   type Progress,
 } from "./engine";
 export { EXPORT_MARGIN, type Background } from "./export";
-export { checkedObject, FORMAT_VERSION, parseBoard, serializeBoard, type BoardError } from "./format";
+export { boardData, checkedObject, FIRST_VERSION, FORMAT_VERSION, parseBoard, serializeBoard, type BoardContent, type BoardError, type PictureLookup } from "./format";
 export { applyPatches, type Patch } from "./patch";
 export {
   DEFAULT_PICTURE_SETTINGS,

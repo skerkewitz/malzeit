@@ -1,6 +1,7 @@
 // images: pasting and dropping pictures, how they are stored, and how images behave on the board.
 // The browser runs at two screen pixels per page pixel (playwright.config.ts).
-import { expect, test, type Board } from "./fixtures";
+import { Board, expect, test } from "./fixtures";
+import { openFile, save } from "./files";
 import { dropPictures, images, pastePicture, pictureInfo, type ImageObject } from "./pictures";
 
 test.describe("PNG or JPEG", () => {
@@ -243,5 +244,190 @@ test.describe("the image in the inspector", () => {
     await board.press("Control+z");
     [image] = await images(board);
     expect([image.name ?? "", image.description ?? ""]).toEqual(["", ""]);
+  });
+});
+
+test.describe("images in files and on the clipboard", () => {
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+  /** Pastes a screenshot and a copy of it, made with Ctrl+C and Ctrl+V. */
+  async function screenshotAndCopy(board: Board): Promise<ImageObject[]> {
+    await pastePicture(board, "screenshot", 400, 300, 300, 300);
+    await images(board);
+    await board.press("Control+c");
+    await board.page.mouse.move(700, 500);
+    await board.press("Control+v");
+    return images(board, 2);
+  }
+
+  test("Images come back", async ({ board, browser, baseURL }) => {
+    const [shot, copy] = await screenshotAndCopy(board);
+    expect(copy.picture).toBe(shot.picture);
+    const before = await pictureInfo(board.page, shot.picture);
+    const objects = await board.objects();
+    const { name, data } = await save(board);
+    expect(data.malzeit).toBe(2);
+    expect(Object.keys(data.images!)).toEqual([shot.picture]);
+    // Another browser, which has never seen the picture.
+    const context = await browser.newContext({ baseURL });
+    const other = new Board(await context.newPage());
+    await other.page.goto("/?test");
+    await expect(other.page.getByRole("toolbar")).toBeVisible();
+    await openFile(other, name, JSON.stringify(data));
+    expect(await other.objects()).toEqual(objects);
+    expect(await pictureInfo(other.page, shot.picture)).toEqual(before);
+    await context.close();
+  });
+
+  test("No images: the file has the version malzeit 0.1.0 reads", async ({ board }) => {
+    await board.press("n");
+    await board.click(200, 200);
+    await board.press("Escape");
+    await board.press("n");
+    await board.click(600, 200);
+    await board.press("Escape");
+    await board.press("a");
+    await board.drag([[300, 300], [600, 300]]);
+    const { data } = await save(board);
+    expect(data.malzeit).toBe(1);
+    expect(data).not.toHaveProperty("images");
+    expect(data.objects.map((o) => o.type)).toEqual(["note", "note", "arrow"]);
+  });
+
+  test("With images: the file has a version above the one malzeit 0.1.0 reads", async ({ board }) => {
+    await pastePicture(board, "screenshot", 400, 300);
+    await images(board);
+    // malzeit 0.1.0 reads version 1 and calls anything higher the work of a newer malzeit.
+    expect((await save(board)).data.malzeit).toBe(2);
+  });
+
+  test("a file whose picture does not match its name is refused", async ({ board, page }) => {
+    await pastePicture(board, "screenshot", 400, 300);
+    await images(board);
+    const { data } = await save(board);
+    const [name] = Object.keys(data.images!);
+    data.images![name].data = data.images![name].data.slice(0, -8) + "AAAAAAA=";
+    await board.press("Delete");
+    await openFile(board, "changed.malzeit", JSON.stringify(data));
+    await expect(page.getByRole("alert")).toContainText(/cannot draw/);
+  });
+
+  test("Between tabs: a copied image pastes into another tab with its picture", async ({ board, context }) => {
+    await pastePicture(board, "screenshot", 400, 300);
+    const [image] = await images(board);
+    const before = await pictureInfo(board.page, image.picture);
+    await board.press("Control+c");
+    // The picture travels in the clipboard's HTML, so it does not depend on this browser.
+    const html = await board.page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      return (await item.getType("text/html")).text();
+    });
+    expect(decodeURIComponent(/data-malzeit="([^"]*)"/.exec(html)![1])).toContain(`"images":{"${image.picture}"`);
+    const other = new Board(await context.newPage());
+    await other.page.goto("/?test");
+    await expect(other.page.getByRole("toolbar")).toBeVisible();
+    await other.page.mouse.move(500, 400);
+    await other.press("Control+v");
+    const [pasted] = await other.selection();
+    const copy = (await other.objects()).find((o) => o.id === pasted) as ImageObject;
+    expect(copy.picture).toBe(image.picture);
+    expect(await pictureInfo(other.page, image.picture)).toEqual(before);
+  });
+});
+
+test.describe("pictures kept in the browser", () => {
+  /** Code run in the page: calls `f` with the picture store of IndexedDB, in a transaction. */
+  const WITH_STORE = `(mode, f) => new Promise((resolve, reject) => {
+    const open = indexedDB.open("malzeit", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("pictures");
+    open.onsuccess = () => {
+      const tx = open.result.transaction("pictures", mode);
+      const out = f(tx.objectStore("pictures"));
+      tx.oncomplete = () => { open.result.close(); resolve(out.result ?? null); };
+      tx.onerror = () => reject(tx.error);
+    };
+    open.onerror = () => reject(open.error);
+  })`;
+
+  /** The names of the pictures the browser keeps. */
+  function stored(board: Board): Promise<string[]> {
+    return board.page.evaluate(async (withStore) => (await (0, eval)(withStore)("readonly", (s: IDBObjectStore) => s.getAllKeys())) as string[], WITH_STORE);
+  }
+
+  /** Makes every kept picture look as if it was written long ago. */
+  function age(board: Board): Promise<void> {
+    return board.page.evaluate(async (withStore) => {
+      await (0, eval)(withStore)("readwrite", (s: IDBObjectStore) => {
+        const cursor = s.openCursor();
+        cursor.onsuccess = () => {
+          const c = cursor.result;
+          if (!c) return;
+          c.update({ ...c.value, added: 0 });
+          c.continue();
+        };
+        return {};
+      });
+    }, WITH_STORE);
+  }
+
+  async function reload(board: Board): Promise<void> {
+    await board.page.reload();
+    await expect(board.page.getByRole("toolbar")).toBeVisible();
+    await board.frame();
+  }
+
+  test("Reload with a screenshot", async ({ board }) => {
+    await pastePicture(board, "screenshot", 800, 600, 400, 350);
+    const [image] = await images(board);
+    await expect.poll(() => stored(board)).toEqual([image.picture]);
+    await expect.poll(() => board.page.evaluate(() => localStorage.getItem("malzeit.board") ?? "")).toContain(image.picture);
+    await reload(board);
+    // The picture is drawn again: the blue title bar near its top left, not a grey box.
+    await expect.poll(() => board.colorAt(210, 205)).toBe("#1971c2");
+    expect(await pictureInfo(board.page, image.picture)).toMatchObject({ type: "image/png", width: 800, height: 600 });
+  });
+
+  test("a picture no kept board shows is gone after a reload", async ({ board }) => {
+    await pastePicture(board, "screenshot", 400, 300);
+    const [image] = await images(board);
+    await expect.poll(() => stored(board)).toEqual([image.picture]);
+    await board.press("Delete");
+    await expect.poll(() => board.page.evaluate(() => localStorage.getItem("malzeit.board") ?? "")).not.toContain(image.picture);
+    // A picture written a moment ago stays, as another tab may be about to keep its board.
+    await reload(board);
+    expect(await stored(board)).toEqual([image.picture]);
+    await age(board);
+    await reload(board);
+    await expect.poll(() => stored(board)).toEqual([]);
+  });
+
+  test("a picture a kept room board shows stays", async ({ board }) => {
+    await pastePicture(board, "screenshot", 400, 300);
+    const [image] = await images(board);
+    await expect.poll(() => stored(board)).toEqual([image.picture]);
+    // The copy of a room's board, as a room keeps it, and the own board emptied.
+    await board.page.evaluate((image) => {
+      const room = "6f1c2a7e-0000-4000-8000-000000000001";
+      localStorage.setItem("malzeit.rooms", JSON.stringify([room]));
+      localStorage.setItem(`malzeit.room.${room}`, JSON.stringify({ malzeit: 2, objects: [image], name: null, unsaved: false, view: { x: 0, y: 0, zoom: 1 } }));
+    }, image);
+    await board.press("Delete");
+    await expect.poll(() => board.page.evaluate(() => localStorage.getItem("malzeit.board") ?? "")).not.toContain(image.picture);
+    await age(board);
+    await reload(board);
+    await board.page.waitForTimeout(300);
+    expect(await stored(board)).toEqual([image.picture]);
+  });
+
+  test("when the browser refuses a picture, malzeit says it does not keep the board", async ({ board, page }) => {
+    await page.addInitScript(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      };
+    });
+    await reload(board);
+    await pastePicture(board, "screenshot", 400, 300);
+    await images(board);
+    await expect(page.getByRole("alert")).toContainText("This browser does not keep the board. Save it to a file to keep it.");
   });
 });
