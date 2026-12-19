@@ -1,26 +1,47 @@
 <script lang="ts">
-  let { zoom, onreset }: { zoom: number; onreset: () => void } = $props();
+  // The zoom, with a step out and in; a click on the percentage sets it back to 100%.
+  import Icon from "./Icon.svelte";
+
+  let { zoom, onreset, onstep }: { zoom: number; onreset: () => void; onstep: (direction: 1 | -1) => void } = $props();
 </script>
 
-<button type="button" title="Reset to 100%" onclick={onreset}>{Math.round(zoom * 100)}%</button>
+<div class="zoom">
+  <button type="button" class="step" title="Zoom out" aria-label="Zoom out" onclick={() => onstep(-1)}><Icon name="minus" size={14} /></button>
+  <button type="button" class="value" title="Reset to 100%" onclick={onreset}>{Math.round(zoom * 100)}%</button>
+  <button type="button" class="step" title="Zoom in" aria-label="Zoom in" onclick={() => onstep(1)}><Icon name="plus" size={14} /></button>
+</div>
 
 <style>
+  .zoom {
+    display: flex;
+    align-items: center;
+  }
+
   button {
-    position: absolute;
-    right: 12px;
-    bottom: 12px;
-    min-width: 4.5em;
-    padding: 4px 10px;
-    border: 1px solid #ddd;
-    border-radius: 6px;
-    background: #fff;
-    color: #333;
-    font: 13px system-ui, sans-serif;
-    font-variant-numeric: tabular-nums;
+    display: grid;
+    place-items: center;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ui-text);
+    font: var(--ui-font);
     cursor: pointer;
   }
 
   button:hover {
-    background: #f4f4f4;
+    background: var(--ui-hover);
+  }
+
+  .step {
+    width: 22px;
+    color: var(--ui-text-2);
+  }
+
+  .value {
+    min-width: 42px;
+    padding: 0 4px;
+    font-variant-numeric: tabular-nums;
   }
 </style>

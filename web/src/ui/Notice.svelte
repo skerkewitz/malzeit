@@ -18,7 +18,7 @@
 <style>
   .notice {
     position: absolute;
-    bottom: 24px;
+    bottom: 76px;
     left: 50%;
     transform: translateX(-50%);
     max-width: min(560px, calc(100% - 48px));

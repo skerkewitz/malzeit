@@ -21,7 +21,6 @@
   import ReplaceDialog from "./ReplaceDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
   import NameDialog from "./NameDialog.svelte";
-  import PeopleRow from "./PeopleRow.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
   import { createRoom, loadName, roomIdFromPath, roomLinks, roomPath, saveName } from "./room";
   import { BoardKeeper, keepRoom, keptPictures, restoreBoard, roomKey } from "./storage";
@@ -34,13 +33,12 @@
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import Toolbar from "./Toolbar.svelte";
   import TuningPanel from "./TuningPanel.svelte";
-  import ZoomDisplay from "./ZoomDisplay.svelte";
+  import MainMenu from "./MainMenu.svelte";
 
   let board: HTMLDivElement | undefined = $state();
   let engine: Engine | undefined = $state();
   // Live shape recognition, kept in the browser (shape-recognition spec).
   let recognizing = $state(loadRecognizing());
-  let toolbarHeight = $state(42);
 
   function toggleRecognition(): void {
     recognizing = !recognizing;
@@ -48,6 +46,24 @@
     saveRecognizing(recognizing);
   }
   let zoom = $state(1);
+
+  /** The zooms the inspector's zoom out and in step through. */
+  const ZOOM_STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
+
+  /** Zooms to the next step out or in, around the middle of the board, as the wheel does. */
+  function zoomStep(direction: 1 | -1): void {
+    if (!engine || !board) return;
+    const view = engine.getView();
+    const next =
+      direction > 0
+        ? (ZOOM_STEPS.find((z) => z > view.zoom + 1e-6) ?? ZOOM_STEPS.at(-1)!)
+        : ([...ZOOM_STEPS].reverse().find((z) => z < view.zoom - 1e-6) ?? ZOOM_STEPS[0]);
+    const cx = board.clientWidth / 2;
+    const cy = board.clientHeight / 2;
+    engine.setView({ zoom: next, x: view.x + cx / view.zoom - cx / next, y: view.y + cy / view.zoom - cy / next });
+    // A view the user chose ends following someone, as the wheel and Reset do.
+    if (following) session?.follow(null);
+  }
   let engineState: EngineState = $state({
     tool: "pen",
     ...DEFAULT_STYLE,
@@ -598,42 +614,45 @@
   onpageshow={onPageShow}
   onpopstate={onPopState}
 />
-<!-- The board, with its toolbar and zoom display, takes the window beside the inspector. -->
+<!-- The board, with its menu and toolbar, takes the window beside the inspector. -->
 <div class="stage" style:right="{collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px">
   <div class="board" bind:this={board}></div>
   {#if engine}
-    <Toolbar
+    <MainMenu
       {engine}
       state={engineState}
-      onsave={save}
+      inRoom={roomId !== null}
       onopen={chooseFile}
+      onsave={save}
       onexport={openExport}
-      ondiagram={() => engine?.insertDiagram()}
-      inRoom={roomId !== null && you !== null}
-      onshare={share}
-      onlink={showLinks}
-      onleave={leave}
-      {recognizing}
-      onrecognize={toggleRecognition}
-      bind:height={toolbarHeight}
+      onnew={() => void startNew()}
     />
+    <Toolbar {engine} state={engineState} ondiagram={() => engine?.insertDiagram()} {recognizing} onrecognize={toggleRecognition} />
   {/if}
-  {#if roomId && you}
-    <PeopleRow top={toolbarHeight + 22} {people} {you} {following} lost={roomState === "lost"} onfollow={(client) => session?.follow(client)} />
+  {#if roomId && you && roomState === "lost"}
+    <span class="lost" role="status">Connection lost. Keep drawing: your changes are sent when it is back.</span>
   {/if}
-  <ZoomDisplay {zoom} onreset={() => engine?.resetZoom()} />
 </div>
 {#if engine}
   <Inspector
     {engine}
-    diagram={engineState.diagram}
-    image={engineState.image}
-    strokes={engineState.selection.strokes}
+    state={engineState}
     board={boardInfo}
     onrename={rename}
     onnew={() => void startNew()}
     bind:collapsed
     oneditor={(id) => (editorFor = id)}
+    {zoom}
+    onzoomreset={() => engine?.resetZoom()}
+    onzoomstep={zoomStep}
+    inRoom={roomId !== null && you !== null}
+    {people}
+    {you}
+    {following}
+    onfollow={(client) => session?.follow(client)}
+    onshare={share}
+    onlink={showLinks}
+    onleave={leave}
   />
 {/if}
 {#if engine && editorFor}
@@ -685,5 +704,18 @@
 
   .file {
     display: none;
+  }
+
+  .lost {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: #fff3bf;
+    box-shadow: var(--ui-shadow);
+    font: var(--ui-font);
+    white-space: nowrap;
   }
 </style>
