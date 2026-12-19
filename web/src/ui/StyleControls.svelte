@@ -105,7 +105,7 @@
   {/if}
 {:else if choice.kind}
   {#if shape}
-    <div class="ui-row">
+    <div class="ui-row style-row">
       <span class="ui-key">Shape</span>
       <div class="ui-segments" role="group" aria-label="Shape">
         {#each SHAPE_KINDS as k (k.kind)}
@@ -116,18 +116,18 @@
       </div>
     </div>
   {/if}
-  <div class="ui-row">
+  <div class="ui-row style-row">
     <span class="ui-key">{choice.kind === "note" ? "Fill" : "Colour"}</span>
     {@render swatches()}
   </div>
   {#if choice.kind === "line"}
-    <div class="ui-row">
+    <div class="ui-row style-row">
       <span class="ui-key">{widthLabel}</span>
       {@render widths()}
     </div>
   {/if}
   {#if shape}
-    <div class="ui-row">
+    <div class="ui-row style-row">
       <span class="ui-key">Outline</span>
       <div class="ui-segments" role="group" aria-label="Outline style">
         {#each OUTLINE_STYLES as o (o.value)}
@@ -137,7 +137,7 @@
         {/each}
       </div>
     </div>
-    <div class="ui-row">
+    <div class="ui-row style-row">
       <span class="ui-key">Fill</span>
       <div class="ui-swatches" role="group" aria-label="Fill">
         {#each fillChoices as c (c.value)}
@@ -149,7 +149,7 @@
     </div>
     {#if shape.text}
       {@const text = shape.text}
-      <div class="ui-row">
+      <div class="ui-row style-row">
         <span class="ui-key">Text size</span>
         <div class="ui-segments" role="group" aria-label="Text size">
           {#each TEXT_SIZES as t (t.value)}
@@ -159,7 +159,7 @@
           {/each}
         </div>
       </div>
-      <div class="ui-row">
+      <div class="ui-row style-row">
         <span class="ui-key">Text fit</span>
         <div class="ui-segments" role="group" aria-label="Text fit">
           {#each TEXT_FITS as f (f.value)}
@@ -174,6 +174,26 @@
 {/if}
 
 <style>
+  /* The inspector is 240 pixels wide (ADR-6HP8KHFY): the style rows take a narrower label
+   * column and slightly narrower buttons than other rows, so that six shapes, seven fills and
+   * the three text fits fit beside their labels. */
+  .style-row {
+    grid-template-columns: 58px 1fr;
+  }
+
+  .style-row .ui-swatches {
+    gap: 0;
+  }
+
+  .style-row .ui-swatch {
+    width: 22px;
+  }
+
+  .style-row .ui-segments button {
+    min-width: 24px;
+    padding: 0 2px;
+  }
+
   .fill {
     width: 16px;
     height: 16px;
@@ -199,11 +219,14 @@
   }
 
   .size {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     font-weight: 600;
     line-height: 1;
   }
 
   .label {
+    font: var(--ui-font);
     font-size: var(--ui-small);
+    white-space: nowrap;
   }
 </style>
