@@ -16,7 +16,8 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
 - No requests to external services at run time: no CDN, no analytics, every library bundled
   (ADR-6HK9Y204).
 - Rooms are joined by a UUID link and a screen name, never accounts (ADR-6HK9Y3J5).
-- One driver changes the board at a time; the others watch (ADR-6HK9Y421).
+- Everyone in a room draws at the same time; the server orders the changes, the last value of
+  a property wins, deletion wins, and each person undoes only their own changes (ADR-6HM0645P).
 - Board content is vector objects, saved as versioned JSON in `.malzeit` files (ADR-6HK9Y5RS).
 - Browser app: Vite build, Svelte for the controls, plain TypeScript for the canvas engine,
   with no Svelte inside the engine (ADR-6HK9Y68F).

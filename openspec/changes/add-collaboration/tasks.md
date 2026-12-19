@@ -34,9 +34,9 @@
 
 ## 6. Decisions and documents
 
-- [ ] 6.1 Write the decision record that everyone in a room draws at the same time, the server orders all changes, the last value of a property wins, deletion wins and each person undoes only their own changes, with `python3 dev/new_adr.py`; mark ADR-6HK9Y421 superseded by it in `docs/ADR.md`; verify with `python3 dev/check_adr.py`
-- [ ] 6.2 Write the decision record that a room's board lives in the server's memory while the server runs, with copies in the browsers; mark ADR-6HKP79KV amended by it in `docs/ADR.md`; verify with `python3 dev/check_adr.py`
-- [ ] 6.3 Replace the one-driver hard constraint in `CLAUDE.md` and in the context of `openspec/config.yaml` with the new record; in `docs/vision.md` change the first version's table and the paragraph on one driver, and answer the open questions on handing over control and on a room when the server stops; verify that `grep -rn "driver" CLAUDE.md openspec/config.yaml docs/vision.md README.md` finds no claim of one driver left, and `OPENSPEC_TELEMETRY=0 openspec validate --all --strict` passes
+- [x] 6.1 Write the decision record that everyone in a room draws at the same time, the server orders all changes, the last value of a property wins, deletion wins and each person undoes only their own changes, with `python3 dev/new_adr.py`; mark ADR-6HK9Y421 superseded by it in `docs/ADR.md`; verify with `python3 dev/check_adr.py`
+- [x] 6.2 Write the decision record that a room's board lives in the server's memory while the server runs, with copies in the browsers; mark ADR-6HKP79KV amended by it in `docs/ADR.md`; verify with `python3 dev/check_adr.py`
+- [x] 6.3 Replace the one-driver hard constraint in `CLAUDE.md` and in the context of `openspec/config.yaml` with the new record; in `docs/vision.md` change the first version's table and the paragraph on one driver, and answer the open questions on handing over control and on a room when the server stops; verify that `grep -rn "driver" CLAUDE.md openspec/config.yaml docs/vision.md README.md` finds no claim of one driver left, and `OPENSPEC_TELEMETRY=0 openspec validate --all --strict` passes
 
 ## 7. Eight people and trying it
 

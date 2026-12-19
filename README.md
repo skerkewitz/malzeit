@@ -1,14 +1,14 @@
 # malzeit
 
 An endless-canvas whiteboard that runs in the browser, for sketching during calls at work.
-Draw lines, shapes, arrows and text, add sticky notes and Mermaid diagrams, and let a
-colleague take over the board while you watch. It runs on your own machine with nothing but
+Draw lines, shapes, arrows and text, add sticky notes and Mermaid diagrams, and share the
+board with colleagues so that everyone draws on it at the same time. It runs on your own machine with nothing but
 Python 3 and contacts no service outside.
 
 **State:** prototype. You can draw with a pen, lines, rectangles, ellipses, arrows and text,
 place sticky notes and Mermaid diagrams, connect them with arrows, select, move, resize, copy
-and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG. There is no
-collaboration yet. `docs/vision.md` describes what malzeit is for and what the first version
+and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
+share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for and what the first version
 contains.
 
 ## Run it
@@ -95,8 +95,22 @@ texts stay text, the labels of diagrams included. The file takes the board's nam
 the PNG on the clipboard, ready to paste into a chat; browsers allow that only on `localhost`,
 so a colleague who opens malzeit at a network address downloads the image instead.
 
+The Share button turns the board into a room: malzeit asks for your screen name the first
+time, and the address becomes the room's link, which the dialog lets you copy. On the machine
+running the server it shows one link per network address, for colleagues to open. Whoever
+opens the link types a screen name and is in. Everyone in the room draws at the same time; a
+stroke, a move or an erase shows on the other boards while it happens. Each person's pointer
+shows on the others' boards as a dot in their colour with their name. The row at the top
+right lists everyone in the room; click a name to follow that person, so that your view shows
+what theirs shows, and click it again, or pan or zoom yourself, to stop. Undo and redo take
+back only your own changes, also when you erased or moved what a colleague drew. Opening a
+file in a room asks first, because it replaces the board for everyone. Leave goes back to
+your own board, which a room never changes; Room link shows the link again.
+
 A room lives in the server's memory: it stays while the server runs, also when everyone has
-left, and is gone when the server stops. Each browser tab in a room keeps one connection to the
+left, and is gone when the server stops. Your browser keeps a copy of the last five rooms you
+were in; when the server no longer knows a room, malzeit offers to share that copy as a new
+room. Each browser tab in a room keeps one connection to the
 server open, and a browser opens at most six to one server, so use a room in at most five tabs
 of the same browser; one tab per person is the normal case.
 
