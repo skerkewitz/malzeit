@@ -109,9 +109,31 @@ A deleted object that someone has in their work in progress ends that person's g
 closes their text field (spec "When two changes meet"). Texts and notes being written are not
 sent until finished.
 
+### How often things are sent
+
+A prototype (task 1) settled the timing: the owner tried pointers and work in progress sent
+every 16, 33, 50, 100 and 200 ms, with and without an extra simulated delay, in several
+browsers on one machine and with up to seven simulated people drawing. Every 33 ms for both,
+with the others' pointers smoothed, felt right. The constants:
+
+- Work in progress and the pointer are each sent at most every 33 ms, and only when they
+  changed.
+- A finished change is sent at once, in the next batch.
+- Each browser has at most one POST in flight; what comes meanwhile waits for the next batch,
+  so a browser's messages reach the server in the order they were made.
+- A pointer moves towards its latest position on every frame, by `1 - exp(-dt / 16 ms)` of
+  the remaining way, so it glides between updates instead of jumping.
+- The server turns off Nagle's algorithm on its connections (`TCP_NODELAY`). Otherwise small
+  event writes can wait for the browser's delayed acknowledgement, 40 ms on Linux and up to
+  200 ms on Windows.
+
+With seven simulated people drawing and pointing, a browser received about 18 kB/s and the
+server sent about 53 kB/s; a change came back to its sender in about 6 ms on one machine. It
+was not tried across a network.
+
 ### Presence: pointers and views
 
-Each browser sends, at most every few tens of milliseconds and only when it changed, its
+Each browser sends, at most every 33 ms and only when it changed, its
 pointer in board coordinates (or none when the pointer is off the board) and its visible area
 in board coordinates. The others draw each pointer on the live layer as a dot in the person's
 colour with the name beside it, in screen space, so it keeps its size at every zoom.
@@ -184,8 +206,8 @@ colour), `change` (with `seq` and `from`), `progress`, `presence`, `joined`, `le
 ## Risks / Trade-offs
 
 - [Latency: how often batches, work in progress and pointers are sent decides how live
-  drawing feels] → settled with a prototype that the owner tries with two browsers before the
-  rest is built, as the project's rule asks; the intervals are constants in one place.
+  drawing feels] → settled with a prototype on one machine (see "How often things are sent");
+  across a network it is untried, so the intervals are constants in one place.
 - [Eight people sending pointers and strokes means the server sends each event to eight
   streams, hundreds of events a second] → batches are combined per sender and frame; the
   server writes each event once per queue; checked with eight browser pages in a test.

@@ -2,8 +2,8 @@
 
 ## 1. Prototype: how live it feels
 
-- [ ] 1.1 Build a throwaway prototype on a branch-local page (not shipped): a room in the Python server with the event stream and the message POST, two browsers drawing strokes and moving notes with work in progress and pointers sent at adjustable intervals (16, 33, 50, 100 ms) over SSE and POST; verify by running it with two browser windows on one machine and two machines on the network
-- [ ] 1.2 The owner tries the prototype and picks the intervals for batches, work in progress and pointers; record the chosen values and anything that felt wrong in `design.md`, and delete the prototype
+- [x] 1.1 Build a throwaway prototype on a branch-local page (not shipped): a room in the Python server with the event stream and the message POST, two browsers drawing strokes and moving notes with work in progress and pointers sent at adjustable intervals (16, 33, 50, 100 ms) over SSE and POST; verify by running it with two browser windows on one machine and two machines on the network
+- [x] 1.2 The owner tries the prototype and picks the intervals for batches, work in progress and pointers; record the chosen values and anything that felt wrong in `design.md`, and delete the prototype
 
 ## 2. Changes as patches and per-person undo, without a room
 
