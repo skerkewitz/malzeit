@@ -1,4 +1,5 @@
 // board-files, and opening in undo-history.
+import { createHash } from "node:crypto";
 import { Board, expect, test, toolbar, kindOf, type BoardObject } from "./fixtures";
 import { openFile, question, save } from "./files";
 import { images, pastePicture } from "./pictures";
@@ -23,6 +24,18 @@ async function dropFile(board: Board, name: string, content: string, x: number, 
 /** The text of a .malzeit file with these objects. */
 function boardFile(objects: object[], version = 1): string {
   return JSON.stringify({ malzeit: version, objects });
+}
+
+/** The text of a .malzeit file with one image whose picture is a PNG header that declares
+ * `width` × `height` pixels (images spec, "Received pictures with too many pixels"). */
+function imageFile(width: number, height: number): string {
+  const bytes = Buffer.alloc(33);
+  Buffer.from("\x89PNG\r\n\x1a\n\0\0\0\rIHDR", "latin1").copy(bytes);
+  bytes.writeUInt32BE(width, 16);
+  bytes.writeUInt32BE(height, 20);
+  const picture = `sha256-${createHash("sha256").update(bytes).digest("hex")}`;
+  const image = { id: "i", type: "image", x: 0, y: 0, w: 300, h: 300, picture };
+  return JSON.stringify({ malzeit: 2, objects: [image], images: { [picture]: { type: "image/png", data: bytes.toString("base64") } } });
 }
 
 const NOTE = { type: "note", w: 200, h: 200, text: "", color: "#ffec99" };
@@ -211,6 +224,7 @@ for (const [what, name, content, says] of [
   ["a picture", "photo.png", "\x89PNG\r\n\x1a\n\0\0\0\rIHDR", /not a malzeit board/],
   ["a newer format", "future.malzeit", boardFile([], 4), /newer version of malzeit/],
   ["an object malzeit cannot draw", "odd.malzeit", boardFile([{ id: "x", type: "hexagon" }]), /cannot draw/],
+  ["a picture of 30,000 by 30,000 pixels", "huge.malzeit", imageFile(30_000, 30_000), /cannot draw/],
 ] as const) {
   test(`${what} is refused with a message and the board stays`, async ({ board, page }) => {
     await board.drag([[200, 500], [400, 500]]);
@@ -222,6 +236,12 @@ for (const [what, name, content, says] of [
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 }
+
+test("a picture within 16 million pixels opens", async ({ board }) => {
+  // The same file as the refused one above, with a picture of 4000 by 4000 pixels.
+  await openFile(board, "large.malzeit", imageFile(4000, 4000));
+  expect((await board.objects()).map(kindOf)).toEqual(["image"]);
+});
 
 test("a small board opens centred at 100%", async ({ board }) => {
   await openFile(board, "one.malzeit", boardFile([{ ...NOTE, id: "n", x: 1000, y: 1000 }]));

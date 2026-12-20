@@ -77,10 +77,11 @@ export async function pastePicture(board: Board, kind: PictureKind, width: numbe
   );
 }
 
-/** Drops picture files, of `kind` or with `content` as their bytes, on the page at (x, y). */
+/** Drops picture files, of `kind`, with `content` as their text or with `bytes`, on the page at
+ * (x, y). */
 export async function dropPictures(
   board: Board,
-  files: { name: string; type: string; kind?: PictureKind; width?: number; height?: number; content?: string }[],
+  files: { name: string; type: string; kind?: PictureKind; width?: number; height?: number; content?: string; bytes?: number[] }[],
   x: number,
   y: number,
 ): Promise<void> {
@@ -88,7 +89,9 @@ export async function dropPictures(
     async ([make, files, x, y]) => {
       const data = new DataTransfer();
       for (const f of files) {
-        const blob: Blob = f.kind ? await (0, eval)(make)(f.kind, f.width, f.height) : new Blob([f.content ?? ""]);
+        const blob: Blob = f.kind
+          ? await (0, eval)(make)(f.kind, f.width, f.height)
+          : new Blob([f.bytes ? new Uint8Array(f.bytes) : (f.content ?? "")]);
         data.items.add(new File([blob], f.name, { type: f.type }));
       }
       const target = document.elementFromPoint(x, y)!;

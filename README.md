@@ -121,7 +121,9 @@ image under the pointer, at the size it had on screen and at most four fifths of
 canvas shows; picture files dropped on the page become images in a row from where they land.
 malzeit stores each picture once, however many images show it: scaled to at most 4 million
 pixels, as a PNG, or as a JPEG when the PNG is over 1 MB and the JPEG is smaller, and refused
-above 4 MB. An image moves, resizes with its proportions kept and erases like a note; arrows
+above 4 MB. A pasted picture that says it has more than 100 million pixels is refused before
+it is read, and a picture from a file, a room or the clipboard with more than 16 million is not
+shown, since decoding one that large can crash the browser. An image moves, resizes with its proportions kept and erases like a note; arrows
 stick to it. The inspector shows its size, format and file size, and takes a name and a
 description. A picture given only as a web address is not loaded.
 

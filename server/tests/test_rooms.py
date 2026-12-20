@@ -9,6 +9,7 @@ import http.client
 import json
 import queue
 import socket
+import struct
 import threading
 import time
 import unittest
@@ -18,6 +19,7 @@ from malzeit_server.rooms import (
     EXPIRY,
     MAX_DEPTH,
     MAX_PICTURE,
+    MAX_PICTURE_PIXELS,
     MAX_REQUEST,
     MAX_ROOM_PICTURES,
     MAX_ROOMS,
@@ -775,10 +777,19 @@ class SlowStreamTest(unittest.TestCase):
         self.assertEqual([e["type"] for e in events_of(stream)], ["joined", "presence"])
 
 
-def png(size=100, seed=0):
-    """Bytes that start like a PNG, `size` long, different for each seed."""
-    head = b"\x89PNG\r\n\x1a\n"
+def png(size=100, seed=0, width=40, height=30):
+    """Bytes that start like a PNG of `width` x `height` pixels, `size` long, different for
+    each seed: the signature and the start of an IHDR chunk, then filler."""
+    head = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" + struct.pack(">II", width, height)
     return head + bytes((i * 7 + seed) % 256 for i in range(size - len(head)))
+
+
+def jpeg(width=40, height=30, filler=0):
+    """A JPEG header of `width` x `height` pixels: an APP0 segment, then a start of frame."""
+    app0 = b"\xff\xe0\x00\x10JFIF\x00" + bytes(9) + bytes(filler)
+    app0 = b"\xff\xe0" + struct.pack(">H", len(app0) - 2) + app0[4:]
+    sof = b"\xff\xc0\x00\x11\x08" + struct.pack(">HH", height, width) + b"\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01"
+    return b"\xff\xd8" + app0 + sof + b"\xff\xd9"
 
 
 def name_of(data):
@@ -798,9 +809,9 @@ class PictureTest(unittest.TestCase):
         data = png()
         self.room.put_picture(name_of(data), data)
         self.assertEqual(self.room.picture(name_of(data)), ("image/png", data))
-        jpeg = b"\xff\xd8\xff\xe0" + bytes(50)
-        self.room.put_picture(name_of(jpeg), jpeg)
-        self.assertEqual(self.room.picture(name_of(jpeg)), ("image/jpeg", jpeg))
+        photo = jpeg()
+        self.room.put_picture(name_of(photo), photo)
+        self.assertEqual(self.room.picture(name_of(photo)), ("image/jpeg", photo))
         self.assertIsNone(self.room.picture(name_of(b"other")))
 
     def test_bytes_that_do_not_match_their_name_are_refused(self):
@@ -823,6 +834,24 @@ class PictureTest(unittest.TestCase):
         error = self.refused(name_of(data), data)
         self.assertEqual(error.status, 413)
         self.assertEqual(MAX_PICTURE, 4 * 1024 * 1024)
+
+    def test_a_picture_with_too_many_pixels_is_refused(self):
+        # A few bytes can declare 30,000 x 30,000 pixels; each browser would decode them.
+        self.assertEqual(MAX_PICTURE_PIXELS, 16_000_000)
+        for data in [png(width=30_000, height=30_000), png(width=4001, height=4000), jpeg(30_000, 30_000), jpeg(8000, 2001, filler=300)]:
+            error = self.refused(name_of(data), data)
+            self.assertEqual(error.status, 413)
+            self.assertIn("pixels", str(error))
+        self.assertEqual(self.room.pictures, {})
+        for data in [png(width=4000, height=4000), jpeg(8000, 2000)]:
+            self.room.put_picture(name_of(data), data)
+        self.assertEqual(len(self.room.pictures), 2)
+
+    def test_a_picture_that_declares_no_size_is_refused(self):
+        for data in [png(width=0), png()[:20], b"\xff\xd8\xff\xe0" + bytes(50), b"\xff\xd8\xff\xd9"]:
+            error = self.refused(name_of(data), data)
+            self.assertEqual(error.status, 400)
+            self.assertIn("how large", str(error))
 
     def test_a_full_room_refuses_more_and_keeps_what_it_has(self):
         self.assertEqual(MAX_ROOM_PICTURES, 100 * 1024 * 1024)
