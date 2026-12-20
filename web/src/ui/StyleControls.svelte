@@ -157,7 +157,7 @@
     {@const c = connector}
     <div class="ui-row style-row">
       <span class="ui-key">Start</span>
-      <div class="ui-segments" role="group" aria-label="Start head">
+      <div class="ui-segments heads" role="group" aria-label="Start head">
         {#each startChoices as h (h.value)}
           <button type="button" title={h.name} aria-label="Start: {h.name}" aria-pressed={c.startHead === h.value} onmousedown={keepFocus} onclick={() => onconnector({ startHead: h.value as ConnectorStyle["startHead"] })}>
             <Icon name={h.icon ?? "endNone"} size={16} />
@@ -167,7 +167,7 @@
     </div>
     <div class="ui-row style-row">
       <span class="ui-key">End</span>
-      <div class="ui-segments" role="group" aria-label="End head">
+      <div class="ui-segments heads" role="group" aria-label="End head">
         {#each endChoices as h (h.value)}
           <button type="button" title={h.name} aria-label="End: {h.name}" aria-pressed={c.endHead === h.value} onmousedown={keepFocus} onclick={() => onconnector({ endHead: h.value as ConnectorStyle["endHead"] })}>
             <Icon name={h.icon ?? "endNone"} size={16} />
@@ -262,6 +262,13 @@
   .style-row .ui-segments button {
     min-width: 24px;
     padding: 0 2px;
+  }
+
+  /* Eight heads do not fit beside their label in one row: two rows of four. */
+  .style-row .heads {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    row-gap: 2px;
   }
 
   .fill {
