@@ -8,9 +8,11 @@ import hashlib
 import http.client
 import json
 import queue
+import re
 import random
 import socket
 import struct
+import sys
 import threading
 import time
 import unittest
@@ -26,6 +28,8 @@ from malzeit_server.rooms import (
     MAX_REQUEST,
     MAX_ROOM_PICTURES,
     MAX_ROOMS,
+    FRESH,
+    MAX_UNJOINED,
     MAX_WAITING,
     RENUMBER,
     Board,
@@ -445,6 +449,26 @@ class RoomTest(unittest.TestCase):
         finally:
             module.MAX_BOARD = limit
 
+    def test_the_board_limit_counts_bytes(self):
+        from malzeit_server import rooms as module
+
+        self.room.join("anna", "Anna", V)
+        limit, module.MAX_BOARD = module.MAX_BOARD, 2000
+        try:
+            # 1,500 characters, but 3,000 bytes in UTF-8, as a request and a file carry them.
+            wide = dict(note("wide"), text="\u00e9" * 1500)
+            with self.assertRaises(MessageError) as refused:
+                self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": wide}]}], V)
+            self.assertEqual(refused.exception.status, 413)
+            with self.assertRaises(MessageError) as refused:
+                Rooms().create([wide], V)
+            self.assertEqual(refused.exception.status, 413)
+            narrow = dict(note("narrow"), text="e" * 1500)
+            self.room.handle("anna", [{"type": "change", "id": "a2", "patches": [{"add": narrow}]}], V)
+            self.assertEqual(len(self.room.objects), 2)
+        finally:
+            module.MAX_BOARD = limit
+
     def test_a_change_has_a_patch_limit(self):
         self.assertEqual(MAX_PATCHES, 20_000)
         self.room.join("anna", "Anna", V)
@@ -784,6 +808,88 @@ class LimitTest(unittest.TestCase):
         self.assertIsInstance(self.rooms.create([], V), Room)
         self.assertIsNone(self.rooms.get(second.id))
 
+    def test_a_room_just_shared_stays_for_its_maker(self):
+        busy = self.room_in_use()
+        shared = self.rooms.create([note("n")], V)
+        self.clock.forward(10)
+        with self.assertRaises(MessageError) as refused:
+            self.rooms.create([], V)
+        self.assertEqual(refused.exception.status, 503)
+        self.assertIs(self.rooms.get(shared.id), shared)
+        self.assertIs(self.rooms.get(busy.id), busy)
+        welcome = events_of(shared.join("stefan", "Stefan", V))[0]
+        self.assertEqual([o["id"] for o in welcome["objects"]], ["n"])
+
+    def test_after_the_minute(self):
+        self.assertEqual(FRESH, 60)
+        self.room_in_use()
+        nobody = self.rooms.create([], V)
+        self.clock.forward(61)
+        third = self.rooms.create([], V)
+        self.assertIsNone(self.rooms.get(nobody.id))
+        self.assertIs(self.rooms.get(third.id), third)
+
+    def test_rooms_nobody_joined_go_before_used_rooms(self):
+        left = self.room_left()
+        self.clock.forward(55 * 60)
+        nobody = self.rooms.create([], V)
+        self.clock.forward(5 * 60)
+        self.rooms.create([], V)
+        self.assertIsNone(self.rooms.get(nobody.id))
+        self.assertIs(self.rooms.get(left.id), left)
+
+    def test_a_loop_of_new_rooms(self):
+        # Server spec, "Which room gives way": a server at its limit of 20 rooms, every one
+        # used and left; a client makes rooms in a loop and joins none.
+        self.assertEqual(MAX_UNJOINED, 10)
+        rooms = Rooms(grace=0.01, max_rooms=20, clock=self.clock)
+        used = []
+        for _ in range(20):
+            room = rooms.create([], V)
+            room.join("anna", "Anna", V)
+            leave(room, "anna")
+            used.append(room)
+        self.clock.forward(60)
+        loop = [rooms.create([], V) for _ in range(10)]
+        # Ten used rooms gave way, the ones empty longest; then the loop is refused.
+        self.assertEqual(sum(1 for r in used if rooms.get(r.id) is r), 10)
+        with self.assertRaises(MessageError) as refused:
+            rooms.create([], V)
+        self.assertEqual(refused.exception.status, 503)
+        self.assertIn("nobody has joined", str(refused.exception))
+        # After the minute it only replaces its own rooms, the oldest first.
+        self.clock.forward(61)
+        for i in range(10):
+            rooms.create([], V)
+            self.assertIsNone(rooms.get(loop[i].id))
+        with self.assertRaises(MessageError):
+            rooms.create([], V)
+        self.assertEqual(sum(1 for r in used if rooms.get(r.id) is r), 10)
+        self.assertEqual(len(rooms), 20)
+
+    def test_the_cap_holds_below_the_limit(self):
+        rooms = Rooms(grace=0.01, max_rooms=100, clock=self.clock)
+        first = [rooms.create([], V) for _ in range(10)]
+        with self.assertRaises(MessageError):
+            rooms.create([], V)
+        # A room someone joined no longer counts.
+        first[0].join("anna", "Anna", V)
+        rooms.create([], V)
+        self.clock.forward(60)
+        rooms.create([], V)
+        self.assertIsNone(rooms.get(first[1].id))
+        self.assertIs(rooms.get(first[0].id), first[0])
+
+    def test_a_room_that_was_joined_and_left_counts_as_used(self):
+        # Made first, but someone was in it: it waits behind the room nobody joined.
+        used = self.room_left()
+        self.clock.forward(60)
+        nobody = self.rooms.create([], V)
+        self.clock.forward(2 * 60)
+        self.rooms.create([], V)
+        self.assertIs(self.rooms.get(used.id), used)
+        self.assertIsNone(self.rooms.get(nobody.id))
+
 
 def pointer(x):
     return {"type": "presence", "pointer": {"x": x, "y": 0}, "view": None}
@@ -923,6 +1029,58 @@ class SlowStreamTest(unittest.TestCase):
         self.assertEqual(len(welcome["objects"]), 50)
         self.assertGreater(len(json.dumps(welcome)), 1000)
         self.assertEqual([e["type"] for e in events_of(stream)], ["joined", "presence"])
+
+    def large_welcome(self):
+        """A room whose welcome is about 3000 characters, three times the bound, and Anna's
+        stream in it with the welcome not yet taken."""
+        room = self.rooms.create([dict(note("n%d" % i), text="x" * 50) for i in range(20)], V)
+        room.join("stefan", "Stefan", V)
+        stream = room.join("anna", "Anna", V)
+        self.assertGreater(stream.allowance, 2000)
+        return room, stream
+
+    def test_a_slow_line_and_a_large_board(self):
+        # Server spec, "A slow line and a large board": while the welcome is written, events
+        # up to its size wait; afterwards she gets them all in order.
+        room, stream = self.large_welcome()
+        self.assertEqual(json.loads(stream.get_nowait()[len("data: "):])["type"], "welcome")
+        for i in range(8):
+            room.handle("stefan", [{"type": "change", "id": "s%d" % i, "patches": [{"add": dict(note("m%d" % i), text="y" * 60)}]}], V)
+        self.assertGreater(stream.waiting, 1000)
+        self.assertFalse(stream.ended)
+        changes = [e["id"] for e in events_of(stream) if e["type"] == "change"]
+        self.assertEqual(changes, ["s%d" % i for i in range(8)])
+        # Caught up: the bound is the limit again.
+        self.assertEqual(stream.allowance, 0)
+        for x in range(30):
+            room.handle("stefan", [pointer(x)], V)
+        self.assertTrue(stream.ended)
+
+    def test_behind_after_the_welcome(self):
+        room, stream = self.large_welcome()
+        allowance = stream.allowance
+        stream.get_nowait()
+        for i in range(8):
+            room.handle("stefan", [{"type": "change", "id": "s%d" % i, "patches": [{"add": dict(note("m%d" % i), text="y" * 60)}]}], V)
+        # One event taken after the welcome was written; more than the limit still waits, so
+        # the allowance stays.
+        stream.get_nowait()
+        self.assertGreater(stream.waiting, 1000)
+        self.assertEqual(stream.allowance, allowance)
+        # Her browser stops reading: once more than the welcome's size waits, it is closed.
+        for x in range(200):
+            room.handle("stefan", [pointer(x)], V)
+            if stream.ended:
+                break
+        self.assertTrue(stream.ended)
+
+    def test_a_small_welcome_keeps_the_limit(self):
+        stream = self.room.join("carl", "Carl", V)
+        self.assertLess(stream.allowance, 1000)
+        events_of(stream)
+        for x in range(30):
+            self.room.handle("stefan", [pointer(x)], V)
+        self.assertTrue(stream.ended)
 
 
 def png(size=100, seed=0, width=40, height=30):
@@ -1361,7 +1519,7 @@ class RoomHttpTest(unittest.TestCase):
         stefan.next("welcome")
         status, text = self.request("POST", "/api/rooms", {"objects": [], "version": V})
         self.assertEqual(status, 503)
-        self.assertIn("every room this server can hold has someone in it", text)
+        self.assertIn("every room this server can hold is in use or was just made", text)
         # Both rooms go on.
         for room, client, stream in ((first, "anna", anna), (second, "stefan", stefan)):
             self.assertEqual(self.send(room, client, [{"type": "change", "id": "c1", "patches": [{"add": note("m")}]}]), 204)
@@ -1421,6 +1579,46 @@ class RoomHttpTest(unittest.TestCase):
         again = self.events(room, "anna", "Anna")
         self.assertEqual([o["id"] for o in again.next("welcome")["objects"]], ["n", "m"])
         self.assertEqual(stefan.next("joined")["client"], "anna")
+
+    @unittest.skipIf(sys.platform == "win32", "Windows takes the whole welcome into its loopback buffers at once")
+    def test_a_slow_line_takes_a_large_board(self):
+        # Server spec, "A slow line and a large board", with a bound of 100 KB for 8 MB and a
+        # board of 12 MB, more than the socket buffers hold (up to 4 MB on Linux).
+        room = self.create([note("n")])
+        stefan = self.events(room, "stefan", "Stefan")
+        stefan.next("welcome")
+        for i in range(4):
+            big = {"type": "change", "id": "b%d" % i, "patches": [{"add": dict(note("b%d" % i), text="x" * 3000000)}]}
+            self.assertEqual(self.send(room, "stefan", [big]), 204)
+            stefan.next("change")
+        # Streams opened from now on have the small bound.
+        self.rooms.get(room).stream_limit = 100000
+        # Anna's line is slow: she asks for the stream and reads nothing for now, so the
+        # server's write of the welcome is held.
+        anna = socket.socket()
+        self.addCleanup(anna.close)
+        anna.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+        anna.settimeout(5)
+        anna.connect(("127.0.0.1", self.port))
+        anna.sendall(("GET /api/rooms/%s/events?client=anna&name=Anna&version=3 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n" % room).encode())
+        stefan.next("joined")
+        (stream,) = self.rooms.get(room).people["anna"].streams
+        # Meanwhile 400 KB of changes, four times the bound.
+        for i in range(8):
+            change = {"type": "change", "id": "s%d" % i, "patches": [{"add": dict(note("m%d" % i), text="y" * 50000)}]}
+            self.assertEqual(self.send(room, "stefan", [change]), 204)
+        self.assertGreater(stream.waiting, 100000)
+        self.assertFalse(stream.ended)
+        # Her line takes it all: the welcome, then every change in order.
+        data = b""
+        while data.count(b'"type":"change"') < 8:
+            chunk = anna.recv(1 << 16)
+            self.assertTrue(chunk, "the stream was closed")
+            data += chunk
+        ids = re.findall(rb'"type":"change","seq":\d+,"from":"[^"]+","id":"(s\d)"', data)
+        self.assertEqual(ids, [b"s%d" % i for i in range(8)])
+        self.assertIn(b'"type":"welcome"', data)
+        self.assertFalse(stream.ended)
 
     def test_addresses_for_colleagues(self):
         status, text = self.request("GET", "/api/addresses")

@@ -254,10 +254,20 @@ What keeps the server's memory within bounds:
   `0.5` work. Whoever opens the link of an expired room is told that the room is gone, and is
   offered the copy their browser kept, as after a restart.
 - The server holds at most 100 rooms at a time; `--max-rooms 500` sets another number. At the
-  limit a new room takes the place of the room that has been empty longest. Only when every
-  room has someone in it does Share fail, with the message that the server has no free room.
+  limit a new room takes the place of a room nobody is in: first a room nobody ever joined,
+  the oldest, then the room that has been empty longest. A room nobody has joined yet is kept
+  for its first minute, so that whoever shared it gets in. Share fails, with the message that
+  the server has no free room, only when every room has someone in it or was made in the last
+  minute and nobody has joined it
+  ([ADR-6HRNAGTC](docs/adr/6HRNAGTC-a-room-nobody-has-joined-yet-is-kept-for-a-minute.md)).
   A room holds at most 20 MB of board and 100 MB of pictures, so 100 rooms at their limits are
   12 GB.
+- At most 10 rooms nobody has joined yet are held at a time; a new room beyond them takes the
+  place of the oldest of them once it is a minute old, and is refused before. A script that
+  makes rooms in a loop therefore pushes out at most 10 rooms people used, then only its own.
+  A script that also joins and leaves each room can still empty the server: malzeit has no
+  accounts, and only access control in front of it, such as a reverse proxy with a login,
+  stops that.
 - A room's board holds at most 20,000 objects, and one change at most 20,000 patches, five
   times the large board of nine 4K screens of handwriting. The server refuses a change or a
   new room above either, so that no one in a room holds it up with a huge change, and the
@@ -269,6 +279,8 @@ What keeps the server's memory within bounds:
   patches a change no longer fits into one request.
 - A browser that stops reading, such as a laptop gone to sleep, is cut off once 8 MB of events
   wait for it. It connects again by itself when it is back and gets the board as it is then.
+  While a browser on a slow line takes a large board, as many events as the board's size may
+  wait behind it, so that it is not cut off over and over.
 
 A reverse proxy in front of malzeit, for HTTPS or a name without a port, has to pass the
 event stream `/api/rooms/<uuid>/events` on as it comes, without buffering, and leave it open.
@@ -276,7 +288,8 @@ The server sends `X-Accel-Buffering: no` with it, which nginx obeys; other proxi
 buffering switched off for that path. A quiet stream carries a comment line every 15 seconds,
 so a read timeout of a minute is enough. Requests are up to 4 MB, which is more than nginx
 takes by default (`client_max_body_size 4m;`). The proxy has to pass on the browser's `Host`
-(nginx: `proxy_set_header Host $host;`), and malzeit needs the proxy's name with
+with its port (nginx: `proxy_set_header Host $http_host;`, since `$host` drops a port such as
+`:8443`), and malzeit needs the proxy's name with
 `--allow-host`; without both, the server refuses the page's requests with 403. Start malzeit
 with `--host 127.0.0.1` then, so that only the proxy reaches it.
 
