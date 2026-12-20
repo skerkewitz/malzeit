@@ -2,8 +2,13 @@
 // Everything above this file sees only the Transport interface and JSON messages, so that
 // another transport can take its place by replacing this file.
 
-/** Whether the room can be reached: still joining, joined, lost for now, or gone for good. */
-export type TransportState = "connecting" | "open" | "lost" | "gone";
+/** Whether the room can be reached: still joining, joined, lost for now, gone for good, or
+ * closed to this page because the room uses a newer malzeit. */
+export type TransportState = "connecting" | "open" | "lost" | "gone" | "outdated";
+
+/** The status with which the server refuses a page whose version is lower than its room's
+ * (server spec, "A room's malzeit version"; ADR-6HR66APX). */
+export const OUTDATED = 409;
 
 /** A message from the server; `type` says which. */
 export type Incoming = { type: string } & Record<string, unknown>;
@@ -33,7 +38,8 @@ export interface Transport {
 /** How long to wait before opening the event stream again after the browser gave up. */
 export const RETRY_DELAY = 2000;
 
-/** The transport over EventSource and fetch, for room `room` as client `client`. */
+/** The transport over EventSource and fetch, for room `room` as client `client`, from a page
+ * that draws up to file format `version`. Every request says that version. */
 export class SseTransport implements Transport {
   private source: EventSource | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
@@ -46,6 +52,7 @@ export class SseTransport implements Transport {
     private readonly room: string,
     private readonly client: string,
     private readonly name: string,
+    private readonly version: number,
   ) {
     this.messagesUrl = `/api/rooms/${room}/messages`;
     // After the listeners are in place, so the first state reaches them.
@@ -66,7 +73,7 @@ export class SseTransport implements Transport {
       response = await fetch(this.messagesUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ client: this.client, messages }),
+        body: this.batch(messages),
       });
     } catch {
       throw new SendError(0);
@@ -75,10 +82,14 @@ export class SseTransport implements Transport {
   }
 
   sendLast(messages: Outgoing[]): void {
-    const body = JSON.stringify({ client: this.client, messages });
+    const body = this.batch(messages);
     if (!navigator.sendBeacon?.(this.messagesUrl, body)) {
       void fetch(this.messagesUrl, { method: "POST", body, keepalive: true }).catch(() => {});
     }
+  }
+
+  private batch(messages: Outgoing[], client = this.client): string {
+    return JSON.stringify({ client, version: this.version, messages });
   }
 
   close(): void {
@@ -91,7 +102,7 @@ export class SseTransport implements Transport {
   private open(): void {
     if (this.closed) return;
     this.setState("connecting");
-    const query = new URLSearchParams({ client: this.client, name: this.name });
+    const query = new URLSearchParams({ client: this.client, name: this.name, version: String(this.version) });
     const source = new EventSource(`/api/rooms/${this.room}/events?${query}`);
     this.source = source;
     source.onopen = () => this.setState("open");
@@ -120,17 +131,18 @@ export class SseTransport implements Transport {
     };
   }
 
-  /** Asks the server whether the room is still there, after the event stream was refused. */
+  /** Asks the server whether the room is still there and takes this page, after the event
+   * stream was refused: EventSource cannot read why. */
   private async whyClosed(): Promise<void> {
     let status = 0;
     try {
-      status = (await fetch(this.messagesUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"client":"","messages":[]}' })).status;
+      status = (await fetch(this.messagesUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: this.batch([], "") })).status;
     } catch {
       status = 0;
     }
     if (this.closed) return;
-    if (status === 404) {
-      this.setState("gone");
+    if (status === 404 || status === OUTDATED) {
+      this.setState(status === 404 ? "gone" : "outdated");
       return;
     }
     this.setState("lost");

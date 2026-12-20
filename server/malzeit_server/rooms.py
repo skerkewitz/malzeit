@@ -18,7 +18,7 @@ import re
 import threading
 import time
 import uuid
-from collections import deque
+from collections import OrderedDict, deque
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 # Eight colours that differ from each other and carry white text (rooms spec, "Screen names
@@ -39,6 +39,9 @@ MAX_NAME = 40
 MAX_ID = 100
 REMEMBERED_CHANGES = 1000
 """How many change ids per person the room remembers, to ignore one that is sent again."""
+REMEMBERED_DEPARTED = 10_000
+"""How many change ids of the people who left the room remembers, over all of them (server
+spec, "A change is applied once"): about 80 bytes each, so under 1 MB per room."""
 GRACE = 10.0
 """Seconds a person stays in the room after their event stream closed, so that a reconnect
 after a short drop keeps their colour and does not show as leaving and joining."""
@@ -55,8 +58,16 @@ MAX_WAITING = 2 * MAX_REQUEST
 does not keep up is closed"): twice the largest request, so that the largest change still
 fits behind another."""
 
+MAX_VERSION = 2**31 - 1
+"""The highest malzeit version a browser may send (server spec, "A page that sends no
+version")."""
+OUTDATED = 409
+"""The status for a browser whose version is lower than its room's (server spec, "A room's
+malzeit version"; ADR-6HR66APX)."""
+
 ROOM_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 CLIENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+QUERY_VERSION = re.compile(r"^[0-9]{1,10}$")
 PICTURE_NAME = re.compile(r"^[0-9a-f]{64}$")
 """A picture's name in a room's address: the hex SHA-256 of its bytes."""
 PICTURE_TYPES = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"))
@@ -170,6 +181,37 @@ def _is_number(value: Any) -> bool:
 def _check_object(obj: Any) -> None:
     if not isinstance(obj, dict) or not _is_id(obj.get("id")) or not isinstance(obj.get("type"), str):
         raise MessageError("an object needs a string id and type")
+
+
+def check_version(version: Any) -> Optional[int]:
+    """The malzeit version a browser sent: the highest file format version it can draw, a
+    whole number from 1 to MAX_VERSION, or None when it sent none. Raises MessageError for
+    anything else. The server compares these numbers and knows nothing else about them."""
+    if version is None:
+        return None
+    if not isinstance(version, int) or isinstance(version, bool) or not 1 <= version <= MAX_VERSION:
+        raise MessageError("a version is a whole number from 1 to %d" % MAX_VERSION)
+    return version
+
+
+def version_from_query(text: str) -> Optional[int]:
+    """The version in the query of an event stream, as check_version; empty is none sent."""
+    if text == "":
+        return None
+    if not QUERY_VERSION.match(text):
+        raise MessageError("a version is a whole number from 1 to %d" % MAX_VERSION)
+    return check_version(int(text))
+
+
+def _sent_no_version() -> MessageError:
+    # A page from before the version check knows no 409 and no `outdated`. For a 404 it says
+    # that the room is gone and keeps its copy, which is the clearest it can show (design of
+    # room-version-check, "A page without a version finds every room gone").
+    return MessageError("no such room for a page that sends no version; reload the page", 404)
+
+
+def _outdated() -> MessageError:
+    return MessageError("this room uses a newer malzeit; reload the page", OUTDATED)
 
 
 def check_name(name: Any) -> str:
@@ -286,6 +328,7 @@ class Stream:
     def __init__(self, limit: int = MAX_WAITING):
         self.limit = limit
         self.ended = False
+        self.finishing = False
         self.waiting = 0
         self._events: "deque[Tuple[str, int]]" = deque()
         self._ready = threading.Condition()
@@ -296,7 +339,7 @@ class Stream:
         event would bring what waits above the limit. The welcome is not `counted`: it holds
         the whole board, and a large one would end its stream on every try."""
         with self._ready:
-            if self.ended:
+            if self.ended or self.finishing:
                 return False
             size = len(data) if counted else 0
             if self.waiting + size > self.limit:
@@ -311,12 +354,12 @@ class Stream:
         """The next event, or None once the stream has ended. Raises queue.Empty when none
         came within `timeout` seconds."""
         with self._ready:
-            self._ready.wait_for(lambda: self._events or self.ended, timeout)
+            self._ready.wait_for(lambda: self._events or self.ended or self.finishing, timeout)
             if self._events:
                 data, size = self._events.popleft()
                 self.waiting -= size
                 return data
-            if self.ended:
+            if self.ended or self.finishing:
                 return None
             raise queue.Empty
 
@@ -327,6 +370,13 @@ class Stream:
         """Ends the stream: what waited is dropped, and its connection is closed."""
         with self._ready:
             self._end()
+
+    def finish(self) -> None:
+        """Ends the stream after the events that wait: they are still taken, then the stream
+        gives None, and nothing more is put in."""
+        with self._ready:
+            self.finishing = True
+            self._ready.notify_all()
 
     def on_end(self, hang_up: Callable[[], None]) -> None:
         """Sets what closes the stream's connection. It is called when the stream ends, at
@@ -349,13 +399,14 @@ class Stream:
 
 
 class Person:
-    """Someone in a room: their name and colour, their open event streams, and the ids of the
-    changes of theirs the room has applied."""
+    """Someone in a room: their name and colour, the malzeit version their browser sent, their
+    open event streams, and the ids of the changes of theirs the room has applied."""
 
-    def __init__(self, client: str, name: str, colour: str):
+    def __init__(self, client: str, name: str, colour: str, version: int):
         self.client = client
         self.name = name
         self.colour = colour
+        self.version = version
         self.streams: List[Stream] = []
         self.applied: "deque[str]" = deque(maxlen=REMEMBERED_CHANGES)
         self.left = False
@@ -365,12 +416,14 @@ class Person:
 
 
 class Room:
-    """One room: its board, the number of the last change, and the people in it."""
+    """One room: its board, the number of the last change, the highest malzeit version that
+    joined it, and the people in it."""
 
     def __init__(
         self,
         room_id: str,
         objects: List[Dict[str, Any]],
+        version: int,
         grace: float,
         picture_limit: int = MAX_ROOM_PICTURES,
         stream_limit: int = MAX_WAITING,
@@ -383,7 +436,15 @@ class Room:
         self.sizes = {o["id"]: _size(o) for o in objects}
         self.size = sum(self.sizes.values())
         self.seq = 0
+        # The highest malzeit version sent to the room (server spec, "A room's malzeit
+        # version"): everyone in the room has it.
+        self.version = version
         self.people: Dict[str, Person] = {}
+        # The applied change ids of the people who left, by client, the one who left first
+        # first; given back when the same client joins again, so that a change it sends
+        # again is still ignored. At most REMEMBERED_DEPARTED ids together.
+        self.departed: "OrderedDict[str, deque[str]]" = OrderedDict()
+        self.departed_ids = 0
         self.grace = grace
         # The pictures of the images, by name: their type and bytes. They never change, as a
         # name is the hash of the bytes.
@@ -419,18 +480,33 @@ class Room:
                         # It did not keep up and has ended; the person may connect again.
                         self._detach(person, stream)
 
-    def join(self, client: str, name: str) -> Stream:
-        """Opens an event stream for `client`; its first event is the welcome with the board.
-        A person who is still in the room, after a short drop, keeps their colour."""
+    def join(self, client: str, name: str, version: Optional[int]) -> Stream:
+        """Opens an event stream for `client`, whose browser draws up to `version`; its first
+        event is the welcome with the board. A person who is still in the room, after a short
+        drop, keeps their colour. A lower version than the room's is refused; a higher one
+        takes the people of lower versions out of the room first (server spec, "A newer
+        browser raises the room's version")."""
         if not isinstance(client, str) or not CLIENT_ID.match(client):
             raise MessageError("a client id has 1 to 64 letters, digits, - or _")
         check_name(name)
+        version = check_version(version)
+        if version is None:
+            raise _sent_no_version()
         stream = Stream(self.stream_limit)
         with self.lock:
             self._check_open()
+            if version < self.version:
+                raise _outdated()
+            if version > self.version:
+                self.version = version
+                self._outdate()
             person = self.people.get(client)
             if person is None:
-                person = Person(client, name, self._colour())
+                person = Person(client, name, self._colour(), version)
+                applied = self.departed.pop(client, None)
+                if applied is not None:
+                    self.departed_ids -= len(applied)
+                    person.applied = applied
                 self.people[client] = person
                 self._broadcast({"type": "joined", **person.public()}, skip=client)
             person.streams.append(stream)
@@ -449,6 +525,24 @@ class Room:
                 counted=False,
             )
         return stream
+
+    def _outdate(self) -> None:
+        """Takes everyone whose version is below the room's out of the room: each of their
+        streams gets the event `outdated` and ends after it, and the others see them leave.
+        A stream whose browser does not read ends for good after the grace period."""
+        event = encode({"type": "outdated", "version": self.version})
+        older = [p for p in self.people.values() if p.version < self.version]
+        # All of them are told before any is removed, so that none hears of another leaving.
+        for person in older:
+            streams, person.streams = person.streams, []
+            for stream in streams:
+                stream.put(event, counted=False)
+                stream.finish()
+                timer = threading.Timer(self.grace, stream.end)
+                timer.daemon = True
+                timer.start()
+        for person in older:
+            self._remove(person)
 
     def close_stream(self, client: str, stream: Stream) -> None:
         """An event stream ended; the person leaves when none is back after the grace period."""
@@ -480,19 +574,37 @@ class Room:
         for stream in person.streams:
             stream.end()
         person.streams = []
+        self._remember(person)
         if not self.people:
             self.empty_since = self.clock()
         self._broadcast({"type": "left", "client": person.client})
 
-    def handle(self, client: Any, messages: Any) -> None:
-        """Takes a batch of messages from `client`, in order. Raises MessageError: for a batch
-        of the wrong shape, of which nothing is applied, and at a change that would make the
-        board too large, which stops the batch there."""
+    def _remember(self, person: Person) -> None:
+        """Keeps the applied change ids of `person`, who left, and forgets the ids of those who
+        left first beyond REMEMBERED_DEPARTED."""
+        if not person.applied:
+            return
+        self.departed[person.client] = person.applied
+        self.departed_ids += len(person.applied)
+        while self.departed_ids > REMEMBERED_DEPARTED:
+            _, applied = self.departed.popitem(last=False)
+            self.departed_ids -= len(applied)
+
+    def handle(self, client: Any, messages: Any, version: Any) -> None:
+        """Takes a batch of messages from `client`, whose browser draws up to `version`, in
+        order. Raises MessageError: for a batch of the wrong shape, of which nothing is
+        applied, for a version that is missing or lower than the room's, and at a change that
+        would make the board too large, which stops the batch there."""
         if not isinstance(messages, list):
             raise MessageError("messages must be a list")
         checked = [check_message(m) for m in messages]
+        version = check_version(version)
+        if version is None:
+            raise _sent_no_version()
         with self.lock:
             self._check_open()
+            if version < self.version:
+                raise _outdated()
             person = self.people.get(client) if isinstance(client, str) else None
             if person is None:
                 raise MessageError("not in this room", 403)
@@ -602,13 +714,17 @@ class Rooms:
         with self._lock:
             return len(self._rooms)
 
-    def create(self, objects: Any) -> Room:
-        """Makes a room with `objects`. Raises MessageError: for objects of the wrong shape, a
-        board too large, and with status 503 at the limit when every room has someone in it."""
+    def create(self, objects: Any, version: Any) -> Room:
+        """Makes a room with `objects` for a browser that draws up to `version`. Raises
+        MessageError: for objects of the wrong shape, a board too large, a version that is
+        missing (409), and with status 503 at the limit when every room has someone in it."""
         objects = check_objects(objects)
+        version = check_version(version)
+        if version is None:
+            raise MessageError("this page is from an older malzeit and sends no version; reload the page", OUTDATED)
         if _size(objects) > MAX_BOARD:
             raise MessageError("the board is larger than %d bytes" % MAX_BOARD, 413)
-        room = Room(str(uuid.uuid4()), objects, self.grace, self.picture_limit, self.stream_limit, self.clock)
+        room = Room(str(uuid.uuid4()), objects, version, self.grace, self.picture_limit, self.stream_limit, self.clock)
         with self._lock:
             self._sweep()
             while len(self._rooms) >= self.max_rooms:

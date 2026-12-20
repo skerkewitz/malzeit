@@ -1,6 +1,6 @@
 // Room links, the screen name the browser remembers, and the room interface's requests that
 // are not part of the transport (rooms spec).
-import type { BoardObject } from "../engine";
+import { FORMAT_VERSION, type BoardObject } from "../engine";
 
 const NAME_KEY = "malzeit.name";
 /** The longest screen name (rooms spec, "Screen names and colours"). */
@@ -57,7 +57,8 @@ export async function createRoom(objects: BoardObject[]): Promise<string> {
   const response = await fetch("/api/rooms", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ objects }),
+    // The highest file format this page draws (server spec, "A room's malzeit version").
+    body: JSON.stringify({ objects, version: FORMAT_VERSION }),
   });
   if (!response.ok) throw new CreateError(response.status);
   const { id } = (await response.json()) as { id: string };

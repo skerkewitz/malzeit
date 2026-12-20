@@ -4,6 +4,7 @@
 // server spec). The other browser tests share one server with its defaults; each test here
 // starts a server of its own, on a port the server picks, with the limits the test needs.
 import { spawn } from "node:child_process";
+import { FORMAT_VERSION } from "../src/engine/format";
 import { kindOf } from "./fixtures";
 import { expect, test as base } from "./room";
 
@@ -96,7 +97,7 @@ test.describe("a server whose empty rooms expire after two seconds", () => {
     await stefan.inspector().getByRole("button", { name: "Leave", exact: true }).click();
     expect(new URL(stefan.page.url()).pathname).toBe("/");
     // The server answers 403 to a stranger while the room is there, and 404 once it is not.
-    const answer = async () => (await stefan.page.request.post(`/api/rooms${path.slice(2)}/messages`, { data: { client: "stranger", messages: [] } })).status();
+    const answer = async () => (await stefan.page.request.post(`/api/rooms${path.slice(2)}/messages`, { data: { client: "stranger", version: FORMAT_VERSION, messages: [] } })).status();
     await expect.poll(answer, { timeout: 10000 }).toBe(404);
     await stefan.page.goto(path + "?test");
     await stefan.page.getByRole("button", { name: "Join" }).click();

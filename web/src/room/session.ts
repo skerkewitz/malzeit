@@ -4,7 +4,7 @@
 // engine knows nothing of rooms, the transport nothing of boards.
 import { applyPatches, checkedObject, type Area, type BoardObject, type Engine, type Other, type Patch, type Progress } from "../engine";
 import type { RoomPictures } from "./pictures";
-import { SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
+import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
 
 /** How often work in progress and the pointer are sent at most, in milliseconds (design,
  * "How often things are sent"). */
@@ -21,7 +21,7 @@ export interface Person {
 export interface RoomListener {
   /** The people in the room changed; `you` is the user. */
   people(people: Person[], you: Person): void;
-  /** The room can be reached, is being reached again, or is gone. */
+  /** The room can be reached, is being reached again, is gone, or uses a newer malzeit. */
   state(state: TransportState): void;
   /** The board of the room arrived: `first` when the user just joined, else after a drop. */
   welcomed(first: boolean): void;
@@ -289,6 +289,12 @@ export class RoomSession {
           // Out of the room for now: the pending changes go again once it is back (welcome).
           return;
         }
+        if (status === OUTDATED) {
+          // A newer malzeit joined the room and this page is out of it (rooms spec, "A room
+          // that uses a newer malzeit").
+          this.setState("outdated");
+          return;
+        }
         // Refused as wrong or too large: take the changes back.
         const refused = new Set(sent.map((c) => c.id));
         this.pending = this.pending.filter((c) => !refused.has(c.id));
@@ -304,7 +310,7 @@ export class RoomSession {
   private setState(state: TransportState): void {
     this.state = state;
     this.listener.state(this.shownState());
-    if (state === "gone") this.stop();
+    if (state === "gone" || state === "outdated") this.stop();
   }
 
   /** The state to show: lost also while sending fails with the event stream still open. */
@@ -316,6 +322,8 @@ export class RoomSession {
     switch (m.type) {
       case "welcome":
         return this.welcome(m);
+      case "outdated":
+        return this.setState("outdated");
       case "change":
         return this.change(m);
       case "progress": {

@@ -1,5 +1,7 @@
 // Sharing a board, joining it, the people in the room and leaving (rooms and board-storage
 // specs), with one browser context per person.
+import { request as get } from "node:http";
+import { FORMAT_VERSION } from "../src/engine/format";
 import { toolbar, kindOf } from "./fixtures";
 import { expect, test } from "./room";
 
@@ -175,6 +177,35 @@ test("Server restarted: the room is gone, and the kept copy becomes a new room (
   await stefan.joined();
   expect(new URL(stefan.page.url()).pathname).not.toBe(`/r/${id}`);
   expect((await stefan.objects()).map((o) => o.text)).toEqual(["API"]);
+});
+
+test("A newer colleague joins: a dialog says the room uses a newer malzeit, and the copy is kept (Reload)", async ({ people, baseURL }) => {
+  const anna = await people.open("Anna");
+  await anna.press("n");
+  await anna.click(400, 300);
+  await anna.page.keyboard.type("API");
+  await anna.press("Escape");
+  const link = await anna.share();
+  await anna.page.waitForTimeout(400);
+  const id = new URL(link).pathname.slice(3);
+  // A browser of a newer malzeit joins: the test opens its event stream with a higher version
+  // and keeps it open, so the room stays at that version.
+  const newer = get(`${new URL(baseURL!).origin}/api/rooms/${id}/events?client=newer&name=Newer&version=${FORMAT_VERSION + 1}`);
+  newer.end();
+  try {
+    const dialog = anna.page.getByRole("dialog", { name: "This room uses a newer malzeit" });
+    await expect(dialog).toBeVisible();
+    const kept = await anna.page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null") as { objects: { text?: string }[] } | null, `malzeit.room.${id}`);
+    expect(kept?.objects.map((o) => o.text)).toEqual(["API"]);
+    await dialog.getByRole("button", { name: "Reload" }).click();
+    // The page loads the room's link again. Its app is not newer here, so the room refuses it
+    // once more and the dialog comes back.
+    await anna.page.getByRole("button", { name: "Join" }).click();
+    expect(new URL(anna.page.url()).pathname).toBe(`/r/${id}`);
+    await expect(anna.page.getByRole("dialog", { name: "This room uses a newer malzeit" })).toBeVisible();
+  } finally {
+    newer.destroy();
+  }
 });
 
 test("a wrong room link offers the own board", async ({ people }) => {
