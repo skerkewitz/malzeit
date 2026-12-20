@@ -294,7 +294,8 @@ ruff check server dev                                    # Python lint (ruff.tom
 A release is an annotated tag `v<version>` on `main`, with the version of
 `web/package.json`. Pushing the tag starts the `release` workflow
 (`.github/workflows/release.yml`): it builds the zip, runs the tests and makes the GitHub
-release with the zip attached and the tag's message as its text.
+release with the zip attached and the tag's message as its text. Only its last job, which
+makes the release from the zip the build job left, may write to the repository.
 
 The server's room interface takes and gives JSON; live updates come as Server-Sent Events,
 behind one transport interface in `web/src/room/`. They stay that way until they are measured
@@ -332,11 +333,11 @@ that is gone, and a new room gets 409.
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
 | `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `package.py` |
-| `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week |
+| `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week. The workflows use actions by commit, with the version in a comment; Dependabot moves both |
 | `CLAUDE.md`, `web/CLAUDE.md` | Instructions for the AI agents that write most of the code: the constraints, the layout, how work is done |
 | `.claude/` | Claude Code's part: `settings.json` (commands allowed without a question, a hook that checks the checkout when a session starts) and `skills/`, which holds links to `.agents/skills/` and what `./apmw install` adds |
 | `.agents/` | The OpenSpec skills, where OpenSpec installs them |
-| `apm.yml`, `apm.lock.yaml`, `apmw`, `apmw.cmd`, `apm/` | The agent skills this project uses, installed with `./apmw install`: `apm.yml` names the package and its version, `apm.lock.yaml` the commit that version resolved to |
+| `apm.yml`, `apm.lock.yaml`, `apmw`, `apmw.cmd`, `apm/` | The agent skills this project uses, installed with `./apmw install`: `apm.yml` names the package by commit, with its version tag in a comment, and `apm.lock.yaml` records what was installed |
 | `ruff.toml`, `.editorconfig` | The lint rules for the Python code; indentation and line ends for editors |
 
 ## License

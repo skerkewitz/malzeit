@@ -64,8 +64,9 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
   the checkout lacks the skills or `web/node_modules`. Personal settings go into
   `.claude/settings.local.json`, which git ignores.
 - `sker-pr`, `sker-pr-sweep` and `sker-adr` come from the `sker-project` package (ADR-6HK9XYQS), pinned in
-  `apm.yml`. `./apmw install` puts them into `.claude/skills/` (git-ignored); run it once per
-  checkout or worktree, and again when the version in `apm.yml` changes.
+  `apm.yml` by commit, with the version tag in a comment. `./apmw install` puts them into
+  `.claude/skills/` (git-ignored); run it once per checkout or worktree, and again when the
+  pin in `apm.yml` changes.
 - When several solutions are equally good and the choice shapes the product or the
   architecture, do not pick one silently: present the options and ask.
 
