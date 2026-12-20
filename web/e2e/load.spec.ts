@@ -9,7 +9,8 @@
 // every other page, the longest frame of each page, and the server's processor time (Linux).
 import { spawn, execSync, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { FORMAT_VERSION } from "../src/engine/format";
+import { FORMAT_VERSION, storedObject } from "../src/engine/format";
+import type { BoardObject } from "../src/engine/types";
 import { expect, test, type Person } from "./room";
 
 const PORT = 8766;
@@ -61,9 +62,9 @@ function random(seed: number): () => number {
 }
 
 /** A board of strokes, rectangles, ellipses and notes over the part a page shows. */
-function board(): object[] {
+function board(): BoardObject[] {
   const r = random(7);
-  const objects: object[] = [];
+  const objects: BoardObject[] = [];
   for (let i = 0; i < OBJECTS; i++) {
     const x = 80 + r() * 1000;
     const y = 120 + r() * 560;
@@ -74,7 +75,7 @@ function board(): object[] {
       for (let k = 0; k < 12; k++) points.push(Math.round(x + k * 4), Math.round(y + Math.sin(k) * 10));
       objects.push({ id, type: "stroke", points, color: "#1e1e1e", width: 2 });
     } else if (kind === 1 || kind === 2) {
-      objects.push({ id, type: kind === 1 ? "rect" : "ellipse", x, y, w: 20 + r() * 40, h: 20 + r() * 40, color: "#1971c2", width: 2 });
+      objects.push({ id, type: "shape", shape: kind === 1 ? "rect" : "ellipse", x, y, w: 20 + r() * 40, h: 20 + r() * 40, color: "#1971c2", width: 2 });
     } else {
       objects.push({ id, type: "note", x, y, w: 60, h: 60, text: `n${i}`, color: "#ffec99" });
     }
@@ -166,7 +167,8 @@ test("Eight people on a board of 2000 objects for a minute: the same board every
   const created = await fetch(`http://127.0.0.1:${PORT}/api/rooms`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ objects: board(), version: FORMAT_VERSION }),
+    // As a browser sends it: strokes compact (ADR-6HRH9JCS).
+    body: JSON.stringify({ objects: board().map(storedObject), version: FORMAT_VERSION }),
   });
   expect(created.ok).toBe(true);
   const { id } = (await created.json()) as { id: string };

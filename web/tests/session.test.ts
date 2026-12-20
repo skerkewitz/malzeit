@@ -4,11 +4,14 @@ import type { Patch } from "../src/engine/patch";
 import type { BoardObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
 import { drawablePatches, RoomSession } from "../src/room/session";
+import { encodePoints } from "../src/engine/strokes";
 import { SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "../src/room/transport";
 import { FakeEngine } from "./fakeEngine";
 
 const note = (id: string, x = 0): BoardObject => ({ id, type: "note", x, y: 0, w: 100, h: 100, text: "", color: "#ffec99" });
 const stroke = (id: string): BoardObject => ({ id, type: "stroke", points: [0, 0, 10, 10], color: "#1e1e1e", width: 3 });
+/** The stroke as the room's messages carry it, its points as compact text (ADR-6HRH9JCS). */
+const sent = (id: string) => ({ ...stroke(id), points: encodePoints([0, 0, 10, 10]) });
 
 class FakeTransport implements Transport {
   readonly batches: Outgoing[][] = [];
@@ -197,7 +200,7 @@ describe("a room session", () => {
     transport.deliver({ type: "welcome", seq: 3, objects: [note("n"), stroke("lost"), stroke("theirs")], people: [anna, stefan], you: anna, applied: [ids[0]] });
     frame();
     const resent = transport.batches.slice(before).flat().filter((m) => m.type === "change");
-    expect(resent.map((m) => (m.patches as Patch[])[0])).toEqual([{ add: stroke("later") }]);
+    expect(resent.map((m) => (m.patches as Patch[])[0])).toEqual([{ add: sent("later") }]);
     expect(engine.ids).toEqual(["n", "lost", "theirs", "later"]);
   });
 
@@ -211,7 +214,7 @@ describe("a room session", () => {
     session.leave();
     expect(transport.last!.map((m) => m.type)).toEqual(["change", "change", "leave"]);
     expect(transport.last!.map((m) => (m.patches as Patch[] | undefined)?.[0])).toEqual([
-      { add: stroke("on its way") },
+      { add: sent("on its way") },
       { set: "n", props: { text: "Last words" } },
       undefined,
     ]);
@@ -362,5 +365,23 @@ describe("drawablePatches", () => {
         "junk",
       ]),
     ).toEqual([{ set: "n", props: { x: 5 } }, { remove: "n" }]);
+  });
+
+  it("reads strokes as compact text, and as lists a browser of version 3 sent before a newer one joined", () => {
+    const objects = [stroke("s")];
+    const moved = encodePoints([5, 5, 15.25, 15]);
+    expect(
+      drawablePatches(objects, [
+        { add: sent("a") },
+        { add: { ...stroke("b"), points: [1.04, 2, 3, 4] } },
+        { set: "s", props: { points: moved } },
+        { add: { ...stroke("c"), points: "g" } },
+        { set: "s", props: { points: "A" } },
+      ]),
+    ).toEqual([
+      { add: stroke("a") },
+      { add: { ...stroke("b"), points: [1, 2, 3, 4] } },
+      { set: "s", props: { points: [5, 5, 15.3, 15] } },
+    ]);
   });
 });

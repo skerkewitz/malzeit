@@ -69,12 +69,6 @@ export function isFilled(o: ShapeObject): boolean {
   return o.fill !== undefined;
 }
 
-/** A rectangle or ellipse with nothing malzeit 0.2.0 does not know, which files write in the
- * old form (board-files spec, "Files older malzeit can open"). */
-export function isPlain(o: ShapeObject): boolean {
-  return (o.shape === "rect" || o.shape === "ellipse") && o.fill === undefined && o.outline === undefined && !o.text && o.textSize === undefined && o.fit === undefined;
-}
-
 /** The dash pattern of an outline, which scales with its width. */
 export function dashPattern(o: ShapeObject): number[] {
   if (o.outline === "dashed") return [4 * o.width, 3 * o.width];

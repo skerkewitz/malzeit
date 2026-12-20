@@ -1,7 +1,9 @@
 // The board format: the version and the check every object from outside passes, for files,
 // the clipboard and the browser's storage (board-files spec, ADR-6HK9Y5RS).
+import type { Patch } from "./patch";
 import { fromBase64, isPictureName, pictureFrom, toBase64, type Picture } from "./picture";
-import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isPlain, isShapeKind } from "./shapes";
+import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isShapeKind } from "./shapes";
+import { decodePoints, encodePoints, pointsOnTenth } from "./strokes";
 import { COLORS, NOTE_COLORS } from "./style";
 import type { Binding, BoardObject, ImageObject, ShapeObject } from "./types";
 
@@ -11,15 +13,13 @@ export const MAX_SOURCE = 50_000;
 export const MAX_IMAGE_NAME = 200;
 export const MAX_IMAGE_DESCRIPTION = 5000;
 
-/** The format version written for a board with shapes malzeit 0.2.0 does not know (ADR-6HPC35GD);
- * files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 3;
-/** The version written for a board with images and only plain rectangles and ellipses, the
- * one malzeit 0.2.0 reads. */
-export const IMAGES_VERSION = 2;
-/** The version written for a board without images and with only plain rectangles and
- * ellipses, the one malzeit 0.1.0 reads (board-files spec, "Files older malzeit can open"). */
-export const FIRST_VERSION = 1;
+/** The format version malzeit writes, always (ADR-6HRH9KN6): strokes hold their points as
+ * compact text (ADR-6HRH9JCS). Files with a higher one come from a newer malzeit. */
+export const FORMAT_VERSION = 4;
+/** The version malzeit 0.2.0 wrote, the first with the `images` table. */
+const IMAGES_VERSION = 2;
+/** The version malzeit 0.1.0 wrote. Version 3 came with the shapes of ADR-6HPC35GD. */
+const FIRST_VERSION = 1;
 
 export type BoardError = "not-malzeit" | "newer" | "invalid";
 
@@ -33,11 +33,10 @@ export interface BoardContent {
 export type PictureLookup = (name: string) => Picture | undefined;
 
 /**
- * The data a board is written as, in files and on the clipboard, in the oldest version that
- * holds it (ADR-6HPC35GD): version 1 without images, version 2 with an `images` table that holds
- * each picture once, both with shapes as `rect` and `ellipse` objects; version 3, with the
- * table for images, when a shape is of another kind or has a fill, a dashed or dotted outline
- * or text. Images whose picture `pictureOf` does not have are left out; `missing` counts them.
+ * The data a board is written as, in files and on the clipboard: version FORMAT_VERSION with
+ * the objects as storedObject writes them and, for images, an `images` table that holds each
+ * picture once. Images whose picture `pictureOf` does not have are left out; `missing` counts
+ * them.
  */
 export function boardData(objects: readonly BoardObject[], pictureOf: PictureLookup = () => undefined): { data: Record<string, unknown>; missing: number } {
   const images: Record<string, { type: string; data: string }> = {};
@@ -56,22 +55,37 @@ export function boardData(objects: readonly BoardObject[], pictureOf: PictureLoo
   }
   const ids = new Set(kept.map((o) => o.id));
   const clean = missing ? kept.map((o) => withoutLooseEnds(o, ids)) : kept;
-  const hasImages = Object.keys(images).length > 0;
-  const form = oldestForm(clean);
-  return { data: hasImages ? { ...form, images } : form, missing };
+  const form = storedForm(clean);
+  return { data: Object.keys(images).length ? { ...form, images } : form, missing };
 }
 
-/** The version and objects of the oldest format that holds `objects` (see boardData), for
- * files, the clipboard and the browser's storage. */
-export function oldestForm(objects: readonly BoardObject[]): { malzeit: number; objects: unknown[] } {
-  if (objects.some((o) => o.type === "shape" && !isPlain(o))) return { malzeit: FORMAT_VERSION, objects: [...objects] };
-  const hasImages = objects.some((o) => o.type === "image");
-  return { malzeit: hasImages ? IMAGES_VERSION : FIRST_VERSION, objects: objects.map((o) => (o.type === "shape" ? oldShape(o) : o)) };
+/** The version and objects of a board as malzeit writes it, without the pictures: for files,
+ * the clipboard and the browser's storage. */
+export function storedForm(objects: readonly BoardObject[]): { malzeit: number; objects: unknown[] } {
+  return { malzeit: FORMAT_VERSION, objects: objects.map(storedObject) };
 }
 
-/** A plain rectangle or ellipse as malzeit 0.2.0 and older write it. */
-function oldShape(o: ShapeObject): Record<string, unknown> {
-  return { id: o.id, type: o.shape, x: o.x, y: o.y, w: o.w, h: o.h, color: o.color, width: o.width };
+/** `o` as files, the browser's storage and a room's messages hold it: a stroke's points as
+ * compact text (ADR-6HRH9JCS), every other object as it is. */
+export function storedObject(o: BoardObject): unknown {
+  return o.type === "stroke" ? { ...o, points: encodePoints(o.points) } : o;
+}
+
+/** `patch` as a room's messages carry it: objects and points as storedObject writes them. */
+export function storedPatch(patch: Patch): unknown {
+  if ("add" in patch) return { ...patch, add: storedObject(patch.add) };
+  if ("set" in patch && Array.isArray(patch.props.points)) return { ...patch, props: { ...patch.props, points: encodePoints(patch.props.points as number[]) } };
+  return patch;
+}
+
+/** The object of `raw` as files from version 4 and a room's messages hold it, as checkedObject
+ * returns it, or null. A stroke's points must be compact text; with `either`, as in a room
+ * whose board a browser of version 3 began, a list of numbers is taken too. */
+export function readStored(raw: unknown, options: { either?: boolean } = {}): BoardObject | null {
+  if (!isRecord(raw) || raw.type !== "stroke") return checkedObject(raw);
+  if (typeof raw.points !== "string") return options.either ? checkedObject(raw) : null;
+  const points = decodePoints(raw.points);
+  return points && checkedObject({ ...raw, points });
 }
 
 /** The board as the text of a `.malzeit` file (see boardData). */
@@ -101,7 +115,7 @@ export function parseBoard(text: string, options: { picturesElsewhere?: boolean 
 export function readBoard(data: unknown, options: { picturesElsewhere?: boolean } = {}): BoardContent | { error: BoardError } {
   if (!isRecord(data) || typeof data.malzeit !== "number") return { error: "not-malzeit" };
   if (data.malzeit > FORMAT_VERSION) return { error: "newer" };
-  if (![FIRST_VERSION, IMAGES_VERSION, FORMAT_VERSION].includes(data.malzeit) || !Array.isArray(data.objects)) return { error: "not-malzeit" };
+  if (!Number.isInteger(data.malzeit) || data.malzeit < FIRST_VERSION || !Array.isArray(data.objects)) return { error: "not-malzeit" };
   const pictures = new Map<string, Picture>();
   if (data.malzeit >= IMAGES_VERSION && data.images !== undefined) {
     if (!isRecord(data.images)) return { error: "invalid" };
@@ -114,8 +128,12 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   const objects: BoardObject[] = [];
   const ids = new Set<string>();
   const used = new Set<string>();
+  // Each older version comes up to this one on the way in: version 1 and 2 rectangles and
+  // ellipses become shapes (checkedObject, ADR-6HPC35GD), the points of strokes before version 4
+  // move to the tenth (checkedObject), and from version 4 they are read from their text.
+  const compact = data.malzeit >= FORMAT_VERSION;
   for (const raw of data.objects) {
-    const o = checkedObject(raw);
+    const o = compact ? readStored(raw) : checkedObject(raw);
     if (!o || ids.has(o.id)) return { error: "invalid" };
     if (o.type === "image") {
       if (!pictures.has(o.picture) && !options.picturesElsewhere) return { error: "invalid" };
@@ -204,7 +222,8 @@ export function checkedObject(raw: unknown): BoardObject | null {
     case "stroke": {
       const points = raw.points;
       if (!lined || !Array.isArray(points) || points.length < 2 || points.length % 2 || !points.every(isNumber)) return null;
-      return { id, type: "stroke", points: [...points], color: color as string, width: raw.width as number };
+      // On the tenth, as every stroke is kept (ADR-6HRH9JCS): the step from older versions.
+      return { id, type: "stroke", points: pointsOnTenth(points), color: color as string, width: raw.width as number };
     }
     case "line":
     case "arrow": {

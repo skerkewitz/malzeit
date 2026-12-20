@@ -24,7 +24,8 @@ save-page action SHALL NOT run. Saving SHALL NOT change the board, the view or t
 A `.malzeit` file SHALL be JSON that holds a format version and every object on the board in
 drawing order, with all its properties, including the ends of lines and arrows stuck to other
 objects, the kind, fill, outline style and text of shapes, and the pictures of its images, each
-once. It SHALL NOT hold the view, the selection or the history.
+once. The points of a pen stroke SHALL be rounded to a tenth of a canvas unit and written as
+compact text. It SHALL NOT hold the view, the selection or the history.
 
 #### Scenario: Everything comes back
 - **WHEN** the user saves a board with a stroke, a red thick line, an ellipse, a text, a pink note and an arrow stuck to the note, and opens the file again
@@ -37,6 +38,10 @@ once. It SHALL NOT hold the view, the selection or the history.
 #### Scenario: Shapes come back
 - **WHEN** the user saves a board with a dashed cylinder filled light grey holding "orders" in large text that grows, and opens the file again
 - **THEN** the cylinder is back with the same fill, outline, text, text size and fit
+
+#### Scenario: Strokes take little room
+- **WHEN** the user saves a board of nine 4K screens full of handwriting, about 4,000 objects and 700,000 pen points
+- **THEN** the file is smaller than 4 MB, and opened again it shows every stroke where it was
 
 ### Requirement: File name
 A saved file SHALL take the board's name: the name given at the top left (see `page-layout`),
@@ -138,32 +143,6 @@ room and SHALL change nothing for the others.
 - **WHEN** Anna opens a file in a room and cancels the question
 - **THEN** the room's board is unchanged on both boards
 
-### Requirement: Files older malzeit can open
-A board SHALL be saved in the format of the oldest malzeit that shows all of it: the format of
-malzeit 0.1.0 for a board without images whose shapes are all rectangles and ellipses without
-fill or text and with a solid outline; the format of malzeit 0.2.0 for such a board with
-images; a newer format otherwise. Files saved by malzeit 0.1.0 and 0.2.0 SHALL open as before.
-
-#### Scenario: No images
-- **WHEN** the user saves a board with two notes and an arrow
-- **THEN** malzeit 0.1.0 opens the file
-
-#### Scenario: With images
-- **WHEN** the user saves a board with an image and opens it in malzeit 0.1.0
-- **THEN** malzeit 0.1.0 says that a newer malzeit wrote the file
-
-#### Scenario: Plain shapes
-- **WHEN** the user saves a board with a rectangle and an ellipse, both without fill or text and with solid outlines
-- **THEN** malzeit 0.1.0 opens the file and shows both
-
-#### Scenario: A new shape
-- **WHEN** the user saves a board with a diamond, or with a rectangle that holds text, and opens it in malzeit 0.2.0
-- **THEN** malzeit 0.2.0 says that a newer malzeit wrote the file
-
-#### Scenario: An old file
-- **WHEN** the user opens a file saved by malzeit 0.2.0 with a rectangle, an ellipse and an image
-- **THEN** the rectangle and the ellipse are shapes of those kinds without fill or text, and can be given a fill and text
-
 ### Requirement: Start a new board
 New board in the menu (see `page-layout`) SHALL replace the board with an empty one, outside a
 room. When the board is not empty, malzeit SHALL first ask whether to start a new board, saying
@@ -186,3 +165,28 @@ board's origin at the top left; the browser SHALL keep it in place of the old on
 #### Scenario: An empty board
 - **WHEN** the board is empty and the user clicks "New board"
 - **THEN** no question is asked
+
+### Requirement: Every board in the newest format
+A board SHALL be saved, copied and kept in the browser in the newest format version, whatever
+it holds. A malzeit older than that format SHALL say that a newer malzeit wrote the file.
+
+#### Scenario: Nothing new on the board
+- **WHEN** the user saves a board with two notes and an arrow, and opens the file in malzeit 0.2.0
+- **THEN** malzeit 0.2.0 says that a newer malzeit wrote the file
+
+#### Scenario: Plain shapes
+- **WHEN** the user saves a board with a rectangle and an ellipse, both without fill or text
+- **THEN** the file holds them as shapes of those kinds, in the newest format
+
+### Requirement: Files of older malzeit
+Files saved by every older malzeit SHALL open with all their objects. Rectangles and ellipses of
+malzeit 0.2.0 and older SHALL become shapes of those kinds without fill or text, and the points of
+strokes saved before the newest format SHALL be rounded to a tenth of a canvas unit.
+
+#### Scenario: An old file
+- **WHEN** the user opens a file saved by malzeit 0.2.0 with a rectangle, an ellipse and an image
+- **THEN** the rectangle and the ellipse are shapes of those kinds without fill or text, and can be given a fill and text
+
+#### Scenario: An old stroke
+- **WHEN** the user opens a file saved by malzeit 0.1.0 with a stroke
+- **THEN** the stroke is drawn where it was, its points rounded to a tenth of a canvas unit

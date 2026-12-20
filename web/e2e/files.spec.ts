@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { Board, expect, test, toolbar, kindOf, type BoardObject } from "./fixtures";
 import { openFile, question, save } from "./files";
 import { images, pastePicture } from "./pictures";
+import { FORMAT_VERSION, storedObject } from "../src/engine/format";
+import type { BoardObject as EngineObject } from "../src/engine/types";
 
 /** Drops a file with the given name and content on the page at (x, y). */
 async function dropFile(board: Board, name: string, content: string, x: number, y: number): Promise<void> {
@@ -52,7 +54,7 @@ async function note(board: Board, x: number, y: number, text: string): Promise<v
 }
 
 /** An object as files of version 1 and 2 hold it: a shape as a `rect` or `ellipse` object
- * (board-files spec, "Files older malzeit can open"). */
+ * (board-files spec, "Files of older malzeit"). */
 function oldForm(o: BoardObject): BoardObject {
   if (o.type !== "shape") return o;
   return { id: o.id, type: o.shape as string, x: o.x, y: o.y, w: o.w, h: o.h, color: o.color, width: o.width };
@@ -83,9 +85,9 @@ test("Ctrl+S downloads the board as a .malzeit file", async ({ board }) => {
   await note(board, 600, 400, "API");
   const { name, data } = await save(board);
   expect(name).toMatch(/^malzeit-\d{4}-\d{2}-\d{2}-\d{4}\.malzeit$/);
-  expect(data.malzeit).toBe(1);
-  // A plain rectangle is written as malzeit 0.1.0 writes it.
-  expect(data.objects).toEqual((await board.objects()).map(oldForm));
+  // Every board in the newest version, also one malzeit 0.1.0 could show (ADR-6HRH9KN6).
+  expect(data.malzeit).toBe(FORMAT_VERSION);
+  expect(data.objects).toEqual(await board.objects());
   // Saving changes nothing on the board.
   await expect(board.history("Undo")).toBeEnabled();
   expect(await board.objects()).toHaveLength(2);
@@ -128,7 +130,9 @@ test("a file holds every kind of object with all its properties", async ({ board
   const { data } = await save(board);
   const objects = await board.objects();
   expect(objects.map(kindOf)).toEqual(["stroke", "line", "ellipse", "text", "note", "arrow"]);
-  expect(data.objects).toEqual(objects.map(oldForm));
+  // The stroke's points as compact text (ADR-6HRH9JCS), the rest as on the board.
+  expect(data.objects).toEqual(objects.map((o) => storedObject(o as unknown as EngineObject)));
+  expect(data.objects[0]!.points).toEqual(expect.any(String));
   expect(data.objects[1]).toMatchObject({ color: "#e03131", width: 6 });
   expect(data.objects[4]).toMatchObject({ color: "#fcc2d7" });
   expect(data.objects[5]).toMatchObject({ end: { id: objects[4].id } });
@@ -222,7 +226,7 @@ test("an opened board is saved under the file's name", async ({ board }) => {
 
 for (const [what, name, content, says] of [
   ["a picture", "photo.png", "\x89PNG\r\n\x1a\n\0\0\0\rIHDR", /not a malzeit board/],
-  ["a newer format", "future.malzeit", boardFile([], 4), /newer version of malzeit/],
+  ["a newer format", "future.malzeit", boardFile([], FORMAT_VERSION + 1), /newer version of malzeit/],
   ["an object malzeit cannot draw", "odd.malzeit", boardFile([{ id: "x", type: "hexagon" }]), /cannot draw/],
   ["a picture of 30,000 by 30,000 pixels", "huge.malzeit", imageFile(30_000, 30_000), /cannot draw/],
 ] as const) {
@@ -361,7 +365,7 @@ test.describe("Shapes in files", () => {
     const objects = await board.objects();
     expect(objects[0]).toMatchObject({ shape: "cylinder", fill: "#f1f3f5", outline: "dashed", text: "orders", textSize: 36, fit: "grow" });
     const { name, data } = await save(board);
-    expect(data.malzeit).toBe(3);
+    expect(data.malzeit).toBe(FORMAT_VERSION);
     expect(data.objects).toEqual(objects);
     const context = await browser.newContext({ baseURL: baseURL! });
     const other = new Board(await context.newPage());
@@ -372,36 +376,18 @@ test.describe("Shapes in files", () => {
     await context.close();
   });
 
-  test("Plain shapes: a rectangle and an ellipse are saved as version 1 in their old form", async ({ board }) => {
+  test("Every board in the newest format: plain shapes are saved as shapes", async ({ board }) => {
     await board.press("r");
     await board.drag([[200, 200], [300, 300]]);
     await board.press("o");
     await board.drag([[400, 200], [500, 300]]);
     const { data } = await save(board);
-    expect(data.malzeit).toBe(1);
-    expect(data.objects.map((o) => o.type)).toEqual(["rect", "ellipse"]);
-    expect(data.objects[0]).not.toHaveProperty("shape");
+    expect(data.malzeit).toBe(FORMAT_VERSION);
+    expect(data.objects.map(kindOf)).toEqual(["rect", "ellipse"]);
+    expect(data.objects[0]).toMatchObject({ type: "shape", shape: "rect" });
   });
 
-  test("A new shape: a diamond, or a rectangle with text, is saved as version 3", async ({ board, page }) => {
-    await board.chooseShape("Diamond");
-    await board.drag([[200, 200], [300, 300]]);
-    expect((await save(board)).data.malzeit).toBe(3);
-    await board.press("Control+a");
-    await board.press("Delete");
-    await board.chooseShape("Rectangle");
-    await board.drag([[200, 200], [300, 300]]);
-    expect((await save(board)).data.malzeit).toBe(1);
-    await board.press("v");
-    await page.mouse.dblclick(250, 250);
-    await page.keyboard.type("API");
-    await board.press("Escape");
-    const { data } = await save(board);
-    expect(data.malzeit).toBe(3);
-    expect(data.objects[0]).toMatchObject({ type: "shape", shape: "rect", text: "API" });
-  });
-
-  test("An old file: a board with an image and plain shapes is version 2, and opens with shapes that take a fill and text", async ({ board, page }) => {
+  test("An old file: a board of malzeit 0.2.0 with an image and plain shapes opens with shapes that take a fill and text", async ({ board, page }) => {
     await board.press("r");
     await board.drag([[200, 200], [400, 300]]);
     await board.press("o");
@@ -411,12 +397,12 @@ test.describe("Shapes in files", () => {
     await board.press("Escape");
     const { name, data } = await save(board);
     // What malzeit 0.2.0 writes and reads: rectangles and ellipses in their old form.
-    expect(data.malzeit).toBe(2);
-    expect(data.objects.map((o) => o.type)).toEqual(["rect", "ellipse", "image"]);
-    await openFile(board, name, JSON.stringify(data));
+    const old = { malzeit: 2, objects: data.objects.map(oldForm), images: data.images };
+    expect(old.objects.map((o) => o.type)).toEqual(["rect", "ellipse", "image"]);
+    await openFile(board, name, JSON.stringify(old));
     const objects = await board.objects();
     expect(objects.map(kindOf)).toEqual(["rect", "ellipse", "image"]);
-    expect(objects[0]).toEqual({ ...data.objects[0], type: "shape", shape: "rect" });
+    expect(objects[0]).toEqual({ ...old.objects[0], type: "shape", shape: "rect" });
     const { x, y, zoom } = await board.view();
     const at = (bx: number, by: number): [number, number] => [(bx - x) * zoom, (by - y) * zoom];
     await board.press("v");

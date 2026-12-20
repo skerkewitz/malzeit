@@ -1,5 +1,6 @@
 // board-storage.
 import { Board, expect, test, toolbar } from "./fixtures";
+import { FORMAT_VERSION } from "../src/engine/format";
 
 async function note(board: Board, x: number, y: number, text: string): Promise<void> {
   await board.press("n");
@@ -50,6 +51,19 @@ test("after a reload the board is back in the same view, with no history and no 
   expect(await board.selection()).toEqual([]);
   await expect(board.history("Undo")).toBeDisabled();
   await expect(page).toHaveTitle("\u2022 malzeit");
+});
+
+test("the browser keeps strokes in the newest file format, compact, and they come back the same", async ({ board, page }) => {
+  await board.drag([[200, 300], [260, 340], [330, 310], [400, 360]]);
+  const objects = await board.objects();
+  await keptIds(board, [objects[0]!.id]);
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("malzeit.board")!) as { malzeit: number; objects: { points: unknown }[] });
+  expect(kept.malzeit).toBe(FORMAT_VERSION);
+  expect(kept.objects[0]!.points).toEqual(expect.any(String));
+  await page.reload();
+  await expect(toolbar(page)).toBeVisible();
+  await board.frame();
+  expect(await board.objects()).toEqual(objects);
 });
 
 test("a board with unsaved changes comes back unsaved, with its name, after the tab is closed", async ({ board, page }) => {

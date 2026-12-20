@@ -5,6 +5,7 @@ import { headEnd, recognize, type Recognized } from "../recognize";
 import { arrowFrom, shapeObject } from "../tidy";
 import { drawObject } from "../render";
 import { StrokeBuilder } from "../smoothing";
+import { pointsOnTenth } from "../strokes";
 import { newId } from "../ids";
 import type { BoardObject, LineObject, Stroke } from "../types";
 import { stickTarget, stuck } from "./shape";
@@ -61,7 +62,7 @@ export class PenTool implements Tool {
     if (!drawing) return;
     this.drawing = null;
     const { id, builder, color, width } = drawing;
-    const stroke: Stroke = { id, type: "stroke", points: builder.finish(), color, width };
+    const stroke: Stroke = { id, type: "stroke", points: pointsOnTenth(builder.finish()), color, width };
     // The trigger is the release (design.md, "Settled by the prototype"); a lost pointer keeps
     // the stroke as drawn.
     const candidate = recognizing && this.ctx.recognition().on ? this.candidate(stroke.points, this.ctx.changeCount()) : null;

@@ -2,7 +2,7 @@
 // board-storage spec). The fixtures were made by those versions' own apps:
 // tests/fixtures/README.md says how.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseBoard, serializeBoard } from "../src/engine/format";
+import { FORMAT_VERSION, parseBoard, serializeBoard } from "../src/engine/format";
 import type { Picture } from "../src/engine/picture";
 import type { BoardObject } from "../src/engine/types";
 import { restoreBoard } from "../src/ui/storage";
@@ -25,10 +25,15 @@ describe.each(VERSIONS)("the board saved by malzeit %s", (version) => {
     expect(new Set(board.pictures.map((p) => p.name))).toEqual(shown);
   });
 
-  it("is saved again as the same file", () => {
+  it("is saved again in this version, with the same objects and pictures", () => {
     const board = opened(version);
     const pictures = new Map(board.pictures.map((p) => [p.name, p]));
-    expect(JSON.parse(serializeBoard(board.objects, (name) => pictures.get(name)))).toEqual(JSON.parse(fixture(`${version}.malzeit`)));
+    const text = serializeBoard(board.objects, (name) => pictures.get(name));
+    const old = JSON.parse(fixture(`${version}.malzeit`));
+    const saved = JSON.parse(text);
+    expect(saved.malzeit).toBe(FORMAT_VERSION);
+    expect(saved.images).toEqual(old.images);
+    expect(parseBoard(text)).toEqual(board);
   });
 });
 

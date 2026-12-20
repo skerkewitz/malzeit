@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { copiesAt, fromHtml, toClipboard } from "../src/engine/clipboard";
+import { FORMAT_VERSION } from "../src/engine/format";
 import { pictureFrom } from "../src/engine/picture";
 import type { Measure } from "../src/engine/text";
 import type { BoardObject, LineObject, ShapeObject } from "../src/engine/types";
@@ -31,12 +32,17 @@ describe("toClipboard", () => {
     expect(toClipboard([api, ok, other]).text).toBe("API\nok?");
   });
 
-  it("carries plain rectangles in the form malzeit 0.2.0 pastes, and new shapes in version 3", () => {
+  it("carries the objects as a file of this version holds them, strokes compact (ADR-6HRH9KN6)", () => {
     const payload = (objects: BoardObject[]) => JSON.parse(decodeURIComponent(/data-malzeit="([^"]*)"/.exec(toClipboard(objects).html)![1]));
-    expect(payload([rect])).toEqual({ malzeit: 1, objects: [{ id: "r", type: "rect", x: 0, y: 0, w: 100, h: 50, ...c }] });
+    expect(payload([rect])).toEqual({ malzeit: FORMAT_VERSION, objects: [rect] });
+    expect(payload([stroke]).objects[0].points).toEqual(expect.any(String));
     const cloud: BoardObject = { ...(rect as ShapeObject), shape: "cloud", fill: "#d0ebff" };
-    expect(payload([cloud]).malzeit).toBe(3);
     expect(fromHtml(toClipboard([cloud]).html)?.objects).toEqual([cloud]);
+  });
+
+  it("takes what an older malzeit copied", () => {
+    const old = { id: "r", type: "rect", x: 0, y: 0, w: 100, h: 50, ...c };
+    expect(fromHtml(html({ malzeit: 1, objects: [old, stroke] }))?.objects).toEqual([rect, stroke]);
   });
 
   it("writes the source of a diagram as plain text, between the texts in board order", () => {
@@ -65,7 +71,7 @@ describe("fromHtml", () => {
   it("refuses HTML without a payload, a broken one, or one of another version", () => {
     expect(fromHtml("<p>hello</p>")).toBeNull();
     expect(fromHtml('<div data-malzeit="%7Bbroken">')).toBeNull();
-    expect(fromHtml(html({ malzeit: 4, objects: [rect] }))).toBeNull();
+    expect(fromHtml(html({ malzeit: FORMAT_VERSION + 1, objects: [rect] }))).toBeNull();
     expect(fromHtml(html({ malzeit: 1, objects: [] }))).toBeNull();
   });
 

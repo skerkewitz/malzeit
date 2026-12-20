@@ -28,8 +28,8 @@ test.describe("The menu", () => {
     await page.getByRole("button", { name: "Main menu" }).click();
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Save", exact: true }).click()]);
     expect(download.suggestedFilename()).toMatch(/\.malzeit$/);
-    const data = JSON.parse(await readFile((await download.path())!, "utf8")) as { objects: { type: string }[] };
-    expect(data.objects.map((o) => o.type)).toEqual(["rect"]);
+    const data = JSON.parse(await readFile((await download.path())!, "utf8")) as { objects: { type: string; shape?: string }[] };
+    expect(data.objects.map((o) => [o.type, o.shape])).toEqual([["shape", "rect"]]);
     await expect(page.getByRole("menu")).toHaveCount(0);
   });
 
