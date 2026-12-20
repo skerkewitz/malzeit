@@ -133,3 +133,24 @@ jobs:
           name: e2e-results
           path: web/test-results/
           retention-days: 7
+
+  # Windows is a target (malzeit.cmd, build.cmd): the server tests and the build script run
+  # there too. The browser tests do not.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Use SHA-256 for new git repositories
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Server tests
+        run: python -m unittest discover -s server/tests -t server -v
+      # npm ci, the build and dev/package.py, as a Windows user runs them.
+      - name: Build and release zip (build.cmd)
+        shell: cmd
+        run: build.cmd
