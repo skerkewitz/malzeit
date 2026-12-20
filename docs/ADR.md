@@ -33,7 +33,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HKP79KV | [Boards are saved as files through the browser and kept in its local storage](adr/6HKP79KV-boards-are-saved-as-files-through-the-browser-and.md) | Accepted; amended by ADR-6HM066BZ | 2026-12-18 |
 | ADR-6HKVVH0Q | [Selection attributes are edited in an inspector beside the board, long text in a window-modal editor](adr/6HKVVH0Q-selection-attributes-are-edited-in-an-inspector.md) | Accepted; amended by ADR-6HP8KHFY | 2026-12-19 |
 | ADR-6HKVVHXA | [Mermaid diagrams are drawn in the browser by the bundled Mermaid from their source](adr/6HKVVHXA-mermaid-diagrams-are-drawn-in-the-browser-by-the.md) | Accepted | 2026-12-19 |
-| ADR-6HM0645P | [Everyone in a room draws at the same time, and the server orders the changes](adr/6HM0645P-everyone-in-a-room-draws-at-the-same-time-and-the.md) | Accepted; supersedes ADR-6HK9Y421 | 2026-12-19 |
+| ADR-6HM0645P | [Everyone in a room draws at the same time, and the server orders the changes](adr/6HM0645P-everyone-in-a-room-draws-at-the-same-time-and-the.md) | Accepted; supersedes ADR-6HK9Y421; amended by ADR-6HR66APX | 2026-12-19 |
 | ADR-6HM066BZ | [A room's board lives in the server's memory while the server runs](adr/6HM066BZ-a-room-s-board-lives-in-the-server-s-memory-while.md) | Accepted; amends ADR-6HKP79KV; amended by ADR-6HPJB6KJ | 2026-12-19 |
 | ADR-6HNT3ZTP | [Images are bitmap objects whose pictures are stored once by their hash](adr/6HNT3ZTP-images-are-bitmap-objects-whose-pictures-are.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-19 |
 | ADR-6HP8KHFY | [The controls sit around the board by how often they are used, with a quick bar at the selection](adr/6HP8KHFY-the-controls-sit-around-the-board-by-how-often.md) | Accepted; amends ADR-6HKVVH0Q | 2026-12-19 |
@@ -42,4 +42,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HPH4WQX | [A general rule is specified once, in its own spec, for every object type](adr/6HPH4WQX-a-general-rule-is-specified-once-in-its-own-spec.md) | Accepted; amends ADR-6HK9Y0TY | 2026-12-20 |
 | ADR-6HPH4XF4 | [malzeit is for sketches, and a board is built to hold nine full 4K screens](adr/6HPH4XF4-malzeit-is-for-sketches-and-a-board-is-built-to.md) | Accepted | 2026-12-20 |
 | ADR-6HPJB6KJ | [malzeit runs on a laptop or on a shared server, and empty rooms expire](adr/6HPJB6KJ-malzeit-runs-on-a-laptop-or-on-a-shared-server-and.md) | Accepted; amends ADR-6HM066BZ | 2026-12-20 |
-| ADR-6HR66APX | [A room takes no browser that draws an older file format than the room has seen](adr/6HR66APX-a-room-takes-no-browser-that-draws-an-older-file.md) | Accepted | 2026-12-20 |
+| ADR-6HR66APX | [A room takes no browser that draws an older file format than the room has seen](adr/6HR66APX-a-room-takes-no-browser-that-draws-an-older-file.md) | Accepted; amends ADR-6HM0645P | 2026-12-20 |

@@ -176,6 +176,13 @@ file. Each browser tab in a room keeps one connection to the
 server open, and a browser opens at most six to one server, so use rooms in at most five tabs
 of the same browser; one tab per person is the normal case.
 
+Everyone in a room runs the same version of malzeit. Each browser tells the server which
+version of the board format it can draw; a room takes no browser that draws less than the
+newest one that joined it. A tab that was open while the server was upgraded, and someone who
+joins with the newer version, therefore cannot share a room: the older tab says that the room
+uses a newer malzeit and offers to reload the page, which brings the new version
+([ADR-6HR66APX](docs/adr/6HR66APX-a-room-takes-no-browser-that-draws-an-older-file.md)).
+
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
 wheel to zoom, or use the buttons at the bottom left, which step through 10% to 800%; click
 the percentage between them to go back to 100%. Add
@@ -220,7 +227,8 @@ WantedBy=multi-user.target
 The server needs no account or folder of its own, which is what `DynamicUser=yes` gives it.
 `journalctl -u malzeit` shows its log: the addresses it printed at start, and one line per
 request other than the messages a room took. Stopping or restarting the service ends every
-room; the browsers keep their copies and offer to share them again.
+room; the browsers keep their copies and offer to share them again. A tab opened before an
+upgrade has to be reloaded before it can share a room on the new server.
 
 What keeps the server's memory within bounds:
 
@@ -294,13 +302,20 @@ to be a problem ([ADR-6HPH4VR6](docs/adr/6HPH4VR6-live-updates-stay-on-server-se
 
 | Request | What it does |
 |---|---|
-| `POST /api/rooms` with `{"objects": [...]}` | Creates a room with that board; answers `{"id": "<uuid>"}`, or 503 when the server is at its limit and every room has someone in it |
+| `POST /api/rooms` with `{"objects": [...], "version": 3}` | Creates a room with that board; answers `{"id": "<uuid>"}`, or 503 when the server is at its limit and every room has someone in it |
 | `GET /r/<uuid>` | The app's page, which then joins the room |
-| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left` |
-| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order |
+| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>&version=3` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left`, and `outdated` when a newer malzeit joins, after which the stream ends |
+| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "version": 3, "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order; 403 from someone not in the room |
 | `PUT /api/rooms/<uuid>/pictures/<hex>` with a PNG or JPEG | Adds a picture to the room under the hex SHA-256 of its bytes, before the change that shows it; refused with 400 for a wrong name, type or hash, and with 413 above 4 MB or when the room's pictures would pass 100 MB |
 | `GET /api/rooms/<uuid>/pictures/<hex>` | The picture's bytes, which never change |
 | `GET /api/addresses` | The links for colleagues the server printed at start |
+
+`version` is the highest board format version the browser can draw (`FORMAT_VERSION` in
+`web/src/engine/format.ts`). A room keeps the highest one it was sent. The three requests
+that carry it are refused with 409 for a lower one, and a browser that joins with a higher one
+takes everyone below it out of the room with `outdated`. A request without a version comes
+from a malzeit older than this check: the event stream and the messages get 404, as for a room
+that is gone, and a new room gets 409.
 
 ## Layout
 
