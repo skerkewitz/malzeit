@@ -24,7 +24,7 @@ async function diagram(board: Board, x = 400, y = 400): Promise<string> {
   return (await board.ids()).at(-1)!;
 }
 
-test("the inspector is open on the first visit and the board ends at its edge", async ({ board }) => {
+test("First visit: the inspector is open and the board ends at its edge", async ({ board }) => {
   await expect(inspector(board)).toBeVisible();
   expect((await inspector(board).boundingBox())!).toMatchObject({ x: 960, width: 240 });
   expect(await canvasWidth(board)).toBe(960);
@@ -89,7 +89,7 @@ test("Nothing selected: a short hint and no board name", async ({ board }) => {
   await expect(board.style("Black")).toHaveCount(0);
 });
 
-test("with a diagram selected the inspector shows its source and opens the editor", async ({ board, page }) => {
+test("A diagram selected: the inspector shows its source and opens the editor", async ({ board, page }) => {
   await diagram(board);
   await expect(source(board)).toHaveValue("flowchart LR\n  A[Start] --> B[End]");
   await inspector(board).getByRole("button", { name: "Open editor" }).click();
@@ -114,7 +114,7 @@ test("A rectangle selected: the inspector shows its colours and widths and no te
   await expect(source(board)).toHaveCount(0);
 });
 
-test("every style row of a shape with text fits in the inspector's width", async ({ board, page }) => {
+test("every style row of a shape with text fits in the inspector's width", { tag: "@regression" }, async ({ board, page }) => {
   await board.press("r");
   await board.drag([[100, 500], [300, 650]]);
   await board.press("v");
@@ -141,7 +141,7 @@ test("The shape tool active: kinds, colours, widths, fills and outlines, and no 
   await expect(inspector(board).getByRole("group", { name: "Text fit" })).toHaveCount(0);
 });
 
-test("a stroke and a rectangle selected: the shape rows change only the rectangle", async ({ board }) => {
+test("a stroke and a rectangle selected: the shape rows change only the rectangle", { tag: "@regression" }, async ({ board }) => {
   await board.drag([[600, 500], [700, 550], [650, 600]]);
   await board.press("r");
   await board.drag([[100, 500], [300, 650]]);
@@ -156,19 +156,20 @@ test("a stroke and a rectangle selected: the shape rows change only the rectangl
   expect((await board.objects())[1]).toMatchObject({ shape: "rect", outline: "dashed" });
 });
 
-test("keys typed into the inspector while the board catches up are kept", async ({ board, page }) => {
+test("keys typed into the inspector while the board catches up are kept", { tag: "@regression" }, async ({ board, page }) => {
   await diagram(board);
   await source(board).fill("");
   // A class diagram: Mermaid first loads its code, so drawing it takes a while.
   await page.keyboard.type("classDiagram\n  A <|-- B");
-  // Past the pause the board takes the text and Mermaid starts; the user types on meanwhile.
-  await page.waitForTimeout(310);
+  // After a pause the board takes the text and Mermaid starts; the user types on meanwhile.
+  const onBoard = async () => (await board.objects()).find((o) => o.type === "mermaid")?.source;
+  await expect.poll(onBoard).toBe("classDiagram\n  A <|-- B");
   await page.keyboard.type("\n  B <|-- C\n  C <|-- D", { delay: 15 });
-  await page.waitForTimeout(600);
+  await expect.poll(onBoard).toBe("classDiagram\n  A <|-- B\n  B <|-- C\n  C <|-- D");
   await expect(source(board)).toHaveValue("classDiagram\n  A <|-- B\n  B <|-- C\n  C <|-- D");
 });
 
-test("letters and Delete typed into the inspector change the source, not the board", async ({ board }) => {
+test("Typing letters and Delete in the inspector: they change the source, not the board", async ({ board }) => {
   const id = await diagram(board);
   await source(board).click();
   await source(board).press("Control+End");

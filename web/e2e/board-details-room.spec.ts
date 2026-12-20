@@ -36,7 +36,7 @@ test("Room buttons: with nothing selected the inspector shows New room and Leave
   await expect(inspector(stefan).getByRole("button", { name: "New room" })).toHaveCount(0);
 });
 
-test("Copy the room link from the inspector", async ({ people }) => {
+test("Copy the room link: from the inspector", async ({ people }) => {
   const stefan = await people.open("Stefan");
   const link = await stefan.share();
   await expect(inspector(stefan).getByRole("textbox", { name: "Link to send" })).toHaveValue(link);

@@ -86,7 +86,7 @@ test.describe("The quick bar at the selection", () => {
     expect(b.y + b.height).toBeGreaterThan(370);
   });
 
-  test("the bar follows the view", async ({ board, page }) => {
+  test("the bar follows the view", { tag: "@regression" }, async ({ board, page }) => {
     await rect(board, 400, 300, 560, 400);
     await select(board, 400, 350);
     const before = await box(board.quickBar());
@@ -165,7 +165,7 @@ test.describe("Changes from the quick bar", () => {
     expect(await board.objects()).toHaveLength(1);
   });
 
-  test("Edit source opens the editor beside a diagram on the left half", async ({ board, page }) => {
+  test("Beside the diagram: Edit source opens the editor beside a diagram on the left half", async ({ board, page }) => {
     await page.mouse.move(200, 400);
     await board.press("m");
     const editor = page.getByRole("dialog", { name: "Mermaid source" });
@@ -246,7 +246,7 @@ test.describe("Moving and pinning", () => {
     await expect(linkLines(board)).toHaveCount(0);
   });
 
-  test("Pinned details stay with the image when a rectangle is selected", async ({ board }) => {
+  test("Pinned details stay with the image: also when a rectangle is selected", async ({ board }) => {
     // The rectangle first: picking the rectangle tool would end the pin.
     await rect(board, 600, 600, 700, 700);
     await image(board);
@@ -297,7 +297,7 @@ test.describe("Moving and pinning", () => {
     expect(await board.tool()).toBe("Pen");
   });
 
-  test("the object is deleted, or its deletion undone: the pinned popover is gone and stays gone", async ({ board }) => {
+  test("The object is deleted: the pinned popover is gone, and stays gone when the deletion is undone", async ({ board }) => {
     await image(board);
     await board.quickBar().getByRole("button", { name: "Details" }).click();
     await details(board).getByRole("button", { name: "Pin the details" }).click();
@@ -308,7 +308,7 @@ test.describe("Moving and pinning", () => {
     await expect(details(board)).toHaveCount(0);
   });
 
-  test("Details of an image whose details are pinned brings the popover to the front", async ({ board }) => {
+  test("Details of an image whose details are pinned brings the popover to the front", { tag: "@regression" }, async ({ board }) => {
     await image(board);
     await board.quickBar().getByRole("button", { name: "Details" }).click();
     await details(board).getByRole("button", { name: "Pin the details" }).click();
@@ -318,7 +318,7 @@ test.describe("Moving and pinning", () => {
     await expect(details(board)).toHaveCount(1);
   });
 
-  test("a pinned bar hides while its objects are dragged", async ({ board, page }) => {
+  test("a pinned bar hides while its objects are dragged", { tag: "@regression" }, async ({ board, page }) => {
     await rect(board, 400, 300, 560, 400);
     await select(board, 400, 350);
     await board.quickBar().getByRole("button", { name: "Pin the quick bar" }).click();
@@ -373,7 +373,7 @@ test.describe("Shapes in the quick bar", () => {
     expect(await buttons(board.quickBar())).toEqual(["Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick", "Delete", "Pin the quick bar"]);
   });
 
-  test("a kind through a pinned bar changes only its own shape", async ({ board, page }) => {
+  test("Change through a pinned bar: a kind changes only its own shape", async ({ board, page }) => {
     await rect(board, 200, 300, 300, 400);
     await ellipse(board, 600, 300, 700, 400);
     await select(board, 200, 350);

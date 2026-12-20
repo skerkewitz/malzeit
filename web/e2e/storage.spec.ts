@@ -33,7 +33,7 @@ async function keptIds(board: Board, ids: string[]): Promise<void> {
     .toEqual(ids);
 }
 
-test("after a reload the board is back in the same view, with no history and no selection", async ({ board, page }) => {
+test("Reload: the board is back in the same view, with no history and no selection", async ({ board, page }) => {
   await board.press("r");
   await board.drag([[200, 200], [300, 300]]);
   await note(board, 600, 400, "API");
@@ -53,7 +53,7 @@ test("after a reload the board is back in the same view, with no history and no 
   await expect(page).toHaveTitle("\u2022 malzeit");
 });
 
-test("the browser keeps strokes in the newest file format, compact, and they come back the same", async ({ board, page }) => {
+test("the browser keeps strokes in the newest file format, compact, and they come back the same", { tag: "@regression" }, async ({ board, page }) => {
   await board.drag([[200, 300], [260, 340], [330, 310], [400, 360]]);
   const objects = await board.objects();
   await keptIds(board, [objects[0]!.id]);
@@ -66,8 +66,9 @@ test("the browser keeps strokes in the newest file format, compact, and they com
   expect(await board.objects()).toEqual(objects);
 });
 
-test("a board with unsaved changes comes back unsaved, with its name, after the tab is closed", async ({ board, page }) => {
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), board.menu("Open")]);
+test("Unsaved changes stay unsaved: the board comes back with its name after the tab is closed", async ({ board, page }) => {
+  // Clicking Open only once the browser has answered a frame: see openFile in files.ts.
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), board.frame().then(() => board.menu("Open"))]);
   const file = { malzeit: 1, objects: [{ id: "n", type: "note", x: 100, y: 100, w: 200, h: 200, text: "plan", color: "#ffec99" }] };
   await chooser.setFiles({ name: "architecture.malzeit", mimeType: "application/octet-stream", buffer: Buffer.from(JSON.stringify(file)) });
   await expect(page).toHaveTitle("architecture \u00b7 malzeit");
@@ -82,7 +83,7 @@ test("a board with unsaved changes comes back unsaved, with its name, after the 
   await expect(reopened.page).toHaveTitle("\u2022 architecture \u00b7 malzeit");
 });
 
-test("a reload right after drawing keeps the stroke, and a note still being written", async ({ board, page }) => {
+test("Reload right after drawing: the stroke is kept, and a note still being written", async ({ board, page }) => {
   await board.drag([[200, 400], [500, 400]]);
   await page.reload();
   await expect(toolbar(page)).toBeVisible();
@@ -95,7 +96,7 @@ test("a reload right after drawing keeps the stroke, and a note still being writ
   expect((await board.objects()).map((o) => [o.type, o.text])).toEqual([["stroke", undefined], ["note", "API"]]);
 });
 
-test("with two tabs, the board of the tab changed last is kept", async ({ board, page }) => {
+test("Two tabs: the board of the tab changed last is kept", async ({ board, page }) => {
   const b = await newTab(board);
   await board.drag([[200, 400], [500, 400]]);
   await keptIds(board, await board.ids());
@@ -106,12 +107,13 @@ test("with two tabs, the board of the tab changed last is kept", async ({ board,
   // Panning in tab A, which did not change last, does not bring its board back.
   await page.mouse.move(600, 400);
   await page.mouse.wheel(0, -200);
-  await page.waitForTimeout(600);
+  await expect.poll(async () => (await board.view()).zoom).toBeGreaterThan(1);
+  await board.writesDone();
   const c = await newTab(board);
   expect(await c.ids()).toEqual(bIds);
 });
 
-test("a kept board that cannot be read is ignored", async ({ board, page }) => {
+test("a kept board that cannot be read is ignored", { tag: "@regression" }, async ({ board, page }) => {
   await page.evaluate(() => localStorage.setItem("malzeit.board", "{broken"));
   await page.reload();
   await expect(toolbar(page)).toBeVisible();
@@ -120,7 +122,7 @@ test("a kept board that cannot be read is ignored", async ({ board, page }) => {
   await keptIds(board, await board.ids());
 });
 
-test("when the browser refuses to keep the board, malzeit says so once and goes on", async ({ board, page }) => {
+test("Storage full: malzeit says so once and goes on", async ({ board, page }) => {
   await page.addInitScript(() => {
     Storage.prototype.setItem = () => {
       throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
@@ -134,7 +136,7 @@ test("when the browser refuses to keep the board, malzeit says so once and goes 
   expect((await board.objects()).map((o) => o.type)).toEqual(["stroke"]);
   await page.getByRole("button", { name: "Dismiss" }).click();
   await board.drag([[200, 500], [500, 500]]);
-  await page.waitForTimeout(600);
+  await board.writesDone();
   await expect(alert).toHaveCount(0);
   expect(await board.objects()).toHaveLength(2);
 });

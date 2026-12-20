@@ -22,7 +22,7 @@ async function shape(board: Board, kind: string, x1: number, y1: number, x2: num
   return objects[objects.length - 1];
 }
 
-test("a rectangle spans the two points of the drag, also dragged up and left", async ({ board }) => {
+test("Rectangle: it spans the two points of the drag, also dragged up and left", async ({ board }) => {
   await board.press("r");
   await board.drag([[400, 300], [200, 200]]);
   expect((await board.objects())[0]).toMatchObject({ type: "shape", shape: "rect", x: 200, y: 200, w: 200, h: 100 });
@@ -30,7 +30,7 @@ test("a rectangle spans the two points of the drag, also dragged up and left", a
   expect(await board.ink(400, 250)).toBeGreaterThan(100);
 });
 
-test("an ellipse touches the four sides of its box", async ({ board }) => {
+test("Ellipse: it touches the four sides of its box", async ({ board }) => {
   await board.press("o");
   await board.drag([[200, 200], [400, 300]]);
   expect((await board.objects())[0]).toMatchObject({ type: "shape", shape: "ellipse", x: 200, y: 200, w: 200, h: 100 });
@@ -40,14 +40,14 @@ test("an ellipse touches the four sides of its box", async ({ board }) => {
   expect(await board.ink(200, 200, 2)).toBe(0);
 });
 
-test("a line goes from the first point to the second", async ({ board }) => {
+test("Line: it goes from the first point to the second", async ({ board }) => {
   await board.press("l");
   await board.drag([[200, 200], [400, 300]]);
   expect((await board.objects())[0]).toMatchObject({ type: "line", x1: 200, y1: 200, x2: 400, y2: 300 });
   expect(await board.ink(300, 250)).toBeGreaterThan(100);
 });
 
-test("the rectangle follows the pointer while dragging", async ({ board, page }) => {
+test("Shape follows the pointer: the rectangle follows the pointer while dragging", async ({ board, page }) => {
   await board.press("r");
   await page.mouse.move(200, 200);
   await page.mouse.down();
@@ -64,7 +64,7 @@ test("the rectangle follows the pointer while dragging", async ({ board, page })
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("an arrow dragged to the right has its head on the right, pointing right", async ({ board }) => {
+test("Arrow: dragged to the right, its head is on the right, pointing right", async ({ board }) => {
   await board.press("a");
   await board.drag([[200, 300], [500, 300]]);
   expect((await board.objects())[0]).toMatchObject({ type: "arrow", x1: 200, x2: 500 });
@@ -74,7 +74,7 @@ test("an arrow dragged to the right has its head on the right, pointing right", 
   expect(await board.ink(214, 292)).toBe(0);
 });
 
-test("Shift makes an almost horizontal line horizontal", async ({ board, page }) => {
+test("Almost horizontal line: Shift makes it horizontal", async ({ board, page }) => {
   await board.press("l");
   await page.keyboard.down("Shift");
   await board.drag([[200, 300], [400, 315]]);
@@ -84,7 +84,7 @@ test("Shift makes an almost horizontal line horizontal", async ({ board, page })
   expect(line.x2 as number).toBeCloseTo(200 + Math.hypot(200, 15));
 });
 
-test("Shift makes a square towards the drag", async ({ board, page }) => {
+test("Square: Shift makes a square towards the drag", async ({ board, page }) => {
   await board.press("r");
   await page.keyboard.down("Shift");
   await board.drag([[200, 200], [320, 280]]);
@@ -92,7 +92,7 @@ test("Shift makes a square towards the drag", async ({ board, page }) => {
   expect((await board.objects())[0]).toMatchObject({ x: 200, y: 200, w: 120, h: 120 });
 });
 
-test("pressing Shift during a drag changes the preview without a move", async ({ board, page }) => {
+test("pressing Shift during a drag changes the preview without a move", { tag: "@regression" }, async ({ board, page }) => {
   await board.press("r");
   await page.mouse.move(200, 200);
   await page.mouse.down();
@@ -108,14 +108,14 @@ test("pressing Shift during a drag changes the preview without a move", async ({
   await page.mouse.up();
 });
 
-test("a shape without a fill leaves a stroke inside it visible", async ({ board }) => {
+test("a shape without a fill leaves a stroke inside it visible", { tag: "@regression" }, async ({ board }) => {
   await board.drag([[280, 250], [320, 250]]);
   await board.press("r");
   await board.drag([[200, 200], [400, 300]]);
   expect(await board.ink(300, 250)).toBeGreaterThan(100);
 });
 
-test("a click with a shape tool adds nothing", async ({ board }) => {
+test("Click with the rectangle tool: a click with a shape tool adds nothing", async ({ board }) => {
   for (const key of ["r", "o", "l", "a"]) {
     await board.press(key);
     await board.click(300, 300);
@@ -142,7 +142,7 @@ test.describe("Six shapes", () => {
     expect(front).toBeGreaterThan(0);
   });
 
-  test("Rounded box and cloud stay in their box", async ({ board }) => {
+  test("Rounded box and cloud stay in their box", { tag: "@regression" }, async ({ board }) => {
     expect(await shape(board, "Rounded box", 200, 200, 400, 300)).toMatchObject({ shape: "roundrect" });
     expect(await board.ink(300, 200)).toBeGreaterThan(100);
     expect(await board.ink(201, 201, 1)).toBe(0);
@@ -180,7 +180,7 @@ test.describe("Choose the shape", () => {
     expect(await board.objects()).toEqual([]);
   });
 
-  test("the inspector shows the six shapes for the shape tool", async ({ board }) => {
+  test("The shape tool active: the inspector shows the six shapes", async ({ board }) => {
     await board.press("r");
     for (const name of ["Rectangle", "Ellipse", "Diamond", "Rounded box", "Cylinder", "Cloud"]) await expect(board.style(name)).toBeVisible();
     await expect(board.style("Rectangle")).toHaveAttribute("aria-pressed", "true");
@@ -237,7 +237,7 @@ test.describe("Fill and outline", () => {
     expect(await board.colorAt(300, 250, 0)).toBe(LIGHT_BLUE);
   });
 
-  test("inside a filled diamond the fill shows, outside its outline nothing", async ({ board }) => {
+  test("inside a filled diamond the fill shows, outside its outline nothing", { tag: "@regression" }, async ({ board }) => {
     await board.press("r");
     await board.style("Light blue").click();
     await shape(board, "Diamond", 200, 200, 400, 300);
@@ -246,7 +246,7 @@ test.describe("Fill and outline", () => {
     expect(await board.ink(210, 210, 2)).toBe(0);
   });
 
-  test("the preview while dragging shows the fill", async ({ board, page }) => {
+  test("the preview while dragging shows the fill", { tag: "@regression" }, async ({ board, page }) => {
     await board.press("r");
     await board.style("Light blue").click();
     await page.mouse.move(200, 200);
@@ -292,7 +292,7 @@ test.describe("Fill and outline", () => {
     for (const pressed of await fills.evaluateAll((els) => els.map((el) => el.getAttribute("aria-pressed")))) expect(pressed).toBe("false");
   });
 
-  test("Fill stays for the next shape, through another tool", async ({ board }) => {
+  test("Fill stays for the next shape: also through another tool", async ({ board }) => {
     await board.press("r");
     await board.style("Light green").click();
     await shape(board, "Diamond", 200, 200, 400, 300);
@@ -323,7 +323,7 @@ test.describe("Fill and outline", () => {
     await expect(board.style("Dotted")).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("No fill takes the fill away again", async ({ board }) => {
+  test("No fill takes the fill away again", { tag: "@regression" }, async ({ board }) => {
     await board.press("r");
     await board.style("Light grey").click();
     await board.drag([[200, 200], [400, 300]]);

@@ -116,6 +116,7 @@ The steps are the `sker-pr` skill. For this project:
 - Verify: `python3 dev/verify.py`. It runs what CI runs (`.github/workflows/check.yml`), in
   CI's order, and stops at the first failure: the decision records, OpenSpec in CI's version,
   ruff, the server tests, and in `web/` the types, dead code (knip), duplicate code (jscpd),
+  the scenarios without a browser test (`dev/check_scenarios.py`),
   the build, the unit tests, the release zip and the browser tests. It takes about a minute
   and a half, a minute of it the browser tests; `--skip e2e` leaves those out, a step's name
   runs that step alone, `--list` shows them. Read its warnings: it tells when
