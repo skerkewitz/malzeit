@@ -3,12 +3,13 @@
 // the large one (issue #58).
 import { expect, test, type Person } from "./room";
 
-/** Holds Anna's batches for a while, as a slow network would, so that none arrives before she
- * closes the tab and everything goes with the last batch. */
-async function slowNetwork(anna: Person): Promise<void> {
+/** Holds back every batch Anna sends while the tab is open, as a network too slow to deliver
+ * any of them would, so that the server confirms none of her changes and they all have to go
+ * with the last batch; held batches die with the tab. The last batch goes as a beacon, which
+ * Playwright does not route; should it go as a keepalive request instead, it goes through. */
+async function holdBatches(anna: Person): Promise<void> {
   await anna.page.route("**/api/rooms/*/messages", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 3000));
-    await route.continue().catch(() => {});
+    if (route.request().postData()?.includes('"type":"leave"')) await route.continue();
   });
 }
 
@@ -17,7 +18,7 @@ test("A tab that closes with more than 64 KiB unsent leaves the room at once", a
   const link = await stefan.share();
   const anna = await people.join("Anna", link);
   await expect.poll(() => stefan.row()).toEqual(["Stefan (you)", "Anna"]);
-  await slowNetwork(anna);
+  await holdBatches(anna);
   await anna.press("n");
   await anna.click(300, 300);
   await anna.page.keyboard.type("Before");
