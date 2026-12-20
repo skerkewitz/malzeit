@@ -205,6 +205,28 @@ describe("a room session", () => {
     expect(engine.ids).toEqual(["n"]);
   });
 
+  it("stops when the room says it uses a newer malzeit, and leaves the board as it is", async () => {
+    const { engine, transport, session } = await join();
+    transport.deliver({ type: "outdated", version: 4 });
+    expect(session.people().state).toBe("outdated");
+    const before = transport.batches.length;
+    engine.make({ kind: "add", items: [{ object: stroke("after"), index: 1 }] });
+    await settle();
+    expect(transport.batches.length).toBe(before);
+    expect(engine.ids).toEqual(["n", "after"]);
+  });
+
+  it("stops when a POST is refused because the room uses a newer malzeit, and keeps the change on screen", async () => {
+    const { engine, transport, session } = await join();
+    transport.failWith = 409;
+    engine.make({ kind: "add", items: [{ object: stroke("mine"), index: 1 }] });
+    await settle();
+    await settle();
+    frame();
+    expect(session.people().state).toBe("outdated");
+    expect(engine.ids).toEqual(["n", "mine"]);
+  });
+
   it("shows the others' work in progress until their change arrives", async () => {
     const { engine, transport } = await join();
     transport.deliver({ type: "progress", from: "stefan", objects: [stroke("s1")], hidden: ["n"] });

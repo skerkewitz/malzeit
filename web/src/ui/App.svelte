@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import {
     createEngine,
+    FORMAT_VERSION,
     PICTURE_FILE_TYPES,
     DEFAULT_STYLE,
     boardData,
@@ -25,6 +26,7 @@
   import LinkDialog from "./LinkDialog.svelte";
   import NameDialog from "./NameDialog.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
+  import OutdatedDialog from "./OutdatedDialog.svelte";
   import { createRoom, CreateError, loadName, NO_FREE_ROOM, roomIdFromPath, roomLinks, roomPath, saveName } from "./room";
   import { BoardKeeper, keepRoom, keptPictures, restoreBoard, roomKey } from "./storage";
   import { PictureStore } from "./pictureStore";
@@ -165,6 +167,9 @@
   }
   /** Shown when the room of the link is gone: whether a copy of its board is kept. */
   let gone: { id: string; hasCopy: boolean } | null = $state(null);
+  /** Set when the room uses a newer malzeit than this page (rooms spec, "A room that uses a
+   * newer malzeit"). */
+  let outdated = $state(false);
 
   function askName(purpose: "share" | "join"): Promise<string | null> {
     return new Promise((resolve) => {
@@ -203,7 +208,7 @@
     const client = newClientId();
     session = new RoomSession(
       engine!,
-      new SseTransport(id, client, screenName),
+      new SseTransport(id, client, screenName, FORMAT_VERSION),
       {
         people: (list, me) => {
           people = list;
@@ -212,6 +217,7 @@
         state: (state) => {
           roomState = state;
           if (state === "gone") roomGone(id);
+          else if (state === "outdated") roomOutdated();
         },
         welcomed: (first) => {
           if (first && fit) engine?.showAll();
@@ -347,6 +353,18 @@
     you = null;
     following = null;
     gone = { id, hasCopy: restoreBoard(roomKey(id)) !== null };
+  }
+
+  /** The room took this page out, or did not take it: the room's copy stays as it is, and
+   * the dialog asks for a reload, which brings the newer malzeit from the server. */
+  function roomOutdated(): void {
+    engine?.finishWriting();
+    keeper.flush();
+    session = null;
+    people = [];
+    you = null;
+    following = null;
+    outdated = true;
   }
 
   async function answerGone(answer: "share" | "own"): Promise<void> {
@@ -532,7 +550,7 @@
     if (e.shiftKey ? key !== "e" : key !== "s" && key !== "o") return;
     e.preventDefault();
     // A dialog waits for its answer first.
-    if (asking || exporting || editorFor || naming || links || gone || confirming) return;
+    if (asking || exporting || editorFor || naming || links || gone || outdated || confirming) return;
     if (key === "e") openExport();
     else if (key === "s") void save();
     else chooseFile();
@@ -692,6 +710,9 @@
 {/if}
 {#if links}
   <LinkDialog {links} onclose={() => (links = null)} />
+{/if}
+{#if outdated}
+  <OutdatedDialog onreload={() => location.reload()} />
 {/if}
 {#if gone}
   <RoomGoneDialog hasCopy={gone.hasCopy} onanswer={answerGone} />
