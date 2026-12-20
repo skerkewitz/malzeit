@@ -178,7 +178,8 @@ export class RoomSession {
    * the last batch, as the page may go before a batch on its way arrives. The server applies a
    * change it already has once. A change whose pictures have not gone yet stays behind, and so
    * does every change after it, so that no one gets a change before its picture or out of
-   * order. */
+   * order. `leave` comes last and always goes; the changes before it go as far as the page
+   * can still send (`Transport.sendLast`). */
   leave(): void {
     this.engine.finishWriting();
     const messages: Outgoing[] = [];
