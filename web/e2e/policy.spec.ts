@@ -49,14 +49,14 @@ async function exported(person: Person, button: "Download PNG" | "Download SVG")
   return bytes;
 }
 
-plain("the page, a room link and an error carry the policy", async ({ request }) => {
+plain("Open the app: the page, a room link and an error carry the policy", async ({ request }) => {
   for (const path of ["/", "/r/0b7e8d4c-5f6a-4b3c-9d2e-1f0a9b8c7d6e", "/no-such-file.js"]) {
     const response = await request.get(path);
     expect(response.headers()["content-security-policy"], path).toBe(POLICY);
   }
 });
 
-plain("the policy stops a request to another host, a script in the page and eval", async ({ page, baseURL }) => {
+plain("Content that tries to reach another host: the policy stops a request to another host, a script in the page and eval", async ({ page, baseURL }) => {
   // Chromium reports a blocked image as a request that fails for "csp"; none may get an answer.
   const foreign: string[] = [];
   page.on("requestfinished", (r) => {
@@ -88,7 +88,7 @@ plain("the policy stops a request to another host, a script in the page and eval
   expect(foreign).toEqual([]);
 });
 
-test("a room with notes, diagrams, pictures and both exports breaks no rule of the policy", async ({ people }) => {
+test("Work in a room: notes, diagrams, pictures and both exports break no rule of the policy", async ({ people }) => {
   const stefan = await people.open("Stefan");
   await stefan.press("n");
   await stefan.click(150, 150);

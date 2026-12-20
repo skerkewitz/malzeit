@@ -1,12 +1,12 @@
 // undo-history.
 import { expect, test } from "./fixtures";
 
-test("undo and redo buttons are disabled on load", async ({ board }) => {
+test("Nothing to undo: the undo and redo buttons are disabled on load", async ({ board }) => {
   await expect(board.history("Undo")).toBeDisabled();
   await expect(board.history("Redo")).toBeDisabled();
 });
 
-test("Ctrl+Z removes a rectangle and Ctrl+Y brings it back", async ({ board }) => {
+test("Undo a rectangle: Ctrl+Z removes it and Ctrl+Y brings it back", async ({ board }) => {
   await board.press("r");
   await board.drag([[200, 200], [400, 300]]);
   await expect(board.history("Undo")).toBeEnabled();
@@ -19,7 +19,7 @@ test("Ctrl+Z removes a rectangle and Ctrl+Y brings it back", async ({ board }) =
   expect(await board.ink(300, 200)).toBeGreaterThan(100);
 });
 
-test("Ctrl+Shift+Z and Meta work too, and the buttons do the same", async ({ board }) => {
+test("Undo a rectangle: Ctrl+Shift+Z and Meta work too, and the buttons do the same", async ({ board }) => {
   await board.drag([[200, 200], [400, 200]]);
   await board.press("Meta+z");
   expect(await board.objects()).toEqual([]);
@@ -31,7 +31,7 @@ test("Ctrl+Shift+Z and Meta work too, and the buttons do the same", async ({ boa
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("one eraser drag is one step", async ({ board }) => {
+test("Undo an eraser drag: one drag is one step", async ({ board }) => {
   for (const x of [300, 400, 500]) await board.drag([[x, 200], [x, 400]]);
   await board.press("e");
   await board.drag([[200, 300], [600, 300]]);
@@ -41,7 +41,7 @@ test("one eraser drag is one step", async ({ board }) => {
   expect(back.map((o) => (o.points as number[])[0])).toEqual([300, 400, 500]);
 });
 
-test("a new change ends redo", async ({ board }) => {
+test("Draw after undo: a new change ends redo", async ({ board }) => {
   await board.drag([[200, 200], [400, 200]]);
   await board.press("Control+z");
   await board.drag([[200, 300], [400, 300]]);
@@ -50,7 +50,7 @@ test("a new change ends redo", async ({ board }) => {
   expect(await board.objects()).toEqual([expect.objectContaining({ points: expect.arrayContaining([200, 300]) })]);
 });
 
-test("undo leaves the view where it is", async ({ board }) => {
+test("Undo after panning: the view stays where it is", async ({ board }) => {
   await board.drag([[200, 200], [400, 200]]);
   await board.drag([[600, 600], [500, 500]], { button: "middle" });
   const view = await board.view();
@@ -58,7 +58,7 @@ test("undo leaves the view where it is", async ({ board }) => {
   expect(await board.view()).toEqual(view);
 });
 
-test("adding, changing and removing a text are steps of their own", async ({ board, page }) => {
+test("adding, changing and removing a text are steps of their own", { tag: "@regression" }, async ({ board, page }) => {
   await board.press("t");
   await board.click(200, 300);
   await page.keyboard.type("one");

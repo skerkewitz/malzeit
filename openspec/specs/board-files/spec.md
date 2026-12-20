@@ -80,6 +80,10 @@ current one, with nothing selected. The browser's own open-file action SHALL NOT
 - **WHEN** the board has a stroke and the user drags a PNG file onto the canvas
 - **THEN** the board has the stroke and an image of the PNG
 
+#### Scenario: Open with Ctrl+O
+- **WHEN** the user is writing a text on the board, presses Ctrl+O, agrees to replace the board and picks a file that holds two notes
+- **THEN** the board has the two notes, and the browser's own open-file action did not run
+
 ### Requirement: Ask before unsaved changes are replaced
 When the board has unsaved changes, opening a file SHALL first ask whether to replace them;
 the board SHALL be replaced only if the user agrees. A board has unsaved changes when it was
@@ -106,6 +110,10 @@ stay as it was.
 #### Scenario: A newer format
 - **WHEN** the user opens a file whose format version is higher than this malzeit knows
 - **THEN** a message says that a newer malzeit wrote the file, and the board is unchanged
+
+#### Scenario: An object malzeit cannot draw
+- **WHEN** the user opens a `.malzeit` file that holds an object of a type malzeit does not know
+- **THEN** a message says that the file holds something malzeit cannot draw, and the board is unchanged
 
 ### Requirement: The view after opening
 After a file is opened, the view SHALL show all its objects, centred, at the zoom that fits

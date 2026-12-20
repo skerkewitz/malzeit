@@ -157,6 +157,7 @@ STEPS = [
     ("types", "types: npm run check (svelte-check)", lambda: npm("run", "check")),
     ("knip", "dead code: npm run knip", lambda: npm("run", "knip")),
     ("jscpd", "duplicate code: npm run jscpd", lambda: npm("run", "jscpd")),
+    ("scenarios", "every scenario has a browser test and every test a scenario: dev/check_scenarios.py", lambda: run([sys.executable, "dev/check_scenarios.py", "--check"])),
     ("build", "the build into web/dist: npm run build", lambda: npm("run", "build")),
     ("unit", "the unit tests, also of the built files: npm test", lambda: npm("test")),
     ("zip", "the release zip: dev/package.py, into a temporary folder", release_zip),

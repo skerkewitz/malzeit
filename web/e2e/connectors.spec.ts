@@ -24,7 +24,7 @@ async function arrowOf(board: Board): Promise<BoardObject> {
   return (await board.objects()).find((o) => o.type === "arrow")!;
 }
 
-test("an arrow drawn from one note to another sticks to both", async ({ board }) => {
+test("Arrow between two notes: the arrow sticks to both", async ({ board }) => {
   await note(board, 300, 400, "A");
   await note(board, 800, 400, "B");
   const [a, b] = await board.ids();
@@ -32,7 +32,7 @@ test("an arrow drawn from one note to another sticks to both", async ({ board })
   expect(drawn).toMatchObject({ start: { id: a, fx: 0.5, fy: 0.5 }, end: { id: b, fx: 0.5, fy: 0.5 } });
 });
 
-test("an end on empty space does not stick, an end near an outline does", async ({ board }) => {
+test("End on empty space: it does not stick, an end near an outline does", async ({ board }) => {
   await rect(board, 200, 200, 300, 300);
   const [r] = await board.ids();
   const drawn = await arrow(board, 250, 250, 600, 250);
@@ -43,7 +43,7 @@ test("an end on empty space does not stick, an end near an outline does", async 
   expect(near.end).toMatchObject({ id: r });
 });
 
-test("where targets overlap, an end sticks to the one drawn last", async ({ board }) => {
+test("where targets overlap, an end sticks to the one drawn last", { tag: "@regression" }, async ({ board }) => {
   await note(board, 300, 300, "under");
   await note(board, 460, 460, "over");
   const [, over] = await board.ids();
@@ -51,7 +51,7 @@ test("where targets overlap, an end sticks to the one drawn last", async ({ boar
   expect(drawn.end).toMatchObject({ id: over });
 });
 
-test("the object an end would stick to is highlighted while drawing", async ({ board, page }) => {
+test("Over a rectangle: the object an end would stick to is highlighted while drawing", async ({ board, page }) => {
   await rect(board, 500, 200, 700, 400);
   await board.press("a");
   await page.mouse.move(200, 600);
@@ -65,7 +65,7 @@ test("the object an end would stick to is highlighted while drawing", async ({ b
   await page.mouse.up();
 });
 
-test("a moved note takes the stuck end along, undone in one step", async ({ board, page }) => {
+test("Move a connected note; Undo moving a connected note: the stuck end goes along, undone in one step", async ({ board, page }) => {
   await note(board, 300, 400, "A");
   await note(board, 800, 400, "B");
   const drawn = await arrow(board, 300, 400, 800, 400);
@@ -84,7 +84,7 @@ test("a moved note takes the stuck end along, undone in one step", async ({ boar
   expect(await arrowOf(board)).toMatchObject({ x2: 800, y2: 400 });
 });
 
-test("an end on a side stays on that side when the rectangle is resized", async ({ board }) => {
+test("Resize a connected rectangle: an end on a side stays on that side", async ({ board }) => {
   await rect(board, 200, 200, 300, 300);
   await arrow(board, 600, 250, 300, 250);
   await board.press("v");
@@ -98,7 +98,7 @@ test("an end on a side stays on that side when the rectangle is resized", async 
   expect(await arrowOf(board)).toMatchObject({ x2: 400, y2: 250 });
 });
 
-test("an arrow moved alone stops sticking", async ({ board }) => {
+test("Move the arrow alone: it stops sticking", async ({ board }) => {
   await rect(board, 200, 200, 300, 300);
   await rect(board, 600, 200, 700, 300);
   await arrow(board, 250, 250, 650, 250);
@@ -110,7 +110,7 @@ test("an arrow moved alone stops sticking", async ({ board }) => {
   expect(moved.end).toBeUndefined();
 });
 
-test("an arrow moved with both its rectangles stays stuck", async ({ board }) => {
+test("Move everything: an arrow moved with both its rectangles stays stuck", async ({ board }) => {
   await rect(board, 200, 200, 300, 300);
   await rect(board, 600, 200, 700, 300);
   const drawn = await arrow(board, 250, 250, 650, 250);
@@ -119,7 +119,7 @@ test("an arrow moved with both its rectangles stays stuck", async ({ board }) =>
   expect(await arrowOf(board)).toMatchObject({ y1: 450, y2: 450, start: drawn.start, end: drawn.end });
 });
 
-test("deleting the rectangle leaves the arrow in place, unstuck, until undone", async ({ board }) => {
+test("Delete a connected rectangle: the arrow stays in place, unstuck, until undone", async ({ board }) => {
   await rect(board, 200, 200, 300, 300);
   const [r] = await board.ids();
   await arrow(board, 250, 250, 600, 250);
@@ -133,7 +133,7 @@ test("deleting the rectangle leaves the arrow in place, unstuck, until undone", 
   expect(await arrowOf(board)).toMatchObject({ start: { id: r } });
 });
 
-test("an end dragged by its handle sticks to what it is dropped on, or to nothing", async ({ board }) => {
+test("an end dragged by its handle sticks to what it is dropped on, or to nothing", { tag: "@regression" }, async ({ board }) => {
   await rect(board, 200, 200, 300, 300);
   await rect(board, 600, 400, 700, 500);
   const [, b] = await board.ids();
@@ -147,7 +147,7 @@ test("an end dragged by its handle sticks to what it is dropped on, or to nothin
   expect((await arrowOf(board)).start).toBeDefined();
 });
 
-test("an end stuck to a text keeps its place on the text box when the text grows", async ({ board, page }) => {
+test("an end stuck to a text keeps its place on the text box when the text grows", { tag: "@regression" }, async ({ board, page }) => {
   await board.press("t");
   await board.click(200, 500);
   await page.keyboard.type("Hi");
@@ -169,7 +169,7 @@ test("an end stuck to a text keeps its place on the text box when the text grows
   expect(after.end).toEqual(drawn.end);
 });
 
-test("an arrow from the tip of a diamond to the side of a cylinder sticks to both", async ({ board }) => {
+test("Arrow from a diamond to a cylinder: the arrow sticks to both", async ({ board }) => {
   await board.chooseShape("Diamond");
   await board.drag([[200, 200], [400, 300]]);
   await board.chooseShape("Cylinder");

@@ -1,5 +1,6 @@
 // The page under test, opened with ?test, and helpers that read the canvas and the board.
 import { expect, test as base, type Page } from "@playwright/test";
+import { WRITE_DELAY } from "../src/ui/storage";
 
 export interface BoardObject {
   id: string;
@@ -124,6 +125,32 @@ export class Board {
   /** The ids of all objects on the board, in drawing order. */
   async ids(): Promise<string[]> {
     return (await this.objects()).map((o) => o.id);
+  }
+
+  /** Waits until the browser has kept the board with the objects it shows now and with
+   * `fields`, such as `{ name: "retro" }`: the own board, or under `key` the copy of a room's
+   * board (Person.roomKept). The browser writes the board WRITE_DELAY ms after a change. */
+  async kept(fields: Record<string, unknown> = {}, key = "malzeit.board"): Promise<void> {
+    const objects = await this.ids();
+    await expect
+      .poll(() =>
+        this.page.evaluate((key) => {
+          try {
+            const kept = JSON.parse(localStorage.getItem(key) ?? "null") as Record<string, unknown> & { objects: { id: string }[] };
+            return { ...kept, objects: kept.objects.map((o) => o.id) };
+          } catch {
+            return null;
+          }
+        }, key),
+      )
+      .toMatchObject({ ...fields, objects });
+  }
+
+  /** Waits until the browser has written the board for every change made before now, or has
+   * found nothing to write: a timer set now with the keeper's delay fires after the keeper's.
+   * For a test that checks that something is not kept, or not said again. */
+  async writesDone(): Promise<void> {
+    await this.page.evaluate((delay) => new Promise((resolve) => setTimeout(resolve, delay)), WRITE_DELAY);
   }
 
   /** The box around every pixel in the selection's colour, in CSS pixels, or null. With a

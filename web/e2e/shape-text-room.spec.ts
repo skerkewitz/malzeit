@@ -2,7 +2,7 @@
 // text has the same height for everyone, because the height travels with the text.
 import { expect, test } from "./room";
 
-test("A growing shape written by a colleague has the same height for both", async ({ people }) => {
+test("A growing shape written by a colleague has the same height for both", { tag: "@regression" }, async ({ people }) => {
   const anna = await people.open("Anna");
   const link = await anna.share();
   const stefan = await people.join("Stefan", link);

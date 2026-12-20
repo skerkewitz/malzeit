@@ -79,6 +79,9 @@ jobs:
         run: npm run knip
       - name: Duplicate code (jscpd)
         run: npm run jscpd
+      # Lists the scenarios without a browser test and the tests without a scenario.
+      - name: Scenarios and browser tests
+        run: python3 ../dev/check_scenarios.py --check
       - name: Build
         run: npm run build
       # After the build, so the test of the built files runs too.

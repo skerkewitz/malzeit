@@ -23,7 +23,7 @@ async function dragCorner(board: Board, dx: number, dy: number, shift = false): 
   if (shift) await board.page.keyboard.up("Shift");
 }
 
-test("dragging an unselected note selects and moves it", async ({ board }) => {
+test("Move a note: dragging an unselected note selects and moves it", async ({ board }) => {
   await note(board, 400, 400, "API");
   await board.press("v");
   await board.drag([[400, 400], [500, 400]]);
@@ -31,14 +31,14 @@ test("dragging an unselected note selects and moves it", async ({ board }) => {
   expect(await board.selection()).toEqual(await board.ids());
 });
 
-test("a press that moves less than 3 pixels moves nothing", async ({ board }) => {
+test("a press that moves less than 3 pixels moves nothing", { tag: "@regression" }, async ({ board }) => {
   await note(board, 400, 400, "API");
   await board.press("v");
   await board.drag([[400, 400], [402, 400]], { steps: 1 });
   expect((await board.objects())[0]).toMatchObject({ x: 300, y: 300 });
 });
 
-test("dragging one of two selected objects moves both, undone in one step", async ({ board }) => {
+test("Move two objects: dragging one of them moves both, undone in one step", async ({ board }) => {
   await board.press("p");
   await board.drag([[200, 200], [250, 220], [300, 250]]);
   await rect(board, 400, 300, 500, 400);
@@ -57,7 +57,7 @@ test("dragging one of two selected objects moves both, undone in one step", asyn
   expect(await board.selection()).toHaveLength(2);
 });
 
-test("the Lasso tool moves what is selected", async ({ board }) => {
+test("the Lasso tool moves what is selected", { tag: "@regression" }, async ({ board }) => {
   await note(board, 400, 400, "API");
   await board.press("s");
   await board.drag([[250, 250], [550, 250], [550, 550], [250, 550], [250, 260]]);
@@ -65,7 +65,7 @@ test("the Lasso tool moves what is selected", async ({ board }) => {
   expect((await board.objects())[0]).toMatchObject({ x: 300, y: 400 });
 });
 
-test("the corner handle scales from the opposite corner, widths stay", async ({ board }) => {
+test("Larger rectangle: the corner handle scales from the opposite corner, widths stay", async ({ board }) => {
   await rect(board, 300, 300, 400, 400);
   await board.press("Control+a");
   await dragCorner(board, 50, 100);
@@ -74,14 +74,14 @@ test("the corner handle scales from the opposite corner, widths stay", async ({ 
   expect((await board.objects())[0]).toMatchObject({ x: 300, y: 300, w: 100, h: 100 });
 });
 
-test("Shift keeps the proportions", async ({ board }) => {
+test("Shift keeps the proportions", { tag: "@regression" }, async ({ board }) => {
   await rect(board, 300, 300, 400, 400);
   await board.press("Control+a");
   await dragCorner(board, 50, 100, true);
   expect((await board.objects())[0]).toMatchObject({ x: 300, y: 300, w: 200, h: 200 });
 });
 
-test("the selection does not turn over", async ({ board }) => {
+test("the selection does not turn over", { tag: "@regression" }, async ({ board }) => {
   await rect(board, 300, 300, 400, 400);
   await board.press("Control+a");
   await dragCorner(board, -300, -300);
@@ -91,7 +91,7 @@ test("the selection does not turn over", async ({ board }) => {
   expect(r.h as number).toBeGreaterThan(0);
 });
 
-test("a note made twice as large lays out its text again", async ({ board }) => {
+test("Note text refits: a note made twice as large lays out its text again", async ({ board }) => {
   await note(board, 300, 300, "API");
   await board.press("Control+a");
   await dragCorner(board, 200, 200);
@@ -100,7 +100,7 @@ test("a note made twice as large lays out its text again", async ({ board }) => 
   expect(await board.darkPixels(400, 400, 40)).toBeGreaterThan(20);
 });
 
-test("a text keeps its proportions and its size scales", async ({ board, page }) => {
+test("Text keeps its proportions: its size scales", async ({ board, page }) => {
   await board.press("t");
   await board.click(300, 300);
   await page.keyboard.type("Hello");
@@ -115,7 +115,7 @@ test("a text keeps its proportions and its size scales", async ({ board, page })
   expect(after.y2 - after.y1 - 16).toBeCloseTo(2 * (before.y2 - before.y1 - 16), -1);
 });
 
-test("the end handle of a selected arrow moves its end, the start stays", async ({ board }) => {
+test("Longer arrow: the end handle of a selected arrow moves its end, the start stays", async ({ board }) => {
   await board.press("a");
   await board.drag([[300, 500], [400, 500]]);
   await board.press("v");
@@ -129,7 +129,7 @@ test("the end handle of a selected arrow moves its end, the start stays", async 
   expect((await board.objects())[0]).toMatchObject({ x2: 500, y2: 500 });
 });
 
-test("Shift turns a dragged end in 45 degree steps", async ({ board, page }) => {
+test("Shift turns a dragged end in 45 degree steps", { tag: "@regression" }, async ({ board, page }) => {
   await board.press("l");
   await board.drag([[300, 500], [400, 500]]);
   await board.press("v");

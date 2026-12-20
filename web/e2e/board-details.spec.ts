@@ -19,7 +19,7 @@ async function note(board: Board, x: number, y: number, text: string): Promise<v
   await board.press("Escape");
 }
 
-test("the name stays at the top left whatever is selected", async ({ board }) => {
+test("the name stays at the top left whatever is selected", { tag: "@regression" }, async ({ board }) => {
   await board.press("r");
   await board.drag([[200, 200], [300, 300]]);
   await expect(nameField(board)).toBeVisible();
@@ -29,7 +29,7 @@ test("the name stays at the top left whatever is selected", async ({ board }) =>
   expect(box.y).toBeLessThan(60);
 });
 
-test("A board without a name shows the name the next save would use", async ({ board }) => {
+test("A board without a name: it shows the name the next save would use", async ({ board }) => {
   await expect(nameField(board)).toHaveValue("");
   await expect(nameField(board)).toHaveAttribute("placeholder", /^malzeit-\d{4}-\d\d-\d\d-\d{4}$/);
 });
@@ -45,7 +45,7 @@ test("Rename the board: the file and the page title take the name", async ({ boa
   expect((await save(board)).name).toMatch(/^malzeit-\d{4}-\d\d-\d\d-\d{4}\.malzeit$/);
 });
 
-test("renaming is not an undo step and not an unsaved change", async ({ board, page }) => {
+test("Not a change to the board: renaming is not an undo step and not an unsaved change", async ({ board, page }) => {
   await board.drag([[200, 400], [500, 400]]);
   await save(board);
   await expect(page).toHaveTitle(/^malzeit-.* \u00b7 malzeit$/);
@@ -88,7 +88,7 @@ test("Typing letters and Delete: a selected rectangle stays and the tool too", a
   await expect(nameField(board)).not.toBeFocused();
 });
 
-test("keys typed in the name field reach no tool", async ({ board }) => {
+test("Typing letters and Delete: keys typed in the name field reach no tool", async ({ board }) => {
   await board.drag([[200, 400], [500, 400]]);
   const before = await board.objects();
   await nameField(board).click();
@@ -99,9 +99,9 @@ test("keys typed in the name field reach no tool", async ({ board }) => {
   expect(await board.objects()).toEqual(before);
 });
 
-test("the name comes back after a reload", async ({ board, page }) => {
+test("the name comes back after a reload", { tag: "@regression" }, async ({ board, page }) => {
   await nameField(board).fill("retro");
-  await page.waitForTimeout(500);
+  await board.kept({ name: "retro" });
   await page.reload();
   await expect(toolbar(page)).toBeVisible();
   await expect(nameField(board)).toHaveValue("retro");
@@ -126,7 +126,7 @@ test.describe("Start a new board", () => {
     expect((await save(board)).name).toMatch(/^malzeit-\d{4}-\d\d-\d\d-\d{4}\.malzeit$/);
   });
 
-  test("Cancel keeps the board", async ({ board }) => {
+  test("Cancel: the board stays", async ({ board }) => {
     await board.drag([[200, 400], [500, 400]]);
     const before = await board.objects();
     await board.menu("New board");
@@ -138,19 +138,20 @@ test.describe("Start a new board", () => {
     expect(await board.objects()).toEqual(before);
   });
 
-  test("After a reload the board is still empty", async ({ board, page }) => {
+  test("After a reload: the board is still empty", async ({ board, page }) => {
     await board.drag([[200, 400], [500, 400]]);
-    await page.waitForTimeout(500);
+    await board.kept();
     await board.menu("New board");
     await question(board).getByRole("button", { name: "New board" }).click();
-    await page.waitForTimeout(500);
+    await expect.poll(() => board.objects()).toEqual([]);
+    await board.kept({ name: null });
     await page.reload();
     await expect(toolbar(page)).toBeVisible();
     await board.frame();
     expect(await board.objects()).toEqual([]);
   });
 
-  test("An empty board is replaced without a question", async ({ board }) => {
+  test("An empty board: it is replaced without a question", async ({ board }) => {
     await board.menu("New board");
     await expect(question(board)).toHaveCount(0);
     expect(await board.objects()).toEqual([]);

@@ -63,7 +63,7 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
 }
 
 for (const version of VERSIONS) {
-  test(`the board saved by malzeit ${version} opens and is drawn`, async ({ board }) => {
+  test(`An old file: the board saved by malzeit ${version} opens and is drawn`, async ({ board }) => {
     await openFile(board, `${version}.malzeit`, fixture(`${version}.malzeit`));
     const objects = await board.objects();
     expect(objects).toEqual(expectedObjects(version));
@@ -71,7 +71,7 @@ for (const version of VERSIONS) {
     await drawn(board, objects);
   });
 
-  test(`the board kept in the browser by malzeit ${version} comes back and is drawn`, async ({ board, page }) => {
+  test(`After an update: the board kept in the browser by malzeit ${version} comes back and is drawn`, async ({ board, page }) => {
     const kept: Kept = JSON.parse(fixture(`${version}.storage.json`));
     // Put back what that version left in the browser: localStorage, and the pictures in
     // IndexedDB as pictureStore.ts keeps them.

@@ -127,17 +127,17 @@ test.describe("strokes become shapes", () => {
     expect(await types(board)).toEqual(["stroke", "stroke"]);
   });
 
-  test("A small o stays as drawn", async ({ board }) => {
+  test("A small o: it stays as drawn", async ({ board }) => {
     await board.drag(circle(300, 300, 7, 8), { steps: 1 });
     expect(await types(board)).toEqual(["stroke"]);
   });
 
-  test("A dot stays a dot", async ({ board }) => {
+  test("A dot: it stays a dot", async ({ board }) => {
     await board.click(300, 300);
     expect(await types(board)).toEqual(["stroke"]);
   });
 
-  test("A tilted box stays as drawn", async ({ board }) => {
+  test("A tilted box: it stays as drawn", async ({ board }) => {
     const a = Math.PI / 6;
     const tilt = ([x, y]: [number, number]): [number, number] => [400 + (x - 300) * Math.cos(a) - (y - 265) * Math.sin(a), 300 + (x - 300) * Math.sin(a) + (y - 265) * Math.cos(a)];
     await board.drag(wobbly(BOX.map(tilt)), { steps: 6 });

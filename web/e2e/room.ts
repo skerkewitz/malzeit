@@ -51,6 +51,11 @@ export class Person extends Board {
     await this.frame();
   }
 
+  /** Waits until the browser has kept the copy of the room's board as it shows now. */
+  async roomKept(fields: Record<string, unknown> = {}): Promise<void> {
+    await this.kept(fields, `malzeit.room.${new URL(this.page.url()).pathname.slice(3)}`);
+  }
+
   /** Waits until the user's changes have come back from the server. */
   async synced(): Promise<void> {
     await expect.poll(async () => (await this.room())?.pending).toBe(0);
