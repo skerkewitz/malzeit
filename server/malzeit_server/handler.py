@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import queue
@@ -9,6 +10,7 @@ import re
 import socket
 import sys
 from http.server import SimpleHTTPRequestHandler
+from typing import ClassVar
 from urllib.parse import parse_qs, urlsplit
 
 from malzeit_server.rooms import MAX_REQUEST, PICTURE_NAME, MessageError, Room, decode
@@ -44,7 +46,7 @@ class AppHandler(SimpleHTTPRequestHandler):
 
     server_version = "malzeit"
     sys_version = ""
-    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, **CONTENT_TYPES}
+    extensions_map: ClassVar[dict[str, str]] = {**SimpleHTTPRequestHandler.extensions_map, **CONTENT_TYPES}
     # Keeps connections open between requests: a browser in a room posts every 33 ms.
     protocol_version = "HTTP/1.1"
 
@@ -52,10 +54,8 @@ class AppHandler(SimpleHTTPRequestHandler):
         super().setup()
         # Small event writes would otherwise wait for the browser's delayed acknowledgement,
         # 40 ms on Linux and up to 200 ms on Windows (design of add-collaboration).
-        try:
+        with contextlib.suppress(OSError):
             self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        except OSError:
-            pass
 
     def send_head(self):
         path = self.translate_path(self.path)
@@ -192,6 +192,9 @@ class AppHandler(SimpleHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         self.close_connection = True
+        # A browser that stops reading holds this thread in its write; when the room ends the
+        # stream, shutting the connection down ends that write.
+        stream.on_end(self._hang_up)
         keepalive = self.server.rooms.keepalive
         try:
             while True:
@@ -206,6 +209,12 @@ class AppHandler(SimpleHTTPRequestHandler):
             pass
         finally:
             room.close_stream(client, stream)
+
+    def _hang_up(self) -> None:
+        try:
+            self.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
 
     def list_directory(self, path):
         self.send_error(404)

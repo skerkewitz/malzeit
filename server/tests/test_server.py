@@ -122,6 +122,34 @@ class StartTest(unittest.TestCase):
     def test_port_option(self):
         self.assertEqual(cli.parse_args(["--port", "9000"]).port, 9000)
 
+    def test_room_options_reach_the_rooms(self):
+        args = cli.parse_args(["--host", "127.0.0.1", "--port", "0", "--app-dir", self.folder.app])
+        self.assertEqual((args.empty_room_hours, args.max_rooms), (24, 100))
+        server = cli.start(args, io.StringIO(), quiet=True)
+        try:
+            self.assertEqual((server.rooms.expiry, server.rooms.max_rooms), (24 * 3600, 100))
+        finally:
+            server.server_close()
+        args = cli.parse_args(
+            ["--host", "127.0.0.1", "--port", "0", "--app-dir", self.folder.app, "--empty-room-hours", "0.5", "--max-rooms", "3"]
+        )
+        server = cli.start(args, io.StringIO(), quiet=True)
+        try:
+            self.assertEqual((server.rooms.expiry, server.rooms.max_rooms), (1800, 3))
+        finally:
+            server.server_close()
+
+    def test_room_options_are_checked(self):
+        for option, values in (("--empty-room-hours", ["0", "-1", "soon", "inf", "nan"]), ("--max-rooms", ["0", "-5", "1.5", "many"])):
+            for value in values:
+                with self.subTest(option=option, value=value):
+                    error = io.StringIO()
+                    with mock.patch("sys.stderr", error), self.assertRaises(SystemExit) as stopped:
+                        cli.parse_args([option, value])
+                    self.assertEqual(stopped.exception.code, 2)
+                    self.assertIn(option, error.getvalue())
+                    self.assertNotIn("Traceback", error.getvalue())
+
     def test_start_prints_where_to_open_it(self):
         out = io.StringIO()
         args = cli.parse_args(["--host", "127.0.0.1", "--port", "0", "--app-dir", self.folder.app])

@@ -39,14 +39,27 @@ export function saveName(name: string): void {
   }
 }
 
-/** Creates a room with `objects` on the server; resolves to its id. */
+/** The status with which the server refuses a new room when every room it can hold has
+ * someone in it (server spec, "A limit on the number of rooms"). */
+export const NO_FREE_ROOM = 503;
+
+/** Why the server made no room. */
+export class CreateError extends Error {
+  /** The HTTP status of the server's answer. */
+  constructor(readonly status: number) {
+    super(`The server answered ${status}.`);
+  }
+}
+
+/** Creates a room with `objects` on the server; resolves to its id. Rejects with a
+ * CreateError when the server refuses. */
 export async function createRoom(objects: BoardObject[]): Promise<string> {
   const response = await fetch("/api/rooms", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ objects }),
   });
-  if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+  if (!response.ok) throw new CreateError(response.status);
   const { id } = (await response.json()) as { id: string };
   if (!roomIdFromPath(roomPath(id))) throw new Error("The server sent no room id.");
   return id;

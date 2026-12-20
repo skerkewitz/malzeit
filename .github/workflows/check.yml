@@ -1,16 +1,27 @@
 name: check
 
+# dev/verify.py runs the same checks on a developer's machine, and reads the versions of
+# OpenSpec and ruff from this file. A check added here belongs there too.
 on:
   pull_request:
+  # A feature branch is squash-merged, so the push to develop is the only run of the merged
+  # result.
   push:
     branches: [main, develop]
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run of the push before it. A push to develop or
+# main is a group of its own (its commit), so the run of a merged result is never cancelled.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   records-and-specs:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       # The repository uses SHA-256 object IDs; actions/checkout runs "git init",
       # which would create a SHA-1 repository that cannot fetch them.
@@ -26,9 +37,13 @@ jobs:
         env:
           OPENSPEC_TELEMETRY: "0"
         run: npx -y @fission-ai/openspec@2.4.1 validate --all --strict --no-interactive
+      # The rules are in ruff.toml. The runner has pipx; the Python containers below do not.
+      - name: Python lint (ruff)
+        run: pipx run ruff==0.17.8 check server dev
 
   server:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       matrix:
         # The oldest Python malzeit supports and the newest.
@@ -43,6 +58,7 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: web
@@ -59,6 +75,10 @@ jobs:
       - run: npm ci
       - name: Types (svelte-check)
         run: npm run check
+      - name: Dead code (knip)
+        run: npm run knip
+      - name: Duplicate code (jscpd)
+        run: npm run jscpd
       - name: Build
         run: npm run build
       # After the build, so the test of the built files runs too.
@@ -69,6 +89,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -85,8 +106,23 @@ jobs:
       - run: npm ci
       - name: Build
         run: npm run build
+      # The browser is 170 MB; a Playwright release brings a new one, so its version is the key.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Chromium from the cache
+        id: chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - name: Install Chromium
+        if: steps.chromium.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+      # The cache holds the browser, not the system packages it needs.
+      - name: Install Chromium's system packages
+        if: steps.chromium.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       # Against the Python server of the runner, which serves the build.
       - name: Browser tests
         run: npm run e2e
@@ -97,3 +133,24 @@ jobs:
           name: e2e-results
           path: web/test-results/
           retention-days: 7
+
+  # Windows is a target (malzeit.cmd, build.cmd): the server tests and the build script run
+  # there too. The browser tests do not.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Use SHA-256 for new git repositories
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Server tests
+        run: python -m unittest discover -s server/tests -t server -v
+      # npm ci, the build and dev/package.py, as a Windows user runs them.
+      - name: Build and release zip (build.cmd)
+        shell: cmd
+        run: build.cmd

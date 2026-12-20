@@ -25,7 +25,7 @@
   import LinkDialog from "./LinkDialog.svelte";
   import NameDialog from "./NameDialog.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
-  import { createRoom, loadName, roomIdFromPath, roomLinks, roomPath, saveName } from "./room";
+  import { createRoom, CreateError, loadName, NO_FREE_ROOM, roomIdFromPath, roomLinks, roomPath, saveName } from "./room";
   import { BoardKeeper, keepRoom, keptPictures, restoreBoard, roomKey } from "./storage";
   import { PictureStore } from "./pictureStore";
   import { newClientId, RoomSession, type Person } from "../room/session";
@@ -180,6 +180,8 @@
   }
 
   const ROOM_FULL = "This room has no space for more pictures.";
+  /** Rooms spec, "A server without a free room". */
+  const NO_ROOM = "The server has no free room: every room it can hold is in use. The board was not shared.";
 
   /** Where pictures this page lacks come from: the browser's storage, and in a room then the
    * room's server. */
@@ -276,7 +278,8 @@
       // Before the link is shown, so that whoever opens it finds the pictures there.
       await Promise.all(pictures.pick(names).map((p) => room.upload(p.name)));
     } catch (error) {
-      message = error instanceof SendError && error.status === 413 ? `${ROOM_FULL} The board was not shared.` : "The server could not start a room.";
+      if (error instanceof CreateError && error.status === NO_FREE_ROOM) message = NO_ROOM;
+      else message = error instanceof SendError && error.status === 413 ? `${ROOM_FULL} The board was not shared.` : "The server could not start a room.";
       return;
     }
     ownKeeper.flush();

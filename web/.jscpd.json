@@ -1,0 +1,7 @@
+{
+  "path": ["src", "../server"],
+  "format": ["typescript", "svelte", "python"],
+  "ignorePattern": ["<style[\\s\\S]*?</style>"],
+  "threshold": 2,
+  "reporters": ["console"]
+}

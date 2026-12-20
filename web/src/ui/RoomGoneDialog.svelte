@@ -16,7 +16,7 @@
 <dialog bind:this={dialog} aria-labelledby="gone-title" oncancel={(e) => { e.preventDefault(); answer("own"); }}>
   <h2 id="gone-title">The room is gone</h2>
   <p>
-    The server does not know this room, perhaps because it was restarted.
+    The server does not know this room. It may have been restarted, or nobody was in the room for too long.
     {#if hasCopy}This browser kept a copy of the room's board, which you can share as a new room.{/if}
   </p>
   <div class="buttons">

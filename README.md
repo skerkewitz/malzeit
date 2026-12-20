@@ -2,8 +2,8 @@
 
 An endless-canvas whiteboard that runs in the browser, for sketching during calls at work.
 Draw lines, shapes, arrows and text, add sticky notes and Mermaid diagrams, and share the
-board with colleagues so that everyone draws on it at the same time. It runs on your own machine with nothing but
-Python 3 and contacts no service outside.
+board with colleagues so that everyone draws on it at the same time. It runs on your own machine, or on a
+server your team shares, with nothing but Python 3 and contacts no service outside.
 
 **State:** prototype. You can draw with a pen, lines, arrows, text and six shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud) with a fill, a dashed or dotted outline and text
@@ -35,7 +35,8 @@ release zip into `release/`.
 
 The server prints the address to open on your machine and the addresses colleagues on the
 same network can open. Options: `--port 9000` for another port, `--host 127.0.0.1` to allow
-only your own machine; `./malzeit.sh --help` lists them all.
+only your own machine; `./malzeit.sh --help` lists them all. "Run it as a shared server"
+below is for a server that stays up and that a team shares.
 
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
 drag with the left mouse button. A tool stays active until you pick another. The menu at the
@@ -167,11 +168,12 @@ New room and Leave. Leave goes back to your own board, which a room never change
 there or in the menu, leaves the room, which goes on for the others, and starts a new, empty one, for example for
 another group of people.
 
-A room lives in the server's memory: it stays while the server runs, also when everyone has
-left, and is gone when the server stops. Your browser keeps a copy of the last five rooms you
-were in; when the server no longer knows a room, malzeit offers to share that copy as a new
-room. Each browser tab in a room keeps one connection to the
-server open, and a browser opens at most six to one server, so use a room in at most five tabs
+A room lives in the server's memory: it stays while someone is in it and for 24 hours after
+the last person left, and is gone after that or when the server stops. Your browser keeps a
+copy of the last five rooms you were in; when the server no longer knows a room, malzeit
+offers to share that copy as a new room. A room is no place to keep a board: save it to a
+file. Each browser tab in a room keeps one connection to the
+server open, and a browser opens at most six to one server, so use rooms in at most five tabs
 of the same browser; one tab per person is the normal case.
 
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
@@ -181,17 +183,95 @@ the percentage between them to go back to 100%. Add
 a stroke has to match a shape to be recognised, and how pictures are scaled and encoded, with
 the format and size the last picture got.
 
+## Run it as a shared server
+
+The same zip also runs as a server that stays up for weeks and that a team shares, for example
+when colleagues cannot reach each other's laptops. Unzip it on the server, here to
+`/opt/malzeit`, and start it as on a laptop:
+
+```bash
+/opt/malzeit/malzeit.sh --port 8080
+```
+
+Colleagues open `http://<server>:8080/` and draw. A board that is not shared never reaches the
+server: it stays in the browser and in the files saved from it. The server holds only rooms,
+in memory, and writes nothing to disk. Anyone who can reach the port can open malzeit and make
+rooms, and anyone who has a room's link can join it, so put the server where only colleagues
+reach it.
+
+To start it with the machine, a systemd unit such as this one, saved as
+`/etc/systemd/system/malzeit.service` and started with `systemctl enable --now malzeit`:
+
+```ini
+[Unit]
+Description=malzeit whiteboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/malzeit/server/run.py --port 8080
+DynamicUser=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+The server needs no account or folder of its own, which is what `DynamicUser=yes` gives it.
+`journalctl -u malzeit` shows its log: the addresses it printed at start, and one line per
+request other than the messages a room took. Stopping or restarting the service ends every
+room; the browsers keep their copies and offer to share them again.
+
+What keeps the server's memory within bounds:
+
+- A room with nobody in it expires. The server removes it, with its board and pictures, 24
+  hours after the last person left, or after it was made if nobody joined. A room with
+  someone in it never expires. `--empty-room-hours 72` sets another time; fractions such as
+  `0.5` work. Whoever opens the link of an expired room is told that the room is gone, and is
+  offered the copy their browser kept, as after a restart.
+- The server holds at most 100 rooms at a time; `--max-rooms 500` sets another number. At the
+  limit a new room takes the place of the room that has been empty longest. Only when every
+  room has someone in it does Share fail, with the message that the server has no free room.
+  A room holds at most 20 MB of board and 100 MB of pictures, so 100 rooms at their limits are
+  12 GB.
+- A browser that stops reading, such as a laptop gone to sleep, is cut off once 8 MB of events
+  wait for it. It connects again by itself when it is back and gets the board as it is then.
+
+A reverse proxy in front of malzeit, for HTTPS or a name without a port, has to pass the
+event stream `/api/rooms/<uuid>/events` on as it comes, without buffering, and leave it open.
+The server sends `X-Accel-Buffering: no` with it, which nginx obeys; other proxies need
+buffering switched off for that path. A quiet stream carries a comment line every 15 seconds,
+so a read timeout of a minute is enough. Requests are up to 4 MB, which is more than nginx
+takes by default (`client_max_body_size 4m;`). Start malzeit with `--host 127.0.0.1` then, so
+that only the proxy reaches it.
+
+Every tab in a room holds one connection for its event stream, and a browser opens at most six
+to one server. With all rooms on one server that is about five room tabs per browser, whatever
+the rooms; tabs that are not in a room do not count.
+
 ## Develop
 
 ```bash
 ./build.sh              # everything, as above: packages, build, release zip
+python3 dev/verify.py   # every check CI runs, in CI's order, stopping at the first failure;
+                        # about a minute and a half. --skip e2e leaves the browser tests
+                        # out, --list shows the steps
+```
+
+`dev/verify.py` is the one command to run before a pull request. Its steps, one by one:
+
+```bash
 cd web
-npm run dev             # Vite dev server with hot reload, at http://localhost:5173/
+npm run dev             # Vite dev server with hot reload, at http://localhost:5173/; it
+                        # has no room API, so sharing a board needs the Python server
 npm run check           # types (svelte-check)
+npm run knip            # dead code: files, dependencies and exports nothing uses
+npm run jscpd           # duplicate code in web/src and server/; fails above 2%
 npm run build           # build into web/dist, which the Python server serves
 npm test                # unit tests (Vitest); after a build also checks the built files
 npm run e2e             # browser tests (Playwright) on the build, through the Python server;
-                        # once per machine first: npx playwright install chromium
+                        # once per machine first: npx playwright install chromium.
+                        # MALZEIT_E2E_PORT=8770 moves their server from port 8765
 MALZEIT_LOAD=1 npx playwright test e2e/load.spec.ts
                         # eight pages on a board of 2000 objects for a minute; prints the
                         # lag of each change and the server's processor time
@@ -199,6 +279,8 @@ cd ..
 python3 -m unittest discover -s server/tests -t server   # server tests
 python3 dev/check_adr.py                                 # decision records
 python3 dev/package.py                                   # the release zip from web/dist
+ruff check server dev                                    # Python lint (ruff.toml), if ruff
+                                                         # is installed; CI always runs it
 ```
 
 A release is an annotated tag `v<version>` on `main`, with the version of
@@ -212,7 +294,7 @@ to be a problem ([ADR-6HPH4VR6](docs/adr/6HPH4VR6-live-updates-stay-on-server-se
 
 | Request | What it does |
 |---|---|
-| `POST /api/rooms` with `{"objects": [...]}` | Creates a room with that board; answers `{"id": "<uuid>"}` |
+| `POST /api/rooms` with `{"objects": [...]}` | Creates a room with that board; answers `{"id": "<uuid>"}`, or 503 when the server is at its limit and every room has someone in it |
 | `GET /r/<uuid>` | The app's page, which then joins the room |
 | `GET /api/rooms/<uuid>/events?client=<id>&name=<name>` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left` |
 | `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order |
@@ -234,8 +316,13 @@ to be a problem ([ADR-6HPH4VR6](docs/adr/6HPH4VR6-live-updates-stay-on-server-se
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
-| `dev/` | Scripts for development: `new_adr.py`, `check_adr.py`, `package.py` |
-| `apm.yml`, `apmw` | The agent skills this project uses, installed with `./apmw install` |
+| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `package.py` |
+| `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week |
+| `CLAUDE.md`, `web/CLAUDE.md` | Instructions for the AI agents that write most of the code: the constraints, the layout, how work is done |
+| `.claude/` | Claude Code's part: `settings.json` (commands allowed without a question, a hook that checks the checkout when a session starts) and `skills/`, which holds links to `.agents/skills/` and what `./apmw install` adds |
+| `.agents/` | The OpenSpec skills, where OpenSpec installs them |
+| `apm.yml`, `apm.lock.yaml`, `apmw`, `apmw.cmd`, `apm/` | The agent skills this project uses, installed with `./apmw install`: `apm.yml` names the package and its version, `apm.lock.yaml` the commit that version resolved to |
+| `ruff.toml`, `.editorconfig` | The lint rules for the Python code; indentation and line ends for editors |
 
 ## License
 

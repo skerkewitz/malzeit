@@ -75,18 +75,13 @@ export interface People {
   join(name: string, link: string, viewport?: { width: number; height: number }, script?: () => void): Promise<Person>;
 }
 
-/** The objects of a board without their ids' randomness: type and a few fields, sorted. */
-export function shapeOf(objects: BoardObject[]): string[] {
-  return objects.map((o) => JSON.stringify(o));
-}
-
 export const test = base.extend<{ people: People }>({
   people: async ({ browser, baseURL }, use) => {
     const origin = new URL(baseURL!).origin;
     const opened: { context: BrowserContext; errors: string[]; foreign: string[] }[] = [];
     const open = async (name: string | null, path = "/?test", viewport = { width: 1200, height: 800 }, script?: () => void): Promise<Person> => {
       const context = await browser.newContext({
-        baseURL,
+        baseURL: baseURL!,
         viewport,
         deviceScaleFactor: 2,
         permissions: ["clipboard-read", "clipboard-write"],
@@ -98,9 +93,9 @@ export const test = base.extend<{ people: People }>({
       const foreign: string[] = [];
       page.on("pageerror", (e) => errors.push(String(e)));
       page.on("console", (m) => {
-        // A room that is gone answers 404, a full room 413, and an offline page cannot send;
-        // the browser logs them as failed requests.
-        if (m.type() === "error" && !/status of (40[34]|413)|ERR_INTERNET_DISCONNECTED/.test(m.text())) errors.push(m.text());
+        // A room that is gone answers 404, a full room 413, a server without a free room 503,
+        // and an offline page cannot send; the browser logs them as failed requests.
+        if (m.type() === "error" && !/status of (40[34]|413|503)|ERR_INTERNET_DISCONNECTED/.test(m.text())) errors.push(m.text());
       });
       page.on("request", (r) => {
         const url = r.url();
