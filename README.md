@@ -34,7 +34,9 @@ From a checkout of the repository, build first; that also needs Node.js 22.12 or
 release zip into `release/`.
 
 The server prints the address to open on your machine and the addresses colleagues on the
-same network can open. Options: `--port 9000` for another port, `--host 127.0.0.1` to allow
+same network can open. Anyone on that network can open them, a hotel's or a café's Wi-Fi
+included; they can make rooms of their own, but join yours only with its link. The server says
+so at start, unless it listens only on this machine. Options: `--port 9000` for another port, `--host 127.0.0.1` to allow
 only your own machine, `--allow-host <name>` for a name the server should answer to;
 `./malzeit.sh --help` lists them all. "Run it as a shared server"
 below is for a server that stays up and that a team shares.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+import ipaddress
 import math
 import os
 import sys
@@ -19,6 +20,22 @@ DEFAULT_APP_DIR = os.path.join(
 BUILD_COMMAND = "cd web && npm ci && npm run build"
 # errno.EADDRINUSE on Linux and macOS; Windows reports WSAEADDRINUSE.
 ADDRESS_IN_USE = {errno.EADDRINUSE, 10048}
+
+
+NETWORK_NOTICE = (
+    "Anyone on this network can open malzeit, but a room only with its link. "
+    "--host 127.0.0.1 keeps it to this machine."
+)
+
+
+def is_loopback(host: str) -> bool:
+    """True for an address only this machine can reach, such as 127.0.0.1 or localhost."""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 class StartError(Exception):
@@ -123,6 +140,8 @@ def start(args: argparse.Namespace, out: TextIO, quiet: bool = False) -> AppServ
         out.write("Colleagues can open:\n")
         for url in shared:
             out.write("  %s\n" % url)
+    if not is_loopback(args.host):
+        out.write(NETWORK_NOTICE + "\n")
     out.write("Press Ctrl+C to stop.\n")
     out.flush()
     return server

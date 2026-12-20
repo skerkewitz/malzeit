@@ -171,8 +171,30 @@ class StartTest(unittest.TestCase):
             port = server.server_address[1]
             self.assertIn("http://localhost:%d/" % port, out.getvalue())
             self.assertIn("Ctrl+C", out.getvalue())
+            self.assertNotIn("Anyone on this network", out.getvalue())
         finally:
             server.server_close()
+
+    def test_start_on_all_interfaces_says_the_network_can_open_it(self):
+        out = io.StringIO()
+        args = cli.parse_args(["--port", "0", "--app-dir", self.folder.app])
+        server = cli.start(args, out, quiet=True)
+        try:
+            self.assertIn(
+                "Anyone on this network can open malzeit, but a room only with its link. "
+                "--host 127.0.0.1 keeps it to this machine.\n",
+                out.getvalue(),
+            )
+        finally:
+            server.server_close()
+
+    def test_loopback_hosts_add_no_network_notice(self):
+        for host in ("127.0.0.1", "localhost", "::1", "127.0.0.2"):
+            with self.subTest(host=host):
+                self.assertTrue(cli.is_loopback(host))
+        for host in ("0.0.0.0", "", "::", "192.168.1.20", "malzeit.example.com"):
+            with self.subTest(host=host):
+                self.assertFalse(cli.is_loopback(host))
 
     def test_port_in_use_explains_and_fails(self):
         with socket.socket() as taken:
