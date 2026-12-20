@@ -1310,7 +1310,9 @@ describe("a room, with random steps", () => {
   const only = process.env.CONVERGENCE_SEED;
   const runs = Number(process.env.CONVERGENCE_RUNS ?? RUNS);
 
-  it.skipIf(only !== undefined)(`ends ${runs} random runs with the same board on every browser and the server`, { timeout: 120_000 }, async () => {
+  // A run takes about 10 ms; the time allowed is far more, for a slow machine and for cutting
+  // a failing run down.
+  it.skipIf(only !== undefined)(`ends ${runs} random runs with the same board on every browser and the server`, { timeout: 120_000 + runs * 100 }, async () => {
     const tally = new Map<string, number>();
     const failed: number[] = [];
     let first: { seed: number; scenario: Scenario; end: Ending } | null = null;
