@@ -63,7 +63,7 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
   scripts, `./apmw install`, `npm ci`), and a hook that warns at the start of a session when
   the checkout lacks the skills or `web/node_modules`. Personal settings go into
   `.claude/settings.local.json`, which git ignores.
-- `sker-pr` and `sker-adr` come from the `sker-project` package (ADR-6HK9XYQS), pinned in
+- `sker-pr`, `sker-pr-sweep` and `sker-adr` come from the `sker-project` package (ADR-6HK9XYQS), pinned in
   `apm.yml`. `./apmw install` puts them into `.claude/skills/` (git-ignored); run it once per
   checkout or worktree, and again when the version in `apm.yml` changes.
 - When several solutions are equally good and the choice shapes the product or the
@@ -110,12 +110,6 @@ The steps are the `sker-pr` skill. For this project:
   into `develop`. There is no rule for the version yet, so ask for it. Reviewer:
   `skerkewitz`. Every GitHub write (`gh`, `git commit`, `git push`, `git tag`) goes through
   `~/bin/gh-as-bot`.
-- Merging: a feature branch is squash-merged (`gh pr merge <N> --squash`), not merged with a
-  merge commit as `sker-pr` does by default. Only the release pull request from `develop` into
-  `main` is merged with a merge commit (`--merge`). After a squash merge, `git branch -d`
-  refuses the branch: check that `gh pr view <N> --json state` says `MERGED`, then delete it
-  with `git branch -D`. If the remote branch was already deleted on GitHub, skip
-  `git push origin --delete`.
 - Worktrees: `malzeit-wt/<branch>`, next to the main checkout. After creating one, run
   `./apmw install` and `cd web && npm ci` in it.
 - Verify: `python3 dev/verify.py`. It runs what CI runs (`.github/workflows/check.yml`), in
