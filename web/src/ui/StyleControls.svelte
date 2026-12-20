@@ -37,7 +37,7 @@
   let colors = $derived(choice.kind === "note" ? NOTE_COLORS : COLORS);
   let shape = $derived(choice.shape);
 
-  const kindChoices: Choice[] = SHAPE_KINDS.map((k) => ({ value: k.kind, name: k.name, icon: k.kind, key: k.kind === "ellipse" ? "O" : undefined }));
+  const kindChoices: Choice[] = SHAPE_KINDS.map((k) => ({ value: k.kind, name: k.name, icon: k.kind, ...(k.kind === "ellipse" ? { key: "O" } : {}) }));
   const fillChoices: Choice[] = [{ value: "none", name: "No fill", swatch: "none" }, ...FILL_COLORS.map((c) => ({ value: c.value, name: c.name, swatch: c.value }))];
 
   const pickFill = (value: string) => onfill(value === "none" ? null : value);
