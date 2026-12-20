@@ -220,7 +220,7 @@ export interface Engine {
   setPictureSettings(settings: Partial<PictureSettings>): void;
   getPictureSettings(): PictureSettings;
   /** Starts editing the name and description of the image `id`; the changes up to endEdit are
-   * one step (images spec, "Image changes in the history"). */
+   * one step (undo-history spec, "Image changes in the history"). */
   editImage(id: string): void;
   /** Sets the name or description of the image being edited, cut to their longest length. */
   setImageFields(fields: { name?: string; description?: string }): void;
