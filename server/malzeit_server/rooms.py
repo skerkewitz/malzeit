@@ -65,6 +65,13 @@ rooms expire")."""
 MAX_ROOMS = 100
 """The most rooms the server holds at a time (server spec, "A limit on the number of
 rooms")."""
+FRESH = 60.0
+"""Seconds after it was made in which a room nobody has joined yet does not give way to a new
+room (server spec, "Which room gives way"): the browser that made it joins right after."""
+MAX_UNJOINED = 10
+"""The most rooms nobody has joined yet (server spec, "Which room gives way"). Each such room
+can push out a room people used; beyond this many, a new room takes the place of one of them,
+so a loop that only makes rooms pushes out at most this many used rooms."""
 MAX_WAITING = 2 * MAX_REQUEST
 """The most characters of events that wait for one event stream (server spec, "A stream that
 does not keep up is closed"): twice the largest request, so that the largest change still
@@ -147,8 +154,7 @@ _SURROGATE = re.compile("[\ud800-\udfff]")
 def _json(value: Any) -> str:
     """Compact JSON that UTF-8 can carry. A request can bring half of a surrogate pair in a
     string, which UTF-8 cannot: it goes out as the escape it came in as, and a browser reads
-    it back unchanged. Every other character stays as it is, so the limits on a board and on
-    a stream count the characters they counted before. A number that is not finite is an
+    it back unchanged. Every other character stays as it is. A number that is not finite is an
     error here and never goes out."""
     text = json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
     if text.isascii():
@@ -225,7 +231,10 @@ def check_picture(name: str, data: bytes) -> str:
 
 
 def _size(obj: Any) -> int:
-    return len(_json(obj))
+    """The bytes of `obj`'s JSON in UTF-8, as a request and a `.malzeit` file carry it. The
+    board limit is promised in bytes; a character outside ASCII is two to four of them."""
+    text = _json(obj)
+    return len(text) if text.isascii() else len(text.encode("utf-8"))
 
 
 def _is_id(value: Any) -> bool:
@@ -483,13 +492,22 @@ class Stream:
     keep up is closed"; design of support-shared-server).
 
     The length of an event is counted in characters, which is what the memory holds up to the
-    few characters outside ASCII."""
+    few characters outside ASCII.
+
+    While the welcome is written to a slow line, the room goes on putting events. A line that
+    takes the board can take as much again in events, so the bound is the larger of `limit`
+    and the welcome until the welcome is out and no more than `limit` waits (server spec, "A
+    slow line and a large board")."""
 
     def __init__(self, limit: int = MAX_WAITING):
         self.limit = limit
         self.ended = False
         self.finishing = False
         self.waiting = 0
+        # The welcome's length, which the bound allows while it is written and afterwards
+        # until the stream has caught up; 0 once it has.
+        self.allowance = 0
+        self._welcome_taken = False
         self._events: "deque[Tuple[str, int]]" = deque()
         self._ready = threading.Condition()
         self._hang_up: Optional[Callable[[], None]] = None
@@ -502,7 +520,7 @@ class Stream:
             if self.ended or self.finishing:
                 return False
             size = len(data) if counted else 0
-            if self.waiting + size > self.limit:
+            if self.waiting + size > max(self.limit, self.allowance):
                 self._end()
                 return False
             self._events.append((data, size))
@@ -510,14 +528,27 @@ class Stream:
             self._ready.notify()
             return True
 
+    def put_welcome(self, data: str) -> bool:
+        """Adds the welcome, which is not counted and makes the bound at least its length
+        until it has been written and the stream has caught up."""
+        with self._ready:
+            self.allowance = len(data)
+        return self.put(data, counted=False)
+
     def get(self, timeout: Optional[float] = None) -> Optional[str]:
         """The next event, or None once the stream has ended. Raises queue.Empty when none
-        came within `timeout` seconds."""
+        came within `timeout` seconds. The request thread asks for the next event only after
+        it wrote the last one, so a call after the welcome means the welcome is out."""
         with self._ready:
+            if self._welcome_taken and self.waiting <= self.limit:
+                self.allowance = 0
+                self._welcome_taken = False
             self._ready.wait_for(lambda: self._events or self.ended or self.finishing, timeout)
             if self._events:
                 data, size = self._events.popleft()
                 self.waiting -= size
+                if self.allowance and size == 0 and not self._welcome_taken:
+                    self._welcome_taken = True
                 return data
             if self.ended or self.finishing:
                 return None
@@ -622,6 +653,10 @@ class Room:
         # Since when nobody is in the room, by `clock`, or None while someone is. A room
         # nobody has joined yet is empty since it was made.
         self.empty_since: Optional[float] = clock()
+        # When the room was made, and whether anyone has joined it since (server spec, "Which
+        # room gives way").
+        self.made = self.empty_since
+        self.joined = False
         # Set when the server removed the room. A request that found the room just before
         # gets the answer for no room.
         self.closed = False
@@ -682,7 +717,8 @@ class Room:
                 self._broadcast({"type": "joined", **person.public()}, skip=client)
             person.streams.append(stream)
             self.empty_since = None
-            stream.put(
+            self.joined = True
+            stream.put_welcome(
                 encode(
                     {
                         "type": "welcome",
@@ -693,8 +729,7 @@ class Room:
                         "applied": list(person.applied),
                         "limits": {"objects": self.max_objects, "patches": self.max_patches},
                     }
-                ),
-                counted=False,
+                )
             )
         return stream
 
@@ -871,8 +906,12 @@ class Rooms:
         clock: Callable[[], float] = time.monotonic,
         max_objects: int = MAX_OBJECTS,
         max_patches: int = MAX_PATCHES,
+        fresh: float = FRESH,
+        max_unjoined: int = MAX_UNJOINED,
     ):
         self.grace = grace
+        self.fresh = fresh
+        self.max_unjoined = max_unjoined
         self.max_objects = max_objects
         self.max_patches = max_patches
         self.keepalive = keepalive
@@ -907,9 +946,16 @@ class Rooms:
         )
         with self._lock:
             self._sweep()
+            unjoined = sum(1 for r in self._rooms.values() if not r.joined)
+            if unjoined >= self.max_unjoined and not self._evict(only_unjoined=True):
+                raise MessageError(
+                    "%d rooms on this server were made in the last minute and nobody has joined them; "
+                    "try again in a minute" % self.max_unjoined,
+                    503,
+                )
             while len(self._rooms) >= self.max_rooms:
                 if not self._evict():
-                    raise MessageError("every room this server can hold has someone in it; try again later", 503)
+                    raise MessageError("every room this server can hold is in use or was just made; try again in a minute", 503)
             self._rooms[room.id] = room
         return room
 
@@ -941,11 +987,27 @@ class Rooms:
             return False
         return room.close_if_empty(since)
 
-    def _evict(self) -> bool:
-        """Removes the room that has been empty longest; False when no room is empty."""
-        # Each time is read once: a room may be joined while this runs.
-        times = [(room.empty_since, room_id) for room_id, room in self._rooms.items()]
-        for _, room_id in sorted((since, room_id) for since, room_id in times if since is not None):
+    def _evict(self, only_unjoined: bool = False) -> bool:
+        """Removes one room with nobody in it (server spec, "Which room gives way"): a room
+        nobody ever joined, the one made first, but none in its first `fresh` seconds; else,
+        unless `only_unjoined`, the room that has been empty longest. False when no room may
+        go."""
+        now = self.clock()
+        # The rooms in the order they were made, which decides between equal times.
+        unjoined: List[Tuple[float, int, str]] = []
+        left: List[Tuple[float, int, str]] = []
+        for order, (room_id, room) in enumerate(self._rooms.items()):
+            # Each value is read once: a room may be joined while this runs, and
+            # close_if_empty checks again under the room's lock.
+            since = room.empty_since
+            if since is None:
+                continue
+            if not room.joined:
+                if now - room.made >= self.fresh:
+                    unjoined.append((room.made, order, room_id))
+            elif not only_unjoined:
+                left.append((since, order, room_id))
+        for _, _, room_id in sorted(unjoined) + sorted(left):
             if self._rooms[room_id].close_if_empty():
                 del self._rooms[room_id]
                 return True
