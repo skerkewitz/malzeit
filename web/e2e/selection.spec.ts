@@ -140,13 +140,14 @@ test("One rectangle selected: a frame with four corner handles", async ({ board 
   expect(await board.selectionPixels(350, 296, 2)).toBeLessThan(10);
 });
 
-test("One arrow selected: a handle on each end and no frame", async ({ board }) => {
+test("One arrow selected: a handle on each end, a bend handle halfway, and no frame", async ({ board }) => {
   await board.press("a");
   await board.drag([[300, 500], [500, 500]]);
   await board.press("v");
-  await board.click(400, 500);
+  await board.click(350, 500);
   expect(await board.selectionPixels(300, 500, 6)).toBeGreaterThan(10);
   expect(await board.selectionPixels(500, 500, 6)).toBeGreaterThan(10);
+  expect(await board.selectionPixels(400, 500, 4)).toBeGreaterThan(5);
   const box = await board.selectionBox();
   expect(box!.x1).toBeGreaterThan(290);
   expect(box!.x2).toBeLessThan(510);

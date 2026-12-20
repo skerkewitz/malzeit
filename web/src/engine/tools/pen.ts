@@ -1,18 +1,19 @@
 // The freehand pen: smoothed strokes in the selected colour and width, turned into lines,
 // arrows, rectangles and ellipses when live recognition is on (shape-recognition spec).
 import type { Op } from "../board";
+import { isPlainLine } from "../connectorPath";
 import { headEnd, recognize, type Recognized } from "../recognize";
 import { arrowFrom, shapeObject } from "../tidy";
 import { drawObject } from "../render";
 import { StrokeBuilder } from "../smoothing";
 import { pointsOnTenth } from "../strokes";
 import { newId } from "../ids";
-import type { BoardObject, LineObject, Stroke } from "../types";
+import type { BoardObject, ConnectorObject, Stroke } from "../types";
 import { stickTarget, stuck } from "./shape";
 import type { Point, Tool, ToolContext } from "./tool";
 
 /** What a stroke would turn into: a shape, or the head of the line made just before. */
-type Candidate = { kind: "shape"; shape: Recognized } | { kind: "head"; line: LineObject; end: "start" | "end" };
+type Candidate = { kind: "shape"; shape: Recognized } | { kind: "head"; line: ConnectorObject; end: "start" | "end" };
 
 export class PenTool implements Tool {
   readonly cursor = "crosshair";
@@ -77,7 +78,7 @@ export class PenTool implements Tool {
     const { settings } = this.ctx.recognition();
     const zoom = this.ctx.view().zoom;
     if (this.lastLine && this.lastLine.count === count) {
-      const line = this.ctx.board.objects.find((o): o is LineObject => o.id === this.lastLine!.id && o.type === "line");
+      const line = this.ctx.board.objects.find((o): o is ConnectorObject => o.id === this.lastLine!.id && isPlainLine(o));
       const end = line ? headEnd(points, line, zoom, settings) : null;
       if (line && end) return { kind: "head", line, end };
     }
@@ -103,8 +104,8 @@ export class PenTool implements Tool {
       return;
     }
     const shape = shapeObject(candidate.shape, newId(), stroke.color, stroke.width);
-    const placed = shape.type === "line" || shape.type === "arrow" ? stuck(this.ctx, shape, stickTarget(this.ctx, shape.x1, shape.y1), stickTarget(this.ctx, shape.x2, shape.y2)) : shape;
+    const placed = shape.type === "connector" ? stuck(this.ctx, shape, stickTarget(this.ctx, shape.x1, shape.y1), stickTarget(this.ctx, shape.x2, shape.y2)) : shape;
     this.ctx.commit({ kind: "batch", ops: [removeStroke, { kind: "add", items: [{ object: placed, index: at }] }] });
-    if (placed.type === "line") this.lastLine = { id: placed.id, count: this.ctx.changeCount() };
+    if (isPlainLine(placed)) this.lastLine = { id: placed.id, count: this.ctx.changeCount() };
   }
 }

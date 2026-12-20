@@ -44,7 +44,7 @@ test("Thicker lines: a width picked with a selection changes lines and sets the 
   expect((await board.objects()).map((o) => o.width ?? o.size)).toEqual([1.5, 16]);
   await board.press("Control+a");
   await board.style("Thick").click();
-  expect((await board.objects())[0]).toMatchObject({ type: "line", width: 6 });
+  expect((await board.objects())[0]).toMatchObject({ type: "connector", width: 6 });
   expect((await board.objects())[1]).toMatchObject({ type: "text", size: 36 });
   await expect(board.style("Thick")).toHaveAttribute("aria-pressed", "true");
 });

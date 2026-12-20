@@ -163,6 +163,22 @@ test("make the fixtures of this version", async ({ page }) => {
     await frame(page);
   }
 
+  // From format 5: connectors with heads and routes, a blue elbow with a filled diamond and an
+  // outlined triangle, and a curve with a filled circle and a bar.
+  if (await page.getByRole("button", { name: "Choose the connector" }).isVisible()) {
+    await page.keyboard.press("a");
+    await press(page, "Elbow");
+    await press(page, "Start: Diamond");
+    await press(page, "End: Hollow triangle");
+    await press(page, "Blue");
+    await drag(page, [[180, 110], [560, 160]]);
+    await press(page, "Black");
+    await press(page, "Curved");
+    await press(page, "Start: Circle");
+    await press(page, "End: Bar");
+    await drag(page, [[870, 200], [870, 450]]);
+  }
+
   const held = await objects(page);
   const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
   await download.saveAs(join(OUT!, `${VERSION}.malzeit`));

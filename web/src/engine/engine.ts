@@ -2,7 +2,7 @@
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
 import { applyOp, Board, placesOf, type Change, type Op } from "./board";
 import { copiesAt, fromHtml, toClipboard } from "./clipboard";
-import { bindTo, followUps, placeBoundEnds, STICK_REACH, targetAt, touchedIds } from "./connectors";
+import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, touchedIds } from "./connectors";
 import { newId } from "./ids";
 import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, MAX_SOURCE } from "./format";
@@ -13,6 +13,7 @@ import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { FILL_PATTERN, grown, isShapeKind } from "./shapes";
+import { headsFor, reconnected, type ConnectorStyle } from "./style";
 import { COLORS, DEFAULT_STYLE, NOTE_COLORS, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, textSizeFor, WIDTHS, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
@@ -28,7 +29,7 @@ import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
 import { drawPointer, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardObject, ImageObject, LineObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
+import type { BoardObject, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
 
 export interface EngineState {
   tool: ToolName;
@@ -40,6 +41,10 @@ export interface EngineState {
   fill: string | null;
   outline: OutlineStyle;
   shapeKind: ShapeKind;
+  /** The heads, dash and route of new connectors. */
+  connector: ConnectorStyle;
+  /** Whether the connector tool was last chosen as Line or as Arrow. */
+  connectorKind: "line" | "arrow";
   canUndo: boolean;
   canRedo: boolean;
   /** How many objects are selected, and whether all of them are notes. */
@@ -119,6 +124,8 @@ export interface Engine {
   setOutline(outline: OutlineStyle): void;
   /** The kind of the selected shapes, and the kind the shape tool draws (shape-tools spec). */
   setShapeKind(kind: ShapeKind): void;
+  /** The heads, dash or route of the selected connectors and of new ones (prototype, #77). */
+  setConnector(changes: Partial<ConnectorStyle>): void;
   /** The text size of the selected shapes, one of the values of TEXT_SIZES. */
   setTextSize(size: number): void;
   /** How the text of the selected shapes fits. */
@@ -134,7 +141,7 @@ export interface Engine {
   describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image">;
   /** Gives the objects `ids` a colour, width, fill, outline style or kind as one change, as the
    * setters do for the selection, without changing the style of new objects. */
-  restyleObjects(ids: string[], style: { color?: string; width?: number; fill?: string | null; outline?: OutlineStyle; shapeKind?: ShapeKind }): void;
+  restyleObjects(ids: string[], style: { color?: string; width?: number; fill?: string | null; outline?: OutlineStyle; shapeKind?: ShapeKind; connector?: Partial<ConnectorStyle> }): void;
   /** Removes the objects `ids` as one change, as the Delete key does for the selection. */
   deleteObjects(ids: string[]): void;
   /** Whether a text or note is open for writing. */
@@ -259,7 +266,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let ownChanges = 0;
   let style: Style = { ...DEFAULT_STYLE };
   let view: View = { x: 0, y: 0, zoom: 1 };
-  const board = new Board((objects) => placeBoundEnds(objects, measure));
+  const board = new Board((objects) => {
+    const moved = placeBoundEnds(objects, measure);
+    deriveConnectors(objects, measure);
+    return moved;
+  });
   const editing = new Set<string>();
   const selection = new Set<string>();
   const viewListeners = new Set<(view: View) => void>();
@@ -388,6 +399,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool.finish?.();
     toolName = name;
     tool = tools[name];
+    // Line and Arrow are one connector tool; the choice sets the heads of new connectors and
+    // is kept, as the shape tool keeps its kind.
+    if ((name === "line" || name === "arrow") && name !== style.connectorKind) {
+      style = { ...style, connectorKind: name, connector: { ...style.connector, ...headsFor(name) } };
+    }
     tool.altChanged?.(altDown);
     if (name !== "select" && name !== "lasso") clearSelection();
     updateCursor();
@@ -403,8 +419,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, noteColor, fill, outline, shapeKind } = style;
+    const { color, width, noteColor, fill, outline, shapeKind, connector, connectorKind } = style;
     return {
+      connectorKind,
+      connector,
       tool: toolName,
       color,
       width,
@@ -529,7 +547,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (gesture.kind === "tool") return 0;
     tool.finish?.();
     const reach = STICK_REACH / view.zoom;
-    const stick = (line: LineObject): LineObject => {
+    const stick = (line: ConnectorObject): ConnectorObject => {
       const out = { ...line };
       const start = targetAt(board.objects, line.x1, line.y1, reach, measure, editing);
       const end = targetAt(board.objects, line.x2, line.y2, reach, measure, editing);
@@ -842,6 +860,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         for (const o of other.progress.objects) replaced.set(o.id, o);
         for (const id of other.progress.hidden) hidden.add(id);
       }
+      // How connectors are drawn follows from the objects as drawn, also while they are dragged.
+      deriveConnectors(
+        board.objects.map((o) => replaced.get(o.id) ?? o).concat([...replaced.values()].filter((o) => !board.objects.some((b) => b.id === o.id))),
+        measure,
+      );
       for (const object of board.objects) {
         const theirs = replaced.get(object.id);
         replaced.delete(object.id);
@@ -1231,6 +1254,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       restyle((o) => reshaped(o, kind));
       chooseShape(kind);
     },
+    setConnector(changes) {
+      restyle((o) => reconnected(o, changes));
+      style = { ...style, connector: { ...style.connector, ...changes } };
+      tool.styleChanged?.();
+      emitState();
+    },
     setTextSize(size) {
       restyle((o) => retextSized(o, size));
     },
@@ -1319,7 +1348,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     restyleObjects(ids, changes) {
       const wanted = new Set(ids);
-      const { color, width: next, fill, outline, shapeKind } = changes;
+      const { color, width: next, fill, outline, shapeKind, connector } = changes;
       // One step in the history, whatever is given.
       restyle((o) => {
         let out = color === undefined ? o : recoloured(o, color);
@@ -1327,6 +1356,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         if (fill !== undefined) out = refilled(out, fill);
         if (outline !== undefined) out = reoutlined(out, outline);
         if (shapeKind !== undefined) out = reshaped(out, shapeKind);
+        if (connector !== undefined) out = reconnected(out, connector);
         return out;
       }, wanted);
     },

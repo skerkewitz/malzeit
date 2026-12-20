@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Op } from "../src/engine/board";
 import { applyPatches, diff, IndexedObjects, patchesOf, type Patch } from "../src/engine/patch";
-import type { BoardObject, LineObject } from "../src/engine/types";
+import type { BoardObject, ConnectorObject } from "../src/engine/types";
 
 const w = (o: BoardObject, props: Record<string, unknown>) => ({ ...o, ...props }) as BoardObject;
 
 const note = (id: string, x = 0): BoardObject => ({ id, type: "note", x, y: 0, w: 100, h: 100, text: "", color: "#ffe066" });
-const arrow = (id: string): LineObject => ({ id, type: "arrow", x1: 0, y1: 0, x2: 10, y2: 0, color: "#1e1e1e", width: 3 });
+const arrow = (id: string): ConnectorObject => ({ id, type: "connector", endHead: "arrow", x1: 0, y1: 0, x2: 10, y2: 0, color: "#1e1e1e", width: 3 });
 const ids = (objects: BoardObject[]) => objects.map((o) => o.id);
 
 describe("diff", () => {

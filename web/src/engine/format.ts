@@ -4,8 +4,8 @@ import type { Patch } from "./patch";
 import { fromBase64, isPictureName, pictureFrom, toBase64, type Picture } from "./picture";
 import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isShapeKind } from "./shapes";
 import { decodePoints, encodePoints, pointsOnTenth } from "./strokes";
-import { COLORS, NOTE_COLORS } from "./style";
-import type { Binding, BoardObject, ImageObject, ShapeObject } from "./types";
+import { COLORS, isHeadShape, NOTE_COLORS } from "./style";
+import type { Binding, BoardObject, ConnectorObject, HeadShape, ImageObject, ShapeObject } from "./types";
 
 /** The longest Mermaid source malzeit takes, as long as Mermaid itself draws. */
 export const MAX_SOURCE = 50_000;
@@ -13,9 +13,11 @@ export const MAX_SOURCE = 50_000;
 export const MAX_IMAGE_NAME = 200;
 export const MAX_IMAGE_DESCRIPTION = 5000;
 
-/** The format version malzeit writes, always (ADR-6HRH9KN6): strokes hold their points as
- * compact text (ADR-6HRH9JCS). Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 4;
+/** The format version malzeit writes, always (ADR-6HRH9KN6): connectors in place of lines and
+ * arrows (ADR-6HRP3AY2). Files with a higher one come from a newer malzeit. */
+export const FORMAT_VERSION = 5;
+/** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
+const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
 const IMAGES_VERSION = 2;
 /** The version malzeit 0.1.0 wrote. Version 3 came with the shapes of ADR-6HPC35GD. */
@@ -130,8 +132,9 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   const used = new Set<string>();
   // Each older version comes up to this one on the way in: version 1 and 2 rectangles and
   // ellipses become shapes (checkedObject, ADR-6HPC35GD), the points of strokes before version 4
-  // move to the tenth (checkedObject), and from version 4 they are read from their text.
-  const compact = data.malzeit >= FORMAT_VERSION;
+  // move to the tenth (checkedObject), from version 4 they are read from their text, and lines
+  // and arrows before version 5 become connectors (checkedObject, ADR-6HRP3AY2).
+  const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedObject(raw);
     if (!o || ids.has(o.id)) return { error: "invalid" };
@@ -155,7 +158,7 @@ function checkedPicture(name: string, entry: unknown): Picture | null {
 }
 
 function withoutLooseEnds(o: BoardObject, ids: ReadonlySet<string>): BoardObject {
-  if ((o.type !== "line" && o.type !== "arrow") || (!o.start && !o.end)) return o;
+  if (o.type !== "connector" || (!o.start && !o.end)) return o;
   const next = { ...o };
   if (next.start && !ids.has(next.start.id)) delete next.start;
   if (next.end && !ids.has(next.end.id)) delete next.end;
@@ -212,6 +215,38 @@ function checkedShape(raw: Record<string, unknown>, kind: unknown, lined: boolea
   return shape;
 }
 
+/** A head of `raw`: undefined when it has none, null when it is not a head. */
+function head(v: unknown): HeadShape | undefined | null {
+  if (v === undefined) return undefined;
+  return isHeadShape(v) ? v : null;
+}
+
+/** A connector from the fields of `raw`, or null if they do not make one. Lines and arrows of
+ * format 4 and older, in files and in rooms an older malzeit began, become connectors: a line
+ * without heads, an arrow with an open arrow at its end unless it holds an end head of its own
+ * (ADR-6HRP3AY2). A head of "none" is left out. */
+function checkedConnector(raw: Record<string, unknown>, type: "connector" | "line" | "arrow"): ConnectorObject | null {
+  if (!numbers(raw, ["x1", "y1", "x2", "y2"])) return null;
+  const start = binding(raw.start);
+  const end = binding(raw.end);
+  const startHead = head(raw.startHead);
+  const endHead = type === "arrow" && raw.endHead === undefined ? "arrow" : head(raw.endHead);
+  const { dash, route, bend } = raw;
+  if (start === null || end === null || startHead === null || endHead === null) return null;
+  if (dash !== undefined && dash !== "solid" && dash !== "dashed" && dash !== "dotted") return null;
+  if (route !== undefined && route !== "straight" && route !== "elbow" && route !== "curve") return null;
+  if (bend !== undefined && !isNumber(bend)) return null;
+  const c: ConnectorObject = { id: raw.id as string, type: "connector", x1: raw.x1 as number, y1: raw.y1 as number, x2: raw.x2 as number, y2: raw.y2 as number, color: raw.color as string, width: raw.width as number };
+  if (start) c.start = start;
+  if (end) c.end = end;
+  if (startHead && startHead !== "none") c.startHead = startHead;
+  if (endHead && endHead !== "none") c.endHead = endHead;
+  if (dash === "dashed" || dash === "dotted") c.dash = dash;
+  if (route === "elbow" || route === "curve") c.route = route;
+  if (bend !== undefined) c.bend = bend as number;
+  return c;
+}
+
 /** A clean copy of `raw` with only the fields its type has, or null if it is not an object
  * malzeit draws. */
 export function checkedObject(raw: unknown): BoardObject | null {
@@ -225,17 +260,10 @@ export function checkedObject(raw: unknown): BoardObject | null {
       // On the tenth, as every stroke is kept (ADR-6HRH9JCS): the step from older versions.
       return { id, type: "stroke", points: pointsOnTenth(points), color: color as string, width: raw.width as number };
     }
+    case "connector":
     case "line":
-    case "arrow": {
-      if (!lined || !numbers(raw, ["x1", "y1", "x2", "y2"])) return null;
-      const start = binding(raw.start);
-      const end = binding(raw.end);
-      if (start === null || end === null) return null;
-      const line: BoardObject = { id, type: raw.type, x1: raw.x1 as number, y1: raw.y1 as number, x2: raw.x2 as number, y2: raw.y2 as number, color: color as string, width: raw.width as number };
-      if (start) line.start = start;
-      if (end) line.end = end;
-      return line;
-    }
+    case "arrow":
+      return lined ? checkedConnector(raw, raw.type) : null;
     case "rect":
     case "ellipse":
       return checkedShape(raw, raw.type, lined);

@@ -89,7 +89,7 @@ change, in this order, because each builds on the ones before:
 | Area | Second version |
 |---|---|
 | Shapes | More shapes (diamond, cylinder, cloud, rounded box), fill, dashed and dotted outlines, text inside shapes. Built |
-| Connectors | Line and arrow become one connector: an optional head at either end in several shapes, solid, dashed or dotted, straight, bent or curved |
+| Connectors | Line and arrow become one connector: an optional head at either end in eight shapes, solid, dashed or dotted, straight, as an elbow or curved. Built |
 | Arranging | Group, lock, bring to front or back |
 | Layout | Align, distribute, snap, grid |
 | Frames | Frames that hold the objects inside them |

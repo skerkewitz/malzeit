@@ -32,16 +32,17 @@ describe("hits", () => {
   });
 
   it("touches a line", () => {
-    const line: BoardObject = { ...base, type: "line", x1: 0, y1: 0, x2: 100, y2: 100 };
+    const line: BoardObject = { ...base, type: "connector", x1: 0, y1: 0, x2: 100, y2: 100 };
     expect(hits(line, 50, 50, reach, measure)).toBe(true);
     expect(hits(line, 50, 70, reach, measure)).toBe(false);
   });
 
   it("touches an arrow's head", () => {
-    const arrow: BoardObject = { ...base, type: "arrow", x1: 0, y1: 0, x2: 100, y2: 0 };
+    const arrow: BoardObject = { ...base, type: "connector", endHead: "arrow", x1: 0, y1: 0, x2: 100, y2: 0 };
     // The head lines are 20 long at 30 degrees: one ends near (82.7, -10).
     expect(hits(arrow, 83, -10, 1, measure)).toBe(true);
-    expect(hits({ ...arrow, type: "line" }, 83, -10, 1, measure)).toBe(false);
+    const { endHead: _, ...line } = arrow;
+    expect(hits(line, 83, -10, 1, measure)).toBe(false);
   });
 
   it("touches a rectangle's outline but not its inside", () => {

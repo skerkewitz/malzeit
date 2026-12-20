@@ -1,8 +1,10 @@
 // How the selection shows and where its handles are (selection spec). Sizes are in screen
 // pixels, starting values for the owner's test (design of add-selection).
+import { bendHandle } from "../connectorPath";
+import { outlinesIn } from "../connectors";
 import type { Measure } from "../text";
 import { bounds, boundsOf, outlinePoints, type Box } from "../transform";
-import type { BoardObject, LineObject } from "../types";
+import type { BoardObject, ConnectorObject } from "../types";
 import type { Point } from "./tool";
 
 export const SELECTION_COLOR = "#1971c2";
@@ -17,10 +19,10 @@ export function selectedObjects(objects: BoardObject[], selection: Set<string>):
 }
 
 /** The selected line or arrow when it is the only selected object, else null. */
-export function singleLine(objects: BoardObject[], selection: Set<string>): LineObject | null {
+export function singleLine(objects: BoardObject[], selection: Set<string>): ConnectorObject | null {
   if (selection.size !== 1) return null;
   const only = objects.find((o) => selection.has(o.id));
-  return only && (only.type === "line" || only.type === "arrow") ? only : null;
+  return only && only.type === "connector" ? only : null;
 }
 
 /** `box` widened by `gap` screen pixels on every side. */
@@ -59,6 +61,19 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
     for (const [x, y] of [[line.x1, line.y1], [line.x2, line.y2]]) {
       ctx.beginPath();
       ctx.arc(x, y, (HANDLE_SIZE / 2) * px, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    // The handle that bends it: a small diamond, so it does not look like an end.
+    const mid = bendHandle(line, outlinesIn(line, objects, measure));
+    if (mid) {
+      const r = (HANDLE_SIZE / 2 + 1) * px;
+      ctx.beginPath();
+      ctx.moveTo(mid.x, mid.y - r);
+      ctx.lineTo(mid.x + r, mid.y);
+      ctx.lineTo(mid.x, mid.y + r);
+      ctx.lineTo(mid.x - r, mid.y);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
     }

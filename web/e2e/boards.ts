@@ -61,7 +61,7 @@ export function board(screens: number, density: Density): BoardObject[] {
     }
     for (let i = 0; i < d.arrows; i++) {
       const [x1, y1] = at();
-      objects.push({ id: id(), type: "arrow", x1, y1, x2: x1 + (r() - 0.5) * 400, y2: y1 + (r() - 0.5) * 400, color: "#1e1e1e", width: 3 });
+      objects.push({ id: id(), type: "connector", x1, y1, x2: x1 + (r() - 0.5) * 400, y2: y1 + (r() - 0.5) * 400, color: "#1e1e1e", width: 3, endHead: "arrow" });
     }
     for (let i = 0; i < d.texts; i++) {
       const [x, y] = at();

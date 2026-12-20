@@ -29,6 +29,8 @@ few times a session goes into the menu at the top left: open, save, export, a ne
 
 **One button for a family of tools.** The six shapes share one toolbar button with one key,
 `R`: the button shows the shape last chosen, and a small arrow beside it opens a menu of the six.
+Line and arrow share the connector button the same way: `L` and `A` pick it with Line or Arrow,
+and it shows the one last chosen.
 The toolbar stays short, and a sketch that needs many boxes of one kind needs one choice. A
 choice of one value out of a few, such as the shape kind or the fill in the quick bar, is a
 button that opens a small menu below it and closes after the pick; a popover beside the
@@ -53,11 +55,11 @@ panel.
 **Two views of the same object: the inspector is the full one, the quick bar the short one.**
 The inspector shows everything about the selection, or about the next object of the active tool
 when nothing is selected. The quick bar holds what is changed most often, colours and widths or
-note colours, for shapes also their kind and fill, and leads to the rest through Details or Edit
+note colours, for shapes also their kind and fill, for connectors their heads and route, and leads to the rest through Details or Edit
 source. The quick bar's colours, widths, shape kinds, fills, image details and diagram source
-are also in the inspector, and Delete is also the Delete key, so nothing is reachable only from
-the bar. A shape's outline style, text size and text fit are changed less often and are only in
-the inspector.
+are also in the inspector, where a connector's eight heads stand in two rows of four, and Delete is also the Delete key, so nothing is reachable only from
+the bar. A shape's outline style, a connector's line style, text size and text fit are changed less
+often and are only in the inspector.
 
 **What the user moves stays where it was put.** A quick bar can be dragged by its grip and
 pinned. A pinned bar or popover stays tied to its own objects, whatever is selected later, and

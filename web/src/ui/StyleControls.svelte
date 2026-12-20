@@ -4,6 +4,8 @@
   // come alone. Shapes add their kind, fill and outline style, and on the board their text size
   // and fit; the quick bar shows only the kind and the fill, as menus, when only shapes are
   // selected (quick-bar spec, "Shapes in the quick bar").
+  import { DASH_STYLES, HEAD_SHAPES, ROUTES, type ConnectorStyle } from "../engine";
+  import type { IconName } from "./icons";
   import { COLORS, FILL_COLORS, NOTE_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES, WIDTHS, type OutlineStyle, type ShapeKind, type TextFit } from "../engine";
   import ChoiceMenu, { type Choice } from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
@@ -20,6 +22,7 @@
     onoutline = () => {},
     ontextsize = () => {},
     onfit = () => {},
+    onconnector = () => {},
   }: {
     choice: StyleChoice;
     layout: "bar" | "panel";
@@ -32,7 +35,19 @@
     onoutline?: (value: OutlineStyle) => void;
     ontextsize?: (value: number) => void;
     onfit?: (value: TextFit) => void;
+    onconnector?: (value: Partial<ConnectorStyle>) => void;
   } = $props();
+
+  let connector = $derived(choice.connector);
+  /** "hollow-triangle" at the end: "endHollowTriangle". */
+  const camel = (s: string) => s.split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join("");
+  const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+  const headIcon = (end: "start" | "end", h: string | null) => `${end}${camel(h ?? "none")}` as IconName;
+  const routeIcon = (r: string | null) => `route${cap(r ?? "straight")}` as IconName;
+  const startChoices: Choice[] = HEAD_SHAPES.map((h) => ({ value: h.value, name: h.name, icon: headIcon("start", h.value) }));
+  const endChoices: Choice[] = HEAD_SHAPES.map((h) => ({ value: h.value, name: h.name, icon: headIcon("end", h.value) }));
+  const routeChoices: Choice[] = ROUTES.map((r) => ({ value: r.value, name: r.name, icon: routeIcon(r.value) }));
+
 
   let colors = $derived(choice.kind === "note" ? NOTE_COLORS : COLORS);
   let shape = $derived(choice.shape);
@@ -98,6 +113,18 @@
     </ChoiceMenu>
     <span class="ui-divider"></span>
   {/if}
+  {#if connector && choice.onlyConnectors}
+    <ChoiceMenu label="Start" title="Start head" items={startChoices} selected={connector.startHead} onpick={(v) => onconnector({ startHead: v as ConnectorStyle["startHead"] })} triggerClass="ui-icon-btn ui-small menu-btn">
+      {#snippet trigger()}<Icon name={headIcon("start", connector?.startHead ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
+    </ChoiceMenu>
+    <ChoiceMenu label="Route" title="Route" items={routeChoices} selected={connector.route} onpick={(v) => onconnector({ route: v as ConnectorStyle["route"] })} triggerClass="ui-icon-btn ui-small menu-btn">
+      {#snippet trigger()}<Icon name={routeIcon(connector?.route ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
+    </ChoiceMenu>
+    <ChoiceMenu label="End" title="End head" items={endChoices} selected={connector.endHead} onpick={(v) => onconnector({ endHead: v as ConnectorStyle["endHead"] })} triggerClass="ui-icon-btn ui-small menu-btn">
+      {#snippet trigger()}<Icon name={headIcon("end", connector?.endHead ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
+    </ChoiceMenu>
+    <span class="ui-divider"></span>
+  {/if}
   {@render swatches()}
   {#if choice.kind === "line"}
     <span class="ui-divider"></span>
@@ -124,6 +151,49 @@
     <div class="ui-row style-row">
       <span class="ui-key">{widthLabel}</span>
       {@render widths()}
+    </div>
+  {/if}
+  {#if connector}
+    {@const c = connector}
+    <div class="ui-row style-row">
+      <span class="ui-key">Start</span>
+      <div class="ui-segments heads" role="group" aria-label="Start head">
+        {#each startChoices as h (h.value)}
+          <button type="button" title={h.name} aria-label="Start: {h.name}" aria-pressed={c.startHead === h.value} onmousedown={keepFocus} onclick={() => onconnector({ startHead: h.value as ConnectorStyle["startHead"] })}>
+            <Icon name={h.icon ?? "endNone"} size={16} />
+          </button>
+        {/each}
+      </div>
+    </div>
+    <div class="ui-row style-row">
+      <span class="ui-key">End</span>
+      <div class="ui-segments heads" role="group" aria-label="End head">
+        {#each endChoices as h (h.value)}
+          <button type="button" title={h.name} aria-label="End: {h.name}" aria-pressed={c.endHead === h.value} onmousedown={keepFocus} onclick={() => onconnector({ endHead: h.value as ConnectorStyle["endHead"] })}>
+            <Icon name={h.icon ?? "endNone"} size={16} />
+          </button>
+        {/each}
+      </div>
+    </div>
+    <div class="ui-row style-row">
+      <span class="ui-key">Line</span>
+      <div class="ui-segments" role="group" aria-label="Line style">
+        {#each DASH_STYLES as d (d.value)}
+          <button type="button" title={d.name} aria-label={d.name} aria-pressed={c.dash === d.value} onmousedown={keepFocus} onclick={() => onconnector({ dash: d.value })}>
+            <Icon name={d.value} size={16} />
+          </button>
+        {/each}
+      </div>
+    </div>
+    <div class="ui-row style-row">
+      <span class="ui-key">Route</span>
+      <div class="ui-segments" role="group" aria-label="Route">
+        {#each routeChoices as r (r.value)}
+          <button type="button" title={r.name} aria-label={r.name} aria-pressed={c.route === r.value} onmousedown={keepFocus} onclick={() => onconnector({ route: r.value as ConnectorStyle["route"] })}>
+            <Icon name={r.icon ?? "routeStraight"} size={16} />
+          </button>
+        {/each}
+      </div>
     </div>
   {/if}
   {#if shape}
@@ -192,6 +262,13 @@
   .style-row .ui-segments button {
     min-width: 24px;
     padding: 0 2px;
+  }
+
+  /* Eight heads do not fit beside their label in one row: two rows of four. */
+  .style-row .heads {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    row-gap: 2px;
   }
 
   .fill {

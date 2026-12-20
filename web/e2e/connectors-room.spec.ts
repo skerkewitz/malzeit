@@ -1,7 +1,7 @@
 // Arrows stuck to shapes while two people change them in one room (connectors spec). The
 // unit tests in tests/connectors.test.ts check the same on two boards without a browser.
 import { expect, test, type People, type Person } from "./room";
-import type { BoardObject } from "./fixtures";
+import { kindOf, type BoardObject } from "./fixtures";
 
 /** Anna shares an empty board and Ben joins it. */
 async function pair(people: People): Promise<{ anna: Person; ben: Person }> {
@@ -42,7 +42,7 @@ async function holdNextChange(person: Person): Promise<{ held: Promise<void>; re
 }
 
 async function arrowOf(person: Person): Promise<BoardObject | undefined> {
-  return person.find((o) => o.type === "arrow");
+  return person.find((o) => kindOf(o) === "arrow");
 }
 
 async function shape(person: Person, id: string): Promise<BoardObject | undefined> {

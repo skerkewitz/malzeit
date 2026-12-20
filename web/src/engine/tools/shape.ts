@@ -2,10 +2,11 @@
 // tool draws the kind, fill and outline of the style.
 import { bindTo, STICK_REACH, targetAt, type Target } from "../connectors";
 import { constrainBox, constrainLine, normaliseBox } from "../geometry";
+import { reconnected } from "../style";
 import { newId } from "../ids";
 import { drawObject } from "../render";
 import type { Style } from "../style";
-import type { LineObject, ShapeObject } from "../types";
+import type { ConnectorObject, ShapeObject } from "../types";
 import { drawHighlight } from "./handles";
 import type { Point, Tool, ToolContext } from "./tool";
 
@@ -20,7 +21,7 @@ export function stickTarget(ctx: ToolContext, x: number, y: number): Target | nu
 }
 
 /** `line` with its ends stuck to `start` and `end` where they are given. */
-export function stuck(ctx: ToolContext, line: LineObject, start: Target | null, end: Target | null): LineObject {
+export function stuck(ctx: ToolContext, line: ConnectorObject, start: Target | null, end: Target | null): ConnectorObject {
   const out = { ...line };
   if (start) out.start = bindTo(start, line.x1, line.y1, ctx.measure);
   if (end) out.end = bindTo(end, line.x2, line.y2, ctx.measure);
@@ -55,7 +56,7 @@ export class ShapeTool implements Tool {
     let shape = this.shape();
     const { start, end, startTarget } = this.drag;
     this.drag = null;
-    if (shape && (shape.type === "line" || shape.type === "arrow")) {
+    if (shape && shape.type === "connector") {
       // The ends stick to what they were drawn on (connectors spec).
       shape = stuck(this.ctx, shape, startTarget, this.targetAt(shape.x2, shape.y2));
     }
@@ -80,13 +81,13 @@ export class ShapeTool implements Tool {
     const shape = this.shape();
     if (!shape) return;
     drawObject(c, shape, this.ctx.measure);
-    if (shape.type === "line" || shape.type === "arrow") {
+    if (shape.type === "connector") {
       const target = this.targetAt(shape.x2, shape.y2);
       if (target) drawHighlight(c, target, this.ctx.measure, this.ctx.view().zoom);
     }
   }
 
-  previewObjects(): (LineObject | ShapeObject)[] {
+  previewObjects(): (ConnectorObject | ShapeObject)[] {
     const shape = this.shape();
     return shape ? [shape] : [];
   }
@@ -102,7 +103,7 @@ export class ShapeTool implements Tool {
   }
 
   /** The shape the current drag would make. */
-  private shape(): LineObject | ShapeObject | null {
+  private shape(): ConnectorObject | ShapeObject | null {
     if (!this.drag) return null;
     const { id, start, end, shift, style } = this.drag;
     const { color, width } = style;
@@ -110,7 +111,8 @@ export class ShapeTool implements Tool {
     let dy = end.y - start.y;
     if (this.kind === "line" || this.kind === "arrow") {
       if (shift) [dx, dy] = constrainLine(dx, dy);
-      return { id, type: this.kind, x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width };
+      const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width };
+      return reconnected(line, style.connector) as ConnectorObject;
     }
     if (shift) [dx, dy] = constrainBox(dx, dy);
     const shape: ShapeObject = { id, type: "shape", shape: style.shapeKind, ...normaliseBox(start.x, start.y, dx, dy), color, width };

@@ -1,6 +1,6 @@
 // images: pasting and dropping pictures, how they are stored, and how images behave on the board.
 // The browser runs at two screen pixels per page pixel (playwright.config.ts).
-import { Board, expect, test, toolbar } from "./fixtures";
+import { Board, expect, test, toolbar, kindOf } from "./fixtures";
 import { openFile, save } from "./files";
 import { dropPictures, images, pastePicture, pictureInfo, stored, withStore, type ImageObject, type WithStore } from "./pictures";
 import { FORMAT_VERSION } from "../src/engine/format";
@@ -191,7 +191,7 @@ test.describe("an image on the board", () => {
     await board.press("Escape");
     await board.press("a");
     await board.drag([[800, 600], [300, 300]]);
-    const arrow = (await board.objects()).find((o) => o.type === "arrow")!;
+    const arrow = (await board.objects()).find((o) => kindOf(o) === "arrow")!;
     const image = (await images(board))[0];
     expect(arrow.end).toMatchObject({ id: image.id });
     // Twice as large from its top left corner: the end keeps its place in the picture.
@@ -199,7 +199,7 @@ test.describe("an image on the board", () => {
     await board.click(400, 350);
     const box = (await board.selectionBox())!;
     await board.drag([[box.x2 - 4, box.y2 - 4], [box.x2 - 4 + 400, box.y2 - 4 + 300]]);
-    const moved = (await board.objects()).find((o) => o.type === "arrow")!;
+    const moved = (await board.objects()).find((o) => kindOf(o) === "arrow")!;
     expect(moved.x2).toBeCloseTo(200 + 2 * 100, 0);
     expect(moved.y2).toBeCloseTo(200 + 2 * 100, 0);
   });
@@ -325,7 +325,7 @@ test.describe("images in files and on the clipboard", () => {
     const { data } = await save(board);
     expect(data.malzeit).toBe(FORMAT_VERSION);
     expect(data).not.toHaveProperty("images");
-    expect(data.objects.map((o) => o.type)).toEqual(["note", "note", "arrow"]);
+    expect(data.objects.map((o) => o.type)).toEqual(["note", "note", "connector"]);
   });
 
   test("a file whose picture does not match its name is refused", { tag: "@regression" }, async ({ board, page }) => {

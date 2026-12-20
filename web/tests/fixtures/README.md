@@ -21,11 +21,12 @@ drawn where it should be.
 | 0.2.0 | tag `v0.2.0` | 2 | as 0.1.0, and an image with a name and a description |
 | develop-09d7d29 | `develop` at `09d7d29`, 2026-12-20 | 3 | as 0.2.0, and a filled diamond with text |
 | develop | the change of issue #33 before its merge into `develop`, 2026-12-20 | 4 | as develop-09d7d29, the stroke's points compact |
+| develop-77 | the change of issue #77 before its merge into `develop`, 2026-12-20 | 5 | as develop, lines and arrows as connectors, and a blue elbow with a filled diamond and an outlined triangle and a curve with a filled circle and a bar |
 
 All were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
 pixel, with the script `make-fixtures.spec.ts` in this folder. It uses only Playwright and the `?test` hook, so it runs
 against old versions as well, and skips what a version does not have (images before 0.2.0, the
-shape chooser before develop). The picture is 48 × 32 pixels, drawn in the page, so the files
+shape chooser before develop, the connector chooser before develop-77). The picture is 48 × 32 pixels, drawn in the page, so the files
 stay at a few KB.
 
 ## Making them for a version

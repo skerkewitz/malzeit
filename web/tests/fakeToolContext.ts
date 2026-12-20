@@ -117,4 +117,4 @@ export function countingContext(): { ctx: CanvasRenderingContext2D; calls: strin
 }
 
 export const box = (id: string, x: number, y: number, w = 100, h = 100): BoardObject => ({ id, type: "shape", shape: "rect", x, y, w, h, color: "#000", width: 2 });
-export const segment = (id: string, x1: number, y1: number, x2: number, y2: number): BoardObject => ({ id, type: "line", x1, y1, x2, y2, color: "#000", width: 2 });
+export const segment = (id: string, x1: number, y1: number, x2: number, y2: number): BoardObject => ({ id, type: "connector", x1, y1, x2, y2, color: "#000", width: 2 });

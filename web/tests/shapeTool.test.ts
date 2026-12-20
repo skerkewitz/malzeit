@@ -50,8 +50,8 @@ describe("ShapeTool", () => {
     ]);
     drag(line, [{ x: 0, y: 0 }, { x: 100, y: 10 }], { shiftKey: true });
     expect(ctx.board.objects).toMatchObject([
-      { type: "line", x1: 0, y1: 0, x2: 100, y2: 10 },
-      { type: "line", x2: expect.closeTo(Math.hypot(100, 10), 6), y2: expect.closeTo(0, 6) },
+      { type: "connector", x1: 0, y1: 0, x2: 100, y2: 10 },
+      { type: "connector", x2: expect.closeTo(Math.hypot(100, 10), 6), y2: expect.closeTo(0, 6) },
     ]);
   });
 
@@ -67,7 +67,7 @@ describe("ShapeTool", () => {
       { x: 0, y: 0 },
       { x: MIN_DRAG_PIXELS / 4, y: 0 },
     ]);
-    expect(ctx.board.objects.map((o) => o.type)).toEqual(["arrow"]);
+    expect(ctx.board.objects.map((o) => o.type)).toEqual(["connector"]);
   });
 
   it("sticks the ends of an arrow to what they are drawn on, and highlights the target", () => {
@@ -80,7 +80,7 @@ describe("ShapeTool", () => {
     // The arrow and then the highlight of "b".
     expect(calls.filter((c) => c === "stroke").length).toBeGreaterThan(1);
     arrow.up({ x: 350, y: 50 }, pointer());
-    expect(ctx.board.objects[2]).toMatchObject({ type: "arrow", start: { id: "a", fx: 0.5, fy: 0.5 }, end: { id: "b", fx: 0.5, fy: 0.5 } });
+    expect(ctx.board.objects[2]).toMatchObject({ type: "connector", endHead: "arrow", start: { id: "a", fx: 0.5, fy: 0.5 }, end: { id: "b", fx: 0.5, fy: 0.5 } });
   });
 
   it("does not stick a box to anything", () => {

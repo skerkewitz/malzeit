@@ -1,7 +1,7 @@
 // mermaid-diagrams, and the diagram scenarios of selection, move-and-resize, connectors, eraser,
 // drawing-style and undo-history.
 import { readFile } from "node:fs/promises";
-import { Board, expect, test, type BoardObject } from "./fixtures";
+import { Board, expect, test, type BoardObject, kindOf } from "./fixtures";
 import { openFile } from "./files";
 
 const STARTER = "flowchart LR\n  A[Start] --> B[End]";
@@ -243,7 +243,7 @@ test("A diagram grows: an arrow at its right side follows it, and one undo takes
   const cy = before.y + before.h / 2;
   await board.press("a");
   await board.drag([[before.x + before.w + 200, cy], [before.x + before.w - 1, cy]]);
-  const arrow = (await board.objects()).find((o) => o.type === "arrow")!;
+  const arrow = (await board.objects()).find((o) => kindOf(o) === "arrow")!;
   expect(arrow.end).toMatchObject({ id });
   await board.press("v");
   await board.page.mouse.dblclick(before.x + 10, cy);
@@ -251,13 +251,13 @@ test("A diagram grows: an arrow at its right side follows it, and one undo takes
   await write(board, id, "flowchart LR\n  A --> B --> C");
   const after = await diagram(board, id);
   expect(after.w).toBeGreaterThan(before.w + 20);
-  const moved = (await board.objects()).find((o) => o.type === "arrow")!;
+  const moved = (await board.objects()).find((o) => kindOf(o) === "arrow")!;
   expect(moved.x2 as number).toBeCloseTo((after.x + after.w * (arrow.end as { fx: number }).fx) as number, 0);
   await board.press("Escape");
   await expect(editor(board)).toBeHidden();
   await board.press("Control+z");
   expect(await diagram(board, id)).toMatchObject({ source: "flowchart LR\n  A --> B", w: before.w });
-  expect((await board.objects()).find((o) => o.type === "arrow")).toMatchObject({ x2: arrow.x2 });
+  expect((await board.objects()).find((o) => kindOf(o) === "arrow")).toMatchObject({ x2: arrow.x2 });
 });
 
 test("Edit a diagram from Select; Write in the editor; Undo a source edit: double-click, typing and Escape change the source in one undo step and keep the diagram selected", async ({ board, page }) => {
@@ -341,7 +341,7 @@ test("Arrow to a diagram: an arrow from a note to inside a diagram sticks to the
   await board.press("Escape");
   await board.press("a");
   await board.drag([[150, 400], [o.x + 5, o.y + o.h / 2]]);
-  const arrow = (await board.objects()).find((o) => o.type === "arrow")!;
+  const arrow = (await board.objects()).find((o) => kindOf(o) === "arrow")!;
   expect(arrow.end).toMatchObject({ id });
 });
 

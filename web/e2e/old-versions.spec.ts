@@ -33,10 +33,16 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         expect(await board.ink(...(await at(points[i], points[i + 1])), 2), `stroke ${o.id}`).toBeGreaterThan(100);
         break;
       }
-      case "line":
-      case "arrow":
-        expect(await board.colorAt(...(await at((n.x1 + n.x2) / 2, (n.y1 + n.y2) / 2))), `${o.type} ${o.id}`).toBe(o.color);
+      case "connector": {
+        // The middle of the line, which a curve's bend moves aside along the normal (ADR-6HRP3AY2);
+        // an elbow between free ends passes through the middle.
+        const length = Math.hypot(n.x2 - n.x1, n.y2 - n.y1) || 1;
+        const bend = o.route === "curve" ? Number(o.bend ?? 0) : 0;
+        const x = (n.x1 + n.x2) / 2 - (bend * (n.y2 - n.y1)) / length;
+        const y = (n.y1 + n.y2) / 2 + (bend * (n.x2 - n.x1)) / length;
+        expect(await board.colorAt(...(await at(x, y))), `${o.type} ${o.id}`).toBe(o.color);
         break;
+      }
       case "shape":
         // The left end of the middle line is on the outline of every kind the fixtures have.
         expect(await board.ink(...(await at(n.x, n.y + n.h / 2)), 2), `${o.shape} ${o.id}`).toBeGreaterThan(100);
@@ -103,3 +109,29 @@ for (const version of VERSIONS) {
     await drawn(board, objects);
   });
 }
+
+test("Old lines and arrows: a 0.2.0 line and arrow are connectors, the arrow still stuck, and both take heads, line styles and routes", async ({ board }) => {
+  await openFile(board, "0.2.0.malzeit", fixture("0.2.0.malzeit"));
+  const objects = await board.objects();
+  const line = objects.find((o) => o.type === "connector" && o.color === "#e03131")!;
+  const arrow = objects.find((o) => o.type === "connector" && o.color !== "#e03131")!;
+  expect(line).not.toHaveProperty("startHead");
+  expect(line).not.toHaveProperty("endHead");
+  expect(arrow).toMatchObject({ endHead: "arrow", start: { fx: 0.5 }, end: { fx: 0.5 } });
+  await board.press("v");
+  for (const o of [line, arrow]) {
+    const c = o as BoardObject & { x1: number; y1: number; x2: number; y2: number };
+    // A point on each that nothing else covers: a quarter of the way along, outside the shapes.
+    const [x, y] = await onPage(board, c.x1 + (c.x2 - c.x1) * (o === arrow ? 0.45 : 0.25), c.y1 + (c.y2 - c.y1) * 0.25);
+    await board.page.keyboard.down("Shift");
+    await board.click(x, y);
+    await board.page.keyboard.up("Shift");
+  }
+  expect((await board.selection()).sort()).toEqual([line.id, arrow.id].sort());
+  await board.style("Start: Bar").click();
+  await board.style("Dotted").click();
+  await board.style("Elbow").click();
+  for (const id of [line.id, arrow.id]) {
+    expect((await board.objects()).find((o) => o.id === id)).toMatchObject({ type: "connector", startHead: "bar", dash: "dotted", route: "elbow" });
+  }
+});

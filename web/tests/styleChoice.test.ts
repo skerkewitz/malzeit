@@ -45,7 +45,7 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
 });
 
 describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
-  const style = { color: red, width: 6, noteColor: "#a5d8ff", fill: null, outline: "solid", shapeKind: "rect" } as const;
+  const style = { color: red, width: 6, noteColor: "#a5d8ff", fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" } } as const;
 
   it("gives a drawing tool its line colour and width", () => {
     expect(toolStyle({ tool: "pen", ...style })).toMatchObject({ kind: "line", color: red, width: 6 });
@@ -58,5 +58,23 @@ describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
 
   it("gives select, lasso and eraser nothing", () => {
     for (const tool of ["select", "lasso", "eraser"] as const) expect(toolStyle({ tool, ...style }).kind).toBeNull();
+  });
+});
+
+describe("connectors in the quick bar and the inspector (quick-bar and inspector specs)", () => {
+  const straight: BoardObject = { id: "s", type: "connector", x1: 0, y1: 0, x2: 10, y2: 0, color: red, width: 3, endHead: "arrow" };
+  const curved: BoardObject = { ...straight, id: "c", route: "curve", bend: 4 };
+  const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 10, h: 10, color: red, width: 3 };
+
+  it("shows the heads, dash and route the connectors share, and offers the menus only for connectors alone", () => {
+    expect(objectsStyle([straight, curved])).toMatchObject({ kind: "line", onlyConnectors: true, connector: { startHead: "none", endHead: "arrow", dash: "solid", route: null } });
+    expect(objectsStyle([straight, rect])).toMatchObject({ onlyConnectors: false, connector: { endHead: "arrow" } });
+    expect(objectsStyle([rect]).connector).toBeNull();
+  });
+
+  it("shows the style of new connectors for the connector tool", () => {
+    const style = { color: red, width: 3, noteColor: "#ffec99", fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "none", dash: "dashed", route: "elbow" } } as const;
+    expect(toolStyle({ tool: "line", ...style })).toMatchObject({ onlyConnectors: true, connector: { endHead: "none", dash: "dashed", route: "elbow" } });
+    expect(toolStyle({ tool: "pen", ...style }).connector).toBeNull();
   });
 });
