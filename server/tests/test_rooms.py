@@ -437,7 +437,7 @@ class VersionTest(unittest.TestCase):
     def test_a_version_is_a_whole_number_in_range(self):
         room = self.rooms.create([], 3)
         for bad in (0, -1, 2**31, 3.0, "3", True, [3]):
-            for request in (lambda: self.rooms.create([], bad), lambda: room.join("anna", "Anna", bad), lambda: room.handle("anna", [], bad)):
+            for request in (lambda v=bad: self.rooms.create([], v), lambda v=bad: room.join("anna", "Anna", v), lambda v=bad: room.handle("anna", [], v)):
                 with self.assertRaises(MessageError) as refused:
                     request()
                 self.assertEqual(refused.exception.status, 400, bad)

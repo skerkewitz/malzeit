@@ -21,7 +21,7 @@
 
 - [x] 4.1 Write the decision record for the version check with `python3 dev/new_adr.py`, with the reasons, the four choices of the design and the rejected alternatives, and mark what it amends in `docs/ADR.md`; verify with `python3 dev/check_adr.py`
 - [x] 4.2 Bring `README.md` in step: the room interface table (the version on the three requests, 409, 404 without a version, the `outdated` event) and what a joiner sends; check `docs/ui-philosophy.md`, `docs/vision.md` and `docs/missing-features.md` for anything the change touches
-- [ ] 4.3 Run `python3 dev/verify.py` and check that it passes
+- [x] 4.3 Run `python3 dev/verify.py` and check that it passes
 
 ## Workflow follow-up
 
