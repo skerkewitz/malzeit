@@ -1,5 +1,5 @@
 // connectors, and "Undo moving a connected note" in undo-history.
-import { expect, test, type Board, type BoardObject } from "./fixtures";
+import { expect, test, type Board, type BoardObject, kindOf } from "./fixtures";
 
 async function rect(board: Board, x1: number, y1: number, x2: number, y2: number): Promise<void> {
   await board.press("r");
@@ -21,7 +21,7 @@ async function arrow(board: Board, x1: number, y1: number, x2: number, y2: numbe
 }
 
 async function arrowOf(board: Board): Promise<BoardObject> {
-  return (await board.objects()).find((o) => o.type === "arrow")!;
+  return (await board.objects()).find((o) => kindOf(o) === "arrow")!;
 }
 
 test("Arrow between two notes: the arrow sticks to both", async ({ board }) => {
@@ -127,7 +127,7 @@ test("Delete a connected rectangle: the arrow stays in place, unstuck, until und
   await board.click(200, 250);
   await board.press("Delete");
   const [left] = await board.objects();
-  expect(left).toMatchObject({ type: "arrow", x1: 250, y1: 250 });
+  expect(left).toMatchObject({ type: "connector", endHead: "arrow", x1: 250, y1: 250 });
   expect(left.start).toBeUndefined();
   await board.press("Control+z");
   expect(await arrowOf(board)).toMatchObject({ start: { id: r } });

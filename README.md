@@ -8,7 +8,7 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 **State:** prototype. You can draw with a pen, lines, arrows, text and six shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud) with a fill, a dashed or dotted outline and text
 inside,
-let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with arrows, select, move, resize, copy
+let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
 contains and what the second will add, `docs/ui-philosophy.md` how its controls are arranged.
@@ -52,10 +52,10 @@ selection.
 | `V` | Select | On an object: moves it, or the whole selection. On empty space: selects what lies inside the box; with Alt held, inside a lasso |
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
-| `L` | Line | Draws a straight line; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it |
+| `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it. The arrow beside the button chooses Line or Arrow; heads, line style and route are in the inspector and the quick bar |
 | `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The arrow beside the button chooses one of six shapes; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
-| `A` | Arrow | Draws a line with a head at the end; with Shift in steps of 45°. Its ends stick as a line's do |
+| `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note |
 | `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline |
@@ -335,10 +335,10 @@ to be a problem ([ADR-6HPH4VR6](docs/adr/6HPH4VR6-live-updates-stay-on-server-se
 
 | Request | What it does |
 |---|---|
-| `POST /api/rooms` with `{"objects": [...], "version": 4}` | Creates a room with that board; answers `{"id": "<uuid>"}`, or 503 when the server is at its limit and every room has someone in it |
+| `POST /api/rooms` with `{"objects": [...], "version": 5}` | Creates a room with that board; answers `{"id": "<uuid>"}`, or 503 when the server is at its limit and every room has someone in it |
 | `GET /r/<uuid>` | The app's page, which then joins the room |
-| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>&version=4` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left`, and `outdated` when a newer malzeit joins, after which the stream ends |
-| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "version": 4, "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order; 403 from someone not in the room |
+| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>&version=5` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left`, and `outdated` when a newer malzeit joins, after which the stream ends |
+| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "version": 5, "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order; 403 from someone not in the room |
 | `PUT /api/rooms/<uuid>/pictures/<hex>` with a PNG or JPEG | Adds a picture to the room under the hex SHA-256 of its bytes, before the change that shows it; refused with 400 for a wrong name, type or hash, and with 413 above 4 MB or when the room's pictures would pass 100 MB |
 | `GET /api/rooms/<uuid>/pictures/<hex>` | The picture's bytes, which never change |
 | `GET /api/addresses` | The links for colleagues the server printed at start |

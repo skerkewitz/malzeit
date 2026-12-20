@@ -43,7 +43,7 @@ test("Ellipse: it touches the four sides of its box", async ({ board }) => {
 test("Line: it goes from the first point to the second", async ({ board }) => {
   await board.press("l");
   await board.drag([[200, 200], [400, 300]]);
-  expect((await board.objects())[0]).toMatchObject({ type: "line", x1: 200, y1: 200, x2: 400, y2: 300 });
+  expect((await board.objects())[0]).toMatchObject({ type: "connector", x1: 200, y1: 200, x2: 400, y2: 300 });
   expect(await board.ink(300, 250)).toBeGreaterThan(100);
 });
 
@@ -67,11 +67,31 @@ test("Shape follows the pointer: the rectangle follows the pointer while draggin
 test("Arrow: dragged to the right, its head is on the right, pointing right", async ({ board }) => {
   await board.press("a");
   await board.drag([[200, 300], [500, 300]]);
-  expect((await board.objects())[0]).toMatchObject({ type: "arrow", x1: 200, x2: 500 });
+  expect((await board.objects())[0]).toMatchObject({ type: "connector", endHead: "arrow", x1: 200, x2: 500 });
   // Medium width: the head lines are 17 long at 30 degrees, ending near (485, 291.5) and (485, 308.5).
   expect(await board.ink(486, 292)).toBeGreaterThan(100);
   expect(await board.ink(486, 308)).toBeGreaterThan(100);
   expect(await board.ink(214, 292)).toBe(0);
+});
+
+test("Pick Line: the connector chooser's Line draws a connector without heads", async ({ board }) => {
+  await board.button("Choose the connector").click();
+  await board.page.getByRole("menuitemradio", { name: "Line", exact: true }).click();
+  expect(await board.tool()).toBe("Connector");
+  await expect(board.button("Connector")).toHaveAttribute("title", "Line (L)");
+  await board.drag([[200, 300], [500, 300]]);
+  const line = (await board.objects())[0]!;
+  expect(line).toMatchObject({ type: "connector", x1: 200, x2: 500 });
+  expect(line).not.toHaveProperty("endHead");
+  expect(await board.ink(486, 292)).toBe(0);
+});
+
+test("Back to Arrow: after Line, Arrow draws a connector with an open arrow at its end", async ({ board }) => {
+  await board.press("l");
+  await board.button("Choose the connector").click();
+  await board.page.getByRole("menuitemradio", { name: "Arrow", exact: true }).click();
+  await board.drag([[200, 300], [500, 300]]);
+  expect((await board.objects())[0]).toMatchObject({ type: "connector", endHead: "arrow" });
 });
 
 test("Almost horizontal line: Shift makes it horizontal", async ({ board, page }) => {

@@ -15,8 +15,8 @@
 ## 3. Tool, handles and style
 
 - [x] 3.1 Connector style (heads, dash, route, kind last chosen) in `style.ts` and the engine; `setConnector` and `restyleObjects` change selected connectors in one step; Line and Arrow set the kind's heads; a head changed to none on a connector with one becomes `"none"`; unit tests
-- [ ] 3.2 The bend handle in the Select tool and its drawing; resizing scales a bend; one undo step per drag; unit tests of `bentTo`
-- [ ] 3.3 Toolbar: one connector button with a Line/Arrow chooser, `L` and `A`; inspector rows and quick bar menus; `styleChoice.ts` with tests; icons
+- [x] 3.2 The bend handle in the Select tool and its drawing; resizing scales a bend; one undo step per drag; unit tests of `bentTo`
+- [x] 3.3 Toolbar: one connector button with a Line/Arrow chooser, `L` and `A`; inspector rows and quick bar menus; `styleChoice.ts` with tests; icons
 
 ## 4. Rooms
 
@@ -24,10 +24,10 @@
 
 ## 5. Browser tests, fixtures and docs
 
-- [ ] 5.1 Browser tests named after the scenarios this change adds or changes (connector chooser and keys, heads, line style, routes, bend, ends at the outline, quick bar and inspector, undo of a bend, SVG export, old lines and arrows); `npm run e2e` passes
-- [ ] 5.2 Make the format 5 fixtures with `make-fixtures.spec.ts` (a connector step for curves, heads and dashes), add the version to `VERSIONS` and a check to `drawn()` in `e2e/old-versions.spec.ts`; README of the fixtures updated
-- [ ] 5.3 Docs: `docs/missing-features.md` (connectors built), `docs/ui-philosophy.md` (the connector button family and the connector controls), `README.md` if its state names line and arrow tools, `web/CLAUDE.md` if the hook gains anything; the connectors spec's purpose
-- [ ] 5.4 Full verification with `python3 dev/verify.py`, and the scenario check of #93 once it is in `develop`
+- [x] 5.1 Browser tests named after the scenarios this change adds or changes (connector chooser and keys, heads, line style, routes, bend, ends at the outline, quick bar and inspector, undo of a bend, SVG export, old lines and arrows); `npm run e2e` passes
+- [x] 5.2 Make the format 5 fixtures with `make-fixtures.spec.ts` (a connector step for curves, heads and dashes), add the version to `VERSIONS` and a check to `drawn()` in `e2e/old-versions.spec.ts`; README of the fixtures updated
+- [x] 5.3 Docs: `docs/missing-features.md` (connectors built), `docs/ui-philosophy.md` (the connector button family and the connector controls), `README.md` if its state names line and arrow tools, `web/CLAUDE.md` if the hook gains anything; the connectors spec's purpose
+- [x] 5.4 Full verification with `python3 dev/verify.py`, and the scenario check of #93 once it is in `develop`
 
 ## Workflow follow-up
 

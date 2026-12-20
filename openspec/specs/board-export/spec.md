@@ -95,12 +95,12 @@ so that its longer side is 8192 pixels.
 - **THEN** the longer side of the image is 8192 pixels and both strokes are in it
 
 ### Requirement: SVG
-An SVG SHALL be measured in board units and draw every object as a vector shape: strokes with
-the same curve as on the board, lines, arrows with their heads, shapes of every kind with their
-fill and outline style, and notes, all in their colours and widths. Texts and the texts of notes
-and shapes SHALL be SVG text in the board's font, in the same lines and size as on the board. A
-Mermaid diagram SHALL be the vector drawing Mermaid makes, with its labels as text, scaled to the
-diagram's box.
+An SVG SHALL be measured in board units and draw every object as a vector shape: strokes and
+connectors along their paths on the board with heads and dashes, shapes of
+every kind with their fill and outline style, and notes, all in their colours and widths. Texts
+and the texts of notes and shapes SHALL be SVG text in the board's font, in the same lines and
+size as on the board. A Mermaid diagram SHALL be the vector drawing Mermaid makes, with its
+labels as text, scaled to the diagram's box.
 
 #### Scenario: Text stays text
 - **WHEN** the user exports a note with the text "Login service" as SVG
@@ -117,6 +117,10 @@ diagram's box.
 #### Scenario: A filled dashed diamond with text
 - **WHEN** the user exports a diamond filled light red with a dashed outline and the text "ok?" as SVG
 - **THEN** the file draws the diamond filled light red with a dashed outline, and holds "ok?" as text inside it
+
+#### Scenario: A dashed curved connector
+- **WHEN** the user exports a dashed curved connector with a hollow diamond at its start as SVG
+- **THEN** the file draws the connector as a dashed curve with an outlined diamond at its start
 
 ### Requirement: Download names
 A downloaded image SHALL take the board's name, as a saved `.malzeit` file would, with `.png`

@@ -18,10 +18,10 @@ certain.
 |---|---|---|---|---|
 | Pen ready at once, smoothed | Pen, behind a tool | Marker | Yes | **Yes, pen ready on load** |
 | Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow |
-| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Six light fills, dashed and dotted outlines, 6 colours, 3 widths; no opacity control |
+| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Six light fills, dashed and dotted outlines and connectors, 6 colours, 3 widths; no opacity control |
 | Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
 | Arrows that stick to shapes | Yes | Yes | Yes | Yes |
-| Bent or curved connectors | Yes | Yes | Yes | No, straight only |
+| Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with eight heads |
 | Shape recognition | Yes | Not known | No | **Yes: live, and tidy-up afterwards** |
 | Eraser | Yes | Yes | Yes | Yes, whole objects |
 | Mermaid | Through apps or AI | Through plugins | One-way conversion into shapes | **Live block, source stays editable** |
@@ -81,7 +81,6 @@ it would work before it can be planned. **Good for now** works, could be better,
 
 | Feature | Notes |
 |---|---|
-| Connectors | Line and arrow become one connector: a line with an optional head at either end, in several head shapes, thin or thick, solid, dashed or dotted, straight, bent or curved. Connectors and shapes both need a way to draw curves. |
 | Group, lock, bring to front or back | A big gap. |
 | Align, distribute, snap, grid | A big gap. |
 | Frames | Every comparable tool has them, and they structure a large board. |
@@ -129,7 +128,7 @@ it would work before it can be planned. **Good for now** works, could be better,
 The second version builds on itself, so the order matters:
 
 1. Shapes, text in shapes and connectors. All three change what an object on the board can be,
-   and the file format with it. Shapes and text in shapes are built; connectors are next.
+   and the file format with it. All three are built.
 2. Group, lock, bring to front or back.
 3. Align, distribute, snap and grid.
 4. Frames, which hold other objects.

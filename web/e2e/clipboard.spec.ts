@@ -87,7 +87,7 @@ test("Copy a connected pair: the arrow stays stuck to the rectangle copied with 
   await board.press("Control+c");
   await pasteAt(board, 600, 600);
   const [, , pastedRect, pastedArrow] = await board.objects();
-  expect(pastedArrow).toMatchObject({ type: "arrow", start: { id: pastedRect.id } });
+  expect(pastedArrow).toMatchObject({ type: "connector", endHead: "arrow", start: { id: pastedRect.id } });
   // It follows the pasted rectangle, not the first one.
   await board.press("Escape");
   await board.drag([[pastedRect.x as number, (pastedRect.y as number) + 50], [(pastedRect.x as number) - 100, (pastedRect.y as number) + 50]]);

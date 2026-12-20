@@ -8,8 +8,14 @@ export interface BoardObject {
   [key: string]: unknown;
 }
 
-/** What an object is: its type, or for a shape its kind, such as "rect" (ADR-6HPC35GD). */
+/** What an object is: its type, for a shape its kind, such as "rect" (ADR-6HPC35GD), and for a
+ * connector "arrow" with an open arrow at its end or "line" without heads (ADR-6HRP3AY2). */
 export function kindOf(o: BoardObject): string {
+  if (o.type === "connector") {
+    const start = o.startHead ?? "none";
+    const end = o.endHead ?? "none";
+    return start === "none" && end === "arrow" ? "arrow" : start === "none" && end === "none" ? "line" : "connector";
+  }
   return o.type === "shape" ? String(o.shape) : o.type;
 }
 

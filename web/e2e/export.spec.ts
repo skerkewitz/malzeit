@@ -394,10 +394,26 @@ test("Shapes: an SVG draws a red thick rectangle and a blue arrow with its head"
   await board.drag([[500, 250], [700, 250]]);
   const svg = await exportSvg(board);
   expect(svg).toMatch(/<rect x="200" y="200" width="200" height="100" fill="none" stroke="#e03131" stroke-width="6"/);
-  const arrow = /<path d="([^"]+)" fill="none" stroke="#1971c2" stroke-width="3"/.exec(svg);
-  expect(arrow).not.toBeNull();
-  // The shaft and the head.
-  expect(arrow![1].match(/M/g)).toHaveLength(2);
+  // The shaft and the head, each a path of its own.
+  expect(svg.match(/<path d="[^"]+" fill="none" stroke="#1971c2" stroke-width="3"/g)).toHaveLength(2);
+});
+
+test("A dashed curved connector: an SVG draws a dashed curve with an outlined diamond at its start", async ({ board }) => {
+  await board.press("a");
+  await board.style("Dashed").click();
+  await board.style("Curved").click();
+  await board.drag([[200, 300], [500, 300]]);
+  await board.press("v");
+  await board.press("Control+a");
+  await board.style("Start: Hollow diamond").click();
+  expect((await board.objects())[0]).toMatchObject({ dash: "dashed", route: "curve", startHead: "hollow-diamond" });
+  const svg = await exportSvg(board);
+  const paths = svg.match(/<path [^>]*>/g) ?? [];
+  expect(paths).toHaveLength(3);
+  expect(paths[0]).toContain('stroke-dasharray="12 9"');
+  // A curve is drawn as many short segments.
+  expect(paths[0]!.match(/L/g)!.length).toBeGreaterThan(10);
+  expect(paths.filter((p) => /Z" fill="none"/.test(p))).toHaveLength(1);
 });
 
 test("Opened board: the image takes the board's name", async ({ board }) => {

@@ -1,12 +1,13 @@
 // tool-selection and drawing-style, and the toolbar's place from page-layout's "On load".
 import { expect, test, toolbar, kindOf } from "./fixtures";
 
-const TOOLS = ["Select", "Lasso", "Pen", "Line", "Shape", "Arrow", "Text", "Note", "Eraser"];
+const TOOLS = ["Select", "Lasso", "Pen", "Shape", "Connector", "Text", "Note", "Eraser"];
 
-test("Toolbar on load: the nine tools with their keys, the shape button showing a rectangle, the pen pressed", async ({ board }) => {
-  for (const [name, key] of TOOLS.map((t, i) => [t, "VSPLRATNE"[i]])) {
-    // The shape button is named after the kind it draws.
-    await expect(board.button(name)).toHaveAttribute("title", `${name === "Shape" ? "Rectangle" : name} (${key})`);
+test("Toolbar on load: the eight tools with their keys, the shape button showing a rectangle, the connector button an arrow, the pen pressed", async ({ board }) => {
+  for (const [name, key] of TOOLS.map((t, i) => [t, "VSPRATNE"[i]])) {
+    // The shape and connector buttons are named after the kind they draw.
+    const kind = { Shape: "Rectangle", Connector: "Arrow" }[name] ?? name;
+    await expect(board.button(name)).toHaveAttribute("title", `${kind} (${key})`);
   }
   expect(await board.tool()).toBe("Pen");
 });
@@ -27,7 +28,7 @@ test("Keys on the buttons: each tool shows its key", async ({ board }) => {
 
 test("Only tools in the toolbar: no colours, widths, file, room or undo buttons", async ({ board }) => {
   const names = await board.toolbar().getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  expect(names).toEqual([...TOOLS.slice(0, 5), "Choose the shape", ...TOOLS.slice(5), "Mermaid diagram", "Recognise shapes"]);
+  expect(names).toEqual([...TOOLS.slice(0, 4), "Choose the shape", "Connector", "Choose the connector", ...TOOLS.slice(5), "Mermaid diagram", "Recognise shapes"]);
 });
 
 test("Pick a tool with the mouse: a click on a tool button picks it", async ({ board }) => {
@@ -36,7 +37,7 @@ test("Pick a tool with the mouse: a click on a tool button picks it", async ({ b
 });
 
 test("Switch with a key; Note tool by key; Select and lasso by key: each key picks its tool", async ({ board }) => {
-  for (const [key, name] of [["r", "Shape"], ["l", "Line"], ["o", "Shape"], ["a", "Arrow"], ["t", "Text"], ["n", "Note"], ["e", "Eraser"], ["v", "Select"], ["s", "Lasso"], ["p", "Pen"]]) {
+  for (const [key, name] of [["r", "Shape"], ["l", "Connector"], ["o", "Shape"], ["a", "Connector"], ["t", "Text"], ["n", "Note"], ["e", "Eraser"], ["v", "Select"], ["s", "Lasso"], ["p", "Pen"]]) {
     await board.press(key);
     expect(await board.tool()).toBe(name);
   }
@@ -85,7 +86,7 @@ test("Several rectangles in a row: the tool stays active after drawing", async (
 });
 
 test("Click a toolbar button: nothing is drawn", async ({ board }) => {
-  for (const name of ["Shape", "Line", "Pen"]) await board.button(name).click();
+  for (const name of ["Shape", "Connector", "Pen"]) await board.button(name).click();
   await board.style("Red").click();
   await board.style("Thick").click();
   expect(await board.objects()).toEqual([]);
@@ -106,7 +107,7 @@ test("Pick a width: a thick line is 6 units wide", async ({ board }) => {
   await board.style("Thick").click();
   await board.press("l");
   await board.drag([[200, 300], [500, 300]]);
-  expect((await board.objects())[0]).toMatchObject({ type: "line", width: 6 });
+  expect((await board.objects())[0]).toMatchObject({ type: "connector", width: 6 });
 });
 
 test("Change colour after drawing: what is drawn keeps its colour", async ({ board }) => {
@@ -133,4 +134,13 @@ test("Thick text: it is 36 units high", async ({ board, page }) => {
   await page.keyboard.type("Big");
   await board.press("Escape");
   expect((await board.objects())[0]).toMatchObject({ type: "text", text: "Big", size: 36 });
+});
+
+test("Line and arrow by key: L picks the connector tool with Line, A with Arrow, and its button shows which", async ({ board }) => {
+  await board.press("l");
+  expect(await board.tool()).toBe("Connector");
+  await expect(board.button("Connector")).toHaveAttribute("title", "Line (L)");
+  await board.press("a");
+  expect(await board.tool()).toBe("Connector");
+  await expect(board.button("Connector")).toHaveAttribute("title", "Arrow (A)");
 });

@@ -106,8 +106,8 @@ test.describe("strokes become shapes", () => {
   test("A straight-ish line: a line between its ends", async ({ board }) => {
     await board.drag(wobbly([[150, 300], [600, 340]]), { steps: 8 });
     const line = await only(board);
-    expect(line.type).toBe("line");
-    if (line.type !== "line") return;
+    expect(kindOf(line)).toBe("line");
+    if (line.type !== "connector") return;
     expect(line.x1).toBeCloseTo(150, -1);
     expect(line.x2).toBeCloseTo(600, -1);
   });
@@ -115,8 +115,8 @@ test.describe("strokes become shapes", () => {
   test("An arrow in one stroke: from the line's start to the head", async ({ board }) => {
     await board.drag([[150, 300], [550, 300], [520, 280], [550, 300], [520, 322]], { steps: 10 });
     const arrow = await only(board);
-    expect(arrow.type).toBe("arrow");
-    if (arrow.type !== "arrow") return;
+    expect(kindOf(arrow)).toBe("arrow");
+    if (arrow.type !== "connector") return;
     expect(arrow.x1).toBeCloseTo(150, -1);
     expect(arrow.x2).toBeCloseTo(550, -1);
   });
@@ -152,9 +152,9 @@ test.describe("strokes become shapes", () => {
     }
     await board.press("p");
     await board.drag([[250, 400], [750, 400], [720, 380], [750, 400], [720, 422]], { steps: 10 });
-    const arrow = (await board.objects()).find((o) => o.type === "arrow");
+    const arrow = (await board.objects()).find((o) => kindOf(o) === "arrow");
     expect(arrow).toBeDefined();
-    if (arrow?.type !== "arrow") return;
+    if (arrow?.type !== "connector") return;
     expect(arrow.start).toBeDefined();
     expect(arrow.end).toBeDefined();
     const end = arrow.end as { id: string };
@@ -163,7 +163,7 @@ test.describe("strokes become shapes", () => {
     await board.press("v");
     await board.drag([[750, 330], [750, 530]]);
     const moved = (await board.objects()).find((o) => o.id === arrow.id);
-    if (moved?.type !== "arrow") throw new Error("the arrow is gone");
+    if (moved?.type !== "connector") throw new Error("the arrow is gone");
     expect(moved.y2).toBeCloseTo((arrow.y2 as number) + 200, 0);
   });
 });
@@ -178,16 +178,16 @@ test.describe("arrows from two strokes", () => {
   test("Head drawn second: one arrow pointing right, and no stroke", async ({ board }) => {
     await board.drag([[570, 380], [601, 401], [570, 422]], { steps: 6 });
     const arrow = await only(board);
-    expect(arrow.type).toBe("arrow");
-    if (arrow.type !== "arrow") return;
+    expect(kindOf(arrow)).toBe("arrow");
+    if (arrow.type !== "connector") return;
     expect(arrow.x2).toBeCloseTo(600, -1);
   });
 
   test("Head at the start: the arrow points at that end", async ({ board }) => {
     await board.drag([[230, 380], [199, 401], [230, 422]], { steps: 6 });
     const arrow = await only(board);
-    expect(arrow.type).toBe("arrow");
-    if (arrow.type !== "arrow") return;
+    expect(kindOf(arrow)).toBe("arrow");
+    if (arrow.type !== "connector") return;
     expect(arrow.x2).toBeCloseTo(200, -1);
     expect(arrow.x1).toBeCloseTo(600, -1);
   });
