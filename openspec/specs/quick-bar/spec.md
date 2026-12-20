@@ -31,7 +31,7 @@ The quick bar SHALL hold the line colours and widths when the selection holds a 
 arrow, rectangle, ellipse or text and otherwise only such objects, diagrams and images; the note
 colours when only notes are selected; Details when the selection is one image; Edit source when
 it is one Mermaid diagram; and Delete always. The colour and width that the styled objects all
-share SHALL look selected; diagrams and images keep their look (see `drawing-style`, `images`).
+share SHALL look selected; diagrams and images keep their look (see `drawing-style`).
 
 #### Scenario: Shapes and a text
 - **WHEN** a red rectangle and a red text are selected
@@ -67,7 +67,6 @@ Delete SHALL remove the objects as the Delete key does. Edit source SHALL open t
 Details SHALL open a popover with the image's details as the inspector shows them (see "Image
 details" in `inspector`), with its name and description fields. The popover SHALL open beside
 the selection, not over it: to the right when there is room, else to the left, else below.
-Keys typed into its fields SHALL go into the text.
 
 #### Scenario: Open the details
 - **WHEN** an image in the middle of the board is selected and the user clicks Details

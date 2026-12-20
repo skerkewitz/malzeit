@@ -86,9 +86,9 @@ case the PNG SHALL be stored.
 - **THEN** the picture is stored as a JPEG, smaller than 5 MB
 
 ### Requirement: Pictures that are too large
-A picture that is still larger than 4 MB (4,194,304 bytes) after scaling and encoding, or that
-the browser cannot read, SHALL NOT be added: a message SHALL say why, and the board SHALL stay
-as it was.
+A picture that is still larger than the server takes for one picture (see "Limits on room
+pictures" in `server`) after scaling and encoding, in a room or not, or that the browser cannot
+read, SHALL NOT be added: a message SHALL say why, and the board SHALL stay as it was.
 
 #### Scenario: A broken file
 - **WHEN** the user drops a file named `photo.jpg` that does not hold a picture
@@ -118,12 +118,13 @@ joining a room SHALL bring the pictures with the board.
 - **THEN** the colleague's board shows both pictures
 
 ### Requirement: A room without space for a picture
-When the server refuses a picture because the room's pictures would pass their limit, malzeit
-SHALL say that the room has no space for more pictures, and the image SHALL NOT be on anyone's
-board. Sharing a board whose pictures pass the limit SHALL fail with the same message.
+When the server refuses a picture because the room's pictures would pass their limit (see
+"Limits on room pictures" in `server`), malzeit SHALL say that the room has no space for more
+pictures, and the image SHALL NOT be on anyone's board. Sharing a board whose pictures pass the
+limit SHALL fail with the same message.
 
 #### Scenario: The room is full
-- **WHEN** a room already holds 99 MB of pictures and the user pastes a picture of 2 MB
+- **WHEN** a room's pictures are 1 MB short of their limit and the user pastes a picture of 2 MB
 - **THEN** a message says the room has no space for more pictures, and no one sees the image
 
 ### Requirement: Pasted pictures with too many pixels

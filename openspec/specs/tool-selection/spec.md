@@ -8,10 +8,10 @@ single key, so that switching costs no more than reaching for another pen.
 ## Requirements
 
 ### Requirement: Toolbar with the tools
-The page SHALL show a toolbar at the top centre with one button each for select, lasso, pen,
-line, shape, arrow, text, note and eraser, followed by the Mermaid button (see
-`mermaid-diagrams`) and the recognition switch (see `shape-recognition`), and nothing else. Each
-tool's button SHALL show its key in small letters. The button of the active tool SHALL look
+The toolbar (see "The controls around the board" in `page-layout`) SHALL hold one button each
+for select, lasso, pen, line, shape, arrow, text, note and eraser, followed by the Mermaid button
+(see `mermaid-diagrams`) and the recognition switch (see `shape-recognition`), and nothing else.
+Each tool's button SHALL show its key in small letters. The button of the active tool SHALL look
 pressed, and each button SHALL name its tool and key when the pointer rests on it.
 
 #### Scenario: Toolbar on load
@@ -34,7 +34,8 @@ pressed, and each button SHALL name its tool and key when the pointer rests on i
 Pressing `V`, `S`, `P`, `L`, `R`, `A`, `T`, `N` or `E` SHALL make select, lasso, pen, line,
 shape, arrow, text, note or eraser the active tool; `R` keeps the chosen shape. `O` SHALL make
 the shape tool active with the ellipse as its chosen shape. The keys SHALL do nothing while the
-user is typing text, while Ctrl, Alt or Meta is held, or while a drag is in progress.
+user writes in a text field (see "Keys go into a focused text field" in `page-layout`), while
+Ctrl, Alt or Meta is held, or while a drag is in progress.
 
 #### Scenario: Switch with a key
 - **WHEN** the pen is active, the chosen shape is the rectangle, and the user presses `R`
@@ -67,10 +68,3 @@ chosen shape, until the user picks another.
 #### Scenario: Several rectangles in a row
 - **WHEN** the shape tool with the rectangle is active and the user draws a rectangle
 - **THEN** the shape tool is still active, and the next drag draws another rectangle
-
-### Requirement: Toolbar does not draw
-Clicks and drags on the toolbar SHALL NOT draw on the canvas below it.
-
-#### Scenario: Click a button
-- **WHEN** the user clicks a toolbar button
-- **THEN** nothing is drawn on the canvas

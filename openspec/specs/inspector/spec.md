@@ -55,19 +55,10 @@ the room (see "The room link in the inspector"); otherwise a short hint of what 
 - **WHEN** the user is not in a room, the Select tool is active and nothing is selected
 - **THEN** the inspector shows a short hint, and no board name
 
-### Requirement: Keys in the inspector
-Keys typed into the inspector's text box SHALL go into the text and SHALL NOT switch tools,
-delete objects, undo board changes or move the selection.
-
-#### Scenario: Typing letters and Delete
-- **WHEN** a diagram is selected, the user clicks into the inspector's text box and types `r`, then presses Delete
-- **THEN** the source changes, the tool is still Select, and the diagram is still on the board and selected
-
 ### Requirement: Image details
 When exactly one image is selected, the inspector SHALL show, instead of the hint, the image's
 ID, its size in pixels, its format and its size in bytes, and fields for its name and
-description (see `images`). Keys typed into these fields SHALL go into the text, as in the
-inspector's other text box.
+description (see `images`).
 
 #### Scenario: An image selected
 - **WHEN** the user selects an image of a screenshot 1920 by 1080 pixels stored as PNG

@@ -1,4 +1,4 @@
-// tool-selection and drawing-style.
+// tool-selection and drawing-style, and the toolbar's place from page-layout's "On load".
 import { expect, test, toolbar, kindOf } from "./fixtures";
 
 const TOOLS = ["Select", "Lasso", "Pen", "Line", "Shape", "Arrow", "Text", "Note", "Eraser"];
@@ -11,7 +11,7 @@ test("Toolbar on load: the nine tools with their keys, the shape button showing 
   expect(await board.tool()).toBe("Pen");
 });
 
-test("Toolbar on load: at the top centre", async ({ board, page }) => {
+test("On load: the toolbar at the top centre", async ({ board, page }) => {
   const box = (await toolbar(page).boundingBox())!;
   const canvas = (await page.locator("canvas").first().boundingBox())!;
   expect(box.y).toBeLessThan(30);

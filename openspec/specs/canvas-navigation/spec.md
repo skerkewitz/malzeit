@@ -44,11 +44,12 @@ and 800%.
 - **THEN** the zoom stays at the limit
 
 ### Requirement: Show and reset the zoom
-The page SHALL show the current zoom as a percentage at the bottom left, between a zoom out and
-a zoom in button. Clicking the percentage SHALL set the zoom back to 100% around the centre of
-the canvas. The buttons SHALL zoom around the centre of the canvas to the next of 10%, 25%, 50%,
-75%, 100%, 150%, 200%, 300%, 400%, 600% and 800%, out or in, and SHALL stop following a person
-as zooming with the wheel does (see `presence`).
+The zoom display between the zoom out and the zoom in button (see "The controls at the bottom
+left" in `page-layout`) SHALL show the current zoom as a percentage. Clicking the percentage
+SHALL set the zoom back to 100% around the centre of the canvas. The buttons SHALL zoom around
+the centre of the canvas to the next of 10%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400%, 600%
+and 800%, out or in, and SHALL stop following a person as zooming with the wheel does (see
+`presence`).
 
 #### Scenario: Reset the zoom
 - **WHEN** the zoom is 250% and the user clicks the zoom display
