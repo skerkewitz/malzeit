@@ -42,6 +42,10 @@ A patch is what a change message carries, as `web/src/engine/patch.ts` types it:
 | `limits.json` | At most 20,000 objects on a board and 20,000 patches in a change (status 413); a refused change applies nothing |
 | `drawable.json` | Objects the server takes but malzeit cannot draw, which the browsers leave out |
 
+The rules never look into the value of a property: a `set` replaces it whole, whatever it
+holds. So the cases use no stroke and depend on no shape of a stroke's points, which #33 turns
+into a compact string; a value that is a list or an object is set on a note or an arrow.
+
 A refused change never reaches a browser, so a browser runner leaves it out. A runner for a
 server checks the refusal and the board after it.
 

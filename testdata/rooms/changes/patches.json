@@ -207,15 +207,30 @@
     ]
   },
   {
-    "name": "A set keeps a value that is a list or an object whole",
+    "name": "A set replaces a value that is an object whole, without merging it",
     "board": [
-      {"id": "s", "type": "stroke", "points": [0, 0, 10, 10], "color": "#1e1e1e", "width": 3}
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "l", "type": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3, "end": {"id": "a", "fx": 0, "fy": 0.5}}
     ],
     "changes": [
-      {"patches": [{"set": "s", "props": {"points": [5, 5, 6, 6, 7, 7]}}]}
+      {"patches": [{"set": "l", "props": {"end": {"id": "a", "fx": 1, "fy": 1}}}]}
     ],
     "board_after": [
-      {"id": "s", "type": "stroke", "points": [5, 5, 6, 6, 7, 7], "color": "#1e1e1e", "width": 3}
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "l", "type": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3, "end": {"id": "a", "fx": 1, "fy": 1}}
+    ]
+  },
+  {
+    "name": "A set replaces a value that is a list whole",
+    "note": "The rules never look into a value: a longer or shorter list replaces the old one as it is.",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "tags": ["x", "y"]}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"tags": ["z", "z", "z"]}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "tags": ["z", "z", "z"]}
     ]
   },
   {
