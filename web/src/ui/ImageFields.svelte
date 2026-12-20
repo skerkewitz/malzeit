@@ -29,8 +29,8 @@
     description = d;
   });
 
-  // Each field is one step in the history, from its first change until it is left (images
-  // spec, "Image changes in the history").
+  // Each field is one step in the history, from its first change until it is left
+  // (undo-history spec, "Image changes in the history").
   function focus(): void {
     engine.editImage(image.id);
     editing = true;

@@ -102,6 +102,10 @@ describe("pictures on the clipboard", () => {
     expect(content).toEqual({ objects: [image, copy, rect], pictures: [png] });
   });
 
+  it("add no line to the plain text (clipboard spec, 'An image in the copy')", () => {
+    expect(toClipboard([one, image], (name) => (name === png.name ? png : undefined)).text).toBe("one");
+  });
+
   it("accept a payload of version 2 and refuse one whose picture is missing", () => {
     expect(fromHtml(html({ malzeit: 2, objects: [rect] }))?.objects).toEqual([rect]);
     expect(fromHtml(html({ malzeit: 2, objects: [image], images: {} }))).toBeNull();

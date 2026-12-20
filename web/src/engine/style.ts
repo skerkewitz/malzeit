@@ -48,7 +48,7 @@ export function textSizeFor(width: number): number {
 
 /** `object` in `color`: a note colour recolours notes, a line colour every other object but
  * diagrams and images, which keep their look; anything else is left as it is (drawing-style
- * spec, "Style applies to the selection"; images spec, "Style leaves images alone"). */
+ * spec, "Style applies to the selection"). */
 export function recoloured(object: BoardObject, color: string): BoardObject {
   if (NOTE_COLORS.some((c) => c.value === color)) return object.type === "note" ? { ...object, color } : object;
   if (!COLORS.some((c) => c.value === color)) return object;
