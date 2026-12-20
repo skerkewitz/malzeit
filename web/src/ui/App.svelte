@@ -301,7 +301,6 @@
   /** Leaves the room and goes back to the own board (rooms spec, "Leave a room"). */
   function leave(): void {
     if (!engine || !session) return;
-    engine.finishWriting();
     session.leave();
     leaveRoomState();
     showOwnBoard();
@@ -328,7 +327,6 @@
     const text = "You leave this room. Its board stays for the others, and this browser keeps a copy.";
     if (!(await confirmFirst("Start a new room?", text, "New room")) || !engine || !session) return;
     const screenName = you?.name ?? loadName();
-    engine.finishWriting();
     session.leave();
     leaveRoomState();
     name = null;

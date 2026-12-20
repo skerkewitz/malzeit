@@ -22,6 +22,13 @@ export class FakeEngine {
       if (at >= 0) this.changeListeners.splice(at, 1);
     };
   }
+  /** What finishing an open text or note does (engine.ts, `finishWriting`); nothing by default. */
+  writing: () => void = () => {};
+  finishWriting() {
+    const finish = this.writing;
+    this.writing = () => {};
+    finish();
+  }
   onUserView() {
     return () => {};
   }

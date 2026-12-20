@@ -12,15 +12,21 @@ const stroke = (id: string): BoardObject => ({ id, type: "stroke", points: [0, 0
 
 class FakeTransport implements Transport {
   readonly batches: Outgoing[][] = [];
+  /** The batch of sendLast, once the user left. */
+  last: Outgoing[] | null = null;
   failWith: number | null = null;
+  /** While set, a batch sent never gets an answer, as on a slow network. */
+  hold = false;
   private message: (m: Incoming) => void = () => {};
   private stateListener: (s: TransportState) => void = () => {};
   async send(messages: Outgoing[]) {
     this.batches.push(messages);
+    if (this.hold) await new Promise(() => {});
     if (this.failWith !== null) throw new SendError(this.failWith);
   }
   sendLast(messages: Outgoing[]) {
     this.batches.push(messages);
+    this.last = messages;
   }
   onMessage(l: (m: Incoming) => void) {
     this.message = l;
@@ -195,6 +201,22 @@ describe("a room session", () => {
     expect(engine.ids).toEqual(["n", "lost", "theirs", "later"]);
   });
 
+  it("finishes the writing when the user leaves, and the last batch carries it with every change not yet confirmed", async () => {
+    const { engine, transport, session } = await join();
+    transport.hold = true;
+    engine.make({ kind: "add", items: [{ object: stroke("on its way"), index: 1 }] });
+    await settle();
+    // A note still open: finishing it is a change, made while the first batch is on its way.
+    engine.writing = () => engine.move("n", { text: "Last words" });
+    session.leave();
+    expect(transport.last!.map((m) => m.type)).toEqual(["change", "change", "leave"]);
+    expect(transport.last!.map((m) => (m.patches as Patch[] | undefined)?.[0])).toEqual([
+      { add: stroke("on its way") },
+      { set: "n", props: { text: "Last words" } },
+      undefined,
+    ]);
+  });
+
   it("takes back a change the server refuses", async () => {
     const { engine, transport } = await join();
     transport.failWith = 413;
@@ -252,6 +274,17 @@ describe("pictures in a room session", () => {
   const image = (id: string, picture: string): BoardObject => ({ id, type: "image", x: 0, y: 0, w: 100, h: 50, picture });
   const A = "sha256-" + "a".repeat(64);
   const B = "sha256-" + "b".repeat(64);
+
+  it("leaves a change whose picture has not gone out of the last batch, with every change after it", async () => {
+    const { engine, transport, session } = await join([]);
+    engine.make({ kind: "add", items: [{ object: note("n"), index: 0 }] });
+    await settle();
+    engine.make({ kind: "add", items: [{ object: image("i", A), index: 1 }] });
+    await settle();
+    engine.move("i", { x: 50 });
+    session.leave();
+    expect(transport.last!.map((m) => (m.patches as Patch[] | undefined)?.[0])).toEqual([{ add: note("n") }, undefined]);
+  });
 
   it("puts a picture before the change that shows it", async () => {
     const { engine, transport, pictures } = await join([]);
