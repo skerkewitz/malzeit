@@ -2,7 +2,7 @@
 // others with their work in progress and pointers (design of add-collaboration, "The room
 // module and the transport"). Plain TypeScript between the engine and the transport; the
 // engine knows nothing of rooms, the transport nothing of boards.
-import { applyPatches, checkedObject, type Area, type BoardObject, type Engine, type Other, type Patch, type Progress } from "../engine";
+import { applyPatches, checkedObject, IndexedObjects, type Area, type BoardObject, type Engine, type Other, type Patch, type Progress } from "../engine";
 import type { RoomPictures } from "./pictures";
 import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
 
@@ -84,7 +84,7 @@ function isPoint(v: unknown): v is { x: number; y: number } {
  */
 export function drawablePatches(objects: readonly BoardObject[], patches: unknown): Patch[] {
   if (!Array.isArray(patches)) return [];
-  const work = [...objects];
+  const work = new IndexedObjects(objects);
   const out: Patch[] = [];
   for (const raw of patches) {
     if (typeof raw !== "object" || raw === null) continue;
@@ -97,14 +97,12 @@ export function drawablePatches(objects: readonly BoardObject[], patches: unknow
     } else if ("remove" in p && typeof p.remove === "string") {
       patch = { remove: p.remove };
     } else if ("set" in p && typeof p.set === "string" && typeof p.props === "object" && p.props !== null && !Array.isArray(p.props)) {
-      const candidate: Patch = { set: p.set, props: p.props as Record<string, unknown> };
-      const trial = [...work];
-      applyPatches(trial, [candidate]);
-      const changed = trial.find((o) => o.id === p.set);
-      if (!changed || checkedObject(changed)) patch = candidate;
+      const props = p.props as Record<string, unknown>;
+      const changed = work.afterSet(p.set, props);
+      if (!changed || checkedObject(changed)) patch = { set: p.set, props };
     }
     if (!patch) continue;
-    applyPatches(work, [patch]);
+    work.apply(patch);
     out.push(patch);
   }
   return out;

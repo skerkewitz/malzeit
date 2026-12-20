@@ -237,3 +237,18 @@ test("Short drop: changes made meanwhile reach everyone once connected again", a
   await expect.poll(async () => (await stefan.objects()).map(kindOf).sort()).toEqual(["rect", "stroke"]);
   await expect(anna.page.getByRole("status")).toHaveCount(0);
 });
+
+test("A board too large to share: a message says so and the board stays", async ({ people }) => {
+  const stefan = await people.open("Stefan");
+  await stefan.press("r");
+  await stefan.drag([[300, 300], [500, 420]]);
+  // The server's answer for a board of more than 20,000 objects.
+  await stefan.page.route("**/api/rooms", (route) =>
+    route.request().method() === "POST" ? route.fulfill({ status: 413, body: "the board holds more than 20000 objects" }) : route.continue(),
+  );
+  await stefan.inspector().getByRole("button", { name: "Share", exact: true }).click();
+  await expect(stefan.page.getByRole("alert")).toContainText("The board is too large to share.");
+  await expect(stefan.page.getByRole("textbox", { name: "Room link" })).toHaveCount(0);
+  expect(new URL(stefan.page.url()).pathname).toBe("/");
+  expect((await stefan.objects()).map(kindOf)).toEqual(["rect"]);
+});

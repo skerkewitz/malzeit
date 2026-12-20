@@ -224,7 +224,10 @@
           keeper.changed();
         },
         following: (client) => (following = client),
-        refused: () => (message = "The server did not take your last change, so it was taken back."),
+        // Shared-board spec, "A change the room refuses".
+        refused: (status) =>
+          (message =
+            status === 413 ? "The board in this room is full, so your last change was taken back." : "The server did not take your last change, so it was taken back."),
         refusedPicture: (status) =>
           (message = status === 413 ? `${ROOM_FULL} The image was taken back.` : "The server did not take the picture, so the image was taken back."),
       },
@@ -285,6 +288,8 @@
       await Promise.all(pictures.pick(names).map((p) => room.upload(p.name)));
     } catch (error) {
       if (error instanceof CreateError && error.status === NO_FREE_ROOM) message = NO_ROOM;
+      // Rooms spec, "A board too large to share".
+      else if (error instanceof CreateError && error.status === 413) message = "The board is too large to share.";
       else message = error instanceof SendError && error.status === 413 ? `${ROOM_FULL} The board was not shared.` : "The server could not start a room.";
       return;
     }

@@ -423,3 +423,22 @@ test.describe("pointers and following", () => {
     expect((await anna.room())?.following).not.toBeNull();
   });
 });
+
+test("A change the room refuses as too large: a message says the board is full", async ({ people }) => {
+  const stefan = await people.open("Stefan");
+  const link = await stefan.share();
+  const anna = await people.join("Anna", link);
+  const id = new URL(link).pathname.slice(3);
+  // The server's answer when the board would hold more than 20,000 objects.
+  await stefan.page.route(`**/api/rooms/${id}/messages`, (route) =>
+    route.request().postData()?.includes('"type":"change"')
+      ? route.fulfill({ status: 413, body: "the board would hold more than 20000 objects" })
+      : route.continue(),
+  );
+  await stefan.press("r");
+  await stefan.drag([[300, 300], [500, 420]]);
+  await expect(stefan.page.getByRole("alert")).toContainText("The board in this room is full, so your last change was taken back.");
+  await expect.poll(async () => (await stefan.objects()).length).toBe(0);
+  await anna.page.waitForTimeout(300);
+  expect(await anna.objects()).toEqual([]);
+});

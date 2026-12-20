@@ -50,35 +50,117 @@ function withProps(o: BoardObject, props: Props): BoardObject {
   return next as unknown as BoardObject;
 }
 
+/** How many inserts and removals an `IndexedObjects` takes before it numbers its ids again. */
+const RENUMBER = 256;
+
+/**
+ * The objects of a board in drawing order, found by id without searching the board (issue
+ * #36); the server's `Board` in server/malzeit_server/rooms.py works the same way. `at` holds
+ * where each id was when it was last numbered; an object moves at most one place for each
+ * insert or removal before it, so it is at most `drift` places from there.
+ */
+export class IndexedObjects {
+  private readonly ids: string[];
+  private readonly byId = new Map<string, BoardObject>();
+  private at = new Map<string, number>();
+  private drift = 0;
+
+  constructor(objects: readonly BoardObject[]) {
+    this.ids = objects.map((o) => o.id);
+    for (const o of objects) this.byId.set(o.id, o);
+    this.renumber();
+  }
+
+  get length(): number {
+    return this.ids.length;
+  }
+
+  get(id: string): BoardObject | undefined {
+    return this.byId.get(id);
+  }
+
+  /** The objects in drawing order, as a new array. */
+  list(): BoardObject[] {
+    return this.ids.map((id) => this.byId.get(id)!);
+  }
+
+  /** The object `set` would leave, or undefined when there is none to set. */
+  afterSet(id: string, props: Props): BoardObject | undefined {
+    const before = this.byId.get(id);
+    return before && withProps(before, props);
+  }
+
+  /** Applies one patch. Returns the patch that takes it back, or null when it does not apply:
+   * a `set` or `remove` of an object that is not there, an `add` of an id that is. */
+  apply(patch: Patch): Patch | null {
+    if ("add" in patch) {
+      const { id } = patch.add;
+      if (this.byId.has(id)) return null;
+      if (patch.index === undefined || patch.index >= this.ids.length) {
+        this.at.set(id, this.ids.length);
+        this.ids.push(id);
+      } else {
+        const index = Math.max(0, patch.index);
+        this.ids.splice(index, 0, id);
+        this.at.set(id, index);
+        this.moved();
+      }
+      this.byId.set(id, patch.add);
+      return { remove: id };
+    }
+    if ("remove" in patch) {
+      const object = this.byId.get(patch.remove);
+      if (!object) return null;
+      const at = this.position(patch.remove);
+      this.ids.splice(at, 1);
+      this.at.delete(patch.remove);
+      this.byId.delete(patch.remove);
+      if (at < this.ids.length) this.moved();
+      return { add: object, index: at };
+    }
+    const before = this.byId.get(patch.set) as unknown as Props | undefined;
+    if (!before) return null;
+    const back: Props = {};
+    for (const key of Object.keys(patch.props)) if (!FIXED.has(key)) back[key] = key in before ? before[key] : null;
+    this.byId.set(patch.set, withProps(before as unknown as BoardObject, patch.props));
+    return { set: patch.set, props: back };
+  }
+
+  private position(id: string): number {
+    const at = this.at.get(id)!;
+    if (this.ids[at] === id) return at;
+    return this.ids.indexOf(id, Math.max(0, at - this.drift));
+  }
+
+  private moved(): void {
+    if (++this.drift > RENUMBER) this.renumber();
+  }
+
+  private renumber(): void {
+    this.at = new Map(this.ids.map((id, i) => [id, i]));
+    this.drift = 0;
+  }
+}
+
 /**
  * Applies `patches` to `objects` in place, in order, leaving out those that do not apply: a
  * `set` or `remove` of an object that is not there, an `add` of an id that is. Returns the
  * patches applied and the patches that take them back, in the order to apply those.
  */
 export function applyPatches(objects: BoardObject[], patches: readonly Patch[]): { applied: Patch[]; inverse: Patch[] } {
+  const board = new IndexedObjects(objects);
   const applied: Patch[] = [];
   const inverse: Patch[] = [];
   for (const patch of patches) {
-    if ("add" in patch) {
-      if (objects.some((o) => o.id === patch.add.id)) continue;
-      if (patch.index === undefined || patch.index >= objects.length) objects.push(patch.add);
-      else objects.splice(Math.max(0, patch.index), 0, patch.add);
-      inverse.push({ remove: patch.add.id });
-    } else if ("remove" in patch) {
-      const at = objects.findIndex((o) => o.id === patch.remove);
-      if (at < 0) continue;
-      inverse.push({ add: objects[at], index: at });
-      objects.splice(at, 1);
-    } else {
-      const at = objects.findIndex((o) => o.id === patch.set);
-      if (at < 0) continue;
-      const before = objects[at] as unknown as Props;
-      const back: Props = {};
-      for (const key of Object.keys(patch.props)) if (!FIXED.has(key)) back[key] = key in before ? before[key] : null;
-      objects[at] = withProps(objects[at], patch.props);
-      inverse.push({ set: patch.set, props: back });
-    }
+    const back = board.apply(patch);
+    if (!back) continue;
     applied.push(patch);
+    inverse.push(back);
+  }
+  if (applied.length) {
+    // Not splice(0, n, ...list): spreading a large board would overflow the stack.
+    objects.length = 0;
+    for (const o of board.list()) objects.push(o);
   }
   return { applied, inverse: inverse.reverse() };
 }
@@ -93,7 +175,7 @@ export function applyPatches(objects: BoardObject[], patches: readonly Patch[]):
  * nothing there, are left out.
  */
 export function patchesOf(op: Op, base: readonly BoardObject[]): Patch[] {
-  const work = [...base];
+  const work = new IndexedObjects(base);
   const out: Patch[] = [];
   const walk = (part: Op): void => {
     switch (part.kind) {
@@ -102,21 +184,21 @@ export function patchesOf(op: Op, base: readonly BoardObject[]): Patch[] {
         return;
       case "add":
         for (const { object, index } of [...part.items].sort((a, b) => a.index - b.index)) {
-          if (work.some((o) => o.id === object.id)) continue;
+          if (work.get(object.id)) continue;
           const patch: Patch = index < work.length ? { add: object, index } : { add: object };
-          applyPatches(work, [patch]);
+          work.apply(patch);
           out.push(patch);
         }
         return;
       case "remove":
         for (const { object } of part.items) {
           const patch: Patch = { remove: object.id };
-          if (applyPatches(work, [patch]).applied.length) out.push(patch);
+          if (work.apply(patch)) out.push(patch);
         }
         return;
       case "update":
         for (const { before, after } of part.items) {
-          const current = work.find((o) => o.id === after.id);
+          const current = work.get(after.id);
           if (!current) continue;
           // The tool's change is what differs between before and after; of that, what the
           // shared board does not hold already.
@@ -133,7 +215,7 @@ export function patchesOf(op: Op, base: readonly BoardObject[]): Patch[] {
             }
           }
           const patch: Patch = { set: after.id, props };
-          applyPatches(work, [patch]);
+          work.apply(patch);
           out.push(patch);
         }
         return;
