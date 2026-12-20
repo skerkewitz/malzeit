@@ -353,15 +353,27 @@ test.describe("pictures kept in the browser", () => {
     open.onerror = () => reject(open.error);
   })`;
 
+  type WithStore = (mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest | object) => Promise<unknown>;
+
+  /** Puts WITH_STORE into the page as `malzeitWithStore`, outside the page's Content Security
+   * Policy, which refuses `eval` in the page's own code. */
+  async function withStore(board: Board): Promise<void> {
+    await board.page.evaluate(`globalThis.malzeitWithStore ??= ${WITH_STORE}`);
+  }
+
   /** The names of the pictures the browser keeps. */
-  function stored(board: Board): Promise<string[]> {
-    return board.page.evaluate(async (withStore) => (await (0, eval)(withStore)("readonly", (s: IDBObjectStore) => s.getAllKeys())) as string[], WITH_STORE);
+  async function stored(board: Board): Promise<string[]> {
+    await withStore(board);
+    return board.page.evaluate(
+      async () => (await (globalThis as unknown as { malzeitWithStore: WithStore }).malzeitWithStore("readonly", (s) => s.getAllKeys())) as string[],
+    );
   }
 
   /** Makes every kept picture look as if it was written long ago. */
-  function age(board: Board): Promise<void> {
-    return board.page.evaluate(async (withStore) => {
-      await (0, eval)(withStore)("readwrite", (s: IDBObjectStore) => {
+  async function age(board: Board): Promise<void> {
+    await withStore(board);
+    await board.page.evaluate(async () => {
+      await (globalThis as unknown as { malzeitWithStore: WithStore }).malzeitWithStore("readwrite", (s) => {
         const cursor = s.openCursor();
         cursor.onsuccess = () => {
           const c = cursor.result;
@@ -371,7 +383,7 @@ test.describe("pictures kept in the browser", () => {
         };
         return {};
       });
-    }, WITH_STORE);
+    });
   }
 
   async function reload(board: Board): Promise<void> {

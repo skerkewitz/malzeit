@@ -13,6 +13,7 @@ context: |
   - Board content is vector objects, saved as versioned JSON (.malzeit) (ADR-6HK9Y5RS); images are the one bitmap object, their pictures stored once by hash (ADR-6HNT3ZTP).
   - Canvas engine in plain TypeScript, UI in Svelte, built with Vite (ADR-6HK9Y68F).
   - Live updates stay on Server-Sent Events and POST; messages are transport-independent JSON, and the transport sits behind one interface (ADR-6HPH4VR6).
+  - The server sends a Content Security Policy: scripts, styles, fonts, workers and connections only from the page's own origin, pictures also as data: URLs, no inline script or style, no eval. New code and libraries must fit it (ADR-6HR8ZMTT).
   - Server code runs on Python 3.9. The page is not a secure context over plain HTTP: crypto.getRandomValues, not crypto.randomUUID.
   - Most users draw with a mouse.
 

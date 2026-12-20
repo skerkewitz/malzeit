@@ -79,6 +79,19 @@ class ServingTest(unittest.TestCase):
         _, headers, _ = self.get("/assets/app-1a2b.css")
         self.assertTrue(headers["Content-type"].startswith("text/css"))
 
+    def test_every_answer_carries_the_content_security_policy(self):
+        # Written out rather than taken from the handler, so that a change of the policy
+        # shows here as well (server spec, "The browser keeps the page to its own origin").
+        policy = (
+            "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; "
+            "form-action 'none'"
+        )
+        for path in ("/", "/r/0b7e8d4c-5f6a-4b3c-9d2e-1f0a9b8c7d6e", "/assets/app-1a2b.js",
+                     "/no-such-file.js", "/api/addresses"):
+            with self.subTest(path=path):
+                _, headers, _ = self.get(path)
+                self.assertEqual(headers["Content-Security-Policy"], policy)
+
     def test_unknown_path_is_404(self):
         status, _, _ = self.get("/no-such-file.js")
         self.assertEqual(status, 404)

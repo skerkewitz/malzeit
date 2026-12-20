@@ -10,14 +10,19 @@ finds out again each time.
   no pictures; they read pixels only to ask whether something is drawn at a point
   (`Board.ink`). A test that needs more from the app adds it to the hook.
 - Each test ends by checking that the page logged no error and asked no other host (the
-  fixture in `e2e/fixtures.ts`). That is the test of ADR-6HK9Y204.
+  fixture in `e2e/fixtures.ts`). That is the test of ADR-6HK9Y204. The fixture also logs every
+  breach of the Content Security Policy the server sends (ADR-6HR8ZMTT) as an error, so any
+  test fails on one; `e2e/policy.spec.ts` checks the policy itself. Code a test runs in the
+  page goes to `page.evaluate` as a function or a string, never through `eval` in the page,
+  and an exported SVG is measured in an empty page, not in the app's.
 - Playwright starts the Python server itself (`playwright.config.ts`), and the server serves
   `dist/`: without `npm run build` first, `npm run e2e` tests the old build. The port is
   `MALZEIT_E2E_PORT`, 8765 by default, so a second checkout running the tests at the same
   time needs another one. `python3 dev/verify.py` builds first and picks a free port.
 - `npm run dev` has no proxy to the Python server (`vite.config.ts`). Drawing works there;
   everything under `/api/` does not, so no rooms and no shared pictures. To try a room, run
-  `npm run build` and then `../malzeit.sh`.
+  `npm run build` and then `../malzeit.sh`. The dev server sends no Content Security Policy
+  either: code that breaches it works there and fails only on the build.
 - The load test `e2e/load.spec.ts` is skipped unless asked for:
   `MALZEIT_LOAD=1 npx playwright test e2e/load.spec.ts`. It puts eight pages on a board of
   2000 objects for a minute (`MALZEIT_LOAD_SECONDS` changes that), on a server of its own on
