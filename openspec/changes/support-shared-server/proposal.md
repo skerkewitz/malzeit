@@ -64,7 +64,7 @@ None.
 - `web/src/ui/room.ts`, `App.svelte`, `RoomGoneDialog.svelte`: the message for a server
   without a free room, and the wording of "The room is gone".
 - `server/tests/` and `web/e2e/`: tests with the times and limits injected.
-- `README.md`, `docs/vision.md`, `docs/ADR.md` with a new record, `CLAUDE.md` and
-  `openspec/config.yaml` where they state how long a room lives.
+- `README.md`, `docs/vision.md`, `docs/ADR.md` with a new record, and the line of
+  `openspec/config.yaml` that states how long a room lives.
 - No new dependency. The room interface gains one answer: `POST /api/rooms` may be refused
   with status 503.

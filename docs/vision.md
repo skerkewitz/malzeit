@@ -24,7 +24,8 @@ There are no external guests. About 95% of the drawing is done with a mouse.
   library (ADR-6HK9Y1XX).
 - **No online services.** Public whiteboards are not allowed at work for security reasons.
   malzeit runs on your own machine or on a server at work and contacts nothing outside
-  (ADR-6HK9Y204).
+  (ADR-6HK9Y204). Both are supported from the same zip: a laptop for one call, or a server
+  that stays up and that a team shares (ADR-6HPJB6KJ).
 
 ## What it is like
 
@@ -48,7 +49,8 @@ To share a board, you open a room and send its link; whoever opens it types a sc
 joins, without an account (ADR-6HK9Y3J5). Everyone in the room draws at the same time, and
 everyone's pointer shows on the others' boards like a laser pointer; anyone can follow another
 person's view (ADR-6HM0645P). The room lives in the server's memory: it ends when the server
-stops, and each browser keeps a copy that can be shared again as a new room (ADR-6HM066BZ).
+stops, or a day after everyone has left it, and each browser keeps a copy that can be shared
+again as a new room (ADR-6HM066BZ, ADR-6HPJB6KJ).
 
 ## How large a board gets
 

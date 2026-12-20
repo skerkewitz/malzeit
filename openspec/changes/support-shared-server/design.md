@@ -85,9 +85,9 @@ day while it holds a hundred rooms nobody is in. Removing the least recently use
 or not, would end a call that is running. The browsers of an evicted room still hold their
 copies.
 
-The default of 100 is far more calls than run at once in the companies malzeit is for (see
-`docs/vision.md`, "Who uses it"), and small enough that a script that makes rooms in a loop
-cannot fill the memory with empty boards: a board as drawn is some hundred kilobytes.
+The default of 100 is far more calls than a team has running at once (see `docs/vision.md`,
+"Who uses it"), and it holds a script that makes rooms in a loop to 100 boards of at most
+4 MB of JSON each, the largest request.
 
 ### A stream is bounded by the characters that wait, not by the number of events
 
