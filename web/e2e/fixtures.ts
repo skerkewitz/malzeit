@@ -252,7 +252,20 @@ export class Board {
   }
 }
 
-/** Every test checks at its end that the page logged no error and asked no other host. */
+/** Runs in the page before the app: logs each breach of the Content Security Policy as an
+ * error, which fails the test (ADR-6HR8ZMTT), and keeps it in `malzeitViolations`. */
+export function watchPolicy(): void {
+  const seen: string[] = [];
+  (window as unknown as { malzeitViolations: string[] }).malzeitViolations = seen;
+  document.addEventListener("securitypolicyviolation", (e) => {
+    const text = `CSP violation: ${e.effectiveDirective} ${e.blockedURI} ${e.sample}`.trim();
+    seen.push(text);
+    console.error(text);
+  });
+}
+
+/** Every test checks at its end that the page logged no error, which includes a breach of the
+ * Content Security Policy, and asked no other host. */
 export const test = base.extend<{ board: Board }>({
   board: async ({ page, baseURL }, use) => {
     const errors: string[] = [];
@@ -262,6 +275,7 @@ export const test = base.extend<{ board: Board }>({
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
     });
+    await page.addInitScript(watchPolicy);
     page.on("request", (r) => {
       const url = r.url();
       if (!url.startsWith(origin) && !url.startsWith("data:")) foreign.push(url);

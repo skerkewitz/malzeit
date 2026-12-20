@@ -31,6 +31,19 @@ CONTENT_TYPES = {
     ".ico": "image/x-icon",
 }
 
+# Sent with every answer: the page may load, fetch and run only what comes from its own
+# origin, and show data: pictures besides; no inline script or style, no eval (server spec,
+# "The browser keeps the page to its own origin"; ADR-6HR8ZMTT).
+CONTENT_SECURITY_POLICY = "; ".join(
+    (
+        "default-src 'self'",
+        "img-src 'self' data:",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'none'",
+    )
+)
+
 # Vite puts hashed file names under assets/, so their content never changes.
 LONG_CACHE = "public, max-age=31536000, immutable"
 
@@ -265,6 +278,7 @@ class AppHandler(SimpleHTTPRequestHandler):
             self.send_header("Cache-Control", LONG_CACHE)
         else:
             self.send_header("Cache-Control", "no-cache")
+        self.send_header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
         super().end_headers()
 
     def log_request(self, code="-", size="-"):

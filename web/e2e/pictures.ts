@@ -60,20 +60,30 @@ const MAKE = `async (kind, width, height) => {
   return blob;
 }`;
 
+type MakePicture = (kind: PictureKind, width?: number, height?: number) => Promise<Blob>;
+
+/** Puts MAKE into the page as `malzeitMakePicture`. A string given to `page.evaluate` runs
+ * outside the page's Content Security Policy, which refuses `eval` in the page's own code. */
+async function installMaker(page: Page): Promise<void> {
+  await page.evaluate(`globalThis.malzeitMakePicture ??= ${MAKE}`);
+}
+
 /** Pastes a picture of `kind` as a clipboard event with the picture as a file, the way a
  * screenshot tool's Ctrl+V arrives, with the pointer at (x, y). `html` goes along as the
  * clipboard's HTML, as a browser's "Copy image" puts it there. */
 export async function pastePicture(board: Board, kind: PictureKind, width: number, height: number, x = 400, y = 400, html = ""): Promise<void> {
   await board.page.mouse.move(x, y);
+  await installMaker(board.page);
   await board.page.evaluate(
-    async ([make, kind, width, height, html]) => {
-      const blob: Blob = await (0, eval)(make)(kind, width, height);
+    async ([kind, width, height, html]) => {
+      const make = (globalThis as unknown as { malzeitMakePicture: MakePicture }).malzeitMakePicture;
+      const blob = await make(kind, width, height);
       const data = new DataTransfer();
       if (html) data.setData("text/html", html);
       data.items.add(new File([blob], "image.png", { type: "image/png" }));
       document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
     },
-    [MAKE, kind, width, height, html] as const,
+    [kind, width, height, html] as const,
   );
 }
 
@@ -85,13 +95,13 @@ export async function dropPictures(
   x: number,
   y: number,
 ): Promise<void> {
+  await installMaker(board.page);
   await board.page.evaluate(
-    async ([make, files, x, y]) => {
+    async ([files, x, y]) => {
+      const make = (globalThis as unknown as { malzeitMakePicture: MakePicture }).malzeitMakePicture;
       const data = new DataTransfer();
       for (const f of files) {
-        const blob: Blob = f.kind
-          ? await (0, eval)(make)(f.kind, f.width, f.height)
-          : new Blob([f.bytes ? new Uint8Array(f.bytes) : (f.content ?? "")]);
+        const blob = f.kind ? await make(f.kind, f.width, f.height) : new Blob([f.bytes ? new Uint8Array(f.bytes) : (f.content ?? "")]);
         data.items.add(new File([blob], f.name, { type: f.type }));
       }
       const target = document.elementFromPoint(x, y)!;
@@ -99,7 +109,7 @@ export async function dropPictures(
         target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: data }));
       }
     },
-    [MAKE, files, x, y] as const,
+    [files, x, y] as const,
   );
 }
 

@@ -33,6 +33,18 @@ async function exportSvg(board: Board): Promise<string> {
   return (await download(board, "Download SVG")).bytes.toString("utf8");
 }
 
+/** Runs `fn` with `svg` in an empty page beside the app's. An exported SVG is a file of its
+ * own: the app's Content Security Policy, which refuses the style attributes it carries, does
+ * not hold for it. */
+async function inEmptyPage<R>(board: Board, fn: (svg: string) => R | Promise<R>, svg: string): Promise<R> {
+  const page = await board.page.context().newPage();
+  try {
+    return await page.evaluate(fn, svg);
+  } finally {
+    await page.close();
+  }
+}
+
 interface Counts {
   red: number;
   green: number;
@@ -289,7 +301,7 @@ test("a note's text stays text, inside the note", async ({ board, page }) => {
   const note = (await board.objects())[0] as unknown as { x: number; y: number; w: number; h: number };
   const svg = await exportSvg(board);
   // The lines as the browser lays them out, and where it puts them.
-  const lines = await page.evaluate((text) => {
+  const lines = await inEmptyPage(board, (text) => {
     const host = document.createElement("div");
     host.innerHTML = text;
     document.body.append(host);
@@ -320,11 +332,11 @@ async function starterDiagram(board: Board, x: number, y: number): Promise<{ x: 
   return (await board.objects())[0] as unknown as { x: number; y: number; w: number; h: number };
 }
 
-test("a diagram's labels stay text in the SVG, inside the diagram's area", async ({ board, page }) => {
+test("a diagram's labels stay text in the SVG, inside the diagram's area", async ({ board }) => {
   const diagram = await starterDiagram(board, 400, 400);
   const svg = await exportSvg(board);
   // Laid out by the browser, in board units: the outer SVG is one pixel per unit.
-  const labels = await page.evaluate((text) => {
+  const labels = await inEmptyPage(board, (text) => {
     const host = document.createElement("div");
     host.innerHTML = text;
     document.body.append(host);
@@ -356,10 +368,10 @@ test("a PNG shows a diagram's drawing inside its area", async ({ board, page }) 
   expect(regions[0].white).toBeGreaterThan(regions[0].dark);
 });
 
-test("an SVG text keeps its spaces and is as wide as on the board", async ({ board, page }) => {
+test("an SVG text keeps its spaces and is as wide as on the board", async ({ board }) => {
   await openBoard(board, "spaces.malzeit", [{ id: "t", type: "text", x: 0, y: 0, text: "a    b", size: 24, color: "#1e1e1e" }]);
   const svg = await exportSvg(board);
-  const [inSvg, onBoard] = await page.evaluate((text) => {
+  const [inSvg, onBoard] = await inEmptyPage(board, (text) => {
     const host = document.createElement("div");
     host.innerHTML = text;
     document.body.append(host);
