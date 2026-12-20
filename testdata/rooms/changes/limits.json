@@ -1,0 +1,124 @@
+[
+  {
+    "name": "A change that fills the board to 20,000 objects is taken",
+    "board": [
+      {"repeat": 19999, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+    ],
+    "changes": [
+      {"patches": [
+        {"add": {"id": "new", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+      ]}
+    ],
+    "board_after": [
+      {"repeat": 19999, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}},
+      {"id": "new", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A change after which the board would hold 20,001 objects is refused whole",
+    "board": [
+      {"repeat": 19999, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+    ],
+    "changes": [
+      {"patches": [
+        {"set": "o0", "props": {"x": 5}},
+        {"add": {"id": "new1", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}},
+        {"add": {"id": "new2", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+      ], "refused": 413}
+    ],
+    "board_after": [
+      {"repeat": 19999, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+    ]
+  },
+  {
+    "name": "A full board takes a change that removes one object and adds one",
+    "board": [
+      {"repeat": 20000, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+    ],
+    "changes": [
+      {"patches": [
+        {"remove": "o0"},
+        {"add": {"id": "new", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+      ]}
+    ],
+    "board_after": [
+      {"repeat": 19999, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "from": 1},
+      {"id": "new", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A full board takes an add of an id that is there, which does nothing",
+    "board": [
+      {"repeat": 20000, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+    ],
+    "changes": [
+      {"patches": [
+        {"add": {"id": "o0", "type": "note", "x": 5, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+      ]}
+    ],
+    "board_after": [
+      {"repeat": 20000, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+    ]
+  },
+  {
+    "name": "A full board takes a change that adds an object and removes it again",
+    "note": "The limit counts the objects after the change, not on the way.",
+    "board": [
+      {"repeat": 20000, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+    ],
+    "changes": [
+      {"patches": [
+        {"add": {"id": "new", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}},
+        {"remove": "new"}
+      ]}
+    ],
+    "board_after": [
+      {"repeat": 20000, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+    ]
+  },
+  {
+    "name": "The room goes on after a refused change",
+    "board": [
+      {"repeat": 20000, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+    ],
+    "changes": [
+      {"patches": [{"set": "o0", "props": {"x": 1}}]},
+      {"patches": [
+        {"add": {"id": "new", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+      ], "refused": 413},
+      {"patches": [{"set": "o1", "props": {"x": 2}}]}
+    ],
+    "board_after": [
+      {"id": "o0", "type": "note", "x": 1, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "o1", "type": "note", "x": 2, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"repeat": 19998, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "from": 2}
+    ]
+  },
+  {
+    "name": "A change of 20,000 patches is taken",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"repeat": 20000, "each": {"remove": "gone{i}"}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A change of 20,001 patches is refused",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [
+        {"repeat": 20000, "each": {"remove": "gone{i}"}},
+        {"remove": "a"}
+      ], "refused": 413}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  }
+]

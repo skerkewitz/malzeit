@@ -1,0 +1,103 @@
+// The cases in testdata/rooms/, which server/tests/test_shared_cases.py runs against the
+// server's rules as well (issue #41): changes applied to a board, and messages the server takes
+// or refuses. testdata/rooms/README.md says what the files hold.
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { checkedObject } from "../src/engine/format";
+import { applyPatches, type Patch } from "../src/engine/patch";
+import type { BoardObject } from "../src/engine/types";
+import { drawablePatches } from "../src/room/session";
+
+const CASES = new URL("../../testdata/rooms/", import.meta.url);
+
+interface Change {
+  patches: Patch[];
+  refused?: number;
+}
+
+interface Case {
+  name: string;
+  board: BoardObject[];
+  changes: Change[];
+  board_after: BoardObject[];
+  drawn_after?: BoardObject[];
+}
+
+interface Example {
+  name: string;
+  message?: { type: string } & Record<string, unknown>;
+  text?: string;
+  refused?: number;
+}
+
+/** `value` with each generator in a list, {"repeat": n, "each": item, "from": start},
+ * replaced by n copies of item in which "{i}" in a string becomes start, start + 1, ... */
+function expand(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  if (!Array.isArray(value)) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, expand(v)]));
+  const out: unknown[] = [];
+  for (const item of value) {
+    const keys = typeof item === "object" && item !== null && !Array.isArray(item) ? Object.keys(item).filter((k) => k !== "from") : [];
+    if (keys.length === 2 && keys.includes("repeat") && keys.includes("each")) {
+      const { repeat, each, from = 0 } = item as { repeat: number; each: unknown; from?: number };
+      const text = JSON.stringify(each);
+      for (let i = from; i < from + repeat; i++) out.push(JSON.parse(text.replaceAll("{i}", String(i))));
+    } else out.push(expand(item));
+  }
+  return out;
+}
+
+const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, CASES), "utf8"));
+
+const files = readdirSync(new URL("changes/", CASES))
+  .filter((f) => f.endsWith(".json"))
+  .sort();
+const cases: [string, string][] = files.flatMap((file) => (read(`changes/${file}`) as Case[]).map((c): [string, string] => [file, c.name]));
+const texts = new Map(files.map((file) => [file, JSON.stringify(expand(read(`changes/${file}`)))]));
+/** A new copy of the case, expanded. */
+const caseOf = (file: string, name: string): Case => (JSON.parse(texts.get(file)!) as Case[]).find((c) => c.name === name)!;
+const accepted = (c: Case): Change[] => c.changes.filter((change) => change.refused === undefined);
+
+describe("the changes in testdata/rooms/changes/", () => {
+  it("are there, each with its own name", () => {
+    expect(cases.length).toBeGreaterThan(30);
+    expect(new Set(cases.map(([, name]) => name)).size).toBe(cases.length);
+  });
+
+  // A refused change never reaches a browser: the server sends only the changes it took.
+  it.each(cases)("%s: %s, by the rules of applyPatches", (file, name) => {
+    const c = caseOf(file, name);
+    const objects = c.board;
+    for (const change of accepted(c)) applyPatches(objects, change.patches);
+    expect(objects).toEqual(c.board_after);
+  });
+
+  it.each(cases)("%s: %s, as a browser in the room shows it", (file, name) => {
+    const c = caseOf(file, name);
+    // As RoomSession takes the welcome and each change from the server.
+    const objects = c.board.map(checkedObject).filter((o): o is BoardObject => o !== null);
+    for (const change of accepted(c)) applyPatches(objects, drawablePatches(objects, change.patches));
+    expect(objects).toEqual(c.drawn_after ?? c.board_after);
+  });
+});
+
+describe("the messages in testdata/rooms/messages.json", () => {
+  const data = expand(read("messages.json")) as { board: BoardObject[]; examples: Example[] };
+  const valid = data.examples.filter((e) => e.refused === undefined);
+  const message = (e: Example) => e.message ?? (JSON.parse(e.text!) as Record<string, unknown>);
+
+  it("include a valid one of every type a browser sends", () => {
+    expect(new Set(valid.map((e) => message(e).type))).toEqual(new Set(["change", "progress", "presence", "leave"]));
+  });
+
+  // The server passes on a change it takes as it came, so every browser draws all of it.
+  it.each(valid.filter((e) => message(e).type === "change").map((e) => [e.name, e] as const))("%s: a browser applies every patch", (_, e) => {
+    const patches = message(e).patches as Patch[];
+    expect(drawablePatches(data.board, patches)).toEqual(patches);
+  });
+
+  it.each(valid.filter((e) => message(e).type === "progress").map((e) => [e.name, e] as const))("%s: a browser shows every object", (_, e) => {
+    const objects = message(e).objects as BoardObject[];
+    expect(objects.map(checkedObject)).toEqual(objects);
+  });
+});
