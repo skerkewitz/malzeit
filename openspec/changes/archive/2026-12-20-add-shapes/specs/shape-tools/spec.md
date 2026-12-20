@@ -31,15 +31,11 @@ SHALL show the six shapes as well.
 ### Requirement: Change a shape's kind
 Picking another shape in the quick bar or the inspector while shapes are selected SHALL turn them
 into that shape, keeping their box, colours, outline, text and the line ends stuck to them. The
-change SHALL be one step in the undo history and SHALL become the shape tool's chosen shape.
+picked shape SHALL become the shape tool's chosen shape.
 
 #### Scenario: Rectangle to diamond
 - **WHEN** a rectangle with the text "ok?" and an arrow stuck to it is selected and the user picks the diamond in the quick bar
 - **THEN** a diamond in the rectangle's box shows "ok?", and the arrow still sticks to it
-
-#### Scenario: Undo the change
-- **WHEN** the user turns a rectangle into a cloud and presses Ctrl+Z
-- **THEN** the rectangle is back
 
 ## MODIFIED Requirements
 

@@ -27,9 +27,10 @@ the next visit. The switch SHALL NOT change the active tool.
 ### Requirement: Strokes become shapes
 While live recognition is on, a pen stroke SHALL be replaced by a line, arrow, rectangle or
 ellipse when the user releases the button, if it looks like one. The shape SHALL take the
-stroke's colour and width and its place in the drawing order. A stroke that looks like none of
-these, a stroke less than 24 screen pixels across, and a dot made by a click, SHALL stay as
-drawn. These values were settled by drawing with a mouse.
+stroke's colour and width and its place in the drawing order; a rectangle or ellipse SHALL have
+no fill and a solid outline. A stroke that looks like none of these, a stroke less than 24
+screen pixels across, and a dot made by a click, SHALL stay as drawn. These values were settled
+by drawing with a mouse.
 
 #### Scenario: A scribble
 - **WHEN** live recognition is on and the user writes a word with the pen
@@ -42,6 +43,10 @@ drawn. These values were settled by drawing with a mouse.
 #### Scenario: A dot
 - **WHEN** live recognition is on and the user clicks with the pen
 - **THEN** the board holds a dot
+
+#### Scenario: A box while a fill is chosen
+- **WHEN** live recognition is on, light blue is the chosen fill, and the user draws a rough box with the pen
+- **THEN** the stroke becomes a rectangle without a fill
 
 ### Requirement: Which shape a stroke becomes
 A stroke SHALL become a line when it is close to straight, and an arrow when it is a line that
@@ -86,7 +91,7 @@ its own.
 - **THEN** the arrow points at that end
 
 #### Scenario: Something else in between
-- **WHEN** the user draws a recognised line, then a rectangle with the rectangle tool, then a head at the line's end
+- **WHEN** the user draws a recognised line, then a rectangle with the shape tool, then a head at the line's end
 - **THEN** the line stays a line and the head stays a stroke
 
 ### Requirement: Recognised lines stick

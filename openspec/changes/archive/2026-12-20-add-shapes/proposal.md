@@ -55,6 +55,10 @@ version in `docs/vision.md`, because connectors, grouping and libraries all buil
 - `board-files`: which boards are saved in the format older malzeit reads.
 - `board-export`: SVG draws every shape kind, fills, dashed and dotted outlines and shape texts.
 - `clipboard`: shape texts arrive in other programs.
+- `undo-history`: writing in a shape and changing a shape's kind are each one change.
+
+No change in `move-and-resize`, where shapes move and resize as rectangles did, or in
+`shared-board`, where a shape travels like every other object.
 - `shape-recognition`: recognised rectangles and ellipses have no fill and a solid outline, and
   a scenario names the shape tool in place of the rectangle tool.
 

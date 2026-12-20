@@ -1,17 +1,16 @@
-# Spec Delta
+# shape-text Specification
 
 ## Purpose
 
 Text inside a shape, so that the boxes of a sketch carry their labels and move, resize and
 export together with them.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Write in a shape
 With the Select tool, a double-click on a shape, or Enter while exactly one shape is selected,
 SHALL open the shape for writing, with the caret at the end of its text. Writing SHALL end as it
-does for a note (see `sticky-notes`): Escape or a click elsewhere. Opening, typing and closing
-SHALL be one step in the undo history. The tool SHALL stay Select.
+does for a note (see `sticky-notes`): Escape or a click elsewhere. The tool SHALL stay Select.
 
 #### Scenario: Label a rectangle
 - **WHEN** the Select tool is active, the user double-clicks a rectangle, types "API" and presses Escape
@@ -20,10 +19,6 @@ SHALL be one step in the undo history. The tool SHALL stay Select.
 #### Scenario: Enter on a selected shape
 - **WHEN** a diamond is selected and the user presses Enter and types "ok?"
 - **THEN** the diamond shows "ok?"
-
-#### Scenario: Undo the text
-- **WHEN** the user writes "API" into a rectangle and presses Ctrl+Z
-- **THEN** the rectangle is empty again and still on the board
 
 ### Requirement: Keys go to the shape's text while writing
 While a shape is open for writing, Enter SHALL start a new line, and letters, Delete and

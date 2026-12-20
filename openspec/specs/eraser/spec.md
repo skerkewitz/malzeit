@@ -9,8 +9,8 @@ Taking things off the board: whole objects at a time, as quickly as drawing them
 ### Requirement: Erase what the pointer touches
 With the eraser, every object that the pointer comes within 6 screen pixels of while the left
 button is held SHALL be removed from the board at once. For strokes, lines, arrows and shapes
-this means their drawn line; for text, the box around the text; for a note, a Mermaid diagram
-or an image, the whole of it.
+without a fill this means their drawn line; for a filled shape, the outline and everything inside
+it; for text, the box around the text; for a note, a Mermaid diagram or an image, the whole of it.
 
 #### Scenario: Wipe over two strokes
 - **WHEN** the eraser is active and the user drags across two strokes
@@ -32,12 +32,21 @@ or an image, the whole of it.
 - **WHEN** the eraser is active and the user clicks in the middle of an image
 - **THEN** the image is removed
 
+#### Scenario: Click inside a filled shape
+- **WHEN** the eraser is active and the user clicks in the middle of a diamond with a light blue fill
+- **THEN** the diamond is removed
+
 ### Requirement: Only the outline counts
-Inside a rectangle or ellipse, away from its outline, the eraser SHALL NOT remove the shape.
+Inside a shape without a fill, away from its outline, the eraser SHALL NOT remove the shape, even
+where the shape's text is drawn.
 
 #### Scenario: Drag inside a rectangle
 - **WHEN** the user drags the eraser inside a large rectangle without touching its outline
 - **THEN** the rectangle stays
+
+#### Scenario: Over a shape's text
+- **WHEN** the user drags the eraser across the text "API" in a rectangle without a fill
+- **THEN** the rectangle and its text stay
 
 ### Requirement: The eraser's pointer
 While the eraser is active, the pointer over the canvas SHALL show as a small circle.

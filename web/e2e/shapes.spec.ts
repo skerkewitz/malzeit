@@ -1,4 +1,5 @@
-// shape-tools, and the fill and outline styles of drawing-style.
+// shape-tools, the fill and outline styles of drawing-style, and "Undo a change of kind" in
+// undo-history.
 import { Board, expect, test } from "./fixtures";
 import { openFile } from "./files";
 
@@ -213,7 +214,7 @@ test.describe("Change a shape's kind", () => {
     expect((await board.objects())[0]).toMatchObject({ shape: "rect", text: "ok?" });
   });
 
-  test("Undo the change: a cloud made from a rectangle turns back", async ({ board }) => {
+  test("Undo a change of kind: a cloud made from a rectangle turns back", async ({ board }) => {
     await board.press("r");
     await board.drag([[300, 300], [500, 400]]);
     await board.press("v");

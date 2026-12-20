@@ -1,5 +1,6 @@
 // shape-text, "Write in an outlined rectangle" in selection, "A shape grows with its text" in
-// connectors and "A shape's text takes the colour" in drawing-style.
+// connectors, "A shape's text takes the colour" in drawing-style and "Undo the text in a shape"
+// in undo-history.
 import { Board, expect, test } from "./fixtures";
 
 const FORTY_WORDS =
@@ -82,7 +83,7 @@ test.describe("Write in a shape", () => {
     expect((await board.objects())[0]).toMatchObject({ shape: "diamond", text: "ok?" });
   });
 
-  test("Undo the text: the rectangle is empty again and still there", async ({ board }) => {
+  test("Undo the text in a shape: the rectangle is empty again and still there", async ({ board }) => {
     await rect(board, 300, 300, 500, 400);
     await write(board, 400, 350, "API");
     await board.press("Control+z");
