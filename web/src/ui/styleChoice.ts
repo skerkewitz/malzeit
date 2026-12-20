@@ -10,20 +10,20 @@ export interface ConnectorChoice {
   route: Route | null;
 }
 
-type Lineish = Extract<BoardObject, { type: "line" | "arrow" }>;
+type Lineish = Extract<BoardObject, { type: "connector" }>;
 
 function connectorsChoice(lines: Lineish[]): ConnectorChoice | null {
   if (lines.length === 0) return null;
   return {
     startHead: shared(lines.map((l) => l.startHead ?? "none")),
-    endHead: shared(lines.map((l) => l.endHead ?? (l.type === "arrow" ? "arrow" : "none"))),
+    endHead: shared(lines.map((l) => l.endHead ?? "none")),
     dash: shared(lines.map((l) => l.dash ?? "solid")),
     route: shared(lines.map((l) => l.route ?? "straight")),
   };
 }
 
 /** The objects that take a line colour and a width. */
-const STYLED_TYPES = new Set<BoardObject["type"]>(["stroke", "line", "arrow", "shape", "text"]);
+const STYLED_TYPES = new Set<BoardObject["type"]>(["stroke", "connector", "shape", "text"]);
 
 /** The objects that keep their look when the selection is restyled (drawing-style spec, "Style
  * applies to the selection"). */
@@ -90,7 +90,7 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
   const styled = objects.filter((o) => STYLED_TYPES.has(o.type));
   if (styled.length === 0 || !objects.every((o) => STYLED_TYPES.has(o.type) || KEEP_LOOK.has(o.type))) return NOTHING;
   const shapes = objects.filter((o): o is ShapeObject => o.type === "shape");
-  const lines = objects.filter((o): o is Lineish => o.type === "line" || o.type === "arrow");
+  const lines = objects.filter((o): o is Lineish => o.type === "connector");
   return {
     connector: connectorsChoice(lines),
     onlyConnectors: lines.length === objects.length,

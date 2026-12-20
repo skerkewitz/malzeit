@@ -160,26 +160,26 @@
     "name": "A set to null removes the property",
     "board": [
       {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
-      {"id": "l", "type": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3, "end": {"id": "a", "fx": 0, "fy": 0.5}}
+      {"id": "l", "type": "connector", "endHead": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3, "end": {"id": "a", "fx": 0, "fy": 0.5}}
     ],
     "changes": [
       {"patches": [{"set": "l", "props": {"end": null}}]}
     ],
     "board_after": [
       {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
-      {"id": "l", "type": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3}
+      {"id": "l", "type": "connector", "endHead": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3}
     ]
   },
   {
     "name": "A set to null of a property the object lacks changes nothing",
     "board": [
-      {"id": "l", "type": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3}
+      {"id": "l", "type": "connector", "endHead": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3}
     ],
     "changes": [
       {"patches": [{"set": "l", "props": {"start": null}}]}
     ],
     "board_after": [
-      {"id": "l", "type": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3}
+      {"id": "l", "type": "connector", "endHead": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3}
     ]
   },
   {
@@ -211,18 +211,18 @@
     "note": "A browser draws the bound end on its target, at the new place the binding names (ADR-6HRMMRE9).",
     "board": [
       {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
-      {"id": "l", "type": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3, "end": {"id": "a", "fx": 0, "fy": 0.5}}
+      {"id": "l", "type": "connector", "endHead": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3, "end": {"id": "a", "fx": 0, "fy": 0.5}}
     ],
     "changes": [
       {"patches": [{"set": "l", "props": {"end": {"id": "a", "fx": 1, "fy": 1}}}]}
     ],
     "board_after": [
       {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
-      {"id": "l", "type": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3, "end": {"id": "a", "fx": 1, "fy": 1}}
+      {"id": "l", "type": "connector", "endHead": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3, "end": {"id": "a", "fx": 1, "fy": 1}}
     ],
     "drawn_after": [
       {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
-      {"id": "l", "type": "arrow", "x1": 0, "y1": 0, "x2": 100, "y2": 100, "color": "#1e1e1e", "width": 3, "end": {"id": "a", "fx": 1, "fy": 1}}
+      {"id": "l", "type": "connector", "endHead": "arrow", "x1": 0, "y1": 0, "x2": 100, "y2": 100, "color": "#1e1e1e", "width": 3, "end": {"id": "a", "fx": 1, "fy": 1}}
     ]
   },
   {

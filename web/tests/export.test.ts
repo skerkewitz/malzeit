@@ -78,14 +78,24 @@ describe("toSvg", () => {
   });
 
   it("draws a line", () => {
-    const out = svg([{ id: "l", type: "line", x1: 0, y1: 0, x2: 100, y2: 0, color: "#1e1e1e", width: 1.5 }]);
-    expect(out).toContain('<line x1="0" y1="0" x2="100" y2="0" fill="none" stroke="#1e1e1e" stroke-width="1.5"');
+    const out = svg([{ id: "l", type: "connector", x1: 0, y1: 0, x2: 100, y2: 0, color: "#1e1e1e", width: 1.5 }]);
+    expect(out).toContain('<path d="M0 0L100 0" fill="none" stroke="#1e1e1e" stroke-width="1.5"');
   });
 
   it("draws an arrow with its head", () => {
-    const out = svg([{ id: "a", type: "arrow", x1: 0, y1: 0, x2: 100, y2: 0, color: "#1971c2", width: 3 }]);
+    const out = svg([{ id: "a", type: "connector", endHead: "arrow", x1: 0, y1: 0, x2: 100, y2: 0, color: "#1971c2", width: 3 }]);
     // Head length 8 + 3 * 3 = 17 at 30 degrees: back 14.72, out 8.5.
-    expect(out).toContain('<path d="M0 0 L100 0 M85.28 -8.5 L100 0 L85.28 8.5" fill="none" stroke="#1971c2" stroke-width="3"');
+    expect(out).toContain('<path d="M0 0L100 0" fill="none" stroke="#1971c2" stroke-width="3"');
+    expect(out).toContain('<path d="M85.28 8.5L100 0L85.28 -8.5" fill="none" stroke="#1971c2" stroke-width="3"');
+  });
+
+  it("draws a dashed curved connector with a hollow diamond at its start (board-export spec)", () => {
+    const out = svg([{ id: "k", type: "connector", x1: 0, y1: 0, x2: 200, y2: 0, color: "#1e1e1e", width: 3, route: "curve", bend: 60, dash: "dashed", startHead: "hollow-diamond" }]);
+    const paths = out.match(/<path [^>]*>/g) ?? [];
+    expect(paths).toHaveLength(2);
+    expect(paths[0]).toContain('stroke-dasharray="12 9"');
+    expect(paths[0]!.match(/L/g)!.length).toBeGreaterThan(10);
+    expect(paths[1]).toMatch(/Z" fill="none"/);
   });
 
   it("draws a stroke along the board's curve", () => {

@@ -2,7 +2,7 @@
 // the board's own drawing code, and an SVG written from the same geometry, with each Mermaid
 // diagram as the SVG Mermaid drew.
 import { curveSegments, isDot } from "./curve";
-import { connectorDash, connectorHeads, connectorPathData } from "./connectorPath";
+import { connectorDash, geometryOf, polylineData } from "./connectorPath";
 import { noteLayout } from "./note";
 import { fitInto, withRootAttributes } from "./mermaid";
 import { dataUrl, type Picture } from "./picture";
@@ -167,16 +167,13 @@ function objectSvg(o: Exclude<BoardObject, { type: "note" | "mermaid" | "image" 
         .join(" ");
       return [`<path d="${d}" ${line}/>`];
     }
-    case "line":
-    case "arrow": {
+    case "connector": {
       const dash = connectorDash(o);
       const dashed = dash.length ? ` stroke-dasharray="${dash.map(n).join(" ")}"` : "";
-      const out = [`<path d="${connectorPathData(o, n)}" ${line}${dashed}/>`];
-      for (const h of connectorHeads(o)) {
-        let d = "";
-        for (let i = 0; i + 1 < h.points.length; i += 2) d += `${i ? "L" : "M"}${n(h.points[i])} ${n(h.points[i + 1])}`;
-        if (h.closed) d += "Z";
-        out.push(`<path d="${d}" ${h.filled ? line.replace('fill="none"', `fill="${attr(o.color)}"`) : line}/>`);
+      const geometry = geometryOf(o);
+      const out = [`<path d="${polylineData(geometry.line, n)}" ${line}${dashed}/>`];
+      for (const h of geometry.heads) {
+        out.push(`<path d="${polylineData(h.points, n, h.closed)}" ${h.filled ? line.replace('fill="none"', `fill="${attr(o.color)}"`) : line}/>`);
       }
       return out;
     }

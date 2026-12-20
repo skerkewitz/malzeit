@@ -1,6 +1,6 @@
 // Whether a point touches an object: distance to its drawn line, or inside a filled shape, a
 // text's box, a note, a Mermaid diagram or an image.
-import { connectorHeads, connectorPoints } from "./connectorPath";
+import { geometryOf } from "./connectorPath";
 import { isFilled, shapePolygon } from "./shapes";
 import { textBox, type Measure } from "./text";
 import { pointInLoop } from "./transform";
@@ -51,10 +51,10 @@ export function distanceTo(o: BoardObject, px: number, py: number, measure: Meas
   switch (o.type) {
     case "stroke":
       return distanceToPolyline(px, py, o.points);
-    case "line":
-    case "arrow": {
-      let best = distanceToPolyline(px, py, connectorPoints(o));
-      for (const h of connectorHeads(o)) {
+    case "connector": {
+      const geometry = geometryOf(o);
+      let best = distanceToPolyline(px, py, geometry.line);
+      for (const h of geometry.heads) {
         const pts = h.closed ? [...h.points, h.points[0], h.points[1]] : h.points;
         best = Math.min(best, h.filled && pointInLoop(px, py, h.points) ? 0 : distanceToPolyline(px, py, pts));
       }

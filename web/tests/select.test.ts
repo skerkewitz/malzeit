@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 import { selectionFrame } from "../src/engine/tools/handles";
 import { SelectTool } from "../src/engine/tools/select";
 import type { Point } from "../src/engine/tools/tool";
-import type { BoardObject, LineObject } from "../src/engine/types";
+import type { BoardObject, ConnectorObject } from "../src/engine/types";
 import { box, countingContext, drag, fakeToolContext, measure, pointer, segment, type FakeToolContext } from "./fakeToolContext";
 
 const note: BoardObject = { id: "n", type: "note", x: 400, y: 0, w: 100, h: 100, text: "hi", color: "#ffec99" };
 const text: BoardObject = { id: "t", type: "text", x: 400, y: 300, text: "hello", size: 20, color: "#000" };
 /** A line from (300, 50) whose end sticks to the middle of the right side of box("a", 0, 0). */
-const stuckLine: BoardObject = { ...(segment("l", 300, 50, 100, 50) as LineObject), end: { id: "a", fx: 1, fy: 0.5 } };
+const stuckLine: BoardObject = { ...(segment("l", 300, 50, 100, 50) as ConnectorObject), end: { id: "a", fx: 1, fy: 0.5 } };
 const diagram: BoardObject = { id: "m", type: "mermaid", x: 0, y: 300, w: 100, h: 100, source: "graph TD; A-->B" };
 
 /** The corner handles of the selection's frame, clockwise from the top left. */
@@ -168,9 +168,10 @@ describe("SelectTool: moving and resizing", () => {
   it("unsticks a moved line from what does not move with it", () => {
     const ctx = fakeToolContext([box("a", 0, 0), stuckLine]);
     ctx.selection.add("l");
+    // Away from the bend handle in the middle, which would bend it.
     drag(new SelectTool(ctx, false), [
-      { x: 200, y: 50 },
-      { x: 200, y: 250 },
+      { x: 250, y: 50 },
+      { x: 250, y: 250 },
     ]);
     expect(ctx.at("l")).toMatchObject({ y1: 250, y2: 250 });
     expect(ctx.at("l")).not.toHaveProperty("end");

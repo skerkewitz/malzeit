@@ -2,12 +2,12 @@
 // (selection and move-and-resize specs, design of add-selection).
 import type { Change } from "../board";
 import { bendHandle, bentTo } from "../connectorPath";
-import { bindTo, followUps, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
+import { bindTo, followUps, outlinesIn, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
 import { constrainLine } from "../geometry";
 import { hits, insideShape } from "../hit";
 import { grown } from "../shapes";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
-import type { BoardObject, LineObject } from "../types";
+import type { BoardObject, ConnectorObject } from "../types";
 import { ERASER_REACH } from "./eraser";
 import { cornersOf, drawHighlight, FRAME_GAP, HANDLE_REACH, selectedObjects, singleLine, widen } from "./handles";
 import type { Point, Tool, ToolContext } from "./tool";
@@ -26,7 +26,7 @@ type Drag =
   | { kind: "move"; start: Point; originals: BoardObject[] }
   | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; keepRatio: boolean; shift: boolean; last: Point }
   | { kind: "end"; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; target: Target | null }
-  | { kind: "bend"; start: Point; original: LineObject; grab: Point }
+  | { kind: "bend"; start: Point; original: ConnectorObject; grab: Point }
   | { kind: "box"; start: Point; end: Point; add: boolean }
   | { kind: "lasso"; points: number[]; add: boolean };
 
@@ -114,7 +114,10 @@ export class SelectTool implements Tool {
         this.endTo();
         return;
       case "bend":
-        this.put([bentTo(drag.original, { x: drag.grab.x + p.x - drag.start.x, y: drag.grab.y + p.y - drag.start.y })], false);
+        this.put(
+          [bentTo(drag.original, { x: drag.grab.x + p.x - drag.start.x, y: drag.grab.y + p.y - drag.start.y }, outlinesIn(drag.original, this.ctx.board.objects, this.ctx.measure))],
+          false,
+        );
         return;
       case "box":
         drag.end = p;
@@ -175,7 +178,7 @@ export class SelectTool implements Tool {
   /** `o` without the bindings to objects that do not move with the selection (connectors spec,
    * "Unstick"). */
   private unbindOutside(o: BoardObject): BoardObject {
-    if (o.type !== "line" && o.type !== "arrow") return o;
+    if (o.type !== "connector") return o;
     let next = o;
     for (const which of ["start", "end"] as const) {
       const binding = next[which];
@@ -321,7 +324,7 @@ export class SelectTool implements Tool {
         const end = which === 1 ? { x: line.x1, y: line.y1 } : { x: line.x2, y: line.y2 };
         if (near(end)) return { kind: "end", start: p, original: line, which, shift, last: p, target: null };
       }
-      const mid = bendHandle(line);
+      const mid = bendHandle(line, outlinesIn(line, board.objects, measure));
       if (mid && near(mid)) return { kind: "bend", start: p, original: line, grab: mid };
       return null;
     }
@@ -408,7 +411,7 @@ export class SelectTool implements Tool {
 
   private endTo(): void {
     const drag = this.drag;
-    if (drag.kind !== "end" || (drag.original.type !== "line" && drag.original.type !== "arrow")) return;
+    if (drag.kind !== "end" || drag.original.type !== "connector") return;
     const o = drag.original;
     const [fx, fy] = drag.which === 1 ? [o.x2, o.y2] : [o.x1, o.y1];
     const [ex, ey] = drag.which === 1 ? [o.x1, o.y1] : [o.x2, o.y2];

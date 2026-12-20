@@ -1098,7 +1098,7 @@ class Generator {
   }
 
   private binding(others: readonly BoardObject[]): { id: string; fx: number; fy: number } | null {
-    const boxes = others.filter((o) => o.type !== "line" && o.type !== "arrow" && o.type !== "stroke");
+    const boxes = others.filter((o) => o.type !== "connector" && o.type !== "stroke");
     return boxes.length ? { id: this.r.pick(boxes).id, fx: this.r.pick([0, 0.5, 1]), fy: this.r.pick([0, 0.5, 1]) } : null;
   }
 
@@ -1126,7 +1126,10 @@ class Generator {
         return shape;
       }
       case "line": {
-        const line: BoardObject = { id, type: r.pick(["line", "arrow"]), x1: x, y1: y, x2: x + w, y2: y + h, color, width };
+        const line: BoardObject = { id, type: "connector", x1: x, y1: y, x2: x + w, y2: y + h, color, width };
+        if (r.chance(0.5)) line.endHead = r.pick(["arrow", "triangle", "hollow-diamond"] as const);
+        if (r.chance(0.3)) line.route = r.pick(["elbow", "curve"] as const);
+        if (r.chance(0.3)) line.bend = r.below(9) * 10 - 40;
         const end = r.chance(0.5) ? this.binding(others) : null;
         if (end) line.end = end;
         return line;
@@ -1154,8 +1157,7 @@ class Generator {
     switch (o.type) {
       case "stroke":
         return { points: o.points.map((p, i) => p + (i % 2 ? dy : dx)) };
-      case "line":
-      case "arrow": {
+      case "connector": {
         if (r.chance(0.4)) return { x1: o.x1 + dx, y1: o.y1 + dy, x2: o.x2 + dx, y2: o.y2 + dy, start: null, end: null };
         const which = r.pick(["start", "end"] as const);
         const point = which === "start" ? { x1: o.x1 + dx, y1: o.y1 + dy } : { x2: o.x2 + dx, y2: o.y2 + dy };

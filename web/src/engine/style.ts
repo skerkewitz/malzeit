@@ -1,8 +1,8 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
 import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isShapeKind, TEXT_SIZES } from "./shapes";
-import { headsOf } from "./connectorPath";
-import type { BoardObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeKind, TextFit } from "./types";
+import { CURVE_DEPTH, headsOf, routeOf } from "./connectorPath";
+import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeKind, TextFit } from "./types";
 
 export const COLORS = [
   { name: "Black", value: "#1e1e1e" },
@@ -29,7 +29,7 @@ export const NOTE_COLORS = [
   { name: "Green", value: "#b2f2bb" },
 ] as const;
 
-/** The heads, dash and route of a connector (prototype for #77). */
+/** A connector's heads, line style and route (drawing-style spec, "Connector style"). */
 export interface ConnectorStyle {
   startHead: HeadShape;
   endHead: HeadShape;
@@ -37,13 +37,22 @@ export interface ConnectorStyle {
   route: Route;
 }
 
+/** The eight heads, in the order the inspector and the quick bar offer them. */
 export const HEAD_SHAPES: { value: HeadShape; name: string }[] = [
   { value: "none", name: "No head" },
   { value: "arrow", name: "Arrow" },
   { value: "triangle", name: "Triangle" },
+  { value: "hollow-triangle", name: "Hollow triangle" },
   { value: "diamond", name: "Diamond" },
+  { value: "hollow-diamond", name: "Hollow diamond" },
   { value: "circle", name: "Circle" },
   { value: "bar", name: "Bar" },
+];
+
+export const DASH_STYLES: { value: DashStyle; name: string }[] = [
+  { value: "solid", name: "Solid" },
+  { value: "dashed", name: "Dashed" },
+  { value: "dotted", name: "Dotted" },
 ];
 
 export const ROUTES: { value: Route; name: string }[] = [
@@ -52,30 +61,42 @@ export const ROUTES: { value: Route; name: string }[] = [
   { value: "curve", name: "Curved" },
 ];
 
-/** How deep a new curve bends, as a share of its length. */
-const CURVE_DEPTH = 0.2;
+export function isHeadShape(v: unknown): v is HeadShape {
+  return HEAD_SHAPES.some((h) => h.value === v);
+}
 
-/** A connector changed by `changes`; anything else is left as it is. A connector becomes an
- * "arrow" with its heads written out, so a former line keeps no head at its end. */
+/** The heads of new connectors after choosing Line or Arrow (shape-tools spec). */
+export function headsFor(kind: "line" | "arrow"): Pick<ConnectorStyle, "startHead" | "endHead"> {
+  return { startHead: "none", endHead: kind === "arrow" ? "arrow" : "none" };
+}
+
+/** `connector` with the head `head` at `which`: left out for none, or "none" where it had a head,
+ * because a missing end head on an old arrow in a room means an open arrow (ADR-6HRP3AY2). */
+function withHead(connector: ConnectorObject, which: "startHead" | "endHead", head: HeadShape): ConnectorObject {
+  const next = { ...connector };
+  if (head !== "none") next[which] = head;
+  else if (connector[which] !== undefined && connector[which] !== "none") next[which] = "none";
+  return next;
+}
+
+/** A connector changed by `changes`; anything else is left as it is. A new route starts without
+ * a bend, a curve with one of a fifth of its length so that it shows as a curve. */
 export function reconnected(object: BoardObject, changes: Partial<ConnectorStyle>): BoardObject {
-  if (object.type !== "line" && object.type !== "arrow") return object;
-  const heads = headsOf(object);
-  const next = { ...object, type: "arrow" as const };
-  const start = changes.startHead ?? heads.start;
-  const end = changes.endHead ?? heads.end;
-  if (start === "none") delete next.startHead;
-  else next.startHead = start;
-  if (end === "arrow") delete next.endHead;
-  else next.endHead = end;
-  if (changes.dash !== undefined) {
+  if (object.type !== "connector") return object;
+  let next: ConnectorObject = object;
+  if (changes.startHead !== undefined && isHeadShape(changes.startHead) && changes.startHead !== headsOf(next).start) next = withHead(next, "startHead", changes.startHead);
+  if (changes.endHead !== undefined && isHeadShape(changes.endHead) && changes.endHead !== headsOf(next).end) next = withHead(next, "endHead", changes.endHead);
+  if (changes.dash !== undefined && changes.dash !== (next.dash ?? "solid") && DASH_STYLES.some((d) => d.value === changes.dash)) {
+    next = { ...next };
     if (changes.dash === "solid") delete next.dash;
     else next.dash = changes.dash;
   }
-  if (changes.route !== undefined && changes.route !== (object.route ?? "straight")) {
+  if (changes.route !== undefined && changes.route !== routeOf(next) && ROUTES.some((r) => r.value === changes.route)) {
+    next = { ...next };
     delete next.bend;
     if (changes.route === "straight") delete next.route;
     else next.route = changes.route;
-    if (changes.route === "curve") next.bend = CURVE_DEPTH * Math.hypot(object.x2 - object.x1, object.y2 - object.y1);
+    if (changes.route === "curve") next.bend = CURVE_DEPTH * Math.hypot(next.x2 - next.x1, next.y2 - next.y1);
   }
   return next;
 }
@@ -90,9 +111,10 @@ export interface Style {
   /** The kind the shape tool draws. */
   shapeKind: ShapeKind;
   connector: ConnectorStyle;
+  connectorKind: "line" | "arrow";
 }
 
-export const DEFAULT_STYLE: Style = { color: COLORS[0].value, width: WIDTHS[1].value, noteColor: NOTE_COLORS[0].value, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" } };
+export const DEFAULT_STYLE: Style = { color: COLORS[0].value, width: WIDTHS[1].value, noteColor: NOTE_COLORS[0].value, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
 /** The font size of text written with `width` selected. */
 export function textSizeFor(width: number): number {

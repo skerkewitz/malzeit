@@ -47,7 +47,14 @@
   let kindName = $derived(SHAPE_KINDS.find((k) => k.kind === state.shapeKind)?.name ?? "Shape");
 
   /** The icon of a tool's button: the shape tool shows the kind it draws. */
-  const iconOf = (name: ToolName, kind: ShapeKind): IconName => (name === "shape" ? kind : name);
+  const iconOf = (name: ToolName, kind: ShapeKind): IconName => (name === "shape" ? kind : name === "arrow" ? state.connectorKind : name);
+  /** The tool a button stands for: the connector button for the kind last chosen. */
+  const toolOf = (name: ToolName): ToolName => (name === "arrow" ? state.connectorKind : name);
+  const isActive = (name: ToolName) => state.tool === name || (name === "arrow" && state.tool === "line");
+  const connectorKinds: Choice[] = [
+    { value: "line", name: "Line", icon: "line", key: "L" },
+    { value: "arrow", name: "Arrow", icon: "arrow", key: "A" },
+  ];
 
   function pickKind(kind: string): void {
     engine.setTool("shape");
@@ -66,15 +73,20 @@
       <button
         type="button"
         class="tool"
-        title="{tool.name === 'shape' ? kindName : tool.label} ({keyOf[tool.name]})"
+        title="{tool.name === 'shape' ? kindName : tool.name === 'arrow' ? (state.connectorKind === 'line' ? 'Line' : 'Arrow') : tool.label} ({keyOf[toolOf(tool.name)]})"
         aria-label={tool.label}
-        aria-pressed={state.tool === tool.name}
+        aria-pressed={isActive(tool.name)}
         onmousedown={keepFocus}
-        onclick={() => engine.setTool(tool.name)}
+        onclick={() => engine.setTool(toolOf(tool.name))}
       >
         <Icon name={iconOf(tool.name, state.shapeKind)} size={18} />
-        <span class="key" aria-hidden="true">{keyOf[tool.name]}</span>
+        <span class="key" aria-hidden="true">{keyOf[toolOf(tool.name)]}</span>
       </button>
+      {#if tool.name === "arrow"}
+        <ChoiceMenu label="Choose the connector" title="Choose the connector" items={connectorKinds} selected={state.connectorKind} onpick={(v) => engine.setTool(v as ToolName)} triggerClass="chooser">
+          {#snippet trigger()}<Icon name="chevronDown" size={10} />{/snippet}
+        </ChoiceMenu>
+      {/if}
       {#if tool.name === "shape"}
         <ChoiceMenu label="Choose the shape" title="Choose the shape" items={kinds} selected={state.shapeKind} onpick={pickKind} triggerClass="chooser">
           {#snippet trigger()}<Icon name="chevronDown" size={10} />{/snippet}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyOp, type Op } from "../src/engine/board";
 import { DEFAULT_RECOGNITION } from "../src/engine/recognize";
 import { tidy } from "../src/engine/tidy";
-import type { BoardObject, LineObject, Stroke } from "../src/engine/types";
+import type { BoardObject, ConnectorObject, Stroke } from "../src/engine/types";
 
 /** A stroke along `path`, sampled every 4 units with a little wobble. */
 function stroke(id: string, path: [number, number][]): Stroke {
@@ -27,7 +27,7 @@ const ring = stroke(
   Array.from({ length: 37 }, (_, k): [number, number] => [500 + 80 * Math.cos((k * Math.PI) / 18), 200 + 60 * Math.sin((k * Math.PI) / 18)]),
 );
 const word = stroke("word", [[100, 400], [110, 380], [120, 400], [130, 380], [140, 400]]);
-const line: LineObject = { id: "line", type: "line", x1: 100, y1: 600, x2: 500, y2: 600, color: "#1e1e1e", width: 3 };
+const line: ConnectorObject = { id: "line", type: "connector", x1: 100, y1: 600, x2: 500, y2: 600, color: "#1e1e1e", width: 3 };
 const head = stroke("head", [[470, 580], [501, 601], [470, 622]]);
 const note: BoardObject = { id: "note", type: "note", x: 700, y: 500, w: 200, h: 200, text: "", color: "#ffec99" };
 const board: BoardObject[] = [box, note, ring, word, line, head];
@@ -44,7 +44,7 @@ describe("tidy", () => {
   it("turns strokes that look like shapes into them, in place, and leaves the rest", () => {
     const { op, selection } = run(["box", "note", "ring", "word"]);
     const objects = after(op);
-    expect(objects.map((o) => (o.type === "shape" ? o.shape : o.type))).toEqual(["rect", "note", "ellipse", "stroke", "line", "stroke"]);
+    expect(objects.map((o) => (o.type === "shape" ? o.shape : o.type))).toEqual(["rect", "note", "ellipse", "stroke", "connector", "stroke"]);
     expect(objects[0]).toMatchObject({ type: "shape", shape: "rect", color: "#1971c2", width: 3 });
     // Without fill and with a solid outline (shape-recognition spec, "Strokes become shapes").
     for (const key of ["fill", "outline", "text"]) expect(objects[0]).not.toHaveProperty(key);
@@ -55,7 +55,8 @@ describe("tidy", () => {
   it("makes a selected line and a head at its end one arrow", () => {
     const { op, selection } = run(["line", "head"]);
     const objects = after(op);
-    expect(objects.map((o) => o.type)).toEqual(["stroke", "note", "stroke", "stroke", "arrow"]);
+    expect(objects.map((o) => o.type)).toEqual(["stroke", "note", "stroke", "stroke", "connector"]);
+    expect(objects[4]).toMatchObject({ endHead: "arrow" });
     expect(objects[4]).toMatchObject({ x1: 100, x2: 500 });
     expect(selection).toEqual([objects[4].id]);
   });
@@ -75,6 +76,6 @@ describe("tidy", () => {
     const { op } = tidy([straight], new Set(["straight"]), 1, DEFAULT_RECOGNITION, (l) => ({ ...l, end: { id: "note", fx: 0, fy: 0.5 } }));
     const objects: BoardObject[] = [straight];
     applyOp(objects, op!);
-    expect(objects[0]).toMatchObject({ type: "line", end: { id: "note" } });
+    expect(objects[0]).toMatchObject({ type: "connector", end: { id: "note" } });
   });
 });

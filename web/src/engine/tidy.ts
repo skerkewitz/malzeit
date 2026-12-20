@@ -2,24 +2,26 @@
 // (shape-recognition spec, "Tidy up a selection" and "What tidy up leaves").
 import type { Op } from "./board";
 import { newId } from "./ids";
+import { isPlainLine } from "./connectorPath";
 import { headEnd, recognize, type RecognitionSettings, type Recognized } from "./recognize";
-import type { BoardObject, LineObject, ShapeObject, Stroke } from "./types";
+import type { BoardObject, ConnectorObject, ShapeObject, Stroke } from "./types";
 
 /** The object a recognized shape becomes, in a stroke's colour and width; a rectangle or
  * ellipse without fill, with a solid outline (shape-recognition spec, "Strokes become shapes"). */
-export function shapeObject(shape: Recognized, id: string, color: string, width: number): LineObject | ShapeObject {
+export function shapeObject(shape: Recognized, id: string, color: string, width: number): ConnectorObject | ShapeObject {
   return "x1" in shape
-    ? { id, type: shape.type, x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2, color, width }
+    ? { id, type: "connector", x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2, color, width, ...(shape.type === "arrow" ? { endHead: "arrow" as const } : {}) }
     : { id, type: "shape", shape: shape.type, x: shape.x, y: shape.y, w: shape.w, h: shape.h, color, width };
 }
 
-/** `line` as an arrow pointing at `end`, keeping where its ends stick. */
-export function arrowFrom(line: LineObject, end: "start" | "end", id: string): LineObject {
+/** `line` as an arrow pointing at `end`: a connector with an open arrow there, keeping where
+ * its ends stick. */
+export function arrowFrom(line: ConnectorObject, end: "start" | "end", id: string): ConnectorObject {
   const { start, end: finish, ...rest } = line;
   const turned = end === "start";
-  const arrow: LineObject = turned
-    ? { ...rest, id, type: "arrow", x1: line.x2, y1: line.y2, x2: line.x1, y2: line.y1 }
-    : { ...rest, id, type: "arrow" };
+  const arrow: ConnectorObject = turned
+    ? { ...rest, id, endHead: "arrow", x1: line.x2, y1: line.y2, x2: line.x1, y2: line.y1 }
+    : { ...rest, id, endHead: "arrow" };
   // An end that sticks to nothing has no property at all (exactOptionalPropertyTypes).
   const [from, to] = turned ? [finish, start] : [start, finish];
   if (from) arrow.start = from;
@@ -42,15 +44,15 @@ export function tidy(
   selected: ReadonlySet<string>,
   zoom: number,
   settings: RecognitionSettings,
-  stick: (line: LineObject) => LineObject,
+  stick: (line: ConnectorObject) => ConnectorObject,
 ): Tidied {
   /** What each changed index of `objects` becomes: an object, or nothing for a head stroke. */
   const result = new Map<number, BoardObject | null>();
-  const lines: { index: number; line: LineObject }[] = [];
+  const lines: { index: number; line: ConnectorObject }[] = [];
   const heads: { index: number; stroke: Stroke }[] = [];
   objects.forEach((o, index) => {
     if (!selected.has(o.id)) return;
-    if (o.type === "line") lines.push({ index, line: o });
+    if (isPlainLine(o)) lines.push({ index, line: o });
     if (o.type !== "stroke") return;
     const shape = recognize(o.points, zoom, settings);
     if (!shape) {
@@ -58,9 +60,9 @@ export function tidy(
       return;
     }
     let made = shapeObject(shape, newId(), o.color, o.width);
-    if (made.type === "line" || made.type === "arrow") made = stick(made);
+    if (made.type === "connector") made = stick(made);
     result.set(index, made);
-    if (made.type === "line") lines.push({ index, line: made });
+    if (isPlainLine(made)) lines.push({ index, line: made });
   });
   // Each line takes at most one head, the first that fits.
   for (const { index, line } of lines.sort((a, b) => a.index - b.index)) {

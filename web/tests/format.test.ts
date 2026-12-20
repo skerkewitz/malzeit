@@ -2,19 +2,19 @@ import { describe, expect, it } from "vitest";
 import { checkedObject, FORMAT_VERSION, MAX_SOURCE, parseBoard, readStored, serializeBoard, storedForm } from "../src/engine/format";
 import { encodePoints } from "../src/engine/strokes";
 import { pictureFrom, toBase64, type Picture } from "../src/engine/picture";
-import type { BoardObject, ImageObject, LineObject, ShapeObject } from "../src/engine/types";
+import type { BoardObject, ImageObject, ConnectorObject, ShapeObject } from "../src/engine/types";
 import { jpegHeader, pngHeader } from "./pictureBytes";
 
 const c = { color: "#1e1e1e", width: 3 };
 const stroke: BoardObject = { id: "s", type: "stroke", points: [0, 0, 10, 10], ...c };
-const line: BoardObject = { id: "l", type: "line", x1: 0, y1: 0, x2: 50, y2: 0, color: "#e03131", width: 6 };
+const line: BoardObject = { id: "l", type: "connector", x1: 0, y1: 0, x2: 50, y2: 0, color: "#e03131", width: 6 };
 const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 100, h: 50, ...c };
 /** The rectangle as files of version 1 and 2 hold it. */
 const oldRect = { id: "r", type: "rect", x: 0, y: 0, w: 100, h: 50, ...c };
 const ellipse: BoardObject = { id: "e", type: "shape", shape: "ellipse", x: 200, y: 0, w: 100, h: 50, ...c };
 const text: BoardObject = { id: "t", type: "text", x: 0, y: 100, text: "hello\nworld", size: 24, color: "#1971c2" };
 const note: BoardObject = { id: "n", type: "note", x: 0, y: 200, w: 200, h: 200, text: "API", color: "#fcc2d7" };
-const arrow: LineObject = { id: "a", type: "arrow", x1: 100, y1: 25, x2: 100, y2: 300, ...c, start: { id: "r", fx: 1, fy: 0.5 }, end: { id: "n", fx: 0.5, fy: 0.5 } };
+const arrow: ConnectorObject = { id: "a", type: "connector", endHead: "arrow", x1: 100, y1: 25, x2: 100, y2: 300, ...c, start: { id: "r", fx: 1, fy: 0.5 }, end: { id: "n", fx: 0.5, fy: 0.5 } };
 const diagram: BoardObject = { id: "m", type: "mermaid", x: 300, y: 0, w: 240, h: 120, source: "flowchart LR\n  A --> B" };
 const png = pictureFrom(pngHeader(800, 450, 100))!;
 const jpeg = pictureFrom(jpegHeader(640, 480))!;
@@ -102,7 +102,7 @@ describe("serializeBoard and parseBoard", () => {
 
   it("refuse a newer version", () => {
     expect(parseBoard(JSON.stringify({ malzeit: FORMAT_VERSION + 1, objects: [rect] }))).toEqual({ error: "newer" });
-    expect(FORMAT_VERSION).toBe(4);
+    expect(FORMAT_VERSION).toBe(5);
   });
 
   it("refuse an object malzeit cannot draw, and two objects with one id", () => {
@@ -121,7 +121,7 @@ describe("serializeBoard and parseBoard", () => {
   it("drop the bindings to objects that are not in the file", () => {
     const result = parseBoard(serializeBoard([rect, arrow]));
     if (!("objects" in result)) throw new Error("refused");
-    const a = result.objects[1] as LineObject;
+    const a = result.objects[1] as ConnectorObject;
     expect(a.start).toEqual({ id: "r", fx: 1, fy: 0.5 });
     expect(a.end).toBeUndefined();
   });
@@ -230,5 +230,35 @@ describe("strokes in files (board-files spec, ADR-6HRH9JCS)", () => {
     expect(readStored(drawn)).toBeNull();
     expect(readStored(drawn, { either: true })).toEqual(onTenth);
     expect(readStored({ ...drawn, points: encodePoints(drawn.points as number[]) })).toEqual(onTenth);
+  });
+});
+
+describe("connectors in files (board-files spec, ADR-6HRP3AY2)", () => {
+  const full = { id: "k", type: "connector", x1: 0, y1: 0, x2: 100, y2: 50, ...c, startHead: "hollow-diamond", endHead: "triangle", dash: "dotted", route: "curve", bend: -30 };
+
+  it("round-trip a connector with every property", () => {
+    expect(parseBoard(serializeBoard([full as BoardObject]))).toEqual({ objects: [full], pictures: [] });
+  });
+
+  it("leave out the defaults and a head of none", () => {
+    expect(checkedObject({ ...full, startHead: "none", endHead: "none", dash: "solid", route: "straight", bend: undefined })).toEqual({ id: "k", type: "connector", x1: 0, y1: 0, x2: 100, y2: 50, ...c });
+  });
+
+  it("refuse a property malzeit cannot draw", () => {
+    for (const wrong of [{ startHead: "star" }, { endHead: 3 }, { dash: "wavy" }, { route: "spline" }, { bend: "deep" }, { bend: Infinity }]) {
+      expect(checkedObject({ ...full, ...wrong })).toBeNull();
+    }
+  });
+
+  it("read lines and arrows of format 4 and older as connectors, an arrow with an open arrow at its end", () => {
+    const old = { malzeit: 4, objects: [{ id: "l", type: "line", x1: 0, y1: 0, x2: 50, y2: 0, color: "#e03131", width: 6 }, { ...arrow, type: "arrow", endHead: undefined }, rect, note] };
+    const board = parseBoard(JSON.stringify(old));
+    expect(board).toEqual({ objects: [{ id: "l", type: "connector", x1: 0, y1: 0, x2: 50, y2: 0, color: "#e03131", width: 6 }, arrow, rect, note], pictures: [] });
+  });
+
+  it("read an old arrow from a room whose end head was set to none as a connector without heads", () => {
+    const raw = { id: "a", type: "arrow", x1: 0, y1: 0, x2: 10, y2: 0, ...c, endHead: "none" };
+    expect(checkedObject(raw)).toEqual({ id: "a", type: "connector", x1: 0, y1: 0, x2: 10, y2: 0, ...c });
+    expect(checkedObject({ ...raw, endHead: "bar" })).toMatchObject({ endHead: "bar" });
   });
 });

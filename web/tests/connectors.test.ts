@@ -3,7 +3,7 @@ import { applyOp, Board, type Change, type Op } from "../src/engine/board";
 import { bindTo, boundPoint, followUps, placeBoundEnds, targetAt, touchedIds } from "../src/engine/connectors";
 import { applyPatches, type Patch } from "../src/engine/patch";
 import type { Measure } from "../src/engine/text";
-import type { BoardObject, LineObject, ShapeObject } from "../src/engine/types";
+import type { BoardObject, ConnectorObject, ShapeObject } from "../src/engine/types";
 
 const measure: Measure = (line, size) => line.length * size * 0.5;
 const c = { color: "#1e1e1e" };
@@ -12,9 +12,9 @@ const note: BoardObject = { id: "n", type: "note", x: 300, y: 0, w: 200, h: 200,
 const ellipse: BoardObject = { id: "e", type: "shape", shape: "ellipse", x: 0, y: 300, w: 200, h: 100, width: 3, ...c };
 const stroke: BoardObject = { id: "s", type: "stroke", points: [0, 0, 500, 500], width: 3, ...c };
 /** From the middle of the rectangle's right side to the middle of the note. */
-const arrow: LineObject = {
+const arrow: ConnectorObject = {
   id: "a",
-  type: "arrow",
+  type: "connector", endHead: "arrow",
   x1: 100,
   y1: 25,
   x2: 400,
@@ -86,11 +86,11 @@ describe("followUps", () => {
   it("drops the binding of a removed target and leaves the end where it is", () => {
     const [change] = followUps([note, arrow], new Set(["r"]), measure);
     expect(change.after).toMatchObject({ x1: 100, y1: 25, end: arrow.end });
-    expect((change.after as LineObject).start).toBeUndefined();
+    expect((change.after as ConnectorObject).start).toBeUndefined();
   });
 
   it("changes nothing for an unbound line, an untouched target, or an end already in place", () => {
-    const plain: LineObject = { id: "l", type: "line", x1: 0, y1: 0, x2: 50, y2: 50, width: 3, ...c };
+    const plain: ConnectorObject = { id: "l", type: "connector", x1: 0, y1: 0, x2: 50, y2: 50, width: 3, ...c };
     expect(followUps([rect, plain], new Set(["r"]), measure)).toEqual([]);
     expect(followUps([rect, note, arrow], new Set(["s"]), measure)).toEqual([]);
     expect(followUps([rect, note, arrow], new Set(["r", "n"]), measure)).toEqual([]);
@@ -116,7 +116,7 @@ describe("touchedIds", () => {
 // stuck whatever order changes arrive in"; ADR-6HRMMRE9).
 describe("bound ends in a room", () => {
   const shape: ShapeObject = { ...rect, id: "r", x: 0, y: 0 };
-  const loose: LineObject = { id: "a", type: "arrow", x1: -200, y1: 25, x2: -50, y2: 25, width: 3, ...c };
+  const loose: ConnectorObject = { id: "a", type: "connector", endHead: "arrow", x1: -200, y1: 25, x2: -50, y2: 25, width: 3, ...c };
   const newBoard = () => new Board((objects) => placeBoundEnds(objects, measure));
 
   /** Records `change` on `board` as the engine does: applied with its follow-ups, as one step. */
@@ -133,7 +133,7 @@ describe("bound ends in a room", () => {
   }
 
   function endOf(board: Board): { x: number; y: number } {
-    const line = board.objects.find((o) => o.id === "a") as LineObject;
+    const line = board.objects.find((o) => o.id === "a") as ConnectorObject;
     expect(line.end?.id).toBe("r");
     return { x: line.x2, y: line.y2 };
   }
@@ -175,12 +175,12 @@ describe("bound ends in a room", () => {
   });
 
   it("keeps an end whose target is gone where it is, and binds it again when the delete is undone", () => {
-    const bound: LineObject = { ...loose, x2: 0, y2: 25, end: { id: "r", fx: 0, fy: 0.5 } };
+    const bound: ConnectorObject = { ...loose, x2: 0, y2: 25, end: { id: "r", fx: 0, fy: 0.5 } };
     const objects: BoardObject[] = [bound];
     expect(placeBoundEnds(objects, measure).size).toBe(0);
     expect(objects[0]).toBe(bound);
     const back: BoardObject[] = [{ ...shape, x: 300 }, bound];
     expect([...placeBoundEnds(back, measure)]).toEqual(["a"]);
-    expect((back[1] as LineObject).x2).toBe(300);
+    expect((back[1] as ConnectorObject).x2).toBe(300);
   });
 });

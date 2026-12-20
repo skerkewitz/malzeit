@@ -3,14 +3,14 @@ import { copiesAt, fromHtml, toClipboard } from "../src/engine/clipboard";
 import { FORMAT_VERSION } from "../src/engine/format";
 import { pictureFrom } from "../src/engine/picture";
 import type { Measure } from "../src/engine/text";
-import type { BoardObject, LineObject, ShapeObject } from "../src/engine/types";
+import type { BoardObject, ConnectorObject, ShapeObject } from "../src/engine/types";
 import { pngHeader } from "./pictureBytes";
 
 const measure: Measure = (line, size) => line.length * size * 0.5;
 const c = { color: "#1e1e1e", width: 3 };
 const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 100, h: 50, ...c };
 const other: BoardObject = { id: "o", type: "shape", shape: "ellipse", x: 500, y: 0, w: 100, h: 50, ...c };
-const arrow: LineObject = { id: "a", type: "arrow", x1: 100, y1: 25, x2: 500, y2: 25, ...c, start: { id: "r", fx: 1, fy: 0.5 }, end: { id: "o", fx: 0, fy: 0.5 } };
+const arrow: ConnectorObject = { id: "a", type: "connector", endHead: "arrow", x1: 100, y1: 25, x2: 500, y2: 25, ...c, start: { id: "r", fx: 1, fy: 0.5 }, end: { id: "o", fx: 0, fy: 0.5 } };
 const one: BoardObject = { id: "n1", type: "note", x: 0, y: 100, w: 200, h: 200, text: "one", color: "#ffec99" };
 const two: BoardObject = { id: "t", type: "text", x: 0, y: 400, text: "two <b>", size: 24, color: "#e03131" };
 const stroke: BoardObject = { id: "s", type: "stroke", points: [0, 0, 10, 10], ...c };
@@ -129,7 +129,7 @@ describe("copiesAt", () => {
   });
 
   it("keeps bindings between copies and drops the others", () => {
-    const [r, a] = copiesAt([rect, arrow], 0, 0, measure) as [BoardObject, LineObject];
+    const [r, a] = copiesAt([rect, arrow], 0, 0, measure) as [BoardObject, ConnectorObject];
     expect(a.start).toEqual({ id: r.id, fx: 1, fy: 0.5 });
     expect(a.end).toBeUndefined();
   });

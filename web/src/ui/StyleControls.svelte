@@ -4,7 +4,7 @@
   // come alone. Shapes add their kind, fill and outline style, and on the board their text size
   // and fit; the quick bar shows only the kind and the fill, as menus, when only shapes are
   // selected (quick-bar spec, "Shapes in the quick bar").
-  import { HEAD_SHAPES, ROUTES, type ConnectorStyle } from "../engine";
+  import { DASH_STYLES, HEAD_SHAPES, ROUTES, type ConnectorStyle } from "../engine";
   import type { IconName } from "./icons";
   import { COLORS, FILL_COLORS, NOTE_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES, WIDTHS, type OutlineStyle, type ShapeKind, type TextFit } from "../engine";
   import ChoiceMenu, { type Choice } from "./ChoiceMenu.svelte";
@@ -39,17 +39,15 @@
   } = $props();
 
   let connector = $derived(choice.connector);
+  /** "hollow-triangle" at the end: "endHollowTriangle". */
+  const camel = (s: string) => s.split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join("");
   const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-  const headIcon = (end: "start" | "end", h: string | null) => `${end}${cap(h ?? "none")}` as IconName;
+  const headIcon = (end: "start" | "end", h: string | null) => `${end}${camel(h ?? "none")}` as IconName;
   const routeIcon = (r: string | null) => `route${cap(r ?? "straight")}` as IconName;
   const startChoices: Choice[] = HEAD_SHAPES.map((h) => ({ value: h.value, name: h.name, icon: headIcon("start", h.value) }));
   const endChoices: Choice[] = HEAD_SHAPES.map((h) => ({ value: h.value, name: h.name, icon: headIcon("end", h.value) }));
   const routeChoices: Choice[] = ROUTES.map((r) => ({ value: r.value, name: r.name, icon: routeIcon(r.value) }));
-  const DASHES = [
-    { value: "solid", name: "Solid" },
-    { value: "dashed", name: "Dashed" },
-    { value: "dotted", name: "Dotted" },
-  ] as const;
+
 
   let colors = $derived(choice.kind === "note" ? NOTE_COLORS : COLORS);
   let shape = $derived(choice.shape);
@@ -180,7 +178,7 @@
     <div class="ui-row style-row">
       <span class="ui-key">Line</span>
       <div class="ui-segments" role="group" aria-label="Line style">
-        {#each DASHES as d (d.value)}
+        {#each DASH_STYLES as d (d.value)}
           <button type="button" title={d.name} aria-label={d.name} aria-pressed={c.dash === d.value} onmousedown={keepFocus} onclick={() => onconnector({ dash: d.value })}>
             <Icon name={d.value} size={16} />
           </button>

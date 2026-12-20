@@ -84,7 +84,7 @@
     select: "Select",
     lasso: "Lasso",
     pen: "Pen",
-    line: "Line",
+    line: "Connector",
     shape: "Shape",
     arrow: "Connector",
     text: "Text",

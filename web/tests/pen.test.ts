@@ -76,11 +76,12 @@ describe("PenTool", () => {
   it("turns a straight stroke into a line as its own change when recognition is on", () => {
     const ctx = recognising(fakeToolContext());
     drag(new PenTool(ctx), along([0, 0], [200, 0]));
-    expect(ctx.board.objects.map((o) => o.type)).toEqual(["line"]);
+    expect(ctx.board.objects.map((o) => o.type)).toEqual(["connector"]);
+    expect(ctx.board.objects[0]).not.toHaveProperty("endHead");
     const line = ctx.board.objects[0]!;
     expect(line).toMatchObject({ x1: 0, y1: 0, y2: 0, color: ctx.style().color });
     // The smoothing lags a little behind the pointer's last position.
-    expect(line.type === "line" && line.x2).toBeCloseTo(200, -1);
+    expect(line.type === "connector" && line.x2).toBeCloseTo(200, -1);
     // Undo takes back the recognition and leaves the stroke (shape-recognition spec).
     expect(ctx.ops.map((o) => o.op.kind)).toEqual(["add", "batch"]);
     ctx.board.undo();
@@ -108,7 +109,7 @@ describe("PenTool", () => {
     const ctx = recognising(fakeToolContext([box("a", -50, -50), box("b", 250, -50)]));
     drag(new PenTool(ctx), along([50, 0], [250, 0]));
     const line = ctx.board.objects[2]!;
-    expect(line).toMatchObject({ type: "line", start: { id: "a" }, end: { id: "b" } });
+    expect(line).toMatchObject({ type: "connector", start: { id: "a" }, end: { id: "b" } });
   });
 
   it("makes the line just drawn an arrow when the next stroke is its head", () => {
@@ -118,7 +119,7 @@ describe("PenTool", () => {
     const line = ctx.board.objects[0]!;
     drag(pen, along([175, 80], [200, 100], [175, 120]));
     expect(ctx.board.objects).toHaveLength(1);
-    expect(ctx.board.objects[0]).toMatchObject({ type: "arrow", x1: 0, y1: 100, y2: 100 });
+    expect(ctx.board.objects[0]).toMatchObject({ type: "connector", endHead: "arrow", x1: 0, y1: 100, y2: 100 });
     expect(ctx.board.objects[0]!.id).not.toBe(line.id);
   });
 

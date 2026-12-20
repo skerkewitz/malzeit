@@ -47,7 +47,7 @@ export function copiesAt(objects: BoardObject[], cx: number, cy: number, measure
   const t = box ? translation(cx - (box.x + box.w / 2), cy - (box.y + box.h / 2)) : translation(0, 0);
   return objects.map((o) => {
     const copy = { ...transform(o, t), id: ids.get(o.id)! };
-    if (copy.type !== "line" && copy.type !== "arrow") return copy;
+    if (copy.type !== "connector") return copy;
     for (const which of ["start", "end"] as const) {
       const binding = copy[which];
       const id = binding && ids.get(binding.id);

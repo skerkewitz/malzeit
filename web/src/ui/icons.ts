@@ -47,13 +47,17 @@ export const ICONS = {
   endNone: "M3 12h18",
   endArrow: "M3 12h18M15 7l6 5-6 5",
   endTriangle: "M3 12h12M15 7l6 5-6 5z",
+  endHollowTriangle: "M3 12h12M15 7l6 5-6 5z",
   endDiamond: "M3 12h9M12 12l4.5-4 4.5 4-4.5 4z",
+  endHollowDiamond: "M3 12h9M12 12l4.5-4 4.5 4-4.5 4z",
   endCircle: "M3 12h11M17.5 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z",
   endBar: "M3 12h18M21 6v12",
   startNone: "M3 12h18",
   startArrow: "M3 12h18M9 7l-6 5 6 5",
   startTriangle: "M9 12h12M9 7l-6 5 6 5z",
+  startHollowTriangle: "M9 12h12M9 7l-6 5 6 5z",
   startDiamond: "M12 12h9M3 12l4.5-4 4.5 4-4.5 4z",
+  startHollowDiamond: "M12 12h9M3 12l4.5-4 4.5 4-4.5 4z",
   startCircle: "M10 12h11M6.5 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z",
   startBar: "M3 12h18M3 6v12",
   routeStraight: "M4 19 20 5",
@@ -62,3 +66,13 @@ export const ICONS = {
 } as const;
 
 export type IconName = keyof typeof ICONS;
+
+/** Parts of icons that are filled as well as stroked: the filled connector heads. */
+export const FILLED: Partial<Record<IconName, string>> = {
+  endTriangle: "M15 7l6 5-6 5z",
+  endDiamond: "M12 12l4.5-4 4.5 4-4.5 4z",
+  endCircle: "M17.5 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z",
+  startTriangle: "M9 7l-6 5 6 5z",
+  startDiamond: "M3 12l4.5-4 4.5 4-4.5 4z",
+  startCircle: "M6.5 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z",
+};

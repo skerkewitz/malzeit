@@ -25,7 +25,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HK9Y204 | [malzeit makes no requests to external services at run time](adr/6HK9Y204-malzeit-makes-no-requests-to-external-services-at.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y3J5 | [Rooms are joined through an unguessable link and a screen name, without accounts](adr/6HK9Y3J5-rooms-are-joined-through-an-unguessable-link-and-a.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y421 | [One person at a time drives the board, and control is handed over](adr/6HK9Y421-one-person-at-a-time-drives-the-board-and-control.md) | Superseded; superseded by ADR-6HM0645P | 2026-12-18 |
-| ADR-6HK9Y5RS | [The board is made of vector objects and saved as a JSON file](adr/6HK9Y5RS-the-board-is-made-of-vector-objects-and-saved-as-a.md) | Accepted; amended by ADR-6HNT3ZTP, ADR-6HPC35GD, ADR-6HRH9JCS | 2026-12-18 |
+| ADR-6HK9Y5RS | [The board is made of vector objects and saved as a JSON file](adr/6HK9Y5RS-the-board-is-made-of-vector-objects-and-saved-as-a.md) | Accepted; amended by ADR-6HNT3ZTP, ADR-6HPC35GD, ADR-6HRH9JCS, ADR-6HRP3AY2 | 2026-12-18 |
 | ADR-6HK9Y68F | [The browser app is TypeScript built with Vite, with Svelte for the UI and plain TypeScript for the canvas](adr/6HK9Y68F-the-browser-app-is-typescript-built-with-vite-with.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y7A7 | [Live updates start with Server-Sent Events and POST behind a transport interface](adr/6HK9Y7A7-live-updates-start-with-server-sent-events-and.md) | Superseded; superseded by ADR-6HPH4VR6 | 2026-12-18 |
 | ADR-6HKAXG55 | [Feature branches are squash-merged into main until the first release, then into develop](adr/6HKAXG55-feature-branches-are-squash-merged-into-main-until.md) | Accepted | 2026-12-18 |
@@ -48,3 +48,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HRH9JCS | [Pen strokes are stored as rounded steps in a compact string, in files, the browser and rooms](adr/6HRH9JCS-pen-strokes-are-stored-as-rounded-steps-in-a.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-20 |
 | ADR-6HRH9KN6 | [A board is always written in the newest file format](adr/6HRH9KN6-a-board-is-always-written-in-the-newest-file.md) | Accepted; amends ADR-6HPC35GD | 2026-12-20 |
 | ADR-6HRMMRE9 | [A relationship between objects is a property of the dependent object, and what follows from it is derived on every board](adr/6HRMMRE9-a-relationship-between-objects-is-a-property-of.md) | Accepted | 2026-12-20 |
+| ADR-6HRP3AY2 | [A connector is one object whose look is optional properties, and its curve is one bend distance](adr/6HRP3AY2-a-connector-is-one-object-whose-look-is-optional.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-20 |

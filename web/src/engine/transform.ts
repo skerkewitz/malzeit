@@ -1,6 +1,6 @@
 // Geometry of selections: the box an object takes up, whether it lies inside a box or a
 // lasso, and moving and scaling it (selection and move-and-resize specs).
-import { connectorOutline } from "./connectorPath";
+import { geometryOf } from "./connectorPath";
 import { shapePolygon } from "./shapes";
 import { onTenth } from "./strokes";
 import { textBox, type Measure } from "./text";
@@ -35,9 +35,8 @@ export function outlinePoints(o: BoardObject, measure: Measure): number[] {
   switch (o.type) {
     case "stroke":
       return o.points;
-    case "line":
-    case "arrow":
-      return connectorOutline(o);
+    case "connector":
+      return geometryOf(o).outline;
     case "shape":
       return shapePolygon(o).outline;
     case "note":
@@ -134,8 +133,7 @@ export function transform(o: BoardObject, t: Transform): BoardObject {
     case "stroke":
       // Kept on the tenth, as strokes are stored (ADR-6HRH9JCS).
       return { ...o, points: o.points.map((v, i) => onTenth(i % 2 === 0 ? x(v) : y(v))) };
-    case "line":
-    case "arrow":
+    case "connector":
       return o.bend === undefined
         ? { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2) }
         : { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2), bend: (o.bend * (t.sx + t.sy)) / 2 };

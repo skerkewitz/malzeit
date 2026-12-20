@@ -5,7 +5,7 @@ import type { BoardObject } from "../src/engine/types";
 
 const w = (o: BoardObject, props: Record<string, unknown>) => ({ ...o, ...props }) as BoardObject;
 
-const line = (id: string): BoardObject => ({ id, type: "line", x1: 0, y1: 0, x2: 1, y2: 1, color: "#000", width: 3 });
+const line = (id: string): BoardObject => ({ id, type: "connector", x1: 0, y1: 0, x2: 1, y2: 1, color: "#000", width: 3 });
 const ids = (objects: BoardObject[]) => objects.map((o) => o.id);
 
 describe("operations", () => {
@@ -25,7 +25,7 @@ describe("operations", () => {
     const objects = ["a", "b", "c"].map(line);
     const items = [objects[0], objects[2]].map((before) => ({ before, after: w(before, { width: 6 }) }));
     applyOp(objects, { kind: "update", items });
-    expect(objects.map((o) => (o.type === "line" ? o.width : 0))).toEqual([6, 3, 6]);
+    expect(objects.map((o) => (o.type === "connector" ? o.width : 0))).toEqual([6, 3, 6]);
   });
 
   it("a batch applies in order", () => {

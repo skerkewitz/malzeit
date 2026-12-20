@@ -10,7 +10,7 @@ export interface Stroke {
   width: number;
 }
 
-/** Where the end of a line or arrow sticks to another object: the object's id and the end's
+/** Where the end of a connector sticks to another object: the object's id and the end's
  * place as fractions of the object's box (connectors spec). */
 export interface Binding {
   id: string;
@@ -18,15 +18,18 @@ export interface Binding {
   fy: number;
 }
 
-/** The shapes a connector's end can have (prototype for #77). */
-export type HeadShape = "none" | "arrow" | "triangle" | "diamond" | "circle" | "bar";
-/** How a connector runs from its start to its end. */
+/** The heads a connector's end can have (connectors spec, "Connector heads"). */
+export type HeadShape = "none" | "arrow" | "triangle" | "hollow-triangle" | "diamond" | "hollow-diamond" | "circle" | "bar";
+/** How a connector runs from its start to its end (connectors spec, "Connector routes"). */
 export type Route = "straight" | "elbow" | "curve";
 export type DashStyle = "solid" | "dashed" | "dotted";
 
-export interface LineObject {
+/** A connector: a line from (x1, y1) to (x2, y2), with or without heads (ADR-6HRP3AY2).
+ * Properties at their default are left out: no heads, solid, straight, no bend. A head set to
+ * "none" means none as well; it is written where a head was removed (design of add-connectors). */
+export interface ConnectorObject {
   id: string;
-  type: "line" | "arrow";
+  type: "connector";
   x1: number;
   y1: number;
   x2: number;
@@ -37,13 +40,12 @@ export interface LineObject {
   start?: Binding;
   /** The object the end (x2, y2) sticks to, if any. */
   end?: Binding;
-  /** Prototype (#77): the heads; left out, a line has none and an arrow an "arrow" at its end. */
   startHead?: HeadShape;
   endHead?: HeadShape;
   dash?: "dashed" | "dotted";
   route?: "elbow" | "curve";
-  /** How far the middle is pushed off the straight way, in canvas units: sideways from the
-   * chord for a curve, along the middle segment's axis for an elbow. */
+  /** How far the middle lies off the straight way between the ends, in canvas units, to the
+   * left of the way from start to end: a curve's middle, or an elbow's middle segment. */
   bend?: number;
 }
 
@@ -123,7 +125,7 @@ export interface ImageObject {
   description?: string;
 }
 
-export type BoardObject = Stroke | LineObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject;
+export type BoardObject = Stroke | ConnectorObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject;
 
 /** What part of the canvas the window shows: canvas point p appears at (p - (x, y)) * zoom. */
 export interface View {

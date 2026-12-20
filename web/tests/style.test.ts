@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLORS, DEFAULT_STYLE, NOTE_COLORS, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, textSizeFor, WIDTHS } from "../src/engine/style";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, textSizeFor, WIDTHS } from "../src/engine/style";
 import type { BoardObject } from "../src/engine/types";
 
 describe("style", () => {
@@ -16,7 +16,7 @@ describe("style", () => {
   });
 
   it("starts with black, medium and a yellow note", () => {
-    expect(DEFAULT_STYLE).toEqual({ color: "#1e1e1e", width: 3, noteColor: "#ffec99", fill: null, outline: "solid", shapeKind: "rect" });
+    expect(DEFAULT_STYLE).toEqual({ color: "#1e1e1e", width: 3, noteColor: "#ffec99", fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
   });
 
   it("gives text the size of the width", () => {
@@ -85,5 +85,32 @@ describe("shape styles (drawing-style and shape-tools specs)", () => {
     expect(retextSized(rect, 30)).toBe(rect);
     expect(refitted(rect, "grow")).toEqual({ ...rect, fit: "grow" });
     expect(refitted({ ...rect, fit: "grow" } as BoardObject, "shrink")).toEqual(rect);
+  });
+});
+
+describe("connector style (drawing-style spec, 'Connector style')", () => {
+  const arrow: BoardObject = { id: "a", type: "connector", x1: 0, y1: 0, x2: 100, y2: 0, color: "#1e1e1e", width: 3, endHead: "arrow" };
+  const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 10, h: 10, color: "#1e1e1e", width: 3 };
+
+  it("changes the heads, dash and route of a connector and nothing else", () => {
+    expect(reconnected(arrow, { startHead: "circle", dash: "dashed" })).toEqual({ ...arrow, startHead: "circle", dash: "dashed" });
+    expect(reconnected(rect, { startHead: "circle" })).toBe(rect);
+    expect(reconnected(arrow, { dash: "solid", endHead: "arrow" })).toBe(arrow);
+  });
+
+  it("writes none where a head was, and leaves it out where there was none (ADR-6HRP3AY2)", () => {
+    expect(reconnected(arrow, { endHead: "none" })).toEqual({ ...arrow, endHead: "none" });
+    expect(reconnected(arrow, { startHead: "none" })).toBe(arrow);
+  });
+
+  it("starts a new route without a bend, and a curve with a fifth of its length", () => {
+    const curved = reconnected(arrow, { route: "curve" });
+    expect(curved).toMatchObject({ route: "curve", bend: 20 });
+    expect(reconnected({ ...arrow, route: "elbow", bend: 30 }, { route: "straight" })).toEqual(arrow);
+  });
+
+  it("gives Line no heads and Arrow an open arrow at the end (shape-tools spec, 'Choose Line or Arrow')", () => {
+    expect(headsFor("line")).toEqual({ startHead: "none", endHead: "none" });
+    expect(headsFor("arrow")).toEqual({ startHead: "none", endHead: "arrow" });
   });
 });

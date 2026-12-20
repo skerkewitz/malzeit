@@ -67,7 +67,7 @@ export function drawObject(
     splitLines(o.text).forEach((line, i) => ctx.fillText(line, o.x, o.y + (i * LINE_HEIGHT + HALF_LEADING) * o.size));
     return;
   }
-  if (o.type === "line" || o.type === "arrow") {
+  if (o.type === "connector") {
     ctx.save();
     traceConnector(ctx, o);
     ctx.lineWidth = o.width;
