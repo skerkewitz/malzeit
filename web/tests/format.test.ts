@@ -102,7 +102,7 @@ describe("serializeBoard and parseBoard", () => {
 
   it("refuse a newer version", () => {
     expect(parseBoard(JSON.stringify({ malzeit: FORMAT_VERSION + 1, objects: [rect] }))).toEqual({ error: "newer" });
-    expect(FORMAT_VERSION).toBe(5);
+    expect(FORMAT_VERSION).toBe(6);
   });
 
   it("refuse an object malzeit cannot draw, and two objects with one id", () => {
@@ -234,18 +234,20 @@ describe("strokes in files (board-files spec, ADR-6HRH9JCS)", () => {
 });
 
 describe("connectors in files (board-files spec, ADR-6HRP3AY2)", () => {
-  const full = { id: "k", type: "connector", x1: 0, y1: 0, x2: 100, y2: 50, ...c, startHead: "hollow-diamond", endHead: "triangle", dash: "dotted", route: "curve", bend: -30 };
+  const full = { id: "k", type: "connector", x1: 0, y1: 0, x2: 100, y2: 50, ...c, startHead: "hollow-diamond", endHead: "triangle", dash: "dotted", route: "curve", via: [{ t: 0.25, dx: 0, dy: -20 }, { t: 0.75, dx: 5, dy: 20 }], bend: -30 };
 
   it("round-trip a connector with every property", () => {
     expect(parseBoard(serializeBoard([full as BoardObject]))).toEqual({ objects: [full], pictures: [] });
   });
 
   it("leave out the defaults and a head of none", () => {
-    expect(checkedObject({ ...full, startHead: "none", endHead: "none", dash: "solid", route: "straight", bend: undefined })).toEqual({ id: "k", type: "connector", x1: 0, y1: 0, x2: 100, y2: 50, ...c });
+    expect(checkedObject({ ...full, startHead: "none", endHead: "none", dash: "solid", route: "straight", via: [], bend: undefined })).toEqual({ id: "k", type: "connector", x1: 0, y1: 0, x2: 100, y2: 50, ...c });
   });
 
   it("refuse a property malzeit cannot draw", () => {
-    for (const wrong of [{ startHead: "star" }, { endHead: 3 }, { dash: "wavy" }, { route: "spline" }, { bend: "deep" }, { bend: Infinity }]) {
+    for (const wrong of [{ startHead: "star" }, { endHead: 3 }, { dash: "wavy" }, { route: "spline" }, { bend: "deep" }, { bend: Infinity },
+      { via: "zigzag" }, { via: [{ t: 0.5, dx: 0 }] }, { via: [{ t: 0, dx: 0, dy: 0 }] }, { via: [{ t: 1, dx: 0, dy: 0 }] }, { via: [{ t: 0.6, dx: 0, dy: 0 }, { t: 0.4, dx: 0, dy: 0 }] }, { via: [{ t: 0.5, dx: NaN, dy: 0 }] },
+      { via: Array.from({ length: 201 }, () => ({ t: 0.5, dx: 0, dy: 0 })) }]) {
       expect(checkedObject({ ...full, ...wrong })).toBeNull();
     }
   });

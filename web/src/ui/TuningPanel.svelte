@@ -53,6 +53,9 @@
     { key: "headReach", label: "Head reach (px)" },
     { key: "headMinAngle", label: "Head min. angle (°)" },
     { key: "headMaxAngle", label: "Head max. angle (°)" },
+    { key: "maxCorners", label: "Max. corners" },
+    { key: "minRun", label: "Min. run vs stroke" },
+    { key: "minTurn", label: "Min. corner turn (°)" },
   ];
 
   function applyTuning(): void {

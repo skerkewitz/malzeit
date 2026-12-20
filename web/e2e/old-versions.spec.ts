@@ -135,3 +135,21 @@ test("Old lines and arrows: a 0.2.0 line and arrow are connectors, the arrow sti
     expect((await board.objects()).find((o) => o.id === id)).toMatchObject({ type: "connector", startHead: "bar", dash: "dotted", route: "elbow" });
   }
 });
+
+test("An old curve: a curve of format 5 runs through the middle of its bend, shown and dragged as a control point", async ({ board }) => {
+  await openFile(board, "develop-77.malzeit", fixture("develop-77.malzeit"));
+  const curve = (await board.objects()).find((o) => o.type === "connector" && o.route === "curve")! as BoardObject & Record<string, number>;
+  // From (870, 200) down to (870, 450), bent 50 to the left of the way: the point (820, 325).
+  expect(curve).toMatchObject({ x1: 870, y1: 200, x2: 870, y2: 450, bend: 50 });
+  const [x, y] = await onPage(board, 820, 325);
+  expect(await board.colorAt(x, y)).toBe(curve.color);
+  await board.press("v");
+  await board.click(x, y);
+  await board.frame();
+  expect(await board.selectionPixels(x, y, 6)).toBeGreaterThan(5);
+  const zoom = (await board.view()).zoom;
+  await board.drag([[x, y], [x - 20 * zoom, y]]);
+  const moved = (await board.objects()).find((o) => o.id === curve.id)!;
+  expect(moved).not.toHaveProperty("bend");
+  expect(moved).toMatchObject({ via: [{ t: 0.5, dx: expect.closeTo(-70, 0), dy: expect.closeTo(0, 0) }] });
+});

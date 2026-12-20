@@ -8,7 +8,7 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 **State:** prototype. You can draw with a pen, lines, arrows, text and six shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud) with a fill, a dashed or dotted outline and text
 inside,
-let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, select, move, resize, copy
+let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, and bend them through as many control points as needed, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
 contains and what the second will add, `docs/ui-philosophy.md` how its controls are arranged.
@@ -63,7 +63,8 @@ selection.
 The switch at the end of the toolbar turns shape recognition on and off; the browser remembers it. While
 it is on, a pen stroke that looks like a line, an arrow, a rectangle or an ellipse becomes that
 shape when you let go of the button, in the stroke's colour and width. A rectangle or ellipse
-fills the box the stroke spans; a box drawn clearly tilted stays a stroke. Draw an arrow in
+fills the box the stroke spans. A stroke of a few straight runs, such as an L, a zigzag or a box
+drawn tilted or left open, becomes one line with a control point at each corner. Draw an arrow in
 one stroke (the line, then the two sides of the head), or draw a line and then its head as
 your next stroke. A line or arrow made this way sticks to what its ends are on. Handwriting
 stays as drawn, and a stroke smaller than 24 pixels never becomes a shape. Ctrl+Z gives back the stroke as
@@ -79,13 +80,17 @@ A board saved with only plain rectangles and ellipses opens in older versions of
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
 proportions; a text or diagram always keeps them), or the handle at an end of a single selected line or
-arrow to move that end. Ctrl+A selects everything, Escape selects nothing, and Delete or
+arrow to move that end. Dragging the small handle in the middle of a segment of a selected line or
+arrow adds a control point there; drag a point to move it, double-click it to remove it. An elbow
+has one handle that moves its middle segment. Ctrl+A selects everything, Escape selects nothing, and Delete or
 Backspace removes the selection. A double-click opens a text or note for writing, or the
 source editor of a diagram. Ctrl+C,
 Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and
 from the Windows clipboard history (Windows+V); a paste lands under the pointer, and text
 from another program becomes a text, or a diagram if Mermaid reads it as one. The stuck end of a line or arrow follows its object when
-that is moved or resized, and lets go when the line is moved without it.
+that is moved or resized, and lets go when the end is dragged off it or the line is moved with
+other objects but without it. Dragging a stuck line or arrow on its own bends it instead of
+moving it, so a slip of the mouse never tears it off.
 
 With a drawing tool active, the inspector shows six colours and three widths (thin, medium,
 thick) for what you draw next. With objects selected it shows theirs, and picking one changes

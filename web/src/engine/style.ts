@@ -1,7 +1,7 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
 import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isShapeKind, TEXT_SIZES } from "./shapes";
-import { CURVE_DEPTH, headsOf, routeOf } from "./connectorPath";
+import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeKind, TextFit } from "./types";
 
 export const COLORS = [
@@ -79,8 +79,10 @@ function withHead(connector: ConnectorObject, which: "startHead" | "endHead", he
   return next;
 }
 
-/** A connector changed by `changes`; anything else is left as it is. A new route starts without
- * a bend, a curve with one of a fifth of its length so that it shows as a curve. */
+/** A connector changed by `changes`; anything else is left as it is. Straight and curve keep
+ * the control points; an elbow has none and starts without a bend; a curve without points gets
+ * one, a fifth of its length off the middle, so that it shows as a curve (connectors spec,
+ * "Control points and the route"). */
 export function reconnected(object: BoardObject, changes: Partial<ConnectorStyle>): BoardObject {
   if (object.type !== "connector") return object;
   let next: ConnectorObject = object;
@@ -92,11 +94,19 @@ export function reconnected(object: BoardObject, changes: Partial<ConnectorStyle
     else next.dash = changes.dash;
   }
   if (changes.route !== undefined && changes.route !== routeOf(next) && ROUTES.some((r) => r.value === changes.route)) {
+    const via = viaOf(next);
     next = { ...next };
     delete next.bend;
+    delete next.via;
     if (changes.route === "straight") delete next.route;
     else next.route = changes.route;
-    if (changes.route === "curve") next.bend = CURVE_DEPTH * Math.hypot(next.x2 - next.x1, next.y2 - next.y1);
+    if (changes.route !== "elbow" && via.length) next.via = via;
+    else if (changes.route === "curve") {
+      const dx = next.x2 - next.x1;
+      const dy = next.y2 - next.y1;
+      // To the left of the way from start to end, as a new curve bent before.
+      next.via = [{ t: 0.5, dx: -dy * CURVE_DEPTH, dy: dx * CURVE_DEPTH }];
+    }
   }
   return next;
 }

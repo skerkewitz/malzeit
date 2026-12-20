@@ -103,10 +103,22 @@ describe("connector style (drawing-style spec, 'Connector style')", () => {
     expect(reconnected(arrow, { startHead: "none" })).toBe(arrow);
   });
 
-  it("starts a new route without a bend, and a curve with a fifth of its length", () => {
+  it("starts an elbow without a bend and a curve without points with one a fifth of its length off the middle (connectors spec, 'Control points and the route')", () => {
     const curved = reconnected(arrow, { route: "curve" });
-    expect(curved).toMatchObject({ route: "curve", bend: 20 });
+    expect(curved).toMatchObject({ route: "curve", via: [{ t: 0.5, dx: -0, dy: 20 }] });
     expect(reconnected({ ...arrow, route: "elbow", bend: 30 }, { route: "straight" })).toEqual(arrow);
+  });
+
+  it("keeps the points between straight and curve, and drops them for an elbow", () => {
+    const via = [{ t: 0.3, dx: 0, dy: 10 }, { t: 0.6, dx: 0, dy: -10 }];
+    const curve = reconnected({ ...arrow, via }, { route: "curve" });
+    expect(curve).toEqual({ ...arrow, via, route: "curve" });
+    expect(reconnected(curve, { route: "straight" })).toEqual({ ...arrow, via });
+    expect(reconnected(curve, { route: "elbow" })).toEqual({ ...arrow, route: "elbow" });
+  });
+
+  it("writes the bend of an old curve as a point when it becomes straight", () => {
+    expect(reconnected({ ...arrow, route: "curve", bend: 15 }, { route: "straight" })).toEqual({ ...arrow, via: [{ t: 0.5, dx: -0, dy: 15 }] });
   });
 
   it("gives Line no heads and Arrow an open arrow at the end (shape-tools spec, 'Choose Line or Arrow')", () => {

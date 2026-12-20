@@ -5,7 +5,7 @@ import { fromBase64, isPictureName, pictureFrom, toBase64, type Picture } from "
 import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isShapeKind } from "./shapes";
 import { decodePoints, encodePoints, pointsOnTenth } from "./strokes";
 import { COLORS, isHeadShape, NOTE_COLORS } from "./style";
-import type { Binding, BoardObject, ConnectorObject, HeadShape, ImageObject, ShapeObject } from "./types";
+import type { Binding, BoardObject, ConnectorObject, HeadShape, ImageObject, ShapeObject, ViaPoint } from "./types";
 
 /** The longest Mermaid source malzeit takes, as long as Mermaid itself draws. */
 export const MAX_SOURCE = 50_000;
@@ -13,9 +13,11 @@ export const MAX_SOURCE = 50_000;
 export const MAX_IMAGE_NAME = 200;
 export const MAX_IMAGE_DESCRIPTION = 5000;
 
-/** The format version malzeit writes, always (ADR-6HRH9KN6): connectors in place of lines and
- * arrows (ADR-6HRP3AY2). Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 5;
+/** The format version malzeit writes, always (ADR-6HRH9KN6): connectors with control points
+ * (ADR-6HRZN130). Files with a higher one come from a newer malzeit. */
+export const FORMAT_VERSION = 6;
+/** The most control points a connector may have. */
+export const MAX_VIA = 200;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
@@ -186,6 +188,21 @@ function binding(v: unknown): Binding | undefined | null {
   return { id: v.id, fx: v.fx as number, fy: v.fy as number };
 }
 
+/** The control points of `v`: undefined when there are none, null when it is not a list of
+ * points ordered by `t` with 0 < t < 1 (ADR-6HRZN130). */
+function via(v: unknown): ViaPoint[] | undefined | null {
+  if (v === undefined) return undefined;
+  if (!Array.isArray(v) || v.length > MAX_VIA) return null;
+  const out: ViaPoint[] = [];
+  for (const p of v) {
+    if (!isRecord(p) || !numbers(p, ["t", "dx", "dy"])) return null;
+    const t = p.t as number;
+    if (t <= 0 || t >= 1 || (out.length && t < out[out.length - 1].t)) return null;
+    out.push({ t, dx: p.dx as number, dy: p.dy as number });
+  }
+  return out.length ? out : undefined;
+}
+
 /** A shape of kind `kind` from the fields of `raw`, or null if they do not make one. Old
  * `rect` and `ellipse` objects become shapes this way (ADR-6HPC35GD). */
 function checkedShape(raw: Record<string, unknown>, kind: unknown, lined: boolean): ShapeObject | null {
@@ -232,7 +249,8 @@ function checkedConnector(raw: Record<string, unknown>, type: "connector" | "lin
   const startHead = head(raw.startHead);
   const endHead = type === "arrow" && raw.endHead === undefined ? "arrow" : head(raw.endHead);
   const { dash, route, bend } = raw;
-  if (start === null || end === null || startHead === null || endHead === null) return null;
+  const points = via(raw.via);
+  if (start === null || end === null || startHead === null || endHead === null || points === null) return null;
   if (dash !== undefined && dash !== "solid" && dash !== "dashed" && dash !== "dotted") return null;
   if (route !== undefined && route !== "straight" && route !== "elbow" && route !== "curve") return null;
   if (bend !== undefined && !isNumber(bend)) return null;
@@ -243,6 +261,7 @@ function checkedConnector(raw: Record<string, unknown>, type: "connector" | "lin
   if (endHead && endHead !== "none") c.endHead = endHead;
   if (dash === "dashed" || dash === "dotted") c.dash = dash;
   if (route === "elbow" || route === "curve") c.route = route;
+  if (points) c.via = points;
   if (bend !== undefined) c.bend = bend as number;
   return c;
 }

@@ -1,15 +1,16 @@
 // How a connector is drawn (connectors spec): its way from start to end (straight, elbow or
 // curve), its heads, its dash, and where it stops at the outline of an object an end sticks to.
-// All of it follows from the connector's ends, bindings and bend, and from its targets'
-// outlines, so every board derives the same (ADR-6HRMMRE9, ADR-6HRP3AY2).
+// All of it follows from the connector's ends, bindings, control points and bend, and from its
+// targets' outlines, so every board derives the same (ADR-6HRMMRE9, ADR-6HRP3AY2, ADR-6HRZN130).
 import { ARROW_HEAD_ANGLE, arrowHeadLength } from "./geometry";
-import type { Binding, ConnectorObject, HeadShape, Route } from "./types";
+import type { Binding, ConnectorObject, HeadShape, Route, ViaPoint } from "./types";
 
 type Vec = { x: number; y: number };
 
 /** How far an elbow runs straight out of the outline of its target before it turns. */
 export const ELBOW_STUB = 24;
-/** How deep a new curve bends, as a share of its length (design of add-connectors). */
+/** How far off the straight line a new curve's control point lies, as a share of its length
+ * (design of add-connectors). */
 export const CURVE_DEPTH = 0.2;
 
 export function routeOf(o: ConnectorObject): Route {
@@ -154,34 +155,92 @@ function normal(o: ConnectorObject): Vec {
   return { x: -(o.y2 - o.y1) / length, y: (o.x2 - o.x1) / length };
 }
 
-function isCurve(o: ConnectorObject): boolean {
-  return routeOf(o) === "curve" && (o.bend ?? 0) !== 0;
+/** The control points of `o` (ADR-6HRZN130): none on an elbow; on a curve of format 5 without
+ * `via`, its `bend` as one point in the middle. */
+export function viaOf(o: ConnectorObject): ViaPoint[] {
+  const route = routeOf(o);
+  if (route === "elbow") return [];
+  if (o.via) return o.via;
+  if (route === "curve" && o.bend) {
+    const n = normal(o);
+    return [{ t: 0.5, dx: o.bend * n.x, dy: o.bend * n.y }];
+  }
+  return [];
 }
 
-/** The control point of a curve: the quadratic Bézier through it runs through the chord's
- * middle pushed sideways by `bend` (ADR-6HRP3AY2). */
-function control(o: ConnectorObject): Vec {
-  const n = normal(o);
-  const bend = o.bend ?? 0;
-  return { x: (o.x1 + o.x2) / 2 + 2 * bend * n.x, y: (o.y1 + o.y2) / 2 + 2 * bend * n.y };
+/** Where a control point kept as `v` lies between the ends of `o`. */
+function placeOf(o: ConnectorObject, v: ViaPoint): Vec {
+  return { x: o.x1 + v.t * (o.x2 - o.x1) + v.dx, y: o.y1 + v.t * (o.y2 - o.y1) + v.dy };
+}
+
+/** The start, the control points and the end of a straight or curved connector. */
+function nodesOf(o: ConnectorObject): Vec[] {
+  return [{ x: o.x1, y: o.y1 }, ...viaOf(o).map((v) => placeOf(o, v)), { x: o.x2, y: o.y2 }];
+}
+
+/** Where the control points of `o` are. */
+export function controlPoints(o: ConnectorObject): Vec[] {
+  return viaOf(o).map((v) => placeOf(o, v));
+}
+
+/** The point at `u` from b to c on the centripetal Catmull–Rom spline through a, b, c, d. */
+function catmullRom(a: Vec, b: Vec, c: Vec, d: Vec, u: number): Vec {
+  const knot = (p: Vec, q: Vec) => Math.max(Math.sqrt(Math.hypot(q.x - p.x, q.y - p.y)), 1e-6);
+  const t0 = 0;
+  const t1 = t0 + knot(a, b);
+  const t2 = t1 + knot(b, c);
+  const t3 = t2 + knot(c, d);
+  const t = t1 + (t2 - t1) * u;
+  const mix = (p: Vec, q: Vec, from: number, to: number): Vec => {
+    const w = (t - from) / (to - from);
+    return { x: p.x + (q.x - p.x) * w, y: p.y + (q.y - p.y) * w };
+  };
+  const a1 = mix(a, b, t0, t1);
+  const a2 = mix(b, c, t1, t2);
+  const a3 = mix(c, d, t2, t3);
+  return mix(mix(a1, a2, t0, t2), mix(a2, a3, t1, t3), t1, t2);
+}
+
+/** The way between each pair of neighbouring nodes of a straight or curved connector, each a
+ * flat list from one node to the next: straight, or for a curve the smooth line through all
+ * nodes, which passes through each (design of connector-control-points). */
+function spans(o: ConnectorObject): number[][] {
+  const nodes = nodesOf(o);
+  const curved = routeOf(o) === "curve" && nodes.length > 2;
+  const out: number[][] = [];
+  for (let k = 0; k + 1 < nodes.length; k++) {
+    const b = nodes[k];
+    const c = nodes[k + 1];
+    if (!curved) {
+      out.push([b.x, b.y, c.x, c.y]);
+      continue;
+    }
+    // Mirrored nodes before the start and after the end.
+    const a = nodes[k - 1] ?? { x: 2 * b.x - c.x, y: 2 * b.y - c.y };
+    const d = nodes[k + 2] ?? { x: 2 * c.x - b.x, y: 2 * c.y - b.y };
+    const steps = Math.max(8, Math.min(64, Math.ceil(Math.hypot(c.x - b.x, c.y - b.y) / 6)));
+    const span: number[] = [b.x, b.y];
+    for (let i = 1; i < steps; i++) {
+      const p = catmullRom(a, b, c, d, i / steps);
+      span.push(p.x, p.y);
+    }
+    span.push(c.x, c.y);
+    out.push(span);
+  }
+  return out;
+}
+
+/** The spans joined into one flat list, without repeating the nodes between them. */
+function joined(parts: number[][]): number[] {
+  const out = [...parts[0]];
+  for (let k = 1; k < parts.length; k++) out.push(...parts[k].slice(2));
+  return out;
 }
 
 /** Points along the whole way between the stored ends, as a flat list. */
 function fullPath(o: ConnectorObject, outlines: Outlines): number[] {
   if (routeOf(o) === "elbow") return elbow(o, outlines).points;
-  if (isCurve(o)) {
-    const c = control(o);
-    const length = Math.hypot(o.x2 - o.x1, o.y2 - o.y1) + 2 * Math.abs(o.bend ?? 0);
-    const steps = Math.max(16, Math.min(128, Math.ceil(length / 6)));
-    const out: number[] = [];
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const u = 1 - t;
-      out.push(u * u * o.x1 + 2 * u * t * c.x + t * t * o.x2, u * u * o.y1 + 2 * u * t * c.y + t * t * o.y2);
-    }
-    return out;
-  }
-  return [o.x1, o.y1, o.x2, o.y2];
+  return joined(spans(o));
 }
 
 /** `points` from its start up to where it first leaves `loop`, if it starts inside it. */
@@ -363,28 +422,122 @@ export function drawHeads(ctx: CanvasRenderingContext2D, o: ConnectorObject): vo
   }
 }
 
-/** Where the handle that bends the connector is, or null where it has none (move-and-resize
- * spec, "Bend a connector"). */
-export function bendHandle(o: ConnectorObject, outlines: Outlines = NO_OUTLINES): Vec | null {
-  const route = routeOf(o);
-  if (route === "elbow") {
-    const h = elbow(o, outlines).handle;
-    return h && { x: h.x, y: h.y };
-  }
-  const n = normal(o);
-  const bend = route === "curve" ? (o.bend ?? 0) : 0;
-  return { x: (o.x1 + o.x2) / 2 + bend * n.x, y: (o.y1 + o.y2) / 2 + bend * n.y };
+/** Where the handle that moves an elbow's middle segment is, or null for an elbow with one
+ * turn and for every other route (move-and-resize spec). */
+export function elbowHandle(o: ConnectorObject, outlines: Outlines = NO_OUTLINES): Vec | null {
+  if (routeOf(o) !== "elbow") return null;
+  const h = elbow(o, outlines).handle;
+  return h && { x: h.x, y: h.y };
 }
 
-/** The connector with its bend handle dragged to `p`: an elbow moves its middle segment across,
- * anything else becomes a curve through `p`. */
-export function bentTo(o: ConnectorObject, p: Vec, outlines: Outlines = NO_OUTLINES): ConnectorObject {
-  if (routeOf(o) === "elbow") {
-    const h = elbow(o, outlines).handle;
-    if (!h) return o;
-    return { ...o, bend: (h.axis === "x" ? p.x : p.y) - h.base };
+/** The elbow with its middle segment moved across to `p`. */
+export function elbowMovedTo(o: ConnectorObject, p: Vec, outlines: Outlines = NO_OUTLINES): ConnectorObject {
+  const h = routeOf(o) === "elbow" ? elbow(o, outlines).handle : null;
+  if (!h) return o;
+  return { ...o, bend: (h.axis === "x" ? p.x : p.y) - h.base };
+}
+
+function lengthOf(points: number[]): number {
+  let length = 0;
+  for (let i = 0; i + 3 < points.length; i += 2) length += Math.hypot(points[i + 2] - points[i], points[i + 3] - points[i + 1]);
+  return length;
+}
+
+/** The point at `distance` along `points`. */
+function along(points: number[], distance: number): Vec {
+  let left = distance;
+  for (let i = 0; i + 3 < points.length; i += 2) {
+    const length = Math.hypot(points[i + 2] - points[i], points[i + 3] - points[i + 1]);
+    if (length >= left && length > 0) {
+      const t = left / length;
+      return { x: points[i] + (points[i + 2] - points[i]) * t, y: points[i + 1] + (points[i + 3] - points[i + 1]) * t };
+    }
+    left -= length;
   }
-  const n = normal(o);
-  const bend = (p.x - (o.x1 + o.x2) / 2) * n.x + (p.y - (o.y1 + o.y2) / 2) * n.y;
-  return { ...o, route: "curve", bend };
+  return { x: points[points.length - 2], y: points[points.length - 1] };
+}
+
+/** The handle of a segment: halfway along the part of it that is drawn, that part's length in
+ * canvas units, and the segment's number from the start. */
+export interface SegmentHandle extends Vec {
+  length: number;
+  segment: number;
+}
+
+/** The handles of the segments of a straight or curved connector; none for an elbow. The first
+ * and last segments count only up to the outlines their ends are cut at (move-and-resize
+ * spec, "Where a connector's handles sit"). */
+export function segmentHandles(o: ConnectorObject, outlines: Outlines = NO_OUTLINES): SegmentHandle[] {
+  if (routeOf(o) === "elbow") return [];
+  const parts = spans(o);
+  return parts.map((span, k) => {
+    let drawn = span;
+    if (k === 0 && o.start) drawn = cutStart(drawn, outlines.start);
+    if (k === parts.length - 1 && o.end) drawn = reversed(cutStart(reversed(drawn), outlines.end));
+    const length = lengthOf(drawn);
+    return { ...along(drawn, length / 2), length, segment: k };
+  });
+}
+
+/** `o` with `via` as its control points; an old `bend` goes, as it is now held by `via`. */
+function withVia(o: ConnectorObject, via: ViaPoint[]): ConnectorObject {
+  const next: ConnectorObject = { ...o };
+  delete next.bend;
+  if (via.length) next.via = via;
+  else delete next.via;
+  return next;
+}
+
+/** `o` with a new control point at `p` on segment `segment`, at the share `f` of the way along
+ * it, and the new point's number (design of connector-control-points). */
+export function withPointAdded(o: ConnectorObject, segment: number, f: number, p: Vec): { connector: ConnectorObject; index: number } {
+  const via = viaOf(o);
+  const from = segment === 0 ? 0 : via[segment - 1].t;
+  const to = segment === via.length ? 1 : via[segment].t;
+  const t = Math.min(Math.max(from + (to - from) * f, 1e-6), 1 - 1e-6);
+  const base = placeOf(o, { t, dx: 0, dy: 0 });
+  const next = [...via.slice(0, segment), { t, dx: p.x - base.x, dy: p.y - base.y }, ...via.slice(segment)];
+  return { connector: withVia(o, next), index: segment };
+}
+
+/** `o` with its control point `index` moved to `p`. */
+export function withPointMoved(o: ConnectorObject, index: number, p: Vec): ConnectorObject {
+  const via = viaOf(o);
+  const v = via[index];
+  if (!v) return o;
+  const base = placeOf(o, { t: v.t, dx: 0, dy: 0 });
+  return withVia(o, via.map((w, i) => (i === index ? { t: v.t, dx: p.x - base.x, dy: p.y - base.y } : w)));
+}
+
+/** `o` without its control point `index`. */
+export function withPointRemoved(o: ConnectorObject, index: number): ConnectorObject {
+  const via = viaOf(o);
+  return index >= 0 && index < via.length ? withVia(o, via.filter((_, i) => i !== index)) : o;
+}
+
+/** The control points of `o` reversed, for the connector turned round. */
+export function reversedVia(via: readonly ViaPoint[]): ViaPoint[] {
+  return via.map((v) => ({ t: 1 - v.t, dx: v.dx, dy: v.dy })).reverse();
+}
+
+/** The segment of a straight or curved connector nearest to `p`, and the share of the way
+ * along it of the place nearest to `p`. */
+export function nearestOnLine(o: ConnectorObject, p: Vec): { segment: number; f: number } {
+  let best = { segment: 0, f: 0.5, distance: Infinity };
+  spans(o).forEach((span, k) => {
+    const total = lengthOf(span) || 1;
+    let walked = 0;
+    for (let i = 0; i + 3 < span.length; i += 2) {
+      const ax = span[i];
+      const ay = span[i + 1];
+      const dx = span[i + 2] - ax;
+      const dy = span[i + 3] - ay;
+      const length2 = dx * dx + dy * dy;
+      const u = length2 ? Math.min(Math.max(((p.x - ax) * dx + (p.y - ay) * dy) / length2, 0), 1) : 0;
+      const distance = Math.hypot(ax + dx * u - p.x, ay + dy * u - p.y);
+      if (distance < best.distance) best = { segment: k, f: (walked + u * Math.sqrt(length2)) / total, distance };
+      walked += Math.sqrt(length2);
+    }
+  });
+  return { segment: best.segment, f: best.f };
 }

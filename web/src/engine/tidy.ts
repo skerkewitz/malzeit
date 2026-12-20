@@ -2,16 +2,33 @@
 // (shape-recognition spec, "Tidy up a selection" and "What tidy up leaves").
 import type { Op } from "./board";
 import { newId } from "./ids";
-import { isPlainLine } from "./connectorPath";
+import { isPlainLine, reversedVia } from "./connectorPath";
 import { headEnd, recognize, type RecognitionSettings, type Recognized } from "./recognize";
 import type { BoardObject, ConnectorObject, ShapeObject, Stroke } from "./types";
 
 /** The object a recognized shape becomes, in a stroke's colour and width; a rectangle or
  * ellipse without fill, with a solid outline (shape-recognition spec, "Strokes become shapes"). */
 export function shapeObject(shape: Recognized, id: string, color: string, width: number): ConnectorObject | ShapeObject {
+  if (shape.type === "corners") return cornerLine(shape.points, id, color, width);
   return "x1" in shape
     ? { id, type: "connector", x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2, color, width, ...(shape.type === "arrow" ? { endHead: "arrow" as const } : {}) }
     : { id, type: "shape", shape: shape.type, x: shape.x, y: shape.y, w: shape.w, h: shape.h, color, width };
+}
+
+/** A straight connector from the first of `points` through the others to the last: each corner
+ * a control point at its share of the way along the line (ADR-6HRZN130). */
+function cornerLine(points: [number, number][], id: string, color: string, width: number): ConnectorObject {
+  const [x1, y1] = points[0];
+  const [x2, y2] = points[points.length - 1];
+  const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
+  const total = lengths.reduce((a, b) => a + b, 0) || 1;
+  let walked = 0;
+  const via = points.slice(1, -1).map(([x, y], i) => {
+    walked += lengths[i];
+    const t = walked / total;
+    return { t, dx: x - (x1 + t * (x2 - x1)), dy: y - (y1 + t * (y2 - y1)) };
+  });
+  return { id, type: "connector", x1, y1, x2, y2, color, width, via };
 }
 
 /** `line` as an arrow pointing at `end`: a connector with an open arrow there, keeping where
@@ -22,6 +39,7 @@ export function arrowFrom(line: ConnectorObject, end: "start" | "end", id: strin
   const arrow: ConnectorObject = turned
     ? { ...rest, id, endHead: "arrow", x1: line.x2, y1: line.y2, x2: line.x1, y2: line.y1 }
     : { ...rest, id, endHead: "arrow" };
+  if (turned && line.via) arrow.via = reversedVia(line.via);
   // An end that sticks to nothing has no property at all (exactOptionalPropertyTypes).
   const [from, to] = turned ? [finish, start] : [start, finish];
   if (from) arrow.start = from;
@@ -55,19 +73,21 @@ export function tidy(
     if (isPlainLine(o)) lines.push({ index, line: o });
     if (o.type !== "stroke") return;
     const shape = recognize(o.points, zoom, settings);
-    if (!shape) {
-      heads.push({ index, stroke: o });
-      return;
-    }
+    // A stroke that is no shape, or a V that is a line with one corner, may be a head.
+    if (!shape || (shape.type === "corners" && shape.points.length === 3)) heads.push({ index, stroke: o });
+    if (!shape) return;
     let made = shapeObject(shape, newId(), o.color, o.width);
     if (made.type === "connector") made = stick(made);
     result.set(index, made);
     if (isPlainLine(made)) lines.push({ index, line: made });
   });
-  // Each line takes at most one head, the first that fits.
+  // Each line takes at most one head, the first that fits; a stroke used as a head is no line.
+  const used = new Set<number>();
   for (const { index, line } of lines.sort((a, b) => a.index - b.index)) {
-    const head = heads.find((h) => !result.has(h.index) && headEnd(h.stroke.points, line, zoom, settings));
+    if (used.has(index)) continue;
+    const head = heads.find((h) => h.index !== index && !used.has(h.index) && headEnd(h.stroke.points, line, zoom, settings));
     if (!head) continue;
+    used.add(head.index).add(index);
     result.set(index, arrowFrom(line, headEnd(head.stroke.points, line, zoom, settings)!, newId()));
     result.set(head.index, null);
   }

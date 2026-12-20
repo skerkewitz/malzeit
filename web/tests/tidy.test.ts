@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyOp, type Op } from "../src/engine/board";
 import { DEFAULT_RECOGNITION } from "../src/engine/recognize";
-import { tidy } from "../src/engine/tidy";
+import { arrowFrom, tidy } from "../src/engine/tidy";
 import type { BoardObject, ConnectorObject, Stroke } from "../src/engine/types";
 
 /** A stroke along `path`, sampled every 4 units with a little wobble. */
@@ -77,5 +77,31 @@ describe("tidy", () => {
     const objects: BoardObject[] = [straight];
     applyOp(objects, op!);
     expect(objects[0]).toMatchObject({ type: "connector", end: { id: "note" } });
+  });
+});
+
+describe("tidy, lines with corners", () => {
+  it("makes an L a line through its corner, and an L with a head at its end an arrow with that corner", () => {
+    const ell = stroke("ell", [[100, 100], [100, 300], [400, 300]]);
+    const tip = stroke("tip", [[370, 278], [401, 301], [370, 324]]);
+    const objects: BoardObject[] = [ell, tip];
+    const alone = tidy(objects, new Set(["ell"]), 1, DEFAULT_RECOGNITION, (l) => l);
+    const lined = structuredClone(objects);
+    applyOp(lined, alone.op!);
+    expect(lined[0]).toMatchObject({ type: "connector", via: [expect.anything()] });
+    expect(lined[0]).not.toHaveProperty("endHead");
+    const both = tidy(objects, new Set(["ell", "tip"]), 1, DEFAULT_RECOGNITION, (l) => l);
+    const arrowed = structuredClone(objects);
+    applyOp(arrowed, both.op!);
+    expect(arrowed).toHaveLength(1);
+    expect(arrowed[0]).toMatchObject({ type: "connector", endHead: "arrow", via: [expect.anything()] });
+  });
+});
+
+describe("arrowFrom", () => {
+  it("turns the control points round with a line whose head was drawn at its start", () => {
+    const line: ConnectorObject = { id: "l", type: "connector", x1: 0, y1: 0, x2: 200, y2: 0, color: "#1971c2", width: 3, via: [{ t: 0.25, dx: 0, dy: 40 }] };
+    expect(arrowFrom(line, "start", "a")).toMatchObject({ x1: 200, x2: 0, endHead: "arrow", via: [{ t: 0.75, dx: 0, dy: 40 }] });
+    expect(arrowFrom(line, "end", "a").via).toEqual(line.via);
   });
 });

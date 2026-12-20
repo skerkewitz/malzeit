@@ -1,5 +1,48 @@
 [
   {
+    "name": "The last control points of a connector win, and a move of its ends keeps them",
+    "note": "The control points are one property, set whole (ADR-6HRZN130); they are kept relative to the ends, so a move changes only the ends.",
+    "board": [
+      {"id": "k", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 0, "color": "#1e1e1e", "width": 3, "via": [{"t": 0.5, "dx": 0, "dy": 40}]}
+    ],
+    "changes": [
+      {"patches": [{"set": "k", "props": {"via": [{"t": 0.5, "dx": 0, "dy": 40}, {"t": 0.75, "dx": 0, "dy": -20}]}}]},
+      {"patches": [{"set": "k", "props": {"x1": 100, "x2": 300}}]},
+      {"patches": [{"set": "k", "props": {"via": [{"t": 0.25, "dx": 10, "dy": 10}]}}]}
+    ],
+    "board_after": [
+      {"id": "k", "type": "connector", "x1": 100, "y1": 0, "x2": 300, "y2": 0, "color": "#1e1e1e", "width": 3, "via": [{"t": 0.25, "dx": 10, "dy": 10}]}
+    ]
+  },
+  {
+    "name": "Control points edited on a curve an older malzeit bent drop its bend",
+    "note": "A curve of format 5 holds its bend; a browser reads it as one control point, and its first edit of the points writes them and removes the bend (ADR-6HRZN130).",
+    "board": [
+      {"id": "k", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 0, "color": "#1e1e1e", "width": 3, "route": "curve", "bend": 40}
+    ],
+    "changes": [
+      {"patches": [{"set": "k", "props": {"via": [{"t": 0.5, "dx": 0, "dy": 60}], "bend": null}}]}
+    ],
+    "board_after": [
+      {"id": "k", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 0, "color": "#1e1e1e", "width": 3, "route": "curve", "via": [{"t": 0.5, "dx": 0, "dy": 60}]}
+    ]
+  },
+  {
+    "name": "Control points out of order are kept by the server and left out by browsers",
+    "board": [
+      {"id": "k", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 0, "color": "#1e1e1e", "width": 3}
+    ],
+    "changes": [
+      {"patches": [{"set": "k", "props": {"via": [{"t": 0.75, "dx": 0, "dy": 0}, {"t": 0.25, "dx": 0, "dy": 0}]}}]}
+    ],
+    "board_after": [
+      {"id": "k", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 0, "color": "#1e1e1e", "width": 3, "via": [{"t": 0.75, "dx": 0, "dy": 0}, {"t": 0.25, "dx": 0, "dy": 0}]}
+    ],
+    "drawn_after": [
+      {"id": "k", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 0, "color": "#1e1e1e", "width": 3}
+    ]
+  },
+  {
     "name": "Two people change one connector's end head and route at once, and both changes stay",
     "note": "A connector's look is one property each (ADR-6HRP3AY2), so changes of different properties never undo each other.",
     "board": [
