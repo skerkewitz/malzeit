@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import ipaddress
 import json
 import os
 import queue
@@ -40,6 +41,11 @@ ROOM_MESSAGES = re.compile(r"^/api/rooms/%s/messages$" % _UUID)
 # Any last part, so that a wrong picture name gets a 400 that says why rather than a 404.
 ROOM_PICTURE = re.compile(r"^/api/rooms/%s/pictures/([^/]*)$" % _UUID)
 
+REQUEST_TIMEOUT = 30.0
+"""Seconds a connection may go without sending or taking a byte before it is closed."""
+
+DEFAULT_PORTS = {"http": 80, "https": 443}
+
 
 class AppHandler(SimpleHTTPRequestHandler):
     """Serves the app folder given as `directory`, without listings or paths outside it."""
@@ -49,6 +55,10 @@ class AppHandler(SimpleHTTPRequestHandler):
     extensions_map: ClassVar[dict[str, str]] = {**SimpleHTTPRequestHandler.extensions_map, **CONTENT_TYPES}
     # Keeps connections open between requests: a browser in a room posts every 33 ms.
     protocol_version = "HTTP/1.1"
+    # A client that sends half a request, or less body than its Content-Length, would hold
+    # its thread forever. An event stream only writes, and finds its socket ready unless the
+    # browser stopped reading (server spec, "A connection that stalls is closed").
+    timeout = REQUEST_TIMEOUT
 
     def setup(self):
         super().setup()
@@ -72,6 +82,8 @@ class AppHandler(SimpleHTTPRequestHandler):
     # --- rooms (server and rooms specs) --------------------------------------------------
 
     def do_GET(self):
+        if self._refused():
+            return None
         path = urlsplit(self.path).path
         if ROOM_PAGE.match(path):
             # A room link is the app's page; whether the room exists, the app asks itself.
@@ -90,11 +102,15 @@ class AppHandler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_HEAD(self):
+        if self._refused():
+            return None
         if urlsplit(self.path).path.startswith("/api/"):
             return self.send_error(405)
         return super().do_HEAD()
 
     def do_POST(self):
+        if self._refused(changes=True):
+            return None
         path = urlsplit(self.path).path
         messages = ROOM_MESSAGES.match(path)
         if path != "/api/rooms" and not messages:
@@ -115,6 +131,8 @@ class AppHandler(SimpleHTTPRequestHandler):
             return self.send_error(error.status, str(error))
 
     def do_PUT(self):
+        if self._refused(changes=True):
+            return None
         picture = ROOM_PICTURE.match(urlsplit(self.path).path)
         if not picture:
             return self.send_error(404)
@@ -124,6 +142,27 @@ class AppHandler(SimpleHTTPRequestHandler):
             return self._empty(204)
         except MessageError as error:
             return self.send_error(error.status, str(error))
+
+    def _refused(self, changes: bool = False) -> bool:
+        """Refuses a request for a name the server does not answer to, which is how DNS
+        rebinding gets a foreign page in, and a request that changes something sent by a page
+        of another origin (server spec, "Only requests meant for this server")."""
+        host = self.headers.get("Host")
+        if host is not None:
+            name = _host_name(host)
+            if name is None or not self.server.answers_to(name):
+                self.close_connection = True
+                self.send_error(
+                    403, "this server does not answer to the name %r; start it with "
+                    "--allow-host to add a name" % host[:100]
+                )
+                return True
+        origin = self.headers.get("Origin")
+        if changes and origin is not None and host is not None and not _same_host(origin, host):
+            self.close_connection = True
+            self.send_error(403, "a page of another origin cannot change anything here")
+            return True
+        return False
 
     def _picture(self, room_id: str, name: str) -> None:
         """The bytes of a picture of a room's images; they never change (server spec, "Room
@@ -240,6 +279,60 @@ class AppHandler(SimpleHTTPRequestHandler):
         if getattr(self.server, "quiet", False):
             return
         sys.stderr.write("%s %s\n" % (self.address_string(), format % args))
+
+
+def _split_host(value: str) -> tuple[str, int | None] | None:
+    """The name and port of a Host header, the name in lower case; None if it is malformed."""
+    value = value.strip().lower()
+    port = None
+    if value.startswith("["):
+        name, bracket, rest = value[1:].partition("]")
+        if not bracket or (rest and not rest.startswith(":")):
+            return None
+        port_text = rest[1:] if rest else None
+    else:
+        name, colon, port_text = value.partition(":")
+        if not colon:
+            port_text = None
+    if port_text is not None:
+        if not port_text.isdigit() or int(port_text) > 65535:
+            return None
+        port = int(port_text)
+    if not name:
+        return None
+    return name, port
+
+
+def _host_name(value: str) -> str | None:
+    """The name of a Host header, without port and trailing dot; None if it is malformed."""
+    split = _split_host(value)
+    return split[0].rstrip(".") if split else None
+
+
+def _same_host(origin: str, host: str) -> bool:
+    """Whether the Origin header names the same name and port as the Host header. A Host
+    without port, as a proxy may send, stands for the default port of the origin's scheme."""
+    try:
+        parts = urlsplit(origin.strip().lower())
+        origin_port = parts.port
+    except ValueError:
+        return False
+    split = _split_host(host)
+    if split is None or parts.hostname is None or parts.scheme not in DEFAULT_PORTS:
+        return False
+    default = DEFAULT_PORTS[parts.scheme]
+    return parts.hostname.rstrip(".") == split[0].rstrip(".") and (origin_port or default) == (
+        split[1] or default
+    )
+
+
+def is_ip_literal(name: str) -> bool:
+    """Whether `name` is an IPv4 or IPv6 address, which DNS rebinding cannot use."""
+    try:
+        ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    return True
 
 
 def _inside(path: str, root: str) -> bool:

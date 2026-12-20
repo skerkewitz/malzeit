@@ -9,7 +9,7 @@ import socketserver
 import time
 from http.server import ThreadingHTTPServer
 
-from malzeit_server.handler import AppHandler
+from malzeit_server.handler import AppHandler, is_ip_literal
 from malzeit_server.rooms import Rooms
 
 ALL_INTERFACES = "0.0.0.0"
@@ -32,13 +32,25 @@ class AppServer(ThreadingHTTPServer):
         quiet: bool = False,
         rooms: Rooms | None = None,
         sweep_interval: float = SWEEP_INTERVAL,
+        allowed_hosts: list[str] | None = None,
     ):
         self.quiet = quiet
+        self.host_names = machine_names() | {n.strip().lower().rstrip(".") for n in allowed_hosts or []}
         self.rooms = rooms if rooms is not None else Rooms()
         self.sweep_interval = sweep_interval
         self._sweep_at = time.monotonic() + sweep_interval
         handler = functools.partial(AppHandler, directory=app_dir)
         super().__init__(address, handler)
+
+    def answers_to(self, name: str) -> bool:
+        """Whether a request for the host name `name` (lower case, no port) is meant for this
+        server: an IP address, localhost, this machine's name or one given with --allow-host."""
+        return (
+            is_ip_literal(name)
+            or name == "localhost"
+            or name.endswith(".localhost")
+            or name in self.host_names
+        )
 
     def colleague_urls(self) -> list[str]:
         """The addresses colleagues can open, as the server printed them at start."""
@@ -67,6 +79,20 @@ class AppServer(ThreadingHTTPServer):
         host, port = self.server_address[:2]
         self.server_name = host
         self.server_port = port
+
+
+def machine_names() -> set[str]:
+    """This machine's name as the system gives it, its first part, and that part with .local,
+    the name macOS and Linux announce on the local network. A full name with the company's
+    domain would need a DNS query, which can hang (see server_bind); --allow-host adds it."""
+    try:
+        name = socket.gethostname().lower().rstrip(".")
+    except OSError:
+        return set()
+    if not name:
+        return set()
+    short = name.split(".", 1)[0]
+    return {name, short, short + ".local"}
 
 
 def local_ipv4_addresses() -> list[str]:

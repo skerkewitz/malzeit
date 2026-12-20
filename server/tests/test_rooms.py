@@ -1209,7 +1209,7 @@ class RoomHttpTest(unittest.TestCase):
         anna.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
         anna.settimeout(5)
         anna.connect(("127.0.0.1", self.port))
-        anna.sendall(("GET /api/rooms/%s/events?client=anna&name=Anna&version=3 HTTP/1.1\r\nHost: x\r\n\r\n" % room).encode())
+        anna.sendall(("GET /api/rooms/%s/events?client=anna&name=Anna&version=3 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n" % room).encode())
         stefan.next("joined")
         threads = set(threading.enumerate()) - before
         self.assertEqual(len(threads), 1)
