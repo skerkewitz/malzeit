@@ -36,6 +36,8 @@ export interface RoomListener {
 interface Pending {
   id: string;
   patches: Patch[];
+  /** Set once the change went to the server, after its pictures. */
+  sent?: true;
 }
 
 const NO_PROGRESS: Progress = { objects: [], hidden: [] };
@@ -158,9 +160,21 @@ export class RoomSession {
     this.listener.following(this.followed);
   }
 
-  /** Leaves the room: the others see the user go at once. */
+  /** Leaves the room: the others see the user go at once. A text or note still being written
+   * is finished first, and every change of the user's the server has not confirmed goes with
+   * the last batch, as the page may go before a batch on its way arrives. The server applies a
+   * change it already has once. A change whose pictures have not gone yet stays behind, and so
+   * does every change after it, so that no one gets a change before its picture or out of
+   * order. */
   leave(): void {
-    this.transport.sendLast([{ type: "leave" }]);
+    this.engine.finishWriting();
+    const messages: Outgoing[] = [];
+    for (const change of this.pending) {
+      if (!change.sent && picturesOf(change.patches).length) break;
+      messages.push({ type: "change", id: change.id, patches: change.patches });
+    }
+    messages.push({ type: "leave" });
+    this.transport.sendLast(messages);
     this.stop();
   }
 
@@ -248,7 +262,10 @@ export class RoomSession {
   /** Sends the changes `sent` with the work in progress and the pointer, if anything moved. */
   private send(sent: Pending[]): void {
     const messages: Outgoing[] = [];
-    for (const change of sent) messages.push({ type: "change", id: change.id, patches: change.patches });
+    for (const change of sent) {
+      change.sent = true;
+      messages.push({ type: "change", id: change.id, patches: change.patches });
+    }
     const progress = JSON.stringify(this.engine.progress());
     if (progress !== this.lastProgress) {
       messages.push({ type: "progress", ...(JSON.parse(progress) as Progress) });
