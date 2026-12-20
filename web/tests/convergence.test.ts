@@ -22,7 +22,8 @@
 //
 //   CONVERGENCE_SEED=17 npx vitest run tests/convergence.test.ts
 //
-// CONVERGENCE_RUNS sets how many seeds run (the default is RUNS below).
+// CONVERGENCE_RUNS sets how many seeds run (the default is RUNS below), and CONVERGENCE_LOG=1
+// prints the steps of the scenarios written by hand.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { placesOf, type Change } from "../src/engine/board";
 import type { Engine } from "../src/engine";
@@ -40,20 +41,68 @@ const RUNS = 300;
 
 // --- the server ------------------------------------------------------------------------------
 
-// rooms.py is the reference for everything in this part: `FakeRoom` is its `Room`, method for
-// method, without the threads. Three things are left out because no step reaches them: the
-// checks of a message's shape (the sessions send well-formed ones, and an unknown type throws
-// here), the limit on a board's size, and the pictures' bytes. Patches are applied with
-// `applyPatches` of patch.ts, whose rules `apply_patches` repeats in Python; server/tests
-// checks the Python.
+// rooms.py is the reference for everything in this part: `FakeRoom` is its `Room` and
+// `Stream` its `Stream`, method for method, without the threads. Left out is what no step
+// reaches: the checks of a message's shape (the sessions send well-formed ones, and an unknown
+// type throws here), the limit on a board's size, the pictures' bytes, and a room that
+// expires or makes way for a new one, which only happens to a room with nobody in it. Patches
+// are applied with `applyPatches` of patch.ts, whose rules `apply_patches` repeats in Python;
+// server/tests checks the Python.
 
 const COLOURS = ["#e03131", "#1971c2", "#2f9e44", "#e8590c", "#9c36b5", "#0c8599", "#c2255c", "#846358"];
 const REMEMBERED_CHANGES = 1000;
+/** MAX_WAITING: the most characters of events that wait for one stream. */
+const MAX_WAITING = 2 * 4 * 1024 * 1024;
 
-/** One event stream as the server holds it: the events written and not read yet, as the text
- * that travels. `null` is the server ending the stream. */
-interface Stream {
-  readonly waiting: (string | null)[];
+/** The events that wait for one event stream, in order, as the text that travels. The stream
+ * ends when more than `limit` characters would wait: its browser does not keep up. */
+class Stream {
+  ended = false;
+  private waiting = 0;
+  private readonly events: [string, number][] = [];
+
+  constructor(private readonly limit: number) {}
+
+  /** `put`: adds an event; false when the stream has ended, which it does here if the event
+   * does not fit. The welcome is not `counted`. */
+  put(data: string, counted = true): boolean {
+    if (this.ended) return false;
+    const size = counted ? data.length : 0;
+    if (this.waiting + size > this.limit) {
+      this.end();
+      return false;
+    }
+    this.events.push([data, size]);
+    this.waiting += size;
+    return true;
+  }
+
+  /** `get`: the next event, null once the stream has ended, undefined when none waits. */
+  get(): string | null | undefined {
+    const next = this.events.shift();
+    if (next) {
+      this.waiting -= next[1];
+      return next[0];
+    }
+    return this.ended ? null : undefined;
+  }
+
+  /** `end`: what waited is dropped. */
+  end(): void {
+    this.ended = true;
+    this.events.length = 0;
+    this.waiting = 0;
+  }
+
+  /** Whether the browser has something to read: an event, or the end. */
+  get readable(): boolean {
+    return this.events.length > 0 || this.ended;
+  }
+
+  /** Whether events wait. */
+  get full(): boolean {
+    return this.events.length > 0;
+  }
 }
 
 class ServerPerson {
@@ -79,6 +128,7 @@ class FakeRoom {
 
   constructor(
     objects: BoardObject[],
+    private readonly streamLimit: number,
     private readonly mark: (what: string) => void,
   ) {
     this.objects = [...objects];
@@ -92,7 +142,13 @@ class FakeRoom {
   private broadcast(event: Record<string, unknown>, skip?: string): void {
     const data = JSON.stringify(event);
     for (const person of this.people.values()) {
-      if (person.client !== skip) for (const stream of person.streams) stream.waiting.push(data);
+      if (person.client === skip) continue;
+      for (const stream of [...person.streams]) {
+        if (stream.put(data)) continue;
+        // It did not keep up and has ended; the person may connect again.
+        this.mark("the server ends a stream that does not keep up");
+        this.detach(person, stream);
+      }
     }
   }
 
@@ -104,9 +160,9 @@ class FakeRoom {
       this.people.set(client, person);
       this.broadcast({ type: "joined", ...person.shown() }, client);
     }
-    const stream: Stream = { waiting: [] };
+    const stream = new Stream(this.streamLimit);
     person.streams.push(stream);
-    stream.waiting.push(
+    stream.put(
       JSON.stringify({
         type: "welcome",
         seq: this.seq,
@@ -115,14 +171,20 @@ class FakeRoom {
         you: person.shown(),
         applied: person.applied,
       }),
+      false,
     );
     return stream;
   }
 
-  /** `close_stream`: with no stream left, the grace period starts. */
+  /** `close_stream`: an event stream ended. */
   closeStream(client: string, stream: Stream): void {
     const person = this.people.get(client);
-    if (!person || !person.streams.includes(stream)) return;
+    if (person) this.detach(person, stream);
+  }
+
+  /** `_detach`: takes the stream from the person; with none left, the grace period starts. */
+  private detach(person: ServerPerson, stream: Stream): void {
+    if (!person.streams.includes(stream)) return;
     person.streams = person.streams.filter((s) => s !== stream);
     if (person.streams.length === 0) this.graces.push(person);
   }
@@ -140,7 +202,7 @@ class FakeRoom {
   private remove(person: ServerPerson): void {
     if (this.people.get(person.client) !== person) return;
     this.people.delete(person.client);
-    for (const stream of person.streams) stream.waiting.push(null);
+    for (const stream of person.streams) stream.end();
     person.streams = [];
     this.broadcast({ type: "left", client: person.client });
   }
@@ -317,6 +379,9 @@ type Step =
 interface Scenario {
   board: BoardObject[];
   steps: Step[];
+  /** The most characters of events the server lets wait for one stream; MAX_WAITING if left
+   * out. A run with a small number has streams that the server ends. */
+  streamLimit?: number;
 }
 
 interface Member {
@@ -400,9 +465,10 @@ class World {
 
   constructor(
     private readonly board: BoardObject[],
+    streamLimit: number,
     private readonly tally: Map<string, number> = new Map(),
   ) {
-    this.room = new FakeRoom(copy(board), (what) => this.mark(what));
+    this.room = new FakeRoom(copy(board), streamLimit, (what) => this.mark(what));
   }
 
   private mark(what: string): void {
@@ -461,12 +527,12 @@ class World {
         return `${who}'s stream opens`;
       }
       case "event": {
-        if (!wire.stream || wire.stream.waiting.length === 0) return null;
-        const data = wire.stream.waiting.shift()!;
+        const data = wire.stream?.get();
+        if (data === undefined) return null;
         if (data === null) {
           wire.stream = null;
           wire.state("lost");
-          return `the server ends ${who}'s stream`;
+          return `${who}'s stream ends: the server closed it`;
         }
         const message = JSON.parse(data) as Incoming;
         const pending = m.session.people().pending;
@@ -480,7 +546,7 @@ class World {
       }
       case "cut": {
         if (!wire.stream) return null;
-        if (wire.stream.waiting.length) this.mark("events are lost with a broken stream");
+        if (wire.stream.full) this.mark("events are lost with a broken stream");
         this.broken.push({ who, stream: wire.stream });
         wire.stream = null;
         wire.state("lost");
@@ -675,12 +741,14 @@ class World {
     return (
       this.broken.length > 0 ||
       this.room.graces.length > 0 ||
-      [...this.members.values()].some((m) => m.wire.posts.length > 0 || m.uploads.waiting.length > 0 || m.frame !== null || (m.wire.stream?.waiting.length ?? 0) > 0 || (!m.gone && !m.wire.stream))
+      [...this.members.values()].some((m) => m.wire.posts.length > 0 || m.uploads.waiting.length > 0 || m.frame !== null || m.wire.stream?.readable === true || (!m.gone && !m.wire.stream))
     );
   }
 
-  /** Ends the run: every drag ends, every stream opens again, and everything on its way is
-   * delivered, until nothing moves any more. */
+  /** Ends the run: every drag ends, and then the network is well again until nothing moves
+   * any more. Everything on its way arrives, and a browser without a stream gets one before
+   * the server gives it up, as it does when nothing is wrong: a browser tries again after two
+   * or three seconds, and the grace period is ten. */
   async finish(): Promise<void> {
     this.log.push("-- from here on everything arrives --");
     const all = [...this.members.keys()];
@@ -695,6 +763,9 @@ class World {
         await each({ do: "upload", who });
         while ((await this.apply({ do: "post", who })) || (await this.apply({ do: "answer", who }))) moved = true;
       }
+      for (const who of all) await each({ do: "event", who });
+      // Again, for the browsers whose stream the server has just ended.
+      for (const who of all) await each({ do: "connect", who });
       for (const who of all) await each({ do: "notice", who });
       await each({ do: "grace" });
       for (const who of all) await each({ do: "event", who });
@@ -762,7 +833,7 @@ function ending(world: World, skipped: Step[]): Ending {
 
 /** Plays `scenario` to its end and says how it ended. */
 async function play(scenario: Scenario): Promise<Ending> {
-  const world = new World(scenario.board);
+  const world = new World(scenario.board, scenario.streamLimit ?? MAX_WAITING);
   const skipped: Step[] = [];
   for (const step of scenario.steps) if (!(await world.apply(step))) skipped.push(step);
   await world.finish();
@@ -841,6 +912,12 @@ const KINDS: [Step["do"], number, "draw" | "net" | "fault" | "people"][] = [
 const DRAWING = new Set(KINDS.filter((k) => k[2] === "draw").map((k) => k[0]));
 
 const MOST_PEOPLE = 6;
+
+/** The stream limit of the runs that have one in reach: a few changes that a browser has not
+ * read. The real limit is far above anything these runs send. A batch of many changes goes
+ * over the small one by itself, which no request does to the real one; all it means here is
+ * that streams end more often. */
+const SMALL_STREAM = 3000;
 
 class Generator {
   private made = 0;
@@ -1037,8 +1114,10 @@ class Generator {
 async function run(seed: number, tally: Map<string, number>): Promise<{ scenario: Scenario; end: Ending }> {
   const r = new Random(seed);
   const length = r.pick([30, 60, 120, 200]);
-  const scenario: Scenario = { board: [], steps: [] };
-  const world = new World(scenario.board, tally);
+  // In one run of four the server lets little wait for a stream, so that it ends the streams
+  // of browsers that read slowly.
+  const scenario: Scenario = r.chance(0.25) ? { board: [], steps: [], streamLimit: SMALL_STREAM } : { board: [], steps: [] };
+  const world = new World(scenario.board, scenario.streamLimit ?? MAX_WAITING, tally);
   // The world is made first, so that the generator can look at it; the board is filled before
   // anyone joins.
   const generator = new Generator(r, world);
@@ -1060,7 +1139,7 @@ async function run(seed: number, tally: Map<string, number>): Promise<{ scenario
 async function reduced(scenario: Scenario): Promise<Scenario> {
   let { steps } = scenario;
   let trials = 0;
-  const fails = async (shorter: Step[]): Promise<boolean> => ++trials < 3000 && (await play({ board: scenario.board, steps: shorter })).problems.length > 0;
+  const fails = async (shorter: Step[]): Promise<boolean> => ++trials < 3000 && (await play({ ...scenario, steps: shorter })).problems.length > 0;
   for (let size = Math.ceil(steps.length / 2); size >= 1; ) {
     let cut = false;
     for (let at = 0; at < steps.length; ) {
@@ -1074,8 +1153,8 @@ async function reduced(scenario: Scenario): Promise<Scenario> {
     size = size === 1 ? 1 : Math.ceil(size / 2);
   }
   // What is left may hold steps that never happen; the report shows only those that do.
-  const end = await play({ board: scenario.board, steps });
-  return { board: scenario.board, steps: steps.filter((step) => !end.skipped.includes(step)) };
+  const end = await play({ ...scenario, steps });
+  return { ...scenario, steps: steps.filter((step) => !end.skipped.includes(step)) };
 }
 
 function numbered(log: readonly string[]): string {
@@ -1160,7 +1239,7 @@ const together = (board: BoardObject[]): Scenario => ({
 /** Plays `steps` after `start`, and fails if one of them could not happen: a scenario written
  * by hand that skips a step tests something else than it says. */
 async function played(start: Scenario, steps: Step[]): Promise<Ending> {
-  const end = await play({ board: start.board, steps: [...start.steps, ...steps] });
+  const end = await play({ ...start, steps: [...start.steps, ...steps] });
   expect(end.skipped).toEqual([]);
   if (process.env.CONVERGENCE_LOG) console.log(numbered(end.log));
   return end;
@@ -1271,6 +1350,7 @@ const REACHED = [
   "a POST is refused: not in the room",
   "events are lost with a broken stream",
   "a welcome after a drop",
+  "the server ends a stream that does not keep up",
   "a welcome takes changes off the pending list",
   "a person is out of the room after the grace period",
   "a drag ends because its object is gone",
