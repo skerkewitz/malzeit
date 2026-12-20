@@ -3,6 +3,7 @@ shared-board specs)."""
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import http.client
 import json
@@ -663,10 +664,8 @@ class Events:
 
     def close(self):
         # The reading thread holds the socket open; shut it down as a closed tab would.
-        try:
+        with contextlib.suppress(OSError):
             self.sock.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
         self.sock.close()
         self.conn.close()
 

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "env": {
+    "OPENSPEC_TELEMETRY": "0"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(python3 dev/verify.py *)",
+      "Bash(python3 dev/check_adr.py *)",
+      "Bash(python3 dev/new_adr.py *)",
+      "Bash(python3 dev/package.py)",
+      "Bash(python3 -m unittest discover -s server/tests -t server *)",
+      "Bash(npx -y @fission-ai/openspec@2.4.1 validate --all --strict --no-interactive)",
+      "Bash(openspec validate *)",
+      "Bash(ruff check server dev)",
+      "Bash(pipx run ruff==0.17.8 check server dev)",
+      "Bash(./apmw install)",
+      "Bash(npm ci)",
+      "Bash(npm run check)",
+      "Bash(npm run knip)",
+      "Bash(npm run jscpd)",
+      "Bash(npm run build)",
+      "Bash(npm test)",
+      "Bash(npm run e2e)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-start.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

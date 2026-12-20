@@ -75,18 +75,13 @@ export interface People {
   join(name: string, link: string, viewport?: { width: number; height: number }, script?: () => void): Promise<Person>;
 }
 
-/** The objects of a board without their ids' randomness: type and a few fields, sorted. */
-export function shapeOf(objects: BoardObject[]): string[] {
-  return objects.map((o) => JSON.stringify(o));
-}
-
 export const test = base.extend<{ people: People }>({
   people: async ({ browser, baseURL }, use) => {
     const origin = new URL(baseURL!).origin;
     const opened: { context: BrowserContext; errors: string[]; foreign: string[] }[] = [];
     const open = async (name: string | null, path = "/?test", viewport = { width: 1200, height: 800 }, script?: () => void): Promise<Person> => {
       const context = await browser.newContext({
-        baseURL,
+        baseURL: baseURL!,
         viewport,
         deviceScaleFactor: 2,
         permissions: ["clipboard-read", "clipboard-write"],

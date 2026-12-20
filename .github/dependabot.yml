@@ -1,0 +1,20 @@
+# Weekly updates as pull requests into develop, where every change goes (ADR-6HKAXG55).
+version: 2
+updates:
+  # The browser app. Its development tools come as one pull request; mermaid and
+  # @noble/hashes, which are bundled into the app, each as their own.
+  - package-ecosystem: npm
+    directory: /web
+    target-branch: develop
+    schedule:
+      interval: weekly
+    groups:
+      dev-dependencies:
+        dependency-type: development
+
+  # The actions the workflows in .github/workflows use.
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly

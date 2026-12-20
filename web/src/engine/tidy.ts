@@ -15,12 +15,15 @@ export function shapeObject(shape: Recognized, id: string, color: string, width:
 
 /** `line` as an arrow pointing at `end`, keeping where its ends stick. */
 export function arrowFrom(line: LineObject, end: "start" | "end", id: string): LineObject {
-  const arrow: LineObject =
-    end === "end"
-      ? { ...line, id, type: "arrow" }
-      : { ...line, id, type: "arrow", x1: line.x2, y1: line.y2, x2: line.x1, y2: line.y1, start: line.end, end: line.start };
-  if (!arrow.start) delete arrow.start;
-  if (!arrow.end) delete arrow.end;
+  const { start, end: finish, ...rest } = line;
+  const turned = end === "start";
+  const arrow: LineObject = turned
+    ? { ...rest, id, type: "arrow", x1: line.x2, y1: line.y2, x2: line.x1, y2: line.y1 }
+    : { ...rest, id, type: "arrow" };
+  // An end that sticks to nothing has no property at all (exactOptionalPropertyTypes).
+  const [from, to] = turned ? [finish, start] : [start, finish];
+  if (from) arrow.start = from;
+  if (to) arrow.end = to;
   return arrow;
 }
 

@@ -1,0 +1,6 @@
+# Lint rules for the Python of server/ and dev/: `ruff check` (dev/verify.py runs it when
+# ruff is installed; CI always does). The server must run on Python 3.9 (CLAUDE.md).
+target-version = "py39"
+
+[lint]
+select = ["E4", "E7", "E9", "F", "B", "SIM"]

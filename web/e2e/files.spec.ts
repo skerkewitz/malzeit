@@ -187,7 +187,7 @@ test("a saved board comes back whole when the file is opened", async ({ board, b
   await board.drag([[600, 650], [800, 400]]);
   const objects = await board.objects();
   const { name, data } = await save(board);
-  const context = await browser.newContext({ baseURL });
+  const context = await browser.newContext({ baseURL: baseURL! });
   const other = new Board(await context.newPage());
   await other.page.goto("/?test");
   await expect(toolbar(other.page)).toBeVisible();
@@ -338,7 +338,7 @@ test.describe("Shapes in files", () => {
     const { name, data } = await save(board);
     expect(data.malzeit).toBe(3);
     expect(data.objects).toEqual(objects);
-    const context = await browser.newContext({ baseURL });
+    const context = await browser.newContext({ baseURL: baseURL! });
     const other = new Board(await context.newPage());
     await other.page.goto("/?test");
     await expect(toolbar(other.page)).toBeVisible();

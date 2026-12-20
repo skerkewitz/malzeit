@@ -1,0 +1,32 @@
+# web/: the browser app
+
+The root `CLAUDE.md` comes first. This file holds what a session working in `web/` otherwise
+finds out again each time.
+
+- The browser tests in `e2e/` read the board through `window.malzeit`: its objects, the
+  selection, the view, the people in the room and the pictures. `src/ui/App.svelte` sets that
+  hook only when the address has `?test` (look for `params.has("test")`). `e2e/fixtures.ts`
+  wraps it as `Board`, and `e2e/room.ts` puts several people into one room. The tests compare
+  no pictures; they read pixels only to ask whether something is drawn at a point
+  (`Board.ink`). A test that needs more from the app adds it to the hook.
+- Each test ends by checking that the page logged no error and asked no other host (the
+  fixture in `e2e/fixtures.ts`). That is the test of ADR-6HK9Y204.
+- Playwright starts the Python server itself (`playwright.config.ts`), and the server serves
+  `dist/`: without `npm run build` first, `npm run e2e` tests the old build. The port is
+  `MALZEIT_E2E_PORT`, 8765 by default, so a second checkout running the tests at the same
+  time needs another one. `python3 dev/verify.py` builds first and picks a free port.
+- `npm run dev` has no proxy to the Python server (`vite.config.ts`). Drawing works there;
+  everything under `/api/` does not, so no rooms and no shared pictures. To try a room, run
+  `npm run build` and then `../malzeit.sh`.
+- The load test `e2e/load.spec.ts` is skipped unless asked for:
+  `MALZEIT_LOAD=1 npx playwright test e2e/load.spec.ts`. It puts eight pages on a board of
+  2000 objects for a minute (`MALZEIT_LOAD_SECONDS` changes that), on a server of its own on
+  port 8766, and prints the lag of each change and the server's processor time.
+- `npm run check` compiles with `exactOptionalPropertyTypes`, `noUnusedLocals` and
+  `noUnusedParameters`: leave an optional property out, do not set it to `undefined`.
+- `npm run knip` fails on a file, dependency or export that nothing uses. `knip.json` lets
+  through an export used inside its own file and what the engine's `src/engine/index.ts`
+  offers. `npm run jscpd` fails above 2% duplicated lines in `src/` and `../server/`.
+- Two tests in `tests/` check rules of the root `CLAUDE.md` and not behaviour:
+  `engine-boundary.test.ts` (no Svelte and no `ui/` in the engine) and
+  `secure-context.test.ts` (no `crypto.randomUUID`).

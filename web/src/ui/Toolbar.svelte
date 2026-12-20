@@ -44,7 +44,7 @@
     [{ name: "eraser", label: "Eraser" }],
   ];
 
-  const kinds: Choice[] = SHAPE_KINDS.map((k) => ({ value: k.kind, name: k.name, icon: k.kind, key: k.kind === "ellipse" ? "O" : undefined }));
+  const kinds: Choice[] = SHAPE_KINDS.map((k) => ({ value: k.kind, name: k.name, icon: k.kind, ...(k.kind === "ellipse" ? { key: "O" } : {}) }));
   let kindName = $derived(SHAPE_KINDS.find((k) => k.kind === state.shapeKind)?.name ?? "Shape");
 
   /** The icon of a tool's button: the shape tool shows the kind it draws. */
