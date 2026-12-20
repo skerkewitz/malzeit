@@ -40,11 +40,26 @@ or afterwards on a selection. Screenshots and other pictures can be pasted or dr
 board to draw on; they are the one kind of object made of pixels, and each picture is kept
 once however often it appears (ADR-6HNT3ZTP).
 
+malzeit is for sketches and quick ideas. It is not meant to replace Miro or Figma: designers
+keep their tools, and a large formal meeting is better served by Miro. It should still never
+feel boxed in, so a board can grow well past one screen (ADR-6HPH4XF4).
+
 To share a board, you open a room and send its link; whoever opens it types a screen name and
 joins, without an account (ADR-6HK9Y3J5). Everyone in the room draws at the same time, and
 everyone's pointer shows on the others' boards like a laser pointer; anyone can follow another
 person's view (ADR-6HM0645P). The room lives in the server's memory: it ends when the server
 stops, and each browser keeps a copy that can be shared again as a new room (ADR-6HM066BZ).
+
+## How large a board gets
+
+Most boards are small. About half are one screen of quick sketching that is never saved, a
+quarter are one screen that is saved, and about 15% spread over three by three screens for
+something more complex.
+
+"Big" has a number, taken from the largest of these: nine 4K screens full of handwriting,
+about 4,000 objects and 700,000 pen points. malzeit is measured against that size; larger
+boards work and get slower. The record has the measurements, what is built for it now and what
+waits until a benchmark or a real board shows the need (ADR-6HPH4XF4).
 
 ## First version
 

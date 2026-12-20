@@ -22,9 +22,9 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
   Images are the one bitmap object; their pictures are stored once by hash (ADR-6HNT3ZTP).
 - Browser app: Vite build, Svelte for the controls, plain TypeScript for the canvas engine,
   with no Svelte inside the engine (ADR-6HK9Y68F).
-- Live updates use Server-Sent Events and POST for now. Messages are JSON and do not depend on
-  the transport, which sits behind one interface on each side, because a switch to WebSocket
-  is expected (ADR-6HK9Y7A7).
+- Live updates use Server-Sent Events and POST on the Python server, and stay there until they
+  are measured to be a problem; no WebSocket is written for it. Messages are JSON and do not
+  depend on the transport, which sits behind one interface on each side (ADR-6HPH4VR6).
 
 ## Code layout
 

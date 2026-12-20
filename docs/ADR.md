@@ -20,14 +20,14 @@ checks that the table and the files agree and that every record cited exists.
 |---|---|---|---|
 | ADR-6HK9XVY0 | [Decisions are recorded as ADRs with IDs made from the time and the title](adr/6HK9XVY0-decisions-are-recorded-as-adrs-with-ids-made-from.md) | Accepted | 2026-12-18 |
 | ADR-6HK9XYQS | [Workflow skills come from the sker-project package, pinned in apm.yml](adr/6HK9XYQS-workflow-skills-come-from-the-sker-project-package.md) | Accepted | 2026-12-18 |
-| ADR-6HK9Y0TY | [What malzeit does is specified in OpenSpec, and changes go through OpenSpec change proposals](adr/6HK9Y0TY-what-malzeit-does-is-specified-in-openspec-and.md) | Accepted | 2026-12-18 |
+| ADR-6HK9Y0TY | [What malzeit does is specified in OpenSpec, and changes go through OpenSpec change proposals](adr/6HK9Y0TY-what-malzeit-does-is-specified-in-openspec-and.md) | Accepted; amended by ADR-6HPH4WQX | 2026-12-18 |
 | ADR-6HK9Y1XX | [malzeit ships as a release zip whose server is Python with the standard library only](adr/6HK9Y1XX-malzeit-ships-as-a-release-zip-whose-server-is.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y204 | [malzeit makes no requests to external services at run time](adr/6HK9Y204-malzeit-makes-no-requests-to-external-services-at.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y3J5 | [Rooms are joined through an unguessable link and a screen name, without accounts](adr/6HK9Y3J5-rooms-are-joined-through-an-unguessable-link-and-a.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y421 | [One person at a time drives the board, and control is handed over](adr/6HK9Y421-one-person-at-a-time-drives-the-board-and-control.md) | Superseded; superseded by ADR-6HM0645P | 2026-12-18 |
 | ADR-6HK9Y5RS | [The board is made of vector objects and saved as a JSON file](adr/6HK9Y5RS-the-board-is-made-of-vector-objects-and-saved-as-a.md) | Accepted; amended by ADR-6HNT3ZTP | 2026-12-18 |
 | ADR-6HK9Y68F | [The browser app is TypeScript built with Vite, with Svelte for the UI and plain TypeScript for the canvas](adr/6HK9Y68F-the-browser-app-is-typescript-built-with-vite-with.md) | Accepted | 2026-12-18 |
-| ADR-6HK9Y7A7 | [Live updates start with Server-Sent Events and POST behind a transport interface](adr/6HK9Y7A7-live-updates-start-with-server-sent-events-and.md) | Accepted | 2026-12-18 |
+| ADR-6HK9Y7A7 | [Live updates start with Server-Sent Events and POST behind a transport interface](adr/6HK9Y7A7-live-updates-start-with-server-sent-events-and.md) | Superseded; superseded by ADR-6HPH4VR6 | 2026-12-18 |
 | ADR-6HKAXG55 | [Feature branches are squash-merged into main until the first release, then into develop](adr/6HKAXG55-feature-branches-are-squash-merged-into-main-until.md) | Accepted | 2026-12-18 |
 | ADR-6HKC2RSF | [The canvas engine renders with the Canvas 2D API](adr/6HKC2RSF-the-canvas-engine-renders-with-the-canvas-2d-api.md) | Accepted | 2026-12-18 |
 | ADR-6HKP79KV | [Boards are saved as files through the browser and kept in its local storage](adr/6HKP79KV-boards-are-saved-as-files-through-the-browser-and.md) | Accepted; amended by ADR-6HM066BZ | 2026-12-18 |
@@ -37,3 +37,6 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HM066BZ | [A room's board lives in the server's memory while the server runs](adr/6HM066BZ-a-room-s-board-lives-in-the-server-s-memory-while.md) | Accepted; amends ADR-6HKP79KV | 2026-12-19 |
 | ADR-6HNT3ZTP | [Images are bitmap objects whose pictures are stored once by their hash](adr/6HNT3ZTP-images-are-bitmap-objects-whose-pictures-are.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-19 |
 | ADR-6HP8KHFY | [The controls sit around the board by how often they are used, with a quick bar at the selection](adr/6HP8KHFY-the-controls-sit-around-the-board-by-how-often.md) | Accepted; amends ADR-6HKVVH0Q | 2026-12-19 |
+| ADR-6HPH4VR6 | [Live updates stay on Server-Sent Events and POST until they are measured to be a problem](adr/6HPH4VR6-live-updates-stay-on-server-sent-events-and-post.md) | Accepted; supersedes ADR-6HK9Y7A7 | 2026-12-20 |
+| ADR-6HPH4WQX | [A general rule is specified once, in its own spec, for every object type](adr/6HPH4WQX-a-general-rule-is-specified-once-in-its-own-spec.md) | Accepted; amends ADR-6HK9Y0TY | 2026-12-20 |
+| ADR-6HPH4XF4 | [malzeit is for sketches, and a board is built to hold nine full 4K screens](adr/6HPH4XF4-malzeit-is-for-sketches-and-a-board-is-built-to.md) | Accepted | 2026-12-20 |

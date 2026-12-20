@@ -199,7 +199,8 @@ A release is an annotated tag `v<version>` on `main`, with the version of
 release with the zip attached and the tag's message as its text.
 
 The server's room interface takes and gives JSON; live updates come as Server-Sent Events,
-behind one transport interface in `web/src/room/`, so that WebSocket can replace them later.
+behind one transport interface in `web/src/room/`. They stay that way until they are measured
+to be a problem ([ADR-6HPH4VR6](docs/adr/6HPH4VR6-live-updates-stay-on-server-sent-events-and-post.md)).
 
 | Request | What it does |
 |---|---|
