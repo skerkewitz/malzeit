@@ -60,10 +60,11 @@ units for thin, 24 for medium and 36 for thick.
 
 ### Requirement: Style applies to the selection
 Picking a style while objects are selected SHALL change the selected objects and become the
-style for new objects. A line colour SHALL change every selected object but notes and Mermaid
-diagrams, a note colour every selected note. Mermaid diagrams SHALL keep their look. A width
-SHALL change the selected strokes, lines, arrows and shapes, and set the size of selected texts
-as for new text. A fill or outline style SHALL change the selected shapes.
+style for new objects. A line colour SHALL change every selected object but notes, Mermaid
+diagrams and images, a note colour every selected note. Mermaid diagrams and images SHALL keep
+their look. A width SHALL change the selected strokes, lines, arrows and shapes, and set the
+size of selected texts as for new text. A fill or outline style SHALL change the selected
+shapes.
 
 #### Scenario: Recolour a selection
 - **WHEN** a black rectangle and a black stroke are selected and the user picks red
@@ -76,6 +77,10 @@ as for new text. A fill or outline style SHALL change the selected shapes.
 #### Scenario: A diagram in the selection
 - **WHEN** a black rectangle and a Mermaid diagram are selected and the user picks red and thick
 - **THEN** the rectangle is red and thick, and the diagram looks as before
+
+#### Scenario: Recolour a mixed selection
+- **WHEN** a rectangle and an image are selected and the user picks red
+- **THEN** the rectangle is red and the image is unchanged
 
 #### Scenario: Fill a selection
 - **WHEN** a rectangle, a cylinder and a stroke are selected and the user picks light orange and dotted

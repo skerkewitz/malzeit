@@ -211,10 +211,8 @@ class AppHandler(SimpleHTTPRequestHandler):
             room.close_stream(client, stream)
 
     def _hang_up(self) -> None:
-        try:
+        with contextlib.suppress(OSError):
             self.connection.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
 
     def list_directory(self, path):
         self.send_error(404)

@@ -188,6 +188,7 @@ test.describe("an image on the board", () => {
     expect(moved.y2).toBeCloseTo(200 + 2 * 100, 0);
   });
 
+  // (drawing-style spec, "Style applies to the selection")
   test("Recolour a mixed selection", async ({ board }) => {
     const image = await screenshot(board);
     await board.press("r");
@@ -199,6 +200,7 @@ test.describe("an image on the board", () => {
     expect(rect).toMatchObject({ type: "shape", shape: "rect", color: "#e03131" });
   });
 
+  // (undo-history spec, "Image changes in the history")
   test("Undo a paste", async ({ board }) => {
     await screenshot(board);
     await board.press("Control+z");
@@ -230,6 +232,7 @@ test.describe("the image in the inspector", () => {
     expect((await images(board))[0]).toMatchObject({ id: image.id, name: "Delete me" });
   });
 
+  // (undo-history spec, "Image changes in the history")
   test("Undo a name", async ({ board }) => {
     await screenshot(board);
     const panel = inspector(board);
@@ -312,6 +315,7 @@ test.describe("images in files and on the clipboard", () => {
     await expect(page.getByRole("alert")).toContainText(/cannot draw/);
   });
 
+  // (clipboard spec, "Copied images keep their pictures")
   test("Between tabs: a copied image pastes into another tab with its picture", async ({ board, context }) => {
     await pastePicture(board, "screenshot", 400, 300);
     const [image] = await images(board);

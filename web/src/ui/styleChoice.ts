@@ -6,7 +6,7 @@ import { DEFAULT_TEXT_SIZE, WIDTHS, type BoardObject, type EngineState, type Out
 const STYLED_TYPES = new Set<BoardObject["type"]>(["stroke", "line", "arrow", "shape", "text"]);
 
 /** The objects that keep their look when the selection is restyled (drawing-style spec, "Style
- * applies to the selection"; images spec, "Style leaves images alone"). */
+ * applies to the selection"). */
 const KEEP_LOOK = new Set<BoardObject["type"]>(["mermaid", "image"]);
 
 /** The tools whose new objects take a line colour and a width. */

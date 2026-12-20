@@ -104,34 +104,6 @@ and shared in a room.
 - **WHEN** the user selects an image, types "Login error" as its name and saves the board
 - **THEN** the file holds the image with the name "Login error", and opening it shows the name again
 
-### Requirement: Image changes in the history
-Adding images by one paste or one drop SHALL be one change that can be undone. Changing an
-image's name or description SHALL be one change from the first change in the field until the
-field is left.
-
-#### Scenario: Undo a paste
-- **WHEN** the user pastes a screenshot and undoes
-- **THEN** the image is gone
-
-#### Scenario: Undo a name
-- **WHEN** the user types a name for an image, leaves the field and undoes
-- **THEN** the image has no name
-
-### Requirement: Style leaves images alone
-Changing the colour or line width of a selection SHALL leave the images in it as they are.
-
-#### Scenario: Recolour a mixed selection
-- **WHEN** a rectangle and an image are selected and the user picks red
-- **THEN** the rectangle is red and the image is unchanged
-
-### Requirement: Copied images keep their pictures
-Copying images and pasting them in another tab of malzeit, or in a room, SHALL bring their
-pictures with them.
-
-#### Scenario: Between tabs
-- **WHEN** the user copies an image in one tab and pastes in another tab
-- **THEN** the other tab's board shows the same picture
-
 ### Requirement: Images in a room
 In a room, an image someone adds SHALL appear on everyone's board. Until its picture has
 arrived, a grey box of the image's size SHALL mark its place. Sharing a board with images and
