@@ -1,17 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { FIRST_VERSION, FORMAT_VERSION, MAX_SOURCE, parseBoard, serializeBoard } from "../src/engine/format";
+import { checkedObject, FORMAT_VERSION, MAX_SOURCE, parseBoard, readStored, serializeBoard, storedForm } from "../src/engine/format";
+import { encodePoints } from "../src/engine/strokes";
 import { pictureFrom, toBase64, type Picture } from "../src/engine/picture";
-import type { BoardObject, ImageObject, LineObject } from "../src/engine/types";
+import type { BoardObject, ImageObject, ConnectorObject, ShapeObject } from "../src/engine/types";
 import { jpegHeader, pngHeader } from "./pictureBytes";
 
 const c = { color: "#1e1e1e", width: 3 };
 const stroke: BoardObject = { id: "s", type: "stroke", points: [0, 0, 10, 10], ...c };
-const line: BoardObject = { id: "l", type: "line", x1: 0, y1: 0, x2: 50, y2: 0, color: "#e03131", width: 6 };
-const rect: BoardObject = { id: "r", type: "rect", x: 0, y: 0, w: 100, h: 50, ...c };
-const ellipse: BoardObject = { id: "e", type: "ellipse", x: 200, y: 0, w: 100, h: 50, ...c };
+const line: BoardObject = { id: "l", type: "connector", x1: 0, y1: 0, x2: 50, y2: 0, color: "#e03131", width: 6 };
+const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 100, h: 50, ...c };
+/** The rectangle as files of version 1 and 2 hold it. */
+const oldRect = { id: "r", type: "rect", x: 0, y: 0, w: 100, h: 50, ...c };
+const ellipse: BoardObject = { id: "e", type: "shape", shape: "ellipse", x: 200, y: 0, w: 100, h: 50, ...c };
 const text: BoardObject = { id: "t", type: "text", x: 0, y: 100, text: "hello\nworld", size: 24, color: "#1971c2" };
 const note: BoardObject = { id: "n", type: "note", x: 0, y: 200, w: 200, h: 200, text: "API", color: "#fcc2d7" };
-const arrow: LineObject = { id: "a", type: "arrow", x1: 100, y1: 25, x2: 100, y2: 300, ...c, start: { id: "r", fx: 1, fy: 0.5 }, end: { id: "n", fx: 0.5, fy: 0.5 } };
+const arrow: ConnectorObject = { id: "a", type: "connector", endHead: "arrow", x1: 100, y1: 25, x2: 100, y2: 300, ...c, start: { id: "r", fx: 1, fy: 0.5 }, end: { id: "n", fx: 0.5, fy: 0.5 } };
 const diagram: BoardObject = { id: "m", type: "mermaid", x: 300, y: 0, w: 240, h: 120, source: "flowchart LR\n  A --> B" };
 const png = pictureFrom(pngHeader(800, 450, 100))!;
 const jpeg = pictureFrom(jpegHeader(640, 480))!;
@@ -21,7 +24,7 @@ const photo: ImageObject = { id: "p", type: "image", x: 0, y: 1000, w: 640, h: 4
 const pictures = new Map<string, Picture>([png, jpeg].map((p) => [p.name, p]));
 const pictureOf = (name: string) => pictures.get(name);
 
-/** A version 2 text with `objects` and the given `images` table. */
+/** A text of this version with `objects` and the given `images` table. */
 function withImages(objects: unknown[], images: unknown): string {
   return JSON.stringify({ malzeit: FORMAT_VERSION, objects, images });
 }
@@ -33,14 +36,14 @@ describe("serializeBoard and parseBoard", () => {
     expect(parseBoard(text_)).toEqual({ objects: all, pictures: [] });
   });
 
-  it("write a board without images as version 1, which malzeit 0.1.0 reads", () => {
+  it("write every board in this version, also one that malzeit 0.1.0 could show (ADR-6HRH9KN6)", () => {
     const data = JSON.parse(serializeBoard([rect, note, arrow], pictureOf));
-    expect(data).toEqual({ malzeit: FIRST_VERSION, objects: [rect, note, arrow] });
+    expect(data).toEqual({ malzeit: FORMAT_VERSION, objects: [rect, note, arrow] });
   });
 
-  it("write a board with images as version 2, with each picture once", () => {
+  it("write a board with images with each picture once", () => {
     const data = JSON.parse(serializeBoard([shot, rect, copy, photo], pictureOf));
-    expect(data.malzeit).toBe(2);
+    expect(data.malzeit).toBe(FORMAT_VERSION);
     expect(data.objects).toEqual([shot, rect, copy, photo]);
     expect(data.images).toEqual({
       [png.name]: { type: "image/png", data: toBase64(png.bytes) },
@@ -99,7 +102,7 @@ describe("serializeBoard and parseBoard", () => {
 
   it("refuse a newer version", () => {
     expect(parseBoard(JSON.stringify({ malzeit: FORMAT_VERSION + 1, objects: [rect] }))).toEqual({ error: "newer" });
-    expect(FORMAT_VERSION).toBe(2);
+    expect(FORMAT_VERSION).toBe(5);
   });
 
   it("refuse an object malzeit cannot draw, and two objects with one id", () => {
@@ -118,8 +121,144 @@ describe("serializeBoard and parseBoard", () => {
   it("drop the bindings to objects that are not in the file", () => {
     const result = parseBoard(serializeBoard([rect, arrow]));
     if (!("objects" in result)) throw new Error("refused");
-    const a = result.objects[1] as LineObject;
+    const a = result.objects[1] as ConnectorObject;
     expect(a.start).toEqual({ id: "r", fx: 1, fy: 0.5 });
     expect(a.end).toBeUndefined();
+  });
+});
+
+describe("shapes in files (board-files spec, ADR-6HPC35GD)", () => {
+  const diamond: ShapeObject = { id: "d", type: "shape", shape: "diamond", x: 0, y: 0, w: 100, h: 60, ...c };
+  const full: ShapeObject = {
+    id: "f",
+    type: "shape",
+    shape: "cylinder",
+    x: 10,
+    y: 20,
+    w: 120,
+    h: 160,
+    color: "#1971c2",
+    width: 6,
+    fill: "#f1f3f5",
+    outline: "dashed",
+    text: "orders",
+    textSize: 36,
+    fit: "grow",
+  };
+
+  it("read the rectangles and ellipses of malzeit 0.1.0 as shapes of that kind", () => {
+    const old = JSON.stringify({ malzeit: 1, objects: [oldRect, { id: "e", type: "ellipse", x: 200, y: 0, w: 100, h: 50, ...c }] });
+    expect(parseBoard(old)).toEqual({ objects: [rect, ellipse], pictures: [] });
+  });
+
+  it("read a file of malzeit 0.2.0 with rectangles, an ellipse and an image", () => {
+    const old = withImages([oldRect, { id: "e", type: "ellipse", x: 200, y: 0, w: 100, h: 50, ...c }, shot], { [png.name]: { type: "image/png", data: toBase64(png.bytes) } });
+    const result = parseBoard(old.replace('"malzeit":3', '"malzeit":2'));
+    expect(result).toEqual({ objects: [rect, ellipse, shot], pictures: [png] });
+  });
+
+  it("write a board with a new kind with its images", () => {
+    expect(JSON.parse(serializeBoard([rect, diamond]))).toEqual({ malzeit: FORMAT_VERSION, objects: [rect, diamond] });
+    const data = JSON.parse(serializeBoard([diamond, shot], pictureOf));
+    expect(data.objects).toEqual([diamond, shot]);
+    expect(Object.keys(data.images)).toEqual([png.name]);
+  });
+
+  it("round-trip every property of a shape", () => {
+    expect(parseBoard(serializeBoard([full, rect]))).toEqual({ objects: [full, rect], pictures: [] });
+  });
+
+  it("take any fill colour, with or without transparency", () => {
+    const result = parseBoard(JSON.stringify({ malzeit: 3, objects: [{ ...diamond, fill: "#1971C240" }] }));
+    expect(result).toEqual({ objects: [{ ...diamond, fill: "#1971c240" }], pictures: [] });
+  });
+
+  it("leave out properties at their default", () => {
+    const result = parseBoard(JSON.stringify({ malzeit: 3, objects: [{ ...diamond, outline: "solid", text: "", textSize: 24, fit: "shrink" }] }));
+    expect(result).toEqual({ objects: [diamond], pictures: [] });
+  });
+
+  it("refuse an unknown kind, a broken fill, outline, text size or fit", () => {
+    for (const bad of [
+      { ...diamond, shape: "hexagon" },
+      { ...diamond, fill: "red" },
+      { ...diamond, fill: "#12345" },
+      { ...diamond, outline: "wavy" },
+      { ...diamond, text: 7 },
+      { ...diamond, textSize: 0 },
+      { ...diamond, fit: "squeeze" },
+    ]) {
+      expect(parseBoard(JSON.stringify({ malzeit: 3, objects: [bad] }))).toEqual({ error: "invalid" });
+    }
+  });
+
+  it("turn an old rectangle from a room into a shape, as the check of incoming objects does", () => {
+    expect(checkedObject(oldRect)).toEqual(rect);
+    expect(checkedObject({ ...full, extra: 1 })).toEqual(full);
+  });
+
+  it("keep the board for the browser's storage in this version, shapes as shapes", () => {
+    expect(storedForm([rect, note, full])).toEqual({ malzeit: FORMAT_VERSION, objects: [rect, note, full] });
+  });
+});
+
+describe("strokes in files (board-files spec, ADR-6HRH9JCS)", () => {
+  const drawn: BoardObject = { id: "k", type: "stroke", points: [10.12345, 20.98765, 12.5, 21.0001, 15.04, 19.96], ...c };
+  const onTenth: BoardObject = { ...drawn, points: [10.1, 21, 12.5, 21, 15, 20] };
+
+  it("write a stroke's points as compact text, rounded to a tenth", () => {
+    const data = JSON.parse(serializeBoard([drawn]));
+    expect(data.objects[0]).toEqual({ ...drawn, points: encodePoints(onTenth.points) });
+    expect(parseBoard(JSON.stringify(data))).toEqual({ objects: [onTenth], pictures: [] });
+  });
+
+  it("read the points of strokes from version 1 to 3 as lists, rounded to a tenth", () => {
+    for (const malzeit of [1, 2, 3]) {
+      expect(parseBoard(JSON.stringify({ malzeit, objects: [drawn] }))).toEqual({ objects: [onTenth], pictures: [] });
+    }
+  });
+
+  it("refuse a list of points in this version, and text that is not points", () => {
+    expect(parseBoard(JSON.stringify({ malzeit: FORMAT_VERSION, objects: [drawn] }))).toEqual({ error: "invalid" });
+    for (const points of ["", "A", "!!", "g", "ABC", 7]) {
+      expect(parseBoard(JSON.stringify({ malzeit: FORMAT_VERSION, objects: [{ ...drawn, points }] }))).toEqual({ error: "invalid" });
+    }
+    expect(parseBoard(JSON.stringify({ malzeit: 3, objects: [{ ...drawn, points: encodePoints(onTenth.points) }] }))).toEqual({ error: "invalid" });
+  });
+
+  it("take a list of points from a room only when asked to", () => {
+    expect(readStored(drawn)).toBeNull();
+    expect(readStored(drawn, { either: true })).toEqual(onTenth);
+    expect(readStored({ ...drawn, points: encodePoints(drawn.points as number[]) })).toEqual(onTenth);
+  });
+});
+
+describe("connectors in files (board-files spec, ADR-6HRP3AY2)", () => {
+  const full = { id: "k", type: "connector", x1: 0, y1: 0, x2: 100, y2: 50, ...c, startHead: "hollow-diamond", endHead: "triangle", dash: "dotted", route: "curve", bend: -30 };
+
+  it("round-trip a connector with every property", () => {
+    expect(parseBoard(serializeBoard([full as BoardObject]))).toEqual({ objects: [full], pictures: [] });
+  });
+
+  it("leave out the defaults and a head of none", () => {
+    expect(checkedObject({ ...full, startHead: "none", endHead: "none", dash: "solid", route: "straight", bend: undefined })).toEqual({ id: "k", type: "connector", x1: 0, y1: 0, x2: 100, y2: 50, ...c });
+  });
+
+  it("refuse a property malzeit cannot draw", () => {
+    for (const wrong of [{ startHead: "star" }, { endHead: 3 }, { dash: "wavy" }, { route: "spline" }, { bend: "deep" }, { bend: Infinity }]) {
+      expect(checkedObject({ ...full, ...wrong })).toBeNull();
+    }
+  });
+
+  it("read lines and arrows of format 4 and older as connectors, an arrow with an open arrow at its end", () => {
+    const old = { malzeit: 4, objects: [{ id: "l", type: "line", x1: 0, y1: 0, x2: 50, y2: 0, color: "#e03131", width: 6 }, { ...arrow, type: "arrow", endHead: undefined }, rect, note] };
+    const board = parseBoard(JSON.stringify(old));
+    expect(board).toEqual({ objects: [{ id: "l", type: "connector", x1: 0, y1: 0, x2: 50, y2: 0, color: "#e03131", width: 6 }, arrow, rect, note], pictures: [] });
+  });
+
+  it("read an old arrow from a room whose end head was set to none as a connector without heads", () => {
+    const raw = { id: "a", type: "arrow", x1: 0, y1: 0, x2: 10, y2: 0, ...c, endHead: "none" };
+    expect(checkedObject(raw)).toEqual({ id: "a", type: "connector", x1: 0, y1: 0, x2: 10, y2: 0, ...c });
+    expect(checkedObject({ ...raw, endHead: "bar" })).toMatchObject({ endHead: "bar" });
   });
 });

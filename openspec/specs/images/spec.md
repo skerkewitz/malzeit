@@ -86,9 +86,9 @@ case the PNG SHALL be stored.
 - **THEN** the picture is stored as a JPEG, smaller than 5 MB
 
 ### Requirement: Pictures that are too large
-A picture that is still larger than 4 MB (4,194,304 bytes) after scaling and encoding, or that
-the browser cannot read, SHALL NOT be added: a message SHALL say why, and the board SHALL stay
-as it was.
+A picture that is still larger than the server takes for one picture (see "Limits on room
+pictures" in `server`) after scaling and encoding, in a room or not, or that the browser cannot
+read, SHALL NOT be added: a message SHALL say why, and the board SHALL stay as it was.
 
 #### Scenario: A broken file
 - **WHEN** the user drops a file named `photo.jpg` that does not hold a picture
@@ -104,34 +104,6 @@ and shared in a room.
 - **WHEN** the user selects an image, types "Login error" as its name and saves the board
 - **THEN** the file holds the image with the name "Login error", and opening it shows the name again
 
-### Requirement: Image changes in the history
-Adding images by one paste or one drop SHALL be one change that can be undone. Changing an
-image's name or description SHALL be one change from the first change in the field until the
-field is left.
-
-#### Scenario: Undo a paste
-- **WHEN** the user pastes a screenshot and undoes
-- **THEN** the image is gone
-
-#### Scenario: Undo a name
-- **WHEN** the user types a name for an image, leaves the field and undoes
-- **THEN** the image has no name
-
-### Requirement: Style leaves images alone
-Changing the colour or line width of a selection SHALL leave the images in it as they are.
-
-#### Scenario: Recolour a mixed selection
-- **WHEN** a rectangle and an image are selected and the user picks red
-- **THEN** the rectangle is red and the image is unchanged
-
-### Requirement: Copied images keep their pictures
-Copying images and pasting them in another tab of malzeit, or in a room, SHALL bring their
-pictures with them.
-
-#### Scenario: Between tabs
-- **WHEN** the user copies an image in one tab and pastes in another tab
-- **THEN** the other tab's board shows the same picture
-
 ### Requirement: Images in a room
 In a room, an image someone adds SHALL appear on everyone's board. Until its picture has
 arrived, a grey box of the image's size SHALL mark its place. Sharing a board with images and
@@ -146,10 +118,35 @@ joining a room SHALL bring the pictures with the board.
 - **THEN** the colleague's board shows both pictures
 
 ### Requirement: A room without space for a picture
-When the server refuses a picture because the room's pictures would pass their limit, malzeit
-SHALL say that the room has no space for more pictures, and the image SHALL NOT be on anyone's
-board. Sharing a board whose pictures pass the limit SHALL fail with the same message.
+When the server refuses a picture because the room's pictures would pass their limit (see
+"Limits on room pictures" in `server`), malzeit SHALL say that the room has no space for more
+pictures, and the image SHALL NOT be on anyone's board. Sharing a board whose pictures pass the
+limit SHALL fail with the same message.
 
 #### Scenario: The room is full
-- **WHEN** a room already holds 99 MB of pictures and the user pastes a picture of 2 MB
+- **WHEN** a room's pictures are 1 MB short of their limit and the user pastes a picture of 2 MB
 - **THEN** a message says the room has no space for more pictures, and no one sees the image
+
+### Requirement: Pasted pictures with too many pixels
+A PNG or JPEG the user pastes or drops whose header declares more than 100,000,000 pixels SHALL
+NOT be added and SHALL NOT be decoded: a message SHALL say that it has more than 100 million
+pixels, and the board SHALL stay as it was. A smaller one SHALL be scaled down as "Large
+pictures are scaled down" says.
+
+#### Scenario: A picture that declares 30,000 by 30,000 pixels is dropped
+- **WHEN** the user drops a PNG whose header declares 30,000 by 30,000 pixels
+- **THEN** a message says the picture has more than 100 million pixels and was not added, and the board is unchanged
+
+#### Scenario: A 48-megapixel photo
+- **WHEN** the user pastes a JPEG photo of 8000 by 6000 pixels
+- **THEN** the image is added, its picture scaled down to at most 4,000,000 pixels
+
+### Requirement: Received pictures with too many pixels
+A stored picture whose header declares more than 16,000,000 pixels SHALL NOT be decoded or
+shown, whether it comes from a file, the clipboard, the browser's storage or a room. A file or
+clipboard content that holds one SHALL be refused as content malzeit cannot draw; in a room the
+image SHALL stay a grey box.
+
+#### Scenario: A file with a picture of too many pixels
+- **WHEN** the user opens a `.malzeit` file whose image's picture declares 30,000 by 30,000 pixels
+- **THEN** a message says the file holds something malzeit cannot draw, and the board is unchanged

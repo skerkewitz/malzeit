@@ -24,7 +24,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="export-title" oncancel={(e) => { e.preventDefault(); answer(null); }}>
+<dialog class="ui-dialog" bind:this={dialog} aria-labelledby="export-title" oncancel={(e) => { e.preventDefault(); answer(null); }}>
   <h2 id="export-title">Export</h2>
   <p class="what">
     {selected === 0 ? "The whole board" : selected === 1 ? "The selected object" : `The ${selected} selected objects`}
@@ -47,20 +47,6 @@
 <style>
   dialog {
     max-width: 480px;
-    padding: 20px 24px;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-    font-size: 14px;
-  }
-
-  dialog::backdrop {
-    background: rgba(0, 0, 0, 0.15);
-  }
-
-  h2 {
-    margin: 0 0 8px;
-    font-size: 16px;
   }
 
   .what {
@@ -86,26 +72,5 @@
     align-items: center;
     gap: 4px;
     cursor: pointer;
-  }
-
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-
-  button {
-    padding: 6px 14px;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    background: #fff;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .primary {
-    border-color: #1971c2;
-    background: #1971c2;
-    color: #fff;
   }
 </style>

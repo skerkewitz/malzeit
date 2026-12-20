@@ -1,0 +1,78 @@
+[
+  {
+    "name": "An object malzeit does not draw is kept by the server and left out by browsers",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"add": {"id": "c", "type": "comet", "x": 0, "y": 0}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "comet", "x": 0, "y": 0}
+    ],
+    "drawn_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A set that makes an object undrawable is kept by the server and left out by browsers",
+    "note": "A browser that joins later gets the server's board, leaves the note out entirely and so shows another board than the browsers that were there: see the README.",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"color": "#000000"}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#000000"}
+    ],
+    "drawn_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A property malzeit does not know is kept by both",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"z": 1}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "z": 1}
+    ]
+  },
+  {
+    "name": "An object malzeit does not draw on the board at the start can still be removed",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "comet", "x": 0, "y": 0}
+    ],
+    "changes": [
+      {"patches": [{"remove": "c"}, {"set": "a", "props": {"x": 5}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 5, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A set of an object a browser left out does nothing there",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [
+        {"add": {"id": "c", "type": "comet", "x": 0, "y": 0}},
+        {"set": "c", "props": {"x": 5}}
+      ]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "comet", "x": 5, "y": 0}
+    ],
+    "drawn_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  }
+]

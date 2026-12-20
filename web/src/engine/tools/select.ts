@@ -1,11 +1,13 @@
 // The Select and Lasso tools: pick objects, move them, resize them, move the ends of a line
 // (selection and move-and-resize specs, design of add-selection).
 import type { Change } from "../board";
-import { bindTo, followUps, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
+import { bendHandle, bentTo } from "../connectorPath";
+import { bindTo, followUps, outlinesIn, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
 import { constrainLine } from "../geometry";
-import { hits } from "../hit";
+import { hits, insideShape } from "../hit";
+import { grown } from "../shapes";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
-import type { BoardObject } from "../types";
+import type { BoardObject, ConnectorObject } from "../types";
 import { ERASER_REACH } from "./eraser";
 import { cornersOf, drawHighlight, FRAME_GAP, HANDLE_REACH, selectedObjects, singleLine, widen } from "./handles";
 import type { Point, Tool, ToolContext } from "./tool";
@@ -24,6 +26,7 @@ type Drag =
   | { kind: "move"; start: Point; originals: BoardObject[] }
   | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; keepRatio: boolean; shift: boolean; last: Point }
   | { kind: "end"; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; target: Target | null }
+  | { kind: "bend"; start: Point; original: ConnectorObject; grab: Point }
   | { kind: "box"; start: Point; end: Point; add: boolean }
   | { kind: "lasso"; points: number[]; add: boolean };
 
@@ -110,6 +113,12 @@ export class SelectTool implements Tool {
         drag.last = p;
         this.endTo();
         return;
+      case "bend":
+        this.put(
+          [bentTo(drag.original, { x: drag.grab.x + p.x - drag.start.x, y: drag.grab.y + p.y - drag.start.y }, outlinesIn(drag.original, this.ctx.board.objects, this.ctx.measure))],
+          false,
+        );
+        return;
       case "box":
         drag.end = p;
         this.ctx.previewChanged();
@@ -140,6 +149,7 @@ export class SelectTool implements Tool {
         this.recordChanges(drag.originals);
         return;
       case "end":
+      case "bend":
         this.recordChanges([drag.original]);
         return;
       case "box":
@@ -161,14 +171,14 @@ export class SelectTool implements Tool {
     const drag = this.drag;
     this.drag = { kind: "none" };
     if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
-    else if (drag.kind === "end") this.restore([drag.original]);
+    else if (drag.kind === "end" || drag.kind === "bend") this.restore([drag.original]);
     this.ctx.previewChanged();
   }
 
   /** `o` without the bindings to objects that do not move with the selection (connectors spec,
    * "Unstick"). */
   private unbindOutside(o: BoardObject): BoardObject {
-    if (o.type !== "line" && o.type !== "arrow") return o;
+    if (o.type !== "connector") return o;
     let next = o;
     for (const which of ["start", "end"] as const) {
       const binding = next[which];
@@ -224,7 +234,7 @@ export class SelectTool implements Tool {
     if (handle?.kind === "resize") {
       const { corner, anchor } = handle;
       this.hovered = (corner.x - anchor.x) * (corner.y - anchor.y) > 0 ? "nwse-resize" : "nesw-resize";
-    } else if (handle?.kind === "end") this.hovered = "move";
+    } else if (handle?.kind === "end" || handle?.kind === "bend") this.hovered = "move";
     else {
       const target = this.objectAt(p);
       this.hovered = target && (!this.lasso || this.ctx.selection.has(target.id)) ? "move" : "default";
@@ -232,8 +242,15 @@ export class SelectTool implements Tool {
   }
 
   doubleClick(p: Point): void {
-    // A text, note or diagram under a line, such as one with a connector's end on it, still opens.
-    const target = this.objectAt(p, (o) => o.type === "text" || o.type === "note" || o.type === "mermaid");
+    // A text, note, diagram or shape under a line, such as one with a connector's end on it,
+    // still opens; a shape also inside its outline when it has no fill (selection spec).
+    const target =
+      this.objectAt(p, (o) => o.type === "text" || o.type === "note" || o.type === "mermaid" || o.type === "shape") ??
+      this.shapeAround(p);
+    if (target?.type === "shape") {
+      this.writeShape(target.id);
+      return;
+    }
     if (target?.type === "mermaid") {
       // Its source editor opens, with the diagram selected (selection spec).
       this.ctx.selection.clear();
@@ -248,6 +265,15 @@ export class SelectTool implements Tool {
     // Opened through its middle, so the text tool cannot miss it and start a new text.
     const box = bounds(target, this.ctx.measure);
     this.writing = this.ctx.openForWriting(target.type, { x: box.x + box.w / 2, y: box.y + box.h / 2 });
+  }
+
+  /** Opens the text of the shape `id` for writing, with nothing selected (shape-text spec,
+   * "Write in a shape"). */
+  writeShape(id: string): void {
+    this.finish();
+    this.ctx.selection.clear();
+    this.ctx.selectionChanged();
+    this.writing = this.ctx.openShapeText(id);
   }
 
   viewChanged(): void {
@@ -277,6 +303,16 @@ export class SelectTool implements Tool {
     return null;
   }
 
+  /** The topmost shape whose outline `p` is inside. */
+  private shapeAround(p: Point): BoardObject | null {
+    const objects = this.ctx.board.objects;
+    for (let i = objects.length - 1; i >= 0; i--) {
+      const o = objects[i];
+      if (o.type === "shape" && !this.ctx.editing.has(o.id) && insideShape(o, p.x, p.y)) return o;
+    }
+    return null;
+  }
+
   /** A drag on a handle of the selection, if `p` is on one. */
   private handleAt(p: Point, shift: boolean): Drag | null {
     const { board, selection, measure } = this.ctx;
@@ -288,6 +324,8 @@ export class SelectTool implements Tool {
         const end = which === 1 ? { x: line.x1, y: line.y1 } : { x: line.x2, y: line.y2 };
         if (near(end)) return { kind: "end", start: p, original: line, which, shift, last: p, target: null };
       }
+      const mid = bendHandle(line, outlinesIn(line, board.objects, measure));
+      if (mid && near(mid)) return { kind: "bend", start: p, original: line, grab: mid };
       return null;
     }
     const box = boundsOf(selectedObjects(board.objects, selection), measure);
@@ -367,12 +405,13 @@ export class SelectTool implements Tool {
     let sy = scale(anchor.y, corner.y + last.y - start.y, corner.y - anchor.y);
     if (drag.keepRatio || drag.shift) sx = sy = Math.max(sx, sy);
     const t = scalingAbout(anchor.x, anchor.y, sx, sy);
-    this.put(drag.originals.map((o) => this.unbindOutside(transform(o, t))));
+    // A shape that grows stays as tall as its text needs (shape-text spec).
+    this.put(drag.originals.map((o) => this.unbindOutside(transform(o, t))).map((o) => (o.type === "shape" ? grown(o, this.ctx.measure) : o)));
   }
 
   private endTo(): void {
     const drag = this.drag;
-    if (drag.kind !== "end" || (drag.original.type !== "line" && drag.original.type !== "arrow")) return;
+    if (drag.kind !== "end" || drag.original.type !== "connector") return;
     const o = drag.original;
     const [fx, fy] = drag.which === 1 ? [o.x2, o.y2] : [o.x1, o.y1];
     const [ex, ey] = drag.which === 1 ? [o.x1, o.y1] : [o.x2, o.y2];

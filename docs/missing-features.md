@@ -1,0 +1,146 @@
+# What malzeit is missing
+
+malzeit was meant as a hybrid of Miro, Figma and an endless-canvas sketch tool. This page
+compares version 0.2.0 (December 2026) with Miro, Figma (FigJam for whiteboarding, Figma Design
+for UI design) and Excalidraw, the closest browser-based sketch tool, and says which of the
+missing features malzeit should get and when. The plan that follows from it is the second
+version in `docs/vision.md`.
+
+## Comparison
+
+For malzeit, "Yes" means the behaviour is specified in `openspec/specs/`. The other columns come
+from the products' feature pages and general knowledge of them; the FigJam column is the least
+certain.
+
+### Drawing
+
+| Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
+|---|---|---|---|---|
+| Pen ready at once, smoothed | Pen, behind a tool | Marker | Yes | **Yes, pen ready on load** |
+| Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow |
+| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Six light fills, dashed and dotted outlines and connectors, 6 colours, 3 widths; no opacity control |
+| Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
+| Arrows that stick to shapes | Yes | Yes | Yes | Yes |
+| Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with eight heads |
+| Shape recognition | Yes | Not known | No | **Yes: live, and tidy-up afterwards** |
+| Eraser | Yes | Yes | Yes | Yes, whole objects |
+| Mermaid | Through apps or AI | Through plugins | One-way conversion into shapes | **Live block, source stays editable** |
+| Sticky notes | Yes | Yes | No real notes | Yes |
+| Pasted pictures | Yes | Yes | Yes | Yes |
+| Embeds (video, web pages, PDF) | Yes | Some | Some | No |
+
+### Organising the board
+
+| Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
+|---|---|---|---|---|
+| Frames or sections | Yes | Yes | Yes | No |
+| Group, lock, bring to front or back | Yes | Yes | Yes | No |
+| Align, distribute, snap, grid | Yes | Yes | Yes | No, only arrow ends snap |
+| Templates or libraries | 7,000+ | Many | Community libraries | No |
+| Search on the board | Yes | Yes | Yes | No |
+| Selection, undo, copy and paste | Yes | Yes | Yes | Yes, with per-person undo in rooms |
+
+### Working together
+
+| Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
+|---|---|---|---|---|
+| Live editing together | Yes | Yes | Yes | Yes |
+| Pointers, following a person | Yes | Yes | Yes, plus a laser tool | Yes |
+| Joining | Account | Account | Link | Link and screen name |
+| Comments | Yes | Yes | Paid plan | No |
+| Voting, timer, stamps | Yes | Yes | No | No |
+| Presentation from frames | Yes | Separate product | Paid plan | No |
+| Version history | Yes | Yes | Paid plan | Files only; undo lasts for the page visit |
+| AI | A lot | Yes | Text to diagram | No |
+
+### Files and running it
+
+| Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
+|---|---|---|---|---|
+| Export | PNG, PDF | PNG, SVG, PDF | PNG, SVG with the board inside | PNG, SVG, copy as image |
+| Open file format | No | No | JSON | JSON |
+| Runs without the internet | No | No | Self-hosting needs Node and a collaboration server | **Zip and Python, contacts nothing** |
+| Phone and touch | Apps | View only | Works | Works, but awkward |
+
+### UI design (Figma's area)
+
+| Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
+|---|---|---|---|---|
+| Low-fidelity wireframe pieces (window, button, input) | Wireframe library | Templates and widgets | Community libraries | No |
+| Vector paths, boolean operations | No | Yes | No | No |
+| Components, variants, auto layout, constraints | No | Yes | No | No |
+| Clickable prototypes | Basic | Yes | No | No |
+| Hand-off to developers (measurements, CSS) | No | Yes | No | No |
+
+## What malzeit should get
+
+**Next** is the second version. **Later** is wanted, after it. **Unclear** needs an idea of how
+it would work before it can be planned. **Good for now** works, could be better, and waits.
+
+### Next
+
+| Feature | Notes |
+|---|---|
+| Group, lock, bring to front or back | A big gap. |
+| Align, distribute, snap, grid | A big gap. |
+| Frames | Every comparable tool has them, and they structure a large board. |
+
+### Later
+
+| Feature | Notes |
+|---|---|
+| Libraries | Shape libraries with wireframe pieces (window, button, input), BPMN and architecture shapes. Could be a killer feature. One mechanism covers all of them, so BPMN does not go into the core. It needs the shapes and grouping of the second version. |
+| Formatted text | Markdown in sticky notes and text (switch between plain text and Markdown), with links that can be clicked. Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. The canvas draws text itself, so this needs its own text layout and is not a small change. |
+| Search | Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one. |
+| Comments | Would be nice. People in a call can talk, and a sticky note does much of the job, so it is not urgent. How it should work is open. |
+| Voting, timer, stamps | Nice to have. |
+| Phone and touch | Works, but awkward. Owners of a tablet or a touchscreen notebook will rate it higher. |
+| Overview map | A small map of the whole board in a corner, showing where the view is, to jump across a large board. Came up while trying the interface prototypes. |
+| Presentation mode | Came up again while trying the interface prototypes: step through parts of the board full screen. Probably built on frames, so after the second version. |
+| Customisable toolbar | Choosing which tools the toolbar shows and in what order. Came up while trying the interface prototypes; `docs/ui-philosophy.md` says where controls go meanwhile. |
+
+### Good for now
+
+| Feature | Notes |
+|---|---|
+| Shape recognition | Works, but knows few shapes. It can learn the new ones later. |
+| Mermaid | All diagram types work and the source stays editable, but diagrams cannot be styled and changing one means editing its source. A visual editor for each diagram type, opened from a context menu, would help, and so would converting a diagram into shapes, now that malzeit has the shapes for it. |
+
+### Unclear
+
+| Feature | Notes |
+|---|---|
+| AI | No use case yet. AI built into malzeit would need an outside service, against ADR-6HK9Y204. One idea that fits: a CLI or MCP tool on the local server through which coding agents read and write boards. |
+| Saving to the file automatically | The browser already keeps the board and brings it back. Writing to the `.malzeit` file needs the File System Access API, which only Chrome and Edge have, and only in a secure context: at `localhost`, not at a colleague's network address. |
+| Components, variants, auto layout | Possibly, but what it would mean for malzeit needs specifying first. |
+
+### Not planned
+
+| Feature | Why |
+|---|---|
+| Several versions of a board | Out of scope. |
+| Pen tool for Bezier paths, boolean operations | Curves come with connectors and shapes; a Bezier pen is slow with a mouse. |
+| Clickable prototypes | malzeit is a quick tool for sketching ideas, brainstorming and explaining things to colleagues. People who design user interfaces for a living use Figma. |
+| Hand-off to developers | Rather a job for AI, and probably not malzeit's. |
+
+## Order
+
+The second version builds on itself, so the order matters:
+
+1. Shapes, text in shapes and connectors. All three change what an object on the board can be,
+   and the file format with it. All three are built.
+2. Group, lock, bring to front or back.
+3. Align, distribute, snap and grid.
+4. Frames, which hold other objects.
+
+Libraries come after that, because a library piece is a group of shapes.
+
+## Sources
+
+- [Miro features](https://miro.com/features)
+- [The Miro recap: top 25 updates of 2025](https://miro.com/blog/2025-recap/)
+- [Figma: what's new](https://www.figma.com/whats-new/)
+- [FigJam is now your coding agent's whiteboard too](https://www.figma.com/blog/figjam-your-coding-agents-whiteboard/)
+- [FigJam adds agent-driven planning and MCP diagramming tools](https://alternativeto.net/news/2026/4/figjam-adds-agent-driven-planning-and-new-mcp-diagramming-tools/)
+- [Excalidraw on GitHub](https://github.com/excalidraw/excalidraw/)
+- [Excalidraw source tour](https://pyshine.com/Excalidraw-Virtual-Whiteboard-Source-Tour/)

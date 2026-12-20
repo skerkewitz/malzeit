@@ -1,0 +1,388 @@
+// The quick bar at the selection: where it shows, what it holds, the Details popover, moving and
+// pinning (quick-bar spec), and where the source editor opens (mermaid-diagrams spec, "Where the
+// source editor opens").
+import type { Locator } from "@playwright/test";
+import { Board, expect, test } from "./fixtures";
+import { images, pastePicture } from "./pictures";
+
+const BLACK = "#1e1e1e";
+const RED = "#e03131";
+const BLUE = "#1971c2";
+
+async function rect(board: Board, x1: number, y1: number, x2: number, y2: number): Promise<void> {
+  await board.press("r");
+  await board.drag([[x1, y1], [x2, y2]]);
+}
+
+async function ellipse(board: Board, x1: number, y1: number, x2: number, y2: number): Promise<void> {
+  await board.press("o");
+  await board.drag([[x1, y1], [x2, y2]]);
+}
+
+/** Selects what is at (x, y) with the Select tool. */
+async function select(board: Board, x: number, y: number): Promise<void> {
+  await board.press("v");
+  await board.click(x, y);
+}
+
+function pinnedBar(board: Board) {
+  return board.page.getByRole("toolbar", { name: "Pinned quick bar" });
+}
+
+function details(board: Board) {
+  return board.page.getByRole("dialog", { name: "Image details" });
+}
+
+function linkLines(board: Board) {
+  return board.page.locator(".link-line line");
+}
+
+async function box(locator: Locator) {
+  return (await locator.boundingBox())!;
+}
+
+/** The names of a bar's buttons, in order. */
+async function buttons(bar: Locator): Promise<string[]> {
+  return bar.getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? el.textContent!.trim()));
+}
+
+/** Pastes a 200 x 150 image with its middle at (x, y); it is selected afterwards. */
+async function image(board: Board, x = 300, y = 400): Promise<string> {
+  await pastePicture(board, "screenshot", 400, 300, x, y);
+  return (await images(board))[0].id;
+}
+
+test.describe("The quick bar at the selection", () => {
+  test("Select a rectangle: the bar shows just above it", async ({ board }) => {
+    await rect(board, 400, 300, 560, 400);
+    await select(board, 400, 350);
+    const b = await box(board.quickBar());
+    expect(b.y + b.height).toBeLessThanOrEqual(300);
+    expect(b.y + b.height).toBeGreaterThan(270);
+    expect(Math.abs(b.x + b.width / 2 - 480)).toBeLessThan(2);
+  });
+
+  test("No room above: the bar shows below a rectangle at the top edge", async ({ board }) => {
+    await rect(board, 400, 70, 560, 170);
+    await select(board, 400, 120);
+    const b = await box(board.quickBar());
+    expect(b.y).toBeGreaterThanOrEqual(170);
+    expect(b.y).toBeLessThan(200);
+  });
+
+  test("Hidden while moving: no bar during the drag, then above the new place", async ({ board, page }) => {
+    await rect(board, 400, 300, 560, 400);
+    await select(board, 400, 350);
+    await expect(board.quickBar()).toBeVisible();
+    await page.mouse.move(400, 350);
+    await page.mouse.down();
+    await page.mouse.move(400, 450, { steps: 5 });
+    await board.frame();
+    await expect(board.quickBar()).toHaveCount(0);
+    await page.mouse.up();
+    await board.frame();
+    const b = await box(board.quickBar());
+    expect(b.y + b.height).toBeLessThanOrEqual(400);
+    expect(b.y + b.height).toBeGreaterThan(370);
+  });
+
+  test("the bar follows the view", { tag: "@regression" }, async ({ board, page }) => {
+    await rect(board, 400, 300, 560, 400);
+    await select(board, 400, 350);
+    const before = await box(board.quickBar());
+    await page.keyboard.down(" ");
+    await board.drag([[700, 600], [600, 500]]);
+    await page.keyboard.up(" ");
+    await board.frame();
+    const after = await box(board.quickBar());
+    expect(after.x).toBeCloseTo(before.x - 100, 0);
+    expect(after.y).toBeCloseTo(before.y - 100, 0);
+  });
+});
+
+test.describe("What the quick bar holds", () => {
+  test("Shapes and a text: line colours with red selected, the widths and Delete", async ({ board }) => {
+    await board.style("Red").click();
+    await rect(board, 200, 200, 300, 300);
+    await board.press("t");
+    await board.click(500, 300);
+    await board.page.keyboard.type("API");
+    await board.press("Escape");
+    await board.press("Control+a");
+    const bar = board.quickBar();
+    await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(bar.getByRole("group", { name: "Width" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Delete" })).toBeVisible();
+  });
+
+  test("A rectangle and an image: line colours, widths and Delete, no Details", async ({ board }) => {
+    await board.style("Red").click();
+    await rect(board, 600, 200, 700, 300);
+    await image(board);
+    await board.press("Control+a");
+    const bar = board.quickBar();
+    await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(bar.getByRole("group", { name: "Width" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Details" })).toHaveCount(0);
+    // Red changes the rectangle and leaves the image as it is.
+    await bar.getByRole("button", { name: "Blue", exact: true }).click();
+    const objects = await board.objects();
+    expect(objects.find((o) => o.type === "shape")).toMatchObject({ color: BLUE });
+    expect(objects.find((o) => o.type === "image")).not.toHaveProperty("color");
+  });
+
+  test("A note and a rectangle: only Delete", async ({ board }) => {
+    await rect(board, 200, 200, 300, 300);
+    await board.press("n");
+    await board.click(500, 300);
+    await board.press("Escape");
+    await board.press("Control+a");
+    expect(await buttons(board.quickBar())).toEqual(["Delete", "Pin the quick bar"]);
+  });
+
+  test("An image: Details and Delete", async ({ board }) => {
+    await image(board);
+    expect(await buttons(board.quickBar())).toEqual(["Details", "Delete", "Pin the quick bar"]);
+  });
+});
+
+test.describe("Changes from the quick bar", () => {
+  test("Recolour from the quick bar: the rectangle is blue, and so is the next object", async ({ board }) => {
+    await rect(board, 200, 200, 300, 300);
+    await select(board, 200, 250);
+    await board.quickBar().getByRole("button", { name: "Blue", exact: true }).click();
+    expect((await board.objects())[0]).toMatchObject({ color: BLUE });
+    await rect(board, 500, 200, 600, 300);
+    expect((await board.objects())[1]).toMatchObject({ color: BLUE });
+  });
+
+  test("Delete from the quick bar: gone, then back with Ctrl+Z", async ({ board }) => {
+    await rect(board, 200, 200, 300, 300);
+    await select(board, 200, 250);
+    await board.quickBar().getByRole("button", { name: "Delete" }).click();
+    expect(await board.objects()).toEqual([]);
+    await board.press("Control+z");
+    expect(await board.objects()).toHaveLength(1);
+  });
+
+  test("Beside the diagram: Edit source opens the editor beside a diagram on the left half", async ({ board, page }) => {
+    await page.mouse.move(200, 400);
+    await board.press("m");
+    const editor = page.getByRole("dialog", { name: "Mermaid source" });
+    await expect(editor).toBeVisible();
+    await board.press("Escape");
+    await expect(editor).toBeHidden();
+    await board.quickBar().getByRole("button", { name: "Edit source" }).click();
+    await expect(editor).toBeVisible();
+    const diagram = (await board.objects())[0] as unknown as { x: number; y: number; w: number; h: number };
+    expect((await box(editor)).x).toBeGreaterThanOrEqual(diagram.x + diagram.w);
+  });
+
+  test("No room beside it: the editor of a diagram filling the board opens in the middle", async ({ board, page }) => {
+    await page.mouse.move(480, 400);
+    await board.press("m");
+    const editor = page.getByRole("dialog", { name: "Mermaid source" });
+    await expect(editor).toBeVisible();
+    await board.press("Escape");
+    await expect(editor).toBeHidden();
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+    await board.frame();
+    await page.mouse.dblclick(480, 400);
+    await expect(editor).toBeVisible();
+    const e = await box(editor);
+    expect(Math.abs(e.x + e.width / 2 - 600)).toBeLessThan(2);
+  });
+});
+
+test.describe("The Details popover", () => {
+  test("Open the details: beside the image, with its size, format and name", async ({ board }) => {
+    await image(board);
+    await board.quickBar().getByRole("button", { name: "Details" }).click();
+    const pop = details(board);
+    await expect(pop).toContainText("Size");
+    await expect(pop).toContainText("Format");
+    await expect(pop.getByRole("textbox", { name: "Name" })).toBeVisible();
+    // The image spans 200 to 400; the popover starts right of it.
+    expect((await box(pop)).x).toBeGreaterThanOrEqual(400);
+  });
+
+  test("Name in the popover: Backspace edits the name, Delete leaves the image", async ({ board }) => {
+    const id = await image(board);
+    await board.quickBar().getByRole("button", { name: "Details" }).click();
+    await details(board).getByRole("textbox", { name: "Name" }).click();
+    await board.page.keyboard.type("Login error");
+    await board.page.keyboard.press("Backspace");
+    await board.page.keyboard.press("Delete");
+    await expect(details(board).getByRole("textbox", { name: "Name" })).toHaveValue("Login erro");
+    await board.press("Escape");
+    expect((await board.objects()).find((o) => o.id === id)).toMatchObject({ name: "Login erro" });
+  });
+});
+
+test.describe("Moving and pinning", () => {
+  test("Move the bar away: it stays where it was dropped, with a dashed line", async ({ board }) => {
+    await rect(board, 400, 300, 560, 400);
+    await select(board, 400, 350);
+    const before = await box(board.quickBar());
+    const grip = await box(board.quickBar().getByTitle("Drag to move"));
+    await board.drag([[grip.x + grip.width / 2, grip.y + grip.height / 2], [grip.x + grip.width / 2 + 200, grip.y + grip.height / 2]]);
+    const after = await box(board.quickBar());
+    expect(after.x).toBeCloseTo(before.x + 200, 0);
+    expect(after.y).toBeCloseTo(before.y, 0);
+    await expect(linkLines(board)).toHaveCount(1);
+  });
+
+  test("Back to following: a new selection brings the bar back above it", async ({ board }) => {
+    await rect(board, 400, 300, 560, 400);
+    // Away from the window's edge, so the bar of shapes, wider with kind and fill, fits above it.
+    await ellipse(board, 300, 500, 400, 600);
+    await select(board, 400, 350);
+    const grip = await box(board.quickBar().getByTitle("Drag to move"));
+    await board.drag([[grip.x + 5, grip.y + 5], [grip.x + 205, grip.y + 5]]);
+    await select(board, 300, 550);
+    const b = await box(board.quickBar());
+    expect(b.y + b.height).toBeLessThanOrEqual(500);
+    expect(Math.abs(b.x + b.width / 2 - 350)).toBeLessThan(2);
+    await expect(linkLines(board)).toHaveCount(0);
+  });
+
+  test("Pinned details stay with the image: also when a rectangle is selected", async ({ board }) => {
+    // The rectangle first: picking the rectangle tool would end the pin.
+    await rect(board, 600, 600, 700, 700);
+    await image(board);
+    await board.quickBar().getByRole("button", { name: "Details" }).click();
+    await details(board).getByRole("button", { name: "Pin the details" }).click();
+    const pinnedAt = await box(details(board));
+    await board.click(600, 650);
+    await expect(details(board)).toBeVisible();
+    expect(await box(details(board))).toEqual(pinnedAt);
+    await expect(details(board).getByRole("textbox", { name: "Name" })).toBeVisible();
+    await expect(board.quickBar()).toBeVisible();
+    expect(await buttons(board.quickBar())).not.toContain("Details");
+  });
+
+  test("Change through a pinned bar: the rectangle turns red, the ellipse keeps its colour", async ({ board }) => {
+    await rect(board, 200, 300, 300, 400);
+    await ellipse(board, 600, 300, 700, 400);
+    await select(board, 200, 350);
+    await board.quickBar().getByRole("button", { name: "Pin the quick bar" }).click();
+    await select(board, 600, 350);
+    await expect(board.quickBar()).toBeVisible();
+    await pinnedBar(board).getByRole("button", { name: "Red", exact: true }).click();
+    const [r, e] = await board.objects();
+    expect(r).toMatchObject({ type: "shape", shape: "rect", color: RED });
+    expect(e).toMatchObject({ type: "shape", shape: "ellipse", color: BLACK });
+    // A pinned bar changes only its own objects, not the style of new ones.
+    await board.press("p");
+    await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("Unpin the bar: the bar and the popover pinned from it go away", async ({ board }) => {
+    await image(board);
+    await board.quickBar().getByRole("button", { name: "Pin the quick bar" }).click();
+    await pinnedBar(board).getByRole("button", { name: "Details" }).click();
+    await details(board).getByRole("button", { name: "Pin the details" }).click();
+    await expect(details(board)).toBeVisible();
+    await pinnedBar(board).getByRole("button", { name: "Pin the quick bar" }).click();
+    await expect(pinnedBar(board)).toHaveCount(0);
+    await expect(details(board)).toHaveCount(0);
+  });
+
+  test("Another tool: P ends the pinned popover and the pen is active", async ({ board }) => {
+    await image(board);
+    await board.quickBar().getByRole("button", { name: "Details" }).click();
+    await details(board).getByRole("button", { name: "Pin the details" }).click();
+    await board.press("p");
+    await expect(details(board)).toHaveCount(0);
+    expect(await board.tool()).toBe("Pen");
+  });
+
+  test("The object is deleted: the pinned popover is gone, and stays gone when the deletion is undone", async ({ board }) => {
+    await image(board);
+    await board.quickBar().getByRole("button", { name: "Details" }).click();
+    await details(board).getByRole("button", { name: "Pin the details" }).click();
+    await board.press("Delete");
+    await expect(details(board)).toHaveCount(0);
+    await board.press("Control+z");
+    expect(await board.objects()).toHaveLength(1);
+    await expect(details(board)).toHaveCount(0);
+  });
+
+  test("Details of an image whose details are pinned brings the popover to the front", { tag: "@regression" }, async ({ board }) => {
+    await image(board);
+    await board.quickBar().getByRole("button", { name: "Details" }).click();
+    await details(board).getByRole("button", { name: "Pin the details" }).click();
+    await expect(details(board)).not.toHaveClass(/flash/);
+    await board.quickBar().getByRole("button", { name: "Details" }).click();
+    await expect(details(board)).toHaveClass(/flash/);
+    await expect(details(board)).toHaveCount(1);
+  });
+
+  test("a pinned bar hides while its objects are dragged", { tag: "@regression" }, async ({ board, page }) => {
+    await rect(board, 400, 300, 560, 400);
+    await select(board, 400, 350);
+    await board.quickBar().getByRole("button", { name: "Pin the quick bar" }).click();
+    await page.mouse.move(400, 350);
+    await page.mouse.down();
+    await page.mouse.move(400, 450, { steps: 5 });
+    await board.frame();
+    await expect(pinnedBar(board)).toHaveCount(0);
+    await page.mouse.up();
+    await board.frame();
+    await expect(pinnedBar(board)).toBeVisible();
+  });
+});
+
+test.describe("Shapes in the quick bar", () => {
+  test("Two shapes: the kind shows no kind, the fill light blue, then colours, widths and Delete", async ({ board, page }) => {
+    await board.press("r");
+    await board.style("Light blue").click();
+    await rect(board, 200, 300, 300, 400);
+    await board.chooseShape("Diamond");
+    await board.drag([[500, 300], [600, 400]]);
+    await board.press("Control+a");
+    const bar = board.quickBar();
+    expect(await buttons(bar)).toEqual(["Shape", "Fill", "Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick", "Delete", "Pin the quick bar"]);
+    await expect(bar.getByRole("button", { name: "Shape" })).toHaveAttribute("title", "Shape: Mixed");
+    await expect(bar.getByRole("button", { name: "Fill" })).toHaveAttribute("title", "Fill: Light blue");
+    await bar.getByRole("button", { name: "Shape" }).click();
+    const kinds = page.getByRole("menu", { name: "Shape" }).getByRole("menuitemradio");
+    await expect(kinds).toHaveCount(6);
+    for (const checked of await kinds.evaluateAll((els) => els.map((el) => el.getAttribute("aria-checked")))) expect(checked).toBe("false");
+    await board.press("Escape");
+    await expect(kinds).toHaveCount(0);
+    expect(await board.selection()).toHaveLength(2);
+  });
+
+  test("Fill from the quick bar: the rectangle and the next shape are light green", async ({ board, page }) => {
+    await rect(board, 200, 300, 300, 400);
+    await select(board, 200, 350);
+    await board.quickBar().getByRole("button", { name: "Fill" }).click();
+    await page.getByRole("menuitemradio", { name: "Light green" }).click();
+    await expect(page.getByRole("menu", { name: "Fill" })).toHaveCount(0);
+    expect((await board.objects())[0]).toMatchObject({ fill: "#d3f9d8" });
+    await rect(board, 500, 300, 600, 400);
+    expect((await board.objects())[1]).toMatchObject({ fill: "#d3f9d8" });
+  });
+
+  test("A shape and a stroke: no kind and no fill", async ({ board }) => {
+    await rect(board, 200, 300, 300, 400);
+    await board.press("p");
+    await board.drag([[500, 300], [600, 350], [550, 400]]);
+    await board.press("Control+a");
+    expect(await buttons(board.quickBar())).toEqual(["Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick", "Delete", "Pin the quick bar"]);
+  });
+
+  test("Change through a pinned bar: a kind changes only its own shape", async ({ board, page }) => {
+    await rect(board, 200, 300, 300, 400);
+    await ellipse(board, 600, 300, 700, 400);
+    await select(board, 200, 350);
+    await board.quickBar().getByRole("button", { name: "Pin the quick bar" }).click();
+    await select(board, 600, 350);
+    await pinnedBar(board).getByRole("button", { name: "Shape" }).click();
+    await page.getByRole("menuitemradio", { name: "Cylinder" }).click();
+    const [r, e] = await board.objects();
+    expect(r).toMatchObject({ shape: "cylinder" });
+    expect(e).toMatchObject({ shape: "ellipse" });
+  });
+});

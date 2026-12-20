@@ -1,0 +1,189 @@
+// Makes the fixtures of one malzeit version with that version's own app (tests/fixtures/README.md).
+// Copy this file into the `e2e/` folder of a checkout of the version, build it, and run
+//   MALZEIT_FIXTURE_OUT=<folder> MALZEIT_FIXTURE_VERSION=<version> npx playwright test e2e/make-fixtures.spec.ts
+// It draws one of each object the version has, saves the board with Ctrl+S, and writes
+// <version>.malzeit, <version>.storage.json (what the browser kept) and <version>.objects.json
+// (the objects the app held). It uses nothing but Playwright and the `?test` hook, so that it
+// runs against old versions too; parts an old version lacks are skipped.
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+
+const OUT = process.env.MALZEIT_FIXTURE_OUT;
+const VERSION = process.env.MALZEIT_FIXTURE_VERSION;
+
+interface Hook {
+  objects(): { id: string; type: string }[];
+  diagramState(id: string): string | null;
+}
+
+function objects(page: Page) {
+  return page.evaluate(() => (window as unknown as { malzeit: Hook }).malzeit.objects());
+}
+
+async function frame(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+async function drag(page: Page, points: [number, number][]): Promise<void> {
+  await page.mouse.move(...points[0]);
+  await page.mouse.down();
+  for (const p of points.slice(1)) await page.mouse.move(...p, { steps: 4 });
+  await page.mouse.up();
+  await frame(page);
+}
+
+async function write(page: Page, key: string, x: number, y: number, text: string): Promise<void> {
+  await page.keyboard.press(key);
+  await page.mouse.click(x, y);
+  await page.keyboard.type(text);
+  await page.keyboard.press("Escape");
+  await frame(page);
+}
+
+/** Clicks the first button named `name`, if this version has one. */
+async function press(page: Page, name: string): Promise<boolean> {
+  const button = page.getByRole("button", { name, exact: true }).first();
+  if (!(await button.isVisible())) return false;
+  await button.click();
+  return true;
+}
+
+/** Pastes a 48 × 32 PNG of three coloured bars at (x, y), as a screenshot tool's Ctrl+V. */
+async function pasteTinyPicture(page: Page, x: number, y: number): Promise<void> {
+  await page.mouse.move(x, y);
+  await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 48;
+    canvas.height = 32;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#1971c2";
+    ctx.fillRect(0, 0, 48, 10);
+    ctx.fillStyle = "#e03131";
+    ctx.fillRect(0, 10, 16, 22);
+    ctx.fillStyle = "#2f9e44";
+    ctx.fillRect(16, 10, 32, 22);
+    const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!), "image/png"));
+    const data = new DataTransfer();
+    data.items.add(new File([blob], "tiny.png", { type: "image/png" }));
+    document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await page.waitForFunction(() => (window as unknown as { malzeit: Hook }).malzeit.objects().some((o) => o.type === "image"));
+  await frame(page);
+}
+
+/** What the page keeps in localStorage and in the pictures' IndexedDB, with picture bytes as base64. */
+function kept(page: Page) {
+  return page.evaluate(async () => {
+    const local: Record<string, string> = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)!;
+      if (key === "malzeit.board") local[key] = localStorage.getItem(key)!;
+    }
+    const pictures: Record<string, { type: string; width: number; height: number; data: string }> = {};
+    const names = (await indexedDB.databases()).map((d) => d.name);
+    if (names.includes("malzeit")) {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open("malzeit");
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      if (db.objectStoreNames.contains("pictures")) {
+        const store = db.transaction("pictures").objectStore("pictures");
+        const keys = await new Promise<IDBValidKey[]>((r) => (store.getAllKeys().onsuccess = (e) => r((e.target as IDBRequest<IDBValidKey[]>).result)));
+        for (const key of keys) {
+          const value = await new Promise<{ type: string; width: number; height: number; data: Blob }>(
+            (r) => (db.transaction("pictures").objectStore("pictures").get(key).onsuccess = (e) => r((e.target as IDBRequest).result)),
+          );
+          const bytes = new Uint8Array(await value.data.arrayBuffer());
+          pictures[String(key)] = { type: value.type, width: value.width, height: value.height, data: btoa(String.fromCharCode(...bytes)) };
+        }
+      }
+      db.close();
+    }
+    return { localStorage: local, pictures };
+  });
+}
+
+test("make the fixtures of this version", async ({ page }) => {
+  test.skip(!OUT || !VERSION, "set MALZEIT_FIXTURE_OUT and MALZEIT_FIXTURE_VERSION");
+  await page.goto("/?test");
+  await expect(page.getByRole("toolbar", { name: "Drawing tools" })).toBeVisible();
+  await frame(page);
+
+  // A freehand stroke, too wavy to be taken for a shape.
+  await page.keyboard.press("p");
+  await drag(page, [[180, 180], [220, 230], [260, 180], [300, 230], [340, 180]]);
+  // A red line, then back to black.
+  await page.keyboard.press("l");
+  await press(page, "Red");
+  await drag(page, [[420, 190], [580, 230]]);
+  await press(page, "Black");
+  // A rectangle and an ellipse, and an arrow stuck to both.
+  await page.keyboard.press("r");
+  await drag(page, [[180, 300], [300, 380]]);
+  await page.keyboard.press("o");
+  await drag(page, [[420, 300], [540, 380]]);
+  await page.keyboard.press("a");
+  await drag(page, [[240, 340], [480, 340]]);
+  // A text and a note.
+  await write(page, "t", 180, 460, "Hello");
+  await write(page, "n", 700, 480, "Note");
+  // A Mermaid diagram with the starter source.
+  await page.mouse.move(300, 640);
+  await page.keyboard.press("m");
+  await expect(page.getByRole("dialog", { name: "Mermaid source" })).toBeVisible();
+  const all = await objects(page);
+  const diagram = all[all.length - 1].id;
+  await expect.poll(() => page.evaluate((id) => (window as unknown as { malzeit: Hook }).malzeit.diagramState(id), diagram)).toBe("drawn");
+  await page.keyboard.press("Escape");
+  await frame(page);
+  // From 0.2.0: an image, with a name and a description typed into the inspector.
+  if (await page.evaluate(() => "picture" in (window as unknown as { malzeit: object }).malzeit)) {
+    await pasteTinyPicture(page, 720, 220);
+    const inspector = page.getByRole("complementary", { name: "Inspector" });
+    await inspector.getByRole("textbox", { name: "Name" }).fill("Bars");
+    await inspector.getByRole("textbox", { name: "Description" }).fill("Three coloured bars");
+    await page.mouse.click(860, 120);
+    await frame(page);
+  }
+  // From 0.3.0: a filled diamond with text.
+  const chooser = page.getByRole("button", { name: "Choose the shape" });
+  if (await chooser.isVisible()) {
+    await page.keyboard.press("r");
+    await chooser.click();
+    await page.getByRole("menuitemradio", { name: "Diamond", exact: true }).click();
+    await press(page, "Light blue");
+    await drag(page, [[620, 600], [780, 700]]);
+    await page.keyboard.press("v");
+    await page.mouse.dblclick(700, 650);
+    await page.keyboard.type("Yes?");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await frame(page);
+  }
+
+  // From format 5: connectors with heads and routes, a blue elbow with a filled diamond and an
+  // outlined triangle, and a curve with a filled circle and a bar.
+  if (await page.getByRole("button", { name: "Choose the connector" }).isVisible()) {
+    await page.keyboard.press("a");
+    await press(page, "Elbow");
+    await press(page, "Start: Diamond");
+    await press(page, "End: Hollow triangle");
+    await press(page, "Blue");
+    await drag(page, [[180, 110], [560, 160]]);
+    await press(page, "Black");
+    await press(page, "Curved");
+    await press(page, "Start: Circle");
+    await press(page, "End: Bar");
+    await drag(page, [[870, 200], [870, 450]]);
+  }
+
+  const held = await objects(page);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
+  await download.saveAs(join(OUT!, `${VERSION}.malzeit`));
+  // The board is written to the storage a little after a change (storage.ts).
+  await page.waitForTimeout(1000);
+  await writeFile(join(OUT!, `${VERSION}.objects.json`), JSON.stringify(held, null, 1) + "\n");
+  await writeFile(join(OUT!, `${VERSION}.storage.json`), JSON.stringify(await kept(page), null, 1) + "\n");
+});

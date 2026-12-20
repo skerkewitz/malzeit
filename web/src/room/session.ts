@@ -2,15 +2,46 @@
 // others with their work in progress and pointers (design of add-collaboration, "The room
 // module and the transport"). Plain TypeScript between the engine and the transport; the
 // engine knows nothing of rooms, the transport nothing of boards.
-import { applyPatches, checkedObject, type Area, type BoardObject, type Engine, type Other, type Patch, type Progress } from "../engine";
+import { applyPatches, checkedObject, decodePoints, IndexedObjects, readStored, storedObject, storedPatch, type Area, type BoardObject, type Engine, type Other, type Patch, type Progress } from "../engine";
 import type { RoomPictures } from "./pictures";
-import { SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
+import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
 
 /** How often work in progress and the pointer are sent at most, in milliseconds (design,
  * "How often things are sent"). */
 export const SEND_INTERVAL = 33;
 /** How long to wait before sending again after the server could not be reached, in ms. */
 export const RESEND_DELAY = 1000;
+
+/** The most objects of a room's board and patches of one change (server spec, "Limits on a
+ * room's board"). */
+export interface RoomLimits {
+  objects: number;
+  patches: number;
+}
+
+/** The limits of a server started without options, used until a welcome names others. */
+export const DEFAULT_LIMITS: RoomLimits = { objects: 20_000, patches: 20_000 };
+
+const isLimit = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
+
+/** The limits a welcome names, or DEFAULT_LIMITS for each that is missing or not a whole number
+ * from 1 (server spec, "The welcome names the room's limits"). */
+export function limitsOf(raw: unknown): RoomLimits {
+  const l = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  return { objects: isLimit(l.objects) ? l.objects : DEFAULT_LIMITS.objects, patches: isLimit(l.patches) ? l.patches : DEFAULT_LIMITS.patches };
+}
+
+/** Whether the server refuses `patches` on a board of `objects` for the limits: more patches,
+ * or more objects after them (shared-board spec, "The browser checks a change against the
+ * room's limits"). `objects` is left as it is. */
+export function exceedsLimits(objects: readonly BoardObject[], patches: readonly Patch[], limits: RoomLimits): boolean {
+  if (patches.length > limits.patches) return true;
+  // Without an add the board cannot grow.
+  if (!patches.some((p) => "add" in p)) return false;
+  const after = [...objects];
+  applyPatches(after, patches);
+  return after.length > limits.objects;
+}
 
 export interface Person {
   client: string;
@@ -21,7 +52,7 @@ export interface Person {
 export interface RoomListener {
   /** The people in the room changed; `you` is the user. */
   people(people: Person[], you: Person): void;
-  /** The room can be reached, is being reached again, or is gone. */
+  /** The room can be reached, is being reached again, is gone, or uses a newer malzeit. */
   state(state: TransportState): void;
   /** The board of the room arrived: `first` when the user just joined, else after a drop. */
   welcomed(first: boolean): void;
@@ -36,6 +67,8 @@ export interface RoomListener {
 interface Pending {
   id: string;
   patches: Patch[];
+  /** Set once the change went to the server, after its pictures. */
+  sent?: true;
 }
 
 const NO_PROGRESS: Progress = { objects: [], hidden: [] };
@@ -75,6 +108,21 @@ function isPoint(v: unknown): v is { x: number; y: number } {
   return [p.x, p.y].every((n) => typeof n === "number" && Number.isFinite(n));
 }
 
+/** An object from the room as the engine holds it, or null when malzeit cannot draw it. The
+ * room's messages carry it as files do, its points as compact text (ADR-6HRH9JCS); a stroke
+ * a browser of version 3 left on the board before a newer one joined still has a list. */
+function fromRoom(raw: unknown): BoardObject | null {
+  return readStored(raw, { either: true });
+}
+
+/** The props of a `set` from the room as the engine holds them, or null when its points are
+ * not compact text that reads. */
+function propsFromRoom(props: Record<string, unknown>): Record<string, unknown> | null {
+  if (typeof props.points !== "string") return props;
+  const points = decodePoints(props.points);
+  return points && { ...props, points };
+}
+
 /**
  * The patches of a change from the room that malzeit can draw: an added object, and an object
  * after a `set`, must pass the file format's check (ADR-6HK9Y5RS). Every browser drops the same
@@ -82,27 +130,25 @@ function isPoint(v: unknown): v is { x: number; y: number } {
  */
 export function drawablePatches(objects: readonly BoardObject[], patches: unknown): Patch[] {
   if (!Array.isArray(patches)) return [];
-  const work = [...objects];
+  const work = new IndexedObjects(objects);
   const out: Patch[] = [];
   for (const raw of patches) {
     if (typeof raw !== "object" || raw === null) continue;
     const p = raw as Record<string, unknown>;
     let patch: Patch | null = null;
     if ("add" in p) {
-      const object = checkedObject(p.add);
+      const object = fromRoom(p.add);
       const index = p.index;
       if (object) patch = typeof index === "number" && Number.isInteger(index) && index >= 0 ? { add: object, index } : { add: object };
     } else if ("remove" in p && typeof p.remove === "string") {
       patch = { remove: p.remove };
     } else if ("set" in p && typeof p.set === "string" && typeof p.props === "object" && p.props !== null && !Array.isArray(p.props)) {
-      const candidate: Patch = { set: p.set, props: p.props as Record<string, unknown> };
-      const trial = [...work];
-      applyPatches(trial, [candidate]);
-      const changed = trial.find((o) => o.id === p.set);
-      if (!changed || checkedObject(changed)) patch = candidate;
+      const props = propsFromRoom(p.props as Record<string, unknown>);
+      const changed = props && work.afterSet(p.set, props);
+      if (props && (!changed || checkedObject(changed))) patch = { set: p.set, props };
     }
     if (!patch) continue;
-    applyPatches(work, [patch]);
+    work.apply(patch);
     out.push(patch);
   }
   return out;
@@ -120,6 +166,7 @@ export class RoomSession {
   /** Set while sending fails: no batch goes before this time (Date.now()). */
   private resendAt = 0;
   private you: Person | null = null;
+  private limits: RoomLimits = DEFAULT_LIMITS;
   private readonly others = new Map<string, Person & { pointer: Other["pointer"]; view: Area | null; progress: Progress }>();
   private followed: string | null = null;
   private counter = 0;
@@ -158,9 +205,22 @@ export class RoomSession {
     this.listener.following(this.followed);
   }
 
-  /** Leaves the room: the others see the user go at once. */
+  /** Leaves the room: the others see the user go at once. A text or note still being written
+   * is finished first, and every change of the user's the server has not confirmed goes with
+   * the last batch, as the page may go before a batch on its way arrives. The server applies a
+   * change it already has once. A change whose pictures have not gone yet stays behind, and so
+   * does every change after it, so that no one gets a change before its picture or out of
+   * order. `leave` comes last and always goes; the changes before it go as far as the page
+   * can still send (`Transport.sendLast`). */
   leave(): void {
-    this.transport.sendLast([{ type: "leave" }]);
+    this.engine.finishWriting();
+    const messages: Outgoing[] = [];
+    for (const change of this.pending) {
+      if (!change.sent && picturesOf(change.patches).length) break;
+      messages.push({ type: "change", id: change.id, patches: change.patches.map(storedPatch) });
+    }
+    messages.push({ type: "leave" });
+    this.transport.sendLast(messages);
     this.stop();
   }
 
@@ -180,6 +240,13 @@ export class RoomSession {
   // --- sending ----------------------------------------------------------------------------
 
   private ownChange(patches: Patch[]): void {
+    if (exceedsLimits(this.board(), patches, this.limits)) {
+      // The server would refuse it with 413: take it back without sending it.
+      this.boardDirty = true;
+      this.schedule();
+      this.listener.refused(413);
+      return;
+    }
     const change = { id: `${this.client}-${++this.counter}`, patches };
     this.pending.push(change);
     this.outbox.push(change);
@@ -248,10 +315,14 @@ export class RoomSession {
   /** Sends the changes `sent` with the work in progress and the pointer, if anything moved. */
   private send(sent: Pending[]): void {
     const messages: Outgoing[] = [];
-    for (const change of sent) messages.push({ type: "change", id: change.id, patches: change.patches });
-    const progress = JSON.stringify(this.engine.progress());
+    for (const change of sent) {
+      change.sent = true;
+      messages.push({ type: "change", id: change.id, patches: change.patches.map(storedPatch) });
+    }
+    const { objects, hidden } = this.engine.progress();
+    const progress = JSON.stringify({ objects: objects.map(storedObject), hidden });
     if (progress !== this.lastProgress) {
-      messages.push({ type: "progress", ...(JSON.parse(progress) as Progress) });
+      messages.push({ type: "progress", ...(JSON.parse(progress) as object) });
       this.lastProgress = progress;
     }
     const presence = JSON.stringify({ pointer: this.engine.pointerPosition(), view: this.engine.visibleArea() });
@@ -289,6 +360,12 @@ export class RoomSession {
           // Out of the room for now: the pending changes go again once it is back (welcome).
           return;
         }
+        if (status === OUTDATED) {
+          // A newer malzeit joined the room and this page is out of it (rooms spec, "A room
+          // that uses a newer malzeit").
+          this.setState("outdated");
+          return;
+        }
         // Refused as wrong or too large: take the changes back.
         const refused = new Set(sent.map((c) => c.id));
         this.pending = this.pending.filter((c) => !refused.has(c.id));
@@ -304,7 +381,7 @@ export class RoomSession {
   private setState(state: TransportState): void {
     this.state = state;
     this.listener.state(this.shownState());
-    if (state === "gone") this.stop();
+    if (state === "gone" || state === "outdated") this.stop();
   }
 
   /** The state to show: lost also while sending fails with the event stream still open. */
@@ -316,12 +393,14 @@ export class RoomSession {
     switch (m.type) {
       case "welcome":
         return this.welcome(m);
+      case "outdated":
+        return this.setState("outdated");
       case "change":
         return this.change(m);
       case "progress": {
         const other = this.others.get(String(m.from));
         if (!other) return;
-        const objects = Array.isArray(m.objects) ? m.objects.map(checkedObject).filter((o): o is BoardObject => o !== null) : [];
+        const objects = Array.isArray(m.objects) ? m.objects.map(fromRoom).filter((o): o is BoardObject => o !== null) : [];
         const hidden = Array.isArray(m.hidden) ? m.hidden.filter((id): id is string => typeof id === "string") : [];
         other.progress = { objects, hidden };
         this.othersDirty = true;
@@ -357,10 +436,11 @@ export class RoomSession {
   }
 
   private welcome(m: Incoming): void {
-    const objects = (Array.isArray(m.objects) ? m.objects : []).map(checkedObject).filter((o): o is BoardObject => o !== null);
+    const objects = (Array.isArray(m.objects) ? m.objects : []).map(fromRoom).filter((o): o is BoardObject => o !== null);
     const you = asPerson(m.you);
     if (!you) return;
     this.you = you;
+    this.limits = limitsOf(m.limits);
     this.confirmed = objects;
     // Changes that arrived before the drop are on the board already; the rest go again.
     const applied = new Set(Array.isArray(m.applied) ? m.applied : []);

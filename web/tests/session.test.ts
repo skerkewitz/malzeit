@@ -1,77 +1,35 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Board, type Op } from "../src/engine/board";
-import type { Engine, Other } from "../src/engine";
+import type { Engine } from "../src/engine";
 import type { Patch } from "../src/engine/patch";
 import type { BoardObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
-import { drawablePatches, RoomSession } from "../src/room/session";
+import { DEFAULT_LIMITS, drawablePatches, exceedsLimits, limitsOf, RoomSession } from "../src/room/session";
+import { encodePoints } from "../src/engine/strokes";
 import { SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "../src/room/transport";
+import { FakeEngine } from "./fakeEngine";
 
 const note = (id: string, x = 0): BoardObject => ({ id, type: "note", x, y: 0, w: 100, h: 100, text: "", color: "#ffec99" });
 const stroke = (id: string): BoardObject => ({ id, type: "stroke", points: [0, 0, 10, 10], color: "#1e1e1e", width: 3 });
-
-/** The engine as far as a room needs it, around the real board. */
-class FakeEngine {
-  readonly board = new Board();
-  others: Other[] = [];
-  shown: unknown = null;
-  private readonly changeListeners: ((p: Patch[]) => void)[] = [];
-  onChange(l: (p: Patch[]) => void) {
-    this.changeListeners.push(l);
-    return () => {};
-  }
-  onUserView() {
-    return () => {};
-  }
-  load(objects: BoardObject[]) {
-    this.board.replace(objects);
-  }
-  receive(objects: BoardObject[]) {
-    this.board.receive(objects);
-  }
-  progress() {
-    return { objects: [], hidden: [] };
-  }
-  pointerPosition() {
-    return null;
-  }
-  visibleArea() {
-    return { x: 0, y: 0, w: 100, h: 100 };
-  }
-  showArea(area: unknown) {
-    this.shown = area;
-  }
-  setOthers(others: Other[]) {
-    this.others = others;
-  }
-  /** The user makes a change, as a tool would. */
-  make(op: Op) {
-    const patches = this.board.commit(op);
-    for (const l of this.changeListeners) l(patches);
-  }
-  move(id: string, props: Record<string, unknown>) {
-    const before = this.board.objects.find((o) => o.id === id)!;
-    this.make({ kind: "update", items: [{ before, after: { ...before, ...props } as BoardObject }] });
-  }
-  get ids() {
-    return this.board.objects.map((o) => o.id);
-  }
-  at(id: string) {
-    return this.board.objects.find((o) => o.id === id) as Record<string, unknown> | undefined;
-  }
-}
+/** The stroke as the room's messages carry it, its points as compact text (ADR-6HRH9JCS). */
+const sent = (id: string) => ({ ...stroke(id), points: encodePoints([0, 0, 10, 10]) });
 
 class FakeTransport implements Transport {
   readonly batches: Outgoing[][] = [];
+  /** The batch of sendLast, once the user left. */
+  last: Outgoing[] | null = null;
   failWith: number | null = null;
+  /** While set, a batch sent never gets an answer, as on a slow network. */
+  hold = false;
   private message: (m: Incoming) => void = () => {};
   private stateListener: (s: TransportState) => void = () => {};
   async send(messages: Outgoing[]) {
     this.batches.push(messages);
+    if (this.hold) await new Promise(() => {});
     if (this.failWith !== null) throw new SendError(this.failWith);
   }
   sendLast(messages: Outgoing[]) {
     this.batches.push(messages);
+    this.last = messages;
   }
   onMessage(l: (m: Incoming) => void) {
     this.message = l;
@@ -138,23 +96,24 @@ class FakePictures implements RoomPictures {
   }
 }
 
-async function join(objects: BoardObject[] = [note("n")], pictures = new FakePictures()) {
+async function join(objects: BoardObject[] = [note("n")], pictures = new FakePictures(), limits?: unknown) {
   const engine = new FakeEngine();
   const transport = new FakeTransport();
   const refusedPictures: number[] = [];
+  const refused: number[] = [];
   const session = new RoomSession(
     engine as unknown as Engine,
     transport,
-    { people() {}, state() {}, welcomed() {}, following() {}, refused() {}, refusedPicture: (status) => refusedPictures.push(status) },
+    { people() {}, state() {}, welcomed() {}, following() {}, refused: (status) => refused.push(status), refusedPicture: (status) => refusedPictures.push(status) },
     "anna",
     pictures,
   );
   sessions.push(session);
   transport.state("open");
-  transport.deliver({ type: "welcome", seq: 0, objects, people: [anna, stefan], you: anna, applied: [] });
+  transport.deliver({ type: "welcome", seq: 0, objects, people: [anna, stefan], you: anna, applied: [], ...(limits === undefined ? {} : { limits }) });
   frame();
   await settle();
-  return { engine, transport, session, pictures, refusedPictures };
+  return { engine, transport, session, pictures, refusedPictures, refused };
 }
 
 /** The server's echo of the user's change number `n`, or a change from Stefan. */
@@ -242,8 +201,24 @@ describe("a room session", () => {
     transport.deliver({ type: "welcome", seq: 3, objects: [note("n"), stroke("lost"), stroke("theirs")], people: [anna, stefan], you: anna, applied: [ids[0]] });
     frame();
     const resent = transport.batches.slice(before).flat().filter((m) => m.type === "change");
-    expect(resent.map((m) => (m.patches as Patch[])[0])).toEqual([{ add: stroke("later") }]);
+    expect(resent.map((m) => (m.patches as Patch[])[0])).toEqual([{ add: sent("later") }]);
     expect(engine.ids).toEqual(["n", "lost", "theirs", "later"]);
+  });
+
+  it("finishes the writing when the user leaves, and the last batch carries it with every change not yet confirmed", async () => {
+    const { engine, transport, session } = await join();
+    transport.hold = true;
+    engine.make({ kind: "add", items: [{ object: stroke("on its way"), index: 1 }] });
+    await settle();
+    // A note still open: finishing it is a change, made while the first batch is on its way.
+    engine.writing = () => engine.move("n", { text: "Last words" });
+    session.leave();
+    expect(transport.last!.map((m) => m.type)).toEqual(["change", "change", "leave"]);
+    expect(transport.last!.map((m) => (m.patches as Patch[] | undefined)?.[0])).toEqual([
+      { add: sent("on its way") },
+      { set: "n", props: { text: "Last words" } },
+      undefined,
+    ]);
   });
 
   it("takes back a change the server refuses", async () => {
@@ -256,6 +231,68 @@ describe("a room session", () => {
     expect(engine.ids).toEqual(["n"]);
   });
 
+  it("takes back a change over the limits the welcome names without sending it, and sends one within them", async () => {
+    const { engine, transport, refused } = await join([note("a"), note("b")], new FakePictures(), { objects: 3, patches: 2 });
+    engine.make({ kind: "add", items: [{ object: note("x"), index: 2 }, { object: note("y"), index: 3 }] });
+    await settle();
+    frame();
+    expect(engine.ids).toEqual(["a", "b"]);
+    expect(refused).toEqual([413]);
+    expect(transport.changes()).toHaveLength(0);
+    engine.make({ kind: "add", items: [{ object: note("x"), index: 2 }] });
+    await settle();
+    frame();
+    expect(engine.ids).toEqual(["a", "b", "x"]);
+    expect(transport.changes()).toHaveLength(1);
+    // The pending change counts: one more would make four.
+    engine.make({ kind: "add", items: [{ object: note("y"), index: 3 }] });
+    await settle();
+    frame();
+    expect(engine.ids).toEqual(["a", "b", "x"]);
+    expect(refused).toEqual([413, 413]);
+    expect(transport.changes()).toHaveLength(1);
+  });
+
+  it("sends a change above the default limits when the welcome names larger ones", async () => {
+    const board = Array.from({ length: DEFAULT_LIMITS.objects }, (_, i) => note(`o${i}`));
+    const { engine, transport, refused } = await join(board, new FakePictures(), { objects: DEFAULT_LIMITS.objects + 10, patches: DEFAULT_LIMITS.patches });
+    engine.make({ kind: "add", items: [{ object: note("x"), index: board.length }] });
+    await settle();
+    expect(transport.changes()).toHaveLength(1);
+    expect(refused).toEqual([]);
+  });
+
+  it("uses the default limits when the welcome names none", async () => {
+    const board = Array.from({ length: DEFAULT_LIMITS.objects }, (_, i) => note(`o${i}`));
+    const { engine, transport, refused } = await join(board);
+    engine.make({ kind: "add", items: [{ object: note("x"), index: board.length }] });
+    await settle();
+    expect(transport.changes()).toHaveLength(0);
+    expect(refused).toEqual([413]);
+  });
+
+  it("stops when the room says it uses a newer malzeit, and leaves the board as it is", async () => {
+    const { engine, transport, session } = await join();
+    transport.deliver({ type: "outdated", version: 4 });
+    expect(session.people().state).toBe("outdated");
+    const before = transport.batches.length;
+    engine.make({ kind: "add", items: [{ object: stroke("after"), index: 1 }] });
+    await settle();
+    expect(transport.batches.length).toBe(before);
+    expect(engine.ids).toEqual(["n", "after"]);
+  });
+
+  it("stops when a POST is refused because the room uses a newer malzeit, and keeps the change on screen", async () => {
+    const { engine, transport, session } = await join();
+    transport.failWith = 409;
+    engine.make({ kind: "add", items: [{ object: stroke("mine"), index: 1 }] });
+    await settle();
+    await settle();
+    frame();
+    expect(session.people().state).toBe("outdated");
+    expect(engine.ids).toEqual(["n", "mine"]);
+  });
+
   it("shows the others' work in progress until their change arrives", async () => {
     const { engine, transport } = await join();
     transport.deliver({ type: "progress", from: "stefan", objects: [stroke("s1")], hidden: ["n"] });
@@ -265,6 +302,21 @@ describe("a room session", () => {
     frame();
     expect(engine.others.find((o) => o.id === "stefan")?.progress).toEqual({ objects: [], hidden: [] });
     expect(engine.ids).toEqual(["n", "s1"]);
+  });
+
+  it("keeps the others' work in progress as it was when only a pointer moves, so the board is not drawn again", async () => {
+    const { engine, transport } = await join();
+    transport.deliver({ type: "progress", from: "stefan", objects: [stroke("s1")], hidden: [] });
+    frame();
+    const drawing = engine.others.find((o) => o.id === "stefan")!.progress;
+    transport.deliver({ type: "presence", from: "stefan", pointer: { x: 40, y: 50 }, view: null });
+    frame();
+    const after = engine.others.find((o) => o.id === "stefan")!;
+    expect(after.pointer).toEqual({ x: 40, y: 50 });
+    expect(after.progress).toBe(drawing);
+    transport.deliver({ type: "progress", from: "stefan", objects: [stroke("s1")], hidden: [] });
+    frame();
+    expect(engine.others.find((o) => o.id === "stefan")!.progress).not.toBe(drawing);
   });
 
   it("follows a person's view, and stops when they leave", async () => {
@@ -281,6 +333,17 @@ describe("pictures in a room session", () => {
   const image = (id: string, picture: string): BoardObject => ({ id, type: "image", x: 0, y: 0, w: 100, h: 50, picture });
   const A = "sha256-" + "a".repeat(64);
   const B = "sha256-" + "b".repeat(64);
+
+  it("leaves a change whose picture has not gone out of the last batch, with every change after it", async () => {
+    const { engine, transport, session } = await join([]);
+    engine.make({ kind: "add", items: [{ object: note("n"), index: 0 }] });
+    await settle();
+    engine.make({ kind: "add", items: [{ object: image("i", A), index: 1 }] });
+    await settle();
+    engine.move("i", { x: 50 });
+    session.leave();
+    expect(transport.last!.map((m) => (m.patches as Patch[] | undefined)?.[0])).toEqual([{ add: note("n") }, undefined]);
+  });
 
   it("puts a picture before the change that shows it", async () => {
     const { engine, transport, pictures } = await join([]);
@@ -343,5 +406,45 @@ describe("drawablePatches", () => {
         "junk",
       ]),
     ).toEqual([{ set: "n", props: { x: 5 } }, { remove: "n" }]);
+  });
+
+  it("reads strokes as compact text, and as lists a browser of version 3 sent before a newer one joined", () => {
+    const objects = [stroke("s")];
+    const moved = encodePoints([5, 5, 15.25, 15]);
+    expect(
+      drawablePatches(objects, [
+        { add: sent("a") },
+        { add: { ...stroke("b"), points: [1.04, 2, 3, 4] } },
+        { set: "s", props: { points: moved } },
+        { add: { ...stroke("c"), points: "g" } },
+        { set: "s", props: { points: "A" } },
+      ]),
+    ).toEqual([
+      { add: stroke("a") },
+      { add: { ...stroke("b"), points: [1, 2, 3, 4] } },
+      { set: "s", props: { points: [5, 5, 15.3, 15] } },
+    ]);
+  });
+});
+
+describe("the limits of a room", () => {
+  it("are read from the welcome, each falling back to the default when it is not a whole number from 1", () => {
+    expect(DEFAULT_LIMITS).toEqual({ objects: 20_000, patches: 20_000 });
+    expect(limitsOf({ objects: 5, patches: 7 })).toEqual({ objects: 5, patches: 7 });
+    expect(limitsOf(undefined)).toEqual(DEFAULT_LIMITS);
+    expect(limitsOf({ objects: 0, patches: 1.5 })).toEqual(DEFAULT_LIMITS);
+    expect(limitsOf({ objects: "5", patches: 2 ** 53 })).toEqual(DEFAULT_LIMITS);
+    expect(limitsOf({ objects: 9, patches: -1 })).toEqual({ objects: 9, patches: DEFAULT_LIMITS.patches });
+  });
+
+  it("count the patches of a change and the objects after it, not on the way", () => {
+    const limits = { objects: 2, patches: 3 };
+    const board = [note("a"), note("b")];
+    expect(exceedsLimits(board, [{ add: note("c") }], limits)).toBe(true);
+    expect(exceedsLimits(board, [{ remove: "a" }, { add: note("c") }], limits)).toBe(false);
+    expect(exceedsLimits(board, [{ add: note("c") }, { remove: "c" }], limits)).toBe(false);
+    expect(exceedsLimits(board, [{ add: note("a", 5) }], limits)).toBe(false);
+    expect(exceedsLimits(board, Array.from({ length: 4 }, () => ({ remove: "zz" })), limits)).toBe(true);
+    expect(board).toEqual([note("a"), note("b")]);
   });
 });

@@ -1,7 +1,7 @@
 // canvas-navigation, ported from the first slice's browser check.
 import { expect, test } from "./fixtures";
 
-test("a white canvas fills the window beside the inspector at device pixel ratio 2", async ({ board, page }) => {
+test("Open the app; Screen with device pixel ratio 2: a white canvas fills the window beside the inspector", async ({ board, page }) => {
   const layout = await page.evaluate(() => {
     const c = document.querySelector("canvas")!;
     return {
@@ -10,20 +10,20 @@ test("a white canvas fills the window beside the inspector at device pixel ratio
       background: getComputedStyle(document.body).backgroundColor,
     };
   });
-  expect(layout).toEqual({ size: [920, 800, 1840, 1600], scrolls: false, background: "rgb(255, 255, 255)" });
+  expect(layout).toEqual({ size: [960, 800, 1920, 1600], scrolls: false, background: "rgb(255, 255, 255)" });
   await expect(board.zoomDisplay()).toHaveText("100%");
 });
 
-test("a resize keeps drawings in place relative to the top left corner", async ({ board, page }) => {
+test("Window resized: drawings keep their place relative to the top left corner", async ({ board, page }) => {
   await board.click(300, 600);
   await page.setViewportSize({ width: 900, height: 700 });
   await board.frame();
-  // 900 less the open inspector's 280.
-  expect(await page.evaluate(() => document.querySelector("canvas")!.clientWidth)).toBe(620);
+  // 900 less the open inspector's 240.
+  expect(await page.evaluate(() => document.querySelector("canvas")!.clientWidth)).toBe(660);
   expect(await board.ink(300, 600)).toBeGreaterThan(100);
 });
 
-test("a middle-button drag pans and draws nothing", async ({ board }) => {
+test("Middle-button drag: it pans and draws nothing", async ({ board }) => {
   await board.click(300, 600);
   await board.drag([[600, 600], [700, 550]], { button: "middle" });
   expect(await board.ink(400, 550)).toBeGreaterThan(100);
@@ -31,7 +31,7 @@ test("a middle-button drag pans and draws nothing", async ({ board }) => {
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("space and a left drag pan and draw nothing", async ({ board, page }) => {
+test("Space and drag: they pan and draw nothing", async ({ board, page }) => {
   await board.click(300, 600);
   await page.keyboard.down("Space");
   await board.drag([[700, 700], [600, 750]]);
@@ -40,7 +40,7 @@ test("space and a left drag pan and draw nothing", async ({ board, page }) => {
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("the wheel zooms at the pointer, within 10% and 800%, and the display resets it", async ({ board, page }) => {
+test("Zoom in; Zoom limits; Reset the zoom: the wheel zooms at the pointer, within 10% and 800%, and the display resets it", async ({ board, page }) => {
   await board.click(300, 600);
   await page.mouse.move(300, 600);
   await page.mouse.wheel(0, -100);
@@ -55,7 +55,7 @@ test("the wheel zooms at the pointer, within 10% and 800%, and the display reset
   await expect(board.zoomDisplay()).toHaveText("100%");
 });
 
-test("ctrl and wheel stay on the canvas, and there is no context menu", async ({ board, page }) => {
+test("Ctrl and wheel: they stay on the canvas, and there is no context menu", async ({ board, page }) => {
   await board.frame();
   const prevented = await page.evaluate(() => {
     const c = document.querySelectorAll("canvas")[1];
@@ -66,4 +66,23 @@ test("ctrl and wheel stay on the canvas, and there is no context menu", async ({
     return [wheel.defaultPrevented, menu.defaultPrevented];
   });
   expect(prevented).toEqual([true, true]);
+});
+
+test("a middle-button pan pastes no selected text onto the board, a middle click into a note still does", { tag: "@regression" }, async ({ board, page }) => {
+  // On Linux, releasing the middle button pastes the text selected last (the primary selection).
+  await board.press("n");
+  await board.click(300, 300);
+  await page.keyboard.type("selected");
+  await page.mouse.dblclick(300, 300);
+  await board.press("Escape");
+  await board.drag([[600, 600], [700, 550]], { button: "middle" });
+  // The note written next comes after the pan: had it pasted, the text would be on the board.
+  await board.press("n");
+  await board.click(600, 400);
+  const field = page.locator("textarea");
+  await expect(field).toBeFocused();
+  await page.mouse.click(600, 400, { button: "middle" });
+  await expect(field).toHaveValue("selected");
+  await board.press("Escape");
+  expect((await board.objects()).map((o) => [o.type, o.text])).toEqual([["note", "selected"], ["note", "selected"]]);
 });

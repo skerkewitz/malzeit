@@ -1,7 +1,7 @@
 // eraser.
-import { expect, test } from "./fixtures";
+import { expect, test, type Board } from "./fixtures";
 
-test("a drag across two strokes removes both", async ({ board, page }) => {
+test("Wipe over two strokes: a drag across them removes both", async ({ board, page }) => {
   await board.drag([[300, 200], [300, 400]]);
   await board.drag([[500, 200], [500, 400]]);
   await board.press("e");
@@ -18,8 +18,8 @@ test("a drag across two strokes removes both", async ({ board, page }) => {
   expect(await board.objects()).toEqual([]);
 });
 
-test("a fast flick does not jump over a thin line", async ({ board, page }) => {
-  await board.button("Thin").click();
+test("a fast flick does not jump over a thin line", { tag: "@regression" }, async ({ board, page }) => {
+  await board.style("Thin").click();
   await board.drag([[400, 200], [400, 400]]);
   await board.press("e");
   await page.mouse.move(100, 300);
@@ -30,7 +30,7 @@ test("a fast flick does not jump over a thin line", async ({ board, page }) => {
   expect(await board.objects()).toEqual([]);
 });
 
-test("a click on a line removes it", async ({ board }) => {
+test("Click on a line: it is removed", async ({ board }) => {
   await board.press("l");
   await board.drag([[200, 200], [400, 400]]);
   await board.press("e");
@@ -38,7 +38,7 @@ test("a click on a line removes it", async ({ board }) => {
   expect(await board.objects()).toEqual([]);
 });
 
-test("a drag inside a rectangle away from its outline leaves it", async ({ board }) => {
+test("Drag inside a rectangle: away from its outline the rectangle stays", async ({ board }) => {
   await board.press("r");
   await board.drag([[200, 200], [600, 500]]);
   await board.press("e");
@@ -46,10 +46,37 @@ test("a drag inside a rectangle away from its outline leaves it", async ({ board
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("the eraser shows as a circle", async ({ board, page }) => {
+test("Pick the eraser: it shows as a circle", async ({ board, page }) => {
   await page.mouse.move(400, 400);
   await board.press("e");
   const cursor = await page.evaluate(() => getComputedStyle(document.querySelectorAll("canvas")[1]).cursor);
   expect(cursor).toContain("data:image/svg+xml");
   expect(decodeURIComponent(cursor)).toContain("<circle");
+});
+
+/** Writes `text` into the shape at (x, y) with the Select tool. */
+async function label(board: Board, x: number, y: number, text: string): Promise<void> {
+  await board.press("v");
+  await board.page.mouse.dblclick(x, y);
+  await board.page.keyboard.type(text);
+  await board.press("Escape");
+}
+
+test("Click inside a filled shape: a click in the middle of a filled diamond removes it", async ({ board }) => {
+  await board.press("r");
+  await board.style("Light blue").click();
+  await board.chooseShape("Diamond");
+  await board.drag([[200, 200], [400, 300]]);
+  await board.press("e");
+  await board.click(300, 250);
+  expect(await board.objects()).toEqual([]);
+});
+
+test("Over a shape's text: a drag across the text of an outlined rectangle leaves the rectangle and its text", async ({ board }) => {
+  await board.press("r");
+  await board.drag([[200, 200], [400, 300]]);
+  await label(board, 300, 250, "API");
+  await board.press("e");
+  await board.drag([[260, 250], [340, 250]]);
+  expect(await board.objects()).toEqual([expect.objectContaining({ text: "API" })]);
 });

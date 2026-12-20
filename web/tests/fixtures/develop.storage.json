@@ -1,0 +1,13 @@
+{
+ "localStorage": {
+  "malzeit.board": "{\"objects\":[{\"id\":\"b88f5f95-2e37-49b8-a55f-0b1eae9d295f\",\"type\":\"stroke\",\"points\":\"wwDwwDkD-D2E6FwF8G6FqHiGHmGhEmG7FmG7GoGOoGmEoG-FoG-GoGPoGjEoG9FoG9GoG7G\",\"color\":\"#1e1e1e\",\"width\":3},{\"id\":\"a9120052-6d75-4a98-9f18-7c9a305cf223\",\"type\":\"line\",\"x1\":420,\"y1\":190,\"x2\":580,\"y2\":230,\"color\":\"#e03131\",\"width\":3},{\"id\":\"43ea7028-0468-43da-a28a-4da2fc736f14\",\"type\":\"shape\",\"shape\":\"rect\",\"x\":180,\"y\":300,\"w\":120,\"h\":80,\"color\":\"#1e1e1e\",\"width\":3},{\"id\":\"e444ca03-38e7-48e6-ac69-3c28d888223b\",\"type\":\"shape\",\"shape\":\"ellipse\",\"x\":420,\"y\":300,\"w\":120,\"h\":80,\"color\":\"#1e1e1e\",\"width\":3},{\"id\":\"233c77b6-d022-4430-b354-0d9acdb3012c\",\"type\":\"arrow\",\"x1\":240,\"y1\":340,\"x2\":480,\"y2\":340,\"color\":\"#1e1e1e\",\"width\":3,\"start\":{\"id\":\"43ea7028-0468-43da-a28a-4da2fc736f14\",\"fx\":0.5,\"fy\":0.5},\"end\":{\"id\":\"e444ca03-38e7-48e6-ac69-3c28d888223b\",\"fx\":0.5,\"fy\":0.5}},{\"id\":\"915429fe-68ef-4195-92b4-8c485b21ae39\",\"type\":\"text\",\"x\":180,\"y\":460,\"text\":\"Hello\",\"size\":24,\"color\":\"#1e1e1e\"},{\"id\":\"32253c57-22d2-4627-971f-f35a8bb5f977\",\"type\":\"note\",\"x\":600,\"y\":380,\"w\":200,\"h\":200,\"text\":\"Note\",\"color\":\"#ffec99\"},{\"id\":\"198ec5be-5203-4687-a911-8919c8c53293\",\"type\":\"mermaid\",\"x\":87,\"y\":607,\"w\":426,\"h\":66,\"source\":\"flowchart LR\\n  A[Start] --> B[End]\"},{\"id\":\"f696541e-64eb-4a97-af3b-06634359eff3\",\"type\":\"image\",\"x\":708,\"y\":212,\"w\":24,\"h\":16,\"picture\":\"sha256-16cc08d582fdc655cfb2948e7e67fcb9c96c7cddb777d2d31dd55130dc72b57a\",\"name\":\"Bars\",\"description\":\"Three coloured bars\"},{\"id\":\"4ad4d119-d314-4c05-9b6c-a88276a551d1\",\"type\":\"shape\",\"shape\":\"diamond\",\"x\":620,\"y\":600,\"w\":160,\"h\":100,\"color\":\"#1e1e1e\",\"width\":3,\"fill\":\"#d0ebff\",\"text\":\"Yes?\"}],\"name\":\"malzeit-2026-12-20-2007\",\"unsaved\":false,\"view\":{\"x\":0,\"y\":0,\"zoom\":1},\"malzeit\":4}"
+ },
+ "pictures": {
+  "sha256-16cc08d582fdc655cfb2948e7e67fcb9c96c7cddb777d2d31dd55130dc72b57a": {
+   "type": "image/png",
+   "width": 48,
+   "height": 32,
+   "data": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAAAfklEQVR4AeySwQmAQAwEwxUhWIS1iS1YmfixLK+GsCwh3BzklyzczI79ev/OM6L54wPVAjGAAZEAFRIByuf9DXzPGcpsxx2V09+AXMLiAAwUCwgMYEAkQIVEgPL5SgZkWJYADFiwJkIxkIBlWcWABWsiFAMJWJZVDFiwJkInAAAA//9ol6mhAAAABklEQVQDAAvGplEQcHyQAAAAAElFTkSuQmCC"
+  }
+ }
+}

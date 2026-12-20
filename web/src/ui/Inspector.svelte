@@ -1,7 +1,8 @@
 <script lang="ts" module>
-  /** The inspector's width open and collapsed, in pixels; the board takes the rest. */
-  export const INSPECTOR_WIDTH = 280;
-  export const INSPECTOR_STRIP = 28;
+  /** The inspector's width open and collapsed, in pixels; the board takes the rest. Collapsed,
+   * it floats over the board as a small bar at the top right. */
+  export const INSPECTOR_WIDTH = 240;
+  export const INSPECTOR_STRIP = 0;
 
   const COLLAPSED_KEY = "malzeit.inspector";
 
@@ -22,102 +23,90 @@
       // A browser that keeps nothing opens it again next time.
     }
   }
-
-  /** The board, shown when nothing is selected (inspector spec, "The board in the inspector"). */
-  export interface BoardInfo {
-    /** The board's name, or null before it is saved, opened or named. */
-    name: string | null;
-    /** The name the next save would use. */
-    placeholder: string;
-    /** Whether the page is in a room. */
-    room: boolean;
-    /** The room's links to send, as the link dialog shows them. */
-    links: string[];
-  }
 </script>
 
 <script lang="ts">
-  // The attributes of the selection, on the right edge of the window (inspector spec). For now
-  // the source of a selected Mermaid diagram, the details, name and description of a selected
-  // image (images spec), Tidy up for selected pen strokes (shape-recognition spec), and the
-  // board itself when nothing is selected.
-  import type { Engine, EngineState } from "../engine";
-  import { formatBytes } from "./bytes";
+  // The properties panel on the right edge of the window (inspector spec). Its header holds the
+  // people in the room, Share and the collapse button. Below come sections that depend on what
+  // is going on: the style of the selection and what the selected object has (a diagram's
+  // source, an image's name and description, Tidy up for pen strokes); the style of new
+  // objects while a drawing tool is active; and the room when nothing is selected. The board's
+  // name is at the top left of the board, beside the menu (page-layout spec).
+  import type { Engine, EngineState, ToolName } from "../engine";
+  import type { Person } from "../room/session";
   import { copyText } from "./copy";
+  import Icon from "./Icon.svelte";
+  import ImageFields from "./ImageFields.svelte";
+  import PeopleRow from "./PeopleRow.svelte";
   import { editSource, type SourceEditing } from "./sourceEditing";
+  import StyleControls from "./StyleControls.svelte";
+  import { objectsStyle, toolStyle } from "./styleChoice";
 
   let {
     engine,
-    diagram,
-    image = null,
+    state: es,
     collapsed = $bindable(),
     oneditor,
-    strokes = false,
-    board = null,
-    onrename = () => {},
+    links = [],
     onnew = () => {},
+    inRoom,
+    people,
+    you,
+    following,
+    onfollow,
+    onshare,
+    onlink,
+    onleave,
   }: {
     engine: Engine;
-    diagram: EngineState["diagram"];
-    image?: EngineState["image"];
+    state: EngineState;
     collapsed: boolean;
     oneditor: (id: string) => void;
-    strokes?: boolean;
-    board?: BoardInfo | null;
-    onrename?: (name: string) => void;
+    /** The room's links to send, as the link dialog shows them. */
+    links?: string[];
     onnew?: () => void;
+    inRoom: boolean;
+    people: Person[];
+    you: Person | null;
+    following: string | null;
+    onfollow: (client: string | null) => void;
+    onshare: () => void;
+    onlink: () => void;
+    onleave: () => void;
   } = $props();
 
-  let boardName = $state("");
-  /** Whether the name field has the focus: the trimmed name must not undo spaces typed. */
-  let naming = false;
-  let copied: string | null = $state(null);
+  let diagram = $derived(es.diagram);
+  let image = $derived(es.image);
+  let strokes = $derived(es.selection.strokes);
+  let count = $derived(es.selection.count);
 
-  $effect(() => {
-    const name = board?.name ?? "";
-    if (!naming) boardName = name;
+  const TOOL_LABELS: Record<ToolName, string> = {
+    select: "Select",
+    lasso: "Lasso",
+    pen: "Pen",
+    line: "Connector",
+    shape: "Shape",
+    arrow: "Connector",
+    text: "Text",
+    note: "Note",
+    eraser: "Eraser",
+  };
+
+  // The selection's colours and widths come from the selected objects; with nothing selected,
+  // the active tool's style for new objects (inspector spec, "Style in the inspector"). The
+  // engine sends a new state after every change to the board, so `es` stands for the objects.
+  let selectionStyle = $derived.by(() => {
+    void es;
+    const selected = new Set(engine.getSelection());
+    return objectsStyle(engine.getObjects().filter((o) => selected.has(o.id)));
   });
+  let newStyle = $derived(toolStyle(es));
 
-  function nameBlur(): void {
-    naming = false;
-    boardName = board?.name ?? "";
-  }
+  let copied: string | null = $state(null);
 
   async function copy(link: string, field: HTMLInputElement): Promise<void> {
     await copyText(link, field);
     copied = link;
-  }
-
-  const FORMATS: Record<string, string> = { "image/png": "PNG", "image/jpeg": "JPEG" };
-
-  let imageName = $state("");
-  let imageDescription = $state("");
-  /** Whether one of the image's fields has the focus: its echo must not undo keys typed. */
-  let imageEditing = false;
-  let imageShown: string | null = null;
-
-  $effect(() => {
-    if (!image) {
-      imageShown = null;
-      return;
-    }
-    if (imageEditing && image.id === imageShown) return;
-    imageShown = image.id;
-    imageName = image.name;
-    imageDescription = image.description;
-  });
-
-  // Each field is one step in the history, from its first change until it is left (images
-  // spec, "Image changes in the history").
-  function imageFocus(): void {
-    if (!image) return;
-    engine.editImage(image.id);
-    imageEditing = true;
-  }
-
-  function imageBlur(): void {
-    engine.endEdit();
-    imageEditing = false;
   }
 
   /** How long "No shape found" stays after a Tidy up that changed nothing, in milliseconds. */
@@ -166,92 +155,136 @@
   }
 </script>
 
-<aside class="inspector" class:collapsed aria-label="Inspector" style:width="{collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px">
+{#snippet share()}
+  {#if inRoom}
+    <button type="button" class="share" title="Show the room's link to send" onclick={onlink}><Icon name="link" size={14} />Share</button>
+  {:else}
+    <button type="button" class="share" title="Share the board" onclick={onshare}><Icon name="link" size={14} />Share</button>
+  {/if}
+{/snippet}
+
+<aside class="inspector" class:collapsed aria-label="Inspector" style:width={collapsed ? null : `${INSPECTOR_WIDTH}px`}>
   {#if collapsed}
-    <button type="button" class="toggle" title="Show the inspector" aria-label="Expand inspector" onclick={toggle}>‹</button>
+    {#if inRoom}<PeopleRow {people} {you} {following} {onfollow} />{/if}
+    {@render share()}
+    <button type="button" class="ui-icon-btn quiet" title="Show the inspector" aria-label="Expand inspector" onclick={toggle}><Icon name="panel" /></button>
   {:else}
     <header>
-      <h2>Inspector</h2>
-      <button type="button" class="toggle" title="Hide the inspector" aria-label="Collapse inspector" onclick={toggle}>›</button>
+      {#if inRoom}
+        <PeopleRow {people} {you} {following} {onfollow} />
+      {:else}
+        <span class="muted">Only you</span>
+      {/if}
+      <span class="spacer"></span>
+      {@render share()}
+      <button type="button" class="ui-icon-btn quiet" title="Hide the inspector" aria-label="Collapse inspector" onclick={toggle}><Icon name="panel" /></button>
     </header>
-    {#if diagram}
-      <label for="inspector-source">Mermaid source</label>
-      <textarea
-        id="inspector-source"
-        spellcheck="false"
-        bind:value={text}
-        onfocus={focus}
-        onblur={blur}
-        oninput={() => editing?.input(text)}
-      ></textarea>
-      {#if diagram.error}
-        <pre class="error" role="status">{diagram.error}</pre>
-      {/if}
-      <button type="button" class="open" onclick={() => diagram && oneditor(diagram.id)}>Open editor</button>
-    {:else if image}
-      <dl class="details">
-        <dt>ID</dt>
-        <dd>{image.id}</dd>
-        {#if image.picture}
-          <dt>Size</dt>
-          <dd>{image.picture.width} × {image.picture.height}</dd>
-          <dt>Format</dt>
-          <dd>{FORMATS[image.picture.type] ?? image.picture.type}</dd>
-          <dt>File size</dt>
-          <dd>{formatBytes(image.picture.bytes)}</dd>
+
+    <div class="sections">
+      {#if count > 0}
+        {#if selectionStyle.kind}
+          <section>
+            <div class="heading">
+              <h3 class="ui-title">Selection</h3>
+              <span class="muted">{count === 1 ? "1 object" : `${count} objects`}</span>
+            </div>
+            <StyleControls
+              choice={selectionStyle}
+              layout="panel"
+              oncolor={(c) => engine.setColor(c)}
+              onwidth={(w) => engine.setWidth(w)}
+              onkind={(k) => engine.setShapeKind(k)}
+              onfill={(f) => engine.setFill(f)}
+              onoutline={(o) => engine.setOutline(o)}
+              ontextsize={(s) => engine.setTextSize(s)}
+              onfit={(f) => engine.setTextFit(f)}
+              onconnector={(c) => engine.setConnector(c)}
+            />
+          </section>
         {/if}
-      </dl>
-      <label for="image-name">Name</label>
-      <input
-        id="image-name"
-        maxlength="200"
-        bind:value={imageName}
-        onfocus={imageFocus}
-        onblur={imageBlur}
-        oninput={() => engine.setImageFields({ name: imageName })}
-      />
-      <label for="image-description">Description</label>
-      <textarea
-        id="image-description"
-        class="description"
-        maxlength="5000"
-        bind:value={imageDescription}
-        onfocus={imageFocus}
-        onblur={imageBlur}
-        oninput={() => engine.setImageFields({ description: imageDescription })}
-      ></textarea>
-    {:else if strokes}
-      <button type="button" class="open" onclick={tidyUp}>Tidy up</button>
-      {#if nothingFound}
-        <p class="hint" role="status">No shape found.</p>
+        {#if diagram}
+          <section>
+            <h3 class="ui-title">Diagram</h3>
+            <textarea
+              class="code"
+              aria-label="Mermaid source"
+              spellcheck="false"
+              bind:value={text}
+              onfocus={focus}
+              onblur={blur}
+              oninput={() => editing?.input(text)}
+            ></textarea>
+            {#if diagram.error}
+              <pre class="error" role="status">{diagram.error}</pre>
+            {/if}
+            <button type="button" class="ui-button" onclick={() => diagram && oneditor(diagram.id)}>
+              <Icon name="edit" size={14} />Open editor
+            </button>
+          </section>
+        {:else if image}
+          <section>
+            <h3 class="ui-title">Image</h3>
+            <ImageFields {engine} {image} />
+          </section>
+        {:else if strokes}
+          <section>
+            <h3 class="ui-title">Shapes</h3>
+            <button type="button" class="ui-button" onclick={tidyUp}>Tidy up</button>
+            {#if nothingFound}
+              <p class="ui-hint" role="status">No shape found.</p>
+            {/if}
+          </section>
+        {:else if !selectionStyle.kind}
+          <p class="ui-hint footnote">
+            Select a Mermaid diagram to see and edit its source here, an image to see its details and name it, or pen strokes to tidy them up
+            into shapes.
+          </p>
+        {/if}
+      {:else}
+        {#if newStyle.kind}
+          <section>
+            <div class="heading">
+              <h3 class="ui-title">{TOOL_LABELS[es.tool]}</h3>
+              <span class="muted">New objects</span>
+            </div>
+            <StyleControls
+              choice={newStyle}
+              layout="panel"
+              widthLabel={es.tool === "text" ? "Size" : "Width"}
+              oncolor={(c) => engine.setColor(c)}
+              onwidth={(w) => engine.setWidth(w)}
+              onkind={(k) => engine.setShapeKind(k)}
+              onfill={(f) => engine.setFill(f)}
+              onoutline={(o) => engine.setOutline(o)}
+              onconnector={(c) => engine.setConnector(c)}
+            />
+          </section>
+        {/if}
+        {#if inRoom}
+          <section>
+            <h3 class="ui-title">Room</h3>
+            <span class="ui-key">Link to send</span>
+            {#each links as link, i (link)}
+              <div class="link">
+                <input id="room-link-{i}" class="ui-field" readonly value={link} aria-label="Link to send" onfocus={(e) => e.currentTarget.select()} />
+                <button
+                  type="button"
+                  class="ui-button"
+                  onclick={() => copy(link, document.getElementById(`room-link-${i}`) as HTMLInputElement)}>{copied === link ? "Copied" : "Copy"}</button
+                >
+              </div>
+            {/each}
+            <div class="pair">
+              <button type="button" class="ui-button" onclick={onnew}><Icon name="newBoard" size={14} />New room</button>
+              <button type="button" class="ui-button" aria-label="Leave" title="Leave the room" onclick={onleave}><Icon name="leave" size={14} />Leave</button>
+            </div>
+          </section>
+        {/if}
+        {#if !newStyle.kind && !inRoom}
+          <p class="ui-hint footnote">Select something to see its properties here, or pick a drawing tool to set the style of what you draw.</p>
+        {/if}
       {/if}
-    {:else if board}
-      <label for="board-name">Board name</label>
-      <input
-        id="board-name"
-        maxlength="200"
-        placeholder={board.placeholder}
-        bind:value={boardName}
-        onfocus={() => (naming = true)}
-        onblur={nameBlur}
-        oninput={() => onrename(boardName)}
-      />
-      {#if board.room}
-        <span class="label">Link to send</span>
-        {#each board.links as link, i (link)}
-          <div class="link">
-            <input id="room-link-{i}" readonly value={link} aria-label="Link to send" onfocus={(e) => e.currentTarget.select()} />
-            <button type="button" onclick={() => copy(link, document.getElementById(`room-link-${i}`) as HTMLInputElement)}>{copied === link ? "Copied" : "Copy"}</button>
-          </div>
-        {/each}
-      {/if}
-      <button type="button" class="open" onclick={onnew}>{board.room ? "New room" : "New board"}</button>
-    {:else}
-      <p class="hint">
-        Select a Mermaid diagram to see and edit its source here, an image to see its details and name it, or pen strokes to tidy them up
-        into shapes.
-      </p>
-    {/if}
+    </div>
   {/if}
 </aside>
 
@@ -264,132 +297,145 @@
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    border-left: 1px solid #ddd;
-    background: #fff;
-    font-size: 14px;
+    border-left: 1px solid var(--ui-line);
+    background: var(--ui-surface);
+    color: var(--ui-text);
+    font: var(--ui-font);
+    user-select: none;
   }
 
   .inspector.collapsed {
-    padding: 12px 0;
+    top: 12px;
+    right: 12px;
+    bottom: auto;
+    flex-direction: row;
     align-items: center;
+    gap: 6px;
+    padding: 4px 4px 4px 8px;
+    border: 0;
+    border-radius: var(--ui-panel-radius);
+    box-shadow: var(--ui-shadow);
   }
 
   header {
     display: flex;
     align-items: center;
+    gap: 4px;
+    min-height: var(--ui-control);
+    padding: 6px 6px 6px 12px;
+    border-bottom: 1px solid var(--ui-line);
+  }
+
+  .spacer {
+    flex: 1;
+  }
+
+  .muted {
+    color: var(--ui-text-3);
+  }
+
+  .quiet {
+    color: var(--ui-text-2);
+  }
+
+  .sections {
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px 12px;
+    border-bottom: 1px solid var(--ui-line);
+  }
+
+  .heading {
+    display: flex;
+    margin-bottom: 2px;
+    align-items: baseline;
     justify-content: space-between;
   }
 
-  h2 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
+  .heading .muted {
+    font-size: var(--ui-small);
   }
 
-  .toggle {
-    width: 24px;
+  /* Quiet: the accent only in the text, until the pointer is on it. */
+  .share {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     height: 24px;
-    padding: 0;
+    padding: 0 8px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--ui-radius);
     background: transparent;
-    color: #333;
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
-  }
-
-  .toggle:hover {
-    background: #f1f3f5;
-  }
-
-  label,
-  .label {
-    color: #555;
-  }
-
-  .link {
-    display: flex;
-    gap: 6px;
-  }
-
-  .link input {
-    flex: 1;
-    min-width: 0;
-    font-size: 12px;
-  }
-
-  .link button {
-    padding: 4px 10px;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    background: #fff;
+    color: var(--ui-accent);
     font: inherit;
+    font-weight: 500;
     cursor: pointer;
   }
 
-  textarea {
-    flex: 0 1 240px;
-    min-height: 120px;
-    padding: 8px;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  .share:hover {
+    background: var(--ui-accent-soft);
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .code {
+    box-sizing: border-box;
+    width: 100%;
+    height: 140px;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: var(--ui-radius);
+    background: var(--ui-field);
+    color: var(--ui-text);
+    font: var(--ui-small) / 1.45 var(--ui-mono);
     resize: vertical;
+    user-select: text;
+  }
+
+  .code:focus {
+    outline: none;
+    border-color: var(--ui-accent);
+    background: var(--ui-surface);
   }
 
   .error {
     margin: 0;
-    max-height: 160px;
+    max-height: 120px;
     overflow: auto;
-    color: #c92a2a;
-    font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--ui-error);
+    font: var(--ui-small) / 1.4 var(--ui-mono);
     white-space: pre-wrap;
   }
 
-  .open {
-    align-self: flex-start;
-    padding: 6px 14px;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    background: #fff;
-    font: inherit;
-    cursor: pointer;
+  .link {
+    display: flex;
+    gap: 4px;
   }
 
-  .hint {
-    margin: 0;
-    color: #777;
+  .link .ui-field {
+    flex: 1;
+    color: var(--ui-text-2);
+    font-size: var(--ui-small);
+    text-overflow: ellipsis;
   }
 
-  .details {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 4px 12px;
-    margin: 0 0 4px;
+  .link .ui-button {
+    min-width: 58px;
   }
 
-  .details dt {
-    color: #555;
-  }
-
-  .details dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  input {
-    padding: 6px 8px;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    font: inherit;
-  }
-
-  textarea.description {
-    flex: 0 1 120px;
-    min-height: 80px;
-    font: inherit;
+  .footnote {
+    padding: 10px 12px;
+    color: var(--ui-text-3);
   }
 </style>

@@ -79,6 +79,19 @@ class ServingTest(unittest.TestCase):
         _, headers, _ = self.get("/assets/app-1a2b.css")
         self.assertTrue(headers["Content-type"].startswith("text/css"))
 
+    def test_every_answer_carries_the_content_security_policy(self):
+        # Written out rather than taken from the handler, so that a change of the policy
+        # shows here as well (server spec, "The browser keeps the page to its own origin").
+        policy = (
+            "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; "
+            "form-action 'none'"
+        )
+        for path in ("/", "/r/0b7e8d4c-5f6a-4b3c-9d2e-1f0a9b8c7d6e", "/assets/app-1a2b.js",
+                     "/no-such-file.js", "/api/addresses"):
+            with self.subTest(path=path):
+                _, headers, _ = self.get(path)
+                self.assertEqual(headers["Content-Security-Policy"], policy)
+
     def test_unknown_path_is_404(self):
         status, _, _ = self.get("/no-such-file.js")
         self.assertEqual(status, 404)
@@ -122,6 +135,39 @@ class StartTest(unittest.TestCase):
     def test_port_option(self):
         self.assertEqual(cli.parse_args(["--port", "9000"]).port, 9000)
 
+    def test_room_options_reach_the_rooms(self):
+        args = cli.parse_args(["--host", "127.0.0.1", "--port", "0", "--app-dir", self.folder.app])
+        self.assertEqual((args.empty_room_hours, args.max_rooms), (24, 100))
+        server = cli.start(args, io.StringIO(), quiet=True)
+        try:
+            self.assertEqual((server.rooms.expiry, server.rooms.max_rooms), (24 * 3600, 100))
+            self.assertEqual((server.rooms.max_objects, server.rooms.max_patches), (20_000, 20_000))
+        finally:
+            server.server_close()
+        args = cli.parse_args(
+            ["--host", "127.0.0.1", "--port", "0", "--app-dir", self.folder.app, "--empty-room-hours", "0.5", "--max-rooms", "3"]
+            + ["--max-objects", "500", "--max-patches", "9007199254740991"]
+        )
+        server = cli.start(args, io.StringIO(), quiet=True)
+        try:
+            self.assertEqual((server.rooms.expiry, server.rooms.max_rooms), (1800, 3))
+            self.assertEqual((server.rooms.max_objects, server.rooms.max_patches), (500, 9007199254740991))
+        finally:
+            server.server_close()
+
+    def test_room_options_are_checked(self):
+        for option, values in (("--empty-room-hours", ["0", "-1", "soon", "inf", "nan"]), ("--max-rooms", ["0", "-5", "1.5", "many"])) + tuple(
+            (option, ["0", "-5", "1.5", "many", "", "9007199254740992", "1e6"]) for option in ("--max-objects", "--max-patches")
+        ):
+            for value in values:
+                with self.subTest(option=option, value=value):
+                    error = io.StringIO()
+                    with mock.patch("sys.stderr", error), self.assertRaises(SystemExit) as stopped:
+                        cli.parse_args([option, value])
+                    self.assertEqual(stopped.exception.code, 2)
+                    self.assertIn(option, error.getvalue())
+                    self.assertNotIn("Traceback", error.getvalue())
+
     def test_start_prints_where_to_open_it(self):
         out = io.StringIO()
         args = cli.parse_args(["--host", "127.0.0.1", "--port", "0", "--app-dir", self.folder.app])
@@ -130,8 +176,30 @@ class StartTest(unittest.TestCase):
             port = server.server_address[1]
             self.assertIn("http://localhost:%d/" % port, out.getvalue())
             self.assertIn("Ctrl+C", out.getvalue())
+            self.assertNotIn("Anyone on this network", out.getvalue())
         finally:
             server.server_close()
+
+    def test_start_on_all_interfaces_says_the_network_can_open_it(self):
+        out = io.StringIO()
+        args = cli.parse_args(["--port", "0", "--app-dir", self.folder.app])
+        server = cli.start(args, out, quiet=True)
+        try:
+            self.assertIn(
+                "Anyone on this network can open malzeit, but a room only with its link. "
+                "--host 127.0.0.1 keeps it to this machine.\n",
+                out.getvalue(),
+            )
+        finally:
+            server.server_close()
+
+    def test_loopback_hosts_add_no_network_notice(self):
+        for host in ("127.0.0.1", "localhost", "::1", "127.0.0.2"):
+            with self.subTest(host=host):
+                self.assertTrue(cli.is_loopback(host))
+        for host in ("0.0.0.0", "", "::", "192.168.1.20", "malzeit.example.com"):
+            with self.subTest(host=host):
+                self.assertFalse(cli.is_loopback(host))
 
     def test_port_in_use_explains_and_fails(self):
         with socket.socket() as taken:

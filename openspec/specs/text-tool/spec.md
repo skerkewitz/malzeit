@@ -49,14 +49,6 @@ at the end. Emptying a text and finishing SHALL remove it.
 - **WHEN** the text tool is active and the user clicks on the text "APi"
 - **THEN** the field opens with "APi" in it, and after changing it to "API" and pressing Escape the board shows "API"
 
-### Requirement: Keys go to the text while writing
-While a text is being written, all keys SHALL go into the text: the tool keys, the space bar
-and Ctrl+Z SHALL NOT act on the board.
-
-#### Scenario: Space in a text
-- **WHEN** the user is writing a text and types "a b"
-- **THEN** the text is "a b" and the view does not pan
-
 ### Requirement: Text belongs to the canvas
 Text SHALL stay at its place on the canvas and scale with the zoom, also while it is being
 written.

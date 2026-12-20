@@ -10,21 +10,23 @@ the window, next to the board.
 ### Requirement: Inspector panel
 The page SHALL show the inspector as a panel along the right edge of the window, open when
 malzeit is first used. The board SHALL take the rest of the window, so that nothing on it is
-hidden under the panel; the toolbar and the zoom display SHALL stay over the board.
+hidden under the panel; the toolbar, the menu and the controls at the bottom left SHALL stay
+over the board (see `page-layout`).
 
 #### Scenario: First visit
 - **WHEN** the user opens malzeit for the first time in this browser
 - **THEN** the inspector is open on the right, and a stroke drawn up to the panel's edge is fully visible
 
 ### Requirement: Collapse and expand
-A button on the inspector SHALL collapse it to a narrow strip, and a button on the strip SHALL
-open it again; the board SHALL grow and shrink with it, and the view SHALL keep the board's
-content where it was on the screen. Whether the inspector is collapsed SHALL be kept in the
-browser for the next visit.
+The collapse button SHALL close the inspector; in its place a small bar at the top right of the
+board SHALL show the people in the room, Share and a button that opens the inspector again. The
+board SHALL grow and shrink with the inspector, and the view SHALL keep the board's content
+where it was on the screen. Whether the inspector is collapsed SHALL be kept in the browser for
+the next visit.
 
 #### Scenario: Collapse
 - **WHEN** the inspector is open and the user clicks its collapse button
-- **THEN** the inspector becomes a narrow strip, the board reaches almost to the right edge, and the objects stay where they were on the screen
+- **THEN** the inspector closes, a small bar with Share and the open button shows at the top right, the board reaches to the right edge, and the objects stay where they were on the screen
 
 #### Scenario: Collapsed after a reload
 - **WHEN** the user collapses the inspector and reloads the page
@@ -34,8 +36,8 @@ browser for the next visit.
 When exactly one Mermaid diagram is selected, the inspector SHALL show its source in a text
 box, the error line, and a button that opens the source editor. When the selection holds at
 least one pen stroke, it SHALL show a "Tidy up" button (see `shape-recognition`). With nothing
-selected it SHALL show the board (see "The board in the inspector"); for any other selection,
-a short hint of what it shows.
+selected it SHALL show the style for new objects (see "Style in the inspector") and, in a room,
+the room (see "The room link in the inspector"); otherwise a short hint of what it shows.
 
 #### Scenario: A diagram selected
 - **WHEN** the user selects a Mermaid diagram
@@ -43,29 +45,20 @@ a short hint of what it shows.
 
 #### Scenario: A rectangle selected
 - **WHEN** the user selects a rectangle
-- **THEN** the inspector shows the hint and no text box
+- **THEN** the inspector shows the rectangle's colour and width and no text box
 
 #### Scenario: Strokes selected
 - **WHEN** the user selects two pen strokes and a note
 - **THEN** the inspector shows the "Tidy up" button
 
 #### Scenario: Nothing selected
-- **WHEN** the user clicks on an empty part of the canvas with the Select tool
-- **THEN** the inspector shows the board's name and the "New board" button
-
-### Requirement: Keys in the inspector
-Keys typed into the inspector's text box SHALL go into the text and SHALL NOT switch tools,
-delete objects, undo board changes or move the selection.
-
-#### Scenario: Typing letters and Delete
-- **WHEN** a diagram is selected, the user clicks into the inspector's text box and types `r`, then presses Delete
-- **THEN** the source changes, the tool is still Select, and the diagram is still on the board and selected
+- **WHEN** the user is not in a room, the Select tool is active and nothing is selected
+- **THEN** the inspector shows a short hint, and no board name
 
 ### Requirement: Image details
 When exactly one image is selected, the inspector SHALL show, instead of the hint, the image's
 ID, its size in pixels, its format and its size in bytes, and fields for its name and
-description (see `images`). Keys typed into these fields SHALL go into the text, as in the
-inspector's other text box.
+description (see `images`).
 
 #### Scenario: An image selected
 - **WHEN** the user selects an image of a screenshot 1920 by 1080 pixels stored as PNG
@@ -75,30 +68,70 @@ inspector's other text box.
 - **WHEN** an image is selected and the user types "Delete me" into its name field
 - **THEN** the name is "Delete me" and the image is still on the board
 
-### Requirement: The board in the inspector
-With nothing selected, the inspector SHALL show the board's name in a text field and a button
-that starts a new board (see `board-files`) or, in a room, a new room (see `rooms`). When the
-board has no name yet, the field SHALL show the name the next save would use as a placeholder.
-
-#### Scenario: A board without a name
-- **WHEN** the user has never saved or opened the board and selects nothing
-- **THEN** the name field is empty and shows the name the next save would use
-
-### Requirement: Rename the board in the inspector
-A name typed into the inspector's name field SHALL become the board's name: the next save SHALL
-use it and the page title SHALL show it. Spaces at either end SHALL be dropped, and an emptied
-field SHALL leave the board without a name. Renaming SHALL NOT be a step in the undo history
-and SHALL NOT count as an unsaved change.
-
-#### Scenario: Rename the board
-- **WHEN** nothing is selected and the user types "architecture" into the name field and saves
-- **THEN** the file is named `architecture.malzeit`, and the page title starts with "architecture"
-
 ### Requirement: The room link in the inspector
 In a room, with nothing selected, the inspector SHALL show the room's link as the link dialog
 shows it (see "The link to send" in `rooms`), each link with a button that puts it on the
-clipboard.
+clipboard, and the New room and Leave buttons (see `rooms`).
 
 #### Scenario: Copy the room link
 - **WHEN** the user is in a room and selects nothing
 - **THEN** the inspector shows the room's link, and its Copy button puts the link on the clipboard
+
+#### Scenario: Room buttons
+- **WHEN** the user is in a room and selects nothing
+- **THEN** the inspector shows New room and Leave
+
+### Requirement: The inspector's header
+The inspector SHALL have a header in one row with the people in the room (see "The people in
+the room" in `rooms`), or "Only you" outside a room, then the Share button (see `rooms`), then
+the collapse button. Share SHALL be a quiet button that does not stand out from the rest of the
+page.
+
+#### Scenario: Outside a room
+- **WHEN** the user is not in a room
+- **THEN** the inspector's header shows "Only you", Share and the collapse button
+
+#### Scenario: In a room
+- **WHEN** Anna and Stefan are in a room
+- **THEN** Stefan's inspector header shows both of them, Share and the collapse button
+
+### Requirement: Style in the inspector
+With objects selected that take a colour or width, the inspector SHALL show their colours and
+widths, or the note colours for notes, as the quick bar does (see `quick-bar`); when shapes are
+among them, also the shape kinds, fills, outline styles, text sizes and text fits, which change
+only the shapes. With nothing selected and a tool active that draws with a style, it SHALL show
+that tool's style for new objects, for the shape tool also its kind, fill and outline style.
+
+#### Scenario: A rectangle selected
+- **WHEN** the user selects a red rectangle
+- **THEN** the inspector shows the line colours with red selected, the widths, the kinds with the rectangle selected, the fills, the outline styles, the text sizes and the text fits
+
+#### Scenario: The pen active
+- **WHEN** nothing is selected and the pen is active
+- **THEN** the inspector shows the pen's colour and width for new strokes
+
+#### Scenario: The note tool active
+- **WHEN** the note tool is active
+- **THEN** the inspector shows the note colours and no widths
+
+#### Scenario: The shape tool active
+- **WHEN** nothing is selected and the shape tool is active
+- **THEN** the inspector shows the kinds, the line colours, the widths, the fills and the outline styles for new shapes, and no text fits
+
+#### Scenario: Change the text fit
+- **WHEN** a rectangle holding a long sentence is selected and the user picks overflow in the inspector
+- **THEN** the text keeps its size and runs out of the rectangle
+
+### Requirement: Connectors in the inspector
+When connectors are among the selected objects, the inspector's style section SHALL also show
+the start heads, the end heads, the line styles and the routes, each with the value the
+connectors share looking selected (see "Connector style" in `drawing-style`). With nothing
+selected and the connector tool active, it SHALL show them for new connectors.
+
+#### Scenario: An arrow selected
+- **WHEN** the user selects a straight solid arrow
+- **THEN** the inspector shows the line colours, the widths, the start heads with none selected, the end heads with the open arrow selected, the line styles with solid selected and the routes with straight selected
+
+#### Scenario: The connector tool active
+- **WHEN** nothing is selected and the connector tool is active with Line
+- **THEN** the inspector shows the line colours, the widths, and the heads, line styles and routes for new connectors, both heads none

@@ -1,19 +1,23 @@
 {
   "name": "malzeit-web",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "knip": "knip",
+    "jscpd": "jscpd"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/node": "^24.19.5",
+    "jscpd": "5.4.4",
+    "knip": "6.57.0",
     "svelte": "^5.61.1",
     "svelte-check": "^4.8.1",
     "typescript": "^6.0.3",

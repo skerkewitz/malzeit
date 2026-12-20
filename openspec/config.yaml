@@ -9,10 +9,12 @@ context: |
   - No requests to external services at run time: no CDN, every library is bundled (ADR-6HK9Y204).
   - Rooms are joined by a UUID link and a screen name, never accounts (ADR-6HK9Y3J5).
   - Everyone in a room draws at once; the server orders changes, a property's last value wins, deletion wins, undo is per person (ADR-6HM0645P).
-  - A room's board lives in the server's memory until the server stops; browsers keep copies (ADR-6HM066BZ).
+  - A room's board lives in the server's memory until the server stops or the room has been empty for a day; browsers keep copies (ADR-6HM066BZ, ADR-6HPJB6KJ).
   - Board content is vector objects, saved as versioned JSON (.malzeit) (ADR-6HK9Y5RS); images are the one bitmap object, their pictures stored once by hash (ADR-6HNT3ZTP).
   - Canvas engine in plain TypeScript, UI in Svelte, built with Vite (ADR-6HK9Y68F).
-  - Messages are transport-independent JSON; the transport sits behind one interface (ADR-6HK9Y7A7).
+  - Live updates stay on Server-Sent Events and POST; messages are transport-independent JSON, and the transport sits behind one interface (ADR-6HPH4VR6).
+  - The server sends a Content Security Policy: scripts, styles, fonts, workers and connections only from the page's own origin, pictures also as data: URLs, no inline script or style, no eval. New code and libraries must fit it (ADR-6HR8ZMTT).
+  - Server code runs on Python 3.9. The page is not a secure context over plain HTTP: crypto.getRandomValues, not crypto.randomUUID.
   - Most users draw with a mouse.
 
 rules:
@@ -20,3 +22,6 @@ rules:
     - Cite ADRs by ID instead of repeating their reasons. A lasting decision made here gets a new ADR in the same pull request.
   specs:
     - Behaviour that has to feel right (stroke smoothing, latency, shape recognition) is specified only after a prototype has settled it.
+    - Where a control sits on the page is specified only in page-layout, inspector or quick-bar; other specs name the control and point there. That keys go into a focused text field is page-layout's rule alone; other specs point to it.
+    - How an object type meets a rule that holds for every type (undo, style, clipboard, saving, export) goes into that rule's spec; the type's own spec keeps what is particular to it (ADR-6HPH4WQX).
+    - The proposal of a new object type says, for each of these specs, what it changes there or "no change". The specs are selection, eraser, connectors, move-and-resize, drawing-style, quick-bar, inspector, clipboard, undo-history, shared-board, board-files and board-export (ADR-6HPH4WQX).

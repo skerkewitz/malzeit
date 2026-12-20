@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import argparse
 import errno
+import ipaddress
+import math
 import os
 import sys
 from typing import TextIO
 
+from malzeit_server.rooms import EXPIRY, MAX_OBJECTS, MAX_PATCHES, MAX_ROOMS, MAX_SAFE_INTEGER, Rooms
 from malzeit_server.server import ALL_INTERFACES, AppServer, local_ipv4_addresses, share_urls
 
 DEFAULT_PORT = 8080
@@ -19,8 +22,60 @@ BUILD_COMMAND = "cd web && npm ci && npm run build"
 ADDRESS_IN_USE = {errno.EADDRINUSE, 10048}
 
 
+NETWORK_NOTICE = (
+    "Anyone on this network can open malzeit, but a room only with its link. "
+    "--host 127.0.0.1 keeps it to this machine."
+)
+
+
+def is_loopback(host: str) -> bool:
+    """True for an address only this machine can reach, such as 127.0.0.1 or localhost."""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 class StartError(Exception):
     """A problem that stops the server from starting, with the message for the user."""
+
+
+def _hours(text: str) -> float:
+    """The value of --empty-room-hours: a number of hours above 0."""
+    try:
+        hours = float(text)
+    except ValueError:
+        hours = 0.0
+    if not (hours > 0 and math.isfinite(hours)):
+        raise argparse.ArgumentTypeError("%r is not a number of hours above 0" % text)
+    return hours
+
+
+def _count(text: str) -> int:
+    """The value of --max-rooms: a whole number from 1."""
+    try:
+        count = int(text)
+    except ValueError:
+        count = 0
+    if count < 1:
+        raise argparse.ArgumentTypeError("%r is not a whole number from 1" % text)
+    return count
+
+
+def _limit(text: str) -> int:
+    """The value of --max-objects and --max-patches: a whole number from 1 up to the largest a
+    browser reads exactly, as the welcome hands it to the browsers (server spec, "Options for
+    the board limits"). Above about 200,000 the 4 MB request and the 20 MB board decide first."""
+    try:
+        count = int(text)
+    except ValueError:
+        count = 0
+    if not 1 <= count <= MAX_SAFE_INTEGER:
+        # A larger number would reach the browsers as another number.
+        raise argparse.ArgumentTypeError("%r is not a whole number from 1 to %d" % (text, MAX_SAFE_INTEGER))
+    return count
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -42,6 +97,45 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         default=DEFAULT_APP_DIR,
         help="folder of the built browser app (default: web/dist next to the server)",
     )
+    parser.add_argument(
+        "--empty-room-hours",
+        type=_hours,
+        default=EXPIRY / 3600,
+        metavar="HOURS",
+        help="hours a room stays with nobody in it before it is removed (default: %(default)g)",
+    )
+    parser.add_argument(
+        "--max-rooms",
+        type=_count,
+        default=MAX_ROOMS,
+        metavar="ROOMS",
+        help="the most rooms held at a time; at the limit a new room takes the place of the "
+        "one that has been empty longest (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--max-objects",
+        type=_limit,
+        default=MAX_OBJECTS,
+        metavar="OBJECTS",
+        help="the most objects a room's board holds; a larger board is not shared and a change "
+        "that would pass it is refused (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--max-patches",
+        type=_limit,
+        default=MAX_PATCHES,
+        metavar="PATCHES",
+        help="the most patches (objects added, removed or changed) of one change; a larger change "
+        "is refused (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--allow-host",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="a host name the server answers to besides IP addresses, localhost and this "
+        "machine's name, such as the name of a proxy in front of it; may be given more than once",
+    )
     return parser.parse_args(argv)
 
 
@@ -53,7 +147,15 @@ def start(args: argparse.Namespace, out: TextIO, quiet: bool = False) -> AppServ
             % (args.app_dir, BUILD_COMMAND)
         )
     try:
-        server = AppServer((args.host, args.port), args.app_dir, quiet=quiet)
+        rooms = Rooms(
+            expiry=args.empty_room_hours * 3600,
+            max_rooms=args.max_rooms,
+            max_objects=args.max_objects,
+            max_patches=args.max_patches,
+        )
+        server = AppServer(
+            (args.host, args.port), args.app_dir, quiet=quiet, rooms=rooms, allowed_hosts=args.allow_host
+        )
     except OSError as error:
         if error.errno in ADDRESS_IN_USE or getattr(error, "winerror", None) in ADDRESS_IN_USE:
             raise StartError(
@@ -73,6 +175,8 @@ def start(args: argparse.Namespace, out: TextIO, quiet: bool = False) -> AppServ
         out.write("Colleagues can open:\n")
         for url in shared:
             out.write("  %s\n" % url)
+    if not is_loopback(args.host):
+        out.write(NETWORK_NOTICE + "\n")
     out.write("Press Ctrl+C to stop.\n")
     out.flush()
     return server

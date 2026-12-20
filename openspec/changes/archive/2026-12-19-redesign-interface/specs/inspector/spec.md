@@ -1,0 +1,108 @@
+## ADDED Requirements
+
+### Requirement: The inspector's header
+The inspector SHALL have a header in one row with the people in the room (see "The people in
+the room" in `rooms`), or "Only you" outside a room, then the Share button (see `rooms`), then
+the collapse button. Share SHALL be a quiet button that does not stand out from the rest of the
+page.
+
+#### Scenario: Outside a room
+- **WHEN** the user is not in a room
+- **THEN** the inspector's header shows "Only you", Share and the collapse button
+
+#### Scenario: In a room
+- **WHEN** Anna and Stefan are in a room
+- **THEN** Stefan's inspector header shows both of them, Share and the collapse button
+
+### Requirement: Style in the inspector
+With objects selected that take a colour or width, the inspector SHALL show their colours and
+widths, or the note colours for notes, as the quick bar does (see `quick-bar`). With nothing
+selected and a tool active that draws with a style, it SHALL show that tool's style for new
+objects: the line colours and widths, or the note colours for the note tool.
+
+#### Scenario: A rectangle selected
+- **WHEN** the user selects a red rectangle
+- **THEN** the inspector shows the line colours with red selected and the widths
+
+#### Scenario: The pen active
+- **WHEN** nothing is selected and the pen is active
+- **THEN** the inspector shows the pen's colour and width for new strokes
+
+#### Scenario: The note tool active
+- **WHEN** the note tool is active
+- **THEN** the inspector shows the note colours and no widths
+
+## MODIFIED Requirements
+
+### Requirement: Inspector panel
+The page SHALL show the inspector as a panel along the right edge of the window, open when
+malzeit is first used. The board SHALL take the rest of the window, so that nothing on it is
+hidden under the panel; the toolbar, the menu and the controls at the bottom left SHALL stay
+over the board (see `page-layout`).
+
+#### Scenario: First visit
+- **WHEN** the user opens malzeit for the first time in this browser
+- **THEN** the inspector is open on the right, and a stroke drawn up to the panel's edge is fully visible
+
+### Requirement: Collapse and expand
+The collapse button SHALL close the inspector; in its place a small bar at the top right of the
+board SHALL show the people in the room, Share and a button that opens the inspector again. The
+board SHALL grow and shrink with the inspector, and the view SHALL keep the board's content
+where it was on the screen. Whether the inspector is collapsed SHALL be kept in the browser for
+the next visit.
+
+#### Scenario: Collapse
+- **WHEN** the inspector is open and the user clicks its collapse button
+- **THEN** the inspector closes, a small bar with Share and the open button shows at the top right, the board reaches to the right edge, and the objects stay where they were on the screen
+
+#### Scenario: Collapsed after a reload
+- **WHEN** the user collapses the inspector and reloads the page
+- **THEN** the inspector is collapsed
+
+### Requirement: What the inspector shows
+When exactly one Mermaid diagram is selected, the inspector SHALL show its source in a text
+box, the error line, and a button that opens the source editor. When the selection holds at
+least one pen stroke, it SHALL show a "Tidy up" button (see `shape-recognition`). With nothing
+selected it SHALL show the style for new objects (see "Style in the inspector") and, in a room,
+the room (see "The room link in the inspector"); otherwise a short hint of what it shows.
+
+#### Scenario: A diagram selected
+- **WHEN** the user selects a Mermaid diagram
+- **THEN** the inspector shows its source and an "Open editor" button
+
+#### Scenario: A rectangle selected
+- **WHEN** the user selects a rectangle
+- **THEN** the inspector shows the rectangle's colour and width and no text box
+
+#### Scenario: Strokes selected
+- **WHEN** the user selects two pen strokes and a note
+- **THEN** the inspector shows the "Tidy up" button
+
+#### Scenario: Nothing selected
+- **WHEN** the user is not in a room, the Select tool is active and nothing is selected
+- **THEN** the inspector shows a short hint, and no board name
+
+### Requirement: The room link in the inspector
+In a room, with nothing selected, the inspector SHALL show the room's link as the link dialog
+shows it (see "The link to send" in `rooms`), each link with a button that puts it on the
+clipboard, and the New room and Leave buttons (see `rooms`).
+
+#### Scenario: Copy the room link
+- **WHEN** the user is in a room and selects nothing
+- **THEN** the inspector shows the room's link, and its Copy button puts the link on the clipboard
+
+#### Scenario: Room buttons
+- **WHEN** the user is in a room and selects nothing
+- **THEN** the inspector shows New room and Leave
+
+## REMOVED Requirements
+
+### Requirement: The board in the inspector
+**Reason**: The board's name moves to the top left, beside the menu, where comparable tools keep
+it; New board moves into the menu.
+**Migration**: See "The board's name at the top left" and "The menu" in `page-layout`, and
+"Start a new board" in `board-files`.
+
+### Requirement: Rename the board in the inspector
+**Reason**: The name is renamed at the top left now.
+**Migration**: See "Rename the board" in `page-layout`.

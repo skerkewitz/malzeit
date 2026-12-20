@@ -1,13 +1,16 @@
-// Line, rectangle, ellipse and arrow: drag from one point to another (shape-tools spec).
+// Line, arrow and the shape tool: drag from one point to another (shape-tools spec). The shape
+// tool draws the kind, fill and outline of the style.
 import { bindTo, STICK_REACH, targetAt, type Target } from "../connectors";
 import { constrainBox, constrainLine, normaliseBox } from "../geometry";
+import { reconnected } from "../style";
 import { newId } from "../ids";
 import { drawObject } from "../render";
-import type { BoxObject, LineObject } from "../types";
+import type { Style } from "../style";
+import type { ConnectorObject, ShapeObject } from "../types";
 import { drawHighlight } from "./handles";
 import type { Point, Tool, ToolContext } from "./tool";
 
-export type ShapeKind = "line" | "arrow" | "rect" | "ellipse";
+export type DragKind = "line" | "arrow" | "shape";
 
 /** Drags shorter than this many screen pixels add no shape. */
 export const MIN_DRAG_PIXELS = 3;
@@ -18,7 +21,7 @@ export function stickTarget(ctx: ToolContext, x: number, y: number): Target | nu
 }
 
 /** `line` with its ends stuck to `start` and `end` where they are given. */
-export function stuck(ctx: ToolContext, line: LineObject, start: Target | null, end: Target | null): LineObject {
+export function stuck(ctx: ToolContext, line: ConnectorObject, start: Target | null, end: Target | null): ConnectorObject {
   const out = { ...line };
   if (start) out.start = bindTo(start, line.x1, line.y1, ctx.measure);
   if (end) out.end = bindTo(end, line.x2, line.y2, ctx.measure);
@@ -27,16 +30,15 @@ export function stuck(ctx: ToolContext, line: LineObject, start: Target | null, 
 
 export class ShapeTool implements Tool {
   readonly cursor = "crosshair";
-  private drag: { id: string; start: Point; end: Point; shift: boolean; color: string; width: number; startTarget: Target | null } | null = null;
+  private drag: { id: string; start: Point; end: Point; shift: boolean; style: Style; startTarget: Target | null } | null = null;
 
   constructor(
     private readonly ctx: ToolContext,
-    readonly kind: ShapeKind,
+    readonly kind: DragKind,
   ) {}
 
   down(p: Point, e: PointerEvent): void {
-    const { color, width } = this.ctx.style();
-    this.drag = { id: newId(), start: p, end: p, shift: e.shiftKey, color, width, startTarget: this.targetAt(p.x, p.y) };
+    this.drag = { id: newId(), start: p, end: p, shift: e.shiftKey, style: this.ctx.style(), startTarget: this.targetAt(p.x, p.y) };
     this.ctx.previewChanged();
   }
 
@@ -54,7 +56,7 @@ export class ShapeTool implements Tool {
     let shape = this.shape();
     const { start, end, startTarget } = this.drag;
     this.drag = null;
-    if (shape && (shape.type === "line" || shape.type === "arrow")) {
+    if (shape && shape.type === "connector") {
       // The ends stick to what they were drawn on (connectors spec).
       shape = stuck(this.ctx, shape, startTarget, this.targetAt(shape.x2, shape.y2));
     }
@@ -79,13 +81,13 @@ export class ShapeTool implements Tool {
     const shape = this.shape();
     if (!shape) return;
     drawObject(c, shape, this.ctx.measure);
-    if (shape.type === "line" || shape.type === "arrow") {
+    if (shape.type === "connector") {
       const target = this.targetAt(shape.x2, shape.y2);
       if (target) drawHighlight(c, target, this.ctx.measure, this.ctx.view().zoom);
     }
   }
 
-  previewObjects(): (LineObject | BoxObject)[] {
+  previewObjects(): (ConnectorObject | ShapeObject)[] {
     const shape = this.shape();
     return shape ? [shape] : [];
   }
@@ -101,16 +103,21 @@ export class ShapeTool implements Tool {
   }
 
   /** The shape the current drag would make. */
-  private shape(): LineObject | BoxObject | null {
+  private shape(): ConnectorObject | ShapeObject | null {
     if (!this.drag) return null;
-    const { id, start, end, shift, color, width } = this.drag;
+    const { id, start, end, shift, style } = this.drag;
+    const { color, width } = style;
     let dx = end.x - start.x;
     let dy = end.y - start.y;
     if (this.kind === "line" || this.kind === "arrow") {
       if (shift) [dx, dy] = constrainLine(dx, dy);
-      return { id, type: this.kind, x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width };
+      const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width };
+      return reconnected(line, style.connector) as ConnectorObject;
     }
     if (shift) [dx, dy] = constrainBox(dx, dy);
-    return { id, type: this.kind, ...normaliseBox(start.x, start.y, dx, dy), color, width };
+    const shape: ShapeObject = { id, type: "shape", shape: style.shapeKind, ...normaliseBox(start.x, start.y, dx, dy), color, width };
+    if (style.fill !== null) shape.fill = style.fill;
+    if (style.outline !== "solid") shape.outline = style.outline;
+    return shape;
   }
 }

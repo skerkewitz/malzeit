@@ -7,19 +7,20 @@ a screen name, seeing who is in it, and what happens when a room is left or gone
 ## Requirements
 
 ### Requirement: Share the board
-The toolbar's Share button SHALL turn the current board into a new room on the server: the
-room starts with the board's objects, the page's address changes to the room's link, which
-holds a random UUID, and the user is in the room. If the browser knows no screen name yet, the
-user SHALL be asked for one first.
+The Share button (see "The inspector's header" in `inspector`) SHALL turn the current board into
+a new room on the server: the room starts with the board's objects, the page's address changes
+to the room's link, which holds a random UUID, and the user is in the room. If the browser knows
+no screen name yet, the user SHALL be asked for one first.
 
 #### Scenario: Share a board
 - **WHEN** the board has a rectangle and the user clicks Share and enters the name "Stefan"
 - **THEN** the address is a room link, and the board still has the rectangle
 
 ### Requirement: The link to send
-After sharing, and from a button while in a room, a dialog SHALL show the room's link with a
-button to copy it. When the page was opened on the server's own machine, the dialog SHALL show
-the link with each network address the server prints for colleagues instead of `localhost`.
+After sharing, and from the Share button while in a room, a dialog SHALL show the room's link
+with a button to copy it. When the page was opened on the server's own machine, the dialog SHALL
+show the link with each network address the server prints for colleagues instead of
+`localhost`.
 
 #### Scenario: Copy the link
 - **WHEN** the user has shared the board
@@ -28,6 +29,10 @@ the link with each network address the server prints for colleagues instead of `
 #### Scenario: Link for colleagues
 - **WHEN** the user opened malzeit at `http://localhost:8080/` on a server whose network address is 192.168.1.20, and shares
 - **THEN** the dialog shows a link that starts with `http://192.168.1.20:8080/`
+
+#### Scenario: Share again in a room
+- **WHEN** the user is in a room and clicks Share
+- **THEN** the dialog with the room's link opens, and no new room is made
 
 ### Requirement: Join through the link
 Opening a room link SHALL ask for a screen name, filled in with the name the browser
@@ -53,49 +58,62 @@ others in the room as long as fewer than nine people are in it.
 - **THEN** both are in the room, each with a different colour
 
 ### Requirement: The people in the room
-While the user is in a room, a row at the top right of the board SHALL show everyone in the
-room with their colour and name, the user marked as themselves. A person who joins SHALL appear
-in everyone's row, and a person who leaves or closes the page SHALL disappear from it.
+While the user is in a room, malzeit SHALL show everyone in the room with their colour and name,
+the user marked as themselves (where, see "The inspector's header" and "Collapse and expand" in
+`inspector`). A person who joins SHALL appear for everyone, and a person who leaves or closes
+the page SHALL disappear.
 
 #### Scenario: Someone leaves
 - **WHEN** Anna and Stefan are in a room and Anna closes her tab
-- **THEN** Stefan's row no longer shows Anna
+- **THEN** Stefan's inspector header no longer shows Anna
 
 ### Requirement: Leave a room
-The toolbar's Leave button, shown while the user is in a room, SHALL take the user out of the
-room and back to the board they had before they shared or joined, at malzeit's own address.
-The room SHALL go on for the others.
+The Leave button (see "The room link in the inspector" in `inspector`) SHALL take the user out
+of the room and back to the board they had before they shared or joined, at malzeit's own
+address. The room SHALL go on for the others.
 
 #### Scenario: Leave
 - **WHEN** Anna had a stroke on her own board, joins Stefan's room and clicks Leave
-- **THEN** Anna's board has her stroke and none of the room's objects, and Stefan's row no longer shows Anna
+- **THEN** Anna's board has her stroke and none of the room's objects, and Stefan's inspector header no longer shows Anna
 
 ### Requirement: A room that is gone
-When a room link leads to no room, because the server was restarted or the link is wrong,
-malzeit SHALL say that the room is gone. If the browser has kept a copy of that room's board,
-malzeit SHALL offer to share that copy as a new room; it SHALL also offer to go to the user's
-own board.
+When a room link leads to no room, because the server was restarted, the room stood empty
+until the server removed it (see "Empty rooms expire" and "A limit on the number of rooms" in
+`server`), or the link is wrong, malzeit SHALL say that the room is gone. If the browser has
+kept a copy of that room's board, malzeit SHALL offer to share that copy as a new room; it
+SHALL also offer to go to the user's own board.
 
 #### Scenario: Server restarted
 - **WHEN** Stefan was in a room with a note "API", the server is restarted, and Stefan reloads the page
+- **THEN** malzeit says the room is gone, and sharing the kept copy gives a new room whose board has the note "API"
+
+#### Scenario: Room expired
+- **WHEN** Stefan was in a room with a note "API", left it, and opens its link after the server removed the room
 - **THEN** malzeit says the room is gone, and sharing the kept copy gives a new room whose board has the note "API"
 
 ### Requirement: Losing the connection
 When the connection to the server drops, malzeit SHALL say so, SHALL let the user go on
 drawing, and SHALL send the user's changes when the connection is back, after which the board
 SHALL hold everyone's changes. If the room is gone by then, malzeit SHALL treat it as a room
-that is gone, with the user's changes in the kept copy.
+that is gone, with the user's changes in the kept copy. An event stream the server closed
+because the browser did not keep up (see "A stream that does not keep up is closed" in
+`server`) SHALL count as such a drop.
 
 #### Scenario: Short drop
 - **WHEN** Anna's connection drops for ten seconds, she draws a stroke meanwhile, and Stefan draws a rectangle
 - **THEN** once Anna is connected again, both boards have the stroke and the rectangle
 
+#### Scenario: The server closes the stream
+- **WHEN** the server closes Anna's event stream because her browser did not keep up, Stefan draws a rectangle, and Anna draws a stroke
+- **THEN** Anna's browser connects again by itself, and both boards have the stroke and the rectangle
+
 ### Requirement: Start a new room
-In a room, the inspector's "New room" button SHALL ask whether to start a new room, saying that
-the user leaves the current room and its board stays for the others. If the user agrees,
-malzeit SHALL take the user out of the room, as the others see with Leave, start a new room with an empty
-board, change the address to its link, and show the dialog with the link to send. Clearing a
-room's board for everyone is not offered.
+In a room, New room (see "The menu" in `page-layout` and "The room link in the inspector" in
+`inspector`) SHALL ask whether to start a new room, saying that the user leaves the current room
+and its board stays for the others. If the user agrees, malzeit SHALL take the user out of the
+room, as the others see with Leave, start a new room with an empty board, change the address to
+its link, and show the dialog with the link to send. Clearing a room's board for everyone is not
+offered.
 
 #### Scenario: A new room for another group
 - **WHEN** Anna and Stefan are in a room with a note, and Stefan clicks "New room" and agrees
@@ -104,3 +122,52 @@ room's board for everyone is not offered.
 #### Scenario: Cancel
 - **WHEN** Stefan clicks "New room" and cancels the question
 - **THEN** Stefan is still in the room with its board
+
+#### Scenario: From the menu
+- **WHEN** Stefan is in a room and opens the menu
+- **THEN** the menu offers New room instead of New board
+
+### Requirement: A server without a free room
+When the server refuses a new room because every room it can hold has someone in it (see "A
+limit on the number of rooms" in `server`), malzeit SHALL say in a message that the server has
+no free room, and the board SHALL stay as it was, not shared.
+
+#### Scenario: Share on a full server
+- **WHEN** every room the server can hold has someone in it, and Anna, whose board has a rectangle, clicks Share
+- **THEN** a message says that the server has no free room, the address is still malzeit's own, and Anna's board has the rectangle
+
+#### Scenario: A room becomes free
+- **WHEN** Anna's share was refused, the people of one room leave it, and Anna clicks Share again
+- **THEN** Anna's board is shared as a new room
+
+### Requirement: A room that uses a newer malzeit
+When the server refuses the user's browser because the room uses a newer malzeit, or takes it
+out of the room for that reason (see "A room's malzeit version" in `server`), malzeit SHALL
+say so in a dialog in plain words with a button that reloads the page. The browser SHALL keep
+its copy of the room's board, as for a room that is gone.
+
+#### Scenario: A newer colleague joins
+- **WHEN** Anna is in a room with a note "API", and someone joins it with a newer malzeit
+- **THEN** Anna sees a dialog that says the room uses a newer malzeit, with a button that reloads the page, and the browser has kept the board with the note "API"
+
+#### Scenario: Reload
+- **WHEN** Anna sees that dialog and clicks its button
+- **THEN** the page loads again at the room's link
+
+### Requirement: A board too large to share
+When the server refuses a new room because the board is too large for a room (see the server's
+"Limits on a room's board" and "Room messages are checked"), a message SHALL say that the board
+is too large to share, and the board SHALL stay as it was, not shared.
+
+#### Scenario: Sharing a board over the limit
+- **WHEN** the board holds 25,000 objects and the user clicks Share
+- **THEN** a message says the board is too large to share, and the address is not a room link
+
+### Requirement: A large board can be shared
+A board of nine 4K screens full of handwriting, about 4,000 objects and 700,000 pen points,
+SHALL be within the limits for sharing it as a room and for a room's board (see the server's
+"Limits on a room's board" and "Room messages are checked").
+
+#### Scenario: Nine screens of handwriting
+- **WHEN** the user's board has nine 4K screens full of handwriting and the user clicks Share
+- **THEN** the board is shared as a new room, and everyone who joins sees every stroke

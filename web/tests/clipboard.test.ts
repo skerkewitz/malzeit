@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { copiesAt, fromHtml, toClipboard } from "../src/engine/clipboard";
+import { FORMAT_VERSION } from "../src/engine/format";
 import { pictureFrom } from "../src/engine/picture";
 import type { Measure } from "../src/engine/text";
-import type { BoardObject, LineObject } from "../src/engine/types";
+import type { BoardObject, ConnectorObject, ShapeObject } from "../src/engine/types";
 import { pngHeader } from "./pictureBytes";
 
 const measure: Measure = (line, size) => line.length * size * 0.5;
 const c = { color: "#1e1e1e", width: 3 };
-const rect: BoardObject = { id: "r", type: "rect", x: 0, y: 0, w: 100, h: 50, ...c };
-const other: BoardObject = { id: "o", type: "ellipse", x: 500, y: 0, w: 100, h: 50, ...c };
-const arrow: LineObject = { id: "a", type: "arrow", x1: 100, y1: 25, x2: 500, y2: 25, ...c, start: { id: "r", fx: 1, fy: 0.5 }, end: { id: "o", fx: 0, fy: 0.5 } };
+const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 100, h: 50, ...c };
+const other: BoardObject = { id: "o", type: "shape", shape: "ellipse", x: 500, y: 0, w: 100, h: 50, ...c };
+const arrow: ConnectorObject = { id: "a", type: "connector", endHead: "arrow", x1: 100, y1: 25, x2: 500, y2: 25, ...c, start: { id: "r", fx: 1, fy: 0.5 }, end: { id: "o", fx: 0, fy: 0.5 } };
 const one: BoardObject = { id: "n1", type: "note", x: 0, y: 100, w: 200, h: 200, text: "one", color: "#ffec99" };
 const two: BoardObject = { id: "t", type: "text", x: 0, y: 400, text: "two <b>", size: 24, color: "#e03131" };
 const stroke: BoardObject = { id: "s", type: "stroke", points: [0, 0, 10, 10], ...c };
@@ -23,6 +24,25 @@ describe("toClipboard", () => {
   it("writes the texts of texts and notes as plain text, one per line", () => {
     expect(toClipboard([rect, one, stroke, two]).text).toBe("one\ntwo <b>");
     expect(toClipboard([rect]).text).toBe("");
+  });
+
+  it("writes the texts of shapes as plain text, and nothing for a shape without text (clipboard spec, 'Copy labelled shapes into a chat')", () => {
+    const api: BoardObject = { ...(rect as ShapeObject), id: "a1", text: "API" };
+    const ok: BoardObject = { ...(rect as ShapeObject), id: "d", shape: "diamond", text: "ok?" };
+    expect(toClipboard([api, ok, other]).text).toBe("API\nok?");
+  });
+
+  it("carries the objects as a file of this version holds them, strokes compact (ADR-6HRH9KN6)", () => {
+    const payload = (objects: BoardObject[]) => JSON.parse(decodeURIComponent(/data-malzeit="([^"]*)"/.exec(toClipboard(objects).html)![1]));
+    expect(payload([rect])).toEqual({ malzeit: FORMAT_VERSION, objects: [rect] });
+    expect(payload([stroke]).objects[0].points).toEqual(expect.any(String));
+    const cloud: BoardObject = { ...(rect as ShapeObject), shape: "cloud", fill: "#d0ebff" };
+    expect(fromHtml(toClipboard([cloud]).html)?.objects).toEqual([cloud]);
+  });
+
+  it("takes what an older malzeit copied", () => {
+    const old = { id: "r", type: "rect", x: 0, y: 0, w: 100, h: 50, ...c };
+    expect(fromHtml(html({ malzeit: 1, objects: [old, stroke] }))?.objects).toEqual([rect, stroke]);
   });
 
   it("writes the source of a diagram as plain text, between the texts in board order", () => {
@@ -51,7 +71,7 @@ describe("fromHtml", () => {
   it("refuses HTML without a payload, a broken one, or one of another version", () => {
     expect(fromHtml("<p>hello</p>")).toBeNull();
     expect(fromHtml('<div data-malzeit="%7Bbroken">')).toBeNull();
-    expect(fromHtml(html({ malzeit: 3, objects: [rect] }))).toBeNull();
+    expect(fromHtml(html({ malzeit: FORMAT_VERSION + 1, objects: [rect] }))).toBeNull();
     expect(fromHtml(html({ malzeit: 1, objects: [] }))).toBeNull();
   });
 
@@ -73,7 +93,7 @@ describe("fromHtml", () => {
   });
 
   it("keeps only the fields an object has", () => {
-    const [clean] = fromHtml(html({ malzeit: 1, objects: [{ ...rect, onclick: "x", text: "y" }] }))!.objects;
+    const [clean] = fromHtml(html({ malzeit: 1, objects: [{ ...rect, onclick: "x", source: "y" }] }))!.objects;
     expect(clean).toEqual(rect);
   });
 });
@@ -86,6 +106,10 @@ describe("pictures on the clipboard", () => {
     const copy = { ...image, id: "i2" };
     const content = fromHtml(toClipboard([image, copy, rect], (name) => (name === png.name ? png : undefined)).html);
     expect(content).toEqual({ objects: [image, copy, rect], pictures: [png] });
+  });
+
+  it("add no line to the plain text (clipboard spec, 'An image in the copy')", () => {
+    expect(toClipboard([one, image], (name) => (name === png.name ? png : undefined)).text).toBe("one");
   });
 
   it("accept a payload of version 2 and refuse one whose picture is missing", () => {
@@ -105,7 +129,7 @@ describe("copiesAt", () => {
   });
 
   it("keeps bindings between copies and drops the others", () => {
-    const [r, a] = copiesAt([rect, arrow], 0, 0, measure) as [BoardObject, LineObject];
+    const [r, a] = copiesAt([rect, arrow], 0, 0, measure) as [BoardObject, ConnectorObject];
     expect(a.start).toEqual({ id: r.id, fx: 1, fy: 0.5 });
     expect(a.end).toBeUndefined();
   });

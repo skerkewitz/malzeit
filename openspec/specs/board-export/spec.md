@@ -8,14 +8,19 @@ as a PNG or SVG image, as a download or on the clipboard.
 ## Requirements
 
 ### Requirement: Export dialog
-Ctrl+Shift+E (Command+Shift+E on macOS) and the toolbar's Export button SHALL open the export
-dialog, also while a text or note is open, which is finished first. The dialog SHALL say what
-will be exported and offer the background, Copy image, Download PNG, Download SVG and Cancel.
-Cancel and Escape SHALL close it without exporting; a download or a copy SHALL close it too.
+Ctrl+Shift+E (Command+Shift+E on macOS) and Export in the menu (see `page-layout`) SHALL open the
+export dialog, also while a text or note is open, which is finished first. The dialog SHALL say
+what will be exported and offer the background, Copy image, Download PNG, Download SVG and
+Cancel. Cancel and Escape SHALL close it without exporting; a download or a copy SHALL close it
+too.
 
 #### Scenario: Open with the key
 - **WHEN** the board has a rectangle and the user presses Ctrl+Shift+E
 - **THEN** the export dialog opens and says that the whole board will be exported
+
+#### Scenario: Open from the menu
+- **WHEN** the board has a rectangle and the user chooses Export in the menu
+- **THEN** the export dialog opens
 
 #### Scenario: Export while writing
 - **WHEN** the user is writing "API" in a new note and presses Ctrl+Shift+E
@@ -90,12 +95,12 @@ so that its longer side is 8192 pixels.
 - **THEN** the longer side of the image is 8192 pixels and both strokes are in it
 
 ### Requirement: SVG
-An SVG SHALL be measured in board units and draw every object as a vector shape: strokes with
-the same curve as on the board, lines, arrows with their heads, rectangles, ellipses and notes
-with their colours and widths. Texts and the texts of notes SHALL be SVG text in the board's
-font, broken into the same lines as on the board, and a note's text SHALL stay inside the note.
-A Mermaid diagram SHALL be the vector drawing Mermaid makes, with its labels as text, scaled to
-the diagram's box.
+An SVG SHALL be measured in board units and draw every object as a vector shape: strokes and
+connectors along their paths on the board with heads and dashes, shapes of
+every kind with their fill and outline style, and notes, all in their colours and widths. Texts
+and the texts of notes and shapes SHALL be SVG text in the board's font, in the same lines and
+size as on the board. A Mermaid diagram SHALL be the vector drawing Mermaid makes, with its
+labels as text, scaled to the diagram's box.
 
 #### Scenario: Text stays text
 - **WHEN** the user exports a note with the text "Login service" as SVG
@@ -108,6 +113,14 @@ the diagram's box.
 #### Scenario: A diagram in an SVG
 - **WHEN** the user exports a Mermaid diagram with the boxes "Start" and "End" as SVG
 - **THEN** the file holds "Start" and "End" as text, inside the diagram's area
+
+#### Scenario: A filled dashed diamond with text
+- **WHEN** the user exports a diamond filled light red with a dashed outline and the text "ok?" as SVG
+- **THEN** the file draws the diamond filled light red with a dashed outline, and holds "ok?" as text inside it
+
+#### Scenario: A dashed curved connector
+- **WHEN** the user exports a dashed curved connector with a hollow diamond at its start as SVG
+- **THEN** the file draws the connector as a dashed curve with an outlined diamond at its start
 
 ### Requirement: Download names
 A downloaded image SHALL take the board's name, as a saved `.malzeit` file would, with `.png`
@@ -134,6 +147,10 @@ image. If the browser refuses the copy, a message SHALL say so.
 #### Scenario: No clipboard access
 - **WHEN** the browser gives the page no access to write images to the clipboard and the user opens the export dialog
 - **THEN** the dialog offers Download PNG and Download SVG, and no Copy image
+
+#### Scenario: Copy refused
+- **WHEN** the user clicks Copy image and the browser refuses to write the image to the clipboard
+- **THEN** a message says that the browser did not allow copying
 
 ### Requirement: The board stays as it was
 Exporting SHALL NOT change the board's objects, the view, the selection or the history, and

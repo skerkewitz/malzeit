@@ -1,0 +1,37 @@
+// What the tests of old versions' boards share: the versions with fixtures and how objects
+// changed since (README.md in this folder).
+import { readFileSync } from "node:fs";
+
+/** Every version with fixtures, the oldest first. */
+export const VERSIONS = ["0.1.0", "0.2.0", "develop-09d7d29", "develop", "develop-77"];
+
+/** The text of fixture `name`. */
+export function fixture(name: string): string {
+  return readFileSync(new URL(name, import.meta.url), "utf8");
+}
+
+/** What `<version>.storage.json` holds: the browser's localStorage entries of malzeit and the
+ * pictures' IndexedDB records, with the bytes as base64. */
+export interface Kept {
+  localStorage: Record<string, string>;
+  pictures: Record<string, { type: string; width: number; height: number; data: string }>;
+}
+
+/** The objects as today's malzeit holds what `version` held: the objects that version's app
+ * had on the board (`<version>.objects.json`), through every change of the objects since. A
+ * change of the format adds its step here. */
+export function expectedObjects(version: string): Record<string, unknown>[] {
+  const held: Record<string, unknown>[] = JSON.parse(fixture(`${version}.objects.json`));
+  return held.map((o) => {
+    // Up to 0.2.0 rectangles and ellipses were objects of their own (ADR-6HPC35GD).
+    if (o.type === "rect" || o.type === "ellipse") return { ...o, type: "shape", shape: o.type };
+    // Before format 4 the points of strokes had every digit; now they are on the tenth
+    // (ADR-6HRH9JCS).
+    if (o.type === "stroke") return { ...o, points: (o.points as number[]).map((v) => Math.round(v * 10) / 10 || 0) };
+    // Before format 5 lines and arrows were objects of their own; now both are connectors, an
+    // arrow with an open arrow at its end (ADR-6HRP3AY2).
+    if (o.type === "line") return { ...o, type: "connector" };
+    if (o.type === "arrow") return { ...o, type: "connector", endHead: "arrow" };
+    return o;
+  });
+}

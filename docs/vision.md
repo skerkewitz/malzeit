@@ -21,10 +21,12 @@ There are no external guests. About 95% of the drawing is done with a mouse.
 
 - **Nothing to install.** Standalone apps are hard to get onto work machines. malzeit is a zip
   from GitHub with a start script and a Python server that needs nothing beyond the standard
-  library (ADR-6HK9Y1XX).
+  library (ADR-6HK9Y1XX). Python 3.9 is the oldest version it runs on; CI tests the server on
+  3.9 and on the newest release.
 - **No online services.** Public whiteboards are not allowed at work for security reasons.
   malzeit runs on your own machine or on a server at work and contacts nothing outside
-  (ADR-6HK9Y204).
+  (ADR-6HK9Y204). Both are supported from the same zip: a laptop for one call, or a server
+  that stays up and that a team shares (ADR-6HPJB6KJ).
 
 ## What it is like
 
@@ -40,16 +42,32 @@ or afterwards on a selection. Screenshots and other pictures can be pasted or dr
 board to draw on; they are the one kind of object made of pixels, and each picture is kept
 once however often it appears (ADR-6HNT3ZTP).
 
+malzeit is for sketches and quick ideas. It is not meant to replace Miro or Figma: designers
+keep their tools, and a large formal meeting is better served by Miro. It should still never
+feel boxed in, so a board can grow well past one screen (ADR-6HPH4XF4).
+
 To share a board, you open a room and send its link; whoever opens it types a screen name and
 joins, without an account (ADR-6HK9Y3J5). Everyone in the room draws at the same time, and
 everyone's pointer shows on the others' boards like a laser pointer; anyone can follow another
 person's view (ADR-6HM0645P). The room lives in the server's memory: it ends when the server
-stops, and each browser keeps a copy that can be shared again as a new room (ADR-6HM066BZ).
+stops, or a day after everyone has left it, and each browser keeps a copy that can be shared
+again as a new room (ADR-6HM066BZ, ADR-6HPJB6KJ).
+
+## How large a board gets
+
+Most boards are small. About half are one screen of quick sketching that is never saved, a
+quarter are one screen that is saved, and about 15% spread over three by three screens for
+something more complex.
+
+"Big" has a number, taken from the largest of these: nine 4K screens full of handwriting,
+about 4,000 objects and 700,000 pen points. malzeit is measured against that size; larger
+boards work and get slower. The record has the measurements, what is built for it now and what
+waits until a benchmark or a real board shows the need (ADR-6HPH4XF4).
 
 ## First version
 
-The scope discussed at the kickoff. It is not specified yet; each part becomes an OpenSpec
-change.
+The scope discussed at the kickoff. It is done: version 0.2.0 has all of it, specified in
+`openspec/specs/`.
 
 | Area | First version |
 |---|---|
@@ -60,7 +78,26 @@ change.
 | Canvas | Endless, pan and zoom, plain white |
 | Collaboration | Room link with a UUID, screen name, everyone drawing at once, pointers, following a person's view |
 | Files | Save and open `.malzeit` files, export as PNG and SVG |
-| Delivery | Zip from GitHub, start script, Python standard library only, nothing loaded from outside |
+| Delivery | Zip from GitHub, start script, Python 3.9 or later with its standard library only, nothing loaded from outside |
+
+## Second version
+
+What the first version lacks for sketching in a call, compared with Miro, Figma and Excalidraw.
+`docs/missing-features.md` has the comparison and the reasons. Each row becomes an OpenSpec
+change, in this order, because each builds on the ones before:
+
+| Area | Second version |
+|---|---|
+| Shapes | More shapes (diamond, cylinder, cloud, rounded box), fill, dashed and dotted outlines, text inside shapes. Built |
+| Connectors | Line and arrow become one connector: an optional head at either end in eight shapes, solid, dashed or dotted, straight, as an elbow or curved. Built |
+| Arranging | Group, lock, bring to front or back |
+| Layout | Align, distribute, snap, grid |
+| Frames | Frames that hold the objects inside them |
+
+After it come shape libraries, one mechanism for wireframe pieces, BPMN and architecture shapes;
+formatted text with Markdown and links; and search. UI design means sketching screens with
+low-fidelity pieces from such a library. Designing them in full (components, auto layout,
+clickable prototypes, hand-off to developers) is left to tools such as Figma.
 
 ## Open questions
 
@@ -70,6 +107,7 @@ change.
   WSL: in WSL's default network mode the server prints the WSL machine's internal address,
   which other machines cannot reach. If the test fails, malzeit has to run on a server at
   work.
-- Which Python version is on the work machines? It sets the oldest version malzeit supports.
 - Ideas raised but not decided: image exports that carry the board's JSON so they can be
-  opened again.
+  opened again; a CLI or MCP tool on the local server through which coding agents read and
+  write boards; saving to the board's file automatically, which only Chrome and Edge can do,
+  and only at `localhost`.

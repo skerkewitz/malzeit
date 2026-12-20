@@ -1,14 +1,14 @@
 // The text tool: a click opens a field to write in, a click on a text opens that text
 // (text-tool spec).
 import { toScreen } from "../camera";
-import { hits } from "../hit";
 import { newId } from "../ids";
 import { textSizeFor } from "../style";
 import { LINE_HEIGHT, splitLines } from "../text";
 import type { TextObject } from "../types";
 import { ERASER_REACH } from "./eraser";
 import { EditField } from "./field";
-import type { Point, Tool, ToolContext } from "./tool";
+import type { Point } from "./tool";
+import { WritingTool } from "./writing";
 
 interface Editing {
   field: EditField;
@@ -20,45 +20,11 @@ interface Editing {
   color: string;
 }
 
-export class TextTool implements Tool {
-  readonly cursor = "text";
+export class TextTool extends WritingTool {
   private editing: Editing | null = null;
-  /** Where the pointer went down, or null when that press finished a text. */
-  private pressed: Point | null = null;
-  private pressing = false;
 
-  constructor(private readonly ctx: ToolContext) {}
-
-  down(p: Point): void {
-    this.pressing = true;
-    // A press while writing only finishes the text (spec: no new field opens).
-    this.pressed = this.editing ? null : p;
-    this.finish();
-  }
-
-  move(): void {}
-
-  up(): void {
-    this.pressing = false;
-    const p = this.pressed;
-    this.pressed = null;
-    // The field opens on release, so the press does not take the focus away from it again.
-    if (p) this.open(p);
-  }
-
-  cancel(): void {
-    this.pressing = false;
-    this.pressed = null;
-  }
-
-  preview(): void {}
-
-  busy(): boolean {
-    return this.pressing;
-  }
-
-  viewChanged(): void {
-    this.place();
+  protected writing(): boolean {
+    return this.editing !== null;
   }
 
   styleChanged(): void {
@@ -95,18 +61,10 @@ export class TextTool implements Tool {
     }
   }
 
-  /** Opens the text or note at `p`, or a new one there. */
+  /** Opens the text at `p`, or a new one there. */
   open(p: Point): void {
     const reach = ERASER_REACH / this.ctx.view().zoom;
-    const objects = this.ctx.board.objects;
-    let original: TextObject | null = null;
-    for (let i = objects.length - 1; i >= 0; i--) {
-      const o = objects[i];
-      if (o.type === "text" && hits(o, p.x, p.y, reach, this.ctx.measure)) {
-        original = o;
-        break;
-      }
-    }
+    const original = this.topmost("text", p, reach);
     const { color, width } = this.ctx.style();
     const field = new EditField(this.ctx.container, this, { label: "Text", wrap: false });
     this.editing = original

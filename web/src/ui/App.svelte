@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import {
     createEngine,
+    FORMAT_VERSION,
     PICTURE_FILE_TYPES,
     DEFAULT_STYLE,
     boardData,
@@ -9,11 +10,14 @@
     type Background,
     type BoardError,
     type Engine,
+    type Area,
     type BoardObject,
     type EngineState,
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
-  import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed, type BoardInfo } from "./Inspector.svelte";
+  import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed } from "./Inspector.svelte";
+  import BottomBar from "./BottomBar.svelte";
+  import QuickBar from "./QuickBar.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import SourceEditor from "./SourceEditor.svelte";
   import { boardBlob, boardName, defaultName, download, EXTENSION } from "./files";
@@ -21,9 +25,9 @@
   import ReplaceDialog from "./ReplaceDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
   import NameDialog from "./NameDialog.svelte";
-  import PeopleRow from "./PeopleRow.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
-  import { createRoom, loadName, roomIdFromPath, roomLinks, roomPath, saveName } from "./room";
+  import OutdatedDialog from "./OutdatedDialog.svelte";
+  import { createRoom, CreateError, loadName, NO_FREE_ROOM, roomIdFromPath, roomLinks, roomPath, saveName } from "./room";
   import { BoardKeeper, keepRoom, keptPictures, restoreBoard, roomKey } from "./storage";
   import { PictureStore } from "./pictureStore";
   import { newClientId, RoomSession, type Person } from "../room/session";
@@ -34,13 +38,13 @@
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import Toolbar from "./Toolbar.svelte";
   import TuningPanel from "./TuningPanel.svelte";
-  import ZoomDisplay from "./ZoomDisplay.svelte";
+  import MainMenu from "./MainMenu.svelte";
+  import { nextZoom } from "./zoomSteps";
 
   let board: HTMLDivElement | undefined = $state();
   let engine: Engine | undefined = $state();
   // Live shape recognition, kept in the browser (shape-recognition spec).
   let recognizing = $state(loadRecognizing());
-  let toolbarHeight = $state(42);
 
   function toggleRecognition(): void {
     recognizing = !recognizing;
@@ -48,6 +52,18 @@
     saveRecognizing(recognizing);
   }
   let zoom = $state(1);
+
+  /** Zooms to the next step out or in, around the middle of the board, as the wheel does. */
+  function zoomStep(direction: 1 | -1): void {
+    if (!engine || !board) return;
+    const view = engine.getView();
+    const next = nextZoom(view.zoom, direction);
+    const cx = board.clientWidth / 2;
+    const cy = board.clientHeight / 2;
+    engine.setView({ zoom: next, x: view.x + cx / view.zoom - cx / next, y: view.y + cy / view.zoom - cy / next });
+    // A view the user chose ends following someone, as the wheel and Reset do.
+    if (following) session?.follow(null);
+  }
   let engineState: EngineState = $state({
     tool: "pen",
     ...DEFAULT_STYLE,
@@ -70,6 +86,16 @@
   $effect(() => saveCollapsed(collapsed));
   /** The diagram whose source editor is open. */
   let editorFor: string | null = $state(null);
+  /** Where that diagram was on screen when its editor opened, to open beside it. */
+  let editorNear: Area | null = $state(null);
+
+  function openEditor(id: string): void {
+    editorNear = engine?.boxOf([id]) ?? null;
+    editorFor = id;
+  }
+  /** The size of the board's area, for the quick bar. */
+  let stageWidth = $state(0);
+  let stageHeight = $state(0);
   /** Whether the export dialog is open. */
   let exporting = $state(false);
   /** The background of exported images, kept for the page visit (board-export spec). */
@@ -122,11 +148,9 @@
   /** The question before a new board or a new room, while it is asked. */
   let confirming: { title: string; text: string; confirm: string; answer: (yes: boolean) => void } | null = $state(null);
 
-  /** The board for the inspector, when nothing is selected. The placeholder takes the time
-   * again each time the selection empties. */
-  const boardInfo: BoardInfo | null = $derived(
-    engineState.selection.count === 0 ? { name, placeholder: defaultName(new Date()), room: roomId !== null, links: roomLinkList } : null,
-  );
+  /** The name the next save would use, for the empty name field; it takes the time again
+   * each time the name is emptied. */
+  const placeholder = $derived(name === null ? defaultName(new Date()) : "");
 
   function confirmFirst(title: string, text: string, confirm: string): Promise<boolean> {
     return new Promise((resolve) => {
@@ -143,6 +167,9 @@
   }
   /** Shown when the room of the link is gone: whether a copy of its board is kept. */
   let gone: { id: string; hasCopy: boolean } | null = $state(null);
+  /** Set when the room uses a newer malzeit than this page (rooms spec, "A room that uses a
+   * newer malzeit"). */
+  let outdated = $state(false);
 
   function askName(purpose: "share" | "join"): Promise<string | null> {
     return new Promise((resolve) => {
@@ -158,6 +185,8 @@
   }
 
   const ROOM_FULL = "This room has no space for more pictures.";
+  /** Rooms spec, "A server without a free room". */
+  const NO_ROOM = "The server has no free room: every room it can hold is in use. The board was not shared.";
 
   /** Where pictures this page lacks come from: the browser's storage, and in a room then the
    * room's server. */
@@ -179,7 +208,7 @@
     const client = newClientId();
     session = new RoomSession(
       engine!,
-      new SseTransport(id, client, screenName),
+      new SseTransport(id, client, screenName, FORMAT_VERSION),
       {
         people: (list, me) => {
           people = list;
@@ -188,13 +217,17 @@
         state: (state) => {
           roomState = state;
           if (state === "gone") roomGone(id);
+          else if (state === "outdated") roomOutdated();
         },
         welcomed: (first) => {
           if (first && fit) engine?.showAll();
           keeper.changed();
         },
         following: (client) => (following = client),
-        refused: () => (message = "The server did not take your last change, so it was taken back."),
+        // Shared-board spec, "A change the room refuses".
+        refused: (status) =>
+          (message =
+            status === 413 ? "The board in this room is full, so your last change was taken back." : "The server did not take your last change, so it was taken back."),
         refusedPicture: (status) =>
           (message = status === 413 ? `${ROOM_FULL} The image was taken back.` : "The server did not take the picture, so the image was taken back."),
       },
@@ -254,7 +287,10 @@
       // Before the link is shown, so that whoever opens it finds the pictures there.
       await Promise.all(pictures.pick(names).map((p) => room.upload(p.name)));
     } catch (error) {
-      message = error instanceof SendError && error.status === 413 ? `${ROOM_FULL} The board was not shared.` : "The server could not start a room.";
+      if (error instanceof CreateError && error.status === NO_FREE_ROOM) message = NO_ROOM;
+      // Rooms spec, "A board too large to share".
+      else if (error instanceof CreateError && error.status === 413) message = "The board is too large to share.";
+      else message = error instanceof SendError && error.status === 413 ? `${ROOM_FULL} The board was not shared.` : "The server could not start a room.";
       return;
     }
     ownKeeper.flush();
@@ -270,7 +306,6 @@
   /** Leaves the room and goes back to the own board (rooms spec, "Leave a room"). */
   function leave(): void {
     if (!engine || !session) return;
-    engine.finishWriting();
     session.leave();
     leaveRoomState();
     showOwnBoard();
@@ -297,7 +332,6 @@
     const text = "You leave this room. Its board stays for the others, and this browser keeps a copy.";
     if (!(await confirmFirst("Start a new room?", text, "New room")) || !engine || !session) return;
     const screenName = you?.name ?? loadName();
-    engine.finishWriting();
     session.leave();
     leaveRoomState();
     name = null;
@@ -306,7 +340,7 @@
     if (!roomId) showOwnBoard();
   }
 
-  /** The inspector's name field: the board's name, or none when it is emptied (inspector
+  /** The name field at the top left: the board's name, or none when it is emptied (inspector
    * spec, "Rename the board in the inspector"). */
   function rename(text: string): void {
     const trimmed = text.trim();
@@ -322,6 +356,18 @@
     you = null;
     following = null;
     gone = { id, hasCopy: restoreBoard(roomKey(id)) !== null };
+  }
+
+  /** The room took this page out, or did not take it: the room's copy stays as it is, and
+   * the dialog asks for a reload, which brings the newer malzeit from the server. */
+  function roomOutdated(): void {
+    engine?.finishWriting();
+    keeper.flush();
+    session = null;
+    people = [];
+    you = null;
+    following = null;
+    outdated = true;
   }
 
   async function answerGone(answer: "share" | "own"): Promise<void> {
@@ -507,7 +553,7 @@
     if (e.shiftKey ? key !== "e" : key !== "s" && key !== "o") return;
     e.preventDefault();
     // A dialog waits for its answer first.
-    if (asking || exporting || editorFor || naming || links || gone || confirming) return;
+    if (asking || exporting || editorFor || naming || links || gone || outdated || confirming) return;
     if (key === "e") openExport();
     else if (key === "s") void save();
     else chooseFile();
@@ -550,7 +596,7 @@
       keeper.viewChanged();
     });
     const stopState = created.onStateChange((next) => (engineState = next));
-    const stopEditor = created.onOpenSourceEditor((id) => (editorFor = id));
+    const stopEditor = created.onOpenSourceEditor(openEditor);
     const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {
       unsaved = true;
@@ -598,48 +644,59 @@
   onpageshow={onPageShow}
   onpopstate={onPopState}
 />
-<!-- The board, with its toolbar and zoom display, takes the window beside the inspector. -->
-<div class="stage" style:right="{collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px">
+<!-- The board, with its menu, tool bar, zoom and quick bar, takes the window beside the inspector. -->
+<div class="stage" style:right="{collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
   <div class="board" bind:this={board}></div>
   {#if engine}
-    <Toolbar
-      {engine}
-      state={engineState}
-      onsave={save}
+    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} oneditor={openEditor} />
+    <MainMenu
+      {name}
+      {placeholder}
+      inRoom={roomId !== null}
       onopen={chooseFile}
+      onsave={save}
       onexport={openExport}
-      ondiagram={() => engine?.insertDiagram()}
-      inRoom={roomId !== null && you !== null}
-      onshare={share}
-      onlink={showLinks}
-      onleave={leave}
-      {recognizing}
-      onrecognize={toggleRecognition}
-      bind:height={toolbarHeight}
+      onnew={() => void startNew()}
+      onrename={rename}
+    />
+    <Toolbar {engine} state={engineState} ondiagram={() => engine?.insertDiagram()} {recognizing} onrecognize={toggleRecognition} />
+    <BottomBar
+      {zoom}
+      onreset={() => engine?.resetZoom()}
+      onstep={zoomStep}
+      canUndo={engineState.canUndo}
+      canRedo={engineState.canRedo}
+      onundo={() => engine?.undo()}
+      onredo={() => engine?.redo()}
     />
   {/if}
-  {#if roomId && you}
-    <PeopleRow top={toolbarHeight + 22} {people} {you} {following} lost={roomState === "lost"} onfollow={(client) => session?.follow(client)} />
+  {#if roomId && you && roomState === "lost"}
+    <span class="lost" role="status">Connection lost. Keep drawing: your changes are sent when it is back.</span>
   {/if}
-  <ZoomDisplay {zoom} onreset={() => engine?.resetZoom()} />
 </div>
 {#if engine}
   <Inspector
     {engine}
-    diagram={engineState.diagram}
-    image={engineState.image}
-    strokes={engineState.selection.strokes}
-    board={boardInfo}
-    onrename={rename}
+    state={engineState}
+    links={roomLinkList}
     onnew={() => void startNew()}
     bind:collapsed
-    oneditor={(id) => (editorFor = id)}
+    oneditor={openEditor}
+    inRoom={roomId !== null && you !== null}
+    {people}
+    {you}
+    {following}
+    onfollow={(client) => session?.follow(client)}
+    onshare={share}
+    onlink={showLinks}
+    onleave={leave}
   />
 {/if}
 {#if engine && editorFor}
   <SourceEditor
     {engine}
     id={editorFor}
+    near={editorNear}
     error={engineState.diagram?.id === editorFor ? engineState.diagram.error : null}
     onclose={() => (editorFor = null)}
   />
@@ -656,6 +713,9 @@
 {/if}
 {#if links}
   <LinkDialog {links} onclose={() => (links = null)} />
+{/if}
+{#if outdated}
+  <OutdatedDialog onreload={() => location.reload()} />
 {/if}
 {#if gone}
   <RoomGoneDialog hasCopy={gone.hasCopy} onanswer={answerGone} />
@@ -685,5 +745,18 @@
 
   .file {
     display: none;
+  }
+
+  .lost {
+    position: absolute;
+    top: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px 12px;
+    border-radius: var(--ui-panel-radius);
+    background: var(--ui-warning);
+    box-shadow: var(--ui-shadow);
+    font: var(--ui-font);
+    white-space: nowrap;
   }
 </style>

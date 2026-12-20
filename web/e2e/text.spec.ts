@@ -1,8 +1,8 @@
 // text-tool.
 import { expect, test } from "./fixtures";
 
-test("a click opens a field at that spot, and the text appears in the selected style", async ({ board, page }) => {
-  await board.button("Red").click();
+test("Write a label; Escape: a click opens a field at that spot, and the text appears in the selected style", async ({ board, page }) => {
+  await board.style("Red").click();
   await board.press("t");
   await board.click(200, 300);
   await expect(board.textField()).toBeFocused();
@@ -13,7 +13,7 @@ test("a click opens a field at that spot, and the text appears in the selected s
   expect(await board.colorAt(210, 315, 8)).toBe("#e03131");
 });
 
-test("Enter starts a new line, and the text shows on two lines", async ({ board, page }) => {
+test("Two lines: Enter starts a new line, and the text shows on two lines", async ({ board, page }) => {
   await board.press("t");
   await board.click(200, 300);
   await page.keyboard.type("one");
@@ -26,7 +26,7 @@ test("Enter starts a new line, and the text shows on two lines", async ({ board,
   expect(await board.ink(210, 345, 6)).toBeGreaterThan(100);
 });
 
-test("a click outside finishes the text and opens no new field", async ({ board, page }) => {
+test("Click outside: the text is finished and no new field opens", async ({ board, page }) => {
   await board.press("t");
   await board.click(200, 300);
   await page.keyboard.type("API");
@@ -35,7 +35,7 @@ test("a click outside finishes the text and opens no new field", async ({ board,
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("an empty text is not kept", async ({ board, page }) => {
+test("Open and close without typing: an empty text is not kept", async ({ board, page }) => {
   await board.press("t");
   await board.click(200, 300);
   await board.press("Escape");
@@ -45,7 +45,7 @@ test("an empty text is not kept", async ({ board, page }) => {
   expect(await board.objects()).toEqual([]);
 });
 
-test("a click on a text opens it with the caret at the end", async ({ board, page }) => {
+test("Fix a typo: a click on a text opens it with the caret at the end", async ({ board, page }) => {
   await board.press("t");
   await board.click(200, 300);
   await page.keyboard.type("APi");
@@ -59,7 +59,7 @@ test("a click on a text opens it with the caret at the end", async ({ board, pag
   expect(await board.objects()).toEqual([expect.objectContaining({ text: "API" })]);
 });
 
-test("emptying a text removes it", async ({ board, page }) => {
+test("emptying a text removes it", { tag: "@regression" }, async ({ board, page }) => {
   await board.press("t");
   await board.click(200, 300);
   await page.keyboard.type("x");
@@ -70,7 +70,7 @@ test("emptying a text removes it", async ({ board, page }) => {
   expect(await board.objects()).toEqual([]);
 });
 
-test("keys go into the text: tool letters, space and Ctrl+Z", async ({ board, page }) => {
+test("Space in a text; Typing a letter in a text: tool letters, space and Ctrl+Z go into the text", async ({ board, page }) => {
   await board.press("t");
   await board.click(200, 300);
   await page.keyboard.type("a b r");
@@ -85,7 +85,7 @@ test("keys go into the text: tool letters, space and Ctrl+Z", async ({ board, pa
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("the field stays over its place when zooming while writing", async ({ board, page }) => {
+test("Zoom while writing: the field stays over its place", async ({ board, page }) => {
   await board.press("t");
   await board.click(200, 300);
   await page.keyboard.type("API");
@@ -104,7 +104,7 @@ test("the field stays over its place when zooming while writing", async ({ board
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("the text being edited is not drawn twice", async ({ board, page }) => {
+test("the text being edited is not drawn twice", { tag: "@regression" }, async ({ board, page }) => {
   await board.press("t");
   await board.click(200, 300);
   await page.keyboard.type("API");

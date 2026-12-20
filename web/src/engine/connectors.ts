@@ -1,19 +1,20 @@
-// Ends of lines and arrows that stick to rectangles, ellipses, notes, texts, Mermaid diagrams
-// and images (connectors spec). An end keeps its place as fractions of its target's box, so it
+// Ends of connectors that stick to shapes, notes, texts, Mermaid diagrams and images
+// (connectors spec). An end keeps its place as fractions of its target's box, so it
 // follows the target when that is moved or scaled, also unevenly.
 import type { Change } from "./board";
+import { connectorGeometry, keepGeometry, type Outlines } from "./connectorPath";
 import { hits } from "./hit";
 import type { Measure } from "./text";
 import { bounds, outlinePoints, pointInLoop } from "./transform";
-import type { Binding, BoardObject, BoxObject, ImageObject, LineObject, MermaidObject, NoteObject, TextObject } from "./types";
+import type { Binding, BoardObject, ImageObject, ConnectorObject, MermaidObject, NoteObject, ShapeObject, TextObject } from "./types";
 
 /** How close to a target's outline an end still sticks, in screen pixels. */
 export const STICK_REACH = 6;
 
-export type Target = BoxObject | NoteObject | TextObject | MermaidObject | ImageObject;
+export type Target = ShapeObject | NoteObject | TextObject | MermaidObject | ImageObject;
 
 export function isTarget(o: BoardObject): o is Target {
-  return o.type === "rect" || o.type === "ellipse" || o.type === "note" || o.type === "text" || o.type === "mermaid" || o.type === "image";
+  return o.type === "shape" || o.type === "note" || o.type === "text" || o.type === "mermaid" || o.type === "image";
 }
 
 /** Whether (x, y) is inside `o` or within `reach` canvas units of its outline. */
@@ -50,8 +51,8 @@ export function boundPoint(target: Target, binding: Binding, measure: Measure): 
 }
 
 /** `line` with the binding of one end set, or dropped for null. */
-export function withBinding(line: LineObject, which: "start" | "end", binding: Binding | null): LineObject {
-  const next: LineObject = { ...line };
+export function withBinding(line: ConnectorObject, which: "start" | "end", binding: Binding | null): ConnectorObject {
+  const next: ConnectorObject = { ...line };
   if (binding) next[which] = binding;
   else delete next[which];
   return next;
@@ -70,8 +71,8 @@ export function followUps(objects: readonly BoardObject[], changed: ReadonlySet<
   const byId = new Map(objects.map((o) => [o.id, o] as [string, BoardObject]));
   const out: Change[] = [];
   for (const o of objects) {
-    if ((o.type !== "line" && o.type !== "arrow") || (!o.start && !o.end)) continue;
-    let next: LineObject = o;
+    if (o.type !== "connector" || (!o.start && !o.end)) continue;
+    let next: ConnectorObject = o;
     for (const which of ["start", "end"] as const) {
       const binding = next[which];
       if (!binding || !changed.has(binding.id)) continue;
@@ -90,4 +91,64 @@ export function followUps(objects: readonly BoardObject[], changed: ReadonlySet<
   return out;
 }
 
+/**
+ * Puts every end of `objects` that is bound to a target there at its place on that target, in
+ * place, and returns the ids of the lines and arrows it moved. Where a bound end is follows
+ * from the board itself (ADR-6HRMMRE9): every browser calls this whenever its board
+ * changes, also by changes from the room, so the ends agree on every board whatever order the
+ * changes arrived in. An end bound to an object that is not there, or is no target, keeps its
+ * place; the binding is left as it is, so an undone delete binds it again.
+ */
+export function placeBoundEnds(objects: BoardObject[], measure: Measure): Set<string> {
+  const moved = new Set<string>();
+  if (!objects.some((o) => o.type === "connector" && (o.start || o.end))) return moved;
+  const byId = new Map(objects.map((o) => [o.id, o] as [string, BoardObject]));
+  for (let i = 0; i < objects.length; i++) {
+    const o = objects[i];
+    if (o.type !== "connector" || (!o.start && !o.end)) continue;
+    let next: ConnectorObject = o;
+    for (const which of ["start", "end"] as const) {
+      const binding = next[which];
+      const target = binding && byId.get(binding.id);
+      if (!binding || !target || !isTarget(target)) continue;
+      const p = boundPoint(target, binding, measure);
+      const [x, y] = which === "start" ? [next.x1, next.y1] : [next.x2, next.y2];
+      if (Math.abs(p.x - x) < CLOSE && Math.abs(p.y - y) < CLOSE) continue;
+      next = which === "start" ? { ...next, x1: p.x, y1: p.y } : { ...next, x2: p.x, y2: p.y };
+    }
+    if (next !== o) {
+      objects[i] = next;
+      moved.add(o.id);
+    }
+  }
+  return moved;
+}
+
 export { touchedIds } from "./board";
+
+/** The outlines of the objects the ends of `o` stick to, where they are targets in `byId`. */
+export function outlinesOf(o: ConnectorObject, byId: ReadonlyMap<string, BoardObject>, measure: Measure): Outlines {
+  const outline = (binding: Binding | undefined) => {
+    const target = binding && byId.get(binding.id);
+    return target && isTarget(target) ? outlinePoints(target, measure) : null;
+  };
+  return { start: outline(o.start), end: outline(o.end) };
+}
+
+/** Derives how every connector of `objects` is drawn, cut at the outlines of the objects its
+ * ends stick to (connectors spec, "Ends drawn up to the outline"). Every browser calls it after
+ * each change to its board and before drawing, as it places the bound ends (ADR-6HRMMRE9). */
+export function deriveConnectors(objects: readonly BoardObject[], measure: Measure): void {
+  let byId: Map<string, BoardObject> | null = null;
+  for (const o of objects) {
+    if (o.type !== "connector" || (!o.start && !o.end)) continue;
+    byId ??= new Map(objects.map((x) => [x.id, x] as [string, BoardObject]));
+    keepGeometry(o, connectorGeometry(o, outlinesOf(o, byId, measure)));
+  }
+}
+
+/** The outlines of the objects the ends of `o` stick to, looked up in `objects`. */
+export function outlinesIn(o: ConnectorObject, objects: readonly BoardObject[], measure: Measure): Outlines {
+  if (!o.start && !o.end) return { start: null, end: null };
+  return outlinesOf(o, new Map(objects.map((x) => [x.id, x] as [string, BoardObject])), measure);
+}

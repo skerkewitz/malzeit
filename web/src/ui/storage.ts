@@ -1,7 +1,7 @@
 // Keeping the current board in the browser, so a reload or a closed tab does not lose it
 // (board-storage spec, ADR-6HKP79KV). The user's own board and each room's board have keys of
 // their own, so a room never writes over the own board (spec "Room boards kept apart").
-import { FIRST_VERSION, FORMAT_VERSION, parseBoard, type BoardObject, type View } from "../engine";
+import { parseBoard, storedForm, type BoardObject, type View } from "../engine";
 
 const BOARD_KEY = "malzeit.board";
 /** The tab that wrote the board last, apart from the board, so it is cheap to read. */
@@ -151,9 +151,9 @@ export class BoardKeeper {
     let became = !this.wrote;
     try {
       if (this.key === BOARD_KEY) became = localStorage.getItem(TAB_KEY) !== this.tab;
-      // Version 1 without images, so that an older malzeit in this browser still reads it.
-      const version = board.objects.some((o) => o.type === "image") ? FORMAT_VERSION : FIRST_VERSION;
-      localStorage.setItem(this.key, JSON.stringify({ malzeit: version, ...board }));
+      // In the file format, strokes compact (ADR-6HRH9JCS); a board kept by an older version
+      // comes up to it when it is read (parseBoard).
+      localStorage.setItem(this.key, JSON.stringify({ ...board, ...storedForm(board.objects) }));
       if (this.key === BOARD_KEY) localStorage.setItem(TAB_KEY, this.tab);
     } catch {
       this.onRefused();

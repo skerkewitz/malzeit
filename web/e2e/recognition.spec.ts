@@ -1,6 +1,6 @@
 // Live shape recognition: the switch, which strokes become which shape, arrows from two
 // strokes, sticking ends and undo (shape-recognition spec).
-import { expect, test, type Board, type BoardObject } from "./fixtures";
+import { expect, test, type Board, type BoardObject, kindOf } from "./fixtures";
 
 /** Corner points with a little wobble between them, as a mouse draws them. */
 function wobbly(corners: [number, number][], seed = 1): [number, number][] {
@@ -33,7 +33,7 @@ async function switchOn(board: Board): Promise<void> {
 }
 
 async function types(board: Board): Promise<string[]> {
-  return (await board.objects()).map((o) => o.type);
+  return (await board.objects()).map(kindOf);
 }
 
 async function only(board: Board): Promise<BoardObject> {
@@ -72,33 +72,42 @@ test.describe("strokes become shapes", () => {
   });
 
   test("A rough box: a rectangle of the box it spans, in the stroke's colour and width", async ({ board }) => {
-    await board.button("Blue").click();
-    await board.button("Thick").click();
+    await board.style("Blue").click();
+    await board.style("Thick").click();
     await board.drag(wobbly(BOX), { steps: 6 });
     const rect = await only(board);
-    expect(rect).toMatchObject({ type: "rect", color: "#1971c2" });
-    if (rect.type !== "rect") return;
-    expect(rect.x).toBeCloseTo(200, -1);
-    expect(rect.y).toBeCloseTo(200, -1);
-    expect(rect.w).toBeCloseTo(200, -1);
-    expect(rect.h).toBeCloseTo(130, -1);
-    expect(rect.width).toBeGreaterThan(3);
+    expect(rect).toMatchObject({ type: "shape", shape: "rect", color: "#1971c2" });
+    expect(rect).not.toHaveProperty("fill");
+    expect(rect.x as number).toBeCloseTo(200, -1);
+    expect(rect.y as number).toBeCloseTo(200, -1);
+    expect(rect.w as number).toBeCloseTo(200, -1);
+    expect(rect.h as number).toBeCloseTo(130, -1);
+    expect(rect.width as number).toBeGreaterThan(3);
+  });
+
+  test("A box while a fill is chosen: the rectangle has no fill", async ({ board }) => {
+    await board.press("r");
+    await board.style("Light blue").click();
+    await board.press("p");
+    await board.drag(wobbly(BOX), { steps: 6 });
+    const rect = await only(board);
+    expect(rect).toMatchObject({ type: "shape", shape: "rect" });
+    expect(rect).not.toHaveProperty("fill");
   });
 
   test("A wobbly circle: an ellipse filling the box it spans", async ({ board }) => {
     await board.drag(wobbly(circle(400, 400, 120, 80)), { steps: 2 });
     const ellipse = await only(board);
-    expect(ellipse.type).toBe("ellipse");
-    if (ellipse.type !== "ellipse") return;
-    expect(ellipse.w).toBeCloseTo(240, -1);
-    expect(ellipse.h).toBeCloseTo(160, -1);
+    expect(ellipse).toMatchObject({ type: "shape", shape: "ellipse" });
+    expect(ellipse.w as number).toBeCloseTo(240, -1);
+    expect(ellipse.h as number).toBeCloseTo(160, -1);
   });
 
   test("A straight-ish line: a line between its ends", async ({ board }) => {
     await board.drag(wobbly([[150, 300], [600, 340]]), { steps: 8 });
     const line = await only(board);
-    expect(line.type).toBe("line");
-    if (line.type !== "line") return;
+    expect(kindOf(line)).toBe("line");
+    if (line.type !== "connector") return;
     expect(line.x1).toBeCloseTo(150, -1);
     expect(line.x2).toBeCloseTo(600, -1);
   });
@@ -106,8 +115,8 @@ test.describe("strokes become shapes", () => {
   test("An arrow in one stroke: from the line's start to the head", async ({ board }) => {
     await board.drag([[150, 300], [550, 300], [520, 280], [550, 300], [520, 322]], { steps: 10 });
     const arrow = await only(board);
-    expect(arrow.type).toBe("arrow");
-    if (arrow.type !== "arrow") return;
+    expect(kindOf(arrow)).toBe("arrow");
+    if (arrow.type !== "connector") return;
     expect(arrow.x1).toBeCloseTo(150, -1);
     expect(arrow.x2).toBeCloseTo(550, -1);
   });
@@ -118,17 +127,17 @@ test.describe("strokes become shapes", () => {
     expect(await types(board)).toEqual(["stroke", "stroke"]);
   });
 
-  test("A small o stays as drawn", async ({ board }) => {
+  test("A small o: it stays as drawn", async ({ board }) => {
     await board.drag(circle(300, 300, 7, 8), { steps: 1 });
     expect(await types(board)).toEqual(["stroke"]);
   });
 
-  test("A dot stays a dot", async ({ board }) => {
+  test("A dot: it stays a dot", async ({ board }) => {
     await board.click(300, 300);
     expect(await types(board)).toEqual(["stroke"]);
   });
 
-  test("A tilted box stays as drawn", async ({ board }) => {
+  test("A tilted box: it stays as drawn", async ({ board }) => {
     const a = Math.PI / 6;
     const tilt = ([x, y]: [number, number]): [number, number] => [400 + (x - 300) * Math.cos(a) - (y - 265) * Math.sin(a), 300 + (x - 300) * Math.sin(a) + (y - 265) * Math.cos(a)];
     await board.drag(wobbly(BOX.map(tilt)), { steps: 6 });
@@ -143,9 +152,9 @@ test.describe("strokes become shapes", () => {
     }
     await board.press("p");
     await board.drag([[250, 400], [750, 400], [720, 380], [750, 400], [720, 422]], { steps: 10 });
-    const arrow = (await board.objects()).find((o) => o.type === "arrow");
+    const arrow = (await board.objects()).find((o) => kindOf(o) === "arrow");
     expect(arrow).toBeDefined();
-    if (arrow?.type !== "arrow") return;
+    if (arrow?.type !== "connector") return;
     expect(arrow.start).toBeDefined();
     expect(arrow.end).toBeDefined();
     const end = arrow.end as { id: string };
@@ -154,7 +163,7 @@ test.describe("strokes become shapes", () => {
     await board.press("v");
     await board.drag([[750, 330], [750, 530]]);
     const moved = (await board.objects()).find((o) => o.id === arrow.id);
-    if (moved?.type !== "arrow") throw new Error("the arrow is gone");
+    if (moved?.type !== "connector") throw new Error("the arrow is gone");
     expect(moved.y2).toBeCloseTo((arrow.y2 as number) + 200, 0);
   });
 });
@@ -169,16 +178,16 @@ test.describe("arrows from two strokes", () => {
   test("Head drawn second: one arrow pointing right, and no stroke", async ({ board }) => {
     await board.drag([[570, 380], [601, 401], [570, 422]], { steps: 6 });
     const arrow = await only(board);
-    expect(arrow.type).toBe("arrow");
-    if (arrow.type !== "arrow") return;
+    expect(kindOf(arrow)).toBe("arrow");
+    if (arrow.type !== "connector") return;
     expect(arrow.x2).toBeCloseTo(600, -1);
   });
 
   test("Head at the start: the arrow points at that end", async ({ board }) => {
     await board.drag([[230, 380], [199, 401], [230, 422]], { steps: 6 });
     const arrow = await only(board);
-    expect(arrow.type).toBe("arrow");
-    if (arrow.type !== "arrow") return;
+    expect(kindOf(arrow)).toBe("arrow");
+    if (arrow.type !== "connector") return;
     expect(arrow.x2).toBeCloseTo(200, -1);
     expect(arrow.x1).toBeCloseTo(600, -1);
   });
@@ -242,7 +251,7 @@ test.describe("tidy up", () => {
     await inspector(board).getByRole("button", { name: "Tidy up" }).click();
     await board.frame();
     const objects = await board.objects();
-    expect(objects.map((o) => o.type)).toEqual(["rect", "ellipse", "stroke"]);
+    expect(objects.map(kindOf)).toEqual(["rect", "ellipse", "stroke"]);
     expect(await board.selection()).toEqual(objects.map((o) => o.id));
   });
 
@@ -264,7 +273,7 @@ test.describe("tidy up", () => {
     await inspector(board).getByRole("button", { name: "Tidy up" }).click();
     await expect(inspector(board).getByRole("status")).toHaveText("No shape found.");
     expect(await board.objects()).toEqual(drawn);
-    await expect(board.button("Undo")).toBeEnabled();
+    await expect(board.history("Undo")).toBeEnabled();
     await board.press("Control+z");
     expect(await board.objects()).toEqual([]);
   });

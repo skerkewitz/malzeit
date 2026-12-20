@@ -8,40 +8,47 @@ sketches stay readable and choosing is quick.
 ## Requirements
 
 ### Requirement: Six colours
-The toolbar SHALL offer six colours: black `#1e1e1e`, red `#e03131`, blue `#1971c2`, green
-`#2f9e44`, orange `#f08c00` and grey `#868e96`, while any tool but the note tool is active,
-except when the selection holds only notes (see `sticky-notes` for the note colours). The
-selected colour SHALL look selected. Black SHALL be selected when the page loads.
+The inspector and the quick bar SHALL offer six colours: black `#1e1e1e`, red `#e03131`, blue
+`#1971c2`, green `#2f9e44`, orange `#f08c00` and grey `#868e96`, where they show line colours
+(see "Style in the inspector" in `inspector` and "What the quick bar holds" in `quick-bar`);
+notes have their own colours (see `sticky-notes`). The selected colour SHALL look selected.
+Black SHALL be selected when the page loads.
 
 #### Scenario: Pick a colour
-- **WHEN** the user clicks the red colour
+- **WHEN** the pen is active and the user clicks the red colour in the inspector
 - **THEN** red is the selected colour, and the next object is drawn in red
 
 #### Scenario: Only notes selected
 - **WHEN** the Select tool is active and two notes are selected
-- **THEN** the toolbar shows the note colours
+- **THEN** the inspector and the quick bar show the note colours
 
 ### Requirement: Three widths
-The toolbar SHALL offer three widths: thin (1.5 canvas units), medium (3) and thick (6). The
-selected width SHALL look selected. Medium SHALL be selected when the page loads.
+The inspector and the quick bar SHALL offer three widths, where they show line colours: thin
+(1.5 canvas units), medium (3) and thick (6). The selected width SHALL look selected. Medium
+SHALL be selected when the page loads.
 
 #### Scenario: Pick a width
-- **WHEN** the user clicks thick and draws a line
+- **WHEN** the line tool is active, the user clicks thick in the inspector and draws a line
 - **THEN** the line is 6 canvas units wide
 
 ### Requirement: Style applies to new objects
 The selected colour and width SHALL apply to every object drawn after they were chosen, with
-every tool but the note tool. They SHALL NOT change objects already on the board, except
-selected ones (see "Style applies to the selection"), and SHALL stay selected when the user
-switches tools, also through the note tool and back.
+every tool but the note tool, and the selected fill and outline style to every shape drawn after
+they were chosen. They SHALL NOT change objects already on the board, except selected ones (see
+"Style applies to the selection"), and SHALL stay selected when the user switches tools, also
+through the note tool and back.
 
 #### Scenario: Change colour after drawing
 - **WHEN** the user draws a rectangle in black and then picks blue
 - **THEN** the rectangle stays black, and the next object is blue
 
 #### Scenario: Switch tools
-- **WHEN** the user picks green with the pen and then switches to the ellipse tool
+- **WHEN** the user picks green with the pen and then switches to the shape tool with the ellipse
 - **THEN** green is still selected and the ellipse is drawn in green
+
+#### Scenario: Fill stays for the next shape
+- **WHEN** the user picks light green, draws a diamond, presses `P`, then `O`, and draws an ellipse
+- **THEN** both shapes are filled light green
 
 ### Requirement: Text size follows the width
 Text SHALL take the selected colour, and its size SHALL follow the selected width: 16 canvas
@@ -52,11 +59,12 @@ units for thin, 24 for medium and 36 for thick.
 - **THEN** the text is 36 canvas units high
 
 ### Requirement: Style applies to the selection
-Picking a colour or width while objects are selected SHALL change the selected objects and
-become the style for new objects. A line colour SHALL change every selected object but notes
-and Mermaid diagrams, a note colour every selected note. Mermaid diagrams SHALL keep their
-look. A width SHALL change the selected strokes, lines, arrows, rectangles and ellipses, and
-set the size of selected texts as for new text.
+Picking a style while objects are selected SHALL change the selected objects and become the
+style for new objects. A line colour SHALL change every selected object but notes, Mermaid
+diagrams and images, a note colour every selected note. Mermaid diagrams and images SHALL keep
+their look. A width SHALL change the selected strokes, lines, arrows and shapes, and set the
+size of selected texts as for new text. A fill or outline style SHALL change the selected
+shapes.
 
 #### Scenario: Recolour a selection
 - **WHEN** a black rectangle and a black stroke are selected and the user picks red
@@ -69,3 +77,56 @@ set the size of selected texts as for new text.
 #### Scenario: A diagram in the selection
 - **WHEN** a black rectangle and a Mermaid diagram are selected and the user picks red and thick
 - **THEN** the rectangle is red and thick, and the diagram looks as before
+
+#### Scenario: Recolour a mixed selection
+- **WHEN** a rectangle and an image are selected and the user picks red
+- **THEN** the rectangle is red and the image is unchanged
+
+#### Scenario: Fill a selection
+- **WHEN** a rectangle, a cylinder and a stroke are selected and the user picks light orange and dotted
+- **THEN** the rectangle and the cylinder are filled light orange with dotted outlines, and the stroke is unchanged
+
+#### Scenario: A shape's text takes the colour
+- **WHEN** a black rectangle holding "API" is selected and the user picks blue
+- **THEN** the outline and the text "API" are blue
+
+### Requirement: Fill colours
+The inspector and the quick bar SHALL offer, where they show a shape's style, no fill and six
+light fills: white `#ffffff`, light grey `#f1f3f5`, light red `#ffe3e3`, light blue `#d0ebff`,
+light green `#d3f9d8` and light orange `#ffe8cc`. The selected fill SHALL look selected. No fill
+SHALL be selected when the page loads. A shape SHALL draw any fill colour it holds, also one with
+transparency that the page does not offer, written as `#rrggbb` or `#rrggbbaa`.
+
+#### Scenario: Pick a fill
+- **WHEN** the shape tool is active and the user clicks light blue in the inspector and draws a rectangle
+- **THEN** the rectangle is filled light blue
+
+#### Scenario: A fill from elsewhere
+- **WHEN** the user opens a file with a rectangle whose fill is `#1971c240`
+- **THEN** the rectangle is filled a transparent blue, and no fill looks selected when it is selected
+
+### Requirement: Outline styles
+The inspector and the quick bar SHALL offer, where they show a shape's style, three outline
+styles: solid, dashed and dotted. Dashes and dots SHALL scale with the shape's width. The
+selected style SHALL look selected. Solid SHALL be selected when the page loads. Strokes SHALL
+stay solid; connectors have line styles of their own (see "Connector line styles" in
+`connectors`).
+
+#### Scenario: Dashed ellipse
+- **WHEN** the shape tool with the ellipse is active, the user picks dashed and draws an ellipse
+- **THEN** the ellipse's outline is dashed
+
+### Requirement: Connector style
+A connector's start head, end head, line style and route SHALL be its connector style. Picking
+one in the inspector or the quick bar SHALL change the selected connectors and leave the other
+selected objects as they are, and SHALL become the style of new connectors. With nothing
+selected and the connector tool active, a pick SHALL change only the style of new connectors.
+A new connector SHALL be solid and straight when the page loads.
+
+#### Scenario: Heads for the selection
+- **WHEN** an arrow and a rectangle are selected and the user picks the filled circle as start head
+- **THEN** the arrow has a filled circle at its start, the rectangle is unchanged, and the next connector drawn has one too
+
+#### Scenario: Style for new connectors
+- **WHEN** nothing is selected, the connector tool is active, and the user picks elbow and dashed in the inspector and draws a connector
+- **THEN** the new connector is a dashed elbow

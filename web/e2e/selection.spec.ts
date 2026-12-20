@@ -1,5 +1,5 @@
 // selection, and selecting in tool-selection and undo-history.
-import { expect, test, type Board } from "./fixtures";
+import { expect, test, type Board, kindOf } from "./fixtures";
 
 async function rect(board: Board, x1: number, y1: number, x2: number, y2: number): Promise<void> {
   await board.press("r");
@@ -24,7 +24,7 @@ async function shiftClick(board: Board, x: number, y: number): Promise<void> {
   await board.page.keyboard.up("Shift");
 }
 
-test("a click on an outline selects the rectangle, a click on empty space clears", async ({ board }) => {
+test("Select a rectangle; Click on empty space: a click on an outline selects, a click on empty space clears", async ({ board }) => {
   await rect(board, 300, 300, 400, 400);
   await board.press("v");
   await board.click(302, 350);
@@ -33,7 +33,7 @@ test("a click on an outline selects the rectangle, a click on empty space clears
   expect(await board.selection()).toEqual([]);
 });
 
-test("where objects overlap, the click chooses the one drawn last", async ({ board }) => {
+test("where objects overlap, the click chooses the one drawn last", { tag: "@regression" }, async ({ board }) => {
   await note(board, 400, 400, "under");
   // Centred outside the first note, so the note tool places a new one; they overlap from 460 to 500.
   await note(board, 560, 560, "over");
@@ -42,7 +42,7 @@ test("where objects overlap, the click chooses the one drawn last", async ({ boa
   expect(await board.selection()).toEqual([(await board.ids())[1]]);
 });
 
-test("Shift adds an object to the selection and takes it out again", async ({ board }) => {
+test("Two objects; Take one out: Shift adds an object to the selection and takes it out again", async ({ board }) => {
   await stroke(board, [[200, 200], [300, 200]]);
   await note(board, 600, 400, "API");
   const [s, n] = await board.ids();
@@ -54,7 +54,7 @@ test("Shift adds an object to the selection and takes it out again", async ({ bo
   expect(await board.selection()).toEqual([s]);
 });
 
-test("a box selects the objects entirely inside it", async ({ board, page }) => {
+test("Box around two shapes: a box selects the objects entirely inside it", async ({ board, page }) => {
   await rect(board, 200, 200, 260, 260);
   await rect(board, 300, 200, 360, 260);
   await rect(board, 400, 200, 500, 260);
@@ -72,19 +72,20 @@ test("a box selects the objects entirely inside it", async ({ board, page }) => 
   expect(await board.selectionPixels(180, 240, 2)).toBe(0);
 });
 
-test("a Shift box adds to the selection", async ({ board }) => {
+test("a Shift box adds to the selection", { tag: "@regression" }, async ({ board }) => {
   await rect(board, 200, 200, 260, 260);
-  await rect(board, 400, 200, 460, 260);
+  await rect(board, 400, 400, 460, 460);
   const [a, b] = await board.ids();
   await board.press("v");
   await board.click(202, 230);
+  // The box starts below the selection, clear of its quick bar.
   await board.page.keyboard.down("Shift");
-  await board.drag([[380, 180], [480, 280]]);
+  await board.drag([[380, 380], [480, 480]]);
   await board.page.keyboard.up("Shift");
   expect(await board.selection()).toEqual([a, b]);
 });
 
-test("the Lasso tool selects what its loop encloses, not what it crosses", async ({ board }) => {
+test("Lasso around a stroke: the Lasso tool selects what its loop encloses, not what it crosses", async ({ board }) => {
   await stroke(board, [[200, 300], [230, 310], [260, 300]]);
   await stroke(board, [[400, 300], [500, 310], [600, 300]]);
   const [enclosed] = await board.ids();
@@ -94,7 +95,7 @@ test("the Lasso tool selects what its loop encloses, not what it crosses", async
   expect(await board.selection()).toEqual([enclosed]);
 });
 
-test("Alt makes a Select drag a lasso while it is held", async ({ board, page }) => {
+test("Alt with Select: a Select drag is a lasso while Alt is held", async ({ board, page }) => {
   await note(board, 400, 400, "API");
   await board.press("v");
   // A box from the first point to the last would be tiny and select nothing.
@@ -109,7 +110,7 @@ test("Alt makes a Select drag a lasso while it is held", async ({ board, page })
   expect(await board.selection()).toEqual([]);
 });
 
-test("Ctrl+A makes Select active and selects everything, P clears it", async ({ board }) => {
+test("Select all; Back to drawing: Ctrl+A makes Select active and selects everything, P clears it", async ({ board }) => {
   await stroke(board, [[200, 200], [300, 200]]);
   await rect(board, 400, 200, 500, 300);
   await board.press("p");
@@ -121,14 +122,14 @@ test("Ctrl+A makes Select active and selects everything, P clears it", async ({ 
   expect(await board.selection()).toEqual([]);
 });
 
-test("Escape clears the selection", async ({ board }) => {
+test("Escape clears the selection", { tag: "@regression" }, async ({ board }) => {
   await rect(board, 300, 300, 400, 400);
   await board.press("Control+a");
   await board.press("Escape");
   expect(await board.selection()).toEqual([]);
 });
 
-test("a selected rectangle shows a frame with four corner handles", async ({ board }) => {
+test("One rectangle selected: a frame with four corner handles", async ({ board }) => {
   await rect(board, 300, 300, 400, 400);
   await board.press("Control+a");
   for (const [x, y] of [[296, 296], [404, 296], [404, 404], [296, 404]]) {
@@ -139,20 +140,21 @@ test("a selected rectangle shows a frame with four corner handles", async ({ boa
   expect(await board.selectionPixels(350, 296, 2)).toBeLessThan(10);
 });
 
-test("an arrow selected alone shows a handle on each end and no frame", async ({ board }) => {
+test("One arrow selected: a handle on each end, a bend handle halfway, and no frame", async ({ board }) => {
   await board.press("a");
   await board.drag([[300, 500], [500, 500]]);
   await board.press("v");
-  await board.click(400, 500);
+  await board.click(350, 500);
   expect(await board.selectionPixels(300, 500, 6)).toBeGreaterThan(10);
   expect(await board.selectionPixels(500, 500, 6)).toBeGreaterThan(10);
+  expect(await board.selectionPixels(400, 500, 4)).toBeGreaterThan(5);
   const box = await board.selectionBox();
   expect(box!.x1).toBeGreaterThan(290);
   expect(box!.x2).toBeLessThan(510);
   expect(box!.y1).toBeGreaterThan(490);
 });
 
-test("several selected objects each show a frame", async ({ board }) => {
+test("several selected objects each show a frame", { tag: "@regression" }, async ({ board }) => {
   await rect(board, 200, 200, 300, 300);
   await rect(board, 500, 200, 600, 300);
   await board.press("Control+a");
@@ -161,7 +163,7 @@ test("several selected objects each show a frame", async ({ board }) => {
   expect(await board.selectionPixels(496, 250, 2)).toBeGreaterThan(0);
 });
 
-test("Delete and Backspace remove the selection", async ({ board }) => {
+test("Delete two objects: Delete and Backspace remove the selection", async ({ board }) => {
   await stroke(board, [[200, 200], [300, 200]]);
   await note(board, 600, 400, "API");
   await board.press("Control+a");
@@ -173,10 +175,10 @@ test("Delete and Backspace remove the selection", async ({ board }) => {
   await board.press("Backspace");
   expect(await board.objects()).toEqual([]);
   await board.press("Control+z");
-  expect((await board.objects()).map((o) => o.type)).toEqual(["rect"]);
+  expect((await board.objects()).map(kindOf)).toEqual(["rect"]);
 });
 
-test("a double-click on a note opens it for writing and Select stays", async ({ board, page }) => {
+test("Edit a note from Select: a double-click opens it for writing and Select stays", async ({ board, page }) => {
   await note(board, 400, 400, "API");
   await board.press("v");
   await page.mouse.dblclick(400, 400);
@@ -191,7 +193,7 @@ test("a double-click on a note opens it for writing and Select stays", async ({ 
   expect(await board.selection()).toEqual(await board.ids());
 });
 
-test("a double-click on a text opens it for writing", async ({ board, page }) => {
+test("a double-click on a text opens it for writing", { tag: "@regression" }, async ({ board, page }) => {
   await board.press("t");
   await board.click(200, 500);
   await page.keyboard.type("Hello");
@@ -209,7 +211,7 @@ test("a double-click on a text opens it for writing", async ({ board, page }) =>
   expect(await board.tool()).toBe("Select");
 });
 
-test("the selection is kept through undo", async ({ board }) => {
+test("Undo a move: the selection is kept through undo", async ({ board }) => {
   await rect(board, 300, 300, 400, 400);
   await board.press("v");
   await board.drag([[302, 350], [402, 350]]);
@@ -219,7 +221,7 @@ test("the selection is kept through undo", async ({ board }) => {
   expect(await board.selection()).toEqual(await board.ids());
 });
 
-test("Ctrl+A, Delete, Backspace and Escape act on the field while a note is written", async ({ board, page }) => {
+test("Letter in a note: Ctrl+A, Delete, Backspace and Escape act on the field while a note is written", async ({ board, page }) => {
   await rect(board, 200, 200, 300, 300);
   await note(board, 600, 400, "API");
   await board.press("v");
@@ -229,11 +231,11 @@ test("Ctrl+A, Delete, Backspace and Escape act on the field while a note is writ
   expect(await board.selection()).toEqual([]);
   await board.press("Backspace");
   await board.press("Escape");
-  expect((await board.objects()).map((o) => [o.type, o.text])).toEqual([["rect", undefined], ["note", ""]]);
+  expect((await board.objects()).map((o) => [kindOf(o), o.text])).toEqual([["rect", undefined], ["note", ""]]);
   expect(await board.tool()).toBe("Select");
 });
 
-test("a note opened with a double-click follows the zoom", async ({ board, page }) => {
+test("a note opened with a double-click follows the zoom", { tag: "@regression" }, async ({ board, page }) => {
   await note(board, 400, 400, "API");
   await board.press("v");
   await page.mouse.dblclick(400, 400);
@@ -248,4 +250,21 @@ test("a note opened with a double-click follows the zoom", async ({ board, page 
   await expect(board.noteField()).toBeFocused();
   expect(await board.tool()).toBe("Select");
   await board.press("Escape");
+});
+
+test("Select a filled shape: a click in the middle of a filled cloud selects it", async ({ board }) => {
+  await board.press("r");
+  await board.style("Light grey").click();
+  await board.chooseShape("Cloud");
+  await board.drag([[200, 200], [500, 400]]);
+  await board.press("v");
+  await board.click(350, 300);
+  expect(await board.selection()).toEqual(await board.ids());
+});
+
+test("Inside an outlined shape: a click in the middle of an outlined rectangle selects nothing", async ({ board }) => {
+  await rect(board, 200, 200, 500, 400);
+  await board.press("v");
+  await board.click(350, 300);
+  expect(await board.selection()).toEqual([]);
 });

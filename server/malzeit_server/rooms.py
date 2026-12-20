@@ -3,7 +3,7 @@ runs (rooms, shared-board and server specs; design of add-collaboration).
 
 The server puts every change of a room in one order and numbers it; every browser applies the
 changes in that order, so all boards end the same. A change is a list of patches (see
-web/src/engine/patch.ts, whose rules `apply_patches` follows): add an object, remove one, or
+web/src/engine/patch.ts, whose rules `Board.plan` follows): add an object, remove one, or
 set some properties of one. Work in progress and pointers are passed on to the others as they
 are; they never touch the board.
 """
@@ -12,12 +12,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import queue
 import re
 import threading
+import time
 import uuid
-from collections import deque
-from typing import Any, Dict, List, Optional, Tuple
+from collections import OrderedDict, deque
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 # Eight colours that differ from each other and carry white text (rooms spec, "Screen names
 # and colours").
@@ -27,22 +29,64 @@ MAX_REQUEST = 4 * 1024 * 1024
 """The largest request body, in bytes: far above a batch of a drawn board's changes."""
 MAX_PICTURE = MAX_REQUEST
 """The largest picture of an image, in bytes (images spec, "Limits on room pictures")."""
+MAX_PICTURE_PIXELS = 16_000_000
+"""The most pixels a picture may declare in its header (server spec, "Limits on room
+pictures"): a browser that decodes a larger one can crash, and malzeit stores none larger."""
 MAX_ROOM_PICTURES = 100 * 1024 * 1024
 """The most bytes of pictures one room holds."""
 MAX_BOARD = 20 * 1024 * 1024
 """The largest board, in bytes of JSON: far above what a drawn board needs."""
+MAX_OBJECTS = 20_000
+"""The most objects of a room's board (server spec, "Limits on a room's board"): five times the
+board malzeit is measured against, nine 4K screens of handwriting (ADR-6HPH4XF4)."""
+MAX_PATCHES = 20_000
+"""The most patches of one change: the largest real change touches each object once.
+`--max-objects` and `--max-patches` set other numbers for a server (`Rooms`)."""
+MAX_DEPTH = 32
+"""How deep the lists and objects of a request nest at most: far above what a board needs."""
+MAX_SAFE_INTEGER = 2**53 - 1
+"""The largest whole number a browser holds exactly (Number.MAX_SAFE_INTEGER): one larger, such
+as one of hundreds of digits, it reads as another number or as Infinity."""
 MAX_NAME = 40
 MAX_ID = 100
 REMEMBERED_CHANGES = 1000
 """How many change ids per person the room remembers, to ignore one that is sent again."""
+REMEMBERED_DEPARTED = 10_000
+"""How many change ids of the people who left the room remembers, over all of them (server
+spec, "A change is applied once"): about 80 bytes each, so under 1 MB per room."""
 GRACE = 10.0
 """Seconds a person stays in the room after their event stream closed, so that a reconnect
 after a short drop keeps their colour and does not show as leaving and joining."""
 KEEPALIVE = 15.0
 """Seconds between comment lines on a quiet event stream, so that nothing closes it."""
+EXPIRY = 24 * 60 * 60.0
+"""Seconds a room stays with nobody in it before the server removes it (server spec, "Empty
+rooms expire")."""
+MAX_ROOMS = 100
+"""The most rooms the server holds at a time (server spec, "A limit on the number of
+rooms")."""
+FRESH = 60.0
+"""Seconds after it was made in which a room nobody has joined yet does not give way to a new
+room (server spec, "Which room gives way"): the browser that made it joins right after."""
+MAX_UNJOINED = 10
+"""The most rooms nobody has joined yet (server spec, "Which room gives way"). Each such room
+can push out a room people used; beyond this many, a new room takes the place of one of them,
+so a loop that only makes rooms pushes out at most this many used rooms."""
+MAX_WAITING = 2 * MAX_REQUEST
+"""The most characters of events that wait for one event stream (server spec, "A stream that
+does not keep up is closed"): twice the largest request, so that the largest change still
+fits behind another."""
+
+MAX_VERSION = 2**31 - 1
+"""The highest malzeit version a browser may send (server spec, "A page that sends no
+version")."""
+OUTDATED = 409
+"""The status for a browser whose version is lower than its room's (server spec, "A room's
+malzeit version"; ADR-6HR66APX)."""
 
 ROOM_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 CLIENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+QUERY_VERSION = re.compile(r"^[0-9]{1,10}$")
 PICTURE_NAME = re.compile(r"^[0-9a-f]{64}$")
 """A picture's name in a room's address: the hex SHA-256 of its bytes."""
 PICTURE_TYPES = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"))
@@ -57,9 +101,70 @@ class MessageError(ValueError):
         self.status = status
 
 
+def _refuse_constant(name: str) -> None:
+    raise MessageError("%s is not a number in JSON" % name)
+
+
+def _check_value(value: Any) -> None:
+    """Refuses numbers that are not finite, whole numbers a browser cannot hold exactly, and
+    nesting deeper than MAX_DEPTH, without
+    recursion."""
+    # The root counts as level 1: it is the one item of a list that does not count.
+    level = [[value]]
+    for _ in range(MAX_DEPTH + 1):
+        deeper = []
+        for container in level:
+            for item in container.values() if isinstance(container, dict) else container:
+                if isinstance(item, float):
+                    if not math.isfinite(item):
+                        raise MessageError("a number is too large")
+                elif isinstance(item, int):
+                    if not -MAX_SAFE_INTEGER <= item <= MAX_SAFE_INTEGER:
+                        raise MessageError("a whole number is too large for a browser to read exactly")
+                elif isinstance(item, (dict, list)):
+                    deeper.append(item)
+        if not deeper:
+            return
+        level = deeper
+    raise MessageError("lists and objects nest deeper than %d levels" % MAX_DEPTH)
+
+
+def decode(body: bytes) -> Any:
+    """The JSON of a request's body. Raises MessageError for what is not JSON, and for what
+    Python reads but the server could not pass on: NaN, Infinity and -Infinity, which a
+    browser refuses to read; a number too large to be one, such as 1e999, which Python reads
+    as infinity; a whole number beyond MAX_SAFE_INTEGER, which a browser reads as another
+    number; and nesting deeper than MAX_DEPTH, which near Python's own limit can be read
+    but not written again inside an event."""
+    try:
+        value = json.loads(body.decode("utf-8"), parse_constant=_refuse_constant)
+    except MessageError:
+        raise
+    except RecursionError:
+        raise MessageError("lists and objects nest deeper than %d levels" % MAX_DEPTH) from None
+    except ValueError:
+        raise MessageError("not JSON") from None
+    _check_value(value)
+    return value
+
+
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def _json(value: Any) -> str:
+    """Compact JSON that UTF-8 can carry. A request can bring half of a surrogate pair in a
+    string, which UTF-8 cannot: it goes out as the escape it came in as, and a browser reads
+    it back unchanged. Every other character stays as it is. A number that is not finite is an
+    error here and never goes out."""
+    text = json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    if text.isascii():
+        return text
+    return _SURROGATE.sub(lambda half: "\\u%04x" % ord(half.group()), text)
+
+
 def encode(event: Dict[str, Any]) -> str:
     """One event of the event stream."""
-    return "data: %s\n\n" % json.dumps(event, separators=(",", ":"), ensure_ascii=False)
+    return "data: %s\n\n" % _json(event)
 
 
 def picture_type(data: bytes) -> Optional[str]:
@@ -68,6 +173,42 @@ def picture_type(data: bytes) -> Optional[str]:
         if data.startswith(start):
             return kind
     return None
+
+
+def _jpeg_size(data: bytes) -> Optional[Tuple[int, int]]:
+    """The width and height in the first start-of-frame segment of a JPEG, or None."""
+    at = 2
+    while at + 4 <= len(data):
+        if data[at] != 0xFF:
+            return None
+        marker = data[at + 1]
+        if marker == 0xFF:
+            at += 1
+            continue
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+            at += 2
+            continue
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            if at + 9 > len(data):
+                return None
+            height = int.from_bytes(data[at + 5 : at + 7], "big")
+            width = int.from_bytes(data[at + 7 : at + 9], "big")
+            return width, height
+        at += 2 + int.from_bytes(data[at + 2 : at + 4], "big")
+    return None
+
+
+def declared_size(data: bytes, kind: str) -> Optional[Tuple[int, int]]:
+    """The width and height in pixels a PNG or JPEG declares in its header, read without
+    decoding it, or None when it declares none. The browser reads them the same way
+    (`declaredSize` in web/src/engine/picture.ts)."""
+    if kind == "image/png":
+        if len(data) < 24:
+            return None
+        size = (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"))
+    else:
+        size = _jpeg_size(data)
+    return size if size and size[0] > 0 and size[1] > 0 else None
 
 
 def check_picture(name: str, data: bytes) -> str:
@@ -79,13 +220,21 @@ def check_picture(name: str, data: bytes) -> str:
     kind = picture_type(data)
     if kind is None:
         raise MessageError("a picture is a PNG or a JPEG")
+    size = declared_size(data, kind)
+    if size is None:
+        raise MessageError("the picture does not say how large it is")
+    if size[0] * size[1] > MAX_PICTURE_PIXELS:
+        raise MessageError("the picture has more than %d pixels" % MAX_PICTURE_PIXELS, 413)
     if hashlib.sha256(data).hexdigest() != name:
         raise MessageError("the picture's bytes do not match its name")
     return kind
 
 
 def _size(obj: Any) -> int:
-    return len(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))
+    """The bytes of `obj`'s JSON in UTF-8, as a request and a `.malzeit` file carry it. The
+    board limit is promised in bytes; a character outside ASCII is two to four of them."""
+    text = _json(obj)
+    return len(text) if text.isascii() else len(text.encode("utf-8"))
 
 
 def _is_id(value: Any) -> bool:
@@ -99,6 +248,37 @@ def _is_number(value: Any) -> bool:
 def _check_object(obj: Any) -> None:
     if not isinstance(obj, dict) or not _is_id(obj.get("id")) or not isinstance(obj.get("type"), str):
         raise MessageError("an object needs a string id and type")
+
+
+def check_version(version: Any) -> Optional[int]:
+    """The malzeit version a browser sent: the highest file format version it can draw, a
+    whole number from 1 to MAX_VERSION, or None when it sent none. Raises MessageError for
+    anything else. The server compares these numbers and knows nothing else about them."""
+    if version is None:
+        return None
+    if not isinstance(version, int) or isinstance(version, bool) or not 1 <= version <= MAX_VERSION:
+        raise MessageError("a version is a whole number from 1 to %d" % MAX_VERSION)
+    return version
+
+
+def version_from_query(text: str) -> Optional[int]:
+    """The version in the query of an event stream, as check_version; empty is none sent."""
+    if text == "":
+        return None
+    if not QUERY_VERSION.match(text):
+        raise MessageError("a version is a whole number from 1 to %d" % MAX_VERSION)
+    return check_version(int(text))
+
+
+def _sent_no_version() -> MessageError:
+    # A page from before the version check knows no 409 and no `outdated`. For a 404 it says
+    # that the room is gone and keeps its copy, which is the clearest it can show (design of
+    # room-version-check, "A page without a version finds every room gone").
+    return MessageError("no such room for a page that sends no version; reload the page", 404)
+
+
+def _outdated() -> MessageError:
+    return MessageError("this room uses a newer malzeit; reload the page", OUTDATED)
 
 
 def check_name(name: Any) -> str:
@@ -139,14 +319,17 @@ def _check_patch(patch: Any) -> None:
         raise MessageError("a patch adds, removes or sets")
 
 
-def check_message(msg: Any) -> Dict[str, Any]:
-    """Checks the shape of one message from a browser; raises MessageError."""
+def check_message(msg: Any, max_patches: int = MAX_PATCHES) -> Dict[str, Any]:
+    """Checks the shape of one message from a browser, a change against `max_patches`; raises
+    MessageError."""
     if not isinstance(msg, dict):
         raise MessageError("a message must be an object")
     kind = msg.get("type")
     if kind == "change":
         if not _is_id(msg.get("id")) or not isinstance(msg.get("patches"), list):
             raise MessageError("a change needs an id and patches")
+        if len(msg["patches"]) > max_patches:
+            raise MessageError("a change has more than %d patches" % max_patches, 413)
         for patch in msg["patches"]:
             _check_patch(patch)
     elif kind == "progress":
@@ -169,48 +352,253 @@ def check_message(msg: Any) -> Dict[str, Any]:
     return msg
 
 
-def apply_patches(objects: List[Dict[str, Any]], patches: List[Dict[str, Any]]) -> None:
-    """Applies `patches` to `objects` in place, leaving out those that do not apply, by the same
-    rules as the browsers, so that every board ends the same."""
-    for patch in patches:
-        if "add" in patch:
-            obj = patch["add"]
-            if any(o["id"] == obj["id"] for o in objects):
-                continue
-            index = patch.get("index")
-            if index is None or index >= len(objects):
-                objects.append(obj)
-            else:
-                objects.insert(index, obj)
-        elif "remove" in patch:
-            for i, o in enumerate(objects):
-                if o["id"] == patch["remove"]:
-                    del objects[i]
-                    break
+class Board:
+    """The objects of a room in their drawing order, found by id without searching the board
+    (issue #36). `_at` holds where each id was when it was last numbered; an object moves at
+    most one place for each insert or removal before it, so it is at most `_drift` places from
+    there, and only that stretch is searched. After RENUMBER such moves every id is numbered
+    again."""
+
+    def __init__(self, objects: List[Dict[str, Any]]):
+        self._ids = [o["id"] for o in objects]
+        self._by_id = {o["id"]: o for o in objects}
+        self._at = dict(zip(self._ids, range(len(self._ids))))
+        self._drift = 0
+
+    def __len__(self) -> int:
+        return len(self._ids)
+
+    def get(self, object_id: str) -> Optional[Dict[str, Any]]:
+        return self._by_id.get(object_id)
+
+    def objects(self) -> List[Dict[str, Any]]:
+        """The objects in drawing order, as a new list."""
+        by_id = self._by_id
+        return [by_id[i] for i in self._ids]
+
+    def _position(self, object_id: str) -> int:
+        at, ids = self._at[object_id], self._ids
+        if at < len(ids) and ids[at] == object_id:
+            return at
+        return ids.index(object_id, max(0, at - self._drift), at + self._drift + 1)
+
+    def _moved(self) -> None:
+        self._drift += 1
+        if self._drift > RENUMBER:
+            self._at = dict(zip(self._ids, range(len(self._ids))))
+            self._drift = 0
+
+    def _add(self, object_id: str, index: Optional[int]) -> None:
+        ids = self._ids
+        if index is None or index >= len(ids):
+            self._at[object_id] = len(ids)
+            ids.append(object_id)
         else:
-            for i, o in enumerate(objects):
-                if o["id"] == patch["set"]:
-                    changed = dict(o)
-                    for key, value in patch["props"].items():
-                        if key in FIXED:
-                            continue
-                        if value is None:
-                            changed.pop(key, None)
-                        else:
-                            changed[key] = value
-                    objects[i] = changed
-                    break
+            ids.insert(index, object_id)
+            self._at[object_id] = index
+            self._moved()
+
+    def _remove(self, object_id: str) -> None:
+        at = self._position(object_id)
+        del self._ids[at]
+        del self._at[object_id]
+        if at < len(self._ids):
+            self._moved()
+
+    def plan(self, patches: List[Dict[str, Any]]) -> "Plan":
+        """What `patches` would do, applied in order and leaving out those that do not apply,
+        by the same rules as the browsers (`applyPatches` in web/src/engine/patch.ts), so that
+        every board ends the same: an `add` of an id that is there, and a `set` or `remove`
+        of one that is not, do nothing. The board is not changed; `commit` does that."""
+        changed: Dict[str, Optional[Dict[str, Any]]] = {}
+        steps: List[Tuple[str, Any]] = []
+        by_id = self._by_id
+
+        def current(object_id: str) -> Optional[Dict[str, Any]]:
+            return changed[object_id] if object_id in changed else by_id.get(object_id)
+
+        for patch in patches:
+            if "add" in patch:
+                obj = patch["add"]
+                if current(obj["id"]) is not None:
+                    continue
+                changed[obj["id"]] = obj
+                steps.append((obj["id"], patch.get("index")))
+            elif "remove" in patch:
+                if current(patch["remove"]) is None:
+                    continue
+                changed[patch["remove"]] = None
+                steps.append((patch["remove"], _REMOVE))
+            else:
+                before = current(patch["set"])
+                if before is None:
+                    continue
+                after = dict(before)
+                for key, value in patch["props"].items():
+                    if key in FIXED:
+                        continue
+                    if value is None:
+                        after.pop(key, None)
+                    else:
+                        after[key] = value
+                changed[patch["set"]] = after
+        return Plan(changed, steps)
+
+    def commit(self, plan: "Plan") -> None:
+        """Applies a plan made on this board, before any other change."""
+        for object_id, index in plan.steps:
+            if index is _REMOVE:
+                self._remove(object_id)
+            else:
+                self._add(object_id, index)
+        for object_id, obj in plan.changed.items():
+            if obj is None:
+                self._by_id.pop(object_id, None)
+            else:
+                self._by_id[object_id] = obj
+
+
+_REMOVE = object()
+RENUMBER = 256
+"""How many inserts and removals a Board takes before it numbers its ids again: then each
+look-up searches at most 513 ids, and numbering again costs about as much as 256 of them."""
+
+
+class Plan:
+    """What a change does to a board: each object it adds, changes or removes as it is after
+    the change (None for removed), and the adds and removals in order."""
+
+    def __init__(self, changed: Dict[str, Optional[Dict[str, Any]]], steps: List[Tuple[str, Any]]):
+        self.changed = changed
+        self.steps = steps
+
+    def growth(self) -> int:
+        """How many objects the board gains (or loses, below zero)."""
+        return sum(-1 if index is _REMOVE else 1 for _, index in self.steps)
+
+
+def apply_patches(objects: List[Dict[str, Any]], patches: List[Dict[str, Any]]) -> None:
+    """Applies `patches` to `objects` in place, as a Board does."""
+    board = Board(objects)
+    board.commit(board.plan(patches))
+    objects[:] = board.objects()
+
+
+class Stream:
+    """The events that wait for one event stream, in order. The room puts them in; the request
+    thread of the stream takes them out and writes them to the browser. A browser that stops
+    reading, such as a laptop gone to sleep, would collect every event of the room: the stream
+    ends when more than `limit` characters would wait (server spec, "A stream that does not
+    keep up is closed"; design of support-shared-server).
+
+    The length of an event is counted in characters, which is what the memory holds up to the
+    few characters outside ASCII.
+
+    While the welcome is written to a slow line, the room goes on putting events. A line that
+    takes the board can take as much again in events, so the bound is the larger of `limit`
+    and the welcome until the welcome is out and no more than `limit` waits (server spec, "A
+    slow line and a large board")."""
+
+    def __init__(self, limit: int = MAX_WAITING):
+        self.limit = limit
+        self.ended = False
+        self.finishing = False
+        self.waiting = 0
+        # The welcome's length, which the bound allows while it is written and afterwards
+        # until the stream has caught up; 0 once it has.
+        self.allowance = 0
+        self._welcome_taken = False
+        self._events: "deque[Tuple[str, int]]" = deque()
+        self._ready = threading.Condition()
+        self._hang_up: Optional[Callable[[], None]] = None
+
+    def put(self, data: str, counted: bool = True) -> bool:
+        """Adds an event. Returns False when the stream has ended, which it does here if the
+        event would bring what waits above the limit. The welcome is not `counted`: it holds
+        the whole board, and a large one would end its stream on every try."""
+        with self._ready:
+            if self.ended or self.finishing:
+                return False
+            size = len(data) if counted else 0
+            if self.waiting + size > max(self.limit, self.allowance):
+                self._end()
+                return False
+            self._events.append((data, size))
+            self.waiting += size
+            self._ready.notify()
+            return True
+
+    def put_welcome(self, data: str) -> bool:
+        """Adds the welcome, which is not counted and makes the bound at least its length
+        until it has been written and the stream has caught up."""
+        with self._ready:
+            self.allowance = len(data)
+        return self.put(data, counted=False)
+
+    def get(self, timeout: Optional[float] = None) -> Optional[str]:
+        """The next event, or None once the stream has ended. Raises queue.Empty when none
+        came within `timeout` seconds. The request thread asks for the next event only after
+        it wrote the last one, so a call after the welcome means the welcome is out."""
+        with self._ready:
+            if self._welcome_taken and self.waiting <= self.limit:
+                self.allowance = 0
+                self._welcome_taken = False
+            self._ready.wait_for(lambda: self._events or self.ended or self.finishing, timeout)
+            if self._events:
+                data, size = self._events.popleft()
+                self.waiting -= size
+                if self.allowance and size == 0 and not self._welcome_taken:
+                    self._welcome_taken = True
+                return data
+            if self.ended or self.finishing:
+                return None
+            raise queue.Empty
+
+    def get_nowait(self) -> Optional[str]:
+        return self.get(0)
+
+    def end(self) -> None:
+        """Ends the stream: what waited is dropped, and its connection is closed."""
+        with self._ready:
+            self._end()
+
+    def finish(self) -> None:
+        """Ends the stream after the events that wait: they are still taken, then the stream
+        gives None, and nothing more is put in."""
+        with self._ready:
+            self.finishing = True
+            self._ready.notify_all()
+
+    def on_end(self, hang_up: Callable[[], None]) -> None:
+        """Sets what closes the stream's connection. It is called when the stream ends, at
+        once if it already has. The request thread may be blocked in a write to a browser that
+        does not read, where no event would reach it."""
+        with self._ready:
+            self._hang_up = hang_up
+            if self.ended:
+                hang_up()
+
+    def _end(self) -> None:
+        if self.ended:
+            return
+        self.ended = True
+        self._events.clear()
+        self.waiting = 0
+        self._ready.notify_all()
+        if self._hang_up is not None:
+            self._hang_up()
 
 
 class Person:
-    """Someone in a room: their name and colour, their open event streams, and the ids of the
-    changes of theirs the room has applied."""
+    """Someone in a room: their name and colour, the malzeit version their browser sent, their
+    open event streams, and the ids of the changes of theirs the room has applied."""
 
-    def __init__(self, client: str, name: str, colour: str):
+    def __init__(self, client: str, name: str, colour: str, version: int):
         self.client = client
         self.name = name
         self.colour = colour
-        self.streams: List["queue.Queue[Optional[str]]"] = []
+        self.version = version
+        self.streams: List[Stream] = []
         self.applied: "deque[str]" = deque(maxlen=REMEMBERED_CHANGES)
         self.left = False
 
@@ -219,23 +607,68 @@ class Person:
 
 
 class Room:
-    """One room: its board, the number of the last change, and the people in it."""
+    """One room: its board, the number of the last change, the highest malzeit version that
+    joined it, and the people in it."""
 
-    def __init__(self, room_id: str, objects: List[Dict[str, Any]], grace: float, picture_limit: int = MAX_ROOM_PICTURES):
+    def __init__(
+        self,
+        room_id: str,
+        objects: List[Dict[str, Any]],
+        version: int,
+        grace: float,
+        picture_limit: int = MAX_ROOM_PICTURES,
+        stream_limit: int = MAX_WAITING,
+        clock: Callable[[], float] = time.monotonic,
+        max_objects: int = MAX_OBJECTS,
+        max_patches: int = MAX_PATCHES,
+    ):
         self.id = room_id
+        # The most objects of the board and patches of a change (server spec, "Limits on a
+        # room's board"); the welcome names them, so that the browsers check the same.
+        self.max_objects = max_objects
+        self.max_patches = max_patches
         self.lock = threading.Lock()
-        self.objects = list(objects)
+        self.board = Board(objects)
         # The size of each object's JSON, so a change need not encode the whole board again.
         self.sizes = {o["id"]: _size(o) for o in objects}
         self.size = sum(self.sizes.values())
         self.seq = 0
+        # The highest malzeit version sent to the room (server spec, "A room's malzeit
+        # version"): everyone in the room has it.
+        self.version = version
         self.people: Dict[str, Person] = {}
+        # The applied change ids of the people who left, by client, the one who left first
+        # first; given back when the same client joins again, so that a change it sends
+        # again is still ignored. At most REMEMBERED_DEPARTED ids together.
+        self.departed: "OrderedDict[str, deque[str]]" = OrderedDict()
+        self.departed_ids = 0
         self.grace = grace
         # The pictures of the images, by name: their type and bytes. They never change, as a
         # name is the hash of the bytes.
         self.pictures: Dict[str, Tuple[str, bytes]] = {}
         self.picture_bytes = 0
         self.picture_limit = picture_limit
+        self.stream_limit = stream_limit
+        self.clock = clock
+        # Since when nobody is in the room, by `clock`, or None while someone is. A room
+        # nobody has joined yet is empty since it was made.
+        self.empty_since: Optional[float] = clock()
+        # When the room was made, and whether anyone has joined it since (server spec, "Which
+        # room gives way").
+        self.made = self.empty_since
+        self.joined = False
+        # Set when the server removed the room. A request that found the room just before
+        # gets the answer for no room.
+        self.closed = False
+
+    @property
+    def objects(self) -> List[Dict[str, Any]]:
+        """The board's objects in drawing order."""
+        return self.board.objects()
+
+    def _check_open(self) -> None:
+        if self.closed:
+            raise MessageError("no such room", 404)
 
     def _colour(self) -> str:
         used = {p.colour for p in self.people.values()}
@@ -248,46 +681,90 @@ class Room:
         data = encode(event)
         for person in self.people.values():
             if person.client != skip:
-                for stream in person.streams:
-                    stream.put(data)
+                for stream in list(person.streams):
+                    if not stream.put(data):
+                        # It did not keep up and has ended; the person may connect again.
+                        self._detach(person, stream)
 
-    def join(self, client: str, name: str) -> "queue.Queue[Optional[str]]":
-        """Opens an event stream for `client`; its first event is the welcome with the board.
-        A person who is still in the room, after a short drop, keeps their colour."""
+    def join(self, client: str, name: str, version: Optional[int]) -> Stream:
+        """Opens an event stream for `client`, whose browser draws up to `version`; its first
+        event is the welcome with the board. A person who is still in the room, after a short
+        drop, keeps their colour. A lower version than the room's is refused; a higher one
+        takes the people of lower versions out of the room first (server spec, "A newer
+        browser raises the room's version")."""
         if not isinstance(client, str) or not CLIENT_ID.match(client):
             raise MessageError("a client id has 1 to 64 letters, digits, - or _")
         check_name(name)
-        stream: "queue.Queue[Optional[str]]" = queue.Queue()
+        version = check_version(version)
+        if version is None:
+            raise _sent_no_version()
+        stream = Stream(self.stream_limit)
         with self.lock:
+            self._check_open()
+            if version < self.version:
+                raise _outdated()
+            if version > self.version:
+                self.version = version
+                self._outdate()
             person = self.people.get(client)
             if person is None:
-                person = Person(client, name, self._colour())
+                person = Person(client, name, self._colour(), version)
+                applied = self.departed.pop(client, None)
+                if applied is not None:
+                    self.departed_ids -= len(applied)
+                    person.applied = applied
                 self.people[client] = person
                 self._broadcast({"type": "joined", **person.public()}, skip=client)
             person.streams.append(stream)
-            stream.put(
+            self.empty_since = None
+            self.joined = True
+            stream.put_welcome(
                 encode(
                     {
                         "type": "welcome",
                         "seq": self.seq,
-                        "objects": self.objects,
+                        "objects": self.board.objects(),
                         "people": [p.public() for p in self.people.values()],
                         "you": person.public(),
                         "applied": list(person.applied),
+                        "limits": {"objects": self.max_objects, "patches": self.max_patches},
                     }
                 )
             )
         return stream
 
-    def close_stream(self, client: str, stream: "queue.Queue[Optional[str]]") -> None:
+    def _outdate(self) -> None:
+        """Takes everyone whose version is below the room's out of the room: each of their
+        streams gets the event `outdated` and ends after it, and the others see them leave.
+        A stream whose browser does not read ends for good after the grace period."""
+        event = encode({"type": "outdated", "version": self.version})
+        older = [p for p in self.people.values() if p.version < self.version]
+        # All of them are told before any is removed, so that none hears of another leaving.
+        for person in older:
+            streams, person.streams = person.streams, []
+            for stream in streams:
+                stream.put(event, counted=False)
+                stream.finish()
+                timer = threading.Timer(self.grace, stream.end)
+                timer.daemon = True
+                timer.start()
+        for person in older:
+            self._remove(person)
+
+    def close_stream(self, client: str, stream: Stream) -> None:
         """An event stream ended; the person leaves when none is back after the grace period."""
         with self.lock:
             person = self.people.get(client)
-            if person is None or stream not in person.streams:
-                return
-            person.streams.remove(stream)
-            if person.streams:
-                return
+            if person is not None:
+                self._detach(person, stream)
+
+    def _detach(self, person: Person, stream: Stream) -> None:
+        """Takes `stream` from `person`, and starts the grace period if it was their last."""
+        if stream not in person.streams:
+            return
+        person.streams.remove(stream)
+        if person.streams:
+            return
         timer = threading.Timer(self.grace, self._leave_if_gone, args=(person,))
         timer.daemon = True
         timer.start()
@@ -302,18 +779,39 @@ class Room:
             return
         del self.people[person.client]
         for stream in person.streams:
-            stream.put(None)
+            stream.end()
         person.streams = []
+        self._remember(person)
+        if not self.people:
+            self.empty_since = self.clock()
         self._broadcast({"type": "left", "client": person.client})
 
-    def handle(self, client: Any, messages: Any) -> None:
-        """Takes a batch of messages from `client`, in order. Raises MessageError: for a batch
-        of the wrong shape, of which nothing is applied, and at a change that would make the
-        board too large, which stops the batch there."""
+    def _remember(self, person: Person) -> None:
+        """Keeps the applied change ids of `person`, who left, and forgets the ids of those who
+        left first beyond REMEMBERED_DEPARTED."""
+        if not person.applied:
+            return
+        self.departed[person.client] = person.applied
+        self.departed_ids += len(person.applied)
+        while self.departed_ids > REMEMBERED_DEPARTED:
+            _, applied = self.departed.popitem(last=False)
+            self.departed_ids -= len(applied)
+
+    def handle(self, client: Any, messages: Any, version: Any) -> None:
+        """Takes a batch of messages from `client`, whose browser draws up to `version`, in
+        order. Raises MessageError: for a batch of the wrong shape, of which nothing is
+        applied, for a version that is missing or lower than the room's, and at a change that
+        would make the board too large, which stops the batch there."""
         if not isinstance(messages, list):
             raise MessageError("messages must be a list")
-        checked = [check_message(m) for m in messages]
+        checked = [check_message(m, self.max_patches) for m in messages]
+        version = check_version(version)
+        if version is None:
+            raise _sent_no_version()
         with self.lock:
+            self._check_open()
+            if version < self.version:
+                raise _outdated()
             person = self.people.get(client) if isinstance(client, str) else None
             if person is None:
                 raise MessageError("not in this room", 403)
@@ -332,17 +830,16 @@ class Room:
     def _change(self, person: Person, msg: Dict[str, Any]) -> None:
         if msg["id"] in person.applied:
             return
-        objects = list(self.objects)
-        apply_patches(objects, msg["patches"])
-        touched = {p["add"]["id"] if "add" in p else p.get("remove") or p.get("set") for p in msg["patches"]}
-        by_id = {o["id"]: o for o in objects}
-        sizes = {i: _size(by_id[i]) for i in touched if i in by_id}
-        size = self.size - sum(self.sizes.get(i, 0) for i in touched) + sum(sizes.values())
+        plan = self.board.plan(msg["patches"])
+        if len(self.board) + plan.growth() > self.max_objects:
+            raise MessageError("the board would hold more than %d objects" % self.max_objects, 413)
+        sizes = {i: _size(o) for i, o in plan.changed.items() if o is not None}
+        size = self.size - sum(self.sizes.get(i, 0) for i in plan.changed) + sum(sizes.values())
         if size > MAX_BOARD:
             raise MessageError("the board would be larger than %d bytes" % MAX_BOARD, 413)
-        self.objects = objects
+        self.board.commit(plan)
         self.size = size
-        for i in touched:
+        for i in plan.changed:
             self.sizes.pop(i, None)
         self.sizes.update(sizes)
         self.seq += 1
@@ -356,6 +853,7 @@ class Room:
         # The hash is worked out outside the lock: it takes a moment for 4 MB.
         kind = check_picture(name, data)
         with self.lock:
+            self._check_open()
             if name in self.pictures:
                 return
             if self.picture_bytes + len(data) > self.picture_limit:
@@ -366,39 +864,154 @@ class Room:
     def picture(self, name: str) -> Optional[Tuple[str, bytes]]:
         """The type and bytes of the picture `name`, or None if the room does not have it."""
         with self.lock:
-            return self.pictures.get(name)
+            return None if self.closed else self.pictures.get(name)
+
+    def close_if_empty(self, since: Optional[float] = None) -> bool:
+        """Closes the room for good if nobody is in it, and with `since` only if nobody has
+        been in it after that time. Returns whether the room is closed. Under the room's lock,
+        so that no one joins a room that is being removed."""
+        with self.lock:
+            if self.closed:
+                return True
+            if self.people or self.empty_since is None:
+                return False
+            if since is not None and self.empty_since > since:
+                return False
+            self.closed = True
+            return True
 
     def close(self) -> None:
         """Ends every event stream of the room."""
         with self.lock:
             for person in self.people.values():
                 for stream in person.streams:
-                    stream.put(None)
+                    stream.end()
 
 
 class Rooms:
     """All rooms of the server, by id. Nothing is written to disk: when the server stops, the
-    rooms are gone (server spec, "Rooms in memory")."""
+    rooms are gone (server spec, "Rooms in memory"). A room nobody has been in for `expiry`
+    seconds is removed, and at `max_rooms` a new room takes the place of the room that has
+    been empty longest ("Empty rooms expire", "A limit on the number of rooms"). The times
+    come from `clock`."""
 
-    def __init__(self, grace: float = GRACE, keepalive: float = KEEPALIVE, picture_limit: int = MAX_ROOM_PICTURES):
+    def __init__(
+        self,
+        grace: float = GRACE,
+        keepalive: float = KEEPALIVE,
+        picture_limit: int = MAX_ROOM_PICTURES,
+        expiry: float = EXPIRY,
+        max_rooms: int = MAX_ROOMS,
+        stream_limit: int = MAX_WAITING,
+        clock: Callable[[], float] = time.monotonic,
+        max_objects: int = MAX_OBJECTS,
+        max_patches: int = MAX_PATCHES,
+        fresh: float = FRESH,
+        max_unjoined: int = MAX_UNJOINED,
+    ):
         self.grace = grace
+        self.fresh = fresh
+        self.max_unjoined = max_unjoined
+        self.max_objects = max_objects
+        self.max_patches = max_patches
         self.keepalive = keepalive
         self.picture_limit = picture_limit
+        self.expiry = expiry
+        self.max_rooms = max_rooms
+        self.stream_limit = stream_limit
+        self.clock = clock
         self._rooms: Dict[str, Room] = {}
+        # Taken before a room's lock, never after it.
         self._lock = threading.Lock()
 
-    def create(self, objects: Any) -> Room:
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._rooms)
+
+    def create(self, objects: Any, version: Any) -> Room:
+        """Makes a room with `objects` for a browser that draws up to `version`. Raises
+        MessageError: for objects of the wrong shape, a board too large, a version that is
+        missing (409), and with status 503 at the limit when every room has someone in it."""
         objects = check_objects(objects)
+        version = check_version(version)
+        if version is None:
+            raise MessageError("this page is from an older malzeit and sends no version; reload the page", OUTDATED)
         if _size(objects) > MAX_BOARD:
             raise MessageError("the board is larger than %d bytes" % MAX_BOARD, 413)
-        room = Room(str(uuid.uuid4()), objects, self.grace, self.picture_limit)
+        if len(objects) > self.max_objects:
+            raise MessageError("the board holds more than %d objects" % self.max_objects, 413)
+        room = Room(
+            str(uuid.uuid4()), objects, version, self.grace, self.picture_limit, self.stream_limit, self.clock,
+            self.max_objects, self.max_patches,
+        )
         with self._lock:
+            self._sweep()
+            unjoined = sum(1 for r in self._rooms.values() if not r.joined)
+            if unjoined >= self.max_unjoined and not self._evict(only_unjoined=True):
+                raise MessageError(
+                    "%d rooms on this server were made in the last minute and nobody has joined them; "
+                    "try again in a minute" % self.max_unjoined,
+                    503,
+                )
+            while len(self._rooms) >= self.max_rooms:
+                if not self._evict():
+                    raise MessageError("every room this server can hold is in use or was just made; try again in a minute", 503)
             self._rooms[room.id] = room
         return room
 
     def get(self, room_id: str) -> Optional[Room]:
         with self._lock:
-            return self._rooms.get(room_id)
+            room = self._rooms.get(room_id)
+            if room is not None and self._expired(room):
+                del self._rooms[room_id]
+                return None
+            return room
+
+    def sweep(self) -> int:
+        """Removes the rooms that have expired and returns how many. `get` and `create` do it
+        for the rooms they meet; the server calls this now and then for the rest."""
+        with self._lock:
+            return self._sweep()
+
+    def _sweep(self) -> int:
+        gone = [room_id for room_id, room in self._rooms.items() if self._expired(room)]
+        for room_id in gone:
+            del self._rooms[room_id]
+        return len(gone)
+
+    def _expired(self, room: Room) -> bool:
+        """Whether nobody has been in `room` for the expiry time; the room is closed then."""
+        # Read without the room's lock, so that a room in use costs nothing here.
+        since = room.empty_since
+        if since is None or self.clock() - since < self.expiry:
+            return False
+        return room.close_if_empty(since)
+
+    def _evict(self, only_unjoined: bool = False) -> bool:
+        """Removes one room with nobody in it (server spec, "Which room gives way"): a room
+        nobody ever joined, the one made first, but none in its first `fresh` seconds; else,
+        unless `only_unjoined`, the room that has been empty longest. False when no room may
+        go."""
+        now = self.clock()
+        # The rooms in the order they were made, which decides between equal times.
+        unjoined: List[Tuple[float, int, str]] = []
+        left: List[Tuple[float, int, str]] = []
+        for order, (room_id, room) in enumerate(self._rooms.items()):
+            # Each value is read once: a room may be joined while this runs, and
+            # close_if_empty checks again under the room's lock.
+            since = room.empty_since
+            if since is None:
+                continue
+            if not room.joined:
+                if now - room.made >= self.fresh:
+                    unjoined.append((room.made, order, room_id))
+            elif not only_unjoined:
+                left.append((since, order, room_id))
+        for _, _, room_id in sorted(unjoined) + sorted(left):
+            if self._rooms[room_id].close_if_empty():
+                del self._rooms[room_id]
+                return True
+        return False
 
     def close(self) -> None:
         with self._lock:

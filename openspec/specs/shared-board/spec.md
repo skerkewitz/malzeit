@@ -69,3 +69,42 @@ see it disappear and their gesture end.
 #### Scenario: Erased while written in
 - **WHEN** Anna is writing in a note and Stefan erases it
 - **THEN** the note is gone on both boards and Anna's writing field closes
+
+### Requirement: One version of malzeit in a room
+Everyone in a room SHALL run a malzeit that can draw every object the room holds, so that
+leaving out what a browser cannot draw never makes boards differ: a room takes no browser of
+an older version (see "A room's malzeit version" in `server`). A program that is not malzeit
+and sends objects or properties malzeit cannot draw is outside this promise; boards MAY then
+differ.
+
+#### Scenario: Two versions
+- **WHEN** Anna's browser is in a room and Stefan joins with a newer malzeit that can draw a shape Anna's cannot
+- **THEN** Anna is out of the room before Stefan's first change, and every board in the room draws every object
+
+#### Scenario: A foreign sender
+- **WHEN** a program that is not malzeit sets a colour on a note that malzeit cannot draw
+- **THEN** the server keeps it, and the browsers in the room may keep the note as it was
+
+### Requirement: A change the room refuses
+When the server refuses a change of the user's, the change SHALL be taken back on the user's
+board and a message SHALL say so. When it refuses the change because the room's board would be
+too large, the message SHALL say that the board in the room is full.
+
+#### Scenario: Pasting into a full board
+- **WHEN** the room's board holds 19,900 objects and the user pastes 200 objects
+- **THEN** a message says the board in the room is full, and the pasted objects are gone again
+
+### Requirement: The browser checks a change against the room's limits
+The browser SHALL check each change of the user's against the limits the room's welcome names
+(server, "The welcome names the room's limits"), or 20,000 objects and 20,000 patches when it
+names none. A change with more patches, or after which the board the user sees would hold more
+objects, SHALL be taken back at once as a change the room refuses for a full board (see "A change
+the room refuses"), and SHALL NOT be sent. A change within the limits SHALL be sent.
+
+#### Scenario: A full board on a server with a smaller limit
+- **WHEN** the server was started with `--max-objects 10`, the room's board holds 9 objects, and the user pastes 2 objects
+- **THEN** a message says the board in the room is full, the pasted objects are gone again, and the browser sent no change for them
+
+#### Scenario: A server with a larger limit
+- **WHEN** the server was started with `--max-objects 30000`, the room's board holds 19,990 objects, and the user pastes 20 objects
+- **THEN** the change is sent, the server takes it, and the board holds 20,010 objects

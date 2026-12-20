@@ -13,10 +13,10 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="gone-title" oncancel={(e) => { e.preventDefault(); answer("own"); }}>
+<dialog class="ui-dialog" bind:this={dialog} aria-labelledby="gone-title" oncancel={(e) => { e.preventDefault(); answer("own"); }}>
   <h2 id="gone-title">The room is gone</h2>
   <p>
-    The server does not know this room, perhaps because it was restarted.
+    The server does not know this room. It may have been restarted, or nobody was in the room for too long.
     {#if hasCopy}This browser kept a copy of the room's board, which you can share as a new room.{/if}
   </p>
   <div class="buttons">
@@ -26,48 +26,3 @@
     {/if}
   </div>
 </dialog>
-
-<style>
-  dialog {
-    max-width: 420px;
-    padding: 20px 24px;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-    font-size: 14px;
-  }
-
-  dialog::backdrop {
-    background: rgba(0, 0, 0, 0.15);
-  }
-
-  h2 {
-    margin: 0 0 8px;
-    font-size: 16px;
-  }
-
-  p {
-    margin: 0 0 16px;
-  }
-
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-
-  button {
-    padding: 6px 14px;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    background: #fff;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .primary {
-    border-color: #1971c2;
-    background: #1971c2;
-    color: #fff;
-  }
-</style>

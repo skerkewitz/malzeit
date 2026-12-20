@@ -20,7 +20,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="link-title" oncancel={(e) => { e.preventDefault(); close(); }}>
+<dialog class="ui-dialog" bind:this={dialog} aria-labelledby="link-title" oncancel={(e) => { e.preventDefault(); close(); }}>
   <h2 id="link-title">Invite colleagues</h2>
   <p>Send them this link. Everyone who opens it draws on this board with you.</p>
   {#each links as link (link)}
@@ -38,39 +38,6 @@
 <style>
   dialog {
     max-width: 560px;
-    padding: 20px 24px;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-    font-size: 14px;
-  }
-
-  dialog::backdrop {
-    background: rgba(0, 0, 0, 0.15);
-  }
-
-  h2 {
-    margin: 0 0 8px;
-    font-size: 16px;
-  }
-
-  p {
-    margin: 0 0 16px;
-  }
-
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-
-  button {
-    padding: 6px 14px;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    background: #fff;
-    font: inherit;
-    cursor: pointer;
   }
 
   .link {
@@ -83,18 +50,12 @@
     flex: 1;
     min-width: 320px;
     padding: 6px 8px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--ui-edge-strong);
     border-radius: 6px;
     font: inherit;
   }
 
   .buttons {
     margin-top: 16px;
-  }
-
-  .primary {
-    border-color: #1971c2;
-    background: #1971c2;
-    color: #fff;
   }
 </style>

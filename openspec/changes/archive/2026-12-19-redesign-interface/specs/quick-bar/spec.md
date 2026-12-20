@@ -1,0 +1,124 @@
+# Spec Delta
+
+## Purpose
+
+A small bar at the selection with what is changed most often, so that colour, width and delete
+are at the object instead of across the screen, and panels that can be moved and pinned so that
+they never cover what is being edited.
+
+## ADDED Requirements
+
+### Requirement: The quick bar at the selection
+While objects are selected with the Select or Lasso tool, a quick bar SHALL show just above the
+selection, below it when there is no room above, and always inside the board's area. It SHALL
+follow the selection when the selection or the view moves. It SHALL be hidden while the user
+drags, draws, pans or writes a text or note.
+
+#### Scenario: Select a rectangle
+- **WHEN** the user selects a rectangle in the middle of the board
+- **THEN** the quick bar shows just above the rectangle
+
+#### Scenario: No room above
+- **WHEN** the user selects a rectangle at the top edge of the board
+- **THEN** the quick bar shows below the rectangle
+
+#### Scenario: Hidden while moving
+- **WHEN** the user drags the selected rectangle
+- **THEN** the quick bar is hidden during the drag and shows above the rectangle's new place after it
+
+### Requirement: What the quick bar holds
+The quick bar SHALL hold the line colours and widths when the selection holds a stroke, line,
+arrow, rectangle, ellipse or text and otherwise only such objects, diagrams and images; the note
+colours when only notes are selected; Details when the selection is one image; Edit source when
+it is one Mermaid diagram; and Delete always. The colour and width that the styled objects all
+share SHALL look selected; diagrams and images keep their look (see `drawing-style`, `images`).
+
+#### Scenario: Shapes and a text
+- **WHEN** a red rectangle and a red text are selected
+- **THEN** the quick bar shows the line colours with red selected, the widths, and Delete
+
+#### Scenario: A rectangle and an image
+- **WHEN** a red rectangle and an image are selected
+- **THEN** the quick bar shows the line colours with red selected, the widths, and Delete
+
+#### Scenario: A note and a rectangle
+- **WHEN** a note and a rectangle are selected
+- **THEN** the quick bar shows only Delete
+
+#### Scenario: An image
+- **WHEN** one image is selected
+- **THEN** the quick bar shows Details and Delete
+
+### Requirement: Changes from the quick bar
+A colour or width picked in the quick bar SHALL change the selected objects as described in
+"Style applies to the selection" (`drawing-style`) and SHALL become the style for new objects.
+Delete SHALL remove the objects as the Delete key does. Edit source SHALL open the source editor
+(see `mermaid-diagrams`).
+
+#### Scenario: Recolour from the quick bar
+- **WHEN** a black rectangle is selected and the user picks blue in its quick bar
+- **THEN** the rectangle is blue, and the next object drawn is blue
+
+#### Scenario: Delete from the quick bar
+- **WHEN** a rectangle is selected and the user clicks Delete in its quick bar, then presses Ctrl+Z
+- **THEN** the rectangle is gone, then back
+
+### Requirement: Details popover
+Details SHALL open a popover with the image's details as the inspector shows them (see "Image
+details" in `inspector`), with its name and description fields. The popover SHALL open beside
+the selection, not over it: to the right when there is room, else to the left, else below.
+Keys typed into its fields SHALL go into the text.
+
+#### Scenario: Open the details
+- **WHEN** an image in the middle of the board is selected and the user clicks Details
+- **THEN** a popover with the image's size, format and name field opens to the right of the image, and the image is not covered
+
+#### Scenario: Name in the popover
+- **WHEN** the Details popover is open and the user types "Login error", presses Backspace and then Delete
+- **THEN** the image's name is "Login erro", and the image is still on the board
+
+### Requirement: Move the quick bar and its popovers
+The quick bar and each popover SHALL have a grip at its left end. Dragging the grip SHALL move
+the panel. An unpinned quick bar that was moved SHALL stay where it was dropped until the
+selection changes, and then follow the selection again. A moved or pinned panel SHALL show a
+thin dashed line to the objects it belongs to, which follows the objects when they move.
+
+#### Scenario: Move the bar away
+- **WHEN** a rectangle is selected and the user drags the quick bar's grip 200 pixels to the right
+- **THEN** the bar stays there, with a dashed line to the rectangle
+
+#### Scenario: Back to following
+- **WHEN** the user has moved the quick bar of a rectangle and then selects an ellipse
+- **THEN** the quick bar shows just above the ellipse
+
+### Requirement: Pin a panel to its objects
+The quick bar and each popover SHALL have a pin button at its right end that shows whether the
+panel is pinned. A pinned panel SHALL stay open where it is and stay tied to the objects it was
+opened for: it SHALL show and change those objects whatever is selected afterwards. Selecting
+other objects SHALL give them their own quick bar beside the pinned one.
+
+#### Scenario: Pinned details stay with the image
+- **WHEN** the user pins the Details popover of an image and then selects a rectangle
+- **THEN** the popover still shows the image's details and stays where it was, and the rectangle has its own quick bar
+
+#### Scenario: Change through a pinned bar
+- **WHEN** the user pins the quick bar of a rectangle, selects an ellipse, and picks red in the pinned bar
+- **THEN** the rectangle turns red and the ellipse keeps its colour
+
+### Requirement: When a pinned panel goes away
+A pinned panel SHALL go away when the user unpins it, when the user picks a tool other than
+Select or Lasso, or when its objects are no longer on the board, whoever removed them, also
+through undo or another person in a room. Unpinning a quick bar SHALL also close the popovers
+opened from it. Pins and places SHALL last for the page visit only.
+
+#### Scenario: Unpin the bar
+- **WHEN** a quick bar and the Details popover opened from it are pinned and the user unpins the bar
+- **THEN** both go away
+
+#### Scenario: Another tool
+- **WHEN** a Details popover is pinned and the user presses `P`
+- **THEN** the popover goes away and the pen is active
+
+#### Scenario: The object is deleted
+- **WHEN** the Details popover of an image is pinned and someone else in the room deletes the image
+- **THEN** the popover goes away

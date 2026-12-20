@@ -1,6 +1,8 @@
 // Geometry of selections: the box an object takes up, whether it lies inside a box or a
 // lasso, and moving and scaling it (selection and move-and-resize specs).
-import { arrowHead } from "./geometry";
+import { geometryOf } from "./connectorPath";
+import { shapePolygon } from "./shapes";
+import { onTenth } from "./strokes";
 import { textBox, type Measure } from "./text";
 import type { BoardObject } from "./types";
 
@@ -19,8 +21,6 @@ export interface Transform {
   ty: number;
 }
 
-const ELLIPSE_POINTS = 64;
-
 export function translation(dx: number, dy: number): Transform {
   return { sx: 1, sy: 1, tx: dx, ty: dy };
 }
@@ -35,21 +35,10 @@ export function outlinePoints(o: BoardObject, measure: Measure): number[] {
   switch (o.type) {
     case "stroke":
       return o.points;
-    case "line":
-      return [o.x1, o.y1, o.x2, o.y2];
-    case "arrow": {
-      const [a, b] = arrowHead(o.x1, o.y1, o.x2, o.y2, o.width);
-      return [o.x1, o.y1, o.x2, o.y2, ...a, ...b];
-    }
-    case "ellipse": {
-      const points: number[] = [];
-      for (let i = 0; i < ELLIPSE_POINTS; i++) {
-        const a = (i / ELLIPSE_POINTS) * Math.PI * 2;
-        points.push(o.x + (o.w / 2) * (1 + Math.cos(a)), o.y + (o.h / 2) * (1 + Math.sin(a)));
-      }
-      return points;
-    }
-    case "rect":
+    case "connector":
+      return geometryOf(o).outline;
+    case "shape":
+      return shapePolygon(o).outline;
     case "note":
     case "mermaid":
     case "image":
@@ -81,8 +70,7 @@ export function boxOf(points: number[]): Box {
 /** The box `o` takes up, along the centre of its lines. */
 export function bounds(o: BoardObject, measure: Measure): Box {
   switch (o.type) {
-    case "rect":
-    case "ellipse":
+    case "shape":
     case "note":
     case "mermaid":
     case "image":
@@ -135,19 +123,21 @@ export function insideLoop(o: BoardObject, loop: number[], measure: Measure): bo
   return true;
 }
 
-/** `o` moved and scaled by `t`. Line widths stay; a text's size scales by `t.sx`, which
- * callers keep equal to `t.sy` for texts, diagrams and images. Scales are expected to be positive. */
+/** `o` moved and scaled by `t`. Line widths stay, and so does the size of a shape's text; a
+ * text's size scales by `t.sx`, which callers keep equal to `t.sy` for texts, diagrams and
+ * images. Scales are expected to be positive. */
 export function transform(o: BoardObject, t: Transform): BoardObject {
   const x = (v: number) => v * t.sx + t.tx;
   const y = (v: number) => v * t.sy + t.ty;
   switch (o.type) {
     case "stroke":
-      return { ...o, points: o.points.map((v, i) => (i % 2 === 0 ? x(v) : y(v))) };
-    case "line":
-    case "arrow":
-      return { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2) };
-    case "rect":
-    case "ellipse":
+      // Kept on the tenth, as strokes are stored (ADR-6HRH9JCS).
+      return { ...o, points: o.points.map((v, i) => onTenth(i % 2 === 0 ? x(v) : y(v))) };
+    case "connector":
+      return o.bend === undefined
+        ? { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2) }
+        : { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2), bend: (o.bend * (t.sx + t.sy)) / 2 };
+    case "shape":
     case "note":
     case "mermaid":
     case "image":

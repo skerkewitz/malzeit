@@ -2,14 +2,16 @@
 
 An endless-canvas whiteboard that runs in the browser, for sketching during calls at work.
 Draw lines, shapes, arrows and text, add sticky notes and Mermaid diagrams, and share the
-board with colleagues so that everyone draws on it at the same time. It runs on your own machine with nothing but
-Python 3 and contacts no service outside.
+board with colleagues so that everyone draws on it at the same time. It runs on your own machine, or on a
+server your team shares, with nothing but Python 3 and contacts no service outside.
 
-**State:** prototype. You can draw with a pen, lines, rectangles, ellipses, arrows and text,
-let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with arrows, select, move, resize, copy
+**State:** prototype. You can draw with a pen, lines, arrows, text and six shapes (rectangle,
+ellipse, diamond, rounded box, cylinder, cloud) with a fill, a dashed or dotted outline and text
+inside,
+let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
-share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for and what the first version
-contains.
+share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
+contains and what the second will add, `docs/ui-philosophy.md` how its controls are arranged.
 
 ## Run it
 
@@ -32,26 +34,33 @@ From a checkout of the repository, build first; that also needs Node.js 22.12 or
 release zip into `release/`.
 
 The server prints the address to open on your machine and the addresses colleagues on the
-same network can open. Options: `--port 9000` for another port, `--host 127.0.0.1` to allow
-only your own machine; `./malzeit.sh --help` lists them all.
+same network can open. Anyone on that network can open them, a hotel's or a café's Wi-Fi
+included; they can make rooms of their own, but join yours only with its link. The server says
+so at start, unless it listens only on this machine. Options: `--port 9000` for another port, `--host 127.0.0.1` to allow
+only your own machine, `--allow-host <name>` for a name the server should answer to;
+`./malzeit.sh --help` lists them all. "Run it as a shared server"
+below is for a server that stays up and that a team shares.
 
-How to use it: pick a tool in the toolbar at the top, or with its key, and drag with the left
-mouse button. A tool stays active until you pick another.
+How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
+drag with the left mouse button. A tool stays active until you pick another. The menu at the
+top left opens, saves and exports boards and starts a new one, next to the board's name; zoom
+and undo are at the bottom left, and the inspector on the right shows everything about the
+selection.
 
 | Key | Tool | What a drag does |
 |---|---|---|
 | `V` | Select | On an object: moves it, or the whole selection. On empty space: selects what lies inside the box; with Alt held, inside a lasso |
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
-| `L` | Line | Draws a straight line; with Shift in steps of 45°. An end drawn on a rectangle, ellipse, note, text or diagram sticks to it |
-| `R` | Rectangle | Draws a rectangle from corner to corner; with Shift a square |
-| `O` | Ellipse | Draws an ellipse in the box from corner to corner; with Shift a circle |
-| `A` | Arrow | Draws a line with a head at the end; with Shift in steps of 45°. Its ends stick as a line's do |
+| `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it. The arrow beside the button chooses Line or Arrow; heads, line style and route are in the inspector and the quick bar |
+| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The arrow beside the button chooses one of six shapes; `R` keeps the last one |
+| `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
+| `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note |
-| `E` | Eraser | Removes every object the pointer touches: a note or diagram anywhere, a rectangle or ellipse only at its outline |
+| `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline |
 
-The button after the pen switches shape recognition on and off; the browser remembers it. While
+The switch at the end of the toolbar turns shape recognition on and off; the browser remembers it. While
 it is on, a pen stroke that looks like a line, an arrow, a rectangle or an ellipse becomes that
 shape when you let go of the button, in the stroke's colour and width. A rectangle or ellipse
 fills the box the stroke spans; a box drawn clearly tilted stays a stroke. Draw an arrow in
@@ -60,6 +69,12 @@ your next stroke. A line or arrow made this way sticks to what its ends are on. 
 stays as drawn, and a stroke smaller than 24 pixels never becomes a shape. Ctrl+Z gives back the stroke as
 you drew it. With pen strokes selected, Tidy up in the inspector turns those that look like
 shapes into shapes, as one change, whether recognition is on or not.
+
+To write in a shape, double-click it with Select, or select it and press Enter. The text sits
+in the middle of the shape in its outline colour. In the inspector it can shrink to fit (the
+default), make the shape grow downwards, or run out of the shape. The inspector and the quick
+bar also change a selected shape's kind and fill; the inspector its outline style and text size.
+A board saved with only plain rectangles and ellipses opens in older versions of malzeit.
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
@@ -72,23 +87,32 @@ from the Windows clipboard history (Windows+V); a paste lands under the pointer,
 from another program becomes a text, or a diagram if Mermaid reads it as one. The stuck end of a line or arrow follows its object when
 that is moved or resized, and lets go when the line is moved without it.
 
-The toolbar has six colours and three widths (thin, medium, thick); they apply to everything
-drawn after you pick them, and to the selected objects. Text takes its size from the width.
-While the note tool is active, or only notes are selected, the toolbar shows six note colours
-instead (yellow, orange, pink, purple, blue, green); picking one while a note is open
-recolours that note. Diagrams keep their look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
-(Command on macOS), as do the arrows at the end of the toolbar. One eraser drag is one change,
-and so is one move or resize.
+With a drawing tool active, the inspector shows six colours and three widths (thin, medium,
+thick) for what you draw next. With objects selected it shows theirs, and picking one changes
+them and what you draw next. Text takes its size from the width. While the note tool is active,
+or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
+green); picking one while a note is open recolours that note. Diagrams and images keep their
+look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
+(Command on macOS), as do the buttons at the bottom left. One eraser drag is one change, and so
+is one move or resize.
+
+A quick bar appears above the selection, or below it when there is no room above, with the
+colours and widths or the note colours, Details for an image, Edit source for a diagram, and
+Delete. It hides while you draw, move, write or pan. Details opens a popover beside the image,
+never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
+keep it open for its own objects while you select others. A dashed line shows what it belongs
+to. A pinned panel goes away when you unpin it (unpinning a bar closes its popovers too), pick a
+tool other than Select or Lasso, or its objects are deleted.
 
 `M` or the diagram button after the tools adds a Mermaid diagram under the pointer, a
-flowchart from "Start" to "End", and opens its source editor. The editor floats above the page
-and dims it; move it by its title bar, resize it at its bottom right corner, and close it with
+flowchart from "Start" to "End", and opens its source editor. The editor opens beside the
+diagram, or in the middle when there is no room beside it, and dims the page; move it by its title bar, resize it at its bottom right corner, and close it with
 Close or Escape. The board redraws the diagram shortly after you stop typing. While the source
 has an error, the board keeps the last drawing and the editor shows Mermaid's message with the
 line. Every diagram type Mermaid offers works, drawn in black and white in the board's font.
-The inspector on the right edge shows the source of the one selected diagram, to edit in
-place, with a button that opens the editor; its arrow collapses it to a strip, and the browser
-remembers that. When a new source draws larger or smaller, the diagram keeps its top left
+The inspector shows the source of the one selected diagram, to edit in place, with a button
+that opens the editor. The button in the inspector's header collapses it to a small bar at the
+top right, and the browser remembers that. When a new source draws larger or smaller, the diagram keeps its top left
 corner and the scale you resized it to. Inserting a diagram is one change, and so is one edit
 of its source, from opening the editor to closing it. A copied diagram pastes into other
 programs as its source. A diagram loads nothing from outside: an image in a label shows as
@@ -99,22 +123,26 @@ image under the pointer, at the size it had on screen and at most four fifths of
 canvas shows; picture files dropped on the page become images in a row from where they land.
 malzeit stores each picture once, however many images show it: scaled to at most 4 million
 pixels, as a PNG, or as a JPEG when the PNG is over 1 MB and the JPEG is smaller, and refused
-above 4 MB. An image moves, resizes with its proportions kept and erases like a note; arrows
+above 4 MB. A pasted picture that says it has more than 100 million pixels is refused before
+it is read, and a picture from a file, a room or the clipboard with more than 16 million is not
+shown, since decoding one that large can crash the browser. An image moves, resizes with its proportions kept and erases like a note; arrows
 stick to it. The inspector shows its size, format and file size, and takes a name and a
 description. A picture given only as a web address is not loaded.
 
-Ctrl+S or the Save button next to undo and redo downloads the board as a `.malzeit` file
+Ctrl+S or Save in the menu downloads the board as a `.malzeit` file
 (Command+S on macOS), also while you write a text or note. A new board is named after the
 date and time, such as `malzeit-2026-12-18-1430.malzeit`; an opened board keeps the name of
-its file. Where the file goes is up to the browser. Ctrl+O or the Open button opens a
+its file. Where the file goes is up to the browser. Ctrl+O or Open in the menu opens a
 `.malzeit` file, and so does dropping one on the page. The opened board replaces the current
 one and starts a new undo history; if the current board has unsaved changes, malzeit asks
 first. The window title shows the board's name, with a bullet while it has unsaved changes.
-With nothing selected, the inspector shows the board: type a name into "Board name" to rename
-it, which is not an undo step. "New board" starts an empty board without a name and with a
+Type a name into the field next to the menu to rename the board, which is not an undo step.
+"New board" in the menu starts an empty board without a name and with a
 new undo history, after asking when the board is not empty; what is not saved to a file is
-gone then. A file holds the pictures of its images as base64; a board without images is saved in the
-format malzeit 0.1.0 reads.
+gone then. A file holds the pictures of its images as base64, and the points of pen strokes as
+compact text, rounded to a tenth of a canvas unit, so that even nine 4K screens full of
+handwriting stay at about 2.5 MB. Every board is saved in the newest format; files of every older
+malzeit still open, but malzeit 0.2.0 and older do not open a new file.
 
 The browser also keeps the board you are working on: after a reload, or when you open the
 same address again in the same browser, the board is back with its name and view, though
@@ -124,78 +152,221 @@ one may arrive as `name (1).malzeit`), so save boards you want to keep to a file
 into the browser's IndexedDB, which has more room, and those no kept board shows any more are
 removed when malzeit starts.
 
-Ctrl+Shift+E or the Export button next to Save exports the selected objects, or the whole board
+Ctrl+Shift+E or Export in the menu exports the selected objects, or the whole board
 when nothing is selected, as an image cropped to them with a small margin. Pick a white or a
 transparent background, then download a PNG, at two pixels per board unit, or an SVG, whose
 texts stay text, the labels of diagrams included. The file takes the board's name, such as `architecture.png`. Copy image puts
 the PNG on the clipboard, ready to paste into a chat; browsers allow that only on `localhost`,
 so a colleague who opens malzeit at a network address downloads the image instead.
 
-The Share button turns the board into a room: malzeit asks for your screen name the first
+Share in the inspector's header turns the board into a room: malzeit asks for your screen name the first
 time, and the address becomes the room's link, which the dialog lets you copy. On the machine
 running the server it shows one link per network address, for colleagues to open. Whoever
 opens the link types a screen name and is in. Everyone in the room draws at the same time; a
 stroke, a move or an erase shows on the other boards while it happens. Each person's pointer
-shows on the others' boards as a dot in their colour with their name. The row at the top
-right lists everyone in the room; click a name to follow that person, so that your view shows
+shows on the others' boards as a dot in their colour with their name. The inspector's
+header shows everyone in the room by the first letter of their name, also when it is collapsed;
+click someone to follow that person, so that your view shows
 what theirs shows, and click it again, or pan or zoom yourself, to stop. Undo and redo take
 back only your own changes, also when you erased or moved what a colleague drew. Opening a
-file in a room asks first, because it replaces the board for everyone. Leave goes back to
-your own board, which a room never changes; Room link shows the link again, and so does the
-inspector when nothing is selected, with a Copy button. There the button reads "New room": it
-leaves the room, which goes on for the others, and starts a new, empty one, for example for
+file in a room asks first, because it replaces the board for everyone. In a room the same
+button shows the link again, and so does the inspector when nothing is selected, with Copy,
+New room and Leave. Leave goes back to your own board, which a room never changes. New room,
+there or in the menu, leaves the room, which goes on for the others, and starts a new, empty one, for example for
 another group of people.
 
-A room lives in the server's memory: it stays while the server runs, also when everyone has
-left, and is gone when the server stops. Your browser keeps a copy of the last five rooms you
-were in; when the server no longer knows a room, malzeit offers to share that copy as a new
-room. Each browser tab in a room keeps one connection to the
-server open, and a browser opens at most six to one server, so use a room in at most five tabs
+A room lives in the server's memory: it stays while someone is in it and for 24 hours after
+the last person left, and is gone after that or when the server stops. Your browser keeps a
+copy of the last five rooms you were in; when the server no longer knows a room, malzeit
+offers to share that copy as a new room. A room is no place to keep a board: save it to a
+file. Each browser tab in a room keeps one connection to the
+server open, and a browser opens at most six to one server, so use rooms in at most five tabs
 of the same browser; one tab per person is the normal case.
 
+Everyone in a room runs the same version of malzeit. Each browser tells the server which
+version of the board format it can draw; a room takes no browser that draws less than the
+newest one that joined it. A tab that was open while the server was upgraded, and someone who
+joins with the newer version, therefore cannot share a room: the older tab says that the room
+uses a newer malzeit and offers to reload the page, which brings the new version
+([ADR-6HR66APX](docs/adr/6HR66APX-a-room-takes-no-browser-that-draws-an-older-file.md)).
+
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
-wheel to zoom; click the percentage in the bottom right corner to go back to 100%. Add
+wheel to zoom, or use the buttons at the bottom left, which step through 10% to 800%; click
+the percentage between them to go back to 100%. Add
 `?tune` to the address for a panel that changes how strongly the pen smooths, how closely
 a stroke has to match a shape to be recognised, and how pictures are scaled and encoded, with
 the format and size the last picture got.
+
+## Run it as a shared server
+
+The same zip also runs as a server that stays up for weeks and that a team shares, for example
+when colleagues cannot reach each other's laptops. Unzip it on the server, here to
+`/opt/malzeit`, and start it as on a laptop:
+
+```bash
+/opt/malzeit/malzeit.sh --port 8080
+```
+
+Colleagues open `http://<server>:8080/` and draw. A board that is not shared never reaches the
+server: it stays in the browser and in the files saved from it. The server holds only rooms,
+in memory, and writes nothing to disk. Anyone who can reach the port can open malzeit and make
+rooms, and anyone who has a room's link can join it, so put the server where only colleagues
+reach it.
+
+The server answers only to the names it knows: IP addresses, `localhost`, and the machine's
+name as the system gives it, its first part and that part with `.local`. A page of another
+site cannot change anything on it, and cannot read its answers by making its own name point at
+the server. Colleagues who open it under another name, such as its full DNS name, get status
+403 until it is started with that name: `--allow-host malzeit.example.com`, once for each
+name ([ADR-6HR7N7Y5](docs/adr/6HR7N7Y5-the-server-answers-only-to-known-host-names-and.md)).
+A connection that sends or takes nothing for 30 seconds is closed, so a client that sends
+half a request holds no thread; event streams carry a comment every 15 seconds and stay open.
+
+To start it with the machine, a systemd unit such as this one, saved as
+`/etc/systemd/system/malzeit.service` and started with `systemctl enable --now malzeit`:
+
+```ini
+[Unit]
+Description=malzeit whiteboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/malzeit/server/run.py --port 8080
+DynamicUser=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+The server needs no account or folder of its own, which is what `DynamicUser=yes` gives it.
+`journalctl -u malzeit` shows its log: the addresses it printed at start, and one line per
+request other than the messages a room took. Stopping or restarting the service ends every
+room; the browsers keep their copies and offer to share them again. A tab opened before an
+upgrade has to be reloaded before it can share a room on the new server.
+
+What keeps the server's memory within bounds:
+
+- A room with nobody in it expires. The server removes it, with its board and pictures, 24
+  hours after the last person left, or after it was made if nobody joined. A room with
+  someone in it never expires. `--empty-room-hours 72` sets another time; fractions such as
+  `0.5` work. Whoever opens the link of an expired room is told that the room is gone, and is
+  offered the copy their browser kept, as after a restart.
+- The server holds at most 100 rooms at a time; `--max-rooms 500` sets another number. At the
+  limit a new room takes the place of a room nobody is in: first a room nobody ever joined,
+  the oldest, then the room that has been empty longest. A room nobody has joined yet is kept
+  for its first minute, so that whoever shared it gets in. Share fails, with the message that
+  the server has no free room, only when every room has someone in it or was made in the last
+  minute and nobody has joined it
+  ([ADR-6HRNAGTC](docs/adr/6HRNAGTC-a-room-nobody-has-joined-yet-is-kept-for-a-minute.md)).
+  A room holds at most 20 MB of board and 100 MB of pictures, so 100 rooms at their limits are
+  12 GB.
+- At most 10 rooms nobody has joined yet are held at a time; a new room beyond them takes the
+  place of the oldest of them once it is a minute old, and is refused before. A script that
+  makes rooms in a loop therefore pushes out at most 10 rooms people used, then only its own.
+  A script that also joins and leaves each room can still empty the server: malzeit has no
+  accounts, and only access control in front of it, such as a reverse proxy with a login,
+  stops that.
+- A room's board holds at most 20,000 objects, and one change at most 20,000 patches, five
+  times the large board of nine 4K screens of handwriting. The server refuses a change or a
+  new room above either, so that no one in a room holds it up with a huge change, and the
+  person sees that the board is full or too large to share. `--max-objects 50000` and
+  `--max-patches 50000` set other numbers, for a team with very large boards or a small
+  machine that wants tighter limits; each takes a whole number from 1. The browsers in a room
+  learn the numbers when they join and take back a change above them without sending it.
+  Raising them leaves the 20 MB board and the 4 MB request in force: past about 200,000
+  patches a change no longer fits into one request.
+- A browser that stops reading, such as a laptop gone to sleep, is cut off once 8 MB of events
+  wait for it. It connects again by itself when it is back and gets the board as it is then.
+  While a browser on a slow line takes a large board, as many events as the board's size may
+  wait behind it, so that it is not cut off over and over.
+
+A reverse proxy in front of malzeit, for HTTPS or a name without a port, has to pass the
+event stream `/api/rooms/<uuid>/events` on as it comes, without buffering, and leave it open.
+The server sends `X-Accel-Buffering: no` with it, which nginx obeys; other proxies need
+buffering switched off for that path. A quiet stream carries a comment line every 15 seconds,
+so a read timeout of a minute is enough. Requests are up to 4 MB, which is more than nginx
+takes by default (`client_max_body_size 4m;`). The proxy has to pass on the browser's `Host`
+with its port (nginx: `proxy_set_header Host $http_host;`, since `$host` drops a port such as
+`:8443`), and malzeit needs the proxy's name with
+`--allow-host`; without both, the server refuses the page's requests with 403. Start malzeit
+with `--host 127.0.0.1` then, so that only the proxy reaches it.
+
+Every tab in a room holds one connection for its event stream, and a browser opens at most six
+to one server. With all rooms on one server that is about five room tabs per browser, whatever
+the rooms; tabs that are not in a room do not count.
 
 ## Develop
 
 ```bash
 ./build.sh              # everything, as above: packages, build, release zip
+python3 dev/verify.py   # every check CI runs, in CI's order, stopping at the first failure;
+                        # about a minute and a half. --skip e2e leaves the browser tests
+                        # out, --list shows the steps
+```
+
+`dev/verify.py` is the one command to run before a pull request. Its steps, one by one:
+
+```bash
 cd web
-npm run dev             # Vite dev server with hot reload, at http://localhost:5173/
+npm run dev             # Vite dev server with hot reload, at http://localhost:5173/; it
+                        # has no room API, so sharing a board needs the Python server
 npm run check           # types (svelte-check)
+npm run knip            # dead code: files, dependencies and exports nothing uses
+npm run jscpd           # duplicate code in web/src and server/; fails above 2%
 npm run build           # build into web/dist, which the Python server serves
 npm test                # unit tests (Vitest); after a build also checks the built files
 npm run e2e             # browser tests (Playwright) on the build, through the Python server;
-                        # once per machine first: npx playwright install chromium
+                        # once per machine first: npx playwright install chromium.
+                        # MALZEIT_E2E_PORT=8770 moves their server from port 8765
 MALZEIT_LOAD=1 npx playwright test e2e/load.spec.ts
                         # eight pages on a board of 2000 objects for a minute; prints the
                         # lag of each change and the server's processor time
+MALZEIT_BENCHMARK=1 npx playwright test e2e/benchmark.spec.ts
+                        # boards of 1 to 100 4K screens: size, time to open, whether the
+                        # browser keeps them, panning speed
 cd ..
 python3 -m unittest discover -s server/tests -t server   # server tests
 python3 dev/check_adr.py                                 # decision records
+python3 dev/check_scenarios.py                           # scenarios without a browser test,
+                                                         # tests without a scenario
 python3 dev/package.py                                   # the release zip from web/dist
+ruff check server dev                                    # Python lint (ruff.toml), if ruff
+                                                         # is installed; CI always runs it
 ```
 
 A release is an annotated tag `v<version>` on `main`, with the version of
 `web/package.json`. Pushing the tag starts the `release` workflow
 (`.github/workflows/release.yml`): it builds the zip, runs the tests and makes the GitHub
-release with the zip attached and the tag's message as its text.
+release with the zip attached and the tag's message as its text. Only its last job, which
+makes the release from the zip the build job left, may write to the repository.
 
 The server's room interface takes and gives JSON; live updates come as Server-Sent Events,
-behind one transport interface in `web/src/room/`, so that WebSocket can replace them later.
+behind one transport interface in `web/src/room/`. They stay that way until they are measured
+to be a problem ([ADR-6HPH4VR6](docs/adr/6HPH4VR6-live-updates-stay-on-server-sent-events-and-post.md)).
 
 | Request | What it does |
 |---|---|
-| `POST /api/rooms` with `{"objects": [...]}` | Creates a room with that board; answers `{"id": "<uuid>"}` |
+| `POST /api/rooms` with `{"objects": [...], "version": 5}` | Creates a room with that board; answers `{"id": "<uuid>"}`, or 503 when the server is at its limit and every room has someone in it |
 | `GET /r/<uuid>` | The app's page, which then joins the room |
-| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left` |
-| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order |
+| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>&version=5` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left`, and `outdated` when a newer malzeit joins, after which the stream ends |
+| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "version": 5, "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order; 403 from someone not in the room |
 | `PUT /api/rooms/<uuid>/pictures/<hex>` with a PNG or JPEG | Adds a picture to the room under the hex SHA-256 of its bytes, before the change that shows it; refused with 400 for a wrong name, type or hash, and with 413 above 4 MB or when the room's pictures would pass 100 MB |
 | `GET /api/rooms/<uuid>/pictures/<hex>` | The picture's bytes, which never change |
 | `GET /api/addresses` | The links for colleagues the server printed at start |
+
+Objects travel as a `.malzeit` file holds them: a stroke's `points` is compact text
+([ADR-6HRH9JCS](docs/adr/6HRH9JCS-pen-strokes-are-stored-as-rounded-steps-in-a.md)), which
+the server keeps as it is. `version` is the highest board format version the browser can draw (`FORMAT_VERSION` in
+`web/src/engine/format.ts`). A room keeps the highest one it was sent. The three requests
+that carry it are refused with 409 for a lower one, and a browser that joins with a higher one
+takes everyone below it out of the room with `outdated`. A request without a version comes
+from a malzeit older than this check: the event stream and the messages get 404, as for a room
+that is gone, and a new room gets 409.
+
+Every request gets 403 when its `Host` names a host the server does not answer to, and a POST
+or PUT also when its `Origin` names another scheme, host or port than its `Host`.
 
 ## Layout
 
@@ -206,11 +377,19 @@ behind one transport interface in `web/src/room/`, so that WebSocket can replace
 | `release/` | The release zip `build.sh` packs (not in the repository) |
 | `server/` | The Python server (standard library only) and its tests |
 | `web/` | The browser app: `src/engine/` is the canvas engine in plain TypeScript, `src/ui/` the Svelte components around it, `tests/` the unit tests, `e2e/` the browser tests |
-| `docs/vision.md` | The product: the problem, the users, the first version, open questions |
+| `testdata/rooms/` | Cases for the rules of a room as JSON: changes with the board they end with, and messages the server takes or refuses. The server's and the browser's tests both run them |
+| `docs/vision.md` | The product: the problem, the users, the first and second version, open questions |
+| `docs/missing-features.md` | What malzeit lacks compared with Miro, Figma and Excalidraw, and what it should get |
+| `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
-| `dev/` | Scripts for development: `new_adr.py`, `check_adr.py`, `package.py` |
-| `apm.yml`, `apmw` | The agent skills this project uses, installed with `./apmw install` |
+| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `package.py` |
+| `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week. The workflows use actions by commit, with the version in a comment; Dependabot moves both |
+| `CLAUDE.md`, `web/CLAUDE.md` | Instructions for the AI agents that write most of the code: the constraints, the layout, how work is done |
+| `.claude/` | Claude Code's part: `settings.json` (commands allowed without a question, a hook that checks the checkout when a session starts) and `skills/`, which holds links to `.agents/skills/` and what `./apmw install` adds |
+| `.agents/` | The OpenSpec skills, where OpenSpec installs them |
+| `apm.yml`, `apm.lock.yaml`, `apmw`, `apmw.cmd`, `apm/` | The agent skills this project uses, installed with `./apmw install`: `apm.yml` names the package by commit, with its version tag in a comment, and `apm.lock.yaml` records what was installed |
+| `ruff.toml`, `.editorconfig` | The lint rules for the Python code; indentation and line ends for editors |
 
 ## License
 

@@ -1,5 +1,6 @@
 // Shape recognition in a room (shape-recognition spec, "Recognition in a room").
 import { expect, test } from "./room";
+import { kindOf } from "./fixtures";
 
 test("A colleague's box: the stroke grows, then a rectangle; the colleague's undo leaves it", async ({ people }) => {
   const anna = await people.open("Anna");
@@ -16,10 +17,10 @@ test("A colleague's box: the stroke grows, then a rectangle; the colleague's und
   expect(await stefan.objects()).toEqual([]);
   await mouse.move(300, 304, { steps: 12 });
   await mouse.up();
-  await expect.poll(async () => (await stefan.objects()).map((o) => o.type)).toEqual(["rect"]);
-  await expect(stefan.button("Undo")).toBeDisabled();
+  await expect.poll(async () => (await stefan.objects()).map(kindOf)).toEqual(["rect"]);
+  await expect(stefan.history("Undo")).toBeDisabled();
   await stefan.press("Control+z");
-  expect((await stefan.objects()).map((o) => o.type)).toEqual(["rect"]);
+  expect((await stefan.objects()).map(kindOf)).toEqual(["rect"]);
   await anna.synced();
-  expect((await anna.objects()).map((o) => o.type)).toEqual(["rect"]);
+  expect((await anna.objects()).map(kindOf)).toEqual(["rect"]);
 });

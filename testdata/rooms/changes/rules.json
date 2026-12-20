@@ -1,0 +1,126 @@
+[
+  {
+    "name": "The last value of a property wins",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"color": "#a5d8ff"}}]},
+      {"patches": [{"set": "a", "props": {"color": "#b2f2bb"}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#b2f2bb"}
+    ]
+  },
+  {
+    "name": "Changes of different properties of one object both stay",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"color": "#a5d8ff"}}]},
+      {"patches": [{"set": "a", "props": {"text": "hello"}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "hello", "color": "#a5d8ff"}
+    ]
+  },
+  {
+    "name": "A place set whole replaces the earlier place whole",
+    "note": "A browser sends all of an object's geometry when its place or size changes (patchesOf), so two moves never mix; at the level of patches that is a set of several properties.",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"x": 10, "y": 20, "w": 100, "h": 100}}]},
+      {"patches": [{"set": "a", "props": {"x": 50, "y": 0, "w": 100, "h": 100}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 50, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "Deletion wins over a later change",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"remove": "a"}]},
+      {"patches": [{"set": "a", "props": {"x": 5}}]}
+    ],
+    "board_after": [
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "Deletion wins over an earlier change",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"x": 5}}]},
+      {"patches": [{"remove": "a"}]}
+    ],
+    "board_after": []
+  },
+  {
+    "name": "A removed object comes back when its id is added again, as an undo of the removal does",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"remove": "a"}]},
+      {"patches": [
+        {"add": {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "index": 0}
+      ]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "An undo sets back only its own property",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"color": "#a5d8ff"}}]},
+      {"patches": [{"set": "a", "props": {"text": "hello"}}]},
+      {"patches": [{"set": "a", "props": {"color": "#ffec99"}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "hello", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "The order of the server decides: the same two sets in the other order",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"color": "#b2f2bb"}}]},
+      {"patches": [{"set": "a", "props": {"color": "#a5d8ff"}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#a5d8ff"}
+    ]
+  },
+  {
+    "name": "A change made for an object that was deleted in the meantime does nothing",
+    "note": "Only the patch of the missing object is left out; the rest of its change applies.",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"remove": "a"}]},
+      {"patches": [{"set": "a", "props": {"x": 5}}, {"set": "b", "props": {"x": 7}}]}
+    ],
+    "board_after": [
+      {"id": "b", "type": "note", "x": 7, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  }
+]

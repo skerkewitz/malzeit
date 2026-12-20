@@ -1,0 +1,36 @@
+[
+  {
+    "name": "A binding sent before a move landed keeps the old place on the server; browsers draw the end on the target",
+    "note": "The server never looks into a binding. Where a bound end is follows from its target on every board (ADR-6HRMMRE9), so a browser draws it at the target's new place.",
+    "board": [
+      {"id": "r", "type": "shape", "shape": "rect", "x": 0, "y": 0, "w": 100, "h": 50, "color": "#1e1e1e", "width": 3},
+      {"id": "a", "type": "connector", "endHead": "arrow", "x1": -200, "y1": 25, "x2": -50, "y2": 25, "color": "#1e1e1e", "width": 3}
+    ],
+    "changes": [
+      {"patches": [{"set": "r", "props": {"x": 300, "y": 0, "w": 100, "h": 50}}]},
+      {"patches": [{"set": "a", "props": {"x1": -200, "y1": 25, "x2": 0, "y2": 25, "start": null, "end": {"id": "r", "fx": 0, "fy": 0.5}}}]}
+    ],
+    "board_after": [
+      {"id": "r", "type": "shape", "shape": "rect", "x": 300, "y": 0, "w": 100, "h": 50, "color": "#1e1e1e", "width": 3},
+      {"id": "a", "type": "connector", "endHead": "arrow", "x1": -200, "y1": 25, "x2": 0, "y2": 25, "color": "#1e1e1e", "width": 3, "end": {"id": "r", "fx": 0, "fy": 0.5}}
+    ],
+    "drawn_after": [
+      {"id": "r", "type": "shape", "shape": "rect", "x": 300, "y": 0, "w": 100, "h": 50, "color": "#1e1e1e", "width": 3},
+      {"id": "a", "type": "connector", "endHead": "arrow", "x1": -200, "y1": 25, "x2": 300, "y2": 25, "color": "#1e1e1e", "width": 3, "end": {"id": "r", "fx": 0, "fy": 0.5}}
+    ]
+  },
+  {
+    "name": "A bound end whose target is deleted stays where it is, still naming the target",
+    "board": [
+      {"id": "r", "type": "shape", "shape": "rect", "x": 0, "y": 0, "w": 100, "h": 50, "color": "#1e1e1e", "width": 3},
+      {"id": "a", "type": "connector", "endHead": "arrow", "x1": -200, "y1": 25, "x2": 0, "y2": 25, "color": "#1e1e1e", "width": 3, "end": {"id": "r", "fx": 0, "fy": 0.5}}
+    ],
+    "changes": [
+      {"patches": [{"remove": "r"}]},
+      {"patches": [{"set": "r", "props": {"x": 300}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "connector", "endHead": "arrow", "x1": -200, "y1": 25, "x2": 0, "y2": 25, "color": "#1e1e1e", "width": 3, "end": {"id": "r", "fx": 0, "fy": 0.5}}
+    ]
+  }
+]

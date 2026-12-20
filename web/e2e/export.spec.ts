@@ -1,7 +1,8 @@
 // board-export: the export dialog, PNG and SVG downloads, and copying the image.
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { Board, expect, test } from "./fixtures";
+import { Board, expect, test, toolbar } from "./fixtures";
+import { openFile } from "./files";
 import { images, pastePicture } from "./pictures";
 
 function dialog(board: Board) {
@@ -30,6 +31,18 @@ async function exportPng(board: Board, background: "White" | "Transparent" = "Wh
 async function exportSvg(board: Board): Promise<string> {
   await openExport(board);
   return (await download(board, "Download SVG")).bytes.toString("utf8");
+}
+
+/** Runs `fn` with `svg` in an empty page beside the app's. An exported SVG is a file of its
+ * own: the app's Content Security Policy, which refuses the style attributes it carries, does
+ * not hold for it. */
+async function inEmptyPage<R>(board: Board, fn: (svg: string) => R | Promise<R>, svg: string): Promise<R> {
+  const page = await board.page.context().newPage();
+  try {
+    return await page.evaluate(fn, svg);
+  } finally {
+    await page.close();
+  }
 }
 
 interface Counts {
@@ -88,14 +101,13 @@ async function select(board: Board, x: number, y: number): Promise<void> {
   await board.click(x, y);
 }
 
-/** Opens a .malzeit file with these objects through Ctrl+O. */
+/** Opens a .malzeit file with these objects. */
 async function openBoard(board: Board, name: string, objects: object[]): Promise<void> {
-  const [chooser] = await Promise.all([board.page.waitForEvent("filechooser"), board.page.keyboard.press("Control+o")]);
-  await chooser.setFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(JSON.stringify({ malzeit: 1, objects })) });
+  await openFile(board, name, JSON.stringify({ malzeit: 1, objects }));
   await expect.poll(async () => (await board.objects()).length).toBe(objects.length);
 }
 
-test("Ctrl+Shift+E opens the dialog for the whole board", async ({ board }) => {
+test("Open with the key: Ctrl+Shift+E opens the dialog for the whole board", async ({ board }) => {
   await rect(board, 300, 200, 500, 300);
   await openExport(board);
   await expect(dialog(board)).toContainText("The whole board");
@@ -105,13 +117,13 @@ test("Ctrl+Shift+E opens the dialog for the whole board", async ({ board }) => {
   }
 });
 
-test("the toolbar's Export button opens the dialog", async ({ board }) => {
+test("Open from the menu: Export in the menu opens the dialog", async ({ board }) => {
   await rect(board, 300, 200, 500, 300);
-  await board.button("Export").click();
+  await board.menu("Export");
   await expect(dialog(board)).toBeVisible();
 });
 
-test("export while writing finishes the note first", async ({ board, page }) => {
+test("Export while writing: the note is finished first", async ({ board, page }) => {
   await board.press("n");
   await board.click(400, 400);
   await page.keyboard.type("API");
@@ -122,7 +134,7 @@ test("export while writing finishes the note first", async ({ board, page }) => 
   expect(objects[0]).toMatchObject({ type: "note", text: "API" });
 });
 
-test("export while writing the first text of the board finishes it and exports it", async ({ board, page }) => {
+test("Export while writing: the first text of the board is finished and exported", async ({ board, page }) => {
   await board.press("t");
   await board.click(400, 400);
   await page.keyboard.type("API");
@@ -132,7 +144,7 @@ test("export while writing the first text of the board finishes it and exports i
   expect((await download(board, "Download SVG")).bytes.toString("utf8")).toContain(">API</text>");
 });
 
-test("Escape closes the dialog without exporting and keeps the selection", async ({ board, page }) => {
+test("Cancel: Escape closes the dialog without exporting and keeps the selection", async ({ board, page }) => {
   let downloads = 0;
   page.on("download", () => downloads++);
   await rect(board, 300, 200, 500, 300);
@@ -147,7 +159,7 @@ test("Escape closes the dialog without exporting and keeps the selection", async
   expect(downloads).toBe(0);
 });
 
-test("Cancel closes the dialog without exporting", async ({ board, page }) => {
+test("Cancel: the Cancel button closes the dialog without exporting", async ({ board, page }) => {
   let downloads = 0;
   page.on("download", () => downloads++);
   await rect(board, 300, 200, 500, 300);
@@ -157,7 +169,7 @@ test("Cancel closes the dialog without exporting", async ({ board, page }) => {
   expect(downloads).toBe(0);
 });
 
-test("keys in the dialog do not reach the board", async ({ board, page }) => {
+test("Keys in the dialog: they do not reach the board", async ({ board, page }) => {
   await rect(board, 300, 200, 500, 300);
   await select(board, 300, 250);
   const selected = await board.selection();
@@ -172,17 +184,17 @@ test("keys in the dialog do not reach the board", async ({ board, page }) => {
   await expect(dialog(board)).toBeVisible();
 });
 
-test("an empty board has nothing to export", async ({ board, page }) => {
+test("Empty board: there is nothing to export", async ({ board, page }) => {
   await page.keyboard.press("Control+Shift+E");
   await expect(page.getByRole("alert")).toContainText("nothing to export");
   await expect(dialog(board)).toHaveCount(0);
 });
 
-test("with a selection, only the selected objects are exported", async ({ board }) => {
-  await board.button("Red").click();
+test("Selection only: with a selection, only the selected objects are exported", async ({ board }) => {
+  await board.style("Red").click();
   await rect(board, 200, 200, 400, 300);
   await board.press("o");
-  await board.button("Green").click();
+  await board.style("Green").click();
   await board.drag([[600, 200], [800, 300]]);
   await select(board, 600, 250);
   expect(await board.selection()).toHaveLength(1);
@@ -197,11 +209,11 @@ test("with a selection, only the selected objects are exported", async ({ board 
   expect(regions[0].blue).toBe(0);
 });
 
-test("without a selection, the whole board is exported", async ({ board }) => {
-  await board.button("Red").click();
+test("Nothing selected: the whole board is exported", async ({ board }) => {
+  await board.style("Red").click();
   await rect(board, 200, 200, 400, 300);
   await board.press("o");
-  await board.button("Green").click();
+  await board.style("Green").click();
   await board.drag([[600, 200], [800, 300]]);
   const png = await exportPng(board);
   // From x 200 to 800 and y 200 to 300, with the margin, at two pixels per unit.
@@ -211,7 +223,7 @@ test("without a selection, the whole board is exported", async ({ board }) => {
   expect(regions[0].green).toBeGreaterThan(100);
 });
 
-test("an SVG covers the objects with 24 units around them", async ({ board }) => {
+test("A single rectangle: an SVG covers the objects with 24 units around them", async ({ board }) => {
   await rect(board, 300, 200, 500, 300);
   const svg = await exportSvg(board);
   expect(svg).toContain('width="248" height="148" viewBox="276 176 248 148"');
@@ -220,7 +232,7 @@ test("an SVG covers the objects with 24 units around them", async ({ board }) =>
   expect(wellFormed).toBe(true);
 });
 
-test("a white background, the first choice", async ({ board }) => {
+test("White: the background of the first choice", async ({ board }) => {
   await rect(board, 300, 200, 500, 300);
   const { regions } = await readPng(board.page, await exportPng(board), [
     { x: 0, y: 0, w: 20, h: 20 },
@@ -230,7 +242,7 @@ test("a white background, the first choice", async ({ board }) => {
   expect(regions[1].white).toBe(296 * 96);
 });
 
-test("a transparent background", async ({ board }) => {
+test("Transparent: a PNG", async ({ board }) => {
   await rect(board, 300, 200, 500, 300);
   const { regions } = await readPng(board.page, await exportPng(board, "Transparent"), [
     { x: 0, y: 0, w: 20, h: 20 },
@@ -240,7 +252,7 @@ test("a transparent background", async ({ board }) => {
   expect(regions[1].transparent).toBe(296 * 96);
 });
 
-test("a transparent SVG has no background", async ({ board }) => {
+test("Transparent: an SVG has no background", async ({ board }) => {
   await rect(board, 300, 200, 500, 300);
   await openExport(board);
   await dialog(board).getByRole("radio", { name: "Transparent" }).check();
@@ -248,14 +260,14 @@ test("a transparent SVG has no background", async ({ board }) => {
   expect(svg).not.toContain('fill="#ffffff"');
 });
 
-test("the background choice stays for the next export", async ({ board }) => {
+test("The choice stays: the background stays for the next export", async ({ board }) => {
   await rect(board, 300, 200, 500, 300);
   await exportPng(board, "Transparent");
   await openExport(board);
   await expect(dialog(board).getByRole("radio", { name: "Transparent" })).toBeChecked();
 });
 
-test("a PNG has two pixels per board unit and shows the rectangle's line", async ({ board }) => {
+test("Size: a PNG has two pixels per board unit and shows the rectangle's line", async ({ board }) => {
   await rect(board, 300, 200, 500, 300);
   // Default black, medium: the line runs along the box 48 pixels in from the edges.
   const { width, height, regions } = await readPng(board.page, await exportPng(board), [{ x: 40, y: 40, w: 16, h: 216 }]);
@@ -263,7 +275,7 @@ test("a PNG has two pixels per board unit and shows the rectangle's line", async
   expect(regions[0].dark).toBeGreaterThan(216 * 3);
 });
 
-test("a very large board is scaled to 8192 pixels and keeps both ends", async ({ board }) => {
+test("A very large board: it is scaled to 8192 pixels and keeps both ends", async ({ board }) => {
   await openBoard(board, "wide.malzeit", [
     { id: "a", type: "stroke", points: [0, 0, 100, 0], color: "#1e1e1e", width: 6 },
     { id: "b", type: "stroke", points: [9900, 0, 10000, 0], color: "#1e1e1e", width: 6 },
@@ -281,7 +293,7 @@ test("a very large board is scaled to 8192 pixels and keeps both ends", async ({
   expect(regions[1].dark).toBeGreaterThan(50);
 });
 
-test("a note's text stays text, inside the note", async ({ board, page }) => {
+test("Text stays text: a note's text, inside the note", async ({ board, page }) => {
   await board.press("n");
   await board.click(400, 400);
   await page.keyboard.type("Login service");
@@ -289,7 +301,7 @@ test("a note's text stays text, inside the note", async ({ board, page }) => {
   const note = (await board.objects())[0] as unknown as { x: number; y: number; w: number; h: number };
   const svg = await exportSvg(board);
   // The lines as the browser lays them out, and where it puts them.
-  const lines = await page.evaluate((text) => {
+  const lines = await inEmptyPage(board, (text) => {
     const host = document.createElement("div");
     host.innerHTML = text;
     document.body.append(host);
@@ -320,11 +332,11 @@ async function starterDiagram(board: Board, x: number, y: number): Promise<{ x: 
   return (await board.objects())[0] as unknown as { x: number; y: number; w: number; h: number };
 }
 
-test("a diagram's labels stay text in the SVG, inside the diagram's area", async ({ board, page }) => {
+test("A diagram in an SVG: its labels stay text, inside the diagram's area", async ({ board }) => {
   const diagram = await starterDiagram(board, 400, 400);
   const svg = await exportSvg(board);
   // Laid out by the browser, in board units: the outer SVG is one pixel per unit.
-  const labels = await page.evaluate((text) => {
+  const labels = await inEmptyPage(board, (text) => {
     const host = document.createElement("div");
     host.innerHTML = text;
     document.body.append(host);
@@ -348,7 +360,7 @@ test("a diagram's labels stay text in the SVG, inside the diagram's area", async
   }
 });
 
-test("a PNG shows a diagram's drawing inside its area", async ({ board, page }) => {
+test("a PNG shows a diagram's drawing inside its area", { tag: "@regression" }, async ({ board, page }) => {
   const diagram = await starterDiagram(board, 400, 400);
   const png = await exportPng(board);
   const { regions } = await readPng(page, png, [{ x: 48, y: 48, w: Math.floor(diagram.w * 2), h: Math.floor(diagram.h * 2) }]);
@@ -356,10 +368,10 @@ test("a PNG shows a diagram's drawing inside its area", async ({ board, page }) 
   expect(regions[0].white).toBeGreaterThan(regions[0].dark);
 });
 
-test("an SVG text keeps its spaces and is as wide as on the board", async ({ board, page }) => {
+test("Text stays text: an SVG text keeps its spaces and is as wide as on the board", async ({ board }) => {
   await openBoard(board, "spaces.malzeit", [{ id: "t", type: "text", x: 0, y: 0, text: "a    b", size: 24, color: "#1e1e1e" }]);
   const svg = await exportSvg(board);
-  const [inSvg, onBoard] = await page.evaluate((text) => {
+  const [inSvg, onBoard] = await inEmptyPage(board, (text) => {
     const host = document.createElement("div");
     host.innerHTML = text;
     document.body.append(host);
@@ -372,36 +384,52 @@ test("an SVG text keeps its spaces and is as wide as on the board", async ({ boa
   expect(Math.abs(inSvg - onBoard)).toBeLessThan(1);
 });
 
-test("an SVG draws a red thick rectangle and a blue arrow with its head", async ({ board }) => {
-  await board.button("Red").click();
-  await board.button("Thick").click();
+test("Shapes: an SVG draws a red thick rectangle and a blue arrow with its head", async ({ board }) => {
+  await board.style("Red").click();
+  await board.style("Thick").click();
   await rect(board, 200, 200, 400, 300);
-  await board.button("Blue").click();
-  await board.button("Medium").click();
+  await board.style("Blue").click();
+  await board.style("Medium").click();
   await board.press("a");
   await board.drag([[500, 250], [700, 250]]);
   const svg = await exportSvg(board);
   expect(svg).toMatch(/<rect x="200" y="200" width="200" height="100" fill="none" stroke="#e03131" stroke-width="6"/);
-  const arrow = /<path d="([^"]+)" fill="none" stroke="#1971c2" stroke-width="3"/.exec(svg);
-  expect(arrow).not.toBeNull();
-  // The shaft and the head.
-  expect(arrow![1].match(/M/g)).toHaveLength(2);
+  // The shaft and the head, each a path of its own.
+  expect(svg.match(/<path d="[^"]+" fill="none" stroke="#1971c2" stroke-width="3"/g)).toHaveLength(2);
 });
 
-test("an image of an opened board takes its name", async ({ board }) => {
+test("A dashed curved connector: an SVG draws a dashed curve with an outlined diamond at its start", async ({ board }) => {
+  await board.press("a");
+  await board.style("Dashed").click();
+  await board.style("Curved").click();
+  await board.drag([[200, 300], [500, 300]]);
+  await board.press("v");
+  await board.press("Control+a");
+  await board.style("Start: Hollow diamond").click();
+  expect((await board.objects())[0]).toMatchObject({ dash: "dashed", route: "curve", startHead: "hollow-diamond" });
+  const svg = await exportSvg(board);
+  const paths = svg.match(/<path [^>]*>/g) ?? [];
+  expect(paths).toHaveLength(3);
+  expect(paths[0]).toContain('stroke-dasharray="12 9"');
+  // A curve is drawn as many short segments.
+  expect(paths[0]!.match(/L/g)!.length).toBeGreaterThan(10);
+  expect(paths.filter((p) => /Z" fill="none"/.test(p))).toHaveLength(1);
+});
+
+test("Opened board: the image takes the board's name", async ({ board }) => {
   await openBoard(board, "architecture.malzeit", [{ id: "r", type: "rect", x: 0, y: 0, w: 100, h: 100, color: "#1e1e1e", width: 3 }]);
   await openExport(board);
   expect((await download(board, "Download PNG")).name).toBe("architecture.png");
 });
 
-test("an image of a new board is named after the date and time", async ({ board, page }) => {
+test("New board: the image is named after the date and time", async ({ board, page }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 19, 14, 30));
   await rect(board, 300, 200, 500, 300);
   await openExport(board);
   expect((await download(board, "Download SVG")).name).toBe("malzeit-2026-12-19-1430.svg");
 });
 
-test("exporting adds no undo step and keeps the selection and the view", async ({ board, page }) => {
+test("No undo step: exporting keeps the selection and the view", async ({ board, page }) => {
   await board.press("p");
   await board.drag([[200, 500], [400, 550]]);
   await rect(board, 300, 200, 500, 300);
@@ -419,7 +447,7 @@ test("exporting adds no undo step and keeps the selection and the view", async (
   expect((await board.objects()).map((o) => o.type)).toEqual(["stroke"]);
 });
 
-test("exporting leaves a saved board saved", async ({ board, page }) => {
+test("Unsaved stays unsaved: exporting leaves a saved board saved", async ({ board, page }) => {
   await rect(board, 300, 200, 500, 300);
   await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
   await expect(page).not.toHaveTitle(/\u2022/);
@@ -427,7 +455,7 @@ test("exporting leaves a saved board saved", async ({ board, page }) => {
   await expect(page).not.toHaveTitle(/\u2022/);
 });
 
-test("Ctrl+Shift+E does nothing during a drag", async ({ board, page }) => {
+test("Ctrl+Shift+E does nothing during a drag", { tag: "@regression" }, async ({ board, page }) => {
   await rect(board, 300, 200, 500, 300);
   await board.press("p");
   await page.mouse.move(200, 500);
@@ -442,11 +470,13 @@ test("Ctrl+Shift+E does nothing during a drag", async ({ board, page }) => {
 test.describe("clipboard", () => {
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
-  test("Copy image puts the PNG on the clipboard", async ({ board, page }) => {
+  test("Copy: Copy image puts the PNG on the clipboard", async ({ board, page }) => {
     await rect(board, 300, 200, 500, 300);
     await openExport(board);
     await dialog(board).getByRole("button", { name: "Copy image" }).click();
-    await expect(page.getByRole("alert")).toContainText("Image copied");
+    // Chromium encodes a canvas's PNG while the page is idle, and only after 6.7 seconds
+    // without an idle moment does it encode regardless: now and then the image comes that late.
+    await expect(page.getByRole("alert")).toContainText("Image copied", { timeout: 15000 });
     await expect(dialog(board)).toBeHidden();
     const size = await page.evaluate(async () => {
       for (const item of await navigator.clipboard.read()) {
@@ -460,12 +490,12 @@ test.describe("clipboard", () => {
   });
 });
 
-test("without clipboard access the dialog has no Copy image", async ({ board, page }) => {
+test("No clipboard access: the dialog has no Copy image", async ({ board, page }) => {
   await page.addInitScript(() => {
     delete (window as { ClipboardItem?: unknown }).ClipboardItem;
   });
   await page.reload();
-  await expect(page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(page)).toBeVisible();
   await rect(board, 300, 200, 500, 300);
   await openExport(board);
   await expect(dialog(board).getByRole("button", { name: "Download PNG" })).toBeVisible();
@@ -473,12 +503,12 @@ test("without clipboard access the dialog has no Copy image", async ({ board, pa
   await expect(dialog(board).getByRole("button", { name: "Copy image" })).toHaveCount(0);
 });
 
-test("a refused copy shows a message", async ({ board, page }) => {
+test("Copy refused: a message says so", async ({ board, page }) => {
   await page.addInitScript(() => {
     navigator.clipboard.write = () => Promise.reject(new DOMException("Refused", "NotAllowedError"));
   });
   await page.reload();
-  await expect(page.getByRole("toolbar")).toBeVisible();
+  await expect(toolbar(page)).toBeVisible();
   await rect(board, 300, 200, 500, 300);
   await openExport(board);
   await dialog(board).getByRole("button", { name: "Copy image" }).click();
@@ -486,7 +516,7 @@ test("a refused copy shows a message", async ({ board, page }) => {
 });
 
 test.describe("images in an export", () => {
-  test("a PNG shows the screenshot", async ({ board }) => {
+  test("a PNG shows the screenshot", { tag: "@regression" }, async ({ board }) => {
     // 400 × 300 pixels: 200 × 150 units, so the PNG has the picture's own pixels.
     await pastePicture(board, "screenshot", 400, 300);
     await images(board);
@@ -529,4 +559,23 @@ test.describe("images in an export", () => {
     expect(requests).toBe(0);
     await context.close();
   });
+});
+
+test("A filled dashed diamond with text: an SVG draws it with its text", async ({ board, page }) => {
+  await board.press("r");
+  await board.style("Light red").click();
+  await board.style("Dashed").click();
+  await board.chooseShape("Diamond");
+  await board.drag([[200, 200], [400, 300]]);
+  await board.press("v");
+  await page.mouse.dblclick(300, 250);
+  await page.keyboard.type("ok?");
+  await board.press("Escape");
+  const svg = await exportSvg(board);
+  expect(svg).toMatch(/<path d="M300 200 L400 250 L300 300 L200 250 Z" fill="#ffe3e3" stroke="#1e1e1e" stroke-width="3" [^>]*stroke-dasharray="12 9"/);
+  const text = /<g fill="#1e1e1e" text-anchor="middle"[^>]*>\s*<text x="([\d.]+)" y="([\d.]+)"[^>]*>ok\?<\/text>/.exec(svg);
+  expect(text).not.toBeNull();
+  expect(Number(text![1])).toBe(300);
+  expect(Number(text![2])).toBeGreaterThan(250);
+  expect(Number(text![2])).toBeLessThan(270);
 });

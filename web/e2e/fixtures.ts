@@ -1,10 +1,33 @@
 // The page under test, opened with ?test, and helpers that read the canvas and the board.
 import { expect, test as base, type Page } from "@playwright/test";
+import { WRITE_DELAY } from "../src/ui/storage";
 
 export interface BoardObject {
   id: string;
   type: string;
   [key: string]: unknown;
+}
+
+/** What an object is: its type, for a shape its kind, such as "rect" (ADR-6HPC35GD), and for a
+ * connector "arrow" with an open arrow at its end or "line" without heads (ADR-6HRP3AY2). */
+export function kindOf(o: BoardObject): string {
+  if (o.type === "connector") {
+    const start = o.startHead ?? "none";
+    const end = o.endHead ?? "none";
+    return start === "none" && end === "arrow" ? "arrow" : start === "none" && end === "none" ? "line" : "connector";
+  }
+  return o.type === "shape" ? String(o.shape) : o.type;
+}
+
+/** The toolbar at the top centre, which appears once the engine runs (tool-selection spec). */
+export function toolbar(page: Page) {
+  return page.getByRole("toolbar", { name: "Drawing tools" });
+}
+
+/** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
+export async function openMenu(page: Page, item: string): Promise<void> {
+  await page.getByRole("button", { name: "Main menu" }).click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
 }
 
 export class Board {
@@ -110,6 +133,32 @@ export class Board {
     return (await this.objects()).map((o) => o.id);
   }
 
+  /** Waits until the browser has kept the board with the objects it shows now and with
+   * `fields`, such as `{ name: "retro" }`: the own board, or under `key` the copy of a room's
+   * board (Person.roomKept). The browser writes the board WRITE_DELAY ms after a change. */
+  async kept(fields: Record<string, unknown> = {}, key = "malzeit.board"): Promise<void> {
+    const objects = await this.ids();
+    await expect
+      .poll(() =>
+        this.page.evaluate((key) => {
+          try {
+            const kept = JSON.parse(localStorage.getItem(key) ?? "null") as Record<string, unknown> & { objects: { id: string }[] };
+            return { ...kept, objects: kept.objects.map((o) => o.id) };
+          } catch {
+            return null;
+          }
+        }, key),
+      )
+      .toMatchObject({ ...fields, objects });
+  }
+
+  /** Waits until the browser has written the board for every change made before now, or has
+   * found nothing to write: a timer set now with the keeper's delay fires after the keeper's.
+   * For a test that checks that something is not kept, or not said again. */
+  async writesDone(): Promise<void> {
+    await this.page.evaluate((delay) => new Promise((resolve) => setTimeout(resolve, delay)), WRITE_DELAY);
+  }
+
   /** The box around every pixel in the selection's colour, in CSS pixels, or null. With a
    * frame shown, its corners are 4 pixels inside the box's corners (half a handle). */
   async selectionBox(): Promise<{ x1: number; y1: number; x2: number; y2: number } | null> {
@@ -155,12 +204,52 @@ export class Board {
 
   /** The name of the tool whose toolbar button looks pressed. */
   async tool(): Promise<string | null> {
-    const pressed = this.page.getByRole("toolbar").locator("button[title*='('][aria-pressed='true']");
+    const pressed = this.toolbar().locator("button[title*='('][aria-pressed='true']");
     return (await pressed.count()) === 1 ? pressed.getAttribute("aria-label") : null;
   }
 
+  /** The toolbar at the top centre (tool-selection spec). */
+  toolbar() {
+    return toolbar(this.page);
+  }
+
+  /** A button of the toolbar: a tool, Mermaid diagram or Recognise shapes. */
   button(name: string) {
-    return this.page.getByRole("toolbar").getByRole("button", { name, exact: true });
+    return this.toolbar().getByRole("button", { name, exact: true });
+  }
+
+  /** The inspector on the right (inspector spec). */
+  inspector() {
+    return this.page.getByRole("complementary", { name: "Inspector" });
+  }
+
+  /** A colour or width in the inspector: of the selection, or for new objects of the active
+   * tool (inspector spec, "Style in the inspector"). */
+  style(name: string) {
+    return this.inspector().getByRole("button", { name, exact: true });
+  }
+
+  /** Undo or Redo at the bottom left (undo-history spec). */
+  history(name: "Undo" | "Redo") {
+    return this.page.getByRole("group", { name: "History" }).getByRole("button", { name, exact: true });
+  }
+
+  /** The selection's quick bar (quick-bar spec). */
+  quickBar() {
+    return this.page.getByRole("toolbar", { name: "Quick bar", exact: true });
+  }
+
+  /** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
+  async menu(item: "Open" | "Save" | "Export" | "New board" | "New room"): Promise<void> {
+    await openMenu(this.page, item);
+  }
+
+  /** Opens the toolbar's shape chooser and picks `kind`, such as "Diamond" (shape-tools spec,
+   * "Choose the shape"); the shape tool is active afterwards. */
+  async chooseShape(kind: string): Promise<void> {
+    await this.button("Choose the shape").click();
+    await this.page.getByRole("menuitemradio", { name: kind, exact: true }).click();
+    await this.frame();
   }
 
   async press(key: string): Promise<void> {
@@ -196,7 +285,20 @@ export class Board {
   }
 }
 
-/** Every test checks at its end that the page logged no error and asked no other host. */
+/** Runs in the page before the app: logs each breach of the Content Security Policy as an
+ * error, which fails the test (ADR-6HR8ZMTT), and keeps it in `malzeitViolations`. */
+export function watchPolicy(): void {
+  const seen: string[] = [];
+  (window as unknown as { malzeitViolations: string[] }).malzeitViolations = seen;
+  document.addEventListener("securitypolicyviolation", (e) => {
+    const text = `CSP violation: ${e.effectiveDirective} ${e.blockedURI} ${e.sample}`.trim();
+    seen.push(text);
+    console.error(text);
+  });
+}
+
+/** Every test checks at its end that the page logged no error, which includes a breach of the
+ * Content Security Policy, and asked no other host. */
 export const test = base.extend<{ board: Board }>({
   board: async ({ page, baseURL }, use) => {
     const errors: string[] = [];
@@ -206,13 +308,14 @@ export const test = base.extend<{ board: Board }>({
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
     });
+    await page.addInitScript(watchPolicy);
     page.on("request", (r) => {
       const url = r.url();
       if (!url.startsWith(origin) && !url.startsWith("data:")) foreign.push(url);
     });
     await page.goto("/?test");
     // The toolbar appears once the engine runs.
-    await expect(page.getByRole("toolbar")).toBeVisible();
+    await expect(toolbar(page)).toBeVisible();
     const board = new Board(page);
     await board.frame();
     await use(board);

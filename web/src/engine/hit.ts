@@ -1,10 +1,10 @@
-// Whether a point touches an object: distance to its drawn line, or inside a text's box, a note
-// or a Mermaid diagram.
-import { arrowHead } from "./geometry";
+// Whether a point touches an object: distance to its drawn line, or inside a filled shape, a
+// text's box, a note, a Mermaid diagram or an image.
+import { geometryOf } from "./connectorPath";
+import { isFilled, shapePolygon } from "./shapes";
 import { textBox, type Measure } from "./text";
-import type { BoardObject } from "./types";
-
-const ELLIPSE_SEGMENTS = 64;
+import { pointInLoop } from "./transform";
+import type { BoardObject, ShapeObject } from "./types";
 
 export function distanceToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
   const dx = bx - ax;
@@ -24,13 +24,18 @@ export function distanceToPolyline(px: number, py: number, points: number[]): nu
   return best;
 }
 
-function ellipsePolyline(x: number, y: number, w: number, h: number): number[] {
-  const points: number[] = [];
-  for (let i = 0; i <= ELLIPSE_SEGMENTS; i++) {
-    const a = (i / ELLIPSE_SEGMENTS) * Math.PI * 2;
-    points.push(x + w / 2 + (Math.cos(a) * w) / 2, y + h / 2 + (Math.sin(a) * h) / 2);
-  }
-  return points;
+/** Whether (px, py) lies inside the outline of `o`, filled or not. */
+export function insideShape(o: ShapeObject, px: number, py: number): boolean {
+  return pointInLoop(px, py, shapePolygon(o).outline);
+}
+
+/** Distance to the drawn lines of a shape; 0 inside a filled one. */
+function distanceToShape(o: ShapeObject, px: number, py: number): number {
+  const { outline, detail } = shapePolygon(o);
+  if (isFilled(o) && pointInLoop(px, py, outline)) return 0;
+  const closed = outline.length >= 2 ? [...outline, outline[0], outline[1]] : outline;
+  const d = distanceToPolyline(px, py, closed);
+  return detail.length >= 4 ? Math.min(d, distanceToPolyline(px, py, detail)) : d;
 }
 
 /** Distance to a filled box: 0 inside it. */
@@ -40,26 +45,23 @@ function distanceToBox(px: number, py: number, box: { x: number; y: number; w: n
   return Math.hypot(dx, dy);
 }
 
-/** Distance from (px, py) to the drawn centre line of `o`; for texts, notes, diagrams and
- * images, 0 inside them. */
+/** Distance from (px, py) to the drawn centre line of `o`; for filled shapes, texts, notes,
+ * diagrams and images, 0 inside them. */
 export function distanceTo(o: BoardObject, px: number, py: number, measure: Measure): number {
   switch (o.type) {
     case "stroke":
       return distanceToPolyline(px, py, o.points);
-    case "line":
-      return distanceToSegment(px, py, o.x1, o.y1, o.x2, o.y2);
-    case "arrow": {
-      const [a, b] = arrowHead(o.x1, o.y1, o.x2, o.y2, o.width);
-      return Math.min(
-        distanceToSegment(px, py, o.x1, o.y1, o.x2, o.y2),
-        distanceToSegment(px, py, o.x2, o.y2, ...a),
-        distanceToSegment(px, py, o.x2, o.y2, ...b),
-      );
+    case "connector": {
+      const geometry = geometryOf(o);
+      let best = distanceToPolyline(px, py, geometry.line);
+      for (const h of geometry.heads) {
+        const pts = h.closed ? [...h.points, h.points[0], h.points[1]] : h.points;
+        best = Math.min(best, h.filled && pointInLoop(px, py, h.points) ? 0 : distanceToPolyline(px, py, pts));
+      }
+      return best;
     }
-    case "rect":
-      return distanceToPolyline(px, py, [o.x, o.y, o.x + o.w, o.y, o.x + o.w, o.y + o.h, o.x, o.y + o.h, o.x, o.y]);
-    case "ellipse":
-      return distanceToPolyline(px, py, ellipsePolyline(o.x, o.y, o.w, o.h));
+    case "shape":
+      return distanceToShape(o, px, py);
     case "text":
       return distanceToBox(px, py, textBox(o, measure));
     case "note":

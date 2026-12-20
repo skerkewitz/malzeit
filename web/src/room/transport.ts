@@ -1,9 +1,14 @@
-// How a room's messages travel: Server-Sent Events from the server, POST to it (ADR-6HK9Y7A7).
-// Everything above this file sees only the Transport interface and JSON messages, so that a
-// WebSocket can take its place by replacing this file.
+// How a room's messages travel: Server-Sent Events from the server, POST to it (ADR-6HPH4VR6).
+// Everything above this file sees only the Transport interface and JSON messages, so that
+// another transport can take its place by replacing this file.
 
-/** Whether the room can be reached: still joining, joined, lost for now, or gone for good. */
-export type TransportState = "connecting" | "open" | "lost" | "gone";
+/** Whether the room can be reached: still joining, joined, lost for now, gone for good, or
+ * closed to this page because the room uses a newer malzeit. */
+export type TransportState = "connecting" | "open" | "lost" | "gone" | "outdated";
+
+/** The status with which the server refuses a page whose version is lower than its room's
+ * (server spec, "A room's malzeit version"; ADR-6HR66APX). */
+export const OUTDATED = 409;
 
 /** A message from the server; `type` says which. */
 export type Incoming = { type: string } & Record<string, unknown>;
@@ -23,17 +28,50 @@ export interface Transport {
   /** Sends a batch of messages, in order; resolves once the server took them, rejects with
    * a SendError otherwise. */
   send(messages: Outgoing[]): Promise<void>;
-  /** Sends a last batch as the page goes away, without waiting for an answer. */
+  /** Sends a last batch as the page goes away, without waiting for an answer. Its final
+   * message always goes; of the messages before it, as many from the start as the page can
+   * still send (`lastBatch`). */
   sendLast(messages: Outgoing[]): void;
   onMessage(listener: (message: Incoming) => void): void;
   onState(listener: (state: TransportState) => void): void;
   close(): void;
 }
 
+/** The most bytes a page can send as it goes away: browsers refuse a beacon or keepalive
+ * request beyond 64 KiB, counted over all of them the page still has on their way (issue #58). */
+export const LAST_LIMIT = 64 * 1024;
+
+const encoder = new TextEncoder();
+
+/** How many bytes `text` takes in UTF-8, as it goes over the wire. */
+function bytes(text: string): number {
+  return encoder.encode(text).length;
+}
+
+/**
+ * The last batch that fits into `limit` bytes when `wrap` makes the request body: the final
+ * message of `messages` always, after as many of the ones before it, from the start, as fit.
+ * A prefix, not a pick, so that the server never gets a change without the ones before it.
+ */
+export function lastBatch(messages: Outgoing[], wrap: (messages: Outgoing[]) => string, limit = LAST_LIMIT): Outgoing[] {
+  if (messages.length < 2) return messages;
+  const final = messages[messages.length - 1]!;
+  // JSON.stringify writes a list as its items, separated by commas: each message before the
+  // final one adds its own length and one comma to the body with the final one alone.
+  let size = bytes(wrap([final]));
+  let count = 0;
+  for (; count < messages.length - 1; count++) {
+    size += bytes(JSON.stringify(messages[count])) + 1;
+    if (size > limit) break;
+  }
+  return [...messages.slice(0, count), final];
+}
+
 /** How long to wait before opening the event stream again after the browser gave up. */
 export const RETRY_DELAY = 2000;
 
-/** The transport over EventSource and fetch, for room `room` as client `client`. */
+/** The transport over EventSource and fetch, for room `room` as client `client`, from a page
+ * that draws up to file format `version`. Every request says that version. */
 export class SseTransport implements Transport {
   private source: EventSource | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
@@ -46,6 +84,7 @@ export class SseTransport implements Transport {
     private readonly room: string,
     private readonly client: string,
     private readonly name: string,
+    private readonly version: number,
   ) {
     this.messagesUrl = `/api/rooms/${room}/messages`;
     // After the listeners are in place, so the first state reaches them.
@@ -66,7 +105,7 @@ export class SseTransport implements Transport {
       response = await fetch(this.messagesUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ client: this.client, messages }),
+        body: this.batch(messages),
       });
     } catch {
       throw new SendError(0);
@@ -75,10 +114,19 @@ export class SseTransport implements Transport {
   }
 
   sendLast(messages: Outgoing[]): void {
-    const body = JSON.stringify({ client: this.client, messages });
-    if (!navigator.sendBeacon?.(this.messagesUrl, body)) {
-      void fetch(this.messagesUrl, { method: "POST", body, keepalive: true }).catch(() => {});
-    }
+    if (messages.length === 0) return;
+    const body = this.batch(lastBatch(messages, (m) => this.batch(m)));
+    // When other requests of the page still use part of the limit, the beacon is refused:
+    // then at least the final message goes, which is `leave`.
+    const final = this.batch(messages.slice(-1));
+    const post = (b: string) => void fetch(this.messagesUrl, { method: "POST", body: b, keepalive: true }).catch(() => {});
+    if (!navigator.sendBeacon) return post(body);
+    if (navigator.sendBeacon(this.messagesUrl, body) || (final !== body && navigator.sendBeacon(this.messagesUrl, final))) return;
+    post(final);
+  }
+
+  private batch(messages: Outgoing[], client = this.client): string {
+    return JSON.stringify({ client, version: this.version, messages });
   }
 
   close(): void {
@@ -91,7 +139,7 @@ export class SseTransport implements Transport {
   private open(): void {
     if (this.closed) return;
     this.setState("connecting");
-    const query = new URLSearchParams({ client: this.client, name: this.name });
+    const query = new URLSearchParams({ client: this.client, name: this.name, version: String(this.version) });
     const source = new EventSource(`/api/rooms/${this.room}/events?${query}`);
     this.source = source;
     source.onopen = () => this.setState("open");
@@ -120,17 +168,18 @@ export class SseTransport implements Transport {
     };
   }
 
-  /** Asks the server whether the room is still there, after the event stream was refused. */
+  /** Asks the server whether the room is still there and takes this page, after the event
+   * stream was refused: EventSource cannot read why. */
   private async whyClosed(): Promise<void> {
     let status = 0;
     try {
-      status = (await fetch(this.messagesUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"client":"","messages":[]}' })).status;
+      status = (await fetch(this.messagesUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: this.batch([], "") })).status;
     } catch {
       status = 0;
     }
     if (this.closed) return;
-    if (status === 404) {
-      this.setState("gone");
+    if (status === 404 || status === OUTDATED) {
+      this.setState(status === 404 ? "gone" : "outdated");
       return;
     }
     this.setState("lost");

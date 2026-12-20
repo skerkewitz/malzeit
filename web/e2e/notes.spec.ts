@@ -12,7 +12,7 @@ async function note(board: Board, x: number, y: number, text: string): Promise<v
   await board.press("Escape");
 }
 
-test("a click places a yellow note centred on the pointer and opens it", async ({ board, page }) => {
+test("Place a note: a click places a yellow note centred on the pointer and opens it", async ({ board, page }) => {
   await board.press("n");
   await board.click(400, 400);
   await expect(board.noteField()).toBeFocused();
@@ -26,7 +26,7 @@ test("a click places a yellow note centred on the pointer and opens it", async (
   expect(await board.darkPixels(400, 400, 40)).toBeGreaterThan(20);
 });
 
-test("Enter starts a new line in a note", async ({ board, page }) => {
+test("Two lines: Enter starts a new line in a note", async ({ board, page }) => {
   await board.press("n");
   await board.click(400, 400);
   await page.keyboard.type("one");
@@ -39,7 +39,7 @@ test("Enter starts a new line in a note", async ({ board, page }) => {
   expect(await board.darkPixels(400, 420, 12)).toBeGreaterThan(10);
 });
 
-test("a click outside finishes the note and places no new one", async ({ board, page }) => {
+test("Click outside: the note is finished and no new one placed", async ({ board, page }) => {
   await board.press("n");
   await board.click(300, 300);
   await page.keyboard.type("API");
@@ -49,7 +49,7 @@ test("a click outside finishes the note and places no new one", async ({ board, 
   expect(await board.tool()).toBe("Note");
 });
 
-test("an empty note stays", async ({ board }) => {
+test("Empty note: it stays", async ({ board }) => {
   await board.press("n");
   await board.click(400, 400);
   await board.press("Escape");
@@ -57,7 +57,7 @@ test("an empty note stays", async ({ board }) => {
   expect(await board.colorAt(400, 400, 0)).toBe(YELLOW);
 });
 
-test("a click on a note opens it with the caret at the end", async ({ board, page }) => {
+test("Fix a typo: a click on a note opens it with the caret at the end", async ({ board, page }) => {
   await note(board, 400, 400, "APi");
   await board.click(450, 350);
   await expect(board.noteField()).toHaveValue("APi");
@@ -68,7 +68,7 @@ test("a click on a note opens it with the caret at the end", async ({ board, pag
   expect(await board.objects()).toEqual([expect.objectContaining({ text: "API" })]);
 });
 
-test("keys go into the note: tool letters, space and Ctrl+Z", async ({ board, page }) => {
+test("Letter in a note: tool letters, space and Ctrl+Z go into the note", async ({ board, page }) => {
   await board.press("n");
   await board.click(400, 400);
   await page.keyboard.type("a b r");
@@ -84,7 +84,7 @@ test("keys go into the note: tool letters, space and Ctrl+Z", async ({ board, pa
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("the open note's text is not drawn twice", async ({ board }) => {
+test("the open note's text is not drawn twice", { tag: "@regression" }, async ({ board }) => {
   await note(board, 400, 400, "API");
   await board.click(450, 450);
   expect(await board.darkPixels(400, 400, 40)).toBe(0);
@@ -92,7 +92,7 @@ test("the open note's text is not drawn twice", async ({ board }) => {
   expect(await board.darkPixels(400, 400, 40)).toBeGreaterThan(20);
 });
 
-test("a short text is at the largest size and a long one smaller, inside the note", async ({ board, page }) => {
+test("Short text; Long text: a short text is at the largest size and a long one smaller, inside the note", async ({ board, page }) => {
   await board.press("n");
   await board.click(300, 400);
   await page.keyboard.type("API");
@@ -113,7 +113,7 @@ test("a short text is at the largest size and a long one smaller, inside the not
   expect(await board.darkPixels(700, 460, 20)).toBeGreaterThan(5);
 });
 
-test("the field wraps a long text into as many lines as the drawn note", async ({ board, page }) => {
+test("the field wraps a long text into as many lines as the drawn note", { tag: "@regression" }, async ({ board, page }) => {
   await board.press("n");
   await board.click(400, 400);
   await page.keyboard.type(FORTY_WORDS);
@@ -132,39 +132,40 @@ test("the field wraps a long text into as many lines as the drawn note", async (
   await board.press("Escape");
 });
 
-test("note colours replace the line colours while the note tool is active", async ({ board }) => {
+test("Pick a note colour: note colours replace the line colours while the note tool is active", async ({ board }) => {
   await board.press("n");
-  await expect(board.button("Yellow")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.button("Black")).toHaveCount(0);
-  for (const width of ["Thin", "Medium", "Thick"]) await expect(board.button(width)).toBeDisabled();
-  await board.button("Pink").click();
+  await expect(board.style("Yellow")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Black")).toHaveCount(0);
+  // No widths for notes (sticky-notes spec, "Note colours").
+  await expect(board.inspector().getByRole("group", { name: "Width" })).toHaveCount(0);
+  await board.style("Pink").click();
   await board.click(400, 400);
   await board.press("Escape");
   expect((await board.objects())[0]).toMatchObject({ color: "#fcc2d7" });
 });
 
-test("the line colour is kept through the note tool", async ({ board }) => {
-  await board.button("Red").click();
+test("Back to the pen: the line colour is kept through the note tool", async ({ board }) => {
+  await board.style("Red").click();
   await board.press("n");
-  await board.button("Pink").click();
+  await board.style("Pink").click();
   await board.press("p");
-  await expect(board.button("Red")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.button("Medium")).toBeEnabled();
+  await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Medium")).toBeEnabled();
   await board.drag([[200, 300], [400, 300]]);
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", color: "#e03131" });
 });
 
-test("picking a colour recolours the open note", async ({ board }) => {
+test("Recolour a note: picking a colour recolours the open note", async ({ board }) => {
   await note(board, 400, 400, "x");
   await board.click(450, 450);
-  await board.button("Blue").click();
+  await board.style("Blue").click();
   await board.frame();
   expect(await board.colorAt(310, 310, 0)).toBe("#a5d8ff");
   await board.press("Escape");
   expect((await board.objects())[0]).toMatchObject({ color: "#a5d8ff", text: "x" });
 });
 
-test("a note covers what is under it, and what is drawn later shows on it", async ({ board }) => {
+test("Stroke across a note; Note over a stroke: a note covers what is under it, and what is drawn later shows on it", async ({ board }) => {
   await board.drag([[380, 400], [420, 400]]);
   await note(board, 400, 400, "");
   expect(await board.colorAt(400, 400, 0)).toBe(YELLOW);
@@ -173,7 +174,7 @@ test("a note covers what is under it, and what is drawn later shows on it", asyn
   expect(await board.colorAt(400, 350, 1)).toBe("#1e1e1e");
 });
 
-test("the open note follows the zoom", async ({ board, page }) => {
+test("Zoom while writing in a note: the open note follows the zoom", async ({ board, page }) => {
   await board.press("n");
   await board.click(400, 400);
   await page.keyboard.type("API");
@@ -191,14 +192,14 @@ test("the open note follows the zoom", async ({ board, page }) => {
   await board.press("Escape");
 });
 
-test("the eraser removes a note touched in its middle", async ({ board }) => {
+test("Click in the middle of a note: the eraser removes it", async ({ board }) => {
   await note(board, 400, 400, "API");
   await board.press("e");
   await board.click(420, 380);
   expect(await board.objects()).toEqual([]);
 });
 
-test("undo removes a new note with its text in one step, and redo brings it back", async ({ board }) => {
+test("undo removes a new note with its text in one step, and redo brings it back", { tag: "@regression" }, async ({ board }) => {
   await note(board, 400, 400, "one");
   await board.press("Control+z");
   expect(await board.objects()).toEqual([]);
@@ -206,12 +207,12 @@ test("undo removes a new note with its text in one step, and redo brings it back
   expect(await board.objects()).toEqual([expect.objectContaining({ text: "one", color: YELLOW })]);
 });
 
-test("undo takes back a change of text and colour in one step", async ({ board, page }) => {
+test("Undo a note change: text and colour come back in one step", async ({ board, page }) => {
   await note(board, 400, 400, "one");
   await board.click(450, 450);
   await page.keyboard.press("Control+a");
   await page.keyboard.type("two");
-  await board.button("Blue").click();
+  await board.style("Blue").click();
   await board.press("Escape");
   await board.press("Control+z");
   expect(await board.objects()).toEqual([expect.objectContaining({ text: "one", color: YELLOW })]);
@@ -222,12 +223,12 @@ test("undo takes back a change of text and colour in one step", async ({ board, 
   expect(await board.objects()).toEqual([]);
 });
 
-test("the undo button closes an open note first and takes it back", async ({ board, page }) => {
+test("the undo button closes an open note first and takes it back", { tag: "@regression" }, async ({ board, page }) => {
   await board.drag([[100, 600], [200, 600]]);
   await board.press("n");
   await board.click(400, 400);
   await page.keyboard.type("draft");
-  await board.button("Undo").click();
+  await board.history("Undo").click();
   await expect(board.noteField()).toHaveCount(0);
   expect(await board.objects()).toEqual([expect.objectContaining({ type: "stroke" })]);
 });

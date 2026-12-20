@@ -49,8 +49,9 @@ should be saved to a file.
 ### Requirement: Room boards kept apart
 While the user is in a room, the browser SHALL keep the room's board as it changes, apart from
 the user's own board, which SHALL stay as it was before the user shared or joined. Opening
-malzeit at its own address, and leaving a room, SHALL show the user's own board. The copy of a
-room's board SHALL be what malzeit offers to share again when that room is gone.
+malzeit at its own address, and leaving a room, SHALL show the user's own board. What malzeit
+does with the kept copy of a room's board when the room is gone is in "A room that is gone" in
+`rooms`.
 
 #### Scenario: Own board untouched
 - **WHEN** Anna has a stroke on her own board, joins a room where Stefan draws a rectangle, and then opens malzeit's own address in a new tab
@@ -58,7 +59,7 @@ room's board SHALL be what malzeit offers to share again when that room is gone.
 
 #### Scenario: Room copy kept
 - **WHEN** Anna is in a room with a note "API" and the server stops
-- **THEN** reloading the room link offers to share a copy that has the note "API"
+- **THEN** the browser has kept the room's board with the note "API"
 
 ### Requirement: Pictures come back
 The browser SHALL keep the pictures of the images on every board it keeps, the user's own
@@ -72,3 +73,20 @@ kept board shows any more SHALL NOT stay in the browser.
 #### Scenario: A room that is gone
 - **WHEN** the user was in a room with a colleague's screenshot, the server restarts, and the user shares the kept copy as a new room
 - **THEN** the new room's board shows the screenshot
+
+### Requirement: Boards kept by an older malzeit
+A board an older malzeit kept in the browser SHALL come back after malzeit is updated, with its
+objects, name, saved state and view, as a file of that version opens (see `board-files`, "Files
+of older malzeit").
+
+#### Scenario: After an update
+- **WHEN** malzeit 0.2.0 kept a board with a stroke, a rectangle and an image, and the user opens the newer malzeit at the same address
+- **THEN** the board is back, the rectangle a shape, the stroke where it was and the image with its picture
+
+### Requirement: A large board is kept
+The browser SHALL keep a board of nine 4K screens full of handwriting, about 4,000 objects and
+700,000 pen points, within the 5 million characters a browser keeps for a page.
+
+#### Scenario: Nine screens of handwriting
+- **WHEN** the user opens a file with nine 4K screens full of handwriting and reloads the page
+- **THEN** the board is back

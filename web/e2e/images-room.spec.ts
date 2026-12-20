@@ -1,7 +1,8 @@
 // images in a room: pictures that travel with the board between people (images spec, "Images
 // in a room" and "A room without space for a picture"; board-storage, "A room that is gone").
 import { expect, test, type Person } from "./room";
-import { images, pastePicture, pictureInfo, type PictureInfo } from "./pictures";
+import { kindOf } from "./fixtures";
+import { images, pastePicture, pictureInfo, stored, type PictureInfo } from "./pictures";
 
 /** Waits until `person` has the picture `name`, loaded from the room, and returns what it is. */
 async function hasPicture(person: Person, name: string): Promise<PictureInfo> {
@@ -49,9 +50,12 @@ test("The room is full: the image is taken back and no one sees it", async ({ pe
   await pastePicture(stefan, "screenshot", 400, 300);
   await expect(stefan.page.getByRole("alert")).toContainText("This room has no space for more pictures.");
   await stefan.synced();
-  expect((await stefan.objects()).map((o) => o.type)).toEqual(["rect"]);
-  await anna.page.waitForTimeout(300);
-  expect((await anna.objects()).map((o) => o.type)).toEqual(["rect"]);
+  expect((await stefan.objects()).map(kindOf)).toEqual(["rect"]);
+  // The server orders the changes: once Anna has the line drawn after the picture, a change
+  // that added the image would have reached her before it.
+  await stefan.press("l");
+  await stefan.drag([[300, 600], [400, 650]]);
+  await expect.poll(async () => (await anna.objects()).map(kindOf)).toEqual(["rect", "line"]);
 });
 
 test("A room that is gone: the kept copy, shared as a new room, shows the screenshot", async ({ people }) => {
@@ -63,7 +67,8 @@ test("A room that is gone: the kept copy, shared as a new room, shows the screen
   await images(stefan);
   await hasPicture(stefan, image.picture);
   // The room copy and its picture are kept in Stefan's browser.
-  await stefan.page.waitForTimeout(500);
+  await stefan.roomKept();
+  await expect.poll(() => stored(stefan)).toContain(image.picture);
   const id = new URL(link).pathname.slice(3);
   // The server forgets the room, as a restarted server does.
   await stefan.page.route(`**/api/rooms/${id}/**`, (route) => route.fulfill({ status: 404, body: "" }));

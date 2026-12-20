@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { COLORS, DEFAULT_STYLE, NOTE_COLORS, textSizeFor, WIDTHS } from "../src/engine/style";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, textSizeFor, WIDTHS } from "../src/engine/style";
+import type { BoardObject } from "../src/engine/types";
 
 describe("style", () => {
   it("has the six colours of the spec", () => {
@@ -15,10 +16,101 @@ describe("style", () => {
   });
 
   it("starts with black, medium and a yellow note", () => {
-    expect(DEFAULT_STYLE).toEqual({ color: "#1e1e1e", width: 3, noteColor: "#ffec99" });
+    expect(DEFAULT_STYLE).toEqual({ color: "#1e1e1e", width: 3, noteColor: "#ffec99", fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
   });
 
   it("gives text the size of the width", () => {
     expect([1.5, 3, 6].map(textSizeFor)).toEqual([16, 24, 36]);
+  });
+});
+
+describe("recoloured and rewidened (drawing-style spec, 'Style applies to the selection')", () => {
+  const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 10, h: 10, width: 3, color: "#1e1e1e" };
+  const text: BoardObject = { id: "t", type: "text", x: 0, y: 0, text: "API", size: 16, color: "#1e1e1e" };
+  const note: BoardObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "", color: "#ffec99" };
+  const diagram: BoardObject = { id: "m", type: "mermaid", x: 0, y: 0, w: 10, h: 10, source: "flowchart LR\nA-->B" };
+  const image: BoardObject = { id: "i", type: "image", x: 0, y: 0, w: 10, h: 10, picture: "sha256-00" };
+
+  it("gives a line colour to shapes and texts, not to notes, diagrams or images", () => {
+    expect(recoloured(rect, "#e03131")).toMatchObject({ color: "#e03131" });
+    expect(recoloured(text, "#e03131")).toMatchObject({ color: "#e03131" });
+    for (const o of [note, diagram, image]) expect(recoloured(o, "#e03131")).toBe(o);
+  });
+
+  it("gives a note colour to notes only", () => {
+    expect(recoloured(note, "#fcc2d7")).toMatchObject({ color: "#fcc2d7" });
+    expect(recoloured(rect, "#fcc2d7")).toBe(rect);
+  });
+
+  it("leaves everything as it is for a colour of neither list", () => {
+    expect(recoloured(rect, "#123456")).toBe(rect);
+  });
+
+  it("gives lines and shapes the width and a text its size", () => {
+    expect(rewidened(rect, 6)).toMatchObject({ width: 6 });
+    expect(rewidened(text, 6)).toMatchObject({ size: 36 });
+    for (const o of [note, diagram, image]) expect(rewidened(o, 6)).toBe(o);
+    expect(rewidened(rect, 4)).toBe(rect);
+  });
+});
+
+describe("shape styles (drawing-style and shape-tools specs)", () => {
+  const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 10, h: 10, width: 3, color: "#1e1e1e", text: "ok?" };
+  const stroke: BoardObject = { id: "s", type: "stroke", points: [0, 0, 10, 10], width: 3, color: "#1e1e1e" };
+
+  it("turns a shape into another kind and keeps everything else", () => {
+    expect(reshaped(rect, "diamond")).toEqual({ ...rect, shape: "diamond" });
+    expect(reshaped(stroke, "diamond")).toBe(stroke);
+  });
+
+  it("fills a shape, takes any colour with transparency, and takes the fill away with null", () => {
+    const filled = refilled(rect, "#D0EBFF");
+    expect(filled).toEqual({ ...rect, fill: "#d0ebff" });
+    expect(refilled(rect, "#1971c240")).toMatchObject({ fill: "#1971c240" });
+    expect(refilled(filled, null)).toEqual(rect);
+    expect(refilled(rect, "blue")).toBe(rect);
+    expect(refilled(stroke, "#ffffff")).toBe(stroke);
+  });
+
+  it("gives shapes an outline style, solid by leaving it out", () => {
+    const dashed = reoutlined(rect, "dashed");
+    expect(dashed).toEqual({ ...rect, outline: "dashed" });
+    expect(reoutlined(dashed, "solid")).toEqual(rect);
+    expect(reoutlined(stroke, "dotted")).toBe(stroke);
+  });
+
+  it("sets a shape's text size and fit, the defaults by leaving them out", () => {
+    expect(retextSized(rect, 36)).toEqual({ ...rect, textSize: 36 });
+    expect(retextSized({ ...rect, textSize: 36 } as BoardObject, 24)).toEqual(rect);
+    expect(retextSized(rect, 30)).toBe(rect);
+    expect(refitted(rect, "grow")).toEqual({ ...rect, fit: "grow" });
+    expect(refitted({ ...rect, fit: "grow" } as BoardObject, "shrink")).toEqual(rect);
+  });
+});
+
+describe("connector style (drawing-style spec, 'Connector style')", () => {
+  const arrow: BoardObject = { id: "a", type: "connector", x1: 0, y1: 0, x2: 100, y2: 0, color: "#1e1e1e", width: 3, endHead: "arrow" };
+  const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 10, h: 10, color: "#1e1e1e", width: 3 };
+
+  it("changes the heads, dash and route of a connector and nothing else", () => {
+    expect(reconnected(arrow, { startHead: "circle", dash: "dashed" })).toEqual({ ...arrow, startHead: "circle", dash: "dashed" });
+    expect(reconnected(rect, { startHead: "circle" })).toBe(rect);
+    expect(reconnected(arrow, { dash: "solid", endHead: "arrow" })).toBe(arrow);
+  });
+
+  it("writes none where a head was, and leaves it out where there was none (ADR-6HRP3AY2)", () => {
+    expect(reconnected(arrow, { endHead: "none" })).toEqual({ ...arrow, endHead: "none" });
+    expect(reconnected(arrow, { startHead: "none" })).toBe(arrow);
+  });
+
+  it("starts a new route without a bend, and a curve with a fifth of its length", () => {
+    const curved = reconnected(arrow, { route: "curve" });
+    expect(curved).toMatchObject({ route: "curve", bend: 20 });
+    expect(reconnected({ ...arrow, route: "elbow", bend: 30 }, { route: "straight" })).toEqual(arrow);
+  });
+
+  it("gives Line no heads and Arrow an open arrow at the end (shape-tools spec, 'Choose Line or Arrow')", () => {
+    expect(headsFor("line")).toEqual({ startHead: "none", endHead: "none" });
+    expect(headsFor("arrow")).toEqual({ startHead: "none", endHead: "arrow" });
   });
 });

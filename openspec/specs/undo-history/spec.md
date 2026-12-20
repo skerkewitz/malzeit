@@ -29,8 +29,9 @@ that moved them.
 
 ### Requirement: Undo and redo
 Ctrl+Z SHALL undo the last change. Ctrl+Y and Ctrl+Shift+Z SHALL redo the last change that was
-undone. On macOS the Command key SHALL work in place of Ctrl. The toolbar SHALL have an undo and
-a redo button, which are disabled when there is nothing to undo or redo.
+undone. On macOS the Command key SHALL work in place of Ctrl. The undo and redo buttons (see
+"The controls at the bottom left" in `page-layout`) SHALL undo and redo as these keys do, and
+SHALL be disabled when there is nothing to undo or redo.
 
 #### Scenario: Undo a rectangle
 - **WHEN** the user draws a rectangle and presses Ctrl+Z
@@ -39,6 +40,10 @@ a redo button, which are disabled when there is nothing to undo or redo.
 #### Scenario: Nothing to undo
 - **WHEN** the page has just loaded
 - **THEN** the undo and redo buttons are disabled
+
+#### Scenario: Undo with the button
+- **WHEN** the user draws a rectangle and clicks the undo button
+- **THEN** the rectangle is gone and the redo button is enabled
 
 ### Requirement: A new change ends redo
 After an undo, any new change SHALL clear the changes that could be redone.
@@ -121,3 +126,36 @@ bring back the room's board as it was before, for everyone.
 #### Scenario: Undo the replaced board
 - **WHEN** Anna opens a file in a room that had a stroke, agrees, and undoes
 - **THEN** both boards have the stroke again and none of the file's objects
+
+### Requirement: One change for a shape's text or kind
+Writing in a shape, from opening it for writing to finishing it, SHALL be one change, together
+with the height a growing shape gains. Changing the kind of the selected shapes SHALL be one
+change.
+
+#### Scenario: Undo the text in a shape
+- **WHEN** the user writes "API" into a rectangle, finishes and presses Ctrl+Z
+- **THEN** the rectangle is empty again and still on the board
+
+#### Scenario: Undo a change of kind
+- **WHEN** the user turns a rectangle into a cloud and presses Ctrl+Z
+- **THEN** the rectangle is back
+
+### Requirement: Image changes in the history
+Adding images by one paste or one drop SHALL be one change that can be undone. Changing an
+image's name or description SHALL be one change from the first change in the field until the
+field is left.
+
+#### Scenario: Undo a paste
+- **WHEN** the user pastes a screenshot and undoes
+- **THEN** the image is gone
+
+#### Scenario: Undo a name
+- **WHEN** the user types a name for an image, leaves the field and undoes
+- **THEN** the image has no name
+
+### Requirement: One change for a bend
+Dragging a connector's bend handle, from pressing it to releasing it, SHALL be one change.
+
+#### Scenario: Undo a bend
+- **WHEN** the user bends a straight arrow into a curve and presses Ctrl+Z
+- **THEN** the arrow is straight again

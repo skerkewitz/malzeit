@@ -17,9 +17,13 @@ export async function openFile(
   content: string | Buffer,
   options: { trigger?: () => Promise<void>; answer?: "Replace" | "Cancel" } = {},
 ): Promise<void> {
+  // Playwright starts catching file choosers when the wait begins, without waiting for the
+  // browser to confirm it. A key pressed at once can reach the page first: the chooser then
+  // opens uncaught and the wait never ends. The browser answers Playwright in order, so once
+  // it has answered the frame below, it is catching.
   const [chooser] = await Promise.all([
     board.page.waitForEvent("filechooser"),
-    options.trigger ? options.trigger() : board.button("Open").click(),
+    board.frame().then(() => (options.trigger ? options.trigger() : board.menu("Open"))),
   ]);
   await chooser.setFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(content) });
   if (options.answer) await question(board).getByRole("button", { name: options.answer }).click();

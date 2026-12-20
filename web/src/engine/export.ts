@@ -2,14 +2,15 @@
 // the board's own drawing code, and an SVG written from the same geometry, with each Mermaid
 // diagram as the SVG Mermaid drew.
 import { curveSegments, isDot } from "./curve";
-import { arrowHead } from "./geometry";
+import { connectorDash, geometryOf, polylineData } from "./connectorPath";
 import { noteLayout } from "./note";
 import { fitInto, withRootAttributes } from "./mermaid";
 import { dataUrl, type Picture } from "./picture";
+import { dashPattern, shapePaths, shapeTextLayout, svgPath } from "./shapes";
 import { DIAGRAM_ERROR, DIAGRAM_PLACEHOLDER, drawObject, HALF_LEADING, NOTE_TEXT_COLOR, noteTextTop, type DiagramLook, type PictureLook } from "./render";
 import { FONT_FAMILY, LINE_HEIGHT, splitLines, type Measure } from "./text";
 import { boundsOf, type Box } from "./transform";
-import type { BoardObject, ImageObject, MermaidObject } from "./types";
+import type { BoardObject, ImageObject, MermaidObject, ShapeObject } from "./types";
 
 /** The room around the objects, in board units: it holds half the thickest line, the ends of
  * an arrow head's lines and a note's shadow, which lie outside the box along the centres. */
@@ -91,6 +92,8 @@ export function toSvg(
       body.push(...diagramSvg(o, look));
     } else if (o.type === "image") {
       body.push(imageSvg(o, pictureOf?.(o.picture)));
+    } else if (o.type === "shape") {
+      body.push(...shapeSvg(o, measure, ascent));
     } else {
       body.push(...objectSvg(o, ascent));
     }
@@ -128,7 +131,28 @@ function imageSvg(o: ImageObject, picture: Picture | undefined): string {
   return `<image ${box} preserveAspectRatio="none" xlink:href="${dataUrl(picture)}"/>`;
 }
 
-function objectSvg(o: Exclude<BoardObject, { type: "note" | "mermaid" | "image" }>, ascent: Ascent): string[] {
+/** A shape as paths with the same curves as on the board, and its text as SVG text. */
+function shapeSvg(o: ShapeObject, measure: Measure, ascent: Ascent): string[] {
+  const paths = shapePaths(o);
+  const dash = dashPattern(o);
+  const line = `stroke="${attr(o.color)}" stroke-width="${n(o.width)}" stroke-linecap="round" stroke-linejoin="round"${dash.length ? ` stroke-dasharray="${dash.map(n).join(" ")}"` : ""}`;
+  const fill = `fill="${o.fill ? attr(o.fill) : "none"}"`;
+  // Rectangles and ellipses stay SVG rectangles and ellipses, which other programs edit as such.
+  const outline =
+    o.shape === "rect"
+      ? `<rect x="${n(o.x)}" y="${n(o.y)}" width="${n(o.w)}" height="${n(o.h)}" ${fill} ${line}/>`
+      : o.shape === "ellipse"
+        ? `<ellipse cx="${n(o.x + o.w / 2)}" cy="${n(o.y + o.h / 2)}" rx="${n(o.w / 2)}" ry="${n(o.h / 2)}" ${fill} ${line}/>`
+        : `<path d="${svgPath(paths.outline, n)}" ${fill} ${line}/>`;
+  const out = [outline];
+  if (paths.detail.length) out.push(`<path d="${svgPath(paths.detail, n)}" fill="none" ${line}/>`);
+  if (!o.text) return out;
+  const { size, lines, top, area } = shapeTextLayout(o, measure);
+  const placed = lines.map((t, i) => ({ text: t, x: area.x + area.w / 2, y: top + (i * LINE_HEIGHT + HALF_LEADING) * size + ascent(size) }));
+  return [...out, ...textGroup(`fill="${attr(o.color)}" text-anchor="middle"`, size, placed)];
+}
+
+function objectSvg(o: Exclude<BoardObject, { type: "note" | "mermaid" | "image" | "shape" }>, ascent: Ascent): string[] {
   if (o.type === "text") {
     const lines = splitLines(o.text).map((t, i) => ({ text: t, x: o.x, y: o.y + (i * LINE_HEIGHT + HALF_LEADING) * o.size + ascent(o.size) }));
     return textGroup(`fill="${attr(o.color)}"`, o.size, lines);
@@ -143,17 +167,16 @@ function objectSvg(o: Exclude<BoardObject, { type: "note" | "mermaid" | "image" 
         .join(" ");
       return [`<path d="${d}" ${line}/>`];
     }
-    case "line":
-      return [`<line x1="${n(o.x1)}" y1="${n(o.y1)}" x2="${n(o.x2)}" y2="${n(o.y2)}" ${line}/>`];
-    case "arrow": {
-      const [a, b] = arrowHead(o.x1, o.y1, o.x2, o.y2, o.width);
-      const tip = `${n(o.x2)} ${n(o.y2)}`;
-      return [`<path d="M${n(o.x1)} ${n(o.y1)} L${tip} M${n(a[0])} ${n(a[1])} L${tip} L${n(b[0])} ${n(b[1])}" ${line}/>`];
+    case "connector": {
+      const dash = connectorDash(o);
+      const dashed = dash.length ? ` stroke-dasharray="${dash.map(n).join(" ")}"` : "";
+      const geometry = geometryOf(o);
+      const out = [`<path d="${polylineData(geometry.line, n)}" ${line}${dashed}/>`];
+      for (const h of geometry.heads) {
+        out.push(`<path d="${polylineData(h.points, n, h.closed)}" ${h.filled ? line.replace('fill="none"', `fill="${attr(o.color)}"`) : line}/>`);
+      }
+      return out;
     }
-    case "rect":
-      return [`<rect x="${n(o.x)}" y="${n(o.y)}" width="${n(o.w)}" height="${n(o.h)}" ${line}/>`];
-    case "ellipse":
-      return [`<ellipse cx="${n(o.x + o.w / 2)}" cy="${n(o.y + o.h / 2)}" rx="${n(o.w / 2)}" ry="${n(o.h / 2)}" ${line}/>`];
   }
 }
 
