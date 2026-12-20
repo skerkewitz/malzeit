@@ -37,8 +37,9 @@ finds out again each time.
 - `npm run check` compiles with `exactOptionalPropertyTypes`, `noUnusedLocals` and
   `noUnusedParameters`: leave an optional property out, do not set it to `undefined`.
 - `npm run knip` fails on a file, dependency or export that nothing uses. `knip.json` lets
-  through an export used inside its own file and what the engine's `src/engine/index.ts`
-  offers. `npm run jscpd` fails above 2% duplicated lines in `src/` and `../server/`.
+  through an export used inside its own file. The engine's `src/engine/index.ts` exports
+  only what `src/ui/` and `src/room/` use; tests import from the engine's modules directly.
+  `npm run jscpd` fails above 2% duplicated lines in `src/` and `../server/`.
 - `tests/fixtures/` holds boards saved and kept in the browser by older versions, made by
   their own apps; `tests/old-versions.test.ts` and `e2e/old-versions.spec.ts` open them. A
   change of the format or a new kind of object adds to them: `tests/fixtures/README.md` says

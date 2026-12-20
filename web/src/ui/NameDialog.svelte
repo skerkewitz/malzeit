@@ -28,7 +28,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="name-title" oncancel={(e) => { e.preventDefault(); cancel(); }}>
+<dialog class="ui-dialog" bind:this={dialog} aria-labelledby="name-title" oncancel={(e) => { e.preventDefault(); cancel(); }}>
   <form onsubmit={submit}>
     <h2 id="name-title">{purpose === "share" ? "Share the board" : "Join the board"}</h2>
     <p>The others in the room see this name next to your pointer.</p>
@@ -42,43 +42,6 @@
 </dialog>
 
 <style>
-  dialog {
-    max-width: 420px;
-    padding: 20px 24px;
-    border: 1px solid var(--ui-line);
-    border-radius: 8px;
-    box-shadow: var(--ui-shadow);
-    font-size: 14px;
-  }
-
-  dialog::backdrop {
-    background: var(--ui-backdrop);
-  }
-
-  h2 {
-    margin: 0 0 8px;
-    font-size: 16px;
-  }
-
-  p {
-    margin: 0 0 16px;
-  }
-
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-
-  button {
-    padding: 6px 14px;
-    border: 1px solid var(--ui-edge-strong);
-    border-radius: 6px;
-    background: var(--ui-surface);
-    font: inherit;
-    cursor: pointer;
-  }
-
   label {
     display: block;
     margin-bottom: 4px;
@@ -93,16 +56,5 @@
     border: 1px solid var(--ui-edge-strong);
     border-radius: 6px;
     font: inherit;
-  }
-
-  button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  .primary {
-    border-color: var(--ui-accent);
-    background: var(--ui-accent);
-    color: var(--ui-on-color);
   }
 </style>

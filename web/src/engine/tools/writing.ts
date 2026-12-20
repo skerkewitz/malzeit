@@ -1,0 +1,69 @@
+// What the text tool and the note tool share: a press finishes the field that is open, and
+// the release opens one where the pointer is, so the press does not take the focus away from
+// the new field again (text-tool and sticky-notes specs).
+import { hits } from "../hit";
+import type { BoardObject } from "../types";
+import type { FieldOwner } from "./field";
+import type { Point, Tool, ToolContext } from "./tool";
+
+export abstract class WritingTool implements Tool, FieldOwner {
+  readonly cursor = "text";
+  /** Where the pointer went down, or null when that press finished the open field. */
+  private pressed: Point | null = null;
+  private pressing = false;
+
+  constructor(protected readonly ctx: ToolContext) {}
+
+  /** Whether a field is open. */
+  protected abstract writing(): boolean;
+
+  /** Ends writing and puts what was written on the board. */
+  abstract finish(): void;
+
+  /** Opens the object at `p` for writing, or a new one there. */
+  abstract open(p: Point): void;
+
+  /** Puts the field over what is being written. */
+  abstract place(): void;
+
+  down(p: Point): void {
+    this.pressing = true;
+    // A press while writing only finishes it (specs: no new field opens, no new note appears).
+    this.pressed = this.writing() ? null : p;
+    this.finish();
+  }
+
+  move(): void {}
+
+  up(): void {
+    this.pressing = false;
+    const p = this.pressed;
+    this.pressed = null;
+    if (p) this.open(p);
+  }
+
+  cancel(): void {
+    this.pressing = false;
+    this.pressed = null;
+  }
+
+  preview(): void {}
+
+  busy(): boolean {
+    return this.pressing;
+  }
+
+  viewChanged(): void {
+    this.place();
+  }
+
+  /** The topmost object of `type` at `p`, within `reach` canvas units. */
+  protected topmost<K extends BoardObject["type"]>(type: K, p: Point, reach: number): Extract<BoardObject, { type: K }> | null {
+    const objects = this.ctx.board.objects;
+    for (let i = objects.length - 1; i >= 0; i--) {
+      const o = objects[i];
+      if (o.type === type && hits(o, p.x, p.y, reach, this.ctx.measure)) return o as Extract<BoardObject, { type: K }>;
+    }
+    return null;
+  }
+}

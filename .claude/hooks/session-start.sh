@@ -4,6 +4,11 @@
 # web/node_modules, and without the warning the first sign is a skill or a command that is
 # not found. Claude Code shows systemMessage to the user and gives additionalContext to the
 # model. Prints nothing when both are there.
+#
+# Claude Code runs it only for a session started at the root of a checkout, where it finds
+# .claude/settings.json: tried on 2026-12-20 with Claude Code 2.1.347, it warned in a fresh
+# worktree and did not run in a session started in web/. It checks the checkout the session
+# started in, not a worktree the session moves to later.
 root="${CLAUDE_PROJECT_DIR:-$PWD}"
 missing=""
 [ -f "$root/.claude/skills/sker-pr/SKILL.md" ] ||

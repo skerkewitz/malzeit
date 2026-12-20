@@ -44,7 +44,8 @@ editor open beside their object, to the right, else the left, else below. While 
 drawn, moved, written or the board is panned, the quick bar hides.
 
 **Keep the frame quiet.** The board is white and is the page. The controls around it are small,
-grey and flat, in one look shared through the custom properties in `web/src/ui/global.css`.
+grey and flat, in one look shared through the custom properties in `web/src/ui/global.css`;
+the dialogs share its `.ui-dialog` class as well, and a floating panel `.ui-panel`.
 Nothing is coloured to draw attention: Share is a plain button in the inspector's header, not
 a call to action. Colour on the controls means a state, such as the active tool or a pinned
 panel.
