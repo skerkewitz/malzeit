@@ -955,6 +955,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function onPointerUp(e: PointerEvent): void {
+    // On Linux, releasing the middle button pastes the primary selection: a pan would drop the
+    // text selected last onto the board. Text fields are not the canvas and still take it.
+    if (e.button === 1) e.preventDefault();
     if (gesture.kind === "none" || e.pointerId !== gesture.pointerId) return;
     const ended = gesture;
     gesture = { kind: "none" };
