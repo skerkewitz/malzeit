@@ -37,7 +37,7 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
 - `web/`: the browser app. `web/src/engine/` is the canvas engine (no Svelte, no imports from
   `ui/`; `web/tests/engine-boundary.test.ts` checks it), `web/src/room/` the room's side in
   the browser, in plain TypeScript: the session between the engine and the server, and the
-  transport (ADR-6HK9Y7A7). `web/src/ui/` holds the Svelte components,
+  transport (ADR-6HPH4VR6). `web/src/ui/` holds the Svelte components,
   `web/tests/` the Vitest tests, `web/e2e/` the browser tests (Playwright, against the Python
   server and the build; `npx playwright install chromium` once per machine). The build goes to
   `web/dist/`, which the server serves. `web/CLAUDE.md` says how the browser tests read the
