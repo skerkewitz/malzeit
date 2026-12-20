@@ -1,0 +1,13 @@
+{
+ "localStorage": {
+  "malzeit.board": "{\"malzeit\":2,\"objects\":[{\"id\":\"55a061a7-2cf8-419a-9b97-54a7c6aaee56\",\"type\":\"stroke\",\"points\":[180,180,185,186.25,192.5,195.625,201.25,206.5625,210.625,218.28125,220.3125,217.890625,230.15625,211.4453125,240.078125,201.97265625,250.0390625,190.986328125,260.01953125,191.7431640625,270.009765625,198.37158203125,280.0048828125,207.935791015625,290.00244140625,218.9678955078125,300.001220703125,218.23394775390625,310.0006103515625,211.61697387695312,320.00030517578125,202.05848693847656,330.0001525878906,191.02924346923828,340,180],\"color\":\"#1e1e1e\",\"width\":3},{\"id\":\"b720d81d-69c8-45df-818d-f44d8979ea76\",\"type\":\"line\",\"x1\":420,\"y1\":190,\"x2\":580,\"y2\":230,\"color\":\"#e03131\",\"width\":3},{\"id\":\"7862e8fd-3651-4081-912a-a35b6da1a573\",\"type\":\"rect\",\"x\":180,\"y\":300,\"w\":120,\"h\":80,\"color\":\"#1e1e1e\",\"width\":3},{\"id\":\"591f2add-e018-405e-8a64-a81beccfbbc9\",\"type\":\"ellipse\",\"x\":420,\"y\":300,\"w\":120,\"h\":80,\"color\":\"#1e1e1e\",\"width\":3},{\"id\":\"c2da2de9-2fac-497c-8d1a-fc9dc543d5fd\",\"type\":\"arrow\",\"x1\":240,\"y1\":340,\"x2\":480,\"y2\":340,\"color\":\"#1e1e1e\",\"width\":3,\"start\":{\"id\":\"7862e8fd-3651-4081-912a-a35b6da1a573\",\"fx\":0.5,\"fy\":0.5},\"end\":{\"id\":\"591f2add-e018-405e-8a64-a81beccfbbc9\",\"fx\":0.5,\"fy\":0.5}},{\"id\":\"c492e664-bfc3-46ba-8fad-435825fb8ae0\",\"type\":\"text\",\"x\":180,\"y\":460,\"text\":\"Hello\",\"size\":24,\"color\":\"#1e1e1e\"},{\"id\":\"506abef8-3a73-4981-a7e2-1c7f1aca7e31\",\"type\":\"note\",\"x\":600,\"y\":380,\"w\":200,\"h\":200,\"text\":\"Note\",\"color\":\"#ffec99\"},{\"id\":\"eb9fcfa3-953a-4608-b32e-06a95d149d86\",\"type\":\"mermaid\",\"x\":87,\"y\":607,\"w\":426,\"h\":66,\"source\":\"flowchart LR\\n  A[Start] --> B[End]\"},{\"id\":\"5d1cae6d-24b9-4f20-b076-c56aa8396bde\",\"type\":\"image\",\"x\":708,\"y\":212,\"w\":24,\"h\":16,\"picture\":\"sha256-16cc08d582fdc655cfb2948e7e67fcb9c96c7cddb777d2d31dd55130dc72b57a\",\"name\":\"Bars\",\"description\":\"Three coloured bars\"}],\"name\":\"malzeit-2026-12-20-1818\",\"unsaved\":false,\"view\":{\"x\":0,\"y\":0,\"zoom\":1}}"
+ },
+ "pictures": {
+  "sha256-16cc08d582fdc655cfb2948e7e67fcb9c96c7cddb777d2d31dd55130dc72b57a": {
+   "type": "image/png",
+   "width": 48,
+   "height": 32,
+   "data": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAAAfklEQVR4AeySwQmAQAwEwxUhWIS1iS1YmfixLK+GsCwh3BzklyzczI79ev/OM6L54wPVAjGAAZEAFRIByuf9DXzPGcpsxx2V09+AXMLiAAwUCwgMYEAkQIVEgPL5SgZkWJYADFiwJkIxkIBlWcWABWsiFAMJWJZVDFiwJkInAAAA//9ol6mhAAAABklEQVQDAAvGplEQcHyQAAAAAElFTkSuQmCC"
+  }
+ }
+}

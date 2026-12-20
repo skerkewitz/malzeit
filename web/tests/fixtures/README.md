@@ -1,0 +1,63 @@
+# Boards of older malzeit versions
+
+Each version here left three files, made by that version's own app, not by today's code:
+
+- `<version>.malzeit`: the board as that version saved it with Ctrl+S, unchanged.
+- `<version>.storage.json`: what that version kept in the browser for the same board. `localStorage`
+  holds the `malzeit.board` entry as written; `pictures` holds the records of the pictures'
+  IndexedDB (database `malzeit`, store `pictures`, from 0.2.0), with the bytes as base64.
+- `<version>.objects.json`: the objects that version's app had on the board when it saved, read
+  through its `?test` hook.
+
+`tests/old-versions.test.ts` opens each file and each kept board with today's code and compares
+the objects with `<version>.objects.json`, carried through every change of the objects since
+(`expectedObjects` in `old-versions.ts`). It also saves each board again and expects the same
+file. `e2e/old-versions.spec.ts` opens them in the built app and checks that every object is
+drawn where it should be.
+
+| Version | Made from | Format | Objects on the board |
+|---|---|---|---|
+| 0.1.0 | tag `v0.1.0` | 1 | stroke, red line, rectangle, ellipse, arrow stuck to both, text, note, Mermaid diagram |
+| 0.2.0 | tag `v0.2.0` | 2 | as 0.1.0, and an image with a name and a description |
+| develop | `develop` at `09d7d29`, 2026-12-20 | 3 | as 0.2.0, and a filled diamond with text |
+
+All were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
+pixel, with the script `make-fixtures.spec.ts` in this folder. It uses only Playwright and the `?test` hook, so it runs
+against old versions as well, and skips what a version does not have (images before 0.2.0, the
+shape chooser before develop). The picture is 48 × 32 pixels, drawn in the page, so the files
+stay at a few KB.
+
+## Making them for a version
+
+From the root of a checkout, for a tag `v<version>` (here 0.2.0), in a folder outside the
+repository:
+
+```sh
+git worktree add --detach /tmp/malzeit-0.2.0 v0.2.0
+cd /tmp/malzeit-0.2.0/web
+npm ci && npm run build
+cp <checkout>/web/tests/fixtures/make-fixtures.spec.ts e2e/
+MALZEIT_FIXTURE_OUT=<checkout>/web/tests/fixtures MALZEIT_FIXTURE_VERSION=0.2.0 \
+  npx playwright test e2e/make-fixtures.spec.ts
+cd <checkout> && git worktree remove --force /tmp/malzeit-0.2.0
+```
+
+`playwright.config.ts` of 0.1.0 and 0.2.0 has the port 8765 written in; change it in the temporary
+checkout if another checkout runs its browser tests at the same time. Later versions take
+`MALZEIT_E2E_PORT`. For the current code, build it, copy the script into `e2e/` for the run and
+remove it afterwards.
+
+Then add the version to `VERSIONS` in `old-versions.ts`. Keep the files of every older version:
+they are what a change of the format has to read.
+
+## When the objects change
+
+- A new kind of object or property: add a step to `make-fixtures.spec.ts` that draws it, guarded
+  so that older versions skip it, add a check of how it is drawn to `drawn()` in
+  `e2e/old-versions.spec.ts`, and make the files of the version that has it.
+- A change of how objects are held (a new format, a renamed field): add the step that turns the
+  old objects into the new ones to `expectedObjects` in `old-versions.ts`. The fixtures stay as
+  they are; they are the old format's files.
+- At a release, make the files from the release's tag. The `develop` files can then go if the
+  release wrote the same format, or stay, under their commit, if develop's format changed after
+  they were made.
