@@ -26,7 +26,7 @@ import { TextTool } from "./tools/text";
 import { boundsOf } from "./transform";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
-import { drawPointer, POINTER_GLIDE } from "./presence";
+import { drawPointer, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
 import type { BoardObject, ImageObject, LineObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
 
@@ -83,6 +83,7 @@ export interface Other {
   color: string;
   /** Where their pointer is on the board, or null while it is off their board. */
   pointer: { x: number; y: number } | null;
+  /** Keep the same object while it does not change: a new one draws the board again. */
   progress: Progress;
 }
 
@@ -1385,9 +1386,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       };
     },
     setOthers(next) {
+      // A pointer that moved redraws only the live layer; the board waits for work in progress.
+      if (progressChanged(others, next)) sceneDirty = true;
       others = next;
       for (const id of glide.keys()) if (!others.some((o) => o.id === id)) glide.delete(id);
-      sceneDirty = liveDirty = true;
+      liveDirty = true;
       schedule();
     },
     pointerPosition() {

@@ -1,10 +1,22 @@
 // The others' pointers on the board, like laser pointers in a presentation (presence spec):
 // a dot in the person's colour with their name beside it, the same size at every zoom.
 
+import type { Progress } from "./engine";
+
 /** How fast a pointer glides towards its latest place: each frame it covers
  * 1 - exp(-dt / POINTER_GLIDE) of the remaining way, dt in milliseconds (design of
  * add-collaboration, "How often things are sent"). */
 export const POINTER_GLIDE = 16;
+
+/** Whether the others' work in progress differs between two updates, so that the board has to
+ * be drawn again. Pointers are drawn on the live layer and leave the board alone. A person's
+ * progress counts as unchanged while it is the same object, or empty in both. */
+export function progressChanged(before: readonly { id: string; progress: Progress }[], after: readonly { id: string; progress: Progress }[]): boolean {
+  const shown = (o: { progress: Progress }) => o.progress.objects.length > 0 || o.progress.hidden.length > 0;
+  const was = before.filter(shown);
+  const now = after.filter(shown);
+  return was.length !== now.length || now.some((o, i) => o.id !== was[i]!.id || o.progress !== was[i]!.progress);
+}
 
 const DOT_RADIUS = 6;
 const FONT = "12px system-ui, sans-serif";
