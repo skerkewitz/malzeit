@@ -33,9 +33,8 @@
     ],
     [
       { name: "pen", label: "Pen" },
-      { name: "line", label: "Line" },
       { name: "shape", label: "Shape" },
-      { name: "arrow", label: "Arrow" },
+      { name: "arrow", label: "Connector" },
     ],
     [
       { name: "text", label: "Text" },

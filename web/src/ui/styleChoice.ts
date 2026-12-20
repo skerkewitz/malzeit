@@ -1,6 +1,26 @@
 // Which colours, widths and shape controls the quick bar and the inspector offer, and which of
 // them look selected (drawing-style, sticky-notes, shape-tools, shape-text and quick-bar specs).
-import { DEFAULT_TEXT_SIZE, WIDTHS, type BoardObject, type EngineState, type OutlineStyle, type ShapeKind, type ShapeObject, type TextFit } from "../engine";
+import { DEFAULT_TEXT_SIZE, WIDTHS, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeKind, type ShapeObject, type TextFit } from "../engine";
+
+/** What the connector controls show; null for a value the connectors do not share. */
+export interface ConnectorChoice {
+  startHead: HeadShape | null;
+  endHead: HeadShape | null;
+  dash: DashStyle | null;
+  route: Route | null;
+}
+
+type Lineish = Extract<BoardObject, { type: "line" | "arrow" }>;
+
+function connectorsChoice(lines: Lineish[]): ConnectorChoice | null {
+  if (lines.length === 0) return null;
+  return {
+    startHead: shared(lines.map((l) => l.startHead ?? "none")),
+    endHead: shared(lines.map((l) => l.endHead ?? (l.type === "arrow" ? "arrow" : "none"))),
+    dash: shared(lines.map((l) => l.dash ?? "solid")),
+    route: shared(lines.map((l) => l.route ?? "straight")),
+  };
+}
 
 /** The objects that take a line colour and a width. */
 const STYLED_TYPES = new Set<BoardObject["type"]>(["stroke", "line", "arrow", "shape", "text"]);
@@ -29,11 +49,14 @@ export interface StyleChoice {
   color: string | null;
   width: number | null;
   shape: ShapeChoice | null;
+  connector: ConnectorChoice | null;
+  /** Whether everything it is for is a connector, which the quick bar's connector menus need. */
+  onlyConnectors: boolean;
   /** Whether everything it is for is a shape, which the quick bar's kind and fill need. */
   onlyShapes: boolean;
 }
 
-const NOTHING: StyleChoice = { kind: null, color: null, width: null, shape: null, onlyShapes: false };
+const NOTHING: StyleChoice = { kind: null, color: null, width: null, shape: null, onlyShapes: false, connector: null, onlyConnectors: false };
 
 /** The value every item has, or null. */
 function shared<T>(values: T[]): T | null {
@@ -67,7 +90,10 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
   const styled = objects.filter((o) => STYLED_TYPES.has(o.type));
   if (styled.length === 0 || !objects.every((o) => STYLED_TYPES.has(o.type) || KEEP_LOOK.has(o.type))) return NOTHING;
   const shapes = objects.filter((o): o is ShapeObject => o.type === "shape");
+  const lines = objects.filter((o): o is Lineish => o.type === "line" || o.type === "arrow");
   return {
+    connector: connectorsChoice(lines),
+    onlyConnectors: lines.length === objects.length,
     kind: "line",
     color: shared(styled.map((o) => ("color" in o ? o.color : null))),
     width: shared(styled.map(widthOf)),
@@ -79,9 +105,10 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
 /** For new objects of the active tool: its line colour and width, the note colour for the note
  * tool, nothing for the tools that draw no styled objects; for the shape tool also its kind,
  * fill and outline. */
-export function toolStyle(state: Pick<EngineState, "tool" | "color" | "width" | "noteColor" | "fill" | "outline" | "shapeKind">): StyleChoice {
+export function toolStyle(state: Pick<EngineState, "tool" | "color" | "width" | "noteColor" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
   if (state.tool === "note") return { ...NOTHING, kind: "note", color: state.noteColor };
   if (!STYLED_TOOLS.has(state.tool)) return NOTHING;
   const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline: state.outline, text: null } : null;
-  return { kind: "line", color: state.color, width: state.width, shape, onlyShapes: shape !== null };
+  const connector = state.tool === "line" || state.tool === "arrow" ? { ...state.connector } : null;
+  return { ...NOTHING, kind: "line", color: state.color, width: state.width, shape, onlyShapes: shape !== null, connector, onlyConnectors: connector !== null };
 }

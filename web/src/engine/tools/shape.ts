@@ -2,6 +2,7 @@
 // tool draws the kind, fill and outline of the style.
 import { bindTo, STICK_REACH, targetAt, type Target } from "../connectors";
 import { constrainBox, constrainLine, normaliseBox } from "../geometry";
+import { reconnected } from "../style";
 import { newId } from "../ids";
 import { drawObject } from "../render";
 import type { Style } from "../style";
@@ -110,7 +111,8 @@ export class ShapeTool implements Tool {
     let dy = end.y - start.y;
     if (this.kind === "line" || this.kind === "arrow") {
       if (shift) [dx, dy] = constrainLine(dx, dy);
-      return { id, type: this.kind, x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width };
+      const line: LineObject = { id, type: "arrow", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width };
+      return reconnected(line, style.connector) as LineObject;
     }
     if (shift) [dx, dy] = constrainBox(dx, dy);
     const shape: ShapeObject = { id, type: "shape", shape: style.shapeKind, ...normaliseBox(start.x, start.y, dx, dy), color, width };

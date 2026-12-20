@@ -5,7 +5,7 @@ import { fromBase64, isPictureName, pictureFrom, toBase64, type Picture } from "
 import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isShapeKind } from "./shapes";
 import { decodePoints, encodePoints, pointsOnTenth } from "./strokes";
 import { COLORS, NOTE_COLORS } from "./style";
-import type { Binding, BoardObject, ImageObject, ShapeObject } from "./types";
+import type { Binding, BoardObject, ImageObject, LineObject, ShapeObject } from "./types";
 
 /** The longest Mermaid source malzeit takes, as long as Mermaid itself draws. */
 export const MAX_SOURCE = 50_000;
@@ -231,9 +231,16 @@ export function checkedObject(raw: unknown): BoardObject | null {
       const start = binding(raw.start);
       const end = binding(raw.end);
       if (start === null || end === null) return null;
-      const line: BoardObject = { id, type: raw.type, x1: raw.x1 as number, y1: raw.y1 as number, x2: raw.x2 as number, y2: raw.y2 as number, color: color as string, width: raw.width as number };
+      const line: LineObject = { id, type: raw.type, x1: raw.x1 as number, y1: raw.y1 as number, x2: raw.x2 as number, y2: raw.y2 as number, color: color as string, width: raw.width as number };
       if (start) line.start = start;
       if (end) line.end = end;
+      // Prototype (#77): the connector's look is kept without a format version yet.
+      const heads = ["none", "arrow", "triangle", "diamond", "circle", "bar"];
+      if (typeof raw.startHead === "string" && heads.includes(raw.startHead)) line.startHead = raw.startHead as LineObject["startHead"] & string;
+      if (typeof raw.endHead === "string" && heads.includes(raw.endHead)) line.endHead = raw.endHead as LineObject["endHead"] & string;
+      if (raw.dash === "dashed" || raw.dash === "dotted") line.dash = raw.dash;
+      if (raw.route === "elbow" || raw.route === "curve") line.route = raw.route;
+      if (isNumber(raw.bend)) line.bend = raw.bend;
       return line;
     }
     case "rect":

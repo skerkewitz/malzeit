@@ -86,7 +86,7 @@
     pen: "Pen",
     line: "Line",
     shape: "Shape",
-    arrow: "Arrow",
+    arrow: "Connector",
     text: "Text",
     note: "Note",
     eraser: "Eraser",
@@ -198,6 +198,7 @@
               onoutline={(o) => engine.setOutline(o)}
               ontextsize={(s) => engine.setTextSize(s)}
               onfit={(f) => engine.setTextFit(f)}
+              onconnector={(c) => engine.setConnector(c)}
             />
           </section>
         {/if}
@@ -255,6 +256,7 @@
               onkind={(k) => engine.setShapeKind(k)}
               onfill={(f) => engine.setFill(f)}
               onoutline={(o) => engine.setOutline(o)}
+              onconnector={(c) => engine.setConnector(c)}
             />
           </section>
         {/if}

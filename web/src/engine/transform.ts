@@ -1,6 +1,6 @@
 // Geometry of selections: the box an object takes up, whether it lies inside a box or a
 // lasso, and moving and scaling it (selection and move-and-resize specs).
-import { arrowHead } from "./geometry";
+import { connectorOutline } from "./connectorPath";
 import { shapePolygon } from "./shapes";
 import { onTenth } from "./strokes";
 import { textBox, type Measure } from "./text";
@@ -36,11 +36,8 @@ export function outlinePoints(o: BoardObject, measure: Measure): number[] {
     case "stroke":
       return o.points;
     case "line":
-      return [o.x1, o.y1, o.x2, o.y2];
-    case "arrow": {
-      const [a, b] = arrowHead(o.x1, o.y1, o.x2, o.y2, o.width);
-      return [o.x1, o.y1, o.x2, o.y2, ...a, ...b];
-    }
+    case "arrow":
+      return connectorOutline(o);
     case "shape":
       return shapePolygon(o).outline;
     case "note":
@@ -139,7 +136,9 @@ export function transform(o: BoardObject, t: Transform): BoardObject {
       return { ...o, points: o.points.map((v, i) => onTenth(i % 2 === 0 ? x(v) : y(v))) };
     case "line":
     case "arrow":
-      return { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2) };
+      return o.bend === undefined
+        ? { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2) }
+        : { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2), bend: (o.bend * (t.sx + t.sy)) / 2 };
     case "shape":
     case "note":
     case "mermaid":

@@ -1,12 +1,13 @@
 // The Select and Lasso tools: pick objects, move them, resize them, move the ends of a line
 // (selection and move-and-resize specs, design of add-selection).
 import type { Change } from "../board";
+import { bendHandle, bentTo } from "../connectorPath";
 import { bindTo, followUps, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
 import { constrainLine } from "../geometry";
 import { hits, insideShape } from "../hit";
 import { grown } from "../shapes";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
-import type { BoardObject } from "../types";
+import type { BoardObject, LineObject } from "../types";
 import { ERASER_REACH } from "./eraser";
 import { cornersOf, drawHighlight, FRAME_GAP, HANDLE_REACH, selectedObjects, singleLine, widen } from "./handles";
 import type { Point, Tool, ToolContext } from "./tool";
@@ -25,6 +26,7 @@ type Drag =
   | { kind: "move"; start: Point; originals: BoardObject[] }
   | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; keepRatio: boolean; shift: boolean; last: Point }
   | { kind: "end"; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; target: Target | null }
+  | { kind: "bend"; start: Point; original: LineObject; grab: Point }
   | { kind: "box"; start: Point; end: Point; add: boolean }
   | { kind: "lasso"; points: number[]; add: boolean };
 
@@ -111,6 +113,9 @@ export class SelectTool implements Tool {
         drag.last = p;
         this.endTo();
         return;
+      case "bend":
+        this.put([bentTo(drag.original, { x: drag.grab.x + p.x - drag.start.x, y: drag.grab.y + p.y - drag.start.y })], false);
+        return;
       case "box":
         drag.end = p;
         this.ctx.previewChanged();
@@ -141,6 +146,7 @@ export class SelectTool implements Tool {
         this.recordChanges(drag.originals);
         return;
       case "end":
+      case "bend":
         this.recordChanges([drag.original]);
         return;
       case "box":
@@ -162,7 +168,7 @@ export class SelectTool implements Tool {
     const drag = this.drag;
     this.drag = { kind: "none" };
     if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
-    else if (drag.kind === "end") this.restore([drag.original]);
+    else if (drag.kind === "end" || drag.kind === "bend") this.restore([drag.original]);
     this.ctx.previewChanged();
   }
 
@@ -225,7 +231,7 @@ export class SelectTool implements Tool {
     if (handle?.kind === "resize") {
       const { corner, anchor } = handle;
       this.hovered = (corner.x - anchor.x) * (corner.y - anchor.y) > 0 ? "nwse-resize" : "nesw-resize";
-    } else if (handle?.kind === "end") this.hovered = "move";
+    } else if (handle?.kind === "end" || handle?.kind === "bend") this.hovered = "move";
     else {
       const target = this.objectAt(p);
       this.hovered = target && (!this.lasso || this.ctx.selection.has(target.id)) ? "move" : "default";
@@ -315,6 +321,8 @@ export class SelectTool implements Tool {
         const end = which === 1 ? { x: line.x1, y: line.y1 } : { x: line.x2, y: line.y2 };
         if (near(end)) return { kind: "end", start: p, original: line, which, shift, last: p, target: null };
       }
+      const mid = bendHandle(line);
+      if (mid && near(mid)) return { kind: "bend", start: p, original: line, grab: mid };
       return null;
     }
     const box = boundsOf(selectedObjects(board.objects, selection), measure);

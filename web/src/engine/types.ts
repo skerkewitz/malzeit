@@ -18,6 +18,12 @@ export interface Binding {
   fy: number;
 }
 
+/** The shapes a connector's end can have (prototype for #77). */
+export type HeadShape = "none" | "arrow" | "triangle" | "diamond" | "circle" | "bar";
+/** How a connector runs from its start to its end. */
+export type Route = "straight" | "elbow" | "curve";
+export type DashStyle = "solid" | "dashed" | "dotted";
+
 export interface LineObject {
   id: string;
   type: "line" | "arrow";
@@ -31,6 +37,14 @@ export interface LineObject {
   start?: Binding;
   /** The object the end (x2, y2) sticks to, if any. */
   end?: Binding;
+  /** Prototype (#77): the heads; left out, a line has none and an arrow an "arrow" at its end. */
+  startHead?: HeadShape;
+  endHead?: HeadShape;
+  dash?: "dashed" | "dotted";
+  route?: "elbow" | "curve";
+  /** How far the middle is pushed off the straight way, in canvas units: sideways from the
+   * chord for a curve, along the middle segment's axis for an elbow. */
+  bend?: number;
 }
 
 /** The kinds of shape the shape tool draws (shape-tools spec, "Six shapes"). */

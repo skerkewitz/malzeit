@@ -1,7 +1,8 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
 import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isShapeKind, TEXT_SIZES } from "./shapes";
-import type { BoardObject, OutlineStyle, ShapeKind, TextFit } from "./types";
+import { headsOf } from "./connectorPath";
+import type { BoardObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeKind, TextFit } from "./types";
 
 export const COLORS = [
   { name: "Black", value: "#1e1e1e" },
@@ -28,6 +29,57 @@ export const NOTE_COLORS = [
   { name: "Green", value: "#b2f2bb" },
 ] as const;
 
+/** The heads, dash and route of a connector (prototype for #77). */
+export interface ConnectorStyle {
+  startHead: HeadShape;
+  endHead: HeadShape;
+  dash: DashStyle;
+  route: Route;
+}
+
+export const HEAD_SHAPES: { value: HeadShape; name: string }[] = [
+  { value: "none", name: "No head" },
+  { value: "arrow", name: "Arrow" },
+  { value: "triangle", name: "Triangle" },
+  { value: "diamond", name: "Diamond" },
+  { value: "circle", name: "Circle" },
+  { value: "bar", name: "Bar" },
+];
+
+export const ROUTES: { value: Route; name: string }[] = [
+  { value: "straight", name: "Straight" },
+  { value: "elbow", name: "Elbow" },
+  { value: "curve", name: "Curved" },
+];
+
+/** How deep a new curve bends, as a share of its length. */
+const CURVE_DEPTH = 0.2;
+
+/** A connector changed by `changes`; anything else is left as it is. A connector becomes an
+ * "arrow" with its heads written out, so a former line keeps no head at its end. */
+export function reconnected(object: BoardObject, changes: Partial<ConnectorStyle>): BoardObject {
+  if (object.type !== "line" && object.type !== "arrow") return object;
+  const heads = headsOf(object);
+  const next = { ...object, type: "arrow" as const };
+  const start = changes.startHead ?? heads.start;
+  const end = changes.endHead ?? heads.end;
+  if (start === "none") delete next.startHead;
+  else next.startHead = start;
+  if (end === "arrow") delete next.endHead;
+  else next.endHead = end;
+  if (changes.dash !== undefined) {
+    if (changes.dash === "solid") delete next.dash;
+    else next.dash = changes.dash;
+  }
+  if (changes.route !== undefined && changes.route !== (object.route ?? "straight")) {
+    delete next.bend;
+    if (changes.route === "straight") delete next.route;
+    else next.route = changes.route;
+    if (changes.route === "curve") next.bend = CURVE_DEPTH * Math.hypot(object.x2 - object.x1, object.y2 - object.y1);
+  }
+  return next;
+}
+
 export interface Style {
   color: string;
   width: number;
@@ -37,9 +89,10 @@ export interface Style {
   outline: OutlineStyle;
   /** The kind the shape tool draws. */
   shapeKind: ShapeKind;
+  connector: ConnectorStyle;
 }
 
-export const DEFAULT_STYLE: Style = { color: COLORS[0].value, width: WIDTHS[1].value, noteColor: NOTE_COLORS[0].value, fill: null, outline: "solid", shapeKind: "rect" };
+export const DEFAULT_STYLE: Style = { color: COLORS[0].value, width: WIDTHS[1].value, noteColor: NOTE_COLORS[0].value, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" } };
 
 /** The font size of text written with `width` selected. */
 export function textSizeFor(width: number): number {

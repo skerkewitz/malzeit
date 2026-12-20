@@ -13,6 +13,7 @@ import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { FILL_PATTERN, grown, isShapeKind } from "./shapes";
+import { reconnected, type ConnectorStyle } from "./style";
 import { COLORS, DEFAULT_STYLE, NOTE_COLORS, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, textSizeFor, WIDTHS, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
@@ -40,6 +41,8 @@ export interface EngineState {
   fill: string | null;
   outline: OutlineStyle;
   shapeKind: ShapeKind;
+  /** The heads, dash and route of new connectors. */
+  connector: ConnectorStyle;
   canUndo: boolean;
   canRedo: boolean;
   /** How many objects are selected, and whether all of them are notes. */
@@ -119,6 +122,8 @@ export interface Engine {
   setOutline(outline: OutlineStyle): void;
   /** The kind of the selected shapes, and the kind the shape tool draws (shape-tools spec). */
   setShapeKind(kind: ShapeKind): void;
+  /** The heads, dash or route of the selected connectors and of new ones (prototype, #77). */
+  setConnector(changes: Partial<ConnectorStyle>): void;
   /** The text size of the selected shapes, one of the values of TEXT_SIZES. */
   setTextSize(size: number): void;
   /** How the text of the selected shapes fits. */
@@ -134,7 +139,7 @@ export interface Engine {
   describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image">;
   /** Gives the objects `ids` a colour, width, fill, outline style or kind as one change, as the
    * setters do for the selection, without changing the style of new objects. */
-  restyleObjects(ids: string[], style: { color?: string; width?: number; fill?: string | null; outline?: OutlineStyle; shapeKind?: ShapeKind }): void;
+  restyleObjects(ids: string[], style: { color?: string; width?: number; fill?: string | null; outline?: OutlineStyle; shapeKind?: ShapeKind; connector?: Partial<ConnectorStyle> }): void;
   /** Removes the objects `ids` as one change, as the Delete key does for the selection. */
   deleteObjects(ids: string[]): void;
   /** Whether a text or note is open for writing. */
@@ -239,7 +244,7 @@ export const TOOL_KEYS: Record<string, ToolName> = {
   v: "select",
   s: "lasso",
   p: "pen",
-  l: "line",
+  l: "arrow",
   r: "shape",
   a: "arrow",
   t: "text",
@@ -403,8 +408,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, noteColor, fill, outline, shapeKind } = style;
+    const { color, width, noteColor, fill, outline, shapeKind, connector } = style;
     return {
+      connector,
       tool: toolName,
       color,
       width,
@@ -1228,6 +1234,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       restyle((o) => reshaped(o, kind));
       chooseShape(kind);
     },
+    setConnector(changes) {
+      restyle((o) => reconnected(o, changes));
+      style = { ...style, connector: { ...style.connector, ...changes } };
+      tool.styleChanged?.();
+      emitState();
+    },
     setTextSize(size) {
       restyle((o) => retextSized(o, size));
     },
@@ -1316,7 +1328,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     restyleObjects(ids, changes) {
       const wanted = new Set(ids);
-      const { color, width: next, fill, outline, shapeKind } = changes;
+      const { color, width: next, fill, outline, shapeKind, connector } = changes;
       // One step in the history, whatever is given.
       restyle((o) => {
         let out = color === undefined ? o : recoloured(o, color);
@@ -1324,6 +1336,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         if (fill !== undefined) out = refilled(out, fill);
         if (outline !== undefined) out = reoutlined(out, outline);
         if (shapeKind !== undefined) out = reshaped(out, shapeKind);
+        if (connector !== undefined) out = reconnected(out, connector);
         return out;
       }, wanted);
     },
