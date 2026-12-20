@@ -350,6 +350,7 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `release/` | The release zip `build.sh` packs (not in the repository) |
 | `server/` | The Python server (standard library only) and its tests |
 | `web/` | The browser app: `src/engine/` is the canvas engine in plain TypeScript, `src/ui/` the Svelte components around it, `tests/` the unit tests, `e2e/` the browser tests |
+| `testdata/rooms/` | Cases for the rules of a room as JSON: changes with the board they end with, and messages the server takes or refuses. The server's and the browser's tests both run them |
 | `docs/vision.md` | The product: the problem, the users, the first and second version, open questions |
 | `docs/missing-features.md` | What malzeit lacks compared with Miro, Figma and Excalidraw, and what it should get |
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |

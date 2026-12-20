@@ -1,0 +1,340 @@
+[
+  {
+    "name": "An add without an index goes on top",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [
+        {"add": {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+      ]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "An add at index 0 goes to the bottom",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [
+        {"add": {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "index": 0}
+      ]}
+    ],
+    "board_after": [
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "An add at an index goes between",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [
+        {"add": {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "index": 1}
+      ]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "An add at the length goes on top",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [
+        {"add": {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "index": 1}
+      ]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "An add beyond the end goes on top",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [
+        {"add": {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "index": 99}
+      ]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "An add of an id that is there does nothing",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [
+        {"add": {"id": "a", "type": "note", "x": 5, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "index": 1}
+      ]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "Of two adds of one id in one change the first stays",
+    "board": [],
+    "changes": [
+      {"patches": [
+        {"add": {"id": "a", "type": "note", "x": 1, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}},
+        {"add": {"id": "a", "type": "note", "x": 2, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+      ]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 1, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A remove takes the object out and keeps the order of the rest",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"remove": "b"}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A remove of a missing object does nothing",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"remove": "z"}, {"set": "a", "props": {"x": 5}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 5, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A set of a missing object does nothing",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "z", "props": {"x": 5}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A set changes only the properties it names",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"x": 30, "text": "hi"}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 30, "y": 0, "w": 100, "h": 100, "text": "hi", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A set to null removes the property",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "l", "type": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3, "end": {"id": "a", "fx": 0, "fy": 0.5}}
+    ],
+    "changes": [
+      {"patches": [{"set": "l", "props": {"end": null}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "l", "type": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3}
+    ]
+  },
+  {
+    "name": "A set to null of a property the object lacks changes nothing",
+    "board": [
+      {"id": "l", "type": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3}
+    ],
+    "changes": [
+      {"patches": [{"set": "l", "props": {"start": null}}]}
+    ],
+    "board_after": [
+      {"id": "l", "type": "arrow", "x1": 0, "y1": 0, "x2": 10, "y2": 0, "color": "#1e1e1e", "width": 3}
+    ]
+  },
+  {
+    "name": "A set never changes id or type",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"id": "z", "type": "text", "x": 5}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 5, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A set without properties changes nothing",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A set keeps a value that is a list or an object whole",
+    "board": [
+      {"id": "s", "type": "stroke", "points": [0, 0, 10, 10], "color": "#1e1e1e", "width": 3}
+    ],
+    "changes": [
+      {"patches": [{"set": "s", "props": {"points": [5, 5, 6, 6, 7, 7]}}]}
+    ],
+    "board_after": [
+      {"id": "s", "type": "stroke", "points": [5, 5, 6, 6, 7, 7], "color": "#1e1e1e", "width": 3}
+    ]
+  },
+  {
+    "name": "An add and then a set of the new object in one change",
+    "board": [],
+    "changes": [
+      {"patches": [
+        {"add": {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}},
+        {"set": "a", "props": {"x": 5}}
+      ]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 5, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "A set and then a remove in one change remove the object",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"x": 5}}, {"remove": "a"}]}
+    ],
+    "board_after": []
+  },
+  {
+    "name": "A remove and then a set in one change leave the set out",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"remove": "a"}, {"set": "a", "props": {"x": 5}}]}
+    ],
+    "board_after": []
+  },
+  {
+    "name": "A remove and an add of the same id in one change move it",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [
+        {"remove": "b"},
+        {"add": {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "index": 0}
+      ]}
+    ],
+    "board_after": [
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "An add, a remove and an add of one id in one change",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [
+        {"add": {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "index": 0},
+        {"remove": "c"},
+        {"add": {"id": "c", "type": "note", "x": 9, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "index": 1}
+      ]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "note", "x": 9, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "An index counts the board as the patches before it in the change left it",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [
+        {"remove": "a"},
+        {"add": {"id": "d", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "index": 1}
+      ]}
+    ],
+    "board_after": [
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "d", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "Hundreds of inserts and removals at the bottom keep the order",
+    "note": "More than 256 inserts and removals before most objects: an implementation that finds objects by a remembered position (patch.ts, rooms.py) numbers them again on the way.",
+    "board": [
+      {"repeat": 600, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+    ],
+    "changes": [
+      {"patches": [
+        {"repeat": 300, "each": {"add": {"id": "x{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "index": 0}},
+        {"repeat": 300, "each": {"remove": "o{i}"}},
+        {"repeat": 300, "each": {"remove": "x{i}"}},
+        {"set": "o599", "props": {"x": 5}}
+      ]}
+    ],
+    "board_after": [
+      {"repeat": 299, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}, "from": 300},
+      {"id": "o599", "type": "note", "x": 5, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "An empty change does nothing",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": []}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  }
+]
