@@ -25,3 +25,6 @@ playwright-report/
 
 # Claude Code: the project settings in .claude/settings.json are shared, these are personal.
 .claude/settings.local.json
+
+# Personal UI sketches and screenshots, kept out of the repository.
+ui-ideas/
