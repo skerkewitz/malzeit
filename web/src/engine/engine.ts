@@ -7,7 +7,7 @@ import { newId } from "./ids";
 import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, MAX_SOURCE } from "./format";
 import { Diagrams, STARTER_SOURCE, worthAsking, type Drawing } from "./mermaid";
-import { DEFAULT_PICTURE_SETTINGS, encodePicture, newImageSize, Pictures, type EncodeReport, type PictureSettings } from "./picture";
+import { DEFAULT_PICTURE_SETTINGS, encodePicture, MAX_PASTED_PIXELS, newImageSize, Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import { drawObject, type DiagramLook, type PictureLook } from "./render";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
@@ -751,11 +751,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const made: { name: string; w: number; h: number }[] = [];
     let unreadable = 0;
     let tooLarge = 0;
+    let tooManyPixels = 0;
     for (const file of files) {
       const result = await encodePicture(file, pictureSettings);
       if (result.report) lastPicture = result.report;
       if ("error" in result) {
         if (result.error === "unreadable") unreadable++;
+        else if (result.error === "too-many-pixels") tooManyPixels++;
         else tooLarge++;
         continue;
       }
@@ -765,6 +767,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     }
     emitState();
     if (unreadable) say(unreadable === 1 && files.length === 1 ? "The picture cannot be read." : "Some pictures cannot be read.");
+    if (tooManyPixels) say(`The picture has more than ${MAX_PASTED_PIXELS / 1_000_000} million pixels, so it was not added.`);
     if (tooLarge) say(`The picture is larger than ${Math.floor(pictureSettings.maxBytes / 1048576)} MB, even made smaller, so it was not added.`);
     if (made.length === 0 || gesture.kind !== "none") return;
     // One picture centred on the point; several in a row from it, centred on it vertically.

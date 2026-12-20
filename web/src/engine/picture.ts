@@ -36,9 +36,28 @@ export const DEFAULT_PICTURE_SETTINGS: PictureSettings = {
   maxBytes: 4_194_304,
 };
 
+/** The most pixels a stored picture may declare in its header (images spec, "Received
+ * pictures with too many pixels"). malzeit stores none larger, and decoding a larger one can
+ * crash the tab. */
+export const MAX_PICTURE_PIXELS = 16_000_000;
+
+/** The most pixels a pasted or dropped PNG or JPEG may declare in its header (images spec,
+ * "Pasted pictures with too many pixels"). It is far above MAX_PICTURE_PIXELS because such a
+ * picture is the person's own and is scaled down before it is stored, so a 48-megapixel photo
+ * still works; a picture above it is refused before the browser decodes it. */
+export const MAX_PASTED_PIXELS = 100_000_000;
+
+/** Whether `bytes` are a PNG or JPEG that declares more than `limit` pixels; other bytes are
+ * left to the browser to read or refuse. */
+export function declaresMoreThan(bytes: Uint8Array, limit: number): boolean {
+  const type = sniffType(bytes);
+  const size = type && declaredSize(bytes, type);
+  return !!size && size.width * size.height > limit;
+}
+
 /** The ranges of the tuning panel's picture sliders. */
 export const PICTURE_LIMITS: Record<keyof PictureSettings, { min: number; max: number; step: number }> = {
-  maxPixels: { min: 500_000, max: 16_000_000, step: 250_000 },
+  maxPixels: { min: 500_000, max: MAX_PICTURE_PIXELS, step: 250_000 },
   pngLimit: { min: 102_400, max: 4_194_304, step: 51_200 },
   jpegQuality: { min: 0.5, max: 1, step: 0.01 },
   maxBytes: { min: 1_048_576, max: 10_485_760, step: 524_288 },
@@ -98,11 +117,13 @@ export function declaredSize(bytes: Uint8Array, type: PictureType): { width: num
   return null;
 }
 
-/** The picture of `bytes`, or null when they are not a PNG or JPEG with a size. */
+/** The picture of `bytes`, or null when they are not a PNG or JPEG with a size, or declare more
+ * than MAX_PICTURE_PIXELS pixels. Every stored picture that is read, from a file, the clipboard,
+ * the browser's storage or a room, comes through here before anything decodes it. */
 export function pictureFrom(bytes: Uint8Array): Picture | null {
   const type = sniffType(bytes);
   const size = type && declaredSize(bytes, type);
-  if (!type || !size) return null;
+  if (!type || !size || size.width * size.height > MAX_PICTURE_PIXELS) return null;
   return { name: pictureName(bytes), type, bytes, ...size };
 }
 
@@ -128,7 +149,7 @@ export interface EncodeReport {
   jpegBytes: number | null;
 }
 
-export type EncodeResult = ({ picture: Picture } | { error: "unreadable" | "too-large" }) & { report?: EncodeReport };
+export type EncodeResult = ({ picture: Picture } | { error: "unreadable" | "too-large" | "too-many-pixels" }) & { report?: EncodeReport };
 
 /** The share of the visible board a new image may take, wide and high (images spec, "Where and
  * how large an image appears"). */
@@ -159,10 +180,12 @@ function canvasBlob(canvas: HTMLCanvasElement, type: string, quality?: number): 
 /** Makes a picture from a pasted or dropped image (design, "Scaling and encoding in the
  * browser"): scaled down to the pixel budget, then a PNG, or a JPEG on white when the PNG is
  * over the limit and the JPEG is smaller. Every picture is encoded again, which also drops the
- * metadata of a photo, such as where it was taken. */
+ * metadata of a photo, such as where it was taken. A PNG or JPEG that declares more than
+ * MAX_PASTED_PIXELS pixels is refused before it is decoded. */
 export async function encodePicture(blob: Blob, settings: PictureSettings = DEFAULT_PICTURE_SETTINGS): Promise<EncodeResult> {
   let bitmap: ImageBitmap;
   try {
+    if (declaresMoreThan(new Uint8Array(await blob.arrayBuffer()), MAX_PASTED_PIXELS)) return { error: "too-many-pixels" };
     bitmap = await createImageBitmap(blob);
   } catch {
     return { error: "unreadable" };

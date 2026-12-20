@@ -3,9 +3,13 @@ import {
   budgetSize,
   choosePng,
   declaredSize,
+  declaresMoreThan,
   DEFAULT_PICTURE_SETTINGS,
+  encodePicture,
   fromBase64,
   isPictureName,
+  MAX_PASTED_PIXELS,
+  MAX_PICTURE_PIXELS,
   pictureFrom,
   pictureName,
   Pictures,
@@ -48,6 +52,32 @@ describe("picture bytes", () => {
     const bytes = pngHeader(800, 600);
     expect(pictureFrom(bytes)).toEqual({ name: pictureName(bytes), type: "image/png", bytes, width: 800, height: 600 });
     expect(pictureFrom(new Uint8Array([1, 2, 3]))).toBeNull();
+  });
+
+  it("make no picture of a header that declares more than 16 million pixels", () => {
+    // A few bytes can declare 30,000 × 30,000 pixels; decoding them can crash the tab.
+    expect(MAX_PICTURE_PIXELS).toBe(16_000_000);
+    expect(pictureFrom(pngHeader(30_000, 30_000))).toBeNull();
+    expect(pictureFrom(pngHeader(4001, 4000))).toBeNull();
+    expect(pictureFrom(jpegHeader(30_000, 30_000))).toBeNull();
+    expect(pictureFrom(jpegHeader(8000, 2001))).toBeNull();
+    expect(pictureFrom(pngHeader(4000, 4000))?.width).toBe(4000);
+    expect(pictureFrom(jpegHeader(8000, 2000))?.width).toBe(8000);
+  });
+
+  it("tell when they declare more pixels than a limit", () => {
+    expect(declaresMoreThan(pngHeader(10_001, 10_000), MAX_PASTED_PIXELS)).toBe(true);
+    expect(declaresMoreThan(jpegHeader(30_000, 30_000), MAX_PASTED_PIXELS)).toBe(true);
+    expect(declaresMoreThan(pngHeader(10_000, 10_000), MAX_PASTED_PIXELS)).toBe(false);
+    // A 48-megapixel photo is pasted and scaled down.
+    expect(declaresMoreThan(jpegHeader(8000, 6000), MAX_PASTED_PIXELS)).toBe(false);
+    expect(declaresMoreThan(new TextEncoder().encode("GIF89a"), MAX_PASTED_PIXELS)).toBe(false);
+  });
+
+  it("are refused when pasted with more than 100 million pixels, before they are decoded", async () => {
+    expect(MAX_PASTED_PIXELS).toBe(100_000_000);
+    const blob = new Blob([pngHeader(30_000, 30_000) as BlobPart], { type: "image/png" });
+    expect(await encodePicture(blob)).toEqual({ error: "too-many-pixels" });
   });
 
   it("go through base64 and back", () => {

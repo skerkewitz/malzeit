@@ -29,6 +29,9 @@ MAX_REQUEST = 4 * 1024 * 1024
 """The largest request body, in bytes: far above a batch of a drawn board's changes."""
 MAX_PICTURE = MAX_REQUEST
 """The largest picture of an image, in bytes (images spec, "Limits on room pictures")."""
+MAX_PICTURE_PIXELS = 16_000_000
+"""The most pixels a picture may declare in its header (server spec, "Limits on room
+pictures"): a browser that decodes a larger one can crash, and malzeit stores none larger."""
 MAX_ROOM_PICTURES = 100 * 1024 * 1024
 """The most bytes of pictures one room holds."""
 MAX_BOARD = 20 * 1024 * 1024
@@ -152,6 +155,42 @@ def picture_type(data: bytes) -> Optional[str]:
     return None
 
 
+def _jpeg_size(data: bytes) -> Optional[Tuple[int, int]]:
+    """The width and height in the first start-of-frame segment of a JPEG, or None."""
+    at = 2
+    while at + 4 <= len(data):
+        if data[at] != 0xFF:
+            return None
+        marker = data[at + 1]
+        if marker == 0xFF:
+            at += 1
+            continue
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+            at += 2
+            continue
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            if at + 9 > len(data):
+                return None
+            height = int.from_bytes(data[at + 5 : at + 7], "big")
+            width = int.from_bytes(data[at + 7 : at + 9], "big")
+            return width, height
+        at += 2 + int.from_bytes(data[at + 2 : at + 4], "big")
+    return None
+
+
+def declared_size(data: bytes, kind: str) -> Optional[Tuple[int, int]]:
+    """The width and height in pixels a PNG or JPEG declares in its header, read without
+    decoding it, or None when it declares none. The browser reads them the same way
+    (`declaredSize` in web/src/engine/picture.ts)."""
+    if kind == "image/png":
+        if len(data) < 24:
+            return None
+        size = (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"))
+    else:
+        size = _jpeg_size(data)
+    return size if size and size[0] > 0 and size[1] > 0 else None
+
+
 def check_picture(name: str, data: bytes) -> str:
     """Checks a picture put under `name` and returns its type; raises MessageError."""
     if not PICTURE_NAME.match(name):
@@ -161,6 +200,11 @@ def check_picture(name: str, data: bytes) -> str:
     kind = picture_type(data)
     if kind is None:
         raise MessageError("a picture is a PNG or a JPEG")
+    size = declared_size(data, kind)
+    if size is None:
+        raise MessageError("the picture does not say how large it is")
+    if size[0] * size[1] > MAX_PICTURE_PIXELS:
+        raise MessageError("the picture has more than %d pixels" % MAX_PICTURE_PIXELS, 413)
     if hashlib.sha256(data).hexdigest() != name:
         raise MessageError("the picture's bytes do not match its name")
     return kind

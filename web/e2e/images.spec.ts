@@ -132,6 +132,18 @@ test.describe("Drop a picture", () => {
   });
 });
 
+test("Pasted pictures with too many pixels: a PNG that declares 30,000 by 30,000 pixels", async ({ board, page }) => {
+  await board.drag([[100, 600], [300, 600]]);
+  const before = await board.objects();
+  // The signature and an IHDR chunk are enough: the size is read before anything decodes it.
+  const header = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52];
+  const side = [0, 0, 0x75, 0x30]; // 30,000
+  const bytes = [...header, ...side, ...side, 8, 6, 0, 0, 0, 0, 0, 0, 0];
+  await dropPictures(board, [{ name: "huge.png", type: "image/png", bytes }], 400, 300);
+  await expect(page.getByRole("alert")).toContainText("The picture has more than 100 million pixels, so it was not added.");
+  expect(await board.objects()).toEqual(before);
+});
+
 /** Pastes a 800 × 600 screenshot at (400, 350): an image at (200, 200), 400 × 300, selected. */
 async function screenshot(board: Board): Promise<ImageObject> {
   await pastePicture(board, "screenshot", 800, 600, 400, 350);
