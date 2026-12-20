@@ -27,8 +27,8 @@ jobs:
       # which would create a SHA-1 repository that cannot fetch them.
       - name: Use SHA-256 for new git repositories
         run: git config --global init.defaultObjectFormat sha256
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: Decision records
@@ -52,7 +52,7 @@ jobs:
     # API instead of fetching, and the SHA-256 object IDs do not matter here.
     container: python:${{ matrix.python }}-slim
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Server tests
         run: python -m unittest discover -s server/tests -t server -v
 
@@ -66,8 +66,8 @@ jobs:
       - name: Use SHA-256 for new git repositories
         run: git config --global init.defaultObjectFormat sha256
         working-directory: .
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -97,8 +97,8 @@ jobs:
       - name: Use SHA-256 for new git repositories
         run: git config --global init.defaultObjectFormat sha256
         working-directory: .
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -112,7 +112,7 @@ jobs:
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Chromium from the cache
         id: chromium
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
@@ -128,7 +128,7 @@ jobs:
         run: npm run e2e
       - name: Keep the traces of failed tests
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-results
           path: web/test-results/
@@ -142,8 +142,8 @@ jobs:
     steps:
       - name: Use SHA-256 for new git repositories
         run: git config --global init.defaultObjectFormat sha256
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm

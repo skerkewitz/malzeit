@@ -7,7 +7,7 @@ dependencies:
   name: sker-project
   host: github.com
   resolved_commit: 8034ae04df9d782fe17b3e689dcd5026804e0cdb
-  resolved_ref: sker-project/v1.5.0
+  resolved_ref: 8034ae04df9d782fe17b3e689dcd5026804e0cdb
   version: 1.5.0
   virtual_path: packages/sker-project
   is_virtual: true

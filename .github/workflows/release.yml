@@ -3,31 +3,40 @@ name: release
 # Pushing a tag v<version> on main makes the release: the workflow builds the zip with
 # build.sh and attaches it to a GitHub release of that tag. The tag's message is the text of
 # the release.
+#
+# Two jobs, so that only the one that makes the release can write to the repository: build
+# checks the tag, builds and tests with a read-only token and hands the zip and the release
+# text on as an artifact; release takes them and makes the GitHub release, and runs no code
+# of the repository.
 on:
   push:
     tags: ["v*"]
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
     steps:
       # The repository uses SHA-256 object IDs; actions/checkout runs "git init",
       # which would create a SHA-1 repository that cannot fetch them.
       - name: Use SHA-256 for new git repositories
         run: git config --global init.defaultObjectFormat sha256
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # All of history, to check that the tag is on main.
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Check the tag
+        id: tag
         run: |
           tag="$GITHUB_REF_NAME"
           version=$(node -p "require('./web/package.json').version")
@@ -45,16 +54,41 @@ jobs:
             echo "The tag $tag is not on main." >&2
             exit 1
           fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Build
         run: ./build.sh
       - name: Tests
         run: |
           python3 -m unittest discover -s server/tests -t server
           cd web && npm test
+      # The tag's message without a signature, as gh release create --notes-from-tag reads it.
+      - name: Release text
+        run: >
+          git tag --list "$GITHUB_REF_NAME"
+          --format='%(contents:subject)%0a%0a%(contents:body)' > release/notes.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            release/malzeit-${{ steps.tag.outputs.version }}.zip
+            release/notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: >
-          gh release create "$GITHUB_REF_NAME" "release/malzeit-$VERSION.zip"
-          --title "malzeit $VERSION" --notes-from-tag --verify-tag
+          gh release create "$GITHUB_REF_NAME" "malzeit-$VERSION.zip"
+          --title "malzeit $VERSION" --notes-file notes.md --verify-tag
