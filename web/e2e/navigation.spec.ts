@@ -67,3 +67,22 @@ test("Ctrl and wheel: they stay on the canvas, and there is no context menu", as
   });
   expect(prevented).toEqual([true, true]);
 });
+
+test("a middle-button pan pastes no selected text onto the board, a middle click into a note still does", { tag: "@regression" }, async ({ board, page }) => {
+  // On Linux, releasing the middle button pastes the text selected last (the primary selection).
+  await board.press("n");
+  await board.click(300, 300);
+  await page.keyboard.type("selected");
+  await page.mouse.dblclick(300, 300);
+  await board.press("Escape");
+  await board.drag([[600, 600], [700, 550]], { button: "middle" });
+  // The note written next comes after the pan: had it pasted, the text would be on the board.
+  await board.press("n");
+  await board.click(600, 400);
+  const field = page.locator("textarea");
+  await expect(field).toBeFocused();
+  await page.mouse.click(600, 400, { button: "middle" });
+  await expect(field).toHaveValue("selected");
+  await board.press("Escape");
+  expect((await board.objects()).map((o) => [o.type, o.text])).toEqual([["note", "selected"], ["note", "selected"]]);
+});
