@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { bindTo, boundPoint, followUps, targetAt, touchedIds } from "../src/engine/connectors";
+import { applyOp, Board, type Change, type Op } from "../src/engine/board";
+import { bindTo, boundPoint, followUps, placeBoundEnds, targetAt, touchedIds } from "../src/engine/connectors";
+import { applyPatches, type Patch } from "../src/engine/patch";
 import type { Measure } from "../src/engine/text";
 import type { BoardObject, LineObject, ShapeObject } from "../src/engine/types";
 
@@ -106,5 +108,79 @@ describe("touchedIds", () => {
       ],
     });
     expect([...ids].sort()).toEqual(["n", "r", "s"]);
+  });
+});
+
+// Changes from a room arrive in the server's order, and a browser fixes no ends of them by
+// changes of its own: where a bound end is follows from the board (connectors spec, "Ends stay
+// stuck whatever order changes arrive in"; ADR-6HRMMRE9).
+describe("bound ends in a room", () => {
+  const shape: ShapeObject = { ...rect, id: "r", x: 0, y: 0 };
+  const loose: LineObject = { id: "a", type: "arrow", x1: -200, y1: 25, x2: -50, y2: 25, width: 3, ...c };
+  const newBoard = () => new Board((objects) => placeBoundEnds(objects, measure));
+
+  /** Records `change` on `board` as the engine does: applied with its follow-ups, as one step. */
+  function record(board: Board, change: Change): Patch[] {
+    let op: Op = { kind: "update", items: [change] };
+    applyOp(board.objects, op);
+    const follow = followUps(board.objects, touchedIds(op), measure);
+    if (follow.length) {
+      const update: Op = { kind: "update", items: follow };
+      applyOp(board.objects, update);
+      op = { kind: "batch", ops: [op, update] };
+    }
+    return board.record(op);
+  }
+
+  function endOf(board: Board): { x: number; y: number } {
+    const line = board.objects.find((o) => o.id === "a") as LineObject;
+    expect(line.end?.id).toBe("r");
+    return { x: line.x2, y: line.y2 };
+  }
+
+  it("follows a target moved by someone else before the binding landed", () => {
+    const server: BoardObject[] = [shape, loose];
+    const anna = newBoard();
+    const ben = newBoard();
+    anna.replace(server);
+    ben.replace(server);
+    const move = record(anna, { before: shape, after: { ...shape, x: 300 } });
+    const bind = record(ben, { before: loose, after: { ...loose, x2: 0, y2: 25, end: { id: "r", fx: 0, fy: 0.5 } } });
+    applyPatches(server, move);
+    applyPatches(server, bind);
+    anna.receive(server);
+    ben.receive(server);
+    expect(endOf(anna)).toEqual({ x: 300, y: 25 });
+    expect(endOf(ben)).toEqual({ x: 300, y: 25 });
+    expect(anna.live().objects).toEqual([]);
+  });
+
+  it("follows the target back when the move is undone", () => {
+    const server: BoardObject[] = [shape, loose];
+    const anna = newBoard();
+    const ben = newBoard();
+    anna.replace(server);
+    ben.replace(server);
+    applyPatches(server, record(anna, { before: shape, after: { ...shape, x: 300 } }));
+    ben.receive(server);
+    const moved = ben.objects.find((o) => o.id === "r") as ShapeObject;
+    applyPatches(server, record(ben, { before: loose, after: { ...loose, x2: 300, y2: 25, end: { id: "r", fx: 0, fy: 0.5 } } }));
+    expect(moved.x).toBe(300);
+    anna.receive(server);
+    applyPatches(server, anna.undo());
+    anna.receive(server);
+    ben.receive(server);
+    expect(endOf(anna)).toEqual({ x: 0, y: 25 });
+    expect(endOf(ben)).toEqual({ x: 0, y: 25 });
+  });
+
+  it("keeps an end whose target is gone where it is, and binds it again when the delete is undone", () => {
+    const bound: LineObject = { ...loose, x2: 0, y2: 25, end: { id: "r", fx: 0, fy: 0.5 } };
+    const objects: BoardObject[] = [bound];
+    expect(placeBoundEnds(objects, measure).size).toBe(0);
+    expect(objects[0]).toBe(bound);
+    const back: BoardObject[] = [{ ...shape, x: 300 }, bound];
+    expect([...placeBoundEnds(back, measure)]).toEqual(["a"]);
+    expect((back[1] as LineObject).x2).toBe(300);
   });
 });

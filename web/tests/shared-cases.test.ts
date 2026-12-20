@@ -3,6 +3,7 @@
 // or refuses. testdata/rooms/README.md says what the files hold.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { placeBoundEnds } from "../src/engine/connectors";
 import { checkedObject } from "../src/engine/format";
 import { applyPatches, type Patch } from "../src/engine/patch";
 import type { BoardObject } from "../src/engine/types";
@@ -75,9 +76,11 @@ describe("the changes in testdata/rooms/changes/", () => {
 
   it.each(cases)("%s: %s, as a browser in the room shows it", (file, name) => {
     const c = caseOf(file, name);
-    // As RoomSession takes the welcome and each change from the server.
+    // As RoomSession takes the welcome and each change from the server, and the board puts
+    // the bound ends on their targets (ADR-6HRMMRE9).
     const objects = c.board.map(checkedObject).filter((o): o is BoardObject => o !== null);
     for (const change of accepted(c)) applyPatches(objects, drawablePatches(objects, change.patches));
+    placeBoundEnds(objects, (line, size) => line.length * size * 0.5);
     expect(objects).toEqual(c.drawn_after ?? c.board_after);
   });
 
