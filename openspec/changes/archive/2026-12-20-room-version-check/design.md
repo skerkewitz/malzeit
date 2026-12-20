@@ -125,7 +125,7 @@ case needs a rollback while tabs are open, and the record names it.
 ### Versions in the room
 
 `Room.version` is set by `Rooms.create` and raised in `join`. `Person.version` is the number
-sent with the person's last stream. A version is valid when it is an `int` (not a `bool`)
+sent when the person joined. A version is valid when it is an `int` (not a `bool`)
 from 1 to 2,147,483,647, or in the query a string of at most ten digits in that range;
 anything else is a 400. `check_version` returns `None` for a missing one.
 
@@ -149,10 +149,10 @@ already remembers per person.
 ### The fake server of the convergence test
 
 `FakeRoom` in `web/tests/convergence.test.ts` is `Room` method for method; it gets the
-version check, `outdated`, `finish` and the departed ids, and its `Wire` sends a version. A
-new step lets a browser of another version join, so the old known-gap test becomes two: one
-where an older browser is taken out before a newer one's change can reach it, and one that
-keeps the accepted case of a foreign sender. A hand-written scenario follows the four steps
+version check, `outdated`, `finish` and the departed ids, and its `Wire` sends a version. The
+step `foreign` takes a version, so the old known-gap test becomes three: an older browser is
+taken out before a newer one's change can reach it, an older browser that comes later is
+refused, and the accepted case of a foreign sender stays. A hand-written scenario follows the four steps
 of the double-applied move.
 
 ## Risks / Trade-offs
