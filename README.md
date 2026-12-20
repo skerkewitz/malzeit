@@ -63,7 +63,8 @@ selection.
 The switch at the end of the toolbar turns shape recognition on and off; the browser remembers it. While
 it is on, a pen stroke that looks like a line, an arrow, a rectangle or an ellipse becomes that
 shape when you let go of the button, in the stroke's colour and width. A rectangle or ellipse
-fills the box the stroke spans; a box drawn clearly tilted stays a stroke. Draw an arrow in
+fills the box the stroke spans. A stroke of a few straight runs, such as an L, a zigzag or a box
+drawn tilted or left open, becomes one line with a control point at each corner. Draw an arrow in
 one stroke (the line, then the two sides of the head), or draw a line and then its head as
 your next stroke. A line or arrow made this way sticks to what its ends are on. Handwriting
 stays as drawn, and a stroke smaller than 24 pixels never becomes a shape. Ctrl+Z gives back the stroke as

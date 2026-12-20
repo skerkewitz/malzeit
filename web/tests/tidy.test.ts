@@ -80,6 +80,24 @@ describe("tidy", () => {
   });
 });
 
+describe("tidy, lines with corners", () => {
+  it("makes an L a line through its corner, and an L with a head at its end an arrow with that corner", () => {
+    const ell = stroke("ell", [[100, 100], [100, 300], [400, 300]]);
+    const tip = stroke("tip", [[370, 278], [401, 301], [370, 324]]);
+    const objects: BoardObject[] = [ell, tip];
+    const alone = tidy(objects, new Set(["ell"]), 1, DEFAULT_RECOGNITION, (l) => l);
+    const lined = structuredClone(objects);
+    applyOp(lined, alone.op!);
+    expect(lined[0]).toMatchObject({ type: "connector", via: [expect.anything()] });
+    expect(lined[0]).not.toHaveProperty("endHead");
+    const both = tidy(objects, new Set(["ell", "tip"]), 1, DEFAULT_RECOGNITION, (l) => l);
+    const arrowed = structuredClone(objects);
+    applyOp(arrowed, both.op!);
+    expect(arrowed).toHaveLength(1);
+    expect(arrowed[0]).toMatchObject({ type: "connector", endHead: "arrow", via: [expect.anything()] });
+  });
+});
+
 describe("arrowFrom", () => {
   it("turns the control points round with a line whose head was drawn at its start", () => {
     const line: ConnectorObject = { id: "l", type: "connector", x1: 0, y1: 0, x2: 200, y2: 0, color: "#1971c2", width: 3, via: [{ t: 0.25, dx: 0, dy: 40 }] };

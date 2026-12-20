@@ -137,11 +137,57 @@ test.describe("strokes become shapes", () => {
     expect(await types(board)).toEqual(["stroke"]);
   });
 
-  test("A tilted box: it stays as drawn", async ({ board }) => {
+  test("A tilted box: it becomes one line through its corners, not a rectangle", async ({ board }) => {
     const a = Math.PI / 6;
     const tilt = ([x, y]: [number, number]): [number, number] => [400 + (x - 300) * Math.cos(a) - (y - 265) * Math.sin(a), 300 + (x - 300) * Math.sin(a) + (y - 265) * Math.cos(a)];
     await board.drag(wobbly(BOX.map(tilt)), { steps: 6 });
+    const line = await only(board);
+    expect(kindOf(line)).toBe("line");
+    expect((line as BoardObject & { via: unknown[] }).via).toHaveLength(3);
+  });
+
+  test("A sloppy open box: one line of four straight segments, with the gap left open", async ({ board }) => {
+    const corners: [number, number][] = [[260, 200], [450, 255], [395, 410], [175, 360], [215, 250]];
+    await board.drag(wobbly(corners), { steps: 6 });
+    const line = (await only(board)) as BoardObject & { x1: number; y1: number; x2: number; y2: number; via: { t: number; dx: number; dy: number }[] };
+    expect(kindOf(line)).toBe("line");
+    const points = [[line.x1, line.y1], ...line.via.map((v) => [line.x1 + v.t * (line.x2 - line.x1) + v.dx, line.y1 + v.t * (line.y2 - line.y1) + v.dy]), [line.x2, line.y2]];
+    expect(points).toHaveLength(5);
+    points.forEach(([x, y], i) => expect(Math.hypot(x - corners[i][0], y - corners[i][1]), `point ${i}`).toBeLessThan(10));
+    // The gap between the end and the start stays open.
+    await board.frame();
+    expect(await board.ink(235, 222, 3)).toBe(0);
+  });
+
+  test("An L: one line with a sharp corner where it turned", async ({ board }) => {
+    await board.drag(wobbly([[200, 200], [200, 400], [450, 400]]), { steps: 6 });
+    const line = (await only(board)) as BoardObject & { via: unknown[] };
+    expect(kindOf(line)).toBe("line");
+    expect(line.via).toHaveLength(1);
+    await board.frame();
+    expect(await board.ink(201, 399, 2)).toBeGreaterThan(100);
+  });
+
+  test("A tick: a small V stays as drawn", async ({ board }) => {
+    await board.drag([[300, 300], [312, 315], [340, 280]], { steps: 6 });
     expect(await types(board)).toEqual(["stroke"]);
+  });
+
+  test("A curved run: straight and then round in an arc, it stays as drawn", async ({ board }) => {
+    const arc: [number, number][] = [];
+    for (let k = 0; k <= 18; k++) arc.push([400 + 100 * Math.sin((k * Math.PI) / 18), 300 - 100 * Math.cos((k * Math.PI) / 18)]);
+    await board.drag([[200, 200], ...arc], { steps: 4 });
+    expect(await types(board)).toEqual(["stroke"]);
+  });
+
+  test("Head on an L: one arrow that keeps the corner, pointing right, and no stroke", async ({ board }) => {
+    await board.drag(wobbly([[200, 200], [200, 400], [450, 400]]), { steps: 6 });
+    expect(await types(board)).toEqual(["line"]);
+    await board.drag([[420, 380], [451, 401], [420, 422]], { steps: 6 });
+    const arrow = (await only(board)) as BoardObject & { x2: number; via: unknown[] };
+    expect(kindOf(arrow)).toBe("arrow");
+    expect(arrow.x2).toBeCloseTo(450, -1);
+    expect(arrow.via).toHaveLength(1);
   });
 
   test("Arrow between two notes: the ends stick, and moving a note moves its end", async ({ board }) => {
