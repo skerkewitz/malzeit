@@ -35,6 +35,9 @@ export const ICONS = {
   plus: "M12 6v12M6 12h12",
   panel: "M4 5h16v14H4zM15 5v14",
   copy: "M9 9h11v11H9zM5 15V4h11",
+  cut: "M6 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 15a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM8.5 7.5 20 18M8.5 16.5 20 6",
+  duplicate: "M4 4h10v10H4zM10 10h10v10H10z",
+  more: "M12 4.5a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4zM12 10.8a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4zM12 17.1a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4z",
   check: "m5 12 5 5 9-10",
   chevronDown: "m7 10 5 5 5-5",
   edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
@@ -69,6 +72,7 @@ export type IconName = keyof typeof ICONS;
 
 /** Parts of icons that are filled as well as stroked: the filled connector heads. */
 export const FILLED: Partial<Record<IconName, string>> = {
+  more: ICONS.more,
   endTriangle: "M15 7l6 5-6 5z",
   endDiamond: "M12 12l4.5-4 4.5 4-4.5 4z",
   endCircle: "M17.5 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z",

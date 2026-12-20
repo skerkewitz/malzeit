@@ -648,7 +648,7 @@
 <div class="stage" style:right="{collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
   <div class="board" bind:this={board}></div>
   {#if engine}
-    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} oneditor={openEditor} />
+    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} oneditor={openEditor} onexport={openExport} />
     <MainMenu
       {name}
       {placeholder}

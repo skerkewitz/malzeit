@@ -1,0 +1,164 @@
+<script lang="ts" module>
+  import type { IconName } from "./icons";
+
+  export interface MoreItem {
+    label: string;
+    icon: IconName;
+    /** The key shown at the end of the line, as the main menu writes it. */
+    keys: string;
+    /** Items of one group stand together; a line separates the groups. */
+    group: number;
+    run: () => void;
+  }
+</script>
+
+<script lang="ts">
+  // The More button (⋮) at the end of a quick bar and its menu of actions on the bar's objects,
+  // each with its key (quick-bar spec, "The More menu"). A pick runs the item and closes the
+  // menu; Escape, wherever the focus is, and a press outside close it and do nothing else. The
+  // menu opens below the button, or above it when there is no room below. The focus stays where
+  // it was, so a text being written does not end.
+  import Icon from "./Icon.svelte";
+
+  let { items }: { items: readonly MoreItem[] } = $props();
+
+  let open = $state(false);
+  let up = $state(false);
+  let root: HTMLElement | undefined = $state();
+
+  /** The height of one item and the menu's padding, to know whether it fits below. */
+  const ITEM_HEIGHT = 30;
+
+  function toggle(e: MouseEvent): void {
+    if (!open) {
+      const below = (e.currentTarget as HTMLElement).getBoundingClientRect().bottom;
+      up = below + items.length * ITEM_HEIGHT + 24 > window.innerHeight;
+    }
+    open = !open;
+  }
+
+  function choose(item: MoreItem): void {
+    open = false;
+    item.run();
+  }
+
+  function closeOutside(e: PointerEvent): void {
+    if (!open || !root || root.contains(e.target as Node)) return;
+    open = false;
+  }
+
+  /** Escape is caught before the board sees it, so the selection stays. */
+  function escape(e: KeyboardEvent): void {
+    if (open && e.key === "Escape") {
+      e.stopPropagation();
+      e.preventDefault();
+      open = false;
+    }
+  }
+
+  function arrows(e: KeyboardEvent): void {
+    if (!open || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+    e.preventDefault();
+    const list = [...(root?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? [])];
+    const at = list.indexOf(document.activeElement as HTMLButtonElement);
+    const step = e.key === "ArrowDown" ? 1 : list.length - 1;
+    list[(at + step) % list.length]?.focus();
+  }
+
+  const keepFocus = (e: MouseEvent) => e.preventDefault();
+</script>
+
+<svelte:window onpointerdowncapture={closeOutside} onkeydowncapture={escape} />
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<span class="more" bind:this={root} onkeydown={arrows}>
+  <button
+    type="button"
+    class="ui-icon-btn ui-small"
+    title="More actions"
+    aria-label="More"
+    aria-haspopup="menu"
+    aria-expanded={open}
+    onmousedown={keepFocus}
+    onclick={toggle}
+  >
+    <Icon name="more" size={15} />
+  </button>
+  {#if open}
+    <div class="menu ui-panel" class:up role="menu" aria-label="More">
+      {#each items as item, i (item.label)}
+        {#if i > 0 && item.group !== items[i - 1].group}<span class="separator" role="separator"></span>{/if}
+        <button type="button" role="menuitem" aria-label={item.label} onmousedown={keepFocus} onclick={() => choose(item)}>
+          <Icon name={item.icon} size={16} />
+          <span class="label">{item.label}</span>
+          <span class="keys">{item.keys}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+</span>
+
+<style>
+  .more {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .ui-icon-btn[aria-expanded="true"] {
+    background: var(--ui-hover);
+  }
+
+  .menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 5;
+    min-width: 200px;
+    padding: 4px;
+  }
+
+  .menu.up {
+    top: auto;
+    bottom: calc(100% + 6px);
+  }
+
+  [role="menuitem"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 30px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ui-text);
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  [role="menuitem"]:hover,
+  [role="menuitem"]:focus-visible {
+    outline: none;
+    background: var(--ui-hover);
+  }
+
+  .label {
+    flex: 1;
+  }
+
+  .keys {
+    margin-left: 16px;
+    color: var(--ui-text-3);
+    font: var(--ui-key-font);
+  }
+
+  .separator {
+    display: block;
+    height: 1px;
+    margin: 4px 0;
+    background: var(--ui-line);
+  }
+</style>

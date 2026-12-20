@@ -4,6 +4,7 @@
   // (inspector spec, "Rename the board").
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
+  import { keyLabel as keys } from "./keys";
 
   let {
     name,
@@ -47,9 +48,6 @@
 
   let open = $state(false);
   let root: HTMLDivElement | undefined = $state();
-
-  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  const keys = (k: string) => (mac ? k.replace("Ctrl+", "\u2318").replace("Shift+", "\u21e7") : k);
 
   let items: { label: string; icon: IconName; keys: string; run: () => void }[] = $derived([
     { label: "Open", icon: "open", keys: keys("Ctrl+O"), run: onopen },
