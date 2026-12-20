@@ -295,6 +295,7 @@ class RoomTest(unittest.TestCase):
         self.assertEqual(welcome["objects"], [note("n")])
         self.assertEqual(welcome["you"]["name"], "Anna")
         self.assertEqual(welcome["seq"], 0)
+        self.assertEqual(welcome["limits"], {"objects": MAX_OBJECTS, "patches": MAX_PATCHES})
 
     def test_changes_are_numbered_and_reach_everyone_in_order(self):
         anna, stefan = self.room.join("anna", "Anna", V), self.room.join("stefan", "Stefan", V)
@@ -469,6 +470,27 @@ class RoomTest(unittest.TestCase):
         with self.assertRaises(MessageError) as refused:
             self.rooms.create([note("o%d" % i) for i in range(MAX_OBJECTS + 1)], V)
         self.assertEqual(refused.exception.status, 413)
+
+    def test_a_server_can_have_other_limits_and_names_them_in_the_welcome(self):
+        rooms = Rooms(grace=0.05, max_objects=3, max_patches=2)
+        with self.assertRaises(MessageError) as refused:
+            rooms.create([note("a"), note("b"), note("c"), note("d")], V)
+        self.assertEqual(refused.exception.status, 413)
+        room = rooms.create([note("a"), note("b")], V)
+        anna = room.join("anna", "Anna", V)
+        self.assertEqual(events_of(anna)[0]["limits"], {"objects": 3, "patches": 2})
+        for patches in ([{"add": note("x")}, {"add": note("y")}], [{"remove": "zz"}] * 3):
+            with self.assertRaises(MessageError) as refused:
+                room.handle("anna", [{"type": "change", "id": "a%d" % len(patches), "patches": patches}], V)
+            self.assertEqual(refused.exception.status, 413)
+        self.assertEqual(room.objects, [note("a"), note("b")])
+        room.handle("anna", [{"type": "change", "id": "a3", "patches": [{"add": note("x")}, {"set": "a", "props": {"x": 1}}]}], V)
+        self.assertEqual(room.objects, [note("a", 1), note("b"), note("x")])
+        # A larger patch limit than the default takes a change the default refuses.
+        rooms = Rooms(grace=0.05, max_patches=MAX_PATCHES + 10)
+        room = rooms.create([], V)
+        room.join("anna", "Anna", V)
+        room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"remove": "zz"}] * (MAX_PATCHES + 10)}], V)
 
     def test_the_points_of_a_stroke_pass_as_the_browser_sent_them(self):
         # Compact text from version 4 (ADR-6HRH9JCS): the server keeps it and reads nothing in it.

@@ -15,7 +15,8 @@ Two runners read every file here:
   room of its own.
 - `web/tests/shared-cases.test.ts` (Vitest) applies each case with `applyPatches`, and again as a
   browser in the room does: the board passes the file format's check (`checkedObject`), and each
-  change passes `drawablePatches` first.
+  change passes `drawablePatches` first. It also runs the check a browser makes on its own change
+  before sending it (`exceedsLimits`), which must refuse exactly the changes refused with 413.
 
 The folder is at the top of the repository because it belongs to neither side.
 
@@ -27,6 +28,7 @@ Each file is a list of cases. Each case is an object:
 |---|---|
 | `name` | What the case shows; unique across all files |
 | `note` | Optional: why, for a case that needs it |
+| `limits` | Optional: `{"objects": n, "patches": m}`, the limits of a server started with `--max-objects` and `--max-patches`; a key left out keeps the default, 20,000 |
 | `board` | The objects of the room's board at the start, in drawing order |
 | `changes` | The changes in the order the server takes them, each `{"patches": [...]}`; a change the server refuses has `"refused"` with the HTTP status |
 | `board_after` | The server's board after all changes |
@@ -39,15 +41,16 @@ A patch is what a change message carries, as `web/src/engine/patch.ts` types it:
 |---|---|
 | `rules.json` | Several changes in a row: the last value of a property wins, deletion wins, the server's order decides (ADR-6HM0645P) |
 | `patches.json` | The patches within one change: adds at an index, removes, sets, `null`, `id` and `type`, objects that are not there, and hundreds of inserts and removals |
-| `limits.json` | At most 20,000 objects on a board and 20,000 patches in a change (status 413); a refused change applies nothing |
+| `limits.json` | At most 20,000 objects on a board and 20,000 patches in a change (status 413), and other limits a server was started with; a refused change applies nothing |
 | `drawable.json` | Objects the server takes but malzeit cannot draw, which the browsers leave out |
 
 The rules never look into the value of a property: a `set` replaces it whole, whatever it
 holds. So the cases use no stroke and depend on no shape of a stroke's points, which #33 turns
 into a compact string; a value that is a list or an object is set on a note or an arrow.
 
-A refused change never reaches a browser, so a browser runner leaves it out. A runner for a
-server checks the refusal and the board after it.
+A refused change never reaches a browser, so a browser runner leaves it out of the board; it
+checks only that the browser's own check of the limits refuses it too. A runner for a server
+checks the refusal and the board after it.
 
 ## `messages.json`
 

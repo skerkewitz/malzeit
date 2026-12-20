@@ -1,7 +1,8 @@
 // What a server that runs for weeks does to a browser: a room that expired, a server without
-// a free room, and an event stream the server closed (rooms spec, with "Empty rooms expire",
-// "A limit on the number of rooms" and "A stream that does not keep up is closed" of the
-// server spec). The other browser tests share one server with its defaults; each test here
+// a free room, a server with a smaller board, and an event stream the server closed (rooms
+// spec, with "Empty rooms expire", "A limit on the number of rooms", "Options for the board
+// limits" and "A stream that does not keep up is closed" of the server spec, and "The browser
+// checks a change against the room's limits" of the shared-board spec). The other browser tests share one server with its defaults; each test here
 // starts a server of its own, on a port the server picks, with the limits the test needs.
 import { spawn } from "node:child_process";
 import { FORMAT_VERSION } from "../src/engine/format";
@@ -74,6 +75,43 @@ test.describe("a server that holds one room", () => {
     await anna.joined();
     expect(new URL(anna.page.url()).pathname).toMatch(/^\/r\//);
     expect((await anna.objects()).map(kindOf)).toEqual(["rect"]);
+  });
+});
+
+test.describe("a server whose boards hold two objects", () => {
+  test.use({ serverOptions: ["--max-objects", "2"] });
+
+  test("A full board on a server with a smaller limit: the browser takes the change back without sending it", async ({ people }) => {
+    const stefan = await people.open("Stefan");
+    await stefan.press("r");
+    await stefan.drag([[300, 300], [400, 400]]);
+    const link = await stefan.share();
+    const anna = await people.join("Anna", link);
+    const changes: string[] = [];
+    stefan.page.on("request", (request) => {
+      const body = request.postData() ?? "";
+      if (request.method() === "POST" && body.includes('"type":"change"')) changes.push(body);
+    });
+    await stefan.drag([[500, 300], [600, 400]]);
+    await stefan.synced();
+    await expect.poll(async () => (await anna.objects()).length).toBe(2);
+    expect(changes).toHaveLength(1);
+    await stefan.drag([[700, 300], [800, 400]]);
+    await expect(stefan.page.getByRole("alert")).toContainText("The board in this room is full, so your last change was taken back.");
+    await expect.poll(async () => (await stefan.objects()).length).toBe(2);
+    await stefan.page.waitForTimeout(300);
+    expect(changes).toHaveLength(1);
+    expect(await anna.objects()).toHaveLength(2);
+  });
+
+  test("A board over the server's smaller limit is not shared", async ({ people }) => {
+    const stefan = await people.open("Stefan");
+    await stefan.press("r");
+    for (const x of [300, 450, 600]) await stefan.drag([[x, 300], [x + 100, 400]]);
+    await stefan.inspector().getByRole("button", { name: "Share", exact: true }).click();
+    await expect(stefan.page.getByRole("alert")).toContainText("The board is too large to share.");
+    expect(new URL(stefan.page.url()).pathname).toBe("/");
+    expect(await stefan.objects()).toHaveLength(3);
   });
 });
 

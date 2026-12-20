@@ -3,7 +3,7 @@ import type { Engine } from "../src/engine";
 import type { Patch } from "../src/engine/patch";
 import type { BoardObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
-import { drawablePatches, RoomSession } from "../src/room/session";
+import { DEFAULT_LIMITS, drawablePatches, exceedsLimits, limitsOf, RoomSession } from "../src/room/session";
 import { encodePoints } from "../src/engine/strokes";
 import { SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "../src/room/transport";
 import { FakeEngine } from "./fakeEngine";
@@ -96,23 +96,24 @@ class FakePictures implements RoomPictures {
   }
 }
 
-async function join(objects: BoardObject[] = [note("n")], pictures = new FakePictures()) {
+async function join(objects: BoardObject[] = [note("n")], pictures = new FakePictures(), limits?: unknown) {
   const engine = new FakeEngine();
   const transport = new FakeTransport();
   const refusedPictures: number[] = [];
+  const refused: number[] = [];
   const session = new RoomSession(
     engine as unknown as Engine,
     transport,
-    { people() {}, state() {}, welcomed() {}, following() {}, refused() {}, refusedPicture: (status) => refusedPictures.push(status) },
+    { people() {}, state() {}, welcomed() {}, following() {}, refused: (status) => refused.push(status), refusedPicture: (status) => refusedPictures.push(status) },
     "anna",
     pictures,
   );
   sessions.push(session);
   transport.state("open");
-  transport.deliver({ type: "welcome", seq: 0, objects, people: [anna, stefan], you: anna, applied: [] });
+  transport.deliver({ type: "welcome", seq: 0, objects, people: [anna, stefan], you: anna, applied: [], ...(limits === undefined ? {} : { limits }) });
   frame();
   await settle();
-  return { engine, transport, session, pictures, refusedPictures };
+  return { engine, transport, session, pictures, refusedPictures, refused };
 }
 
 /** The server's echo of the user's change number `n`, or a change from Stefan. */
@@ -228,6 +229,46 @@ describe("a room session", () => {
     await settle();
     frame();
     expect(engine.ids).toEqual(["n"]);
+  });
+
+  it("takes back a change over the limits the welcome names without sending it, and sends one within them", async () => {
+    const { engine, transport, refused } = await join([note("a"), note("b")], new FakePictures(), { objects: 3, patches: 2 });
+    engine.make({ kind: "add", items: [{ object: note("x"), index: 2 }, { object: note("y"), index: 3 }] });
+    await settle();
+    frame();
+    expect(engine.ids).toEqual(["a", "b"]);
+    expect(refused).toEqual([413]);
+    expect(transport.changes()).toHaveLength(0);
+    engine.make({ kind: "add", items: [{ object: note("x"), index: 2 }] });
+    await settle();
+    frame();
+    expect(engine.ids).toEqual(["a", "b", "x"]);
+    expect(transport.changes()).toHaveLength(1);
+    // The pending change counts: one more would make four.
+    engine.make({ kind: "add", items: [{ object: note("y"), index: 3 }] });
+    await settle();
+    frame();
+    expect(engine.ids).toEqual(["a", "b", "x"]);
+    expect(refused).toEqual([413, 413]);
+    expect(transport.changes()).toHaveLength(1);
+  });
+
+  it("sends a change above the default limits when the welcome names larger ones", async () => {
+    const board = Array.from({ length: DEFAULT_LIMITS.objects }, (_, i) => note(`o${i}`));
+    const { engine, transport, refused } = await join(board, new FakePictures(), { objects: DEFAULT_LIMITS.objects + 10, patches: DEFAULT_LIMITS.patches });
+    engine.make({ kind: "add", items: [{ object: note("x"), index: board.length }] });
+    await settle();
+    expect(transport.changes()).toHaveLength(1);
+    expect(refused).toEqual([]);
+  });
+
+  it("uses the default limits when the welcome names none", async () => {
+    const board = Array.from({ length: DEFAULT_LIMITS.objects }, (_, i) => note(`o${i}`));
+    const { engine, transport, refused } = await join(board);
+    engine.make({ kind: "add", items: [{ object: note("x"), index: board.length }] });
+    await settle();
+    expect(transport.changes()).toHaveLength(0);
+    expect(refused).toEqual([413]);
   });
 
   it("stops when the room says it uses a newer malzeit, and leaves the board as it is", async () => {
@@ -383,5 +424,27 @@ describe("drawablePatches", () => {
       { add: { ...stroke("b"), points: [1, 2, 3, 4] } },
       { set: "s", props: { points: [5, 5, 15.3, 15] } },
     ]);
+  });
+});
+
+describe("the limits of a room", () => {
+  it("are read from the welcome, each falling back to the default when it is not a whole number from 1", () => {
+    expect(DEFAULT_LIMITS).toEqual({ objects: 20_000, patches: 20_000 });
+    expect(limitsOf({ objects: 5, patches: 7 })).toEqual({ objects: 5, patches: 7 });
+    expect(limitsOf(undefined)).toEqual(DEFAULT_LIMITS);
+    expect(limitsOf({ objects: 0, patches: 1.5 })).toEqual(DEFAULT_LIMITS);
+    expect(limitsOf({ objects: "5", patches: 2 ** 53 })).toEqual(DEFAULT_LIMITS);
+    expect(limitsOf({ objects: 9, patches: -1 })).toEqual({ objects: 9, patches: DEFAULT_LIMITS.patches });
+  });
+
+  it("count the patches of a change and the objects after it, not on the way", () => {
+    const limits = { objects: 2, patches: 3 };
+    const board = [note("a"), note("b")];
+    expect(exceedsLimits(board, [{ add: note("c") }], limits)).toBe(true);
+    expect(exceedsLimits(board, [{ remove: "a" }, { add: note("c") }], limits)).toBe(false);
+    expect(exceedsLimits(board, [{ add: note("c") }, { remove: "c" }], limits)).toBe(false);
+    expect(exceedsLimits(board, [{ add: note("a", 5) }], limits)).toBe(false);
+    expect(exceedsLimits(board, Array.from({ length: 4 }, () => ({ remove: "zz" })), limits)).toBe(true);
+    expect(board).toEqual([note("a"), note("b")]);
   });
 });

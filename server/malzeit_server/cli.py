@@ -10,7 +10,7 @@ import os
 import sys
 from typing import TextIO
 
-from malzeit_server.rooms import EXPIRY, MAX_ROOMS, Rooms
+from malzeit_server.rooms import EXPIRY, MAX_OBJECTS, MAX_PATCHES, MAX_ROOMS, MAX_SAFE_INTEGER, Rooms
 from malzeit_server.server import ALL_INTERFACES, AppServer, local_ipv4_addresses, share_urls
 
 DEFAULT_PORT = 8080
@@ -64,6 +64,20 @@ def _count(text: str) -> int:
     return count
 
 
+def _limit(text: str) -> int:
+    """The value of --max-objects and --max-patches: a whole number from 1 up to the largest a
+    browser reads exactly, as the welcome hands it to the browsers (server spec, "Options for
+    the board limits"). Above about 200,000 the 4 MB request and the 20 MB board decide first."""
+    try:
+        count = int(text)
+    except ValueError:
+        count = 0
+    if not 1 <= count <= MAX_SAFE_INTEGER:
+        # A larger number would reach the browsers as another number.
+        raise argparse.ArgumentTypeError("%r is not a whole number from 1 to %d" % (text, MAX_SAFE_INTEGER))
+    return count
+
+
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="malzeit",
@@ -99,6 +113,22 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "one that has been empty longest (default: %(default)s)",
     )
     parser.add_argument(
+        "--max-objects",
+        type=_limit,
+        default=MAX_OBJECTS,
+        metavar="OBJECTS",
+        help="the most objects a room's board holds; a larger board is not shared and a change "
+        "that would pass it is refused (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--max-patches",
+        type=_limit,
+        default=MAX_PATCHES,
+        metavar="PATCHES",
+        help="the most patches (objects added, removed or changed) of one change; a larger change "
+        "is refused (default: %(default)s)",
+    )
+    parser.add_argument(
         "--allow-host",
         action="append",
         default=[],
@@ -117,7 +147,12 @@ def start(args: argparse.Namespace, out: TextIO, quiet: bool = False) -> AppServ
             % (args.app_dir, BUILD_COMMAND)
         )
     try:
-        rooms = Rooms(expiry=args.empty_room_hours * 3600, max_rooms=args.max_rooms)
+        rooms = Rooms(
+            expiry=args.empty_room_hours * 3600,
+            max_rooms=args.max_rooms,
+            max_objects=args.max_objects,
+            max_patches=args.max_patches,
+        )
         server = AppServer(
             (args.host, args.port), args.app_dir, quiet=quiet, rooms=rooms, allowed_hosts=args.allow_host
         )

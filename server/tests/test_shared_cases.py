@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Tuple
 
-from malzeit_server.rooms import MessageError, Room, Rooms, apply_patches, decode
+from malzeit_server.rooms import MAX_OBJECTS, MAX_PATCHES, MessageError, Room, Rooms, apply_patches, decode
 
 CASES = Path(__file__).resolve().parents[2] / "testdata" / "rooms"
 V = 3
@@ -68,7 +68,9 @@ class ChangeCasesTest(unittest.TestCase):
     def test_a_room_ends_with_the_board_of_each_case_and_refuses_what_it_says(self):
         for file, case in change_cases():
             with self.subTest(file=file, case=case["name"]):
-                room = Rooms(grace=0.05).create(case["board"], V)
+                limits = case.get("limits", {})
+                rooms = Rooms(grace=0.05, max_objects=limits.get("objects", MAX_OBJECTS), max_patches=limits.get("patches", MAX_PATCHES))
+                room = rooms.create(case["board"], V)
                 stream = room.join("anna", "Anna", V)
                 try:
                     for n, change in enumerate(case["changes"]):

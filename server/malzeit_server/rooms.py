@@ -40,7 +40,8 @@ MAX_OBJECTS = 20_000
 """The most objects of a room's board (server spec, "Limits on a room's board"): five times the
 board malzeit is measured against, nine 4K screens of handwriting (ADR-6HPH4XF4)."""
 MAX_PATCHES = 20_000
-"""The most patches of one change: the largest real change touches each object once."""
+"""The most patches of one change: the largest real change touches each object once.
+`--max-objects` and `--max-patches` set other numbers for a server (`Rooms`)."""
 MAX_DEPTH = 32
 """How deep the lists and objects of a request nest at most: far above what a board needs."""
 MAX_SAFE_INTEGER = 2**53 - 1
@@ -309,16 +310,17 @@ def _check_patch(patch: Any) -> None:
         raise MessageError("a patch adds, removes or sets")
 
 
-def check_message(msg: Any) -> Dict[str, Any]:
-    """Checks the shape of one message from a browser; raises MessageError."""
+def check_message(msg: Any, max_patches: int = MAX_PATCHES) -> Dict[str, Any]:
+    """Checks the shape of one message from a browser, a change against `max_patches`; raises
+    MessageError."""
     if not isinstance(msg, dict):
         raise MessageError("a message must be an object")
     kind = msg.get("type")
     if kind == "change":
         if not _is_id(msg.get("id")) or not isinstance(msg.get("patches"), list):
             raise MessageError("a change needs an id and patches")
-        if len(msg["patches"]) > MAX_PATCHES:
-            raise MessageError("a change has more than %d patches" % MAX_PATCHES, 413)
+        if len(msg["patches"]) > max_patches:
+            raise MessageError("a change has more than %d patches" % max_patches, 413)
         for patch in msg["patches"]:
             _check_patch(patch)
     elif kind == "progress":
@@ -586,8 +588,14 @@ class Room:
         picture_limit: int = MAX_ROOM_PICTURES,
         stream_limit: int = MAX_WAITING,
         clock: Callable[[], float] = time.monotonic,
+        max_objects: int = MAX_OBJECTS,
+        max_patches: int = MAX_PATCHES,
     ):
         self.id = room_id
+        # The most objects of the board and patches of a change (server spec, "Limits on a
+        # room's board"); the welcome names them, so that the browsers check the same.
+        self.max_objects = max_objects
+        self.max_patches = max_patches
         self.lock = threading.Lock()
         self.board = Board(objects)
         # The size of each object's JSON, so a change need not encode the whole board again.
@@ -683,6 +691,7 @@ class Room:
                         "people": [p.public() for p in self.people.values()],
                         "you": person.public(),
                         "applied": list(person.applied),
+                        "limits": {"objects": self.max_objects, "patches": self.max_patches},
                     }
                 ),
                 counted=False,
@@ -760,7 +769,7 @@ class Room:
         would make the board too large, which stops the batch there."""
         if not isinstance(messages, list):
             raise MessageError("messages must be a list")
-        checked = [check_message(m) for m in messages]
+        checked = [check_message(m, self.max_patches) for m in messages]
         version = check_version(version)
         if version is None:
             raise _sent_no_version()
@@ -787,8 +796,8 @@ class Room:
         if msg["id"] in person.applied:
             return
         plan = self.board.plan(msg["patches"])
-        if len(self.board) + plan.growth() > MAX_OBJECTS:
-            raise MessageError("the board would hold more than %d objects" % MAX_OBJECTS, 413)
+        if len(self.board) + plan.growth() > self.max_objects:
+            raise MessageError("the board would hold more than %d objects" % self.max_objects, 413)
         sizes = {i: _size(o) for i, o in plan.changed.items() if o is not None}
         size = self.size - sum(self.sizes.get(i, 0) for i in plan.changed) + sum(sizes.values())
         if size > MAX_BOARD:
@@ -860,8 +869,12 @@ class Rooms:
         max_rooms: int = MAX_ROOMS,
         stream_limit: int = MAX_WAITING,
         clock: Callable[[], float] = time.monotonic,
+        max_objects: int = MAX_OBJECTS,
+        max_patches: int = MAX_PATCHES,
     ):
         self.grace = grace
+        self.max_objects = max_objects
+        self.max_patches = max_patches
         self.keepalive = keepalive
         self.picture_limit = picture_limit
         self.expiry = expiry
@@ -886,9 +899,12 @@ class Rooms:
             raise MessageError("this page is from an older malzeit and sends no version; reload the page", OUTDATED)
         if _size(objects) > MAX_BOARD:
             raise MessageError("the board is larger than %d bytes" % MAX_BOARD, 413)
-        if len(objects) > MAX_OBJECTS:
-            raise MessageError("the board holds more than %d objects" % MAX_OBJECTS, 413)
-        room = Room(str(uuid.uuid4()), objects, version, self.grace, self.picture_limit, self.stream_limit, self.clock)
+        if len(objects) > self.max_objects:
+            raise MessageError("the board holds more than %d objects" % self.max_objects, 413)
+        room = Room(
+            str(uuid.uuid4()), objects, version, self.grace, self.picture_limit, self.stream_limit, self.clock,
+            self.max_objects, self.max_patches,
+        )
         with self._lock:
             self._sweep()
             while len(self._rooms) >= self.max_rooms:

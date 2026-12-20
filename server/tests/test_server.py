@@ -141,19 +141,24 @@ class StartTest(unittest.TestCase):
         server = cli.start(args, io.StringIO(), quiet=True)
         try:
             self.assertEqual((server.rooms.expiry, server.rooms.max_rooms), (24 * 3600, 100))
+            self.assertEqual((server.rooms.max_objects, server.rooms.max_patches), (20_000, 20_000))
         finally:
             server.server_close()
         args = cli.parse_args(
             ["--host", "127.0.0.1", "--port", "0", "--app-dir", self.folder.app, "--empty-room-hours", "0.5", "--max-rooms", "3"]
+            + ["--max-objects", "500", "--max-patches", "9007199254740991"]
         )
         server = cli.start(args, io.StringIO(), quiet=True)
         try:
             self.assertEqual((server.rooms.expiry, server.rooms.max_rooms), (1800, 3))
+            self.assertEqual((server.rooms.max_objects, server.rooms.max_patches), (500, 9007199254740991))
         finally:
             server.server_close()
 
     def test_room_options_are_checked(self):
-        for option, values in (("--empty-room-hours", ["0", "-1", "soon", "inf", "nan"]), ("--max-rooms", ["0", "-5", "1.5", "many"])):
+        for option, values in (("--empty-room-hours", ["0", "-1", "soon", "inf", "nan"]), ("--max-rooms", ["0", "-5", "1.5", "many"])) + tuple(
+            (option, ["0", "-5", "1.5", "many", "", "9007199254740992", "1e6"]) for option in ("--max-objects", "--max-patches")
+        ):
             for value in values:
                 with self.subTest(option=option, value=value):
                     error = io.StringIO()

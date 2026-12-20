@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { checkedObject } from "../src/engine/format";
 import { applyPatches, type Patch } from "../src/engine/patch";
 import type { BoardObject } from "../src/engine/types";
-import { drawablePatches } from "../src/room/session";
+import { DEFAULT_LIMITS, drawablePatches, exceedsLimits } from "../src/room/session";
 
 const CASES = new URL("../../testdata/rooms/", import.meta.url);
 
@@ -17,6 +17,7 @@ interface Change {
 
 interface Case {
   name: string;
+  limits?: { objects?: number; patches?: number };
   board: BoardObject[];
   changes: Change[];
   board_after: BoardObject[];
@@ -78,6 +79,18 @@ describe("the changes in testdata/rooms/changes/", () => {
     const objects = c.board.map(checkedObject).filter((o): o is BoardObject => o !== null);
     for (const change of accepted(c)) applyPatches(objects, drawablePatches(objects, change.patches));
     expect(objects).toEqual(c.drawn_after ?? c.board_after);
+  });
+
+  // The browser checks its own change against the room's limits before sending it, and must
+  // refuse exactly what the server refuses with 413.
+  it.each(cases)("%s: %s, as a browser checks its own changes against the limits", (file, name) => {
+    const c = caseOf(file, name);
+    const limits = { ...DEFAULT_LIMITS, ...c.limits };
+    const objects = c.board.map(checkedObject).filter((o): o is BoardObject => o !== null);
+    for (const change of c.changes) {
+      expect(exceedsLimits(objects, change.patches, limits)).toBe(change.refused === 413);
+      if (change.refused === undefined) applyPatches(objects, drawablePatches(objects, change.patches));
+    }
   });
 });
 
