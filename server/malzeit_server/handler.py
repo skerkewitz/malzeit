@@ -182,7 +182,7 @@ class AppHandler(SimpleHTTPRequestHandler):
         self.end_headers()
 
     def _events(self, room_id: str) -> None:
-        """The event stream of one person in a room (Server-Sent Events, ADR-6HK9Y7A7)."""
+        """The event stream of one person in a room (Server-Sent Events, ADR-6HPH4VR6)."""
         query = parse_qs(urlsplit(self.path).query)
         try:
             room = self._room(room_id)

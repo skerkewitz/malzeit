@@ -1,6 +1,6 @@
-// How a room's messages travel: Server-Sent Events from the server, POST to it (ADR-6HK9Y7A7).
-// Everything above this file sees only the Transport interface and JSON messages, so that a
-// WebSocket can take its place by replacing this file.
+// How a room's messages travel: Server-Sent Events from the server, POST to it (ADR-6HPH4VR6).
+// Everything above this file sees only the Transport interface and JSON messages, so that
+// another transport can take its place by replacing this file.
 
 /** Whether the room can be reached: still joining, joined, lost for now, or gone for good. */
 export type TransportState = "connecting" | "open" | "lost" | "gone";
