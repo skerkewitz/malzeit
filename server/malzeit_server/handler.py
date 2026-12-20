@@ -13,7 +13,7 @@ from http.server import SimpleHTTPRequestHandler
 from typing import ClassVar
 from urllib.parse import parse_qs, urlsplit
 
-from malzeit_server.rooms import MAX_REQUEST, PICTURE_NAME, MessageError, Room, decode
+from malzeit_server.rooms import MAX_REQUEST, PICTURE_NAME, MessageError, Room, decode, version_from_query
 
 # Set explicitly: on Windows, Python takes content types from the registry, where .js is
 # sometimes text/plain, and browsers refuse to run module scripts served that way.
@@ -104,12 +104,12 @@ class AppHandler(SimpleHTTPRequestHandler):
             if messages:
                 room = self._room(messages.group(1))
                 if not isinstance(body, dict):
-                    raise MessageError("a batch is an object with client and messages")
-                room.handle(body.get("client"), body.get("messages"))
+                    raise MessageError("a batch is an object with client, version and messages")
+                room.handle(body.get("client"), body.get("messages"), body.get("version"))
                 return self._empty(204)
             if not isinstance(body, dict):
-                raise MessageError("a new room is an object with objects")
-            room = self.server.rooms.create(body.get("objects"))
+                raise MessageError("a new room is an object with objects and version")
+            room = self.server.rooms.create(body.get("objects"), body.get("version"))
             return self._json(201, {"id": room.id})
         except MessageError as error:
             return self.send_error(error.status, str(error))
@@ -183,7 +183,8 @@ class AppHandler(SimpleHTTPRequestHandler):
         try:
             room = self._room(room_id)
             client = query.get("client", [""])[0]
-            stream = room.join(client, query.get("name", [""])[0])
+            version = version_from_query(query.get("version", [""])[0])
+            stream = room.join(client, query.get("name", [""])[0], version)
         except MessageError as error:
             return self.send_error(error.status, str(error))
         self.send_response(200)

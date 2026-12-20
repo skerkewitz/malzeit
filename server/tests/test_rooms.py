@@ -29,6 +29,7 @@ from malzeit_server.rooms import (
     apply_patches,
     decode,
     encode,
+    version_from_query,
 )
 from malzeit_server.server import AppServer
 
@@ -40,6 +41,8 @@ def note(id, x=0):
 
 
 HOUR = 3600.0
+V = 3
+"""The malzeit version the browsers of these tests send."""
 
 
 def _not_json(name):
@@ -89,7 +92,7 @@ def wait_until(condition, timeout=5.0):
 
 
 def leave(room, client):
-    room.handle(client, [{"type": "leave"}])
+    room.handle(client, [{"type": "leave"}], V)
 
 
 NOT_NUMBERS = ["NaN", "Infinity", "-Infinity"]
@@ -185,16 +188,16 @@ class PatchTest(unittest.TestCase):
 class RoomTest(unittest.TestCase):
     def setUp(self):
         self.rooms = Rooms(grace=0.05)
-        self.room = self.rooms.create([note("n")])
+        self.room = self.rooms.create([note("n")], V)
 
     def test_room_ids_are_random_uuids(self):
-        other = self.rooms.create([])
+        other = self.rooms.create([], V)
         self.assertRegex(self.room.id, r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
         self.assertNotEqual(self.room.id, other.id)
         self.assertIs(self.rooms.get(self.room.id), self.room)
 
     def test_welcome_has_the_board_and_the_people(self):
-        anna = self.room.join("anna", "Anna")
+        anna = self.room.join("anna", "Anna", V)
         welcome = events_of(anna)[0]
         self.assertEqual(welcome["type"], "welcome")
         self.assertEqual(welcome["objects"], [note("n")])
@@ -202,10 +205,10 @@ class RoomTest(unittest.TestCase):
         self.assertEqual(welcome["seq"], 0)
 
     def test_changes_are_numbered_and_reach_everyone_in_order(self):
-        anna, stefan = self.room.join("anna", "Anna"), self.room.join("stefan", "Stefan")
+        anna, stefan = self.room.join("anna", "Anna", V), self.room.join("stefan", "Stefan", V)
         events_of(anna), events_of(stefan)
-        self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"set": "n", "props": {"x": 10}}]}])
-        self.room.handle("stefan", [{"type": "change", "id": "s1", "patches": [{"set": "n", "props": {"x": 20}}]}])
+        self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"set": "n", "props": {"x": 10}}]}], V)
+        self.room.handle("stefan", [{"type": "change", "id": "s1", "patches": [{"set": "n", "props": {"x": 20}}]}], V)
         for stream in (anna, stefan):
             changes = [e for e in events_of(stream) if e["type"] == "change"]
             self.assertEqual([(c["seq"], c["from"], c["id"]) for c in changes], [(1, "anna", "a1"), (2, "stefan", "s1")])
@@ -213,20 +216,54 @@ class RoomTest(unittest.TestCase):
         self.assertEqual(self.room.objects[0]["x"], 20)
 
     def test_a_change_sent_again_is_applied_once(self):
-        anna = self.room.join("anna", "Anna")
+        anna = self.room.join("anna", "Anna", V)
         change = {"type": "change", "id": "a1", "patches": [{"add": note("m")}]}
-        self.room.handle("anna", [change])
-        self.room.handle("anna", [change])
+        self.room.handle("anna", [change], V)
+        self.room.handle("anna", [change], V)
         self.assertEqual([o["id"] for o in self.room.objects], ["n", "m"])
         self.assertEqual(len([e for e in events_of(anna) if e["type"] == "change"]), 1)
         # A reconnect is told which changes arrived.
-        self.assertEqual(events_of(self.room.join("anna", "Anna"))[0]["applied"], ["a1"])
+        self.assertEqual(events_of(self.room.join("anna", "Anna", V))[0]["applied"], ["a1"])
+
+    def test_back_after_a_long_drop(self):
+        # Server spec, "A change is applied once": Anna's move was applied, her answer and
+        # stream were lost, and she stayed away past the grace period.
+        anna, stefan = self.room.join("anna", "Anna", V), self.room.join("stefan", "Stefan", V)
+        move = {"type": "change", "id": "a1", "patches": [{"set": "n", "props": {"x": 50}}]}
+        self.room.handle("anna", [move], V)
+        self.room.close_stream("anna", anna)
+        time.sleep(0.2)
+        self.assertNotIn("anna", self.room.people)
+        self.room.handle("stefan", [{"type": "change", "id": "s1", "patches": [{"set": "n", "props": {"x": 90}}]}], V)
+        welcome = events_of(self.room.join("anna", "Anna", V))[0]
+        self.assertEqual(welcome["applied"], ["a1"])
+        self.room.handle("anna", [move], V)
+        self.assertEqual(self.room.objects[0]["x"], 90)
+        self.assertEqual([e["id"] for e in events_of(stefan) if e["type"] == "change"], ["a1", "s1"])
+
+    def test_the_ids_of_those_who_left_have_a_bound(self):
+        from malzeit_server import rooms as module
+
+        bound, module.REMEMBERED_DEPARTED = module.REMEMBERED_DEPARTED, 3
+        try:
+            for client, count in (("anna", 2), ("stefan", 2), ("tom", 1)):
+                self.room.join(client, client, V)
+                self.room.handle(client, [{"type": "change", "id": "%s%d" % (client, i), "patches": []} for i in range(count)], V)
+                self.room.handle(client, [{"type": "leave"}], V)
+            # Anna left first and is forgotten; Stefan and Tom hold the three ids.
+            self.assertEqual(list(self.room.departed), ["stefan", "tom"])
+            self.assertEqual(self.room.departed_ids, 3)
+            self.assertEqual(events_of(self.room.join("anna", "Anna", V))[0]["applied"], [])
+            self.assertEqual(events_of(self.room.join("stefan", "Stefan", V))[0]["applied"], ["stefan0", "stefan1"])
+            self.assertEqual((list(self.room.departed), self.room.departed_ids), (["tom"], 1))
+        finally:
+            module.REMEMBERED_DEPARTED = bound
 
     def test_progress_and_pointers_go_to_the_others_only(self):
-        anna, stefan = self.room.join("anna", "Anna"), self.room.join("stefan", "Stefan")
+        anna, stefan = self.room.join("anna", "Anna", V), self.room.join("stefan", "Stefan", V)
         events_of(anna), events_of(stefan)
-        self.room.handle("anna", [{"type": "presence", "pointer": {"x": 1, "y": 2}, "view": {"x": 0, "y": 0, "w": 10, "h": 10}}])
-        self.room.handle("anna", [{"type": "progress", "objects": [note("p")], "hidden": ["n"]}])
+        self.room.handle("anna", [{"type": "presence", "pointer": {"x": 1, "y": 2}, "view": {"x": 0, "y": 0, "w": 10, "h": 10}}], V)
+        self.room.handle("anna", [{"type": "progress", "objects": [note("p")], "hidden": ["n"]}], V)
         self.assertEqual(events_of(anna), [])
         got = events_of(stefan)
         self.assertEqual([e["type"] for e in got], ["presence", "progress"])
@@ -235,7 +272,7 @@ class RoomTest(unittest.TestCase):
 
     def test_nine_people_get_eight_different_colours_first(self):
         for i in range(9):
-            self.room.join("p%d" % i, "Tom")
+            self.room.join("p%d" % i, "Tom", V)
         colours = [p.colour for p in self.room.people.values()]
         self.assertEqual(sorted(colours[:8]), sorted(COLOURS))
         self.assertEqual(len(self.room.people), 9)
@@ -243,13 +280,13 @@ class RoomTest(unittest.TestCase):
     def test_names_are_checked(self):
         for bad in ["", "   ", "x" * 41]:
             with self.assertRaises(MessageError):
-                self.room.join("anna", bad)
-        self.room.join("anna", "x" * 40)
+                self.room.join("anna", bad, V)
+        self.room.join("anna", "x" * 40, V)
         with self.assertRaises(MessageError):
-            self.room.join("bad id!", "Anna")
+            self.room.join("bad id!", "Anna", V)
 
     def test_a_person_leaves_after_the_grace_period(self):
-        anna, stefan = self.room.join("anna", "Anna"), self.room.join("stefan", "Stefan")
+        anna, stefan = self.room.join("anna", "Anna", V), self.room.join("stefan", "Stefan", V)
         events_of(stefan)
         self.room.close_stream("anna", anna)
         time.sleep(0.2)
@@ -257,36 +294,36 @@ class RoomTest(unittest.TestCase):
         self.assertEqual(events_of(stefan), [{"type": "left", "client": "anna"}])
 
     def test_a_reconnect_within_the_grace_period_keeps_the_colour(self):
-        anna, stefan = self.room.join("anna", "Anna"), self.room.join("stefan", "Stefan")
+        anna, stefan = self.room.join("anna", "Anna", V), self.room.join("stefan", "Stefan", V)
         colour = self.room.people["anna"].colour
         events_of(stefan)
         self.room.close_stream("anna", anna)
-        self.room.join("anna", "Anna")
+        self.room.join("anna", "Anna", V)
         time.sleep(0.2)
         self.assertEqual(self.room.people["anna"].colour, colour)
         self.assertEqual(events_of(stefan), [])
 
     def test_leave_message_leaves_at_once(self):
-        self.room.join("anna", "Anna")
-        stefan = self.room.join("stefan", "Stefan")
+        self.room.join("anna", "Anna", V)
+        stefan = self.room.join("stefan", "Stefan", V)
         events_of(stefan)
-        self.room.handle("anna", [{"type": "leave"}])
+        self.room.handle("anna", [{"type": "leave"}], V)
         self.assertEqual(events_of(stefan), [{"type": "left", "client": "anna"}])
 
     def test_empty_room_keeps_its_board(self):
-        anna = self.room.join("anna", "Anna")
-        self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": note("m")}]}])
+        anna = self.room.join("anna", "Anna", V)
+        self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": note("m")}]}], V)
         self.room.close_stream("anna", anna)
         time.sleep(0.2)
         self.assertEqual(self.room.people, {})
-        welcome = events_of(self.rooms.get(self.room.id).join("stefan", "Stefan"))[0]
+        welcome = events_of(self.rooms.get(self.room.id).join("stefan", "Stefan", V))[0]
         self.assertEqual([o["id"] for o in welcome["objects"]], ["n", "m"])
 
     def test_restart_has_no_rooms(self):
         self.assertIsNone(Rooms().get(self.room.id))
 
     def test_wrong_messages_are_refused_whole(self):
-        self.room.join("anna", "Anna")
+        self.room.join("anna", "Anna", V)
         for batch in [
             "x",
             [{"type": "shout"}],
@@ -295,36 +332,135 @@ class RoomTest(unittest.TestCase):
             [{"type": "change", "id": "ok", "patches": [{"remove": "n"}]}, {"type": "presence", "pointer": {"x": "1"}}],
         ]:
             with self.assertRaises(MessageError):
-                self.room.handle("anna", batch)
+                self.room.handle("anna", batch, V)
         self.assertEqual(self.room.objects, [note("n")])
         with self.assertRaises(MessageError) as refused:
-            self.room.handle("nobody", [])
+            self.room.handle("nobody", [], V)
         self.assertEqual(refused.exception.status, 403)
 
     def test_the_board_has_a_size_limit(self):
         from malzeit_server import rooms as module
 
-        self.room.join("anna", "Anna")
+        self.room.join("anna", "Anna", V)
         limit, module.MAX_BOARD = module.MAX_BOARD, 2000
         try:
             big = dict(note("big"), text="x" * 3000)
             with self.assertRaises(MessageError) as refused:
-                self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": big}]}])
+                self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": big}]}], V)
             self.assertEqual(refused.exception.status, 413)
             self.assertEqual(self.room.objects, [note("n")])
         finally:
             module.MAX_BOARD = limit
 
     def test_a_lone_surrogate_stays_in_the_board_and_the_welcome(self):
-        anna = self.room.join("anna", "Anna")
+        anna = self.room.join("anna", "Anna", V)
         events_of(anna)
         half = dict(note("half"), text=LONE_SURROGATE)
-        self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": half}]}])
+        self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": half}]}], V)
         self.assertEqual(events_of(anna)[0]["patches"], [{"add": half}])
-        stefan = self.room.join("stefan", "Stefan")
+        stefan = self.room.join("stefan", "Stefan", V)
         welcome = stefan.get_nowait()
         welcome.encode("utf-8")
         self.assertEqual(as_a_browser(welcome[len("data: "):])["objects"], [note("n"), half])
+
+
+class VersionTest(unittest.TestCase):
+    """Server spec, "A room's malzeit version", "A newer browser raises the room's version"
+    and "A page that sends no version"."""
+
+    def setUp(self):
+        self.rooms = Rooms(grace=0.05)
+
+    def test_an_older_browser_joins(self):
+        room = self.rooms.create([], 4)
+        anna = room.join("anna", "Anna", 4)
+        events_of(anna)
+        with self.assertRaises(MessageError) as refused:
+            room.join("stefan", "Stefan", 3)
+        self.assertEqual(refused.exception.status, 409)
+        self.assertEqual(list(room.people), ["anna"])
+        self.assertEqual(events_of(anna), [])
+
+    def test_the_same_version(self):
+        room = self.rooms.create([note("n")], 3)
+        room.join("anna", "Anna", 3)
+        self.assertEqual(events_of(room.join("stefan", "Stefan", 3))[0]["objects"], [note("n")])
+
+    def test_a_newer_browser_joins(self):
+        room = self.rooms.create([note("n")], 3)
+        anna, tom = room.join("anna", "Anna", 3), room.join("tom", "Tom", 3)
+        events_of(anna), events_of(tom)
+        stefan = room.join("stefan", "Stefan", 4)
+        self.assertEqual(room.version, 4)
+        # Each older stream gets `outdated` and then ends; the event names the room's version.
+        for stream in (anna, tom):
+            self.assertEqual(stream.get(timeout=1), encode({"type": "outdated", "version": 4}))
+            self.assertIsNone(stream.get(timeout=1))
+        self.assertEqual(list(room.people), ["stefan"])
+        self.assertEqual([p["client"] for p in events_of(stefan)[0]["people"]], ["stefan"])
+
+    def test_annas_next_message(self):
+        room = self.rooms.create([note("n")], 3)
+        room.join("anna", "Anna", 3)
+        room.join("stefan", "Stefan", 4)
+        with self.assertRaises(MessageError) as refused:
+            room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"remove": "n"}]}], 3)
+        self.assertEqual(refused.exception.status, 409)
+        self.assertEqual(room.objects, [note("n")])
+        with self.assertRaises(MessageError) as again:
+            room.join("anna", "Anna", 3)
+        self.assertEqual(again.exception.status, 409)
+
+    def test_an_outdated_stream_that_is_not_read_ends_after_the_grace_period(self):
+        room = self.rooms.create([], 3)
+        anna = room.join("anna", "Anna", 3)
+        room.join("stefan", "Stefan", 4)
+        time.sleep(0.2)
+        self.assertTrue(anna.ended)
+        self.assertIsNone(anna.get(timeout=0))
+
+    def test_a_tab_of_malzeit_0_2_0(self):
+        room = self.rooms.create([], 3)
+        room.join("anna", "Anna", 3)
+        for request in (lambda: room.handle("anna", [], None), lambda: room.handle("", [], None), lambda: room.join("tom", "Tom", None)):
+            with self.assertRaises(MessageError) as refused:
+                request()
+            self.assertEqual(refused.exception.status, 404)
+        self.assertEqual(list(room.people), ["anna"])
+
+    def test_a_new_room_without_a_version(self):
+        with self.assertRaises(MessageError) as refused:
+            self.rooms.create([note("n")], None)
+        self.assertEqual(refused.exception.status, 409)
+        self.assertEqual(len(self.rooms), 0)
+
+    def test_a_version_is_a_whole_number_in_range(self):
+        room = self.rooms.create([], 3)
+        for bad in (0, -1, 2**31, 3.0, "3", True, [3]):
+            for request in (lambda: self.rooms.create([], bad), lambda: room.join("anna", "Anna", bad), lambda: room.handle("anna", [], bad)):
+                with self.assertRaises(MessageError) as refused:
+                    request()
+                self.assertEqual(refused.exception.status, 400, bad)
+        self.assertEqual(version_from_query("2147483647"), 2**31 - 1)
+        self.assertIsNone(version_from_query(""))
+        for bad in ("0", "2147483648", "12345678901", "3a", "-3", "\u00b3", " 3"):
+            with self.assertRaises(MessageError):
+                version_from_query(bad)
+
+    def test_a_higher_version_than_any_is_accepted(self):
+        room = self.rooms.create([], 3)
+        room.join("anna", "Anna", 2**31 - 1)
+        self.assertEqual(room.version, 2**31 - 1)
+
+    def test_a_version_probe_without_a_place_in_the_room(self):
+        # What the browser's probe after a refused stream gets: 409 for an older version, 403
+        # for its own, which is a drop for now.
+        room = self.rooms.create([], 4)
+        with self.assertRaises(MessageError) as older:
+            room.handle("", [], 3)
+        with self.assertRaises(MessageError) as same:
+            room.handle("", [], 4)
+        self.assertEqual((older.exception.status, same.exception.status), (409, 403))
 
 
 class ExpiryTest(unittest.TestCase):
@@ -333,14 +469,14 @@ class ExpiryTest(unittest.TestCase):
     def setUp(self):
         self.clock = Clock()
         self.rooms = Rooms(grace=0.01, clock=self.clock)
-        self.room = self.rooms.create([note("n")])
+        self.room = self.rooms.create([note("n")], V)
 
     def test_the_default_is_24_hours(self):
         self.assertEqual(EXPIRY, 24 * HOUR)
         self.assertEqual(Rooms().expiry, 24 * HOUR)
 
     def test_a_day_after_the_call(self):
-        self.room.join("anna", "Anna")
+        self.room.join("anna", "Anna", V)
         leave(self.room, "anna")
         # Empty room: an hour later it is there with its board.
         self.clock.forward(1 * HOUR)
@@ -350,16 +486,16 @@ class ExpiryTest(unittest.TestCase):
         self.assertEqual(len(self.rooms), 0)
 
     def test_back_in_time(self):
-        self.room.join("anna", "Anna")
-        self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": note("m")}]}])
+        self.room.join("anna", "Anna", V)
+        self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": note("m")}]}], V)
         leave(self.room, "anna")
         self.clock.forward(23 * HOUR)
-        self.rooms.get(self.room.id).join("stefan", "Stefan")
+        self.rooms.get(self.room.id).join("stefan", "Stefan", V)
         self.clock.forward(1 * HOUR)
         leave(self.room, "stefan")
         # The time counts from when the last person left, not from the first time.
         self.clock.forward(23 * HOUR)
-        welcome = events_of(self.rooms.get(self.room.id).join("anna", "Anna"))[0]
+        welcome = events_of(self.rooms.get(self.room.id).join("anna", "Anna", V))[0]
         self.assertEqual([o["id"] for o in welcome["objects"]], ["n", "m"])
         leave(self.room, "anna")
         self.clock.forward(24 * HOUR)
@@ -372,8 +508,8 @@ class ExpiryTest(unittest.TestCase):
         self.assertIsNone(self.rooms.get(self.room.id))
 
     def test_a_long_call(self):
-        self.room.join("anna", "Anna")
-        self.room.join("stefan", "Stefan")
+        self.room.join("anna", "Anna", V)
+        self.room.join("stefan", "Stefan", V)
         self.clock.forward(30 * HOUR)
         self.assertEqual(self.rooms.sweep(), 0)
         self.assertIs(self.rooms.get(self.room.id), self.room)
@@ -384,8 +520,8 @@ class ExpiryTest(unittest.TestCase):
 
     def test_another_time(self):
         rooms = Rooms(expiry=2 * HOUR, clock=self.clock)
-        room = rooms.create([])
-        room.join("anna", "Anna")
+        room = rooms.create([], V)
+        room.join("anna", "Anna", V)
         leave(room, "anna")
         self.clock.forward(1 * HOUR)
         self.assertIs(rooms.get(room.id), room)
@@ -393,7 +529,7 @@ class ExpiryTest(unittest.TestCase):
         self.assertIsNone(rooms.get(room.id))
 
     def test_a_closed_tab_counts_from_when_the_person_left(self):
-        anna = self.room.join("anna", "Anna")
+        anna = self.room.join("anna", "Anna", V)
         self.assertIsNone(self.room.empty_since)
         self.clock.forward(5 * HOUR)
         self.room.close_stream("anna", anna)
@@ -401,11 +537,11 @@ class ExpiryTest(unittest.TestCase):
         self.assertEqual(self.room.empty_since, self.clock.now)
 
     def test_sweep_removes_the_rooms_nobody_asks_for(self):
-        busy = self.rooms.create([])
-        busy.join("anna", "Anna")
-        self.rooms.create([])
+        busy = self.rooms.create([], V)
+        busy.join("anna", "Anna", V)
+        self.rooms.create([], V)
         self.clock.forward(24 * HOUR)
-        late = self.rooms.create([])
+        late = self.rooms.create([], V)
         # Making a room removed the two that had expired.
         self.assertEqual(len(self.rooms), 2)
         self.clock.forward(24 * HOUR)
@@ -421,8 +557,8 @@ class ExpiryTest(unittest.TestCase):
         self.clock.forward(24 * HOUR)
         self.assertEqual(self.rooms.sweep(), 1)
         for call in (
-            lambda: found.join("anna", "Anna"),
-            lambda: found.handle("anna", []),
+            lambda: found.join("anna", "Anna", V),
+            lambda: found.handle("anna", [], V),
             lambda: found.put_picture(name_of(data), data),
         ):
             with self.assertRaises(MessageError) as refused:
@@ -434,7 +570,7 @@ class ExpiryTest(unittest.TestCase):
     def test_a_room_joined_in_time_is_not_removed(self):
         # The other order: the join comes first, so the room that looked expired stays.
         self.clock.forward(24 * HOUR)
-        self.room.join("anna", "Anna")
+        self.room.join("anna", "Anna", V)
         self.assertEqual(self.rooms.sweep(), 0)
         self.assertIs(self.rooms.get(self.room.id), self.room)
 
@@ -447,14 +583,14 @@ class LimitTest(unittest.TestCase):
         self.rooms = Rooms(grace=0.01, max_rooms=2, clock=self.clock)
 
     def room_left(self):
-        room = self.rooms.create([])
-        room.join("anna", "Anna")
+        room = self.rooms.create([], V)
+        room.join("anna", "Anna", V)
         leave(room, "anna")
         return room
 
     def room_in_use(self):
-        room = self.rooms.create([])
-        room.join("anna", "Anna")
+        room = self.rooms.create([], V)
+        room.join("anna", "Anna", V)
         return room
 
     def test_the_default_is_100_rooms(self):
@@ -463,31 +599,31 @@ class LimitTest(unittest.TestCase):
 
     def test_an_empty_room_gives_way(self):
         left, busy = self.room_left(), self.room_in_use()
-        third = self.rooms.create([])
+        third = self.rooms.create([], V)
         self.assertIsNone(self.rooms.get(left.id))
         self.assertIs(self.rooms.get(busy.id), busy)
         self.assertIs(self.rooms.get(third.id), third)
         # Whoever still holds the room that gave way is told it is gone.
         with self.assertRaises(MessageError) as refused:
-            left.join("anna", "Anna")
+            left.join("anna", "Anna", V)
         self.assertEqual(refused.exception.status, 404)
 
     def test_the_longest_empty_room_goes_first(self):
         # Made first, left last: what counts is since when a room is empty.
-        recent = self.rooms.create([])
-        recent.join("anna", "Anna")
+        recent = self.rooms.create([], V)
+        recent.join("anna", "Anna", V)
         hour_ago = self.room_left()
         self.clock.forward(59 * 60)
         leave(recent, "anna")
         self.clock.forward(60)
-        self.rooms.create([])
+        self.rooms.create([], V)
         self.assertIsNone(self.rooms.get(hour_ago.id))
         self.assertIs(self.rooms.get(recent.id), recent)
 
     def test_every_room_in_use(self):
         first, second = self.room_in_use(), self.room_in_use()
         with self.assertRaises(MessageError) as refused:
-            self.rooms.create([])
+            self.rooms.create([], V)
         self.assertEqual(refused.exception.status, 503)
         self.assertIn("every room", str(refused.exception))
         self.assertIs(self.rooms.get(first.id), first)
@@ -495,7 +631,7 @@ class LimitTest(unittest.TestCase):
         self.assertEqual(len(self.rooms), 2)
         # Once a room is free, the next one is made.
         leave(second, "anna")
-        self.assertIsInstance(self.rooms.create([]), Room)
+        self.assertIsInstance(self.rooms.create([], V), Room)
         self.assertIsNone(self.rooms.get(second.id))
 
 
@@ -563,42 +699,42 @@ class SlowStreamTest(unittest.TestCase):
 
     def setUp(self):
         self.rooms = Rooms(grace=0.05, stream_limit=1000)
-        self.room = self.rooms.create([note("n")])
-        self.anna = self.room.join("anna", "Anna")
+        self.room = self.rooms.create([note("n")], V)
+        self.anna = self.room.join("anna", "Anna", V)
         self.assertEqual(json.loads(self.anna.get_nowait()[len("data: "):])["type"], "welcome")
-        self.stefan = self.room.join("stefan", "Stefan")
+        self.stefan = self.room.join("stefan", "Stefan", V)
         events_of(self.stefan)
         self.assertTrue(self.anna.get_nowait())
 
     def fall_behind(self):
         """Stefan moves his pointer until more than the bound waits for Anna."""
         for x in range(30):
-            self.room.handle("stefan", [pointer(x)])
+            self.room.handle("stefan", [pointer(x)], V)
             if self.anna.ended:
                 return
         self.fail("the stream was not closed")
 
     def test_a_browser_that_stops_reading(self):
-        self.room.handle("stefan", [pointer(0)])
+        self.room.handle("stefan", [pointer(0)], V)
         self.assertFalse(self.anna.ended)
         self.assertGreater(self.anna.waiting, 0)
         self.fall_behind()
         self.assertEqual(self.anna.waiting, 0)
         self.assertEqual(self.room.people["anna"].streams, [])
         # Stefan's stream goes on, and so does the room.
-        self.room.handle("stefan", [{"type": "change", "id": "s1", "patches": [{"add": note("m")}]}])
+        self.room.handle("stefan", [{"type": "change", "id": "s1", "patches": [{"add": note("m")}]}], V)
         self.assertEqual([e["type"] for e in events_of(self.stefan)], ["change"])
         self.assertFalse(self.stefan.ended)
 
     def test_connect_again(self):
         colour = self.room.people["anna"].colour
-        self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": note("a")}]}])
+        self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": note("a")}]}], V)
         self.fall_behind()
-        self.room.handle("stefan", [{"type": "change", "id": "s1", "patches": [{"add": note("m")}]}])
+        self.room.handle("stefan", [{"type": "change", "id": "s1", "patches": [{"add": note("m")}]}], V)
         events_of(self.stefan)
         # The browser connects again within the grace period: the board as it is now, and
         # which of Anna's changes arrived, so that her browser sends only the others again.
-        welcome = events_of(self.room.join("anna", "Anna"))[0]
+        welcome = events_of(self.room.join("anna", "Anna", V))[0]
         self.assertEqual(welcome["type"], "welcome")
         self.assertEqual([o["id"] for o in welcome["objects"]], ["n", "a", "m"])
         self.assertEqual(welcome["applied"], ["a1"])
@@ -615,10 +751,10 @@ class SlowStreamTest(unittest.TestCase):
         self.assertIn({"type": "left", "client": "anna"}, events_of(self.stefan))
 
     def test_a_second_tab_of_the_same_person_goes_on(self):
-        tab = self.room.join("anna", "Anna")
+        tab = self.room.join("anna", "Anna", V)
         events_of(tab)
         for x in range(30):
-            self.room.handle("stefan", [pointer(x)])
+            self.room.handle("stefan", [pointer(x)], V)
             events_of(tab)
         self.assertTrue(self.anna.ended)
         self.assertFalse(tab.ended)
@@ -626,12 +762,12 @@ class SlowStreamTest(unittest.TestCase):
         self.assertEqual(self.room.people["anna"].streams, [tab])
 
     def test_a_welcome_larger_than_the_bound(self):
-        room = self.rooms.create([note("n%d" % i) for i in range(50)])
-        stream = room.join("anna", "Anna")
+        room = self.rooms.create([note("n%d" % i) for i in range(50)], V)
+        stream = room.join("anna", "Anna", V)
         # Not counted: a large board would otherwise end its stream on every try.
         self.assertEqual(stream.waiting, 0)
-        room.join("stefan", "Stefan")
-        room.handle("stefan", [pointer(1)])
+        room.join("stefan", "Stefan", V)
+        room.handle("stefan", [pointer(1)], V)
         self.assertFalse(stream.ended)
         welcome = json.loads(stream.get_nowait()[len("data: "):])
         self.assertEqual(len(welcome["objects"]), 50)
@@ -651,7 +787,7 @@ def name_of(data):
 
 class PictureTest(unittest.TestCase):
     def setUp(self):
-        self.room = Rooms().create([])
+        self.room = Rooms().create([], V)
 
     def refused(self, name, data):
         with self.assertRaises(MessageError) as caught:
@@ -691,7 +827,7 @@ class PictureTest(unittest.TestCase):
     def test_a_full_room_refuses_more_and_keeps_what_it_has(self):
         self.assertEqual(MAX_ROOM_PICTURES, 100 * 1024 * 1024)
         # 99 and 2 of 100 bytes stand for 99 MB and 2 MB of 100 MB.
-        room = Rooms(picture_limit=100).create([])
+        room = Rooms(picture_limit=100).create([], V)
         first = png(99)
         room.put_picture(name_of(first), first)
         second = png(10, seed=3)
@@ -703,7 +839,7 @@ class PictureTest(unittest.TestCase):
         self.assertEqual(room.picture_bytes, 99)
 
     def test_a_picture_put_twice_counts_once(self):
-        room = Rooms(picture_limit=150).create([])
+        room = Rooms(picture_limit=150).create([], V)
         data = png(100)
         room.put_picture(name_of(data), data)
         room.put_picture(name_of(data), data)
@@ -712,7 +848,7 @@ class PictureTest(unittest.TestCase):
     def test_rooms_keep_their_pictures_apart(self):
         data = png()
         self.room.put_picture(name_of(data), data)
-        self.assertIsNone(Rooms().create([]).picture(name_of(data)))
+        self.assertIsNone(Rooms().create([], V).picture(name_of(data)))
 
 
 class Events:
@@ -788,17 +924,17 @@ class RoomHttpTest(unittest.TestCase):
             conn.close()
 
     def create(self, objects):
-        status, text = self.request("POST", "/api/rooms", {"objects": objects})
+        status, text = self.request("POST", "/api/rooms", {"objects": objects, "version": V})
         self.assertEqual(status, 201)
         return json.loads(text)["id"]
 
-    def events(self, room, client, name):
-        stream = Events(self.port, "/api/rooms/%s/events?client=%s&name=%s" % (room, client, name))
+    def events(self, room, client, name, version=V):
+        stream = Events(self.port, "/api/rooms/%s/events?client=%s&name=%s&version=%s" % (room, client, name, version))
         self.streams.append(stream)
         return stream
 
-    def send(self, room, client, messages):
-        return self.request("POST", "/api/rooms/%s/messages" % room, {"client": client, "messages": messages})[0]
+    def send(self, room, client, messages, version=V):
+        return self.request("POST", "/api/rooms/%s/messages" % room, {"client": client, "version": version, "messages": messages})[0]
 
     def test_open_a_room_link(self):
         room = self.create([])
@@ -831,6 +967,30 @@ class RoomHttpTest(unittest.TestCase):
         anna.close()
         self.assertEqual(stefan.next("left")["client"], "anna")
 
+    def test_an_older_stream_is_closed_when_a_newer_browser_joins(self):
+        room = self.create([note("n")])
+        anna = self.events(room, "anna", "Anna")
+        anna.next("welcome")
+        stefan = self.events(room, "stefan", "Stefan", 4)
+        self.assertEqual([p["client"] for p in stefan.next("welcome")["people"]], ["stefan"])
+        self.assertEqual(anna.next("outdated"), {"type": "outdated", "version": 4})
+        # The server ends Anna's stream after the event; her reader sees the connection end.
+        deadline = time.time() + 5
+        while not anna.response.isclosed() and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(anna.response.isclosed())
+        self.assertEqual(self.events(room, "anna", "Anna").response.status, 409)
+        self.assertEqual(self.send(room, "", [], 3), 409)
+        self.assertEqual(self.send(room, "", [], 4), 403)
+
+    def test_a_page_without_a_version(self):
+        room = self.create([])
+        self.assertEqual(Events(self.port, "/api/rooms/%s/events?client=a&name=A" % room).response.status, 404)
+        # The probe of malzeit 0.2.0 after a refused stream.
+        self.assertEqual(self.request("POST", "/api/rooms/%s/messages" % room, {"client": "", "messages": []})[0], 404)
+        self.assertEqual(self.request("POST", "/api/rooms", {"objects": []})[0], 409)
+        self.assertEqual(Events(self.port, "/api/rooms/%s/events?client=a&name=A&version=x" % room).response.status, 400)
+
     def test_a_quiet_stream_gets_comment_lines(self):
         room = self.create([])
         anna = self.events(room, "anna", "Anna")
@@ -851,7 +1011,7 @@ class RoomHttpTest(unittest.TestCase):
         reason the server gave."""
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         try:
-            body = '{"client": "%s", "messages": %s}' % (client, messages)
+            body = '{"client": "%s", "version": %d, "messages": %s}' % (client, V, messages)
             conn.request("POST", "/api/rooms/%s/messages" % room, body=body.encode("ascii"), headers={"Content-Type": "application/json"})
             response = conn.getresponse()
             response.read()
@@ -887,7 +1047,7 @@ class RoomHttpTest(unittest.TestCase):
                 self.assertEqual(status, 400, messages % number)
                 self.assertIn("too large" if number in TOO_LARGE else number.lstrip("-"), reason)
             # A new room with such a number is not made.
-            status, _ = self.request("POST", "/api/rooms", raw=('{"objects": [{"id": "n", "type": "note", "x": %s}]}' % number).encode())
+            status, _ = self.request("POST", "/api/rooms", raw=('{"version": 3, "objects": [{"id": "n", "type": "note", "x": %s}]}' % number).encode())
             self.assertEqual(status, 400)
         self.assertEqual(self.rooms.get(room).objects, [note("n")])
         self.assert_usable(room, [anna, stefan], [note("n")])
@@ -913,7 +1073,7 @@ class RoomHttpTest(unittest.TestCase):
             person.next("change")
         self.assert_usable(room, [anna, stefan], [note("n"), half])
         # A room that starts with such a string gives its board to whoever joins.
-        status, text = self.request("POST", "/api/rooms", raw=('{"objects": [%s]}' % json.dumps(dict(note("n"), text=LONE_SURROGATE))).encode())
+        status, text = self.request("POST", "/api/rooms", raw=('{"version": 3, "objects": [%s]}' % json.dumps(dict(note("n"), text=LONE_SURROGATE))).encode())
         self.assertEqual(status, 201)
         started = json.loads(text)["id"]
         first = self.events(started, "anna", "Anna")
@@ -929,17 +1089,17 @@ class RoomHttpTest(unittest.TestCase):
             status, reason = self.raw_batch(room, "anna", '[{"type": "change", "id": "deep", "patches": [{"set": "n", "props": {"x": %s}}]}]' % deep)
             self.assertEqual(status, 400)
             self.assertIn("deeper", reason)
-            self.assertEqual(self.request("POST", "/api/rooms", raw=('{"objects": [{"id": "n", "type": "note", "x": %s}]}' % deep).encode())[0], 400)
+            self.assertEqual(self.request("POST", "/api/rooms", raw=('{"version": 3, "objects": [{"id": "n", "type": "note", "x": %s}]}' % deep).encode())[0], 400)
         self.assert_usable(room, [anna], [note("n")])
 
     def test_requests_are_checked(self):
         room = self.create([])
         missing = "00000000-0000-4000-8000-000000000000"
         self.assertEqual(self.send(missing, "anna", []), 404)
-        self.assertEqual(Events(self.port, "/api/rooms/%s/events?client=a&name=A" % missing).response.status, 404)
-        self.assertEqual(Events(self.port, "/api/rooms/%s/events?client=a&name=" % room).response.status, 400)
+        self.assertEqual(Events(self.port, "/api/rooms/%s/events?client=a&name=A&version=3" % missing).response.status, 404)
+        self.assertEqual(Events(self.port, "/api/rooms/%s/events?client=a&name=&version=3" % room).response.status, 400)
         self.assertEqual(self.send(room, "stranger", []), 403)
-        self.assertEqual(self.request("POST", "/api/rooms", {"objects": [{"type": "note"}]})[0], 400)
+        self.assertEqual(self.request("POST", "/api/rooms", {"objects": [{"type": "note"}], "version": V})[0], 400)
         # A request said to be too large is refused before its body is read.
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         conn.putrequest("POST", "/api/rooms")
@@ -1011,7 +1171,7 @@ class RoomHttpTest(unittest.TestCase):
         self.clock.forward(25 * HOUR)
         # As after a restart: 404 for the stream and for messages, which the browser takes
         # for a room that is gone, and the page for the link.
-        self.assertEqual(Events(self.port, "/api/rooms/%s/events?client=anna&name=Anna" % room).response.status, 404)
+        self.assertEqual(Events(self.port, "/api/rooms/%s/events?client=anna&name=Anna&version=3" % room).response.status, 404)
         self.assertEqual(self.send(room, "anna", []), 404)
         self.assertEqual(self.request("GET", "/r/%s" % room)[0], 200)
 
@@ -1022,7 +1182,7 @@ class RoomHttpTest(unittest.TestCase):
         anna.next("welcome")
         stefan = self.events(second, "stefan", "Stefan")
         stefan.next("welcome")
-        status, text = self.request("POST", "/api/rooms", {"objects": []})
+        status, text = self.request("POST", "/api/rooms", {"objects": [], "version": V})
         self.assertEqual(status, 503)
         self.assertIn("every room this server can hold has someone in it", text)
         # Both rooms go on.
@@ -1049,7 +1209,7 @@ class RoomHttpTest(unittest.TestCase):
         anna.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
         anna.settimeout(5)
         anna.connect(("127.0.0.1", self.port))
-        anna.sendall(("GET /api/rooms/%s/events?client=anna&name=Anna HTTP/1.1\r\nHost: x\r\n\r\n" % room).encode())
+        anna.sendall(("GET /api/rooms/%s/events?client=anna&name=Anna&version=3 HTTP/1.1\r\nHost: x\r\n\r\n" % room).encode())
         stefan.next("joined")
         threads = set(threading.enumerate()) - before
         self.assertEqual(len(threads), 1)
@@ -1107,9 +1267,9 @@ class SweepTest(unittest.TestCase):
         server = AppServer(("127.0.0.1", 0), folder.app, quiet=True, rooms=rooms, sweep_interval=0.01)
         threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
         try:
-            rooms.create([])
-            busy = rooms.create([])
-            busy.join("anna", "Anna")
+            rooms.create([], V)
+            busy = rooms.create([], V)
+            busy.join("anna", "Anna", V)
             time.sleep(0.05)
             self.assertEqual(len(rooms), 2)
             clock.forward(25 * HOUR)
@@ -1131,8 +1291,8 @@ class RoomTimingTest(unittest.TestCase):
     def test_a_lock_per_room(self):
         # Two rooms do not share a lock, so a busy room does not hold up another.
         rooms = Rooms()
-        self.assertIsNot(rooms.create([]).lock, rooms.create([]).lock)
-        self.assertIsInstance(rooms.create([]), Room)
+        self.assertIsNot(rooms.create([], V).lock, rooms.create([], V).lock)
+        self.assertIsInstance(rooms.create([], V), Room)
 
 
 if __name__ == "__main__":

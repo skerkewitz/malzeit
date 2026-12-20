@@ -51,6 +51,7 @@ const RUNS = 300;
 
 const COLOURS = ["#e03131", "#1971c2", "#2f9e44", "#e8590c", "#9c36b5", "#0c8599", "#c2255c", "#846358"];
 const REMEMBERED_CHANGES = 1000;
+const REMEMBERED_DEPARTED = 10_000;
 /** MAX_WAITING: the most characters of events that wait for one stream. */
 const MAX_WAITING = 2 * 4 * 1024 * 1024;
 
@@ -107,7 +108,7 @@ class Stream {
 
 class ServerPerson {
   streams: Stream[] = [];
-  readonly applied: string[] = [];
+  applied: string[] = [];
   constructor(
     readonly client: string,
     readonly name: string,
@@ -125,6 +126,10 @@ class FakeRoom {
   /** The grace periods that run, oldest first. They all last the same time, so they end in
    * this order (`threading.Timer` in `close_stream`). */
   readonly graces: ServerPerson[] = [];
+  /** `departed`: the applied change ids of the people who left, the one who left first
+   * first, given back when the same client joins again. */
+  private readonly departed = new Map<string, string[]>();
+  private departedIds = 0;
 
   constructor(
     objects: BoardObject[],
@@ -157,6 +162,13 @@ class FakeRoom {
     let person = this.people.get(client);
     if (!person) {
       person = new ServerPerson(client, name, this.colour());
+      const applied = this.departed.get(client);
+      if (applied) {
+        this.departed.delete(client);
+        this.departedIds -= applied.length;
+        person.applied = applied;
+        this.mark("a person who left gets their change ids back");
+      }
       this.people.set(client, person);
       this.broadcast({ type: "joined", ...person.shown() }, client);
     }
@@ -204,7 +216,20 @@ class FakeRoom {
     this.people.delete(person.client);
     for (const stream of person.streams) stream.end();
     person.streams = [];
+    this.remember(person);
     this.broadcast({ type: "left", client: person.client });
+  }
+
+  /** `_remember`: keeps the applied ids of a person who left, within REMEMBERED_DEPARTED. */
+  private remember(person: ServerPerson): void {
+    if (person.applied.length === 0) return;
+    this.departed.set(person.client, person.applied);
+    this.departedIds += person.applied.length;
+    while (this.departedIds > REMEMBERED_DEPARTED) {
+      const [client, applied] = this.departed.entries().next().value!;
+      this.departed.delete(client);
+      this.departedIds -= applied.length;
+    }
   }
 
   /** `handle`: a batch of messages from `client`, in order. Returns the HTTP status. */
@@ -688,8 +713,7 @@ class World {
   /** Checks that the server gets a browser's changes in the order they were made, which the
    * session promises (session.ts, `flush`): the boards would still agree otherwise, but on
    * something nobody drew. A session numbers its changes in its ids, `<client>-<n>`. A change
-   * that comes again is not counted: the server ignores it, or applies it once more when the
-   * person was out of the room in between and it has forgotten their ids. */
+   * that comes again is not counted: the server ignores it. */
   private inOrder(who: string, messages: Outgoing[]): void {
     let seen = this.arrived.get(who);
     if (!seen) this.arrived.set(who, (seen = { ids: new Set(), latest: 0 }));
@@ -1293,6 +1317,28 @@ describe("a room, step by step", () => {
     expect(end.server).toEqual([note("n", { x: 90 })]);
   });
 
+  it("does not apply a change twice when its sender was out of the room in between", async () => {
+    const end = await played(together([note("n")]), [
+      // a's move is applied, and a's stream and the answer to a's POST are lost together.
+      { do: "change", who: "a", changes: [{ id: "n", props: { x: 50 } }] },
+      { do: "post", who: "a" },
+      { do: "cut", who: "a" },
+      { do: "lose-post", who: "a" },
+      // a stays away longer than the grace period.
+      { do: "notice", who: "a" },
+      { do: "grace" },
+      // b moves the note on; a's move, sent again when a is back, must not move it back.
+      { do: "event", who: "b" },
+      { do: "frame", who: "b" },
+      { do: "change", who: "b", changes: [{ id: "n", props: { x: 90 } }] },
+      { do: "post", who: "b" },
+      { do: "wait", ms: RESEND_DELAY },
+      { do: "connect", who: "a" },
+    ]);
+    expect(end.problems).toEqual([]);
+    expect(end.server).toEqual([note("n", { x: 90 })]);
+  });
+
   it("ends a drag whose object a colleague deleted, and keeps the delete", async () => {
     const end = await played(together([note("n"), note("m")]), [
       { do: "drag", who: "a", changes: [{ id: "n", props: { x: 50 } }] },
@@ -1355,6 +1401,7 @@ const REACHED = [
   "the server ends a stream that does not keep up",
   "a welcome takes changes off the pending list",
   "a person is out of the room after the grace period",
+  "a person who left gets their change ids back",
   "a drag ends because its object is gone",
   "an undo or redo changes nothing",
   ...KINDS.map(([kind]) => kind),

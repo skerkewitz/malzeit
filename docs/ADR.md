@@ -42,3 +42,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HPH4WQX | [A general rule is specified once, in its own spec, for every object type](adr/6HPH4WQX-a-general-rule-is-specified-once-in-its-own-spec.md) | Accepted; amends ADR-6HK9Y0TY | 2026-12-20 |
 | ADR-6HPH4XF4 | [malzeit is for sketches, and a board is built to hold nine full 4K screens](adr/6HPH4XF4-malzeit-is-for-sketches-and-a-board-is-built-to.md) | Accepted | 2026-12-20 |
 | ADR-6HPJB6KJ | [malzeit runs on a laptop or on a shared server, and empty rooms expire](adr/6HPJB6KJ-malzeit-runs-on-a-laptop-or-on-a-shared-server-and.md) | Accepted; amends ADR-6HM066BZ | 2026-12-20 |
+| ADR-6HR66APX | [A room takes no browser that draws an older file format than the room has seen](adr/6HR66APX-a-room-takes-no-browser-that-draws-an-older-file.md) | Accepted | 2026-12-20 |
