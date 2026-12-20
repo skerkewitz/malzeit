@@ -75,11 +75,6 @@ export interface People {
   join(name: string, link: string, viewport?: { width: number; height: number }, script?: () => void): Promise<Person>;
 }
 
-/** The objects of a board without their ids' randomness: type and a few fields, sorted. */
-export function shapeOf(objects: BoardObject[]): string[] {
-  return objects.map((o) => JSON.stringify(o));
-}
-
 export const test = base.extend<{ people: People }>({
   people: async ({ browser, baseURL }, use) => {
     const origin = new URL(baseURL!).origin;
