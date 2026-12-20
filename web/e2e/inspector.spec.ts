@@ -106,7 +106,54 @@ test("A rectangle selected: the inspector shows its colours and widths and no te
   expect(await board.selection()).toHaveLength(1);
   await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
   await expect(board.style("Medium")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Rectangle")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("No fill")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Solid")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Medium text")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Shrink")).toHaveAttribute("aria-pressed", "true");
   await expect(source(board)).toHaveCount(0);
+});
+
+test("every style row of a shape with text fits in the inspector's width", async ({ board, page }) => {
+  await board.press("r");
+  await board.drag([[100, 500], [300, 650]]);
+  await board.press("v");
+  await page.mouse.dblclick(200, 575);
+  await page.keyboard.type("API");
+  await board.press("Escape");
+  await board.click(100, 575);
+  const rows = await inspector(board).locator(".ui-row").evaluateAll((els) =>
+    els.map((row) => {
+      const control = row.children[1] as HTMLElement;
+      return { key: row.children[0].textContent, over: control.scrollWidth - control.clientWidth, right: control.getBoundingClientRect().right - row.getBoundingClientRect().right };
+    }),
+  );
+  expect(rows.map((r) => r.key)).toEqual(["Shape", "Colour", "Width", "Outline", "Fill", "Text size", "Text fit"]);
+  for (const row of rows) expect(row, row.key ?? "").toMatchObject({ over: 0, right: 0 });
+});
+
+test("The shape tool active: kinds, colours, widths, fills and outlines, and no text fits", async ({ board }) => {
+  await board.press("r");
+  await expect(inspector(board).getByRole("heading", { name: "Shape" })).toBeVisible();
+  for (const group of ["Shape", "Width", "Outline style", "Fill"]) await expect(inspector(board).getByRole("group", { name: group })).toBeVisible();
+  await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
+  await expect(inspector(board).getByRole("group", { name: "Text size" })).toHaveCount(0);
+  await expect(inspector(board).getByRole("group", { name: "Text fit" })).toHaveCount(0);
+});
+
+test("a stroke and a rectangle selected: the shape rows change only the rectangle", async ({ board }) => {
+  await board.drag([[600, 500], [700, 550], [650, 600]]);
+  await board.press("r");
+  await board.drag([[100, 500], [300, 650]]);
+  const [stroke] = await board.objects();
+  await board.press("Control+a");
+  await board.style("Dashed").click();
+  await board.style("Diamond").click();
+  const [after, shape] = await board.objects();
+  expect(after).toEqual(stroke);
+  expect(shape).toMatchObject({ shape: "diamond", outline: "dashed" });
+  await board.press("Control+z");
+  expect((await board.objects())[1]).toMatchObject({ shape: "rect", outline: "dashed" });
 });
 
 test("keys typed into the inspector while the board catches up are kept", async ({ board, page }) => {

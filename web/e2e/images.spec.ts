@@ -196,7 +196,7 @@ test.describe("an image on the board", () => {
     await board.style("Red").click();
     const [after, rect] = await board.objects();
     expect(after).toEqual(image);
-    expect(rect).toMatchObject({ type: "rect", color: "#e03131" });
+    expect(rect).toMatchObject({ type: "shape", shape: "rect", color: "#e03131" });
   });
 
   test("Undo a paste", async ({ board }) => {

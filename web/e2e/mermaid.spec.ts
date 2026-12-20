@@ -365,7 +365,7 @@ test("red and thick change a selected rectangle and leave a selected diagram as 
   await board.press("Control+a");
   await board.style("Red").click();
   await board.style("Thick").click();
-  const rect = (await board.objects()).find((o) => o.type === "rect")!;
+  const rect = (await board.objects()).find((o) => o.type === "shape")!;
   expect(rect).toMatchObject({ color: "#e03131", width: 6 });
   expect(await diagram(board, id)).toEqual(before);
 });

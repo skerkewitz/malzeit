@@ -33,16 +33,31 @@ export interface LineObject {
   end?: Binding;
 }
 
-/** Rectangles and ellipses are stored normalised: (x, y) is the top left corner, w and h >= 0. */
-export interface BoxObject {
+/** The kinds of shape the shape tool draws (shape-tools spec, "Six shapes"). */
+export type ShapeKind = "rect" | "ellipse" | "diamond" | "roundrect" | "cylinder" | "cloud";
+export type OutlineStyle = "solid" | "dashed" | "dotted";
+/** How a shape's text fits (shape-text spec, "How the text fits"). */
+export type TextFit = "shrink" | "grow" | "overflow";
+
+/** A shape of any kind, stored normalised: (x, y) is the top left corner of the box it fills,
+ * w and h >= 0. Properties at their default are left out: no fill, a solid outline, no text,
+ * text size 24, text that shrinks (design of add-shapes, ADR-6HPC35GD). */
+export interface ShapeObject {
   id: string;
-  type: "rect" | "ellipse";
+  type: "shape";
+  shape: ShapeKind;
   x: number;
   y: number;
   w: number;
   h: number;
   color: string;
   width: number;
+  /** "#rrggbb" or "#rrggbbaa". */
+  fill?: string;
+  outline?: "dashed" | "dotted";
+  text?: string;
+  textSize?: number;
+  fit?: "grow" | "overflow";
 }
 
 /** (x, y) is the top left corner of the first line; `size` is the font size. */
@@ -94,7 +109,7 @@ export interface ImageObject {
   description?: string;
 }
 
-export type BoardObject = Stroke | LineObject | BoxObject | TextObject | NoteObject | MermaidObject | ImageObject;
+export type BoardObject = Stroke | LineObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject;
 
 /** What part of the canvas the window shows: canvas point p appears at (p - (x, y)) * zoom. */
 export interface View {

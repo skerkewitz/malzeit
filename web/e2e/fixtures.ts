@@ -7,6 +7,11 @@ export interface BoardObject {
   [key: string]: unknown;
 }
 
+/** What an object is: its type, or for a shape its kind, such as "rect" (ADR-6HPC35GD). */
+export function kindOf(o: BoardObject): string {
+  return o.type === "shape" ? String(o.shape) : o.type;
+}
+
 /** The toolbar at the top centre, which appears once the engine runs (tool-selection spec). */
 export function toolbar(page: Page) {
   return page.getByRole("toolbar", { name: "Drawing tools" });
@@ -204,6 +209,14 @@ export class Board {
   /** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
   async menu(item: "Open" | "Save" | "Export" | "New board" | "New room"): Promise<void> {
     await openMenu(this.page, item);
+  }
+
+  /** Opens the toolbar's shape chooser and picks `kind`, such as "Diamond" (shape-tools spec,
+   * "Choose the shape"); the shape tool is active afterwards. */
+  async chooseShape(kind: string): Promise<void> {
+    await this.button("Choose the shape").click();
+    await this.page.getByRole("menuitemradio", { name: kind, exact: true }).click();
+    await this.frame();
   }
 
   async press(key: string): Promise<void> {

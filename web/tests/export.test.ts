@@ -11,7 +11,7 @@ import { pngHeader } from "./pictureBytes";
 const measure: Measure = (line, size) => line.length * size * 0.5;
 const ascent = (size: number) => size * 0.8;
 
-const rect: BoardObject = { id: "r", type: "rect", x: 100, y: 50, w: 200, h: 100, color: "#e03131", width: 6 };
+const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 100, y: 50, w: 200, h: 100, color: "#e03131", width: 6 };
 
 const svg = (objects: BoardObject[], background: "white" | "transparent" = "white") => toSvg(objects, measure, ascent, background)!;
 
@@ -57,8 +57,24 @@ describe("toSvg", () => {
   });
 
   it("draws an ellipse around its centre", () => {
-    const out = svg([{ id: "e", type: "ellipse", x: 0, y: 0, w: 100, h: 50, color: "#1971c2", width: 3 }]);
+    const out = svg([{ id: "e", type: "shape", shape: "ellipse", x: 0, y: 0, w: 100, h: 50, color: "#1971c2", width: 3 }]);
     expect(out).toContain('<ellipse cx="50" cy="25" rx="50" ry="25" fill="none" stroke="#1971c2" stroke-width="3"');
+  });
+
+  it("draws a filled, dashed diamond as a path, with its text as SVG text inside it (board-export spec)", () => {
+    const out = svg([{ id: "d", type: "shape", shape: "diamond", x: 0, y: 0, w: 200, h: 100, color: "#1e1e1e", width: 3, fill: "#ffe3e3", outline: "dashed", text: "ok?" }]);
+    expect(out).toContain('<path d="M100 0 L200 50 L100 100 L0 50 Z" fill="#ffe3e3" stroke="#1e1e1e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="12 9"/>');
+    expect(out).toMatch(/<g fill="#1e1e1e" text-anchor="middle" font-family="[^"]+" font-size="24">/);
+    const line = /<text x="([\d.]+)" y="([\d.]+)"[^>]*>ok\?<\/text>/.exec(out)!;
+    expect(Number(line[1])).toBe(100);
+    // Centred: the line box of 30 starts at 35, the baseline is half a leading and 0.8 sizes lower.
+    expect(Number(line[2])).toBeCloseTo(35 + HALF_LEADING * 24 + 19.2, 1);
+  });
+
+  it("draws a dotted cylinder with the front of its top as a second path", () => {
+    const out = svg([{ id: "c", type: "shape", shape: "cylinder", x: 0, y: 0, w: 120, h: 160, color: "#1971c2", width: 2, outline: "dotted" }]);
+    expect(out.match(/<path d="M/g)).toHaveLength(2);
+    expect(out).toContain('stroke-dasharray="0 4"');
   });
 
   it("draws a line", () => {
@@ -164,7 +180,7 @@ describe("toSvg", () => {
   });
 
     it("keeps the drawing order", () => {
-    const ellipse: BoardObject = { id: "e", type: "ellipse", x: 0, y: 0, w: 10, h: 10, color: "#1971c2", width: 3 };
+    const ellipse: BoardObject = { id: "e", type: "shape", shape: "ellipse", x: 0, y: 0, w: 10, h: 10, color: "#1971c2", width: 3 };
     const out = svg([ellipse, rect]);
     expect(out.indexOf("<ellipse")).toBeLessThan(out.indexOf('<rect x="100"'));
   });

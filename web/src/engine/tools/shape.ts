@@ -1,13 +1,15 @@
-// Line, rectangle, ellipse and arrow: drag from one point to another (shape-tools spec).
+// Line, arrow and the shape tool: drag from one point to another (shape-tools spec). The shape
+// tool draws the kind, fill and outline of the style.
 import { bindTo, STICK_REACH, targetAt, type Target } from "../connectors";
 import { constrainBox, constrainLine, normaliseBox } from "../geometry";
 import { newId } from "../ids";
 import { drawObject } from "../render";
-import type { BoxObject, LineObject } from "../types";
+import type { Style } from "../style";
+import type { LineObject, ShapeObject } from "../types";
 import { drawHighlight } from "./handles";
 import type { Point, Tool, ToolContext } from "./tool";
 
-export type ShapeKind = "line" | "arrow" | "rect" | "ellipse";
+export type DragKind = "line" | "arrow" | "shape";
 
 /** Drags shorter than this many screen pixels add no shape. */
 export const MIN_DRAG_PIXELS = 3;
@@ -27,16 +29,15 @@ export function stuck(ctx: ToolContext, line: LineObject, start: Target | null, 
 
 export class ShapeTool implements Tool {
   readonly cursor = "crosshair";
-  private drag: { id: string; start: Point; end: Point; shift: boolean; color: string; width: number; startTarget: Target | null } | null = null;
+  private drag: { id: string; start: Point; end: Point; shift: boolean; style: Style; startTarget: Target | null } | null = null;
 
   constructor(
     private readonly ctx: ToolContext,
-    readonly kind: ShapeKind,
+    readonly kind: DragKind,
   ) {}
 
   down(p: Point, e: PointerEvent): void {
-    const { color, width } = this.ctx.style();
-    this.drag = { id: newId(), start: p, end: p, shift: e.shiftKey, color, width, startTarget: this.targetAt(p.x, p.y) };
+    this.drag = { id: newId(), start: p, end: p, shift: e.shiftKey, style: this.ctx.style(), startTarget: this.targetAt(p.x, p.y) };
     this.ctx.previewChanged();
   }
 
@@ -85,7 +86,7 @@ export class ShapeTool implements Tool {
     }
   }
 
-  previewObjects(): (LineObject | BoxObject)[] {
+  previewObjects(): (LineObject | ShapeObject)[] {
     const shape = this.shape();
     return shape ? [shape] : [];
   }
@@ -101,9 +102,10 @@ export class ShapeTool implements Tool {
   }
 
   /** The shape the current drag would make. */
-  private shape(): LineObject | BoxObject | null {
+  private shape(): LineObject | ShapeObject | null {
     if (!this.drag) return null;
-    const { id, start, end, shift, color, width } = this.drag;
+    const { id, start, end, shift, style } = this.drag;
+    const { color, width } = style;
     let dx = end.x - start.x;
     let dy = end.y - start.y;
     if (this.kind === "line" || this.kind === "arrow") {
@@ -111,6 +113,9 @@ export class ShapeTool implements Tool {
       return { id, type: this.kind, x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width };
     }
     if (shift) [dx, dy] = constrainBox(dx, dy);
-    return { id, type: this.kind, ...normaliseBox(start.x, start.y, dx, dy), color, width };
+    const shape: ShapeObject = { id, type: "shape", shape: style.shapeKind, ...normaliseBox(start.x, start.y, dx, dy), color, width };
+    if (style.fill !== null) shape.fill = style.fill;
+    if (style.outline !== "solid") shape.outline = style.outline;
+    return shape;
   }
 }

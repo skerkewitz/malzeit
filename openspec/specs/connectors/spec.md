@@ -3,15 +3,16 @@
 ## Purpose
 
 Keeping a diagram connected while it is rearranged: the ends of lines and arrows stick to the
-rectangles, ellipses, notes and texts they were drawn to.
+shapes, notes and texts they were drawn to.
 
 ## Requirements
 
 ### Requirement: Ends stick where they are drawn
-When a line or arrow is drawn, an end that is placed on a rectangle, ellipse, note, text,
+When a line or arrow is drawn, an end that is placed on a shape of any kind, a note, text,
 Mermaid diagram or image SHALL stick to it. On means inside it or within 6 screen pixels of its
-outline. Where such objects overlap, the end SHALL stick to the one drawn last. The end SHALL
-stay where the user put it, not jump to another point of the object.
+outline, for shapes with and without a fill. Where such objects overlap, the end SHALL stick to
+the one drawn last. The end SHALL stay where the user put it, not jump to another point of the
+object.
 
 #### Scenario: Arrow between two notes
 - **WHEN** the user draws an arrow from inside one note to inside another
@@ -29,6 +30,10 @@ stay where the user put it, not jump to another point of the object.
 - **WHEN** the user draws an arrow from a note to a button in a pasted screenshot and then makes the image twice as large
 - **THEN** the arrow's end sticks to the image and still points at the button
 
+#### Scenario: Arrow from a diamond to a cylinder
+- **WHEN** the user draws an arrow from the tip of a diamond to the side of a cylinder
+- **THEN** the arrow's start sticks to the diamond and its end to the cylinder
+
 ### Requirement: Show where an end will stick
 While the user drags the end of a line or arrow, the object it would stick to SHALL be
 highlighted.
@@ -39,9 +44,9 @@ highlighted.
 
 ### Requirement: Stuck ends follow
 When an object is moved or resized, every end stuck to it SHALL move with it and keep its place
-relative to the object. When a text's size changes because its text is changed, or a Mermaid
-diagram's size because its source is changed, its stuck ends SHALL keep their place relative to
-its box.
+relative to the object. When a text's size changes because its text is changed, a Mermaid
+diagram's size because its source is changed, or a growing shape's height because its text is
+changed, its stuck ends SHALL keep their place relative to its box.
 
 #### Scenario: Move a connected note
 - **WHEN** an arrow runs from note A to note B and the user moves note B 200 pixels down
@@ -54,6 +59,10 @@ its box.
 #### Scenario: A diagram grows
 - **WHEN** an arrow ends at the middle of a diagram's right side and the diagram becomes wider because a box is added to its source
 - **THEN** the arrow ends at the middle of the new right side
+
+#### Scenario: A shape grows with its text
+- **WHEN** an arrow ends at the bottom of a growing rectangle and the user types two more lines into it
+- **THEN** the arrow ends at the rectangle's new bottom
 
 ### Requirement: Unstick
 An end SHALL stop sticking when its line or arrow is moved without the object it sticks to,

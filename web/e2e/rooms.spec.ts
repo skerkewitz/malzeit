@@ -1,6 +1,6 @@
 // Sharing a board, joining it, the people in the room and leaving (rooms and board-storage
 // specs), with one browser context per person.
-import { toolbar } from "./fixtures";
+import { toolbar, kindOf } from "./fixtures";
 import { expect, test } from "./room";
 
 test("Share a board: the address becomes a room link and the board stays", async ({ people }) => {
@@ -10,7 +10,7 @@ test("Share a board: the address becomes a room link and the board stays", async
   const link = await stefan.share();
   expect(new URL(link).pathname).toMatch(/^\/r\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   expect(new URL(stefan.page.url()).pathname).toBe(new URL(link).pathname);
-  expect((await stefan.objects()).map((o) => o.type)).toEqual(["rect"]);
+  expect((await stefan.objects()).map(kindOf)).toEqual(["rect"]);
   expect(await stefan.row()).toEqual(["Stefan (you)"]);
   // Sharing starts a new history.
   await expect(stefan.history("Undo")).toBeDisabled();
@@ -67,7 +67,7 @@ test("Join a room: the board as it is, everyone in the row, drawing at once", as
   await expect(anna.history("Undo")).toBeDisabled();
   await anna.press("p");
   await anna.drag([[200, 500], [300, 550]]);
-  await expect.poll(async () => (await stefan.objects()).map((o) => o.type)).toEqual(["note", "stroke"]);
+  await expect.poll(async () => (await stefan.objects()).map(kindOf)).toEqual(["note", "stroke"]);
 });
 
 test("Name remembered: the name field already holds the last name", async ({ people }) => {
@@ -122,12 +122,12 @@ test("Leave: back to the own board, and the others see the user go", async ({ pe
   await anna.page.goto(new URL(link).pathname + "?test");
   await anna.page.getByRole("button", { name: "Join" }).click();
   await anna.joined();
-  expect((await anna.objects()).map((o) => o.type)).toEqual(["rect"]);
+  expect((await anna.objects()).map(kindOf)).toEqual(["rect"]);
   await anna.press("p");
   await anna.drag([[200, 400], [300, 460]]);
   await anna.inspector().getByRole("button", { name: "Leave", exact: true }).click();
   expect(new URL(anna.page.url()).pathname).toBe("/");
-  expect((await anna.objects()).map((o) => o.type)).toEqual(["stroke"]);
+  expect((await anna.objects()).map(kindOf)).toEqual(["stroke"]);
   // What Anna drew in the room is not hers to undo on her own board.
   await expect(anna.history("Undo")).toBeDisabled();
   await expect(anna.inspector().getByRole("button", { name: "Share", exact: true })).toBeVisible();
@@ -146,7 +146,7 @@ test("Own board untouched: another tab at the own address shows the own board", 
   await anna.joined();
   await stefan.press("r");
   await stefan.drag([[600, 300], [700, 400]]);
-  await expect.poll(async () => (await anna.objects()).map((o) => o.type)).toEqual(["rect"]);
+  await expect.poll(async () => (await anna.objects()).map(kindOf)).toEqual(["rect"]);
   await anna.page.waitForTimeout(400);
   const tab = await anna.context.newPage();
   await tab.goto("/?test");
@@ -202,7 +202,7 @@ test("Short drop: changes made meanwhile reach everyone once connected again", a
   await stefan.press("r");
   await stefan.drag([[600, 300], [700, 400]]);
   await anna.context.setOffline(false);
-  await expect.poll(async () => (await anna.objects()).map((o) => o.type).sort(), { timeout: 15000 }).toEqual(["rect", "stroke"]);
-  await expect.poll(async () => (await stefan.objects()).map((o) => o.type).sort()).toEqual(["rect", "stroke"]);
+  await expect.poll(async () => (await anna.objects()).map(kindOf).sort(), { timeout: 15000 }).toEqual(["rect", "stroke"]);
+  await expect.poll(async () => (await stefan.objects()).map(kindOf).sort()).toEqual(["rect", "stroke"]);
   await expect(anna.page.getByRole("status")).toHaveCount(0);
 });

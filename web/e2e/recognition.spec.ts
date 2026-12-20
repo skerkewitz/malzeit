@@ -1,6 +1,6 @@
 // Live shape recognition: the switch, which strokes become which shape, arrows from two
 // strokes, sticking ends and undo (shape-recognition spec).
-import { expect, test, type Board, type BoardObject } from "./fixtures";
+import { expect, test, type Board, type BoardObject, kindOf } from "./fixtures";
 
 /** Corner points with a little wobble between them, as a mouse draws them. */
 function wobbly(corners: [number, number][], seed = 1): [number, number][] {
@@ -33,7 +33,7 @@ async function switchOn(board: Board): Promise<void> {
 }
 
 async function types(board: Board): Promise<string[]> {
-  return (await board.objects()).map((o) => o.type);
+  return (await board.objects()).map(kindOf);
 }
 
 async function only(board: Board): Promise<BoardObject> {
@@ -76,22 +76,31 @@ test.describe("strokes become shapes", () => {
     await board.style("Thick").click();
     await board.drag(wobbly(BOX), { steps: 6 });
     const rect = await only(board);
-    expect(rect).toMatchObject({ type: "rect", color: "#1971c2" });
-    if (rect.type !== "rect") return;
-    expect(rect.x).toBeCloseTo(200, -1);
-    expect(rect.y).toBeCloseTo(200, -1);
-    expect(rect.w).toBeCloseTo(200, -1);
-    expect(rect.h).toBeCloseTo(130, -1);
-    expect(rect.width).toBeGreaterThan(3);
+    expect(rect).toMatchObject({ type: "shape", shape: "rect", color: "#1971c2" });
+    expect(rect).not.toHaveProperty("fill");
+    expect(rect.x as number).toBeCloseTo(200, -1);
+    expect(rect.y as number).toBeCloseTo(200, -1);
+    expect(rect.w as number).toBeCloseTo(200, -1);
+    expect(rect.h as number).toBeCloseTo(130, -1);
+    expect(rect.width as number).toBeGreaterThan(3);
+  });
+
+  test("A box while a fill is chosen: the rectangle has no fill", async ({ board }) => {
+    await board.press("r");
+    await board.style("Light blue").click();
+    await board.press("p");
+    await board.drag(wobbly(BOX), { steps: 6 });
+    const rect = await only(board);
+    expect(rect).toMatchObject({ type: "shape", shape: "rect" });
+    expect(rect).not.toHaveProperty("fill");
   });
 
   test("A wobbly circle: an ellipse filling the box it spans", async ({ board }) => {
     await board.drag(wobbly(circle(400, 400, 120, 80)), { steps: 2 });
     const ellipse = await only(board);
-    expect(ellipse.type).toBe("ellipse");
-    if (ellipse.type !== "ellipse") return;
-    expect(ellipse.w).toBeCloseTo(240, -1);
-    expect(ellipse.h).toBeCloseTo(160, -1);
+    expect(ellipse).toMatchObject({ type: "shape", shape: "ellipse" });
+    expect(ellipse.w as number).toBeCloseTo(240, -1);
+    expect(ellipse.h as number).toBeCloseTo(160, -1);
   });
 
   test("A straight-ish line: a line between its ends", async ({ board }) => {
@@ -242,7 +251,7 @@ test.describe("tidy up", () => {
     await inspector(board).getByRole("button", { name: "Tidy up" }).click();
     await board.frame();
     const objects = await board.objects();
-    expect(objects.map((o) => o.type)).toEqual(["rect", "ellipse", "stroke"]);
+    expect(objects.map(kindOf)).toEqual(["rect", "ellipse", "stroke"]);
     expect(await board.selection()).toEqual(objects.map((o) => o.id));
   });
 

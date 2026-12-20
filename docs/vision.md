@@ -85,7 +85,7 @@ change, in this order, because each builds on the ones before:
 
 | Area | Second version |
 |---|---|
-| Shapes | More shapes (diamond, cylinder, cloud, rounded box), fill, dashed and dotted outlines, text inside shapes |
+| Shapes | More shapes (diamond, cylinder, cloud, rounded box), fill, dashed and dotted outlines, text inside shapes. Built |
 | Connectors | Line and arrow become one connector: an optional head at either end in several shapes, solid, dashed or dotted, straight, bent or curved |
 | Arranging | Group, lock, bring to front or back |
 | Layout | Align, distribute, snap, grid |

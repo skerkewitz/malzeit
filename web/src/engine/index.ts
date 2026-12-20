@@ -11,7 +11,7 @@ export {
   type Progress,
 } from "./engine";
 export { EXPORT_MARGIN, type Background } from "./export";
-export { boardData, checkedObject, FIRST_VERSION, FORMAT_VERSION, parseBoard, serializeBoard, type BoardContent, type BoardError, type PictureLookup } from "./format";
+export { boardData, checkedObject, FIRST_VERSION, FORMAT_VERSION, IMAGES_VERSION, oldestForm, parseBoard, serializeBoard, type BoardContent, type BoardError, type PictureLookup } from "./format";
 export { applyPatches, type Patch } from "./patch";
 export {
   DEFAULT_PICTURE_SETTINGS,
@@ -29,6 +29,7 @@ export {
 } from "./picture";
 export { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type RecognitionSettings } from "./recognize";
 export { DEFAULT_PEN, PEN_LIMITS, type PenSettings } from "./smoothing";
+export { DEFAULT_TEXT_SIZE, FILL_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES } from "./shapes";
 export { COLORS, DEFAULT_STYLE, NOTE_COLORS, WIDTHS, type Style } from "./style";
 export type { Recognition, ToolName } from "./tools/tool";
-export type { BoardObject, ImageObject, View } from "./types";
+export type { BoardObject, ImageObject, OutlineStyle, ShapeKind, ShapeObject, TextFit, View } from "./types";

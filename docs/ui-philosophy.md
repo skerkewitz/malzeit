@@ -27,6 +27,13 @@ the tools at the top centre, the quick bar at the selection itself. What is used
 sits at the edge: zoom and undo at the bottom left, the inspector on the right. What is used a
 few times a session goes into the menu at the top left: open, save, export, a new board or room.
 
+**One button for a family of tools.** The six shapes share one toolbar button with one key,
+`R`: the button shows the shape last chosen, and a small arrow beside it opens a menu of the six.
+The toolbar stays short, and a sketch that needs many boxes of one kind needs one choice. A
+choice of one value out of a few, such as the shape kind or the fill in the quick bar, is a
+button that opens a small menu below it and closes after the pick; a popover beside the
+selection is for things that stay open, such as an image's details.
+
 **Show the keys.** Every tool button shows its key, and the menu shows the keys of its items.
 People learn the keys by seeing them, and in a call the hands are on the mouse most of the time,
 so a button is never only reachable by key.
@@ -45,9 +52,11 @@ panel.
 **Two views of the same object: the inspector is the full one, the quick bar the short one.**
 The inspector shows everything about the selection, or about the next object of the active tool
 when nothing is selected. The quick bar holds what is changed most often, colours and widths or
-note colours, and leads to the rest through Details or Edit source. The quick bar's colours,
-widths, image details and diagram source are also in the inspector, and Delete is also the
-Delete key, so nothing is reachable only from the bar.
+note colours, for shapes also their kind and fill, and leads to the rest through Details or Edit
+source. The quick bar's colours, widths, shape kinds, fills, image details and diagram source
+are also in the inspector, and Delete is also the Delete key, so nothing is reachable only from
+the bar. A shape's outline style, text size and text fit are changed less often and are only in
+the inspector.
 
 **What the user moves stays where it was put.** A quick bar can be dragged by its grip and
 pinned. A pinned bar or popover stays tied to its own objects, whatever is selected later, and
@@ -67,7 +76,7 @@ Ask, in this order:
 
 1. **Does it act on the selected objects?** Then it goes into the inspector, in the section of
    those objects. If people will change it several times in a sketch, it also goes into the quick
-   bar, as a button or a popover, not as a field.
+   bar, as a button, a small menu or a popover, not as a field.
 2. **Is it a tool, something that makes new objects?** Then it goes into the toolbar with a key.
    Its style for new objects goes into the inspector's tool section.
 3. **Does it change the view or the history?** Then it goes to the bottom left.

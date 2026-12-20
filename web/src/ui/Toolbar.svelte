@@ -1,9 +1,11 @@
 <script lang="ts">
   // The tools, a new diagram and live shape recognition, floating at the top centre of the
   // board, each with its key on the icon (tool-selection, mermaid-diagrams, shape-recognition
-  // specs). Colours and widths are in the quick bar and the inspector; files in the menu at the
+  // specs). The shape tool's button shows the kind it draws; its arrow opens the six kinds
+  // (shape-tools spec, "Choose the shape"). Colours and widths are in the quick bar and the inspector; files in the menu at the
   // top left, zoom, undo and redo at the bottom left.
-  import { TOOL_KEYS, type Engine, type EngineState, type ToolName } from "../engine";
+  import { SHAPE_KINDS, TOOL_KEYS, type Engine, type EngineState, type ShapeKind, type ToolName } from "../engine";
+  import ChoiceMenu, { type Choice } from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
 
@@ -24,7 +26,7 @@
   const keyOf = Object.fromEntries(Object.entries(TOOL_KEYS).map(([key, tool]) => [tool, key.toUpperCase()]));
 
   /** The tools in groups: selecting, drawing, writing, erasing. */
-  const groups: { name: ToolName & IconName; label: string }[][] = [
+  const groups: { name: ToolName; label: string }[][] = [
     [
       { name: "select", label: "Select" },
       { name: "lasso", label: "Lasso" },
@@ -32,8 +34,7 @@
     [
       { name: "pen", label: "Pen" },
       { name: "line", label: "Line" },
-      { name: "rect", label: "Rectangle" },
-      { name: "ellipse", label: "Ellipse" },
+      { name: "shape", label: "Shape" },
       { name: "arrow", label: "Arrow" },
     ],
     [
@@ -42,6 +43,17 @@
     ],
     [{ name: "eraser", label: "Eraser" }],
   ];
+
+  const kinds: Choice[] = SHAPE_KINDS.map((k) => ({ value: k.kind, name: k.name, icon: k.kind, key: k.kind === "ellipse" ? "O" : undefined }));
+  let kindName = $derived(SHAPE_KINDS.find((k) => k.kind === state.shapeKind)?.name ?? "Shape");
+
+  /** The icon of a tool's button: the shape tool shows the kind it draws. */
+  const iconOf = (name: ToolName, kind: ShapeKind): IconName => (name === "shape" ? kind : name);
+
+  function pickKind(kind: string): void {
+    engine.setTool("shape");
+    engine.setShapeKind(kind as ShapeKind);
+  }
 
   // Keeps the focus where it is, so a click on the toolbar does not end the text being written
   // through a lost focus, and Space does not press the button again.
@@ -55,15 +67,20 @@
       <button
         type="button"
         class="tool"
-        title="{tool.label} ({keyOf[tool.name]})"
+        title="{tool.name === 'shape' ? kindName : tool.label} ({keyOf[tool.name]})"
         aria-label={tool.label}
         aria-pressed={state.tool === tool.name}
         onmousedown={keepFocus}
         onclick={() => engine.setTool(tool.name)}
       >
-        <Icon name={tool.name} size={18} />
+        <Icon name={iconOf(tool.name, state.shapeKind)} size={18} />
         <span class="key" aria-hidden="true">{keyOf[tool.name]}</span>
       </button>
+      {#if tool.name === "shape"}
+        <ChoiceMenu label="Choose the shape" title="Choose the shape" items={kinds} selected={state.shapeKind} onpick={pickKind} triggerClass="chooser">
+          {#snippet trigger()}<Icon name="chevronDown" size={10} />{/snippet}
+        </ChoiceMenu>
+      {/if}
     {/each}
   {/each}
   <span class="divider"></span>
@@ -117,6 +134,26 @@
 
   .tool {
     width: 32px;
+  }
+
+  /* The arrow beside the shape tool that opens the six kinds. */
+  /* The button sits in ChoiceMenu, so the scoped button rules above do not reach it. */
+  :global(.toolbar .chooser) {
+    display: grid;
+    place-items: center;
+    width: 12px;
+    height: 32px;
+    margin-left: -1px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius);
+    background: transparent;
+    color: var(--ui-text-2);
+    cursor: pointer;
+  }
+
+  :global(.toolbar .chooser:hover) {
+    background: var(--ui-hover);
   }
 
   button:hover {
