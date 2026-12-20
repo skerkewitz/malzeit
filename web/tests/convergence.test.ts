@@ -7,11 +7,18 @@
 // takes a POST, one event reaches one browser, a stream breaks. Real RoomSessions, each around
 // a real Board, talk to a server written here after server/malzeit_server/rooms.py, through
 // transports that deliver nothing by themselves. A generator picks the steps from a seed. When
-// the steps are used up, everything still on its way is delivered, and then every board must
-// equal the server's.
+// the steps are used up, everything still on its way is delivered. Then every browser must
+// show the server's board, wait for none of its changes, and list the people the server
+// lists. During the run the server must get each browser's changes in the order they were
+// made, one POST at a time.
+//
+// That the boards agree does not say they agree on the right thing: which change wins is what
+// patch.test.ts and session.test.ts check, and a few scenarios below. The server here applies
+// patches with the browsers' own `applyPatches`, so a rule that differs between patch.ts and
+// rooms.py does not show here either.
 //
 // A seed that fails is reported with its steps, cut down to the shortest run found that still
-// fails. To see one seed again:
+// fails. To see one seed again, with its steps printed:
 //
 //   CONVERGENCE_SEED=17 npx vitest run tests/convergence.test.ts
 //
@@ -19,9 +26,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { placesOf, type Change } from "../src/engine/board";
 import type { Engine } from "../src/engine";
+import { checkedObject } from "../src/engine/format";
 import { applyPatches, type Patch, type Props } from "../src/engine/patch";
+import { DEFAULT_TEXT_SIZE, FILL_COLORS, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
 import { COLORS, NOTE_COLORS, WIDTHS } from "../src/engine/style";
-import type { BoardObject } from "../src/engine/types";
+import type { BoardObject, ShapeObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
 import { RESEND_DELAY, RoomSession, SEND_INTERVAL } from "../src/room/session";
 import { SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "../src/room/transport";
@@ -346,6 +355,16 @@ function sorted(value: unknown): unknown {
 
 const asText = (value: unknown): string => JSON.stringify(sorted(value));
 
+/** `objects` if this malzeit can draw each of them and would make it in this very form: the
+ * check of the file format (format.ts, `checkedObject`) returns it unchanged. A step that
+ * holds anything else is a mistake in the generator or in a scenario, and says so here. */
+function drawn<T extends BoardObject>(objects: T[]): T[] {
+  for (const o of objects) {
+    if (asText(checkedObject(o)) !== asText(o)) throw new Error(`A step holds an object malzeit would not make: ${asText(o)}`);
+  }
+  return objects;
+}
+
 const counted = (n: number, what: string): string => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 const named = (objects: readonly BoardObject[]): string => objects.map((o) => `${o.type} ${o.id}`).join(", ");
@@ -376,6 +395,8 @@ class World {
   readonly problems: string[] = [];
   readonly log: string[] = [];
   private foreign = 0;
+  /** Per browser, the changes the server ever got and the number of the latest of them. */
+  private readonly arrived = new Map<string, { ids: Set<string>; latest: number }>();
 
   constructor(
     private readonly board: BoardObject[],
@@ -475,6 +496,7 @@ class World {
         const post = wire.posts.find((p) => p.status === null);
         if (!post) return null;
         const body = JSON.parse(post.body) as { client: string; messages: Outgoing[] };
+        this.inOrder(who, body.messages);
         post.status = this.room.handle(body.client, body.messages);
         if (post.status === 403) this.mark("a POST is refused: not in the room");
         if (!post.awaited) wire.posts.splice(wire.posts.indexOf(post), 1);
@@ -512,7 +534,7 @@ class World {
       case "add": {
         if (!free || step.objects.some((o) => shows(o.id))) return null;
         const top = screen.length;
-        engine.make({ kind: "add", items: copy(step.objects).map((object, i) => ({ object, index: top + i })) });
+        engine.make({ kind: "add", items: drawn(copy(step.objects)).map((object, i) => ({ object, index: top + i })) });
         return `${who} adds ${named(step.objects)}`;
       }
       case "change":
@@ -527,6 +549,7 @@ class World {
           applyPatches(after, [{ set: id, props: copy(props) }]);
           if (asText(after[0]) !== asText(before)) items.push({ before, after: after[0] });
         }
+        drawn(items.map((item) => item.after));
         if (items.length === 0) return null;
         if (step.do === "drag") {
           engine.drag(items.map((item) => item.after));
@@ -548,7 +571,7 @@ class World {
           kind: "batch",
           ops: [
             { kind: "remove", items: [{ object: screen[at], index: at }] },
-            { kind: "add", items: [{ object: copy(step.object), index: at }] },
+            { kind: "add", items: [{ object: drawn([copy(step.object)])[0], index: at }] },
           ],
         });
         return `${who} puts ${named([step.object])} in the place of ${step.id}`;
@@ -559,7 +582,7 @@ class World {
           kind: "batch",
           ops: [
             { kind: "remove", items: placesOf(screen, screen.map((o) => o.id)) },
-            { kind: "add", items: copy(step.objects).map((object, index) => ({ object, index })) },
+            { kind: "add", items: drawn(copy(step.objects)).map((object, index) => ({ object, index })) },
           ],
         });
         return `${who} puts ${named(step.objects)} in the place of the whole board`;
@@ -593,6 +616,26 @@ class World {
         this.mark("a person leaves");
         return `${who} leaves`;
       }
+    }
+  }
+
+  /** Checks that the server gets a browser's changes in the order they were made, which the
+   * session promises (session.ts, `flush`): the boards would still agree otherwise, but on
+   * something nobody drew. A session numbers its changes in its ids, `<client>-<n>`. A change
+   * that comes again is not counted: the server ignores it, or applies it once more when the
+   * person was out of the room in between and it has forgotten their ids. */
+  private inOrder(who: string, messages: Outgoing[]): void {
+    let seen = this.arrived.get(who);
+    if (!seen) this.arrived.set(who, (seen = { ids: new Set(), latest: 0 }));
+    for (const m of messages) {
+      if (m.type !== "change") continue;
+      const id = String(m.id);
+      const n = Number(/-(\d+)$/.exec(id)?.[1]);
+      if (Number.isNaN(n)) throw new Error(`The change id "${id}" does not end in a number; the check of the order needs another way to tell it.`);
+      if (seen.ids.has(id)) continue;
+      if (n < seen.latest) this.problems.push(`the server gets ${who}'s change ${id} after a later one`);
+      seen.ids.add(id);
+      seen.latest = Math.max(seen.latest, n);
     }
   }
 
@@ -754,7 +797,15 @@ const LINE = COLORS.map((c) => c.value);
 const PAPER = NOTE_COLORS.map((c) => c.value);
 const WIDE = WIDTHS.map((w) => w.value);
 const SIZES = WIDTHS.map((w) => w.textSize);
-const WORDS = ["", "todo", "ask Anna", "two\nlines"];
+const SAID = ["todo", "ask Anna", "two\nlines"];
+const WORDS = ["", ...SAID];
+const KINDS_OF_SHAPE = SHAPE_KINDS.map((k) => k.kind);
+/** Fills as the page stores them: the ones it offers, and one with transparency. */
+const FILLS = [...FILL_COLORS.map((c) => c.value), "#d0ebff80"];
+/** The text sizes a shape stores; the default one is left out of the object. */
+const TEXT_SIZES_KEPT = TEXT_SIZES.map((s) => s.value).filter((size) => size !== DEFAULT_TEXT_SIZE);
+const OUTLINES = ["dashed", "dotted"] as const;
+const FITS = ["grow", "overflow"] as const;
 const SOURCES = ["graph TD; A-->B", "graph LR; A-->B-->C"];
 const PICTURES = ["a", "b"].map((digit) => "sha256-" + digit.repeat(64));
 
@@ -767,7 +818,7 @@ const KINDS: [Step["do"], number, "draw" | "net" | "fault" | "people"][] = [
   ["replace", 2, "draw"],
   ["fill", 0.3, "draw"],
   ["undo", 7, "draw"],
-  ["redo", 4, "draw"],
+  ["redo", 6, "draw"],
   ["drag", 4, "draw"],
   ["erase", 2, "draw"],
   ["drop", 5, "draw"],
@@ -787,11 +838,19 @@ const KINDS: [Step["do"], number, "draw" | "net" | "fault" | "people"][] = [
   ["leave", 0.6, "people"],
 ];
 
+const DRAWING = new Set(KINDS.filter((k) => k[2] === "draw").map((k) => k[0]));
+
 const MOST_PEOPLE = 6;
 
 class Generator {
   private made = 0;
   private joined = 0;
+  /** The objects touched last, by anyone. Half of the time a person picks one of these, so
+   * that changes meet on one object far more often than chance alone would have it. */
+  private recent: string[] = [];
+  /** Who undid last. People undo several steps in a row, and only the older steps are likely
+   * to meet what colleagues did since. */
+  private undoing: string | null = null;
   /** How eagerly things are delivered in this run, and how often something breaks. */
   private readonly mood: Record<"draw" | "net" | "fault" | "people", number>;
 
@@ -811,11 +870,16 @@ class Generator {
   step(): Step | null {
     const { r, world } = this;
     const live = world.live();
+    // Someone who has not got the room's board yet mostly gets it soon: what a person draws
+    // before that is on a board of their own, where little can meet.
+    const outside = live.find((m) => !m.welcomed);
+    if (outside && r.chance(0.5)) return { do: outside.wire.stream ? "event" : "connect", who: outside.who };
+    if (this.undoing && r.chance(0.3)) return { do: "undo", who: this.undoing };
     // With fewer than two people in the room, the next one comes soon.
     const weight = ([kind, base, group]: (typeof KINDS)[number]) => base * this.mood[group] * (kind === "join" && live.length < 2 ? 20 : 1);
     let at = r.next() * KINDS.reduce((sum, kind) => sum + weight(kind), 0);
     const kind = (KINDS.find((k) => (at -= weight(k)) < 0) ?? KINDS[0])[0];
-    if (kind === "wait") return { do: "wait", ms: r.pick([SEND_INTERVAL, SEND_INTERVAL, 300, RESEND_DELAY]) };
+    if (kind === "wait") return { do: "wait", ms: r.pick([SEND_INTERVAL, SEND_INTERVAL, SEND_INTERVAL, 300, RESEND_DELAY]) };
     if (kind === "grace") return { do: "grace" };
     if (kind === "join") {
       if (this.joined >= MOST_PEOPLE || live.length >= 4) return null;
@@ -830,7 +894,10 @@ class Generator {
     const some = (most: number): BoardObject[] => {
       const count = Math.min(screen.length, 1 + r.below(most));
       const from = [...screen];
-      return Array.from({ length: count }, () => from.splice(r.below(from.length), 1)[0]);
+      return Array.from({ length: count }, () => {
+        const met = from.filter((o) => this.recent.includes(o.id));
+        return from.splice(met.length && r.chance(0.5) ? from.indexOf(r.pick(met)) : r.below(from.length), 1)[0];
+      });
     };
     switch (kind) {
       case "add":
@@ -853,6 +920,14 @@ class Generator {
     }
   }
 
+  /** Notes what a step that happened touched. */
+  did(step: Step): void {
+    const ids = "objects" in step ? step.objects.map((o) => o.id) : "changes" in step ? step.changes.map((c) => c.id) : "object" in step ? [step.object.id] : [];
+    this.recent = [...ids, ...this.recent.filter((id) => !ids.includes(id))].slice(0, 4);
+    if (step.do === "undo") this.undoing = step.who;
+    else if ("who" in step && step.who === this.undoing && DRAWING.has(step.do)) this.undoing = null;
+  }
+
   private id(who: string): string {
     return `${who}${++this.made}`;
   }
@@ -872,11 +947,19 @@ class Generator {
     const h = 40 + r.below(12) * 10;
     const color = r.pick(LINE);
     const width = r.pick(WIDE);
-    switch (r.pick(["note", "note", "stroke", "box", "line", "line", "text", "mermaid", "image"])) {
+    switch (r.pick(["note", "note", "stroke", "shape", "shape", "line", "line", "text", "mermaid", "image"])) {
       case "stroke":
         return { id, type: "stroke", points: [x, y, x + r.below(50), y + r.below(50), x + r.below(90), y + r.below(90)], color, width };
-      case "box":
-        return { id, type: r.pick(["rect", "ellipse"]), x, y, w, h, color, width };
+      case "shape": {
+        // Properties at their default are left out, as the tools leave them out.
+        const shape: ShapeObject = { id, type: "shape", shape: r.pick(KINDS_OF_SHAPE), x, y, w, h, color, width };
+        if (r.chance(0.4)) shape.fill = r.pick(FILLS);
+        if (r.chance(0.3)) shape.outline = r.pick(OUTLINES);
+        if (r.chance(0.4)) shape.text = r.pick(SAID);
+        if (r.chance(0.2)) shape.textSize = r.pick(TEXT_SIZES_KEPT);
+        if (r.chance(0.2)) shape.fit = r.pick(FITS);
+        return shape;
+      }
       case "line": {
         const line: BoardObject = { id, type: r.pick(["line", "arrow"]), x1: x, y1: y, x2: x + w, y2: y + h, color, width };
         const end = r.chance(0.5) ? this.binding(others) : null;
@@ -884,7 +967,7 @@ class Generator {
         return line;
       }
       case "text":
-        return { id, type: "text", x, y, text: r.pick(WORDS), size: r.pick(SIZES), color };
+        return { id, type: "text", x, y, text: r.pick(SAID), size: r.pick(SIZES), color };
       case "mermaid":
         return { id, type: "mermaid", x, y, w, h, source: r.pick(SOURCES) };
       case "image": {
@@ -927,7 +1010,19 @@ class Generator {
       case "note":
         return r.chance(0.5) ? { text: r.pick(WORDS) } : { color: r.pick(PAPER) };
       case "text":
-        return r.pick<Props>([{ text: r.pick(WORDS) }, { color: r.pick(LINE) }, { size: r.pick(SIZES) }]);
+        return r.pick<Props>([{ text: r.pick(SAID) }, { color: r.pick(LINE) }, { size: r.pick(SIZES) }]);
+      case "shape":
+        // null takes a property away, which is how a shape holds a default.
+        return r.pick<Props>([
+          { color: r.pick(LINE) },
+          { width: r.pick(WIDE) },
+          { shape: r.pick(KINDS_OF_SHAPE) },
+          { fill: r.pick([...FILLS, null]) },
+          { outline: r.pick([...OUTLINES, null]) },
+          { text: r.pick([...SAID, null]) },
+          { textSize: r.pick([...TEXT_SIZES_KEPT, null]) },
+          { fit: r.pick([...FITS, null]) },
+        ]);
       case "mermaid":
         return r.chance(0.7) ? { source: r.pick(SOURCES) } : this.moved(o, others);
       case "image":
@@ -951,7 +1046,10 @@ async function run(seed: number, tally: Map<string, number>): Promise<{ scenario
   world.room.objects = copy(scenario.board);
   for (let tries = 0; scenario.steps.length < length && tries < length * 20; tries++) {
     const step = generator.step();
-    if (step && (await world.apply(step))) scenario.steps.push(step);
+    if (step && (await world.apply(step))) {
+      scenario.steps.push(step);
+      generator.did(step);
+    }
   }
   await world.finish();
   return { scenario, end: ending(world, []) };
