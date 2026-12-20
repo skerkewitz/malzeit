@@ -2,7 +2,7 @@
 // others with their work in progress and pointers (design of add-collaboration, "The room
 // module and the transport"). Plain TypeScript between the engine and the transport; the
 // engine knows nothing of rooms, the transport nothing of boards.
-import { applyPatches, checkedObject, IndexedObjects, type Area, type BoardObject, type Engine, type Other, type Patch, type Progress } from "../engine";
+import { applyPatches, checkedObject, decodePoints, IndexedObjects, readStored, storedObject, storedPatch, type Area, type BoardObject, type Engine, type Other, type Patch, type Progress } from "../engine";
 import type { RoomPictures } from "./pictures";
 import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
 
@@ -77,6 +77,21 @@ function isPoint(v: unknown): v is { x: number; y: number } {
   return [p.x, p.y].every((n) => typeof n === "number" && Number.isFinite(n));
 }
 
+/** An object from the room as the engine holds it, or null when malzeit cannot draw it. The
+ * room's messages carry it as files do, its points as compact text (ADR-6HRH9JCS); a stroke
+ * a browser of version 3 left on the board before a newer one joined still has a list. */
+function fromRoom(raw: unknown): BoardObject | null {
+  return readStored(raw, { either: true });
+}
+
+/** The props of a `set` from the room as the engine holds them, or null when its points are
+ * not compact text that reads. */
+function propsFromRoom(props: Record<string, unknown>): Record<string, unknown> | null {
+  if (typeof props.points !== "string") return props;
+  const points = decodePoints(props.points);
+  return points && { ...props, points };
+}
+
 /**
  * The patches of a change from the room that malzeit can draw: an added object, and an object
  * after a `set`, must pass the file format's check (ADR-6HK9Y5RS). Every browser drops the same
@@ -91,15 +106,15 @@ export function drawablePatches(objects: readonly BoardObject[], patches: unknow
     const p = raw as Record<string, unknown>;
     let patch: Patch | null = null;
     if ("add" in p) {
-      const object = checkedObject(p.add);
+      const object = fromRoom(p.add);
       const index = p.index;
       if (object) patch = typeof index === "number" && Number.isInteger(index) && index >= 0 ? { add: object, index } : { add: object };
     } else if ("remove" in p && typeof p.remove === "string") {
       patch = { remove: p.remove };
     } else if ("set" in p && typeof p.set === "string" && typeof p.props === "object" && p.props !== null && !Array.isArray(p.props)) {
-      const props = p.props as Record<string, unknown>;
-      const changed = work.afterSet(p.set, props);
-      if (!changed || checkedObject(changed)) patch = { set: p.set, props };
+      const props = propsFromRoom(p.props as Record<string, unknown>);
+      const changed = props && work.afterSet(p.set, props);
+      if (props && (!changed || checkedObject(changed))) patch = { set: p.set, props };
     }
     if (!patch) continue;
     work.apply(patch);
@@ -169,7 +184,7 @@ export class RoomSession {
     const messages: Outgoing[] = [];
     for (const change of this.pending) {
       if (!change.sent && picturesOf(change.patches).length) break;
-      messages.push({ type: "change", id: change.id, patches: change.patches });
+      messages.push({ type: "change", id: change.id, patches: change.patches.map(storedPatch) });
     }
     messages.push({ type: "leave" });
     this.transport.sendLast(messages);
@@ -262,11 +277,12 @@ export class RoomSession {
     const messages: Outgoing[] = [];
     for (const change of sent) {
       change.sent = true;
-      messages.push({ type: "change", id: change.id, patches: change.patches });
+      messages.push({ type: "change", id: change.id, patches: change.patches.map(storedPatch) });
     }
-    const progress = JSON.stringify(this.engine.progress());
+    const { objects, hidden } = this.engine.progress();
+    const progress = JSON.stringify({ objects: objects.map(storedObject), hidden });
     if (progress !== this.lastProgress) {
-      messages.push({ type: "progress", ...(JSON.parse(progress) as Progress) });
+      messages.push({ type: "progress", ...(JSON.parse(progress) as object) });
       this.lastProgress = progress;
     }
     const presence = JSON.stringify({ pointer: this.engine.pointerPosition(), view: this.engine.visibleArea() });
@@ -344,7 +360,7 @@ export class RoomSession {
       case "progress": {
         const other = this.others.get(String(m.from));
         if (!other) return;
-        const objects = Array.isArray(m.objects) ? m.objects.map(checkedObject).filter((o): o is BoardObject => o !== null) : [];
+        const objects = Array.isArray(m.objects) ? m.objects.map(fromRoom).filter((o): o is BoardObject => o !== null) : [];
         const hidden = Array.isArray(m.hidden) ? m.hidden.filter((id): id is string => typeof id === "string") : [];
         other.progress = { objects, hidden };
         this.othersDirty = true;
@@ -380,7 +396,7 @@ export class RoomSession {
   }
 
   private welcome(m: Incoming): void {
-    const objects = (Array.isArray(m.objects) ? m.objects : []).map(checkedObject).filter((o): o is BoardObject => o !== null);
+    const objects = (Array.isArray(m.objects) ? m.objects : []).map(fromRoom).filter((o): o is BoardObject => o !== null);
     const you = asPerson(m.you);
     if (!you) return;
     this.you = you;

@@ -139,8 +139,10 @@ first. The window title shows the board's name, with a bullet while it has unsav
 Type a name into the field next to the menu to rename the board, which is not an undo step.
 "New board" in the menu starts an empty board without a name and with a
 new undo history, after asking when the board is not empty; what is not saved to a file is
-gone then. A file holds the pictures of its images as base64; a board without images is saved in the
-format malzeit 0.1.0 reads.
+gone then. A file holds the pictures of its images as base64, and the points of pen strokes as
+compact text, rounded to a tenth of a canvas unit, so that even nine 4K screens full of
+handwriting stay at about 2.5 MB. Every board is saved in the newest format; files of every older
+malzeit still open, but malzeit 0.2.0 and older do not open a new file.
 
 The browser also keeps the board you are working on: after a reload, or when you open the
 same address again in the same browser, the board is back with its name and view, though
@@ -303,6 +305,9 @@ npm run e2e             # browser tests (Playwright) on the build, through the P
 MALZEIT_LOAD=1 npx playwright test e2e/load.spec.ts
                         # eight pages on a board of 2000 objects for a minute; prints the
                         # lag of each change and the server's processor time
+MALZEIT_BENCHMARK=1 npx playwright test e2e/benchmark.spec.ts
+                        # boards of 1 to 100 4K screens: size, time to open, whether the
+                        # browser keeps them, panning speed
 cd ..
 python3 -m unittest discover -s server/tests -t server   # server tests
 python3 dev/check_adr.py                                 # decision records
@@ -323,15 +328,17 @@ to be a problem ([ADR-6HPH4VR6](docs/adr/6HPH4VR6-live-updates-stay-on-server-se
 
 | Request | What it does |
 |---|---|
-| `POST /api/rooms` with `{"objects": [...], "version": 3}` | Creates a room with that board; answers `{"id": "<uuid>"}`, or 503 when the server is at its limit and every room has someone in it |
+| `POST /api/rooms` with `{"objects": [...], "version": 4}` | Creates a room with that board; answers `{"id": "<uuid>"}`, or 503 when the server is at its limit and every room has someone in it |
 | `GET /r/<uuid>` | The app's page, which then joins the room |
-| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>&version=3` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left`, and `outdated` when a newer malzeit joins, after which the stream ends |
-| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "version": 3, "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order; 403 from someone not in the room |
+| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>&version=4` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left`, and `outdated` when a newer malzeit joins, after which the stream ends |
+| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "version": 4, "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order; 403 from someone not in the room |
 | `PUT /api/rooms/<uuid>/pictures/<hex>` with a PNG or JPEG | Adds a picture to the room under the hex SHA-256 of its bytes, before the change that shows it; refused with 400 for a wrong name, type or hash, and with 413 above 4 MB or when the room's pictures would pass 100 MB |
 | `GET /api/rooms/<uuid>/pictures/<hex>` | The picture's bytes, which never change |
 | `GET /api/addresses` | The links for colleagues the server printed at start |
 
-`version` is the highest board format version the browser can draw (`FORMAT_VERSION` in
+Objects travel as a `.malzeit` file holds them: a stroke's `points` is compact text
+([ADR-6HRH9JCS](docs/adr/6HRH9JCS-pen-strokes-are-stored-as-rounded-steps-in-a.md)), which
+the server keeps as it is. `version` is the highest board format version the browser can draw (`FORMAT_VERSION` in
 `web/src/engine/format.ts`). A room keeps the highest one it was sent. The three requests
 that carry it are refused with 409 for a lower one, and a browser that joins with a higher one
 takes everyone below it out of the room with `outdated`. A request without a version comes

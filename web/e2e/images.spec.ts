@@ -3,6 +3,7 @@
 import { Board, expect, test, toolbar } from "./fixtures";
 import { openFile, save } from "./files";
 import { dropPictures, images, pastePicture, pictureInfo, type ImageObject } from "./pictures";
+import { FORMAT_VERSION } from "../src/engine/format";
 
 test.describe("PNG or JPEG", () => {
   test("a screenshot stays PNG", async ({ board }) => {
@@ -281,7 +282,7 @@ test.describe("images in files and on the clipboard", () => {
     const before = await pictureInfo(board.page, shot.picture);
     const objects = await board.objects();
     const { name, data } = await save(board);
-    expect(data.malzeit).toBe(2);
+    expect(data.malzeit).toBe(FORMAT_VERSION);
     expect(Object.keys(data.images!)).toEqual([shot.picture]);
     // Another browser, which has never seen the picture.
     const context = await browser.newContext({ baseURL: baseURL! });
@@ -294,7 +295,7 @@ test.describe("images in files and on the clipboard", () => {
     await context.close();
   });
 
-  test("No images: the file has the version malzeit 0.1.0 reads", async ({ board }) => {
+  test("No images: the file has no table of pictures", async ({ board }) => {
     await board.press("n");
     await board.click(200, 200);
     await board.press("Escape");
@@ -304,16 +305,9 @@ test.describe("images in files and on the clipboard", () => {
     await board.press("a");
     await board.drag([[300, 300], [600, 300]]);
     const { data } = await save(board);
-    expect(data.malzeit).toBe(1);
+    expect(data.malzeit).toBe(FORMAT_VERSION);
     expect(data).not.toHaveProperty("images");
     expect(data.objects.map((o) => o.type)).toEqual(["note", "note", "arrow"]);
-  });
-
-  test("With images: the file has a version above the one malzeit 0.1.0 reads", async ({ board }) => {
-    await pastePicture(board, "screenshot", 400, 300);
-    await images(board);
-    // malzeit 0.1.0 reads version 1 and calls anything higher the work of a newer malzeit.
-    expect((await save(board)).data.malzeit).toBe(2);
   });
 
   test("a file whose picture does not match its name is refused", async ({ board, page }) => {

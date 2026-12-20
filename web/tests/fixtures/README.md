@@ -11,15 +11,16 @@ Each version here left three files, made by that version's own app, not by today
 
 `tests/old-versions.test.ts` opens each file and each kept board with today's code and compares
 the objects with `<version>.objects.json`, carried through every change of the objects since
-(`expectedObjects` in `old-versions.ts`). It also saves each board again and expects the same
-file. `e2e/old-versions.spec.ts` opens them in the built app and checks that every object is
+(`expectedObjects` in `old-versions.ts`). It also saves each board again, in today's format,
+and expects the same objects and pictures back. `e2e/old-versions.spec.ts` opens them in the built app and checks that every object is
 drawn where it should be.
 
 | Version | Made from | Format | Objects on the board |
 |---|---|---|---|
 | 0.1.0 | tag `v0.1.0` | 1 | stroke, red line, rectangle, ellipse, arrow stuck to both, text, note, Mermaid diagram |
 | 0.2.0 | tag `v0.2.0` | 2 | as 0.1.0, and an image with a name and a description |
-| develop | `develop` at `09d7d29`, 2026-12-20 | 3 | as 0.2.0, and a filled diamond with text |
+| develop-09d7d29 | `develop` at `09d7d29`, 2026-12-20 | 3 | as 0.2.0, and a filled diamond with text |
+| develop | the change of issue #33 before its merge into `develop`, 2026-12-20 | 4 | as develop-09d7d29, the stroke's points compact |
 
 All were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
 pixel, with the script `make-fixtures.spec.ts` in this folder. It uses only Playwright and the `?test` hook, so it runs

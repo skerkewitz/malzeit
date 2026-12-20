@@ -470,6 +470,16 @@ class RoomTest(unittest.TestCase):
             self.rooms.create([note("o%d" % i) for i in range(MAX_OBJECTS + 1)], V)
         self.assertEqual(refused.exception.status, 413)
 
+    def test_the_points_of_a_stroke_pass_as_the_browser_sent_them(self):
+        # Compact text from version 4 (ADR-6HRH9JCS): the server keeps it and reads nothing in it.
+        anna = self.room.join("anna", "Anna", V)
+        events_of(anna)
+        compact = {"id": "s", "type": "stroke", "points": "AAoGoG", "color": "#1e1e1e", "width": 3}
+        self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": compact}, {"set": "s", "props": {"points": "KKoGoG"}}]}], V)
+        self.assertEqual(self.room.objects[1], dict(compact, points="KKoGoG"))
+        stefan = self.room.join("stefan", "Stefan", V)
+        self.assertEqual(events_of(stefan)[0]["objects"][1]["points"], "KKoGoG")
+
     def test_a_lone_surrogate_stays_in_the_board_and_the_welcome(self):
         anna = self.room.join("anna", "Anna", V)
         events_of(anna)

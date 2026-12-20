@@ -27,7 +27,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { placesOf, type Change } from "../src/engine/board";
 import type { Engine } from "../src/engine";
-import { checkedObject, FORMAT_VERSION } from "../src/engine/format";
+import { checkedObject, FORMAT_VERSION, readStored } from "../src/engine/format";
 import { applyPatches, type Patch, type Props } from "../src/engine/patch";
 import { DEFAULT_TEXT_SIZE, FILL_COLORS, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
 import { COLORS, NOTE_COLORS, WIDTHS } from "../src/engine/style";
@@ -863,7 +863,9 @@ class World {
 
   /** Compares every board with the server's, and the people each browser lists. */
   check(): void {
-    const server = asText(this.room.objects);
+    // The server keeps strokes as the browsers sent them, compact (ADR-6HRH9JCS); a browser
+    // reads them as it reads every object from the room.
+    const server = asText(this.room.objects.map((o) => readStored(o, { either: true })));
     const people = asText([...this.room.people.values()].map((p) => p.shown()).sort((a, b) => a.client.localeCompare(b.client)));
     for (const m of this.live()) {
       if (asText(m.engine.board.objects) !== server) this.problems.push(`${m.who}'s board differs from the server's`);

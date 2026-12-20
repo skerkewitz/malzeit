@@ -2,6 +2,7 @@
 // lasso, and moving and scaling it (selection and move-and-resize specs).
 import { arrowHead } from "./geometry";
 import { shapePolygon } from "./shapes";
+import { onTenth } from "./strokes";
 import { textBox, type Measure } from "./text";
 import type { BoardObject } from "./types";
 
@@ -134,7 +135,8 @@ export function transform(o: BoardObject, t: Transform): BoardObject {
   const y = (v: number) => v * t.sy + t.ty;
   switch (o.type) {
     case "stroke":
-      return { ...o, points: o.points.map((v, i) => (i % 2 === 0 ? x(v) : y(v))) };
+      // Kept on the tenth, as strokes are stored (ADR-6HRH9JCS).
+      return { ...o, points: o.points.map((v, i) => onTenth(i % 2 === 0 ? x(v) : y(v))) };
     case "line":
     case "arrow":
       return { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2) };

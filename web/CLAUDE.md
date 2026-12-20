@@ -27,6 +27,13 @@ finds out again each time.
   `MALZEIT_LOAD=1 npx playwright test e2e/load.spec.ts`. It puts eight pages on a board of
   2000 objects for a minute (`MALZEIT_LOAD_SECONDS` changes that), on a server of its own on
   port 8766, and prints the lag of each change and the server's processor time.
+- The benchmark `e2e/benchmark.spec.ts` is skipped unless asked for too:
+  `MALZEIT_BENCHMARK=1 npx playwright test e2e/benchmark.spec.ts`. It opens generated boards
+  (`e2e/boards.ts`) of 1, 9, 25 and 100 4K screens, typical and dense, and an empty one, in a
+  window of 3840 x 2160, and prints a table: size as saved, time to open, whether the browser
+  keeps it, frames a second while panning, memory. `MALZEIT_BENCHMARK_BOARDS=empty,9-dense`
+  picks boards; "100-dense" runs only when named. Numbers move with the machine's load: compare
+  two builds back to back. The pan rate of the empty board is what redrawing the window costs.
 - `npm run check` compiles with `exactOptionalPropertyTypes`, `noUnusedLocals` and
   `noUnusedParameters`: leave an optional property out, do not set it to `undefined`.
 - `npm run knip` fails on a file, dependency or export that nothing uses. `knip.json` lets
