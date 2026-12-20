@@ -8,6 +8,7 @@ import hashlib
 import http.client
 import json
 import queue
+import random
 import socket
 import struct
 import threading
@@ -18,12 +19,16 @@ from malzeit_server.rooms import (
     COLOURS,
     EXPIRY,
     MAX_DEPTH,
+    MAX_OBJECTS,
+    MAX_PATCHES,
     MAX_PICTURE,
     MAX_PICTURE_PIXELS,
     MAX_REQUEST,
     MAX_ROOM_PICTURES,
     MAX_ROOMS,
     MAX_WAITING,
+    RENUMBER,
+    Board,
     MessageError,
     Room,
     Rooms,
@@ -124,6 +129,13 @@ class JsonTest(unittest.TestCase):
         # The largest and the smallest numbers there are stay.
         self.assertEqual(decode(b"[1.7976931348623157e308, -1.7976931348623157e308, 5e-324, 1e-999]")[3], 0.0)
 
+    def test_a_whole_number_a_browser_cannot_hold_exactly_is_refused(self):
+        too_large = "a whole number is too large for a browser to read exactly"
+        for number in ["9007199254740992", "-9007199254740992", "1" + "0" * 300]:
+            for text in ["%s", "[1, %s]", '{"x": {"y": [%s]}}']:
+                self.assertEqual(self.refused((text % number).encode()), too_large)
+        self.assertEqual(decode(b"[9007199254740991, -9007199254740991]"), [2**53 - 1, -(2**53 - 1)])
+
     def test_what_is_not_json_is_refused(self):
         for body in [b"", b"not json", b'{"a": 1', b"\xff\xfe", b'"\xed\xa0\x80"']:
             self.assertEqual(self.refused(body), "not JSON")
@@ -185,6 +197,84 @@ class PatchTest(unittest.TestCase):
         objects = [{"id": "l", "type": "arrow", "end": {"id": "n", "fx": 0, "fy": 0}}]
         apply_patches(objects, [{"set": "l", "props": {"end": None}}])
         self.assertNotIn("end", objects[0])
+
+
+def apply_by_search(objects, patches):
+    """The rules of applying patches, written as plainly as web/src/engine/patch.ts states them:
+    the slow way, searching the board for each patch, to check Board against."""
+    for patch in patches:
+        if "add" in patch:
+            if any(o["id"] == patch["add"]["id"] for o in objects):
+                continue
+            index = patch.get("index")
+            if index is None or index >= len(objects):
+                objects.append(patch["add"])
+            else:
+                objects.insert(index, patch["add"])
+        else:
+            at = next((i for i, o in enumerate(objects) if o["id"] == patch.get("remove", patch.get("set"))), None)
+            if at is None:
+                continue
+            if "remove" in patch:
+                del objects[at]
+            else:
+                changed = dict(objects[at])
+                for key, value in patch["props"].items():
+                    if key not in ("id", "type"):
+                        if value is None:
+                            changed.pop(key, None)
+                        else:
+                            changed[key] = value
+                objects[at] = changed
+
+
+class BoardTest(unittest.TestCase):
+    def test_a_board_applies_patches_as_searching_does(self):
+        # Random changes of every kind, many more inserts and removals than RENUMBER, applied
+        # one change after another to the same Board, so that positions drift and are found.
+        rng = random.Random(36)
+        objects = [note("o%d" % i) for i in range(300)]
+        board = Board(objects)
+        expected = list(objects)
+        for _ in range(60):
+            patches = []
+            for _ in range(rng.randrange(1, 40)):
+                i = "o%d" % rng.randrange(400)
+                kind = rng.random()
+                if kind < 0.3:
+                    patches.append({"remove": i})
+                elif kind < 0.6:
+                    patch = {"add": note(i, rng.randrange(9))}
+                    if rng.random() < 0.7:
+                        patch["index"] = rng.randrange(400)
+                    patches.append(patch)
+                else:
+                    patches.append({"set": i, "props": {"x": rng.randrange(9), "text": None if rng.random() < 0.2 else "t"}})
+            board.commit(board.plan(patches))
+            apply_by_search(expected, patches)
+            self.assertEqual(board.objects(), expected)
+        self.assertGreater(60 * 20, RENUMBER)
+
+    def test_a_plan_changes_nothing_until_it_is_committed(self):
+        board = Board([note("a"), note("b")])
+        plan = board.plan([{"remove": "a"}, {"add": note("c"), "index": 0}, {"set": "b", "props": {"x": 5}}])
+        self.assertEqual(board.objects(), [note("a"), note("b")])
+        self.assertEqual(plan.growth(), 0)
+        self.assertEqual(plan.changed, {"a": None, "c": note("c"), "b": note("b", 5)})
+        board.commit(plan)
+        self.assertEqual(board.objects(), [note("c"), note("b", 5)])
+
+    def test_removing_8000_objects_takes_little_time(self):
+        # Issue #36: searching the board for each patch took seconds for this change, as each
+        # object is the last one. Front to back, each search ended at the first object.
+        room = Rooms(grace=0.05).create([note("o%d" % i) for i in range(8000)], V)
+        stream = room.join("a", "Ann", V)
+        started = time.perf_counter()
+        room.handle("a", [{"type": "change", "id": "c", "patches": [{"remove": "o%d" % i} for i in reversed(range(8000))]}], V)
+        took = time.perf_counter() - started
+        self.assertEqual(room.objects, [])
+        self.assertLess(took, 0.5)
+        stream.end()
 
 
 class RoomTest(unittest.TestCase):
@@ -353,6 +443,32 @@ class RoomTest(unittest.TestCase):
             self.assertEqual(self.room.objects, [note("n")])
         finally:
             module.MAX_BOARD = limit
+
+    def test_a_change_has_a_patch_limit(self):
+        self.assertEqual(MAX_PATCHES, 20_000)
+        self.room.join("anna", "Anna", V)
+        too_many = [{"set": "n", "props": {"x": i}} for i in range(MAX_PATCHES + 1)]
+        with self.assertRaises(MessageError) as refused:
+            self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"remove": "n"}]}, {"type": "change", "id": "a2", "patches": too_many}], V)
+        self.assertEqual(refused.exception.status, 413)
+        self.assertEqual(self.room.objects, [note("n")])
+        self.room.handle("anna", [{"type": "change", "id": "a3", "patches": too_many[:-1]}], V)
+        self.assertEqual(self.room.objects, [note("n", MAX_PATCHES - 1)])
+
+    def test_the_board_has_an_object_limit(self):
+        self.assertEqual(MAX_OBJECTS, 20_000)
+        room = self.rooms.create([note("o%d" % i) for i in range(MAX_OBJECTS - 1)], V)
+        room.join("anna", "Anna", V)
+        with self.assertRaises(MessageError) as refused:
+            room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": note("x")}, {"add": note("y")}]}], V)
+        self.assertEqual(refused.exception.status, 413)
+        self.assertEqual(len(room.objects), MAX_OBJECTS - 1)
+        # Only the count after the change counts: one out and two in makes the board full.
+        room.handle("anna", [{"type": "change", "id": "a2", "patches": [{"remove": "o0"}, {"add": note("x")}, {"add": note("y")}]}], V)
+        self.assertEqual(len(room.objects), MAX_OBJECTS)
+        with self.assertRaises(MessageError) as refused:
+            self.rooms.create([note("o%d" % i) for i in range(MAX_OBJECTS + 1)], V)
+        self.assertEqual(refused.exception.status, 413)
 
     def test_a_lone_surrogate_stays_in_the_board_and_the_welcome(self):
         anna = self.room.join("anna", "Anna", V)

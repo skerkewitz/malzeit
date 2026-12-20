@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Op } from "../src/engine/board";
-import { applyPatches, diff, patchesOf } from "../src/engine/patch";
+import { applyPatches, diff, IndexedObjects, patchesOf, type Patch } from "../src/engine/patch";
 import type { BoardObject, LineObject } from "../src/engine/types";
 
 const w = (o: BoardObject, props: Record<string, unknown>) => ({ ...o, ...props }) as BoardObject;
@@ -96,5 +96,60 @@ describe("applyPatches", () => {
     const { applied } = applyPatches(objects, [{ set: "x", props: { x: 1 } }, { remove: "x" }, { add: note("a") }, { set: "a", props: { id: "b", type: "rect" } }]);
     expect(applied).toHaveLength(1);
     expect(objects[0]).toMatchObject({ id: "a", type: "note" });
+  });
+});
+
+/** The rules of applying patches as plainly as they read: a search of the board for each
+ * patch. The server's tests check its Board against the same rules. */
+function applyBySearch(objects: BoardObject[], patches: readonly Patch[]): void {
+  for (const p of patches) {
+    if ("add" in p) {
+      if (objects.some((o) => o.id === p.add.id)) continue;
+      if (p.index === undefined || p.index >= objects.length) objects.push(p.add);
+      else objects.splice(p.index, 0, p.add);
+    } else {
+      const at = objects.findIndex((o) => o.id === ("remove" in p ? p.remove : p.set));
+      if (at < 0) continue;
+      if ("remove" in p) objects.splice(at, 1);
+      else objects[at] = { ...objects[at], ...p.props } as BoardObject;
+    }
+  }
+}
+
+describe("IndexedObjects", () => {
+  it("applies random patches as a search of the board does, and takes them back", () => {
+    // A small random generator, so that a failure comes back the same.
+    let seed = 36;
+    const random = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed % n);
+    const board = new IndexedObjects(Array.from({ length: 300 }, (_, i) => note(`o${i}`)));
+    const expected = board.list();
+    for (let change = 0; change < 60; change++) {
+      const before = board.list();
+      const patches: Patch[] = [];
+      const inverse: Patch[] = [];
+      for (let n = random(40) + 1; n > 0; n--) {
+        const id = `o${random(400)}`;
+        const kind = random(10);
+        const patch: Patch =
+          kind < 3 ? { remove: id } : kind < 6 ? (random(10) < 7 ? { add: note(id, random(9)), index: random(400) } : { add: note(id, random(9)) }) : { set: id, props: { x: random(9) } };
+        patches.push(patch);
+        const back = board.apply(patch);
+        if (back) inverse.unshift(back);
+      }
+      applyBySearch(expected, patches);
+      expect(board.list()).toEqual(expected);
+      const undone = board.list();
+      applyPatches(undone, inverse);
+      expect(undone).toEqual(before);
+    }
+  });
+
+  it("removes 8,000 objects of 8,000 quickly, the last one first", () => {
+    const objects = Array.from({ length: 8000 }, (_, i) => note(`o${i}`));
+    const patches: Patch[] = objects.map((o) => ({ remove: o.id })).reverse();
+    const started = performance.now();
+    applyPatches(objects, patches);
+    expect(objects).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });

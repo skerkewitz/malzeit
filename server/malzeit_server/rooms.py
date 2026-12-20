@@ -3,7 +3,7 @@ runs (rooms, shared-board and server specs; design of add-collaboration).
 
 The server puts every change of a room in one order and numbers it; every browser applies the
 changes in that order, so all boards end the same. A change is a list of patches (see
-web/src/engine/patch.ts, whose rules `apply_patches` follows): add an object, remove one, or
+web/src/engine/patch.ts, whose rules `Board.plan` follows): add an object, remove one, or
 set some properties of one. Work in progress and pointers are passed on to the others as they
 are; they never touch the board.
 """
@@ -36,8 +36,16 @@ MAX_ROOM_PICTURES = 100 * 1024 * 1024
 """The most bytes of pictures one room holds."""
 MAX_BOARD = 20 * 1024 * 1024
 """The largest board, in bytes of JSON: far above what a drawn board needs."""
+MAX_OBJECTS = 20_000
+"""The most objects of a room's board (server spec, "Limits on a room's board"): five times the
+board malzeit is measured against, nine 4K screens of handwriting (ADR-6HPH4XF4)."""
+MAX_PATCHES = 20_000
+"""The most patches of one change: the largest real change touches each object once."""
 MAX_DEPTH = 32
 """How deep the lists and objects of a request nest at most: far above what a board needs."""
+MAX_SAFE_INTEGER = 2**53 - 1
+"""The largest whole number a browser holds exactly (Number.MAX_SAFE_INTEGER): one larger, such
+as one of hundreds of digits, it reads as another number or as Infinity."""
 MAX_NAME = 40
 MAX_ID = 100
 REMEMBERED_CHANGES = 1000
@@ -90,7 +98,8 @@ def _refuse_constant(name: str) -> None:
 
 
 def _check_value(value: Any) -> None:
-    """Refuses numbers that are not finite and nesting deeper than MAX_DEPTH, without
+    """Refuses numbers that are not finite, whole numbers a browser cannot hold exactly, and
+    nesting deeper than MAX_DEPTH, without
     recursion."""
     # The root counts as level 1: it is the one item of a list that does not count.
     level = [[value]]
@@ -101,6 +110,9 @@ def _check_value(value: Any) -> None:
                 if isinstance(item, float):
                     if not math.isfinite(item):
                         raise MessageError("a number is too large")
+                elif isinstance(item, int):
+                    if not -MAX_SAFE_INTEGER <= item <= MAX_SAFE_INTEGER:
+                        raise MessageError("a whole number is too large for a browser to read exactly")
                 elif isinstance(item, (dict, list)):
                     deeper.append(item)
         if not deeper:
@@ -113,7 +125,8 @@ def decode(body: bytes) -> Any:
     """The JSON of a request's body. Raises MessageError for what is not JSON, and for what
     Python reads but the server could not pass on: NaN, Infinity and -Infinity, which a
     browser refuses to read; a number too large to be one, such as 1e999, which Python reads
-    as infinity; and nesting deeper than MAX_DEPTH, which near Python's own limit can be read
+    as infinity; a whole number beyond MAX_SAFE_INTEGER, which a browser reads as another
+    number; and nesting deeper than MAX_DEPTH, which near Python's own limit can be read
     but not written again inside an event."""
     try:
         value = json.loads(body.decode("utf-8"), parse_constant=_refuse_constant)
@@ -304,6 +317,8 @@ def check_message(msg: Any) -> Dict[str, Any]:
     if kind == "change":
         if not _is_id(msg.get("id")) or not isinstance(msg.get("patches"), list):
             raise MessageError("a change needs an id and patches")
+        if len(msg["patches"]) > MAX_PATCHES:
+            raise MessageError("a change has more than %d patches" % MAX_PATCHES, 413)
         for patch in msg["patches"]:
             _check_patch(patch)
     elif kind == "progress":
@@ -326,37 +341,136 @@ def check_message(msg: Any) -> Dict[str, Any]:
     return msg
 
 
-def apply_patches(objects: List[Dict[str, Any]], patches: List[Dict[str, Any]]) -> None:
-    """Applies `patches` to `objects` in place, leaving out those that do not apply, by the same
-    rules as the browsers, so that every board ends the same."""
-    for patch in patches:
-        if "add" in patch:
-            obj = patch["add"]
-            if any(o["id"] == obj["id"] for o in objects):
-                continue
-            index = patch.get("index")
-            if index is None or index >= len(objects):
-                objects.append(obj)
-            else:
-                objects.insert(index, obj)
-        elif "remove" in patch:
-            for i, o in enumerate(objects):
-                if o["id"] == patch["remove"]:
-                    del objects[i]
-                    break
+class Board:
+    """The objects of a room in their drawing order, found by id without searching the board
+    (issue #36). `_at` holds where each id was when it was last numbered; an object moves at
+    most one place for each insert or removal before it, so it is at most `_drift` places from
+    there, and only that stretch is searched. After RENUMBER such moves every id is numbered
+    again."""
+
+    def __init__(self, objects: List[Dict[str, Any]]):
+        self._ids = [o["id"] for o in objects]
+        self._by_id = {o["id"]: o for o in objects}
+        self._at = dict(zip(self._ids, range(len(self._ids))))
+        self._drift = 0
+
+    def __len__(self) -> int:
+        return len(self._ids)
+
+    def get(self, object_id: str) -> Optional[Dict[str, Any]]:
+        return self._by_id.get(object_id)
+
+    def objects(self) -> List[Dict[str, Any]]:
+        """The objects in drawing order, as a new list."""
+        by_id = self._by_id
+        return [by_id[i] for i in self._ids]
+
+    def _position(self, object_id: str) -> int:
+        at, ids = self._at[object_id], self._ids
+        if at < len(ids) and ids[at] == object_id:
+            return at
+        return ids.index(object_id, max(0, at - self._drift), at + self._drift + 1)
+
+    def _moved(self) -> None:
+        self._drift += 1
+        if self._drift > RENUMBER:
+            self._at = dict(zip(self._ids, range(len(self._ids))))
+            self._drift = 0
+
+    def _add(self, object_id: str, index: Optional[int]) -> None:
+        ids = self._ids
+        if index is None or index >= len(ids):
+            self._at[object_id] = len(ids)
+            ids.append(object_id)
         else:
-            for i, o in enumerate(objects):
-                if o["id"] == patch["set"]:
-                    changed = dict(o)
-                    for key, value in patch["props"].items():
-                        if key in FIXED:
-                            continue
-                        if value is None:
-                            changed.pop(key, None)
-                        else:
-                            changed[key] = value
-                    objects[i] = changed
-                    break
+            ids.insert(index, object_id)
+            self._at[object_id] = index
+            self._moved()
+
+    def _remove(self, object_id: str) -> None:
+        at = self._position(object_id)
+        del self._ids[at]
+        del self._at[object_id]
+        if at < len(self._ids):
+            self._moved()
+
+    def plan(self, patches: List[Dict[str, Any]]) -> "Plan":
+        """What `patches` would do, applied in order and leaving out those that do not apply,
+        by the same rules as the browsers (`applyPatches` in web/src/engine/patch.ts), so that
+        every board ends the same: an `add` of an id that is there, and a `set` or `remove`
+        of one that is not, do nothing. The board is not changed; `commit` does that."""
+        changed: Dict[str, Optional[Dict[str, Any]]] = {}
+        steps: List[Tuple[str, Any]] = []
+        by_id = self._by_id
+
+        def current(object_id: str) -> Optional[Dict[str, Any]]:
+            return changed[object_id] if object_id in changed else by_id.get(object_id)
+
+        for patch in patches:
+            if "add" in patch:
+                obj = patch["add"]
+                if current(obj["id"]) is not None:
+                    continue
+                changed[obj["id"]] = obj
+                steps.append((obj["id"], patch.get("index")))
+            elif "remove" in patch:
+                if current(patch["remove"]) is None:
+                    continue
+                changed[patch["remove"]] = None
+                steps.append((patch["remove"], _REMOVE))
+            else:
+                before = current(patch["set"])
+                if before is None:
+                    continue
+                after = dict(before)
+                for key, value in patch["props"].items():
+                    if key in FIXED:
+                        continue
+                    if value is None:
+                        after.pop(key, None)
+                    else:
+                        after[key] = value
+                changed[patch["set"]] = after
+        return Plan(changed, steps)
+
+    def commit(self, plan: "Plan") -> None:
+        """Applies a plan made on this board, before any other change."""
+        for object_id, index in plan.steps:
+            if index is _REMOVE:
+                self._remove(object_id)
+            else:
+                self._add(object_id, index)
+        for object_id, obj in plan.changed.items():
+            if obj is None:
+                self._by_id.pop(object_id, None)
+            else:
+                self._by_id[object_id] = obj
+
+
+_REMOVE = object()
+RENUMBER = 256
+"""How many inserts and removals a Board takes before it numbers its ids again: then each
+look-up searches at most 513 ids, and numbering again costs about as much as 256 of them."""
+
+
+class Plan:
+    """What a change does to a board: each object it adds, changes or removes as it is after
+    the change (None for removed), and the adds and removals in order."""
+
+    def __init__(self, changed: Dict[str, Optional[Dict[str, Any]]], steps: List[Tuple[str, Any]]):
+        self.changed = changed
+        self.steps = steps
+
+    def growth(self) -> int:
+        """How many objects the board gains (or loses, below zero)."""
+        return sum(-1 if index is _REMOVE else 1 for _, index in self.steps)
+
+
+def apply_patches(objects: List[Dict[str, Any]], patches: List[Dict[str, Any]]) -> None:
+    """Applies `patches` to `objects` in place, as a Board does."""
+    board = Board(objects)
+    board.commit(board.plan(patches))
+    objects[:] = board.objects()
 
 
 class Stream:
@@ -475,7 +589,7 @@ class Room:
     ):
         self.id = room_id
         self.lock = threading.Lock()
-        self.objects = list(objects)
+        self.board = Board(objects)
         # The size of each object's JSON, so a change need not encode the whole board again.
         self.sizes = {o["id"]: _size(o) for o in objects}
         self.size = sum(self.sizes.values())
@@ -503,6 +617,11 @@ class Room:
         # Set when the server removed the room. A request that found the room just before
         # gets the answer for no room.
         self.closed = False
+
+    @property
+    def objects(self) -> List[Dict[str, Any]]:
+        """The board's objects in drawing order."""
+        return self.board.objects()
 
     def _check_open(self) -> None:
         if self.closed:
@@ -560,7 +679,7 @@ class Room:
                     {
                         "type": "welcome",
                         "seq": self.seq,
-                        "objects": self.objects,
+                        "objects": self.board.objects(),
                         "people": [p.public() for p in self.people.values()],
                         "you": person.public(),
                         "applied": list(person.applied),
@@ -667,17 +786,16 @@ class Room:
     def _change(self, person: Person, msg: Dict[str, Any]) -> None:
         if msg["id"] in person.applied:
             return
-        objects = list(self.objects)
-        apply_patches(objects, msg["patches"])
-        touched = {p["add"]["id"] if "add" in p else p.get("remove") or p.get("set") for p in msg["patches"]}
-        by_id = {o["id"]: o for o in objects}
-        sizes = {i: _size(by_id[i]) for i in touched if i in by_id}
-        size = self.size - sum(self.sizes.get(i, 0) for i in touched) + sum(sizes.values())
+        plan = self.board.plan(msg["patches"])
+        if len(self.board) + plan.growth() > MAX_OBJECTS:
+            raise MessageError("the board would hold more than %d objects" % MAX_OBJECTS, 413)
+        sizes = {i: _size(o) for i, o in plan.changed.items() if o is not None}
+        size = self.size - sum(self.sizes.get(i, 0) for i in plan.changed) + sum(sizes.values())
         if size > MAX_BOARD:
             raise MessageError("the board would be larger than %d bytes" % MAX_BOARD, 413)
-        self.objects = objects
+        self.board.commit(plan)
         self.size = size
-        for i in touched:
+        for i in plan.changed:
             self.sizes.pop(i, None)
         self.sizes.update(sizes)
         self.seq += 1
@@ -768,6 +886,8 @@ class Rooms:
             raise MessageError("this page is from an older malzeit and sends no version; reload the page", OUTDATED)
         if _size(objects) > MAX_BOARD:
             raise MessageError("the board is larger than %d bytes" % MAX_BOARD, 413)
+        if len(objects) > MAX_OBJECTS:
+            raise MessageError("the board holds more than %d objects" % MAX_OBJECTS, 413)
         room = Room(str(uuid.uuid4()), objects, version, self.grace, self.picture_limit, self.stream_limit, self.clock)
         with self._lock:
             self._sweep()

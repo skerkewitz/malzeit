@@ -12,7 +12,7 @@ export {
 } from "./engine";
 export { EXPORT_MARGIN, type Background } from "./export";
 export { boardData, checkedObject, FIRST_VERSION, FORMAT_VERSION, IMAGES_VERSION, oldestForm, parseBoard, serializeBoard, type BoardContent, type BoardError, type PictureLookup } from "./format";
-export { applyPatches, type Patch } from "./patch";
+export { applyPatches, IndexedObjects, type Patch } from "./patch";
 export {
   DEFAULT_PICTURE_SETTINGS,
   fromBase64,

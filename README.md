@@ -254,6 +254,10 @@ What keeps the server's memory within bounds:
   room has someone in it does Share fail, with the message that the server has no free room.
   A room holds at most 20 MB of board and 100 MB of pictures, so 100 rooms at their limits are
   12 GB.
+- A room's board holds at most 20,000 objects, and one change at most 20,000 patches, five
+  times the large board of nine 4K screens of handwriting. The server refuses a change or a
+  new room above either, so that no one in a room holds it up with a huge change, and the
+  person sees that the board is full or too large to share.
 - A browser that stops reading, such as a laptop gone to sleep, is cut off once 8 MB of events
   wait for it. It connects again by itself when it is back and gets the board as it is then.
 
