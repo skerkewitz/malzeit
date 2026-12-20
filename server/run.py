@@ -10,7 +10,7 @@ import sys
 if sys.version_info < (3, 9):
     sys.exit("malzeit needs Python 3.9 or later; this is Python %d.%d." % sys.version_info[:2])
 
-from malzeit_server.cli import main  # noqa: E402  (after the version check on purpose)
+from malzeit_server.cli import main  # after the version check on purpose
 
 if __name__ == "__main__":
     sys.exit(main())
