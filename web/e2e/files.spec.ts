@@ -1,7 +1,7 @@
 // board-files, and opening in undo-history.
 import { Board, expect, test, toolbar, kindOf, type BoardObject } from "./fixtures";
 import { openFile, question, save } from "./files";
-import { pastePicture } from "./pictures";
+import { images, pastePicture } from "./pictures";
 
 /** Drops a file with the given name and content on the page at (x, y). */
 async function dropFile(board: Board, name: string, content: string, x: number, y: number): Promise<void> {
@@ -382,6 +382,8 @@ test.describe("Shapes in files", () => {
     await board.press("o");
     await board.drag([[200, 400], [400, 500]]);
     await pastePicture(board, "screenshot", 200, 150, 700, 500);
+    await images(board);
+    await board.press("Escape");
     const { name, data } = await save(board);
     // What malzeit 0.2.0 writes and reads: rectangles and ellipses in their old form.
     expect(data.malzeit).toBe(2);
