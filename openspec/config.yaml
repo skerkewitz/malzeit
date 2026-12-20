@@ -9,7 +9,7 @@ context: |
   - No requests to external services at run time: no CDN, every library is bundled (ADR-6HK9Y204).
   - Rooms are joined by a UUID link and a screen name, never accounts (ADR-6HK9Y3J5).
   - Everyone in a room draws at once; the server orders changes, a property's last value wins, deletion wins, undo is per person (ADR-6HM0645P).
-  - A room's board lives in the server's memory until the server stops; browsers keep copies (ADR-6HM066BZ).
+  - A room's board lives in the server's memory until the server stops or the room has been empty for a day; browsers keep copies (ADR-6HM066BZ, ADR-6HPJB6KJ).
   - Board content is vector objects, saved as versioned JSON (.malzeit) (ADR-6HK9Y5RS); images are the one bitmap object, their pictures stored once by hash (ADR-6HNT3ZTP).
   - Canvas engine in plain TypeScript, UI in Svelte, built with Vite (ADR-6HK9Y68F).
   - Live updates stay on Server-Sent Events and POST; messages are transport-independent JSON, and the transport sits behind one interface (ADR-6HPH4VR6).

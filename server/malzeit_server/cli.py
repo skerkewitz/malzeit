@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import errno
+import math
 import os
 import sys
 from typing import TextIO
 
+from malzeit_server.rooms import EXPIRY, MAX_ROOMS, Rooms
 from malzeit_server.server import ALL_INTERFACES, AppServer, local_ipv4_addresses, share_urls
 
 DEFAULT_PORT = 8080
@@ -21,6 +23,28 @@ ADDRESS_IN_USE = {errno.EADDRINUSE, 10048}
 
 class StartError(Exception):
     """A problem that stops the server from starting, with the message for the user."""
+
+
+def _hours(text: str) -> float:
+    """The value of --empty-room-hours: a number of hours above 0."""
+    try:
+        hours = float(text)
+    except ValueError:
+        hours = 0.0
+    if not (hours > 0 and math.isfinite(hours)):
+        raise argparse.ArgumentTypeError("%r is not a number of hours above 0" % text)
+    return hours
+
+
+def _count(text: str) -> int:
+    """The value of --max-rooms: a whole number from 1."""
+    try:
+        count = int(text)
+    except ValueError:
+        count = 0
+    if count < 1:
+        raise argparse.ArgumentTypeError("%r is not a whole number from 1" % text)
+    return count
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -42,6 +66,21 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         default=DEFAULT_APP_DIR,
         help="folder of the built browser app (default: web/dist next to the server)",
     )
+    parser.add_argument(
+        "--empty-room-hours",
+        type=_hours,
+        default=EXPIRY / 3600,
+        metavar="HOURS",
+        help="hours a room stays with nobody in it before it is removed (default: %(default)g)",
+    )
+    parser.add_argument(
+        "--max-rooms",
+        type=_count,
+        default=MAX_ROOMS,
+        metavar="ROOMS",
+        help="the most rooms held at a time; at the limit a new room takes the place of the "
+        "one that has been empty longest (default: %(default)s)",
+    )
     return parser.parse_args(argv)
 
 
@@ -53,7 +92,8 @@ def start(args: argparse.Namespace, out: TextIO, quiet: bool = False) -> AppServ
             % (args.app_dir, BUILD_COMMAND)
         )
     try:
-        server = AppServer((args.host, args.port), args.app_dir, quiet=quiet)
+        rooms = Rooms(expiry=args.empty_room_hours * 3600, max_rooms=args.max_rooms)
+        server = AppServer((args.host, args.port), args.app_dir, quiet=quiet, rooms=rooms)
     except OSError as error:
         if error.errno in ADDRESS_IN_USE or getattr(error, "winerror", None) in ADDRESS_IN_USE:
             raise StartError(

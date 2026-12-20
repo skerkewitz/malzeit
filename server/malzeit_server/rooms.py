@@ -15,9 +15,10 @@ import json
 import queue
 import re
 import threading
+import time
 import uuid
 from collections import deque
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 # Eight colours that differ from each other and carry white text (rooms spec, "Screen names
 # and colours").
@@ -40,6 +41,16 @@ GRACE = 10.0
 after a short drop keeps their colour and does not show as leaving and joining."""
 KEEPALIVE = 15.0
 """Seconds between comment lines on a quiet event stream, so that nothing closes it."""
+EXPIRY = 24 * 60 * 60.0
+"""Seconds a room stays with nobody in it before the server removes it (server spec, "Empty
+rooms expire")."""
+MAX_ROOMS = 100
+"""The most rooms the server holds at a time (server spec, "A limit on the number of
+rooms")."""
+MAX_WAITING = 2 * MAX_REQUEST
+"""The most characters of events that wait for one event stream (server spec, "A stream that
+does not keep up is closed"): twice the largest request, so that the largest change still
+fits behind another."""
 
 ROOM_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 CLIENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -202,6 +213,81 @@ def apply_patches(objects: List[Dict[str, Any]], patches: List[Dict[str, Any]]) 
                     break
 
 
+class Stream:
+    """The events that wait for one event stream, in order. The room puts them in; the request
+    thread of the stream takes them out and writes them to the browser. A browser that stops
+    reading, such as a laptop gone to sleep, would collect every event of the room: the stream
+    ends when more than `limit` characters would wait (server spec, "A stream that does not
+    keep up is closed"; design of support-shared-server).
+
+    The length of an event is counted in characters, which is what the memory holds up to the
+    few characters outside ASCII."""
+
+    def __init__(self, limit: int = MAX_WAITING):
+        self.limit = limit
+        self.ended = False
+        self.waiting = 0
+        self._events: "deque[Tuple[str, int]]" = deque()
+        self._ready = threading.Condition()
+        self._hang_up: Optional[Callable[[], None]] = None
+
+    def put(self, data: str, counted: bool = True) -> bool:
+        """Adds an event. Returns False when the stream has ended, which it does here if the
+        event would bring what waits above the limit. The welcome is not `counted`: it holds
+        the whole board, and a large one would end its stream on every try."""
+        with self._ready:
+            if self.ended:
+                return False
+            size = len(data) if counted else 0
+            if self.waiting + size > self.limit:
+                self._end()
+                return False
+            self._events.append((data, size))
+            self.waiting += size
+            self._ready.notify()
+            return True
+
+    def get(self, timeout: Optional[float] = None) -> Optional[str]:
+        """The next event, or None once the stream has ended. Raises queue.Empty when none
+        came within `timeout` seconds."""
+        with self._ready:
+            self._ready.wait_for(lambda: self._events or self.ended, timeout)
+            if self._events:
+                data, size = self._events.popleft()
+                self.waiting -= size
+                return data
+            if self.ended:
+                return None
+            raise queue.Empty
+
+    def get_nowait(self) -> Optional[str]:
+        return self.get(0)
+
+    def end(self) -> None:
+        """Ends the stream: what waited is dropped, and its connection is closed."""
+        with self._ready:
+            self._end()
+
+    def on_end(self, hang_up: Callable[[], None]) -> None:
+        """Sets what closes the stream's connection. It is called when the stream ends, at
+        once if it already has. The request thread may be blocked in a write to a browser that
+        does not read, where no event would reach it."""
+        with self._ready:
+            self._hang_up = hang_up
+            if self.ended:
+                hang_up()
+
+    def _end(self) -> None:
+        if self.ended:
+            return
+        self.ended = True
+        self._events.clear()
+        self.waiting = 0
+        self._ready.notify_all()
+        if self._hang_up is not None:
+            self._hang_up()
+
+
 class Person:
     """Someone in a room: their name and colour, their open event streams, and the ids of the
     changes of theirs the room has applied."""
@@ -210,7 +296,7 @@ class Person:
         self.client = client
         self.name = name
         self.colour = colour
-        self.streams: List["queue.Queue[Optional[str]]"] = []
+        self.streams: List[Stream] = []
         self.applied: "deque[str]" = deque(maxlen=REMEMBERED_CHANGES)
         self.left = False
 
@@ -221,7 +307,15 @@ class Person:
 class Room:
     """One room: its board, the number of the last change, and the people in it."""
 
-    def __init__(self, room_id: str, objects: List[Dict[str, Any]], grace: float, picture_limit: int = MAX_ROOM_PICTURES):
+    def __init__(
+        self,
+        room_id: str,
+        objects: List[Dict[str, Any]],
+        grace: float,
+        picture_limit: int = MAX_ROOM_PICTURES,
+        stream_limit: int = MAX_WAITING,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self.id = room_id
         self.lock = threading.Lock()
         self.objects = list(objects)
@@ -236,6 +330,18 @@ class Room:
         self.pictures: Dict[str, Tuple[str, bytes]] = {}
         self.picture_bytes = 0
         self.picture_limit = picture_limit
+        self.stream_limit = stream_limit
+        self.clock = clock
+        # Since when nobody is in the room, by `clock`, or None while someone is. A room
+        # nobody has joined yet is empty since it was made.
+        self.empty_since: Optional[float] = clock()
+        # Set when the server removed the room. A request that found the room just before
+        # gets the answer for no room.
+        self.closed = False
+
+    def _check_open(self) -> None:
+        if self.closed:
+            raise MessageError("no such room", 404)
 
     def _colour(self) -> str:
         used = {p.colour for p in self.people.values()}
@@ -248,23 +354,27 @@ class Room:
         data = encode(event)
         for person in self.people.values():
             if person.client != skip:
-                for stream in person.streams:
-                    stream.put(data)
+                for stream in list(person.streams):
+                    if not stream.put(data):
+                        # It did not keep up and has ended; the person may connect again.
+                        self._detach(person, stream)
 
-    def join(self, client: str, name: str) -> "queue.Queue[Optional[str]]":
+    def join(self, client: str, name: str) -> Stream:
         """Opens an event stream for `client`; its first event is the welcome with the board.
         A person who is still in the room, after a short drop, keeps their colour."""
         if not isinstance(client, str) or not CLIENT_ID.match(client):
             raise MessageError("a client id has 1 to 64 letters, digits, - or _")
         check_name(name)
-        stream: "queue.Queue[Optional[str]]" = queue.Queue()
+        stream = Stream(self.stream_limit)
         with self.lock:
+            self._check_open()
             person = self.people.get(client)
             if person is None:
                 person = Person(client, name, self._colour())
                 self.people[client] = person
                 self._broadcast({"type": "joined", **person.public()}, skip=client)
             person.streams.append(stream)
+            self.empty_since = None
             stream.put(
                 encode(
                     {
@@ -275,19 +385,25 @@ class Room:
                         "you": person.public(),
                         "applied": list(person.applied),
                     }
-                )
+                ),
+                counted=False,
             )
         return stream
 
-    def close_stream(self, client: str, stream: "queue.Queue[Optional[str]]") -> None:
+    def close_stream(self, client: str, stream: Stream) -> None:
         """An event stream ended; the person leaves when none is back after the grace period."""
         with self.lock:
             person = self.people.get(client)
-            if person is None or stream not in person.streams:
-                return
-            person.streams.remove(stream)
-            if person.streams:
-                return
+            if person is not None:
+                self._detach(person, stream)
+
+    def _detach(self, person: Person, stream: Stream) -> None:
+        """Takes `stream` from `person`, and starts the grace period if it was their last."""
+        if stream not in person.streams:
+            return
+        person.streams.remove(stream)
+        if person.streams:
+            return
         timer = threading.Timer(self.grace, self._leave_if_gone, args=(person,))
         timer.daemon = True
         timer.start()
@@ -302,8 +418,10 @@ class Room:
             return
         del self.people[person.client]
         for stream in person.streams:
-            stream.put(None)
+            stream.end()
         person.streams = []
+        if not self.people:
+            self.empty_since = self.clock()
         self._broadcast({"type": "left", "client": person.client})
 
     def handle(self, client: Any, messages: Any) -> None:
@@ -314,6 +432,7 @@ class Room:
             raise MessageError("messages must be a list")
         checked = [check_message(m) for m in messages]
         with self.lock:
+            self._check_open()
             person = self.people.get(client) if isinstance(client, str) else None
             if person is None:
                 raise MessageError("not in this room", 403)
@@ -356,6 +475,7 @@ class Room:
         # The hash is worked out outside the lock: it takes a moment for 4 MB.
         kind = check_picture(name, data)
         with self.lock:
+            self._check_open()
             if name in self.pictures:
                 return
             if self.picture_bytes + len(data) > self.picture_limit:
@@ -366,39 +486,114 @@ class Room:
     def picture(self, name: str) -> Optional[Tuple[str, bytes]]:
         """The type and bytes of the picture `name`, or None if the room does not have it."""
         with self.lock:
-            return self.pictures.get(name)
+            return None if self.closed else self.pictures.get(name)
+
+    def close_if_empty(self, since: Optional[float] = None) -> bool:
+        """Closes the room for good if nobody is in it, and with `since` only if nobody has
+        been in it after that time. Returns whether the room is closed. Under the room's lock,
+        so that no one joins a room that is being removed."""
+        with self.lock:
+            if self.closed:
+                return True
+            if self.people or self.empty_since is None:
+                return False
+            if since is not None and self.empty_since > since:
+                return False
+            self.closed = True
+            return True
 
     def close(self) -> None:
         """Ends every event stream of the room."""
         with self.lock:
             for person in self.people.values():
                 for stream in person.streams:
-                    stream.put(None)
+                    stream.end()
 
 
 class Rooms:
     """All rooms of the server, by id. Nothing is written to disk: when the server stops, the
-    rooms are gone (server spec, "Rooms in memory")."""
+    rooms are gone (server spec, "Rooms in memory"). A room nobody has been in for `expiry`
+    seconds is removed, and at `max_rooms` a new room takes the place of the room that has
+    been empty longest ("Empty rooms expire", "A limit on the number of rooms"). The times
+    come from `clock`."""
 
-    def __init__(self, grace: float = GRACE, keepalive: float = KEEPALIVE, picture_limit: int = MAX_ROOM_PICTURES):
+    def __init__(
+        self,
+        grace: float = GRACE,
+        keepalive: float = KEEPALIVE,
+        picture_limit: int = MAX_ROOM_PICTURES,
+        expiry: float = EXPIRY,
+        max_rooms: int = MAX_ROOMS,
+        stream_limit: int = MAX_WAITING,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self.grace = grace
         self.keepalive = keepalive
         self.picture_limit = picture_limit
+        self.expiry = expiry
+        self.max_rooms = max_rooms
+        self.stream_limit = stream_limit
+        self.clock = clock
         self._rooms: Dict[str, Room] = {}
+        # Taken before a room's lock, never after it.
         self._lock = threading.Lock()
 
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._rooms)
+
     def create(self, objects: Any) -> Room:
+        """Makes a room with `objects`. Raises MessageError: for objects of the wrong shape, a
+        board too large, and with status 503 at the limit when every room has someone in it."""
         objects = check_objects(objects)
         if _size(objects) > MAX_BOARD:
             raise MessageError("the board is larger than %d bytes" % MAX_BOARD, 413)
-        room = Room(str(uuid.uuid4()), objects, self.grace, self.picture_limit)
+        room = Room(str(uuid.uuid4()), objects, self.grace, self.picture_limit, self.stream_limit, self.clock)
         with self._lock:
+            self._sweep()
+            while len(self._rooms) >= self.max_rooms:
+                if not self._evict():
+                    raise MessageError("every room this server can hold has someone in it; try again later", 503)
             self._rooms[room.id] = room
         return room
 
     def get(self, room_id: str) -> Optional[Room]:
         with self._lock:
-            return self._rooms.get(room_id)
+            room = self._rooms.get(room_id)
+            if room is not None and self._expired(room):
+                del self._rooms[room_id]
+                return None
+            return room
+
+    def sweep(self) -> int:
+        """Removes the rooms that have expired and returns how many. `get` and `create` do it
+        for the rooms they meet; the server calls this now and then for the rest."""
+        with self._lock:
+            return self._sweep()
+
+    def _sweep(self) -> int:
+        gone = [room_id for room_id, room in self._rooms.items() if self._expired(room)]
+        for room_id in gone:
+            del self._rooms[room_id]
+        return len(gone)
+
+    def _expired(self, room: Room) -> bool:
+        """Whether nobody has been in `room` for the expiry time; the room is closed then."""
+        # Read without the room's lock, so that a room in use costs nothing here.
+        since = room.empty_since
+        if since is None or self.clock() - since < self.expiry:
+            return False
+        return room.close_if_empty(since)
+
+    def _evict(self) -> bool:
+        """Removes the room that has been empty longest; False when no room is empty."""
+        # Each time is read once: a room may be joined while this runs.
+        times = [(room.empty_since, room_id) for room_id, room in self._rooms.items()]
+        for _, room_id in sorted((since, room_id) for since, room_id in times if since is not None):
+            if self._rooms[room_id].close_if_empty():
+                del self._rooms[room_id]
+                return True
+        return False
 
     def close(self) -> None:
         with self._lock:

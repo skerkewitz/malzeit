@@ -196,6 +196,9 @@ class AppHandler(SimpleHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         self.close_connection = True
+        # A browser that stops reading holds this thread in its write; when the room ends the
+        # stream, shutting the connection down ends that write.
+        stream.on_end(self._hang_up)
         keepalive = self.server.rooms.keepalive
         try:
             while True:
@@ -210,6 +213,12 @@ class AppHandler(SimpleHTTPRequestHandler):
             pass
         finally:
             room.close_stream(client, stream)
+
+    def _hang_up(self) -> None:
+        try:
+            self.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
 
     def list_directory(self, path):
         self.send_error(404)
