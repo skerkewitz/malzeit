@@ -8,7 +8,7 @@ async function note(board: Board, x: number, y: number, text: string): Promise<v
   await board.press("Escape");
 }
 
-test("a colour picked with a selection recolours it in one step and stays for new objects", async ({ board }) => {
+test("Recolour a selection: in one step, and the colour stays for new objects", async ({ board }) => {
   await board.press("r");
   await board.drag([[200, 200], [300, 300]]);
   await board.press("p");
@@ -23,7 +23,7 @@ test("a colour picked with a selection recolours it in one step and stays for ne
   expect((await board.objects())[2]).toMatchObject({ color: "#e03131" });
 });
 
-test("the colour already picked still recolours a selection in another colour", async ({ board }) => {
+test("the colour already picked still recolours a selection in another colour", { tag: "@regression" }, async ({ board }) => {
   await board.press("r");
   await board.drag([[200, 200], [300, 300]]);
   await board.style("Blue").click();
@@ -33,7 +33,7 @@ test("the colour already picked still recolours a selection in another colour", 
   expect((await board.objects()).map((o) => o.color)).toEqual(["#1971c2", "#1971c2"]);
 });
 
-test("a width picked with a selection changes lines and sets the text size", async ({ board, page }) => {
+test("Thicker lines: a width picked with a selection changes lines and sets the text size", async ({ board, page }) => {
   await board.style("Thin").click();
   await board.press("l");
   await board.drag([[200, 200], [400, 200]]);
@@ -49,7 +49,7 @@ test("a width picked with a selection changes lines and sets the text size", asy
   await expect(board.style("Thick")).toHaveAttribute("aria-pressed", "true");
 });
 
-test("a note and a rectangle selected: no colours to pick", async ({ board }) => {
+test("a note and a rectangle selected: no colours to pick", { tag: "@regression" }, async ({ board }) => {
   await board.press("r");
   await board.drag([[100, 200], [200, 300]]);
   await note(board, 500, 400, "API");
@@ -58,7 +58,7 @@ test("a note and a rectangle selected: no colours to pick", async ({ board }) =>
   await expect(board.style("Yellow")).toHaveCount(0);
 });
 
-test("with only notes selected the inspector shows the note colours, and they recolour the notes", async ({ board }) => {
+test("Only notes selected: the inspector shows the note colours, and they recolour the notes", async ({ board }) => {
   await note(board, 300, 400, "one");
   await note(board, 700, 400, "two");
   await board.press("Control+a");

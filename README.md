@@ -316,6 +316,8 @@ MALZEIT_BENCHMARK=1 npx playwright test e2e/benchmark.spec.ts
 cd ..
 python3 -m unittest discover -s server/tests -t server   # server tests
 python3 dev/check_adr.py                                 # decision records
+python3 dev/check_scenarios.py                           # scenarios without a browser test,
+                                                         # tests without a scenario
 python3 dev/package.py                                   # the release zip from web/dist
 ruff check server dev                                    # Python lint (ruff.toml), if ruff
                                                          # is installed; CI always runs it
@@ -368,7 +370,7 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
-| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `package.py` |
+| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `package.py` |
 | `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week. The workflows use actions by commit, with the version in a comment; Dependabot moves both |
 | `CLAUDE.md`, `web/CLAUDE.md` | Instructions for the AI agents that write most of the code: the constraints, the layout, how work is done |
 | `.claude/` | Claude Code's part: `settings.json` (commands allowed without a question, a hook that checks the checkout when a session starts) and `skills/`, which holds links to `.agents/skills/` and what `./apmw install` adds |

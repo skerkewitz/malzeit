@@ -162,7 +162,7 @@ function percentile(values: number[], p: number): number {
   return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))] ?? 0;
 }
 
-test("Eight people on a board of 2000 objects for a minute: the same board everywhere, nobody behind", async ({ people }) => {
+test("Eight people on a board of 2000 objects for a minute: the same board everywhere, nobody behind", { tag: "@internal" }, async ({ people }) => {
   test.setTimeout((SECONDS + 180) * 1000);
   const created = await fetch(`http://127.0.0.1:${PORT}/api/rooms`, {
     method: "POST",

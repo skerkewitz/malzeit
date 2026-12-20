@@ -144,6 +144,10 @@ image. If the browser refuses the copy, a message SHALL say so.
 - **WHEN** the browser gives the page no access to write images to the clipboard and the user opens the export dialog
 - **THEN** the dialog offers Download PNG and Download SVG, and no Copy image
 
+#### Scenario: Copy refused
+- **WHEN** the user clicks Copy image and the browser refuses to write the image to the clipboard
+- **THEN** a message says that the browser did not allow copying
+
 ### Requirement: The board stays as it was
 Exporting SHALL NOT change the board's objects, the view, the selection or the history, and
 SHALL NOT change whether the board has unsaved changes.

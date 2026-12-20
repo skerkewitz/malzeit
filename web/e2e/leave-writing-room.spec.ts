@@ -19,7 +19,7 @@ async function slowNetwork(anna: Person): Promise<void> {
   });
 }
 
-test("A note being written when the tab closes reaches the others", async ({ people }) => {
+test("A note being written when the tab closes reaches the others", { tag: "@regression" }, async ({ people }) => {
   const [stefan, anna] = await pair(people);
   await anna.press("n");
   await anna.click(400, 400);
@@ -30,7 +30,7 @@ test("A note being written when the tab closes reaches the others", async ({ peo
   await expect.poll(async () => (await stefan.objects()).map((o) => [o.type, o.text])).toEqual([["note", "Last words"]]);
 });
 
-test("Text typed into a shape when the tab closes reaches the others", async ({ people }) => {
+test("Text typed into a shape when the tab closes reaches the others", { tag: "@regression" }, async ({ people }) => {
   const [stefan, anna] = await pair(people);
   await anna.press("r");
   await anna.drag([[300, 300], [500, 400]]);

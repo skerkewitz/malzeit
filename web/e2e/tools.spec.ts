@@ -30,12 +30,12 @@ test("Only tools in the toolbar: no colours, widths, file, room or undo buttons"
   expect(names).toEqual([...TOOLS.slice(0, 5), "Choose the shape", ...TOOLS.slice(5), "Mermaid diagram", "Recognise shapes"]);
 });
 
-test("a click on a tool button picks it", async ({ board }) => {
+test("Pick a tool with the mouse: a click on a tool button picks it", async ({ board }) => {
   await board.button("Shape").click();
   expect(await board.tool()).toBe("Shape");
 });
 
-test("each key picks its tool", async ({ board }) => {
+test("Switch with a key; Note tool by key; Select and lasso by key: each key picks its tool", async ({ board }) => {
   for (const [key, name] of [["r", "Shape"], ["l", "Line"], ["o", "Shape"], ["a", "Arrow"], ["t", "Text"], ["n", "Note"], ["e", "Eraser"], ["v", "Select"], ["s", "Lasso"], ["p", "Pen"]]) {
     await board.press(key);
     expect(await board.tool()).toBe(name);
@@ -63,7 +63,7 @@ test("R keeps the chosen shape: the cylinder from the chooser", async ({ board, 
   expect((await board.objects()).map(kindOf)).toEqual(["cylinder"]);
 });
 
-test("tool keys do nothing with Ctrl, Alt or Meta, or during a drag", async ({ board, page }) => {
+test("tool keys do nothing with Ctrl, Alt or Meta, or during a drag", { tag: "@regression" }, async ({ board, page }) => {
   for (const key of ["Control+r", "Alt+r", "Meta+r"]) {
     await board.press(key);
     expect(await board.tool()).toBe("Pen");
@@ -76,7 +76,7 @@ test("tool keys do nothing with Ctrl, Alt or Meta, or during a drag", async ({ b
   expect(await board.tool()).toBe("Pen");
 });
 
-test("the tool stays active after drawing", async ({ board }) => {
+test("Several rectangles in a row: the tool stays active after drawing", async ({ board }) => {
   await board.press("r");
   await board.drag([[200, 200], [300, 300]]);
   await board.drag([[400, 200], [500, 300]]);
@@ -84,14 +84,14 @@ test("the tool stays active after drawing", async ({ board }) => {
   expect((await board.objects()).map(kindOf)).toEqual(["rect", "rect"]);
 });
 
-test("clicks on the toolbar draw nothing", async ({ board }) => {
+test("Click a toolbar button: nothing is drawn", async ({ board }) => {
   for (const name of ["Shape", "Line", "Pen"]) await board.button(name).click();
   await board.style("Red").click();
   await board.style("Thick").click();
   expect(await board.objects()).toEqual([]);
 });
 
-test("six colours and three widths in the inspector, black and medium selected on load", async ({ board }) => {
+test("six colours and three widths in the inspector, black and medium selected on load", { tag: "@regression" }, async ({ board }) => {
   for (const name of ["Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick"]) {
     await expect(board.style(name)).toBeVisible();
   }
@@ -102,14 +102,14 @@ test("six colours and three widths in the inspector, black and medium selected o
   await expect(board.style("Black")).toHaveAttribute("aria-pressed", "false");
 });
 
-test("a thick line is 6 units wide", async ({ board }) => {
+test("Pick a width: a thick line is 6 units wide", async ({ board }) => {
   await board.style("Thick").click();
   await board.press("l");
   await board.drag([[200, 300], [500, 300]]);
   expect((await board.objects())[0]).toMatchObject({ type: "line", width: 6 });
 });
 
-test("a new colour does not change what is drawn", async ({ board }) => {
+test("Change colour after drawing: what is drawn keeps its colour", async ({ board }) => {
   await board.press("r");
   await board.drag([[200, 200], [400, 300]]);
   await board.style("Blue").click();
@@ -118,7 +118,7 @@ test("a new colour does not change what is drawn", async ({ board }) => {
   expect(await board.colorAt(200, 250)).toBe("#1e1e1e");
 });
 
-test("the style stays when switching tools", async ({ board }) => {
+test("Switch tools: the style stays", async ({ board }) => {
   await board.style("Green").click();
   await board.press("o");
   await expect(board.style("Green")).toHaveAttribute("aria-pressed", "true");
@@ -126,7 +126,7 @@ test("the style stays when switching tools", async ({ board }) => {
   expect((await board.objects())[0]).toMatchObject({ type: "shape", shape: "ellipse", color: "#2f9e44" });
 });
 
-test("thick text is 36 units high", async ({ board, page }) => {
+test("Thick text: it is 36 units high", async ({ board, page }) => {
   await board.style("Thick").click();
   await board.press("t");
   await board.click(200, 300);

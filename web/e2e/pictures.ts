@@ -127,3 +127,32 @@ export async function images(board: Board, count = 1): Promise<ImageObject[]> {
 export async function pictureInfo(page: Page, name: string): Promise<PictureInfo | null> {
   return page.evaluate((name) => (window as unknown as { malzeit: { picture(name: string): PictureInfo | null } }).malzeit.picture(name), name);
 }
+
+/** Code run in the page: calls `f` with the picture store of IndexedDB, in a transaction. */
+const WITH_STORE = `(mode, f) => new Promise((resolve, reject) => {
+  const open = indexedDB.open("malzeit", 1);
+  open.onupgradeneeded = () => open.result.createObjectStore("pictures");
+  open.onsuccess = () => {
+    const tx = open.result.transaction("pictures", mode);
+    const out = f(tx.objectStore("pictures"));
+    tx.oncomplete = () => { open.result.close(); resolve(out.result ?? null); };
+    tx.onerror = () => reject(tx.error);
+  };
+  open.onerror = () => reject(open.error);
+})`;
+
+export type WithStore = (mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest | object) => Promise<unknown>;
+
+/** Puts WITH_STORE into the page as `malzeitWithStore`, outside the page's Content Security
+ * Policy, which refuses `eval` in the page's own code. */
+export async function withStore(board: Board): Promise<void> {
+  await board.page.evaluate(`globalThis.malzeitWithStore ??= ${WITH_STORE}`);
+}
+
+/** The names of the pictures the browser keeps. */
+export async function stored(board: Board): Promise<string[]> {
+  await withStore(board);
+  return board.page.evaluate(
+    async () => (await (globalThis as unknown as { malzeitWithStore: WithStore }).malzeitWithStore("readonly", (s) => s.getAllKeys())) as string[],
+  );
+}

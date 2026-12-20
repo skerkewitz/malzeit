@@ -3,7 +3,7 @@
 import { expect, test, toolbar } from "./fixtures";
 import { readFile } from "node:fs/promises";
 
-test("On load: toolbar at the top centre, menu and name at the top left, zoom and undo at the bottom left, inspector on the right", async ({ board, page }) => {
+test("On load; Bottom left on load: toolbar at the top centre, menu and name at the top left, zoom and undo at the bottom left, inspector on the right", async ({ board, page }) => {
   const width = 960;
   const tools = (await toolbar(page).boundingBox())!;
   expect(Math.abs(tools.x + tools.width / 2 - width / 2)).toBeLessThan(2);
