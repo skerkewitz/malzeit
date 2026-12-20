@@ -9,6 +9,7 @@
 // every other page, the longest frame of each page, and the server's processor time (Linux).
 import { spawn, execSync, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { FORMAT_VERSION } from "../src/engine/format";
 import { expect, test, type Person } from "./room";
 
 const PORT = 8766;
@@ -165,7 +166,7 @@ test("Eight people on a board of 2000 objects for a minute: the same board every
   const created = await fetch(`http://127.0.0.1:${PORT}/api/rooms`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ objects: board() }),
+    body: JSON.stringify({ objects: board(), version: FORMAT_VERSION }),
   });
   expect(created.ok).toBe(true);
   const { id } = (await created.json()) as { id: string };

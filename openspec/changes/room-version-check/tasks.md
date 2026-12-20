@@ -14,8 +14,8 @@
 
 - [x] 3.1 Send `FORMAT_VERSION` from `createRoom`, and from `SseTransport` in the stream's query and in every batch including the last one; add the state `outdated` and the constant `OUTDATED` (409) in `transport.ts`, and let `whyClosed` give `outdated` for 409; verify with `npm run check`
 - [x] 3.2 Let `RoomSession` turn an `outdated` event and a POST refused with 409 into the state `outdated` and stop as for `gone`; verify with tests in `web/tests/session.test.ts`
-- [ ] 3.3 Add `OutdatedDialog.svelte` and show it from `App.svelte` on the state `outdated`, keeping the room's copy; verify with a browser test in which a stream opened by the test with a higher version takes the page out of the room, the dialog says so, the kept copy holds the note, and its button reloads the room's link
-- [ ] 3.4 Give the fake server and the `Wire` of `convergence.test.ts` the version, and turn the known-gap test into a test that an older browser is taken out before a newer one's change reaches it and a test of the accepted foreign sender; update the `e2e` requests that post to the room interface by hand (`shared-server.spec.ts`, `load.spec.ts`); verify with `npm test` and the browser tests
+- [x] 3.3 Add `OutdatedDialog.svelte` and show it from `App.svelte` on the state `outdated`, keeping the room's copy; verify with a browser test in which a stream opened by the test with a higher version takes the page out of the room, the dialog says so, the kept copy holds the note, and its button reloads the room's link
+- [x] 3.4 Give the fake server and the `Wire` of `convergence.test.ts` the version, and turn the known-gap test into a test that an older browser is taken out before a newer one's change reaches it and a test of the accepted foreign sender; update the `e2e` requests that post to the room interface by hand (`shared-server.spec.ts`, `load.spec.ts`); verify with `npm test` and the browser tests
 
 ## 4. Documents and the decision record
 

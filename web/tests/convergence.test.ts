@@ -27,14 +27,14 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { placesOf, type Change } from "../src/engine/board";
 import type { Engine } from "../src/engine";
-import { checkedObject } from "../src/engine/format";
+import { checkedObject, FORMAT_VERSION } from "../src/engine/format";
 import { applyPatches, type Patch, type Props } from "../src/engine/patch";
 import { DEFAULT_TEXT_SIZE, FILL_COLORS, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
 import { COLORS, NOTE_COLORS, WIDTHS } from "../src/engine/style";
 import type { BoardObject, ShapeObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
 import { RESEND_DELAY, RoomSession, SEND_INTERVAL } from "../src/room/session";
-import { SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "../src/room/transport";
+import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "../src/room/transport";
 import { FakeEngine } from "./fakeEngine";
 
 const RUNS = 300;
@@ -44,8 +44,9 @@ const RUNS = 300;
 // rooms.py is the reference for everything in this part: `FakeRoom` is its `Room` and
 // `Stream` its `Stream`, method for method, without the threads. Left out is what no step
 // reaches: the checks of a message's shape (the sessions send well-formed ones, and an unknown
-// type throws here), the limit on a board's size, the pictures' bytes, and a room that
-// expires or makes way for a new one, which only happens to a room with nobody in it. Patches
+// type throws here), the limit on a board's size, the pictures' bytes, a room that expires or
+// makes way for a new one, which only happens to a room with nobody in it, and the timer that
+// ends an `outdated` stream nobody reads (every browser here reads its stream). Patches
 // are applied with `applyPatches` of patch.ts, whose rules `apply_patches` repeats in Python;
 // server/tests checks the Python.
 
@@ -59,6 +60,7 @@ const MAX_WAITING = 2 * 4 * 1024 * 1024;
  * ends when more than `limit` characters would wait: its browser does not keep up. */
 class Stream {
   ended = false;
+  private finishing = false;
   private waiting = 0;
   private readonly events: [string, number][] = [];
 
@@ -67,7 +69,7 @@ class Stream {
   /** `put`: adds an event; false when the stream has ended, which it does here if the event
    * does not fit. The welcome is not `counted`. */
   put(data: string, counted = true): boolean {
-    if (this.ended) return false;
+    if (this.ended || this.finishing) return false;
     const size = counted ? data.length : 0;
     if (this.waiting + size > this.limit) {
       this.end();
@@ -85,7 +87,12 @@ class Stream {
       this.waiting -= next[1];
       return next[0];
     }
-    return this.ended ? null : undefined;
+    return this.ended || this.finishing ? null : undefined;
+  }
+
+  /** `finish`: the stream ends after the events that wait. */
+  finish(): void {
+    this.finishing = true;
   }
 
   /** `end`: what waited is dropped. */
@@ -97,7 +104,7 @@ class Stream {
 
   /** Whether the browser has something to read: an event, or the end. */
   get readable(): boolean {
-    return this.events.length > 0 || this.ended;
+    return this.events.length > 0 || this.ended || this.finishing;
   }
 
   /** Whether events wait. */
@@ -113,6 +120,7 @@ class ServerPerson {
     readonly client: string,
     readonly name: string,
     readonly colour: string,
+    readonly version: number,
   ) {}
   shown() {
     return { client: this.client, name: this.name, colour: this.colour };
@@ -122,6 +130,8 @@ class ServerPerson {
 class FakeRoom {
   objects: BoardObject[];
   seq = 0;
+  /** `version`: the highest malzeit version sent to the room. */
+  version: number;
   readonly people = new Map<string, ServerPerson>();
   /** The grace periods that run, oldest first. They all last the same time, so they end in
    * this order (`threading.Timer` in `close_stream`). */
@@ -135,8 +145,10 @@ class FakeRoom {
     objects: BoardObject[],
     private readonly streamLimit: number,
     private readonly mark: (what: string) => void,
+    version: number,
   ) {
     this.objects = [...objects];
+    this.version = version;
   }
 
   private colour(): string {
@@ -157,11 +169,19 @@ class FakeRoom {
     }
   }
 
-  /** `join`: opens an event stream, whose first event is the welcome with the board. */
-  join(client: string, name: string): Stream {
+  /** `join`: opens an event stream, whose first event is the welcome with the board; or the
+   * status that refuses it. A lower version than the room's is refused, a higher one takes
+   * the people of lower versions out first (`_outdate`). */
+  join(client: string, name: string, version: number | undefined): Stream | number {
+    if (version === undefined) return 404;
+    if (version < this.version) return OUTDATED;
+    if (version > this.version) {
+      this.version = version;
+      this.outdate();
+    }
     let person = this.people.get(client);
     if (!person) {
-      person = new ServerPerson(client, name, this.colour());
+      person = new ServerPerson(client, name, this.colour(), version);
       const applied = this.departed.get(client);
       if (applied) {
         this.departed.delete(client);
@@ -186,6 +206,23 @@ class FakeRoom {
       false,
     );
     return stream;
+  }
+
+  /** `_outdate`: everyone below the room's version gets `outdated` on each stream, which
+   * ends after it, and then leaves the room. */
+  private outdate(): void {
+    const data = JSON.stringify({ type: "outdated", version: this.version });
+    const older = [...this.people.values()].filter((p) => p.version < this.version);
+    for (const person of older) {
+      const streams = person.streams;
+      person.streams = [];
+      for (const stream of streams) {
+        stream.put(data, false);
+        stream.finish();
+      }
+      this.mark("a person of an older version is taken out of the room");
+    }
+    for (const person of older) this.remove(person);
   }
 
   /** `close_stream`: an event stream ended. */
@@ -233,7 +270,9 @@ class FakeRoom {
   }
 
   /** `handle`: a batch of messages from `client`, in order. Returns the HTTP status. */
-  handle(client: string, messages: Outgoing[]): number {
+  handle(client: string, messages: Outgoing[], version: number | undefined): number {
+    if (version === undefined) return 404;
+    if (version < this.version) return OUTDATED;
     const person = this.people.get(client);
     if (!person) return 403;
     for (const msg of messages) {
@@ -310,6 +349,7 @@ class Wire implements Transport {
 
   constructor(
     private readonly client: string,
+    readonly version: number,
     private readonly problem: (what: string) => void,
   ) {}
 
@@ -317,7 +357,7 @@ class Wire implements Transport {
     if (this.posts.some((p) => p.awaited)) this.problem(`${this.client} sends a POST before the last one was answered`);
     return new Promise<void>((resolve, reject) => {
       this.posts.push({
-        body: JSON.stringify({ client: this.client, messages }),
+        body: JSON.stringify({ client: this.client, version: this.version, messages }),
         awaited: true,
         status: null,
         settle: (status) => (status === 204 ? resolve() : reject(new SendError(status))),
@@ -325,7 +365,7 @@ class Wire implements Transport {
     });
   }
   sendLast(messages: Outgoing[]): void {
-    this.posts.push({ body: JSON.stringify({ client: this.client, messages }), awaited: false, status: null, settle: () => {} });
+    this.posts.push({ body: JSON.stringify({ client: this.client, version: this.version, messages }), awaited: false, status: null, settle: () => {} });
   }
   onMessage(l: (m: Incoming) => void): void {
     this.message = l;
@@ -398,7 +438,7 @@ type Step =
   | { do: "drop"; who: string }
   | { do: "leave"; who: string }
   /** A program that is not this malzeit sends a change. The generator never picks this. */
-  | { do: "foreign"; who: string; patches: Patch[] };
+  | { do: "foreign"; who: string; patches: Patch[]; version?: number };
 
 /** A run that can be played again: the board the room starts with, and what happens. */
 interface Scenario {
@@ -484,6 +524,8 @@ class World {
   readonly broken: { who: string; stream: Stream }[] = [];
   readonly problems: string[] = [];
   readonly log: string[] = [];
+  /** The browsers a room of a newer malzeit took out or refused, in that order. */
+  readonly outdated: string[] = [];
   private foreign = 0;
   /** Per browser, the changes the server ever got and the number of the latest of them. */
   private readonly arrived = new Map<string, { ids: Set<string>; latest: number }>();
@@ -493,7 +535,7 @@ class World {
     streamLimit: number,
     private readonly tally: Map<string, number> = new Map(),
   ) {
-    this.room = new FakeRoom(copy(board), streamLimit, (what) => this.mark(what));
+    this.room = new FakeRoom(copy(board), streamLimit, (what) => this.mark(what), FORMAT_VERSION);
   }
 
   private mark(what: string): void {
@@ -511,6 +553,15 @@ class World {
       this.log.push(line);
       this.mark(step.do);
       await drained();
+      // A session that learnt that the room uses a newer malzeit has stopped: its page shows
+      // the dialog and takes no part any more.
+      for (const m of this.live()) {
+        if (m.session.people().state !== "outdated") continue;
+        m.gone = true;
+        m.wire.stream = null;
+        this.outdated.push(m.who);
+        this.log.push(`${m.who}'s page says that the room uses a newer malzeit`);
+      }
     }
     acting = null;
     return line !== null;
@@ -531,9 +582,11 @@ class World {
     if (step.do === "join") return this.join(step.who, step.sharing === true);
     if (step.do === "foreign") {
       if (this.members.has(step.who)) return null;
-      if (!this.room.people.has(step.who)) this.room.join(step.who, step.who.toUpperCase());
-      this.room.handle(step.who, [{ type: "change", id: `${step.who}-${++this.foreign}`, patches: copy(step.patches) }]);
-      return `${step.who}, not this malzeit, sends [${step.patches.map(patchTold).join("; ")}]`;
+      const version = step.version ?? FORMAT_VERSION;
+      if (!this.room.people.has(step.who) && typeof this.room.join(step.who, step.who.toUpperCase(), version) === "number") return null;
+      this.room.handle(step.who, [{ type: "change", id: `${step.who}-${++this.foreign}`, patches: copy(step.patches) }], version);
+      const which = version === FORMAT_VERSION ? "not this malzeit" : `a malzeit of version ${version}`;
+      return `${step.who}, ${which}, sends [${step.patches.map(patchTold).join("; ")}]`;
     }
     const m = this.members.get(step.who);
     if (!m) return null;
@@ -547,7 +600,13 @@ class World {
     switch (step.do) {
       case "connect": {
         if (m.gone || wire.stream) return null;
-        wire.stream = this.room.join(who, who.toUpperCase());
+        const joined = this.room.join(who, who.toUpperCase(), wire.version);
+        if (typeof joined === "number") {
+          // The transport asks the server why, and learns the same status.
+          wire.state(joined === OUTDATED ? "outdated" : "gone");
+          return `${who}'s stream is refused: ${joined}`;
+        }
+        wire.stream = joined;
         wire.state("open");
         return `${who}'s stream opens`;
       }
@@ -586,9 +645,9 @@ class World {
       case "post": {
         const post = wire.posts.find((p) => p.status === null);
         if (!post) return null;
-        const body = JSON.parse(post.body) as { client: string; messages: Outgoing[] };
+        const body = JSON.parse(post.body) as { client: string; version: number; messages: Outgoing[] };
         this.inOrder(who, body.messages);
-        post.status = this.room.handle(body.client, body.messages);
+        post.status = this.room.handle(body.client, body.messages, body.version);
         if (post.status === 403) this.mark("a POST is refused: not in the room");
         if (!post.awaited) wire.posts.splice(wire.posts.indexOf(post), 1);
         return `the server takes ${who}'s POST (${body.messages.map(messageTold).join(", ")}): ${post.status}`;
@@ -733,7 +792,7 @@ class World {
     if (this.members.has(who) || this.room.people.has(who)) return null;
     const engine = new FakeEngine();
     if (sharing) engine.load(copy(this.board));
-    const wire = new Wire(who, (what) => this.problems.push(what));
+    const wire = new Wire(who, FORMAT_VERSION, (what) => this.problems.push(what));
     const uploads = new Uploads();
     const session = new RoomSession(
       engine as unknown as Engine,
@@ -839,6 +898,8 @@ interface Ending {
   server: BoardObject[];
   boards: Map<string, BoardObject[]>;
   told: string;
+  /** The browsers a room of a newer malzeit took out or refused. */
+  outdated: string[];
 }
 
 function ending(world: World, skipped: Step[]): Ending {
@@ -850,6 +911,7 @@ function ending(world: World, skipped: Step[]): Ending {
     server: copy(world.room.objects),
     boards: new Map(world.live().map((m) => [m.who, copy(m.engine.board.objects)] as [string, BoardObject[]])),
     told: world.boards(),
+    outdated: world.outdated,
   };
   world.close();
   return end;
@@ -1408,14 +1470,39 @@ const REACHED = [
 ];
 
 describe("a room and a change its browsers cannot draw", () => {
-  // Known and decided, not fixed here: the server keeps every `set`, also one whose result
-  // this malzeit cannot draw, such as a colour a newer version has. The browsers in the room
-  // leave that `set` out (session.ts, `drawablePatches`) and keep the object as it was. A
-  // browser that joins later gets the object as the server has it, cannot draw it, and drops
-  // the whole object. So the three boards differ. The answer is a version check on joining,
-  // so that browsers of different versions do not share a room; it comes as its own change.
-  // When it is there, this test is the one to turn around.
-  it("known gap: the server, the browsers in the room and a late joiner end with three different boards", async () => {
+  // Each browser leaves out what it cannot draw (session.ts, `drawablePatches`), and the
+  // server keeps what it gets. Two versions of malzeit in one room would end with different
+  // boards that way; the room takes no browser of an older version, so it takes the older one
+  // out before the newer one's change can reach it (ADR-6HR66APX).
+  it("takes a browser of an older version out of the room before a newer one's change reaches it", async () => {
+    const end = await played({ board: [note("n")], steps: alone }, [
+      // x is a malzeit that draws one version more, which has this colour.
+      { do: "foreign", who: "x", version: FORMAT_VERSION + 1, patches: [{ set: "n", props: { color: "#123456" } }] },
+      { do: "event", who: "a" },
+    ]);
+    expect(end.outdated).toEqual(["a"]);
+    expect(end.log).toContain("a gets outdated");
+    expect(end.log.filter((line) => line.startsWith("a gets change"))).toEqual([]);
+    expect(end.server).toEqual([note("n", { color: "#123456" })]);
+    expect(end.problems).toEqual([]);
+  });
+
+  it("refuses a browser of an older version that joins after a newer one", async () => {
+    const end = await played({ board: [note("n")], steps: [] }, [
+      { do: "foreign", who: "x", version: FORMAT_VERSION + 1, patches: [{ set: "n", props: { color: "#123456" } }] },
+      { do: "join", who: "b" },
+      { do: "connect", who: "b" },
+    ]);
+    expect(end.outdated).toEqual(["b"]);
+    expect(end.problems).toEqual([]);
+  });
+
+  // Accepted, and not covered by the version check: a program that is not malzeit, or a
+  // broken one, sends something this malzeit cannot draw under the room's own version. The
+  // server keeps it, the browsers in the room leave the `set` out and keep the note as it was,
+  // and a browser that joins later cannot draw the note and drops it. The record names this
+  // case (ADR-6HR66APX); handling it would take the server knowing what can be drawn.
+  it("accepted: a sender that is not malzeit leaves the server, the browsers in the room and a late joiner with three different boards", async () => {
     const end = await played({ board: [note("n")], steps: alone }, [
       { do: "foreign", who: "x", patches: [{ set: "n", props: { color: "#123456" } }] },
       { do: "join", who: "b" },
