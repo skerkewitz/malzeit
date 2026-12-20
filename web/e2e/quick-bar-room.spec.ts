@@ -4,7 +4,7 @@
 import { pastePicture } from "./pictures";
 import { expect, test } from "./room";
 
-test("the bar follows the selected rectangle when a colleague moves it", async ({ people }) => {
+test("the bar follows the selected rectangle when a colleague moves it", { tag: "@regression" }, async ({ people }) => {
   const stefan = await people.open("Stefan");
   await stefan.press("r");
   await stefan.drag([[400, 300], [560, 400]]);

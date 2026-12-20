@@ -15,6 +15,24 @@ finds out again each time.
   test fails on one; `e2e/policy.spec.ts` checks the policy itself. Code a test runs in the
   page goes to `page.evaluate` as a function or a string, never through `eval` in the page,
   and an exported SVG is measured in an empty page, not in the app's.
+- A browser test's title starts with the name of the scenario in `../openspec/specs/` it
+  proves, as "Paste twice: a rectangle lands under the pointer each time", or with several
+  names separated by "; " before the colon. A test that proves no scenario is tagged
+  `@regression` (a detail or a bug found once, under a requirement without a scenario for it)
+  or `@internal` (the tuning panel, the hook, the benchmark and the load test).
+  `python3 ../dev/check_scenarios.py` lists the scenarios without a browser test and the tests
+  without a scenario; with `--check` it is a step of `dev/verify.py` and of CI. Scenarios a
+  browser cannot show are in its `ELSEWHERE`, with the test that proves them or the reason none
+  does; those of `server` are proven by `../server/tests/`.
+- A test waits for the state it needs, never for a fixed time: `expect.poll` on the board, the
+  room (`Person.synced`, `Person.joined`) or what the browser kept (`Board.kept`,
+  `Person.roomKept`). That something did not happen is shown by something that comes after it:
+  a later change the server orders behind it, the pointer that travels with the work in
+  progress, or `Board.writesDone` for the board the browser writes `WRITE_DELAY` ms after a
+  change. Two waits stay, because time passing is what they test: the load test's pace and the
+  room that must outlive the expiry time in `shared-server.spec.ts`. A test that waits for a
+  file chooser clicks only after a frame (`openFile` in `e2e/files.ts`), or the click can come
+  first and the wait never ends.
 - Playwright starts the Python server itself (`playwright.config.ts`), and the server serves
   `dist/`: without `npm run build` first, `npm run e2e` tests the old build. The port is
   `MALZEIT_E2E_PORT`, 8765 by default, so a second checkout running the tests at the same
@@ -37,8 +55,9 @@ finds out again each time.
 - `npm run check` compiles with `exactOptionalPropertyTypes`, `noUnusedLocals` and
   `noUnusedParameters`: leave an optional property out, do not set it to `undefined`.
 - `npm run knip` fails on a file, dependency or export that nothing uses. `knip.json` lets
-  through an export used inside its own file and what the engine's `src/engine/index.ts`
-  offers. `npm run jscpd` fails above 2% duplicated lines in `src/` and `../server/`.
+  through an export used inside its own file. The engine's `src/engine/index.ts` exports
+  only what `src/ui/` and `src/room/` use; tests import from the engine's modules directly.
+  `npm run jscpd` fails above 2% duplicated lines in `src/` and `../server/`.
 - `tests/fixtures/` holds boards saved and kept in the browser by older versions, made by
   their own apps; `tests/old-versions.test.ts` and `e2e/old-versions.spec.ts` open them. A
   change of the format or a new kind of object adds to them: `tests/fixtures/README.md` says

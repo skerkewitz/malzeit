@@ -1,7 +1,7 @@
 // freehand-drawing, ported from the first slice's browser check, with the stroke style.
 import { expect, test } from "./fixtures";
 
-test("the pen draws right away, and the stroke grows with the pointer", async ({ board, page }) => {
+test("Draw right away; Stroke grows with the pointer: the pen draws at once, and the stroke grows with the pointer", async ({ board, page }) => {
   const path: [number, number][] = [];
   for (let i = 1; i <= 60; i++) path.push([100 + i * 8, 400 + (i % 2 ? 4 : -4) + 60 * Math.sin(i / 10)]);
   await page.mouse.move(100, 400);
@@ -18,13 +18,13 @@ test("the pen draws right away, and the stroke grows with the pointer", async ({
   expect(objects[0]).toMatchObject({ type: "stroke", color: "#1e1e1e", width: 3 });
 });
 
-test("a click draws a dot", async ({ board }) => {
+test("Click: a click draws a dot", async ({ board }) => {
   await board.click(300, 600);
   expect(await board.ink(300, 600)).toBeGreaterThan(100);
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", points: [300, 600] });
 });
 
-test("a stroke continues when the pointer leaves the window and comes back", async ({ board, page }) => {
+test("Pointer leaves the window: the stroke continues when the pointer comes back", async ({ board, page }) => {
   // Out over the inspector and past the window's edge, then back onto the canvas.
   await page.mouse.move(600, 200);
   await page.mouse.down();
@@ -37,7 +37,7 @@ test("a stroke continues when the pointer leaves the window and comes back", asy
   expect(await board.ink(700, 300)).toBeGreaterThan(100);
 });
 
-test("a stroke gets twice as wide on screen at 200%", async ({ board, page }) => {
+test("Zoomed in: a stroke gets twice as wide on screen at 200%", async ({ board, page }) => {
   await board.drag([[200, 400], [600, 400]]);
   await page.mouse.move(400, 400);
   // Zoom in until the display passes 200%, then measure: 3 units are 6 screen pixels.
@@ -55,22 +55,23 @@ test("a stroke gets twice as wide on screen at 200%", async ({ board, page }) =>
   expect(thickness).toBeCloseTo(3 * zoom, 0);
 });
 
-test("a stroke moves with the canvas when panning", async ({ board }) => {
+test("Pan after drawing: the stroke moves with the canvas", async ({ board }) => {
   await board.drag([[200, 400], [400, 400]]);
   await board.drag([[600, 600], [600, 700]], { button: "middle" });
   expect(await board.ink(300, 500)).toBeGreaterThan(100);
   expect(await board.ink(300, 400)).toBe(0);
 });
 
-test("the stroke takes the selected colour and width", async ({ board }) => {
+test("Coloured stroke; Pick a colour: the stroke takes the selected colour and width", async ({ board }) => {
   await board.style("Blue").click();
+  await expect(board.style("Blue")).toHaveAttribute("aria-pressed", "true");
   await board.style("Thin").click();
   await board.drag([[200, 400], [500, 400]]);
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", color: "#1971c2", width: 1.5 });
   expect(await board.colorAt(350, 400)).toBe("#1971c2");
 });
 
-test("a stroke comes back after a reload, with nothing to undo", async ({ board, page }) => {
+test("Reload: a stroke comes back, with nothing to undo", async ({ board, page }) => {
   await board.drag([[200, 400], [500, 400]]);
   await page.reload();
   await expect(board.history("Undo")).toBeDisabled();
@@ -79,7 +80,7 @@ test("a stroke comes back after a reload, with nothing to undo", async ({ board,
   expect((await board.objects()).map((o) => o.type)).toEqual(["stroke"]);
 });
 
-test("the tuning panel shows with ?tune and has no width any more", async ({ board, page }) => {
+test("the tuning panel shows with ?tune and has no width any more", { tag: "@internal" }, async ({ board, page }) => {
   await page.goto("/?tune&test");
   await board.frame();
   const panel = page.locator("aside", { hasText: "Pen tuning" });

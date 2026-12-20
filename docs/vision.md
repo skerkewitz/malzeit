@@ -21,7 +21,8 @@ There are no external guests. About 95% of the drawing is done with a mouse.
 
 - **Nothing to install.** Standalone apps are hard to get onto work machines. malzeit is a zip
   from GitHub with a start script and a Python server that needs nothing beyond the standard
-  library (ADR-6HK9Y1XX).
+  library (ADR-6HK9Y1XX). Python 3.9 is the oldest version it runs on; CI tests the server on
+  3.9 and on the newest release.
 - **No online services.** Public whiteboards are not allowed at work for security reasons.
   malzeit runs on your own machine or on a server at work and contacts nothing outside
   (ADR-6HK9Y204). Both are supported from the same zip: a laptop for one call, or a server
@@ -77,7 +78,7 @@ The scope discussed at the kickoff. It is done: version 0.2.0 has all of it, spe
 | Canvas | Endless, pan and zoom, plain white |
 | Collaboration | Room link with a UUID, screen name, everyone drawing at once, pointers, following a person's view |
 | Files | Save and open `.malzeit` files, export as PNG and SVG |
-| Delivery | Zip from GitHub, start script, Python standard library only, nothing loaded from outside |
+| Delivery | Zip from GitHub, start script, Python 3.9 or later with its standard library only, nothing loaded from outside |
 
 ## Second version
 
@@ -106,7 +107,6 @@ clickable prototypes, hand-off to developers) is left to tools such as Figma.
   WSL: in WSL's default network mode the server prints the WSL machine's internal address,
   which other machines cannot reach. If the test fails, malzeit has to run on a server at
   work.
-- Which Python version is on the work machines? It sets the oldest version malzeit supports.
 - Ideas raised but not decided: image exports that carry the board's JSON so they can be
   opened again; a CLI or MCP tool on the local server through which coding agents read and
   write boards; saving to the board's file automatically, which only Chrome and Edge can do,

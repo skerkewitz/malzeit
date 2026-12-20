@@ -43,10 +43,7 @@ test.describe("work in progress", () => {
     const mouse = stefan.page.mouse;
     await mouse.move(200, 400);
     await mouse.down();
-    for (let x = 200; x <= 500; x += 10) {
-      await mouse.move(x, 400);
-      await stefan.page.waitForTimeout(10);
-    }
+    for (let x = 200; x <= 500; x += 10) await mouse.move(x, 400);
     await expect.poll(() => anna.ink(300, 400, 3)).toBeGreaterThan(100);
     expect(await anna.objects()).toEqual([]);
     await mouse.up();
@@ -105,12 +102,16 @@ test.describe("work in progress", () => {
     expect(await stefan.objects()).toEqual([]);
   });
 
-  test("a text or note shows to the others once it is finished", async ({ people }) => {
+  test("a text or note shows to the others once it is finished", { tag: "@regression" }, async ({ people }) => {
     const { stefan, anna } = await pair(people);
     await stefan.press("n");
     await stefan.click(400, 300);
     await stefan.page.keyboard.type("draft");
-    await stefan.page.waitForTimeout(300);
+    // The pointer goes with the work in progress: once Anna sees it at its new place, a draft
+    // sent with it would be on her board too.
+    const colour = (await stefan.room())!.you!.colour;
+    await stefan.page.mouse.move(800, 600, { steps: 3 });
+    await expect.poll(() => anna.seenAt(800, 600, 2)).toBe(colour);
     expect(await anna.ink(400, 300, 20)).toBe(0);
     await stefan.press("Escape");
     await expect.poll(async () => (await anna.objects())[0]?.text).toBe("draft");
@@ -317,7 +318,8 @@ test.describe("opening a file in a room", () => {
   };
 
   async function openFile(person: Person): Promise<void> {
-    const [chooser] = await Promise.all([person.page.waitForEvent("filechooser"), person.menu("Open")]);
+    // Clicking Open only once the browser has answered a frame: see openFile in files.ts.
+    const [chooser] = await Promise.all([person.page.waitForEvent("filechooser"), person.frame().then(() => person.menu("Open"))]);
     await chooser.setFiles(file);
     await expect(person.page.getByRole("dialog", { name: "Replace the board for everyone?" })).toBeVisible();
   }
@@ -340,9 +342,12 @@ test.describe("opening a file in a room", () => {
     await expect.poll(() => types(anna)).toEqual(["stroke"]);
     await openFile(anna);
     await anna.page.getByRole("button", { name: "Cancel" }).click();
-    await anna.page.waitForTimeout(300);
-    expect(await types(stefan)).toEqual(["stroke"]);
-    expect(await types(anna)).toEqual(["stroke"]);
+    // The server orders the changes: once Stefan has the line Anna drew after cancelling, a
+    // replaced board would have reached him before it.
+    await anna.press("l");
+    await anna.drag([[500, 500], [600, 550]]);
+    await expect.poll(() => types(stefan)).toEqual(["line", "stroke"]);
+    expect(await types(anna)).toEqual(["line", "stroke"]);
   });
 
   test("Undo the replaced board: the stroke is back for both", async ({ people }) => {
@@ -410,11 +415,14 @@ test.describe("pointers and following", () => {
     await expect(anna.page.getByRole("button", { name: "Stefan" })).toHaveAttribute("aria-pressed", "false");
     const before = await anna.view();
     await stefan.drag([[500, 500], [700, 600]], { button: "middle" });
-    await stefan.page.waitForTimeout(300);
+    // Stefan's view goes with his changes: once Anna has his stroke, she has his new view.
+    await stefan.press("p");
+    await stefan.drag([[300, 300], [400, 350]]);
+    await expect.poll(() => types(anna)).toEqual(["stroke"]);
     expect(await anna.view()).toEqual(before);
   });
 
-  test("following keeps drawing possible", async ({ people }) => {
+  test("following keeps drawing possible", { tag: "@regression" }, async ({ people }) => {
     const { stefan, anna } = await pair(people);
     await anna.page.getByRole("button", { name: "Stefan" }).click();
     await anna.press("p");
@@ -424,7 +432,7 @@ test.describe("pointers and following", () => {
   });
 });
 
-test("A change the room refuses as too large: a message says the board is full", async ({ people }) => {
+test("Pasting into a full board: a refused change is taken back and a message says the board is full", async ({ people }) => {
   const stefan = await people.open("Stefan");
   const link = await stefan.share();
   const anna = await people.join("Anna", link);
@@ -439,6 +447,10 @@ test("A change the room refuses as too large: a message says the board is full",
   await stefan.drag([[300, 300], [500, 420]]);
   await expect(stefan.page.getByRole("alert")).toContainText("The board in this room is full, so your last change was taken back.");
   await expect.poll(async () => (await stefan.objects()).length).toBe(0);
-  await anna.page.waitForTimeout(300);
-  expect(await anna.objects()).toEqual([]);
+  // The server orders the changes: once Anna has a line Stefan draws after the refusal, the
+  // rectangle would have reached her before it.
+  await stefan.page.unroute(`**/api/rooms/${id}/messages`);
+  await stefan.press("l");
+  await stefan.drag([[300, 500], [500, 550]]);
+  await expect.poll(async () => (await anna.objects()).map(kindOf)).toEqual(["line"]);
 });

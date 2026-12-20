@@ -86,7 +86,7 @@ async function row(board: Board, y: number, x1: number, x2: number): Promise<num
 
 // --- inserting ---------------------------------------------------------------------------
 
-test("M adds the starter flowchart centred under the pointer, selected, with its editor open", async ({ board }) => {
+test("Insert with the key: M adds the starter flowchart centred under the pointer, selected, with its editor open", async ({ board }) => {
   await board.press("p");
   const id = await insert(board, 400, 300);
   const o = await diagram(board, id);
@@ -102,7 +102,7 @@ test("M adds the starter flowchart centred under the pointer, selected, with its
   expect(await board.ink(o.x + o.w / 2, o.y + o.h / 2, 30)).toBeGreaterThan(100);
 });
 
-test("the toolbar's Mermaid button adds the diagram in the middle of the board", async ({ board }) => {
+test("the toolbar's Mermaid button adds the diagram in the middle of the board", { tag: "@regression" }, async ({ board }) => {
   await board.button("Mermaid diagram").click();
   await expect(editor(board)).toBeVisible();
   const [o] = (await board.objects()) as unknown as { x: number; y: number; w: number; h: number }[];
@@ -111,7 +111,7 @@ test("the toolbar's Mermaid button adds the diagram in the middle of the board",
   expect(o.y + o.h / 2).toBeCloseTo(400, 0);
 });
 
-test("typing an m into a note adds no diagram", async ({ board }) => {
+test("Typing an M: an m typed into a note adds no diagram", async ({ board }) => {
   await board.press("n");
   await board.click(400, 400);
   await board.page.keyboard.type("mm");
@@ -121,15 +121,16 @@ test("typing an m into a note adds no diagram", async ({ board }) => {
   await expect(editor(board)).toBeHidden();
 });
 
-test("M with Ctrl or Alt adds no diagram", async ({ board }) => {
+test("M with Ctrl or Alt adds no diagram", { tag: "@regression" }, async ({ board }) => {
   await board.page.mouse.move(400, 400);
   await board.press("Alt+m");
   await board.press("Control+m");
-  await board.page.waitForTimeout(200);
-  expect(await board.objects()).toEqual([]);
+  // M alone adds one: had either of the others added one, there would be two.
+  await board.press("m");
+  await expect.poll(async () => (await board.objects()).map((o) => o.type)).toEqual(["mermaid"]);
 });
 
-test("undo takes back an inserted diagram", async ({ board }) => {
+test("Undo inserting: undo takes back an inserted diagram", async ({ board }) => {
   await diagramOf(board, STARTER);
   await board.press("Control+z");
   expect(await board.objects()).toEqual([]);
@@ -137,7 +138,7 @@ test("undo takes back an inserted diagram", async ({ board }) => {
 
 // --- drawing -----------------------------------------------------------------------------
 
-test("a sequence diagram shows Alice, Bob and the message between them", async ({ board }) => {
+test("A sequence diagram: it shows Alice, Bob and the message between them", async ({ board }) => {
   const id = await diagramOf(board, "sequenceDiagram\n  Alice->>Bob: Hello");
   expect(await diagramState(board, id)).toBe("drawn");
   const o = await diagram(board, id);
@@ -146,14 +147,14 @@ test("a sequence diagram shows Alice, Bob and the message between them", async (
   for (const label of ["Alice", "Bob", "Hello"]) expect(svg).toMatch(new RegExp(`>\\s*${label}\\s*<`));
 });
 
-test("a mind map shows its root and both branches", async ({ board }) => {
+test("A mind map: it shows its root and both branches", async ({ board }) => {
   const id = await diagramOf(board, "mindmap\n  root((malzeit))\n    Drawing\n    Diagrams");
   expect(await diagramState(board, id)).toBe("drawn");
   const svg = await exportSvg(board);
   for (const label of ["malzeit", "Drawing", "Diagrams"]) expect(svg).toMatch(new RegExp(`>\\s*${label}\\s*<`));
 });
 
-test("a flowchart box has a dark outline, a white inside and the board's font", async ({ board }) => {
+test("A flowchart box: a dark outline, a white inside and the board's font", async ({ board }) => {
   const id = await diagramOf(board, STARTER);
   const o = await diagram(board, id);
   // Along the middle row from the diagram's left edge: white, the box's dark outline, white.
@@ -166,7 +167,7 @@ test("a flowchart box has a dark outline, a white inside and the board's font", 
   expect(await exportSvg(board)).toContain("system-ui");
 });
 
-test("a diagram whose source in a file cannot be drawn shows a grey box with Mermaid error", async ({ board, page }) => {
+test("Broken source in a file: the diagram shows a grey box with Mermaid error", async ({ board, page }) => {
   await openBoard(board, [{ id: "m", type: "mermaid", x: 0, y: 0, w: 400, h: 200, source: "flowchart LR\n  A -->" }]);
   await expect.poll(() => diagramState(board, "m")).toBe("failed");
   await board.frame();
@@ -181,7 +182,7 @@ test("a diagram whose source in a file cannot be drawn shows a grey box with Mer
   await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("status")).toContainText("line");
 });
 
-test("an image in a label is not loaded, the label shows as text and a click link is dropped", async ({ board }) => {
+test("An image in a label: it is not loaded, the label shows as text and a click link is dropped", async ({ board }) => {
   const id = await diagramOf(board, 'flowchart LR\n  A["<img src=\'http://example.com/x.png\'/> Picture"] --> B\n  click B "http://example.com/page"');
   expect(await diagramState(board, id)).toBe("drawn");
   // The fixture fails the test on any request to example.com. An exported SVG, opened
@@ -194,7 +195,7 @@ test("an image in a label is not loaded, the label shows as text and a click lin
 
 // --- editing -----------------------------------------------------------------------------
 
-test("a new line in the editor redraws the diagram while the editor stays open", async ({ board }) => {
+test("Add a box: a new line in the editor redraws the diagram while the editor stays open", async ({ board }) => {
   const id = await insert(board, 300, 400);
   await write(board, id, "flowchart LR\n  A --> B");
   const before = await diagram(board, id);
@@ -206,7 +207,7 @@ test("a new line in the editor redraws the diagram while the editor stays open",
   await expect(editorText(board)).toBeFocused();
 });
 
-test("a half-typed line keeps the last drawing and shows the error on line 3", async ({ board }) => {
+test("Half-typed line: the last drawing stays and the error names line 3", async ({ board }) => {
   const id = await insert(board, 300, 400);
   await write(board, id, "flowchart LR\n  A --> B");
   const before = await diagram(board, id);
@@ -217,7 +218,7 @@ test("a half-typed line keeps the last drawing and shows the error on line 3", a
   expect(await board.ink(before.x + before.w / 2, before.y + before.h / 2, 30)).toBeGreaterThan(100);
 });
 
-test("a diagram resized to twice its size stays twice as large for a new source", async ({ board }) => {
+test("Larger after a resize: a diagram resized to twice its size stays twice as large for a new source", async ({ board }) => {
   const id = await diagramOf(board, "flowchart LR\n  A --> B", 200, 300);
   const drawn = await diagram(board, id);
   const box = await board.selectionBox();
@@ -236,7 +237,7 @@ test("a diagram resized to twice its size stays twice as large for a new source"
   expect(grown.h).toBeCloseTo(2 * fresh.h, 0);
 });
 
-test("an arrow at a diagram's right side follows it when the diagram grows, and one undo takes back both", async ({ board }) => {
+test("A diagram grows: an arrow at its right side follows it, and one undo takes back both", async ({ board }) => {
   const id = await diagramOf(board, "flowchart LR\n  A --> B", 250, 400);
   const before = await diagram(board, id);
   const cy = before.y + before.h / 2;
@@ -259,7 +260,7 @@ test("an arrow at a diagram's right side follows it when the diagram grows, and 
   expect((await board.objects()).find((o) => o.type === "arrow")).toMatchObject({ x2: arrow.x2 });
 });
 
-test("double-click, typing and Escape change the source in one undo step and keep the diagram selected", async ({ board, page }) => {
+test("Edit a diagram from Select; Write in the editor; Undo a source edit: double-click, typing and Escape change the source in one undo step and keep the diagram selected", async ({ board, page }) => {
   const id = await diagramOf(board, "flowchart LR\n  A --> B");
   const o = await diagram(board, id);
   await board.click(100, 700);
@@ -278,7 +279,7 @@ test("double-click, typing and Escape change the source in one undo step and kee
   expect((await diagram(board, id)).source).toBe("flowchart LR\n  A --> B");
 });
 
-test("while the editor is open, the toolbar and the board do not react", async ({ board, page }) => {
+test("The page waits: while the editor is open, the toolbar and the board do not react", async ({ board, page }) => {
   await insert(board, 400, 400);
   const pen = await board.button("Pen").boundingBox();
   await page.mouse.click(pen!.x + pen!.width / 2, pen!.y + pen!.height / 2);
@@ -292,7 +293,7 @@ test("while the editor is open, the toolbar and the board do not react", async (
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("the editor closes with its Close button, moves by its title bar and resizes at its corner", async ({ board, page }) => {
+test("Resize the editor: the editor closes with its Close button, moves by its title bar and resizes at its corner", async ({ board, page }) => {
   // On the left, so that the editor beside the diagram has room to grow inside the window.
   await insert(board, 150, 400);
   const dialog = editor(board);
@@ -316,7 +317,7 @@ test("the editor closes with its Close button, moves by its title bar and resize
 
 // --- a diagram among the other objects --------------------------------------------------
 
-test("a click inside a diagram away from its lines selects it", async ({ board }) => {
+test("Select a diagram: a click inside a diagram away from its lines selects it", async ({ board }) => {
   const id = await diagramOf(board, STARTER);
   const o = await diagram(board, id);
   await board.click(100, 700);
@@ -324,7 +325,7 @@ test("a click inside a diagram away from its lines selects it", async ({ board }
   expect(await board.selection()).toEqual([id]);
 });
 
-test("a click with the eraser inside a diagram removes it", async ({ board }) => {
+test("Click inside a diagram: the eraser removes it", async ({ board }) => {
   const id = await diagramOf(board, STARTER);
   const o = await diagram(board, id);
   await board.press("e");
@@ -332,7 +333,7 @@ test("a click with the eraser inside a diagram removes it", async ({ board }) =>
   expect(await board.objects()).toEqual([]);
 });
 
-test("an arrow from a note to inside a diagram sticks to the diagram", async ({ board }) => {
+test("Arrow to a diagram: an arrow from a note to inside a diagram sticks to the diagram", async ({ board }) => {
   const id = await diagramOf(board, STARTER, 600, 400);
   const o = await diagram(board, id);
   await board.press("n");
@@ -344,7 +345,7 @@ test("an arrow from a note to inside a diagram sticks to the diagram", async ({ 
   expect(arrow.end).toMatchObject({ id });
 });
 
-test("a diagram 300 by 100 dragged to 600 wide is 600 by 200", async ({ board }) => {
+test("Diagram keeps its proportions: a diagram 300 by 100 dragged to 600 wide is 600 by 200", async ({ board }) => {
   await openBoard(board, [{ id: "m", type: "mermaid", x: 0, y: 0, w: 300, h: 100, source: STARTER }]);
   const { x, y, zoom } = await board.view();
   await board.press("v");
@@ -357,7 +358,7 @@ test("a diagram 300 by 100 dragged to 600 wide is 600 by 200", async ({ board })
   expect(o.h).toBeCloseTo(200, 0);
 });
 
-test("red and thick change a selected rectangle and leave a selected diagram as it was", async ({ board }) => {
+test("A diagram in the selection: red and thick change a selected rectangle and leave a selected diagram as it was", async ({ board }) => {
   const id = await diagramOf(board, STARTER, 600, 300);
   const before = await diagram(board, id);
   await board.press("r");

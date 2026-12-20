@@ -47,7 +47,7 @@ const test = base.extend<OwnServer>({
 test.describe("a server that holds one room", () => {
   test.use({ serverOptions: ["--max-rooms", "1"] });
 
-  test("Share on a full server: a message says so and the board stays; A room becomes free", async ({ people }) => {
+  test("Share on a full server; A room becomes free: a message says so and the board stays, and a free room takes it later", async ({ people }) => {
     const stefan = await people.open("Stefan");
     await stefan.share();
     const anna = await people.open("Anna");
@@ -99,12 +99,16 @@ test.describe("a server whose boards hold two objects", () => {
     await stefan.drag([[700, 300], [800, 400]]);
     await expect(stefan.page.getByRole("alert")).toContainText("The board in this room is full, so your last change was taken back.");
     await expect.poll(async () => (await stefan.objects()).length).toBe(2);
-    await stefan.page.waitForTimeout(300);
-    expect(changes).toHaveLength(1);
-    expect(await anna.objects()).toHaveLength(2);
+    // A change within the limit goes out: once Anna has it, the taken-back one would have gone
+    // out before it.
+    await stefan.press("v");
+    await stefan.click(500, 350);
+    await stefan.press("Delete");
+    await expect.poll(async () => (await anna.objects()).length).toBe(1);
+    expect(changes.join("").split('"type":"change"')).toHaveLength(3);
   });
 
-  test("A board over the server's smaller limit is not shared", async ({ people }) => {
+  test("Sharing a board over the limit: a server with a smaller limit does not share the board", async ({ people }) => {
     const stefan = await people.open("Stefan");
     await stefan.press("r");
     for (const x of [300, 450, 600]) await stefan.drag([[x, 300], [x + 100, 400]]);
@@ -131,7 +135,7 @@ test.describe("a server whose empty rooms expire after two seconds", () => {
     await stefan.press("p");
     await stefan.drag([[200, 500], [300, 550]]);
     await stefan.synced();
-    await stefan.page.waitForTimeout(400);
+    await stefan.roomKept();
     await stefan.inspector().getByRole("button", { name: "Leave", exact: true }).click();
     expect(new URL(stefan.page.url()).pathname).toBe("/");
     // The server answers 403 to a stranger while the room is there, and 404 once it is not.

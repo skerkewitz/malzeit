@@ -61,7 +61,10 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
 - `.claude/settings.json` is the project's part of Claude Code's settings: that variable, the
   commands that run without a question (the verify script and what it runs, the record
   scripts, `./apmw install`, `npm ci`), and a hook that warns at the start of a session when
-  the checkout lacks the skills or `web/node_modules`. Personal settings go into
+  the checkout lacks the skills or `web/node_modules`. Claude Code reads the file in the
+  folder a session starts in, so start a session at the root of the checkout or worktree it
+  works in: in `web/` the hook does not run, and a session started in one checkout that then
+  works in another worktree has checked only the first. Personal settings go into
   `.claude/settings.local.json`, which git ignores.
 - `sker-pr`, `sker-pr-sweep` and `sker-adr` come from the `sker-project` package (ADR-6HK9XYQS), pinned in
   `apm.yml` by commit, with the version tag in a comment. `./apmw install` puts them into
@@ -116,6 +119,7 @@ The steps are the `sker-pr` skill. For this project:
 - Verify: `python3 dev/verify.py`. It runs what CI runs (`.github/workflows/check.yml`), in
   CI's order, and stops at the first failure: the decision records, OpenSpec in CI's version,
   ruff, the server tests, and in `web/` the types, dead code (knip), duplicate code (jscpd),
+  the scenarios without a browser test (`dev/check_scenarios.py`),
   the build, the unit tests, the release zip and the browser tests. It takes about a minute
   and a half, a minute of it the browser tests; `--skip e2e` leaves those out, a step's name
   runs that step alone, `--list` shows them. Read its warnings: it tells when

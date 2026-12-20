@@ -47,4 +47,5 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HR8ZMTT | [The browser enforces a Content Security Policy that allows only the app's own origin](adr/6HR8ZMTT-the-browser-enforces-a-content-security-policy.md) | Accepted | 2026-12-20 |
 | ADR-6HRH9JCS | [Pen strokes are stored as rounded steps in a compact string, in files, the browser and rooms](adr/6HRH9JCS-pen-strokes-are-stored-as-rounded-steps-in-a.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-20 |
 | ADR-6HRH9KN6 | [A board is always written in the newest file format](adr/6HRH9KN6-a-board-is-always-written-in-the-newest-file.md) | Accepted; amends ADR-6HPC35GD | 2026-12-20 |
+| ADR-6HRMMRE9 | [A relationship between objects is a property of the dependent object, and what follows from it is derived on every board](adr/6HRMMRE9-a-relationship-between-objects-is-a-property-of.md) | Accepted | 2026-12-20 |
 | ADR-6HRNAGTC | [A room nobody has joined yet is kept for a minute, and rooms nobody joined give way first](adr/6HRNAGTC-a-room-nobody-has-joined-yet-is-kept-for-a-minute.md) | Accepted; amends ADR-6HPJB6KJ | 2026-12-20 |

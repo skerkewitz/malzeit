@@ -13,7 +13,7 @@ async function holdBatches(anna: Person): Promise<void> {
   });
 }
 
-test("A tab that closes with more than 64 KiB unsent leaves the room at once", async ({ people }) => {
+test("A tab that closes with more than 64 KiB unsent leaves the room at once", { tag: "@regression" }, async ({ people }) => {
   const stefan = await people.open("Stefan");
   const link = await stefan.share();
   const anna = await people.join("Anna", link);

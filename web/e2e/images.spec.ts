@@ -2,11 +2,11 @@
 // The browser runs at two screen pixels per page pixel (playwright.config.ts).
 import { Board, expect, test, toolbar } from "./fixtures";
 import { openFile, save } from "./files";
-import { dropPictures, images, pastePicture, pictureInfo, type ImageObject } from "./pictures";
+import { dropPictures, images, pastePicture, pictureInfo, stored, withStore, type ImageObject, type WithStore } from "./pictures";
 import { FORMAT_VERSION } from "../src/engine/format";
 
 test.describe("PNG or JPEG", () => {
-  test("a screenshot stays PNG", async ({ board }) => {
+  test("A screenshot of code: a screenshot stays PNG", async ({ board }) => {
     await pastePicture(board, "screenshot", 1600, 1000);
     const [image] = await images(board);
     const info = await pictureInfo(board.page, image.picture);
@@ -14,14 +14,14 @@ test.describe("PNG or JPEG", () => {
     expect(info!.bytes).toBeLessThanOrEqual(1_048_576);
   });
 
-  test("a photo becomes a JPEG", async ({ board }) => {
+  test("A photo: it becomes a JPEG", async ({ board }) => {
     await pastePicture(board, "photo", 1600, 1200);
     const [image] = await images(board);
     const info = await pictureInfo(board.page, image.picture);
     expect(info).toMatchObject({ type: "image/jpeg", width: 1600, height: 1200 });
   });
 
-  test("a 4K screenshot is scaled down to the pixel budget", async ({ board }) => {
+  test("A 4K screenshot: it is scaled down to the pixel budget", async ({ board }) => {
     await pastePicture(board, "screenshot", 3840, 2160);
     const [image] = await images(board);
     const info = (await pictureInfo(board.page, image.picture))!;
@@ -32,7 +32,10 @@ test.describe("PNG or JPEG", () => {
 });
 
 test.describe("Paste a picture", () => {
-  test("Paste a screenshot", async ({ board }) => {
+  // Ctrl+V and an entry picked from the Windows clipboard history (Windows+V) both reach the
+  // page as nothing but a paste event, the one thing the engine listens for. Linux has no
+  // Windows+V, so the test sends that event itself (pastePicture), with no key pressed.
+  test("Paste a screenshot; Windows clipboard history: the paste event adds the picture under the pointer, selected", async ({ board }) => {
     await pastePicture(board, "screenshot", 800, 600, 400, 350);
     const [image] = await images(board);
     // 800 × 600 pixels at two screen pixels per page pixel, at 100%.
@@ -65,7 +68,7 @@ test.describe("Paste a picture", () => {
   test.describe(() => {
     test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
-    test("text on the clipboard still becomes text", async ({ board }) => {
+    test("Paste a word: text on the clipboard still becomes text", async ({ board }) => {
       await board.page.evaluate(() => navigator.clipboard.writeText("deadline"));
       await board.page.mouse.move(400, 400);
       await board.press("Control+v");
@@ -74,7 +77,7 @@ test.describe("Paste a picture", () => {
   });
 });
 
-test("the tuning panel shows what encoding the last picture found", async ({ board, page }) => {
+test("the tuning panel shows what encoding the last picture found", { tag: "@internal" }, async ({ board, page }) => {
   await page.goto("/?tune&test");
   await board.frame();
   await pastePicture(board, "photo", 1600, 1200);
@@ -117,7 +120,7 @@ test.describe("Drop a picture", () => {
     expect((await board.objects()).length).toBe(2);
   });
 
-  test("Drop a picture next to a drawing", async ({ board }) => {
+  test("Drop a picture: next to a drawing", async ({ board }) => {
     await board.drag([[100, 600], [300, 600]]);
     await dropPictures(board, [{ name: "shot.png", type: "image/png", kind: "screenshot", width: 400, height: 200 }], 500, 300);
     await images(board);
@@ -133,7 +136,7 @@ test.describe("Drop a picture", () => {
   });
 });
 
-test("Pasted pictures with too many pixels: a PNG that declares 30,000 by 30,000 pixels", async ({ board, page }) => {
+test("A picture that declares 30,000 by 30,000 pixels is dropped: a message says so, and nothing is decoded", async ({ board, page }) => {
   await board.drag([[100, 600], [300, 600]]);
   const before = await board.objects();
   // The signature and an IHDR chunk are enough: the size is read before anything decodes it.
@@ -162,7 +165,7 @@ test.describe("an image on the board", () => {
     expect(await board.selection()).toEqual([image.id]);
   });
 
-  test("Click inside an image with the eraser", async ({ board }) => {
+  test("Click inside an image: the eraser removes it", async ({ board }) => {
     await screenshot(board);
     await board.press("e");
     await board.click(400, 350);
@@ -245,6 +248,21 @@ test.describe("the image in the inspector", () => {
     expect((await images(board))[0]).toMatchObject({ id: image.id, name: "Delete me" });
   });
 
+  test("Name an image: the file holds the name, and the opened file shows it again", async ({ board }) => {
+    await screenshot(board);
+    await inspector(board).getByRole("textbox", { name: "Name" }).fill("Login error");
+    await board.click(600, 700);
+    const { name, data } = await save(board);
+    expect(data.objects).toEqual([expect.objectContaining({ type: "image", name: "Login error" })]);
+    await board.press("Control+a");
+    await board.press("Delete");
+    expect(await board.objects()).toEqual([]);
+    await openFile(board, name, JSON.stringify(data));
+    expect((await images(board))[0]).toMatchObject({ name: "Login error" });
+    await board.press("Control+a");
+    await expect(inspector(board).getByRole("textbox", { name: "Name" })).toHaveValue("Login error");
+  });
+
   // (undo-history spec, "Image changes in the history")
   test("Undo a name", async ({ board }) => {
     await screenshot(board);
@@ -295,7 +313,7 @@ test.describe("images in files and on the clipboard", () => {
     await context.close();
   });
 
-  test("No images: the file has no table of pictures", async ({ board }) => {
+  test("No images: the file has no table of pictures", { tag: "@regression" }, async ({ board }) => {
     await board.press("n");
     await board.click(200, 200);
     await board.press("Escape");
@@ -310,7 +328,7 @@ test.describe("images in files and on the clipboard", () => {
     expect(data.objects.map((o) => o.type)).toEqual(["note", "note", "arrow"]);
   });
 
-  test("a file whose picture does not match its name is refused", async ({ board, page }) => {
+  test("a file whose picture does not match its name is refused", { tag: "@regression" }, async ({ board, page }) => {
     await pastePicture(board, "screenshot", 400, 300);
     await images(board);
     const { data } = await save(board);
@@ -346,35 +364,6 @@ test.describe("images in files and on the clipboard", () => {
 });
 
 test.describe("pictures kept in the browser", () => {
-  /** Code run in the page: calls `f` with the picture store of IndexedDB, in a transaction. */
-  const WITH_STORE = `(mode, f) => new Promise((resolve, reject) => {
-    const open = indexedDB.open("malzeit", 1);
-    open.onupgradeneeded = () => open.result.createObjectStore("pictures");
-    open.onsuccess = () => {
-      const tx = open.result.transaction("pictures", mode);
-      const out = f(tx.objectStore("pictures"));
-      tx.oncomplete = () => { open.result.close(); resolve(out.result ?? null); };
-      tx.onerror = () => reject(tx.error);
-    };
-    open.onerror = () => reject(open.error);
-  })`;
-
-  type WithStore = (mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest | object) => Promise<unknown>;
-
-  /** Puts WITH_STORE into the page as `malzeitWithStore`, outside the page's Content Security
-   * Policy, which refuses `eval` in the page's own code. */
-  async function withStore(board: Board): Promise<void> {
-    await board.page.evaluate(`globalThis.malzeitWithStore ??= ${WITH_STORE}`);
-  }
-
-  /** The names of the pictures the browser keeps. */
-  async function stored(board: Board): Promise<string[]> {
-    await withStore(board);
-    return board.page.evaluate(
-      async () => (await (globalThis as unknown as { malzeitWithStore: WithStore }).malzeitWithStore("readonly", (s) => s.getAllKeys())) as string[],
-    );
-  }
-
   /** Makes every kept picture look as if it was written long ago. */
   async function age(board: Board): Promise<void> {
     await withStore(board);
@@ -409,7 +398,7 @@ test.describe("pictures kept in the browser", () => {
     expect(await pictureInfo(board.page, image.picture)).toMatchObject({ type: "image/png", width: 800, height: 600 });
   });
 
-  test("a picture no kept board shows is gone after a reload", async ({ board }) => {
+  test("a picture no kept board shows is gone after a reload", { tag: "@regression" }, async ({ board }) => {
     await pastePicture(board, "screenshot", 400, 300);
     const [image] = await images(board);
     await expect.poll(() => stored(board)).toEqual([image.picture]);
@@ -423,7 +412,7 @@ test.describe("pictures kept in the browser", () => {
     await expect.poll(() => stored(board)).toEqual([]);
   });
 
-  test("a picture a kept room board shows stays", async ({ board }) => {
+  test("a picture a kept room board shows stays", { tag: "@regression" }, async ({ board }) => {
     await pastePicture(board, "screenshot", 400, 300);
     const [image] = await images(board);
     await expect.poll(() => stored(board)).toEqual([image.picture]);
@@ -435,13 +424,18 @@ test.describe("pictures kept in the browser", () => {
     }, image);
     await board.press("Delete");
     await expect.poll(() => board.page.evaluate(() => localStorage.getItem("malzeit.board") ?? "")).not.toContain(image.picture);
+    // A picture no board shows, written long ago: once it is gone, the browser has checked
+    // what it keeps.
+    await withStore(board);
+    await board.page.evaluate(() =>
+      (globalThis as unknown as { malzeitWithStore: WithStore }).malzeitWithStore("readwrite", (s) => s.put({ added: 0 }, "unshown")),
+    );
     await age(board);
     await reload(board);
-    await board.page.waitForTimeout(300);
-    expect(await stored(board)).toEqual([image.picture]);
+    await expect.poll(() => stored(board)).toEqual([image.picture]);
   });
 
-  test("when the browser refuses a picture, malzeit says it does not keep the board", async ({ board, page }) => {
+  test("Storage full: when the browser refuses a picture, malzeit says it does not keep the board", async ({ board, page }) => {
     await page.addInitScript(() => {
       IDBObjectStore.prototype.put = () => {
         throw new DOMException("The quota has been exceeded.", "QuotaExceededError");

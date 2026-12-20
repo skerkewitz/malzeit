@@ -48,7 +48,7 @@ const results: Result[] = [];
 for (const { screens, density } of BOARDS) {
   const name = screens ? `${screens}-${density}` : "empty";
   const runs = chosen ? chosen.includes(name) : name !== "100-dense";
-  test(screens ? `A board of ${screens} ${density} screens: its size, opening, keeping and panning` : "An empty board: panning it", async ({ board: page }, info) => {
+  test(screens ? `A board of ${screens} ${density} screens: its size, opening, keeping and panning` : "An empty board: panning it", { tag: "@internal" }, async ({ board: page }, info) => {
     test.skip(!runs, `${name} is not among MALZEIT_BENCHMARK_BOARDS`);
     test.setTimeout(15 * 60 * 1000);
     const objects = board(screens, density);
@@ -62,7 +62,7 @@ for (const { screens, density } of BOARDS) {
     const openSeconds = (Date.now() - started) / 1000;
 
     // The browser writes the board a moment after a change; opening is one.
-    await page.page.waitForTimeout(1000);
+    await page.writesDone();
     const keptChars = await page.page.evaluate(() => localStorage.getItem("malzeit.board")?.length ?? 0);
     const refused = await page.page.getByText("This browser does not keep the board").isVisible();
 

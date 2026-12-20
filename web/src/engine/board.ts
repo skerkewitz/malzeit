@@ -88,6 +88,15 @@ export interface Received {
  */
 export class Board {
   readonly objects: BoardObject[] = [];
+  /** Puts what follows from the objects' relationships in place on a list of objects (such as
+   * where bound ends are), returning the ids it changed; run on the shared board whenever that
+   * changes, so it is the same on every board (ADR-6HRMMRE9). */
+  private readonly derive: (objects: BoardObject[]) => Set<string>;
+
+  constructor(derive: (objects: BoardObject[]) => Set<string> = () => new Set()) {
+    this.derive = derive;
+  }
+
   private shared: BoardObject[] = [];
   private readonly undoStack: Patch[][] = [];
   private readonly redoStack: Patch[][] = [];
@@ -109,6 +118,7 @@ export class Board {
       this.undoStack.push(inverse);
       this.redoStack.length = 0;
       for (const id of patchedIds(patches)) ids.add(id);
+      for (const id of this.derive(this.shared)) ids.add(id);
     }
     this.settle(ids);
     return patches;
@@ -130,6 +140,7 @@ export class Board {
     const before = [...this.shared];
     const { applied, inverse } = applyPatches(this.shared, patches);
     if (applied.length) to.push(inverse);
+    this.derive(this.shared);
     this.rebuild(before);
     return applied;
   }
@@ -137,7 +148,8 @@ export class Board {
   /** Puts `objects` in place of everything on the board and forgets the history. */
   replace(objects: BoardObject[]): void {
     this.shared = [...objects];
-    this.objects.splice(0, this.objects.length, ...objects);
+    this.derive(this.shared);
+    this.objects.splice(0, this.objects.length, ...this.shared);
     this.undoStack.length = 0;
     this.redoStack.length = 0;
   }
@@ -147,6 +159,7 @@ export class Board {
   receive(shared: readonly BoardObject[]): Received {
     const before = this.shared;
     this.shared = [...shared];
+    this.derive(this.shared);
     return this.rebuild(before);
   }
 

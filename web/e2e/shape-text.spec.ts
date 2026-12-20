@@ -69,7 +69,7 @@ test.describe("Write in a shape", () => {
     await expect(field(board)).toBeFocused();
   });
 
-  test("Enter on a selected diamond opens it", async ({ board, page }) => {
+  test("Enter on a selected shape: Enter on a selected diamond opens it", async ({ board, page }) => {
     await board.press("r");
     await board.button("Choose the shape").click();
     await page.getByRole("menuitemradio", { name: "Diamond" }).click();
@@ -94,7 +94,7 @@ test.describe("Write in a shape", () => {
     expect((await board.objects())[0].text).toBe("API");
   });
 
-  test("Letters and Delete edit the text, not the board", async ({ board, page }) => {
+  test("Letters and Delete; Two lines in a shape: they edit the text, not the board", async ({ board, page }) => {
     await rect(board, 300, 300, 500, 400);
     await board.press("v");
     await page.mouse.dblclick(400, 350);
@@ -208,7 +208,7 @@ test.describe("How the text fits", () => {
     expect((await board.objects())[0]).toMatchObject({ h: 100, text: "API" });
   });
 
-  test("Change the text fit: overflow keeps the size and runs out above and below", async ({ board }) => {
+  test("Change the text fit; Overflow: the text keeps its size and runs out above and below", async ({ board }) => {
     await rect(board, 300, 300, 500, 400);
     await write(board, 400, 350, FORTY_WORDS);
     await board.click(300, 350);

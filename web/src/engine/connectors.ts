@@ -90,4 +90,37 @@ export function followUps(objects: readonly BoardObject[], changed: ReadonlySet<
   return out;
 }
 
+/**
+ * Puts every end of `objects` that is bound to a target there at its place on that target, in
+ * place, and returns the ids of the lines and arrows it moved. Where a bound end is follows
+ * from the board itself (ADR-6HRMMRE9): every browser calls this whenever its board
+ * changes, also by changes from the room, so the ends agree on every board whatever order the
+ * changes arrived in. An end bound to an object that is not there, or is no target, keeps its
+ * place; the binding is left as it is, so an undone delete binds it again.
+ */
+export function placeBoundEnds(objects: BoardObject[], measure: Measure): Set<string> {
+  const moved = new Set<string>();
+  if (!objects.some((o) => (o.type === "line" || o.type === "arrow") && (o.start || o.end))) return moved;
+  const byId = new Map(objects.map((o) => [o.id, o] as [string, BoardObject]));
+  for (let i = 0; i < objects.length; i++) {
+    const o = objects[i];
+    if ((o.type !== "line" && o.type !== "arrow") || (!o.start && !o.end)) continue;
+    let next: LineObject = o;
+    for (const which of ["start", "end"] as const) {
+      const binding = next[which];
+      const target = binding && byId.get(binding.id);
+      if (!binding || !target || !isTarget(target)) continue;
+      const p = boundPoint(target, binding, measure);
+      const [x, y] = which === "start" ? [next.x1, next.y1] : [next.x2, next.y2];
+      if (Math.abs(p.x - x) < CLOSE && Math.abs(p.y - y) < CLOSE) continue;
+      next = which === "start" ? { ...next, x1: p.x, y1: p.y } : { ...next, x2: p.x, y2: p.y };
+    }
+    if (next !== o) {
+      objects[i] = next;
+      moved.add(o.id);
+    }
+  }
+  return moved;
+}
+
 export { touchedIds } from "./board";
