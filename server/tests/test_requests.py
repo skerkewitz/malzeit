@@ -25,7 +25,7 @@ class Serving(unittest.TestCase):
     """A server on a free port of 127.0.0.1, with `allowed_hosts` and `keepalive` of the
     test class."""
 
-    allowed_hosts: list[str] | None = None
+    allowed_hosts: tuple[str, ...] = ()
     keepalive = 15.0
 
     def setUp(self):
@@ -35,7 +35,7 @@ class Serving(unittest.TestCase):
             self.folder.app,
             quiet=True,
             rooms=Rooms(keepalive=self.keepalive),
-            allowed_hosts=self.allowed_hosts,
+            allowed_hosts=list(self.allowed_hosts),
         )
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -66,7 +66,7 @@ class Serving(unittest.TestCase):
 
 
 class HostTest(Serving):
-    allowed_hosts = ["Malzeit.Example.com"]
+    allowed_hosts = ("Malzeit.Example.com",)
 
     def here(self, name):
         return "%s:%d" % (name, self.port)
@@ -109,7 +109,7 @@ class HostTest(Serving):
 
 
 class OriginTest(Serving):
-    allowed_hosts = ["malzeit.example.com"]
+    allowed_hosts = ("malzeit.example.com",)
 
     def test_a_page_of_this_server_creates_a_room(self):
         status, text = self.create_room({"Host": "127.0.0.1:%d" % self.port, "Origin": "http://127.0.0.1:%d" % self.port})

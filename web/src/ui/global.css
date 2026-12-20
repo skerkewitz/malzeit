@@ -346,3 +346,53 @@ textarea.ui-field {
   color: var(--ui-text-2);
   font-size: var(--ui-small);
 }
+
+/* A dialog: the confirmations, the name, the link, the export. A dialog's own <style> adds to
+   it and wins where both set a property. */
+.ui-dialog {
+  max-width: 420px;
+  padding: 20px 24px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  box-shadow: var(--ui-shadow);
+  font-size: 14px;
+}
+
+.ui-dialog::backdrop {
+  background: var(--ui-backdrop);
+}
+
+.ui-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.ui-dialog p {
+  margin: 0 0 16px;
+}
+
+.ui-dialog .buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ui-dialog button {
+  padding: 6px 14px;
+  border: 1px solid var(--ui-edge-strong);
+  border-radius: 6px;
+  background: var(--ui-surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ui-dialog .primary {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent);
+  color: var(--ui-on-color);
+}
+
+.ui-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
