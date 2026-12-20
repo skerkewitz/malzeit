@@ -2,7 +2,7 @@
 // (shape-recognition spec, "Tidy up a selection" and "What tidy up leaves").
 import type { Op } from "./board";
 import { newId } from "./ids";
-import { isPlainLine } from "./connectorPath";
+import { isPlainLine, reversedVia } from "./connectorPath";
 import { headEnd, recognize, type RecognitionSettings, type Recognized } from "./recognize";
 import type { BoardObject, ConnectorObject, ShapeObject, Stroke } from "./types";
 
@@ -22,6 +22,7 @@ export function arrowFrom(line: ConnectorObject, end: "start" | "end", id: strin
   const arrow: ConnectorObject = turned
     ? { ...rest, id, endHead: "arrow", x1: line.x2, y1: line.y2, x2: line.x1, y2: line.y1 }
     : { ...rest, id, endHead: "arrow" };
+  if (turned && line.via) arrow.via = reversedVia(line.via);
   // An end that sticks to nothing has no property at all (exactOptionalPropertyTypes).
   const [from, to] = turned ? [finish, start] : [start, finish];
   if (from) arrow.start = from;

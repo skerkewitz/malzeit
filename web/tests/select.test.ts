@@ -1,6 +1,7 @@
 // The Select and Lasso tools without a browser: picking, moving, resizing, the ends of a line,
 // and what a double-click opens (selection, move-and-resize and connectors specs).
 import { describe, expect, it } from "vitest";
+import { controlPoints } from "../src/engine/connectorPath";
 import { selectionFrame } from "../src/engine/tools/handles";
 import { SelectTool } from "../src/engine/tools/select";
 import type { Point } from "../src/engine/tools/tool";
@@ -165,10 +166,9 @@ describe("SelectTool: moving and resizing", () => {
     expect(op.kind === "update" && op.items.map((c) => c.after.id).sort()).toEqual(["a", "l"]);
   });
 
-  it("unsticks a moved line from what does not move with it", () => {
-    const ctx = fakeToolContext([box("a", 0, 0), stuckLine]);
-    ctx.selection.add("l");
-    // Away from the bend handle in the middle, which would bend it.
+  it("unsticks a line moved with another object from what does not move with it (connectors spec, 'Move the arrow with another object')", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), stuckLine, note]);
+    ctx.selection.add("l").add("n");
     drag(new SelectTool(ctx, false), [
       { x: 250, y: 50 },
       { x: 250, y: 250 },
@@ -177,6 +177,81 @@ describe("SelectTool: moving and resizing", () => {
     expect(ctx.at("l")).not.toHaveProperty("end");
   });
 
+  it("reshapes a single selected line with a stuck end instead of moving it, as one step (move-and-resize spec, 'Reshape a stuck connector by dragging it')", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), stuckLine]);
+    ctx.selection.add("l");
+    drag(new SelectTool(ctx, false), [
+      { x: 250, y: 50 },
+      { x: 250, y: 110 },
+    ]);
+    const l = ctx.at("l") as ConnectorObject;
+    expect(l).toMatchObject({ x1: 300, y1: 50, x2: 100, y2: 50, end: { id: "a" } });
+    expect(controlPoints(l)).toEqual([{ x: 250, y: 110 }]);
+    expect(ctx.ops.map((o) => o.op.kind)).toEqual(["update"]);
+  });
+
+  it("reshapes a line it has just selected by the drag", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), stuckLine]);
+    drag(new SelectTool(ctx, false), [
+      { x: 250, y: 50 },
+      { x: 250, y: 10 },
+    ]);
+    expect(controlPoints(ctx.at("l") as ConnectorObject)).toEqual([{ x: 250, y: 10 }]);
+  });
+
+  it("moves a free line as a whole (connectors spec, 'Drag a free arrow')", () => {
+    const ctx = fakeToolContext([segment("l", 300, 50, 100, 50)]);
+    ctx.selection.add("l");
+    drag(new SelectTool(ctx, false), [
+      { x: 250, y: 50 },
+      { x: 350, y: 50 },
+    ]);
+    expect(ctx.at("l")).toMatchObject({ x1: 400, x2: 200 });
+    expect(ctx.at("l")).not.toHaveProperty("via");
+  });
+
+  it("slides the middle of a stuck elbow when its body is dragged, and leaves an elbow with one turn", () => {
+    const elbow: BoardObject = { ...(segment("l", 100, 50, 200, 400) as ConnectorObject), route: "elbow", start: { id: "a", fx: 1, fy: 0.5 } };
+    const ctx = fakeToolContext([box("a", 0, 0), elbow]);
+    ctx.selection.add("l");
+    // The elbow leaves the box to the right and turns down at x = 200 only: one turn.
+    drag(new SelectTool(ctx, false), [
+      { x: 150, y: 50 },
+      { x: 150, y: 90 },
+    ]);
+    expect(ctx.at("l")).toBe(elbow);
+    const twoTurns: BoardObject = { ...elbow, end: { id: "b", fx: 0, fy: 0.5 }, x2: 400, y2: 250 };
+    const ctx2 = fakeToolContext([box("a", 0, 0), box("b", 400, 200), twoTurns]);
+    ctx2.selection.add("l");
+    // Its middle segment runs down at x = 250 (halfway between the stubs at 124 and 376).
+    drag(new SelectTool(ctx2, false), [
+      { x: 250, y: 150 },
+      { x: 290, y: 150 },
+    ]);
+    expect(ctx2.at("l")).toMatchObject({ bend: 40, start: { id: "a" }, end: { id: "b" } });
+  });
+
+  it("adds a point by dragging a segment handle, moves it by its handle and removes it by a double-click (move-and-resize spec, 'Shape a connector with control points')", () => {
+    const ctx = fakeToolContext([segment("l", 0, 0, 200, 0)]);
+    ctx.selection.add("l");
+    const tool = new SelectTool(ctx, false);
+    // A click on the segment handle changes nothing.
+    drag(tool, [{ x: 100, y: 0 }]);
+    expect(ctx.ops).toEqual([]);
+    drag(tool, [
+      { x: 100, y: 0 },
+      { x: 100, y: 80 },
+    ]);
+    expect(controlPoints(ctx.at("l") as ConnectorObject)).toEqual([{ x: 100, y: 80 }]);
+    drag(tool, [
+      { x: 100, y: 80 },
+      { x: 100, y: 120 },
+    ]);
+    expect(controlPoints(ctx.at("l") as ConnectorObject)).toEqual([{ x: 100, y: 120 }]);
+    tool.doubleClick({ x: 100, y: 120 });
+    expect(ctx.at("l")).not.toHaveProperty("via");
+    expect(ctx.ops.map((o) => o.op.kind)).toEqual(["update", "update", "update"]);
+  });
   it("resizes from a corner handle about the opposite corner", () => {
     const ctx = fakeToolContext([box("a", 0, 0)]);
     ctx.selection.add("a");

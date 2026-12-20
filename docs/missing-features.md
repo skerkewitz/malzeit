@@ -21,7 +21,7 @@ certain.
 | Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Six light fills, dashed and dotted outlines and connectors, 6 colours, 3 widths; no opacity control |
 | Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
 | Arrows that stick to shapes | Yes | Yes | Yes | Yes |
-| Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with eight heads |
+| Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with eight heads; straight and curved run through control points added by dragging a segment's handle |
 | Shape recognition | Yes | Not known | No | **Yes: live, and tidy-up afterwards** |
 | Eraser | Yes | Yes | Yes | Yes, whole objects |
 | Mermaid | Through apps or AI | Through plugins | One-way conversion into shapes | **Live block, source stays editable** |

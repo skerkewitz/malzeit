@@ -133,10 +133,13 @@ export function transform(o: BoardObject, t: Transform): BoardObject {
     case "stroke":
       // Kept on the tenth, as strokes are stored (ADR-6HRH9JCS).
       return { ...o, points: o.points.map((v, i) => onTenth(i % 2 === 0 ? x(v) : y(v))) };
-    case "connector":
-      return o.bend === undefined
-        ? { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2) }
-        : { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2), bend: (o.bend * (t.sx + t.sy)) / 2 };
+    case "connector": {
+      const next = { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2) };
+      // Control points keep their share of the way and scale their offsets (ADR-6HRZN130).
+      if (o.via) next.via = o.via.map((v) => ({ t: v.t, dx: v.dx * t.sx, dy: v.dy * t.sy }));
+      if (o.bend !== undefined) next.bend = (o.bend * (t.sx + t.sy)) / 2;
+      return next;
+    }
     case "shape":
     case "note":
     case "mermaid":

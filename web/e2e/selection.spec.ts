@@ -140,7 +140,7 @@ test("One rectangle selected: a frame with four corner handles", async ({ board 
   expect(await board.selectionPixels(350, 296, 2)).toBeLessThan(10);
 });
 
-test("One arrow selected: a handle on each end, a bend handle halfway, and no frame", async ({ board }) => {
+test("One arrow selected: a handle on each end, a segment handle halfway, and no frame", async ({ board }) => {
   await board.press("a");
   await board.drag([[300, 500], [500, 500]]);
   await board.press("v");
