@@ -260,6 +260,21 @@ describe("a room session", () => {
     expect(engine.ids).toEqual(["n", "s1"]);
   });
 
+  it("keeps the others' work in progress as it was when only a pointer moves, so the board is not drawn again", async () => {
+    const { engine, transport } = await join();
+    transport.deliver({ type: "progress", from: "stefan", objects: [stroke("s1")], hidden: [] });
+    frame();
+    const drawing = engine.others.find((o) => o.id === "stefan")!.progress;
+    transport.deliver({ type: "presence", from: "stefan", pointer: { x: 40, y: 50 }, view: null });
+    frame();
+    const after = engine.others.find((o) => o.id === "stefan")!;
+    expect(after.pointer).toEqual({ x: 40, y: 50 });
+    expect(after.progress).toBe(drawing);
+    transport.deliver({ type: "progress", from: "stefan", objects: [stroke("s1")], hidden: [] });
+    frame();
+    expect(engine.others.find((o) => o.id === "stefan")!.progress).not.toBe(drawing);
+  });
+
   it("follows a person's view, and stops when they leave", async () => {
     const { engine, transport, session } = await join();
     session.follow("stefan");
