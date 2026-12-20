@@ -1,65 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Board, type Op } from "../src/engine/board";
-import type { Engine, Other } from "../src/engine";
+import type { Engine } from "../src/engine";
 import type { Patch } from "../src/engine/patch";
 import type { BoardObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
 import { drawablePatches, RoomSession } from "../src/room/session";
 import { SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "../src/room/transport";
+import { FakeEngine } from "./fakeEngine";
 
 const note = (id: string, x = 0): BoardObject => ({ id, type: "note", x, y: 0, w: 100, h: 100, text: "", color: "#ffec99" });
 const stroke = (id: string): BoardObject => ({ id, type: "stroke", points: [0, 0, 10, 10], color: "#1e1e1e", width: 3 });
-
-/** The engine as far as a room needs it, around the real board. */
-class FakeEngine {
-  readonly board = new Board();
-  others: Other[] = [];
-  shown: unknown = null;
-  private readonly changeListeners: ((p: Patch[]) => void)[] = [];
-  onChange(l: (p: Patch[]) => void) {
-    this.changeListeners.push(l);
-    return () => {};
-  }
-  onUserView() {
-    return () => {};
-  }
-  load(objects: BoardObject[]) {
-    this.board.replace(objects);
-  }
-  receive(objects: BoardObject[]) {
-    this.board.receive(objects);
-  }
-  progress() {
-    return { objects: [], hidden: [] };
-  }
-  pointerPosition() {
-    return null;
-  }
-  visibleArea() {
-    return { x: 0, y: 0, w: 100, h: 100 };
-  }
-  showArea(area: unknown) {
-    this.shown = area;
-  }
-  setOthers(others: Other[]) {
-    this.others = others;
-  }
-  /** The user makes a change, as a tool would. */
-  make(op: Op) {
-    const patches = this.board.commit(op);
-    for (const l of this.changeListeners) l(patches);
-  }
-  move(id: string, props: Record<string, unknown>) {
-    const before = this.board.objects.find((o) => o.id === id)!;
-    this.make({ kind: "update", items: [{ before, after: { ...before, ...props } as BoardObject }] });
-  }
-  get ids() {
-    return this.board.objects.map((o) => o.id);
-  }
-  at(id: string) {
-    return this.board.objects.find((o) => o.id === id) as Record<string, unknown> | undefined;
-  }
-}
 
 class FakeTransport implements Transport {
   readonly batches: Outgoing[][] = [];

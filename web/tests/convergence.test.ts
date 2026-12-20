@@ -1,0 +1,1202 @@
+// Whether everyone in a room ends with the same board (shared-board spec, "The same board for
+// everyone"; ADR-6HM0645P), tried with random runs. session.test.ts and the browser tests
+// check examples; the mistakes in this kind of code sit in combinations nobody wrote an example
+// for: a late joiner, an undo after a colleague's delete, a reconnect in the middle of a resend.
+//
+// A run is a list of steps. Each step is one thing that happens: a person draws, the server
+// takes a POST, one event reaches one browser, a stream breaks. Real RoomSessions, each around
+// a real Board, talk to a server written here after server/malzeit_server/rooms.py, through
+// transports that deliver nothing by themselves. A generator picks the steps from a seed. When
+// the steps are used up, everything still on its way is delivered, and then every board must
+// equal the server's.
+//
+// A seed that fails is reported with its steps, cut down to the shortest run found that still
+// fails. To see one seed again:
+//
+//   CONVERGENCE_SEED=17 npx vitest run tests/convergence.test.ts
+//
+// CONVERGENCE_RUNS sets how many seeds run (the default is RUNS below).
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { placesOf, type Change } from "../src/engine/board";
+import type { Engine } from "../src/engine";
+import { applyPatches, type Patch, type Props } from "../src/engine/patch";
+import { COLORS, NOTE_COLORS, WIDTHS } from "../src/engine/style";
+import type { BoardObject } from "../src/engine/types";
+import type { RoomPictures } from "../src/room/pictures";
+import { RESEND_DELAY, RoomSession, SEND_INTERVAL } from "../src/room/session";
+import { SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "../src/room/transport";
+import { FakeEngine } from "./fakeEngine";
+
+const RUNS = 300;
+
+// --- the server ------------------------------------------------------------------------------
+
+// rooms.py is the reference for everything in this part: `FakeRoom` is its `Room`, method for
+// method, without the threads. Three things are left out because no step reaches them: the
+// checks of a message's shape (the sessions send well-formed ones, and an unknown type throws
+// here), the limit on a board's size, and the pictures' bytes. Patches are applied with
+// `applyPatches` of patch.ts, whose rules `apply_patches` repeats in Python; server/tests
+// checks the Python.
+
+const COLOURS = ["#e03131", "#1971c2", "#2f9e44", "#e8590c", "#9c36b5", "#0c8599", "#c2255c", "#846358"];
+const REMEMBERED_CHANGES = 1000;
+
+/** One event stream as the server holds it: the events written and not read yet, as the text
+ * that travels. `null` is the server ending the stream. */
+interface Stream {
+  readonly waiting: (string | null)[];
+}
+
+class ServerPerson {
+  streams: Stream[] = [];
+  readonly applied: string[] = [];
+  constructor(
+    readonly client: string,
+    readonly name: string,
+    readonly colour: string,
+  ) {}
+  shown() {
+    return { client: this.client, name: this.name, colour: this.colour };
+  }
+}
+
+class FakeRoom {
+  objects: BoardObject[];
+  seq = 0;
+  readonly people = new Map<string, ServerPerson>();
+  /** The grace periods that run, oldest first. They all last the same time, so they end in
+   * this order (`threading.Timer` in `close_stream`). */
+  readonly graces: ServerPerson[] = [];
+
+  constructor(
+    objects: BoardObject[],
+    private readonly mark: (what: string) => void,
+  ) {
+    this.objects = [...objects];
+  }
+
+  private colour(): string {
+    const used = new Set([...this.people.values()].map((p) => p.colour));
+    return COLOURS.find((c) => !used.has(c)) ?? COLOURS[this.people.size % COLOURS.length];
+  }
+
+  private broadcast(event: Record<string, unknown>, skip?: string): void {
+    const data = JSON.stringify(event);
+    for (const person of this.people.values()) {
+      if (person.client !== skip) for (const stream of person.streams) stream.waiting.push(data);
+    }
+  }
+
+  /** `join`: opens an event stream, whose first event is the welcome with the board. */
+  join(client: string, name: string): Stream {
+    let person = this.people.get(client);
+    if (!person) {
+      person = new ServerPerson(client, name, this.colour());
+      this.people.set(client, person);
+      this.broadcast({ type: "joined", ...person.shown() }, client);
+    }
+    const stream: Stream = { waiting: [] };
+    person.streams.push(stream);
+    stream.waiting.push(
+      JSON.stringify({
+        type: "welcome",
+        seq: this.seq,
+        objects: this.objects,
+        people: [...this.people.values()].map((p) => p.shown()),
+        you: person.shown(),
+        applied: person.applied,
+      }),
+    );
+    return stream;
+  }
+
+  /** `close_stream`: with no stream left, the grace period starts. */
+  closeStream(client: string, stream: Stream): void {
+    const person = this.people.get(client);
+    if (!person || !person.streams.includes(stream)) return;
+    person.streams = person.streams.filter((s) => s !== stream);
+    if (person.streams.length === 0) this.graces.push(person);
+  }
+
+  /** `_leave_if_gone`, for the grace period that ends next. Returns whose it was. */
+  graceEnded(): ServerPerson | undefined {
+    const person = this.graces.shift();
+    if (person && person.streams.length === 0 && this.people.get(person.client) === person) {
+      this.mark("a person is out of the room after the grace period");
+      this.remove(person);
+    }
+    return person;
+  }
+
+  private remove(person: ServerPerson): void {
+    if (this.people.get(person.client) !== person) return;
+    this.people.delete(person.client);
+    for (const stream of person.streams) stream.waiting.push(null);
+    person.streams = [];
+    this.broadcast({ type: "left", client: person.client });
+  }
+
+  /** `handle`: a batch of messages from `client`, in order. Returns the HTTP status. */
+  handle(client: string, messages: Outgoing[]): number {
+    const person = this.people.get(client);
+    if (!person) return 403;
+    for (const msg of messages) {
+      switch (msg.type) {
+        case "change":
+          this.change(person, msg as Outgoing & { id: string; patches: Patch[] });
+          break;
+        case "progress":
+          this.broadcast({ type: "progress", from: client, objects: msg.objects, hidden: msg.hidden }, client);
+          break;
+        case "presence":
+          this.broadcast({ type: "presence", from: client, pointer: msg.pointer ?? null, view: msg.view ?? null }, client);
+          break;
+        case "leave":
+          this.remove(person);
+          return 204;
+        default:
+          throw new Error(`The server of this test does not know the message "${msg.type}"; rooms.py may have a new one.`);
+      }
+    }
+    return 204;
+  }
+
+  /** `_change`: a change id seen before is ignored; any other is applied, numbered and sent
+   * to everyone, its sender included. */
+  private change(person: ServerPerson, msg: { id: string; patches: Patch[] }): void {
+    if (person.applied.includes(msg.id)) {
+      this.mark("a change sent again is ignored");
+      return;
+    }
+    const objects = [...this.objects];
+    applyPatches(objects, msg.patches);
+    this.objects = objects;
+    this.seq += 1;
+    person.applied.push(msg.id);
+    if (person.applied.length > REMEMBERED_CHANGES) person.applied.shift();
+    this.broadcast({ type: "change", seq: this.seq, from: person.client, id: msg.id, patches: msg.patches });
+  }
+}
+
+// --- the wires -------------------------------------------------------------------------------
+
+// What can happen between a browser and the server, taken from transport.ts and handler.py:
+//
+// - A POST is one request with one answer. The session sends one at a time and waits for the
+//   answer, so the POSTs of one browser reach the server in the order they were sent. A POST
+//   can be lost on the way, or taken by the server with the answer lost; the browser cannot
+//   tell the two apart (SendError with status 0) and sends the changes again.
+// - The event stream is one connection: its events arrive in order, and when it breaks, the
+//   ones not read yet are gone. The browser opens a new stream, which starts with a welcome.
+//   The server notices a broken stream some time later, maybe after the new one is open, and
+//   then waits the grace period before the person is out of the room.
+// - POSTs and the stream are separate connections, as are the connections of different
+//   browsers. Nothing orders the answer to a POST against the events, or one browser's POST
+//   against another's.
+
+interface Post {
+  /** The request body, as the text that travels. */
+  readonly body: string;
+  /** Whether the browser waits for the answer; not for the last message of a page. */
+  readonly awaited: boolean;
+  /** The server's answer once it took the POST. */
+  status: number | null;
+  settle(status: number): void;
+}
+
+class Wire implements Transport {
+  /** The POSTs on their way, oldest first. */
+  readonly posts: Post[] = [];
+  /** The event stream this browser reads, if one is open. */
+  stream: Stream | null = null;
+  private message: (m: Incoming) => void = () => {};
+  private stateListener: (s: TransportState) => void = () => {};
+
+  constructor(
+    private readonly client: string,
+    private readonly problem: (what: string) => void,
+  ) {}
+
+  send(messages: Outgoing[]): Promise<void> {
+    if (this.posts.some((p) => p.awaited)) this.problem(`${this.client} sends a POST before the last one was answered`);
+    return new Promise<void>((resolve, reject) => {
+      this.posts.push({
+        body: JSON.stringify({ client: this.client, messages }),
+        awaited: true,
+        status: null,
+        settle: (status) => (status === 204 ? resolve() : reject(new SendError(status))),
+      });
+    });
+  }
+  sendLast(messages: Outgoing[]): void {
+    this.posts.push({ body: JSON.stringify({ client: this.client, messages }), awaited: false, status: null, settle: () => {} });
+  }
+  onMessage(l: (m: Incoming) => void): void {
+    this.message = l;
+  }
+  onState(l: (s: TransportState) => void): void {
+    this.stateListener = l;
+  }
+  close(): void {}
+  deliver(m: Incoming): void {
+    this.message(m);
+  }
+  state(s: TransportState): void {
+    this.stateListener(s);
+  }
+}
+
+/** The pictures of a room: an upload waits until a step says how it ends. */
+class Uploads implements RoomPictures {
+  readonly waiting: ((status: number) => void)[] = [];
+  upload(): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      this.waiting.push((status) => (status === 204 ? resolve() : reject(new SendError(status))));
+    });
+  }
+  arrived(): void {}
+}
+
+// --- the steps -------------------------------------------------------------------------------
+
+type Step =
+  /** A person opens the room in a browser. With `sharing` it is the person who made the room
+   * from their own board, which their browser shows already. */
+  | { do: "join"; who: string; sharing?: true }
+  /** The browser's event stream opens: for the first time, or again after it broke. */
+  | { do: "connect"; who: string }
+  /** The next event of the stream reaches the browser. */
+  | { do: "event"; who: string }
+  /** The stream breaks, as the browser sees it; the events not read yet are lost. */
+  | { do: "cut"; who: string }
+  /** The server notices a broken stream. */
+  | { do: "notice"; who: string }
+  /** The grace period that started first ends. */
+  | { do: "grace" }
+  /** The server takes the browser's oldest POST. */
+  | { do: "post"; who: string }
+  /** The answer to the oldest POST reaches the browser. */
+  | { do: "answer"; who: string }
+  /** The oldest POST fails in the browser: lost on the way, or its answer lost. */
+  | { do: "lose-post"; who: string }
+  /** The oldest upload of a picture ends well, or fails without the server reached. */
+  | { do: "upload" | "lose-upload"; who: string }
+  /** The browser draws a frame: what arrived since the last one shows on its board. */
+  | { do: "frame"; who: string }
+  /** Time passes for every browser: the sessions' timers run. */
+  | { do: "wait"; ms: number }
+  | { do: "add"; who: string; objects: BoardObject[] }
+  /** Changes of properties; null takes a property away. */
+  | { do: "change"; who: string; changes: { id: string; props: Props }[] }
+  | { do: "remove"; who: string; ids: string[] }
+  /** One object takes the place of another in one change, as a recognised shape does. */
+  | { do: "replace"; who: string; id: string; object: BoardObject }
+  /** New objects in place of the whole board in one change, as opening a file does. */
+  | { do: "fill"; who: string; objects: BoardObject[] }
+  | { do: "undo" | "redo"; who: string }
+  /** A drag starts: the objects show changed on the person's screen only. */
+  | { do: "drag"; who: string; changes: { id: string; props: Props }[] }
+  /** The eraser passes over objects with the button held: they leave the person's screen. */
+  | { do: "erase"; who: string; ids: string[] }
+  /** The person lets go: the drag becomes a change. */
+  | { do: "drop"; who: string }
+  | { do: "leave"; who: string }
+  /** A program that is not this malzeit sends a change. The generator never picks this. */
+  | { do: "foreign"; who: string; patches: Patch[] };
+
+/** A run that can be played again: the board the room starts with, and what happens. */
+interface Scenario {
+  board: BoardObject[];
+  steps: Step[];
+}
+
+interface Member {
+  readonly who: string;
+  readonly engine: FakeEngine;
+  readonly wire: Wire;
+  readonly uploads: Uploads;
+  readonly session: RoomSession;
+  /** The frame the session asked for and the browser has not drawn yet. */
+  frame: FrameRequestCallback | null;
+  welcomed: boolean;
+  gone: boolean;
+  /** How many changes the person's engine reported. */
+  changes: number;
+}
+
+/** Whose code runs right now, so that a frame it asks for is known to be theirs. */
+let acting: Member | null = null;
+
+/** Lets everything that waits on a settled promise run. */
+const drained = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+const copy = <T>(value: T): T => structuredClone(value);
+
+/** `value` with the keys of every object sorted, so that two boards compare as text. */
+function sorted(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sorted);
+  if (typeof value !== "object" || value === null) return value;
+  const record = value as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.keys(record)
+      .sort()
+      .map((key) => [key, sorted(record[key])]),
+  );
+}
+
+const asText = (value: unknown): string => JSON.stringify(sorted(value));
+
+const counted = (n: number, what: string): string => `${n} ${what}${n === 1 ? "" : "s"}`;
+
+const named = (objects: readonly BoardObject[]): string => objects.map((o) => `${o.type} ${o.id}`).join(", ");
+
+function told(changes: readonly { id: string; props: Props }[]): string {
+  return changes.map(({ id, props }) => `${id} (${Object.entries(props).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(" ")})`).join(", ");
+}
+
+function patchTold(patch: Patch): string {
+  if ("add" in patch) return `add ${patch.add.id}${patch.index === undefined ? "" : ` at ${patch.index}`}`;
+  if ("remove" in patch) return `remove ${patch.remove}`;
+  return `set ${patch.set} ${Object.keys(patch.props).join(",")}`;
+}
+
+function messageTold(m: Outgoing | Incoming): string {
+  if (m.type === "change") return `change ${String(m.id)} [${(m.patches as Patch[]).map(patchTold).join("; ")}]`;
+  if (m.type === "welcome") return `the welcome (${counted((m.objects as unknown[]).length, "object")}, applied: ${(m.applied as string[]).join(" ") || "none"})`;
+  if (m.type === "joined" || m.type === "left") return `${String(m.client)} ${m.type}`;
+  return m.type;
+}
+
+/** A room with its server, its people and everything on the way between them. */
+class World {
+  readonly room: FakeRoom;
+  readonly members = new Map<string, Member>();
+  /** The streams that broke and the server has not noticed yet. */
+  readonly broken: { who: string; stream: Stream }[] = [];
+  readonly problems: string[] = [];
+  readonly log: string[] = [];
+  private foreign = 0;
+
+  constructor(
+    private readonly board: BoardObject[],
+    private readonly tally: Map<string, number> = new Map(),
+  ) {
+    this.room = new FakeRoom(copy(board), (what) => this.mark(what));
+  }
+
+  private mark(what: string): void {
+    this.tally.set(what, (this.tally.get(what) ?? 0) + 1);
+  }
+
+  live(): Member[] {
+    return [...this.members.values()].filter((m) => !m.gone);
+  }
+
+  /** Does `step` if it can happen now, and says whether it did. */
+  async apply(step: Step): Promise<boolean> {
+    const line = this.take(step);
+    if (line !== null) {
+      this.log.push(line);
+      this.mark(step.do);
+      await drained();
+    }
+    acting = null;
+    return line !== null;
+  }
+
+  /** Does `step` and returns the line for the log, or null if it cannot happen now. */
+  private take(step: Step): string | null {
+    if (step.do === "wait") {
+      vi.advanceTimersByTime(step.ms);
+      return `${step.ms} ms pass`;
+    }
+    if (step.do === "grace") {
+      const before = this.room.people.size;
+      const person = this.room.graceEnded();
+      if (!person) return null;
+      return `the grace period of ${person.client} ends: ${this.room.people.size < before ? "out of the room" : "nothing to do"}`;
+    }
+    if (step.do === "join") return this.join(step.who, step.sharing === true);
+    if (step.do === "foreign") {
+      if (this.members.has(step.who)) return null;
+      if (!this.room.people.has(step.who)) this.room.join(step.who, step.who.toUpperCase());
+      this.room.handle(step.who, [{ type: "change", id: `${step.who}-${++this.foreign}`, patches: copy(step.patches) }]);
+      return `${step.who}, not this malzeit, sends [${step.patches.map(patchTold).join("; ")}]`;
+    }
+    const m = this.members.get(step.who);
+    if (!m) return null;
+    acting = m;
+    const { who } = m;
+    const { engine, wire } = m;
+    const screen = engine.board.objects;
+    const shows = (id: string) => screen.some((o) => o.id === id);
+    /** Whether the person can start something: in the room, and no drag running. */
+    const free = !m.gone && engine.gestureKind === null;
+    switch (step.do) {
+      case "connect": {
+        if (m.gone || wire.stream) return null;
+        wire.stream = this.room.join(who, who.toUpperCase());
+        wire.state("open");
+        return `${who}'s stream opens`;
+      }
+      case "event": {
+        if (!wire.stream || wire.stream.waiting.length === 0) return null;
+        const data = wire.stream.waiting.shift()!;
+        if (data === null) {
+          wire.stream = null;
+          wire.state("lost");
+          return `the server ends ${who}'s stream`;
+        }
+        const message = JSON.parse(data) as Incoming;
+        const pending = m.session.people().pending;
+        wire.deliver(message);
+        if (message.type === "welcome") {
+          if (m.welcomed) this.mark("a welcome after a drop");
+          if (m.session.people().pending < pending) this.mark("a welcome takes changes off the pending list");
+          m.welcomed = true;
+        }
+        return `${who} gets ${messageTold(message)}`;
+      }
+      case "cut": {
+        if (!wire.stream) return null;
+        if (wire.stream.waiting.length) this.mark("events are lost with a broken stream");
+        this.broken.push({ who, stream: wire.stream });
+        wire.stream = null;
+        wire.state("lost");
+        return `${who}'s stream breaks`;
+      }
+      case "notice": {
+        const at = this.broken.findIndex((b) => b.who === who);
+        if (at < 0) return null;
+        this.room.closeStream(who, this.broken.splice(at, 1)[0].stream);
+        return `the server notices ${who}'s broken stream`;
+      }
+      case "post": {
+        const post = wire.posts.find((p) => p.status === null);
+        if (!post) return null;
+        const body = JSON.parse(post.body) as { client: string; messages: Outgoing[] };
+        post.status = this.room.handle(body.client, body.messages);
+        if (post.status === 403) this.mark("a POST is refused: not in the room");
+        if (!post.awaited) wire.posts.splice(wire.posts.indexOf(post), 1);
+        return `the server takes ${who}'s POST (${body.messages.map(messageTold).join(", ")}): ${post.status}`;
+      }
+      case "answer": {
+        if (wire.posts.length === 0 || wire.posts[0].status === null) return null;
+        const post = wire.posts.shift()!;
+        post.settle(post.status!);
+        return `${who} gets the answer ${post.status}`;
+      }
+      case "lose-post": {
+        const post = wire.posts.shift();
+        if (!post) return null;
+        post.settle(0);
+        this.mark(post.status === null ? "a POST is lost on the way" : "the answer to a POST is lost");
+        return post.status === null ? `${who}'s POST is lost on the way` : `the answer to ${who}'s POST is lost`;
+      }
+      case "upload":
+      case "lose-upload": {
+        const upload = m.uploads.waiting.shift();
+        if (!upload) return null;
+        upload(step.do === "upload" ? 204 : 0);
+        return step.do === "upload" ? `${who}'s picture is on the server` : `${who}'s picture does not reach the server`;
+      }
+      case "frame": {
+        const frame = m.frame;
+        if (!frame) return null;
+        const moving = engine.gestureKind === "move";
+        m.frame = null;
+        frame(0);
+        if (moving && engine.gestureKind === null) this.mark("a drag ends because its object is gone");
+        return `${who}'s browser draws a frame`;
+      }
+      case "add": {
+        if (!free || step.objects.some((o) => shows(o.id))) return null;
+        const top = screen.length;
+        engine.make({ kind: "add", items: copy(step.objects).map((object, i) => ({ object, index: top + i })) });
+        return `${who} adds ${named(step.objects)}`;
+      }
+      case "change":
+      case "drag": {
+        if (!free) return null;
+        const items: Change[] = [];
+        for (const { id, props } of step.changes) {
+          const before = screen.find((o) => o.id === id);
+          if (!before) continue;
+          // A `set` on a board of this one object gives the object with the props.
+          const after = [before];
+          applyPatches(after, [{ set: id, props: copy(props) }]);
+          if (asText(after[0]) !== asText(before)) items.push({ before, after: after[0] });
+        }
+        if (items.length === 0) return null;
+        if (step.do === "drag") {
+          engine.drag(items.map((item) => item.after));
+          return `${who} starts to drag ${told(step.changes)}`;
+        }
+        engine.make({ kind: "update", items });
+        return `${who} changes ${told(step.changes)}`;
+      }
+      case "remove": {
+        const ids = step.ids.filter(shows);
+        if (!free || ids.length === 0) return null;
+        engine.make({ kind: "remove", items: placesOf(screen, ids) });
+        return `${who} removes ${ids.join(", ")}`;
+      }
+      case "replace": {
+        const at = screen.findIndex((o) => o.id === step.id);
+        if (!free || at < 0 || shows(step.object.id)) return null;
+        engine.make({
+          kind: "batch",
+          ops: [
+            { kind: "remove", items: [{ object: screen[at], index: at }] },
+            { kind: "add", items: [{ object: copy(step.object), index: at }] },
+          ],
+        });
+        return `${who} puts ${named([step.object])} in the place of ${step.id}`;
+      }
+      case "fill": {
+        if (!free || step.objects.some((o) => shows(o.id))) return null;
+        engine.make({
+          kind: "batch",
+          ops: [
+            { kind: "remove", items: placesOf(screen, screen.map((o) => o.id)) },
+            { kind: "add", items: copy(step.objects).map((object, index) => ({ object, index })) },
+          ],
+        });
+        return `${who} puts ${named(step.objects)} in the place of the whole board`;
+      }
+      case "undo":
+      case "redo": {
+        if (!free || !(step.do === "undo" ? engine.board.canUndo : engine.board.canRedo)) return null;
+        const before = m.changes;
+        if (step.do === "undo") engine.undo();
+        else engine.redo();
+        if (m.changes === before) this.mark("an undo or redo changes nothing");
+        return `${who} ${step.do}es${m.changes === before ? ", which changes nothing" : ""}`;
+      }
+      case "erase": {
+        const ids = step.ids.filter(shows);
+        if (m.gone || engine.gestureKind === "move" || ids.length === 0) return null;
+        engine.erase(ids);
+        return `${who} holds the eraser over ${ids.join(", ")}`;
+      }
+      case "drop": {
+        if (m.gone || engine.gestureKind === null) return null;
+        engine.drop();
+        return `${who} lets go`;
+      }
+      case "leave": {
+        if (!free) return null;
+        m.session.leave();
+        m.gone = true;
+        if (wire.stream) this.broken.push({ who, stream: wire.stream });
+        wire.stream = null;
+        this.mark("a person leaves");
+        return `${who} leaves`;
+      }
+    }
+  }
+
+  private join(who: string, sharing: boolean): string | null {
+    if (this.members.has(who) || this.room.people.has(who)) return null;
+    const engine = new FakeEngine();
+    if (sharing) engine.load(copy(this.board));
+    const wire = new Wire(who, (what) => this.problems.push(what));
+    const uploads = new Uploads();
+    const session = new RoomSession(
+      engine as unknown as Engine,
+      wire,
+      {
+        people() {},
+        state() {},
+        welcomed() {},
+        following() {},
+        refused: (status) => this.problems.push(`the server refuses a change of ${who} with ${status}`),
+        refusedPicture: (status) => this.problems.push(`the server refuses a picture of ${who} with ${status}`),
+      },
+      who,
+      uploads,
+    );
+    const member: Member = { who, engine, wire, uploads, session, frame: null, welcomed: false, gone: false, changes: 0 };
+    engine.onChange(() => {
+      member.changes++;
+      if (!member.welcomed) this.mark("a change before the welcome");
+    });
+    this.members.set(who, member);
+    wire.state("connecting");
+    if (this.room.seq > 0) this.mark("a person joins a room that has changes");
+    return sharing ? `${who} shares a board of ${counted(this.board.length, "object")} and opens the room` : `${who} opens the room's link`;
+  }
+
+  /** Whether anything is still on its way. */
+  private outstanding(): boolean {
+    return (
+      this.broken.length > 0 ||
+      this.room.graces.length > 0 ||
+      [...this.members.values()].some((m) => m.wire.posts.length > 0 || m.uploads.waiting.length > 0 || m.frame !== null || (m.wire.stream?.waiting.length ?? 0) > 0 || (!m.gone && !m.wire.stream))
+    );
+  }
+
+  /** Ends the run: every drag ends, every stream opens again, and everything on its way is
+   * delivered, until nothing moves any more. */
+  async finish(): Promise<void> {
+    this.log.push("-- from here on everything arrives --");
+    const all = [...this.members.keys()];
+    for (const who of all) await this.apply({ do: "drop", who });
+    for (let round = 0; round < 50; round++) {
+      let moved = false;
+      const each = async (step: Step): Promise<void> => {
+        while (await this.apply(step)) moved = true;
+      };
+      for (const who of all) await each({ do: "connect", who });
+      for (const who of all) {
+        await each({ do: "upload", who });
+        while ((await this.apply({ do: "post", who })) || (await this.apply({ do: "answer", who }))) moved = true;
+      }
+      for (const who of all) await each({ do: "notice", who });
+      await each({ do: "grace" });
+      for (const who of all) await each({ do: "event", who });
+      for (const who of all) await each({ do: "frame", who });
+      // Long enough for a session to send again after a POST that failed.
+      vi.advanceTimersByTime(RESEND_DELAY + SEND_INTERVAL);
+      await drained();
+      if (!moved && !this.outstanding()) return;
+    }
+    this.problems.push("the room does not come to rest");
+  }
+
+  /** Compares every board with the server's, and the people each browser lists. */
+  check(): void {
+    const server = asText(this.room.objects);
+    const people = asText([...this.room.people.values()].map((p) => p.shown()).sort((a, b) => a.client.localeCompare(b.client)));
+    for (const m of this.live()) {
+      if (asText(m.engine.board.objects) !== server) this.problems.push(`${m.who}'s board differs from the server's`);
+      else if (asText(m.engine.board.sharedObjects()) !== server) this.problems.push(`${m.who}'s shared board differs from the server's`);
+      const state = m.session.people();
+      if (state.pending) this.problems.push(`${m.who} still waits for ${state.pending} of its changes`);
+      if (asText([...state.people].sort((a, b) => a.client.localeCompare(b.client))) !== people) this.problems.push(`${m.who} lists other people than the server`);
+    }
+  }
+
+  /** The boards at the end, one object a line. */
+  boards(): string {
+    const lines = (title: string, objects: readonly BoardObject[]) => [`  ${title}:`, ...objects.map((o) => `    ${asText(o)}`), ...(objects.length ? [] : ["    (empty)"])];
+    return [...lines("the server", this.room.objects), ...this.live().flatMap((m) => lines(m.who, m.engine.board.objects))].join("\n");
+  }
+
+  /** Stops the sessions' timers. */
+  close(): void {
+    for (const m of this.live()) {
+      acting = m;
+      m.session.stop();
+    }
+    acting = null;
+  }
+}
+
+interface Ending {
+  problems: string[];
+  log: string[];
+  /** The steps that could not happen when their turn came, and were left out. */
+  skipped: Step[];
+  server: BoardObject[];
+  boards: Map<string, BoardObject[]>;
+  told: string;
+}
+
+function ending(world: World, skipped: Step[]): Ending {
+  world.check();
+  const end: Ending = {
+    problems: world.problems,
+    log: world.log,
+    skipped,
+    server: copy(world.room.objects),
+    boards: new Map(world.live().map((m) => [m.who, copy(m.engine.board.objects)] as [string, BoardObject[]])),
+    told: world.boards(),
+  };
+  world.close();
+  return end;
+}
+
+/** Plays `scenario` to its end and says how it ended. */
+async function play(scenario: Scenario): Promise<Ending> {
+  const world = new World(scenario.board);
+  const skipped: Step[] = [];
+  for (const step of scenario.steps) if (!(await world.apply(step))) skipped.push(step);
+  await world.finish();
+  return ending(world, skipped);
+}
+
+// --- the generator ---------------------------------------------------------------------------
+
+/** Numbers from a seed (mulberry32), so that a run can be made again from its seed alone. */
+class Random {
+  constructor(private state: number) {}
+  /** A number from 0 up to, not including, 1. */
+  next(): number {
+    this.state = (this.state + 0x6d2b79f5) | 0;
+    let t = Math.imul(this.state ^ (this.state >>> 15), 1 | this.state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  /** A whole number from 0 up to, not including, `n`. */
+  below(n: number): number {
+    return Math.floor(this.next() * n);
+  }
+  chance(p: number): boolean {
+    return this.next() < p;
+  }
+  pick<T>(list: readonly T[]): T {
+    return list[this.below(list.length)];
+  }
+}
+
+const LINE = COLORS.map((c) => c.value);
+const PAPER = NOTE_COLORS.map((c) => c.value);
+const WIDE = WIDTHS.map((w) => w.value);
+const SIZES = WIDTHS.map((w) => w.textSize);
+const WORDS = ["", "todo", "ask Anna", "two\nlines"];
+const SOURCES = ["graph TD; A-->B", "graph LR; A-->B-->C"];
+const PICTURES = ["a", "b"].map((digit) => "sha256-" + digit.repeat(64));
+
+/** How much of each kind of step a run has: the weights, and the group that a run's mood
+ * makes more or less of. */
+const KINDS: [Step["do"], number, "draw" | "net" | "fault" | "people"][] = [
+  ["add", 10, "draw"],
+  ["change", 14, "draw"],
+  ["remove", 5, "draw"],
+  ["replace", 2, "draw"],
+  ["fill", 0.3, "draw"],
+  ["undo", 7, "draw"],
+  ["redo", 4, "draw"],
+  ["drag", 4, "draw"],
+  ["erase", 2, "draw"],
+  ["drop", 5, "draw"],
+  ["connect", 8, "net"],
+  ["event", 30, "net"],
+  ["post", 14, "net"],
+  ["answer", 12, "net"],
+  ["upload", 6, "net"],
+  ["frame", 14, "net"],
+  ["wait", 5, "net"],
+  ["cut", 2.5, "fault"],
+  ["notice", 3, "fault"],
+  ["grace", 1.5, "fault"],
+  ["lose-post", 2.5, "fault"],
+  ["lose-upload", 1, "fault"],
+  ["join", 1.5, "people"],
+  ["leave", 0.6, "people"],
+];
+
+const MOST_PEOPLE = 6;
+
+class Generator {
+  private made = 0;
+  private joined = 0;
+  /** How eagerly things are delivered in this run, and how often something breaks. */
+  private readonly mood: Record<"draw" | "net" | "fault" | "people", number>;
+
+  constructor(
+    private readonly r: Random,
+    private readonly world: World,
+  ) {
+    this.mood = { draw: 1, net: r.pick([0.3, 1, 1, 3]), fault: r.pick([0, 0.5, 1, 3]), people: 1 };
+  }
+
+  /** The board the room starts with: up to three objects. */
+  board(): BoardObject[] {
+    return Array.from({ length: this.r.below(4) }, () => this.fresh("o", []));
+  }
+
+  /** A step that may be possible now, or null when the kind picked has nothing to do. */
+  step(): Step | null {
+    const { r, world } = this;
+    const live = world.live();
+    // With fewer than two people in the room, the next one comes soon.
+    const weight = ([kind, base, group]: (typeof KINDS)[number]) => base * this.mood[group] * (kind === "join" && live.length < 2 ? 20 : 1);
+    let at = r.next() * KINDS.reduce((sum, kind) => sum + weight(kind), 0);
+    const kind = (KINDS.find((k) => (at -= weight(k)) < 0) ?? KINDS[0])[0];
+    if (kind === "wait") return { do: "wait", ms: r.pick([SEND_INTERVAL, SEND_INTERVAL, 300, RESEND_DELAY]) };
+    if (kind === "grace") return { do: "grace" };
+    if (kind === "join") {
+      if (this.joined >= MOST_PEOPLE || live.length >= 4) return null;
+      const who = "abcdef"[this.joined++];
+      return who === "a" ? { do: "join", who, sharing: true } : { do: "join", who };
+    }
+    const everyone = [...world.members.values()];
+    const m = r.pick(KINDS.find((k) => k[0] === kind)![2] === "draw" || kind === "leave" ? live : everyone);
+    if (!m) return null;
+    const { who } = m;
+    const screen = m.engine.board.objects;
+    const some = (most: number): BoardObject[] => {
+      const count = Math.min(screen.length, 1 + r.below(most));
+      const from = [...screen];
+      return Array.from({ length: count }, () => from.splice(r.below(from.length), 1)[0]);
+    };
+    switch (kind) {
+      case "add":
+        return { do: "add", who, objects: Array.from({ length: r.chance(0.2) ? 2 : 1 }, () => this.fresh(who, screen)) };
+      case "fill":
+        return { do: "fill", who, objects: Array.from({ length: 1 + r.below(2) }, () => this.fresh(who, [])) };
+      case "replace":
+        return screen.length ? { do: "replace", who, id: r.pick(screen).id, object: this.fresh(who, screen) } : null;
+      case "change":
+        return screen.length ? { do: "change", who, changes: some(2).map((o) => ({ id: o.id, props: r.chance(0.5) ? this.moved(o, screen) : this.restyled(o, screen) })) } : null;
+      case "drag":
+        return screen.length ? { do: "drag", who, changes: some(2).map((o) => ({ id: o.id, props: this.moved(o, screen) })) } : null;
+      case "remove":
+      case "erase":
+        return screen.length ? { do: kind, who, ids: some(2).map((o) => o.id) } : null;
+      case "foreign":
+        return null;
+      default:
+        return { do: kind, who };
+    }
+  }
+
+  private id(who: string): string {
+    return `${who}${++this.made}`;
+  }
+
+  private binding(others: readonly BoardObject[]): { id: string; fx: number; fy: number } | null {
+    const boxes = others.filter((o) => o.type !== "line" && o.type !== "arrow" && o.type !== "stroke");
+    return boxes.length ? { id: this.r.pick(boxes).id, fx: this.r.pick([0, 0.5, 1]), fy: this.r.pick([0, 0.5, 1]) } : null;
+  }
+
+  /** A new object of a random type, as a tool would make it. */
+  private fresh(who: string, others: readonly BoardObject[]): BoardObject {
+    const { r } = this;
+    const id = this.id(who);
+    const x = r.below(40) * 10;
+    const y = r.below(30) * 10;
+    const w = 40 + r.below(12) * 10;
+    const h = 40 + r.below(12) * 10;
+    const color = r.pick(LINE);
+    const width = r.pick(WIDE);
+    switch (r.pick(["note", "note", "stroke", "box", "line", "line", "text", "mermaid", "image"])) {
+      case "stroke":
+        return { id, type: "stroke", points: [x, y, x + r.below(50), y + r.below(50), x + r.below(90), y + r.below(90)], color, width };
+      case "box":
+        return { id, type: r.pick(["rect", "ellipse"]), x, y, w, h, color, width };
+      case "line": {
+        const line: BoardObject = { id, type: r.pick(["line", "arrow"]), x1: x, y1: y, x2: x + w, y2: y + h, color, width };
+        const end = r.chance(0.5) ? this.binding(others) : null;
+        if (end) line.end = end;
+        return line;
+      }
+      case "text":
+        return { id, type: "text", x, y, text: r.pick(WORDS), size: r.pick(SIZES), color };
+      case "mermaid":
+        return { id, type: "mermaid", x, y, w, h, source: r.pick(SOURCES) };
+      case "image": {
+        const image: BoardObject = { id, type: "image", x, y, w, h, picture: r.pick(PICTURES) };
+        if (r.chance(0.5)) image.name = "photo.png";
+        return image;
+      }
+      default:
+        return { id, type: "note", x, y, w, h, text: r.pick(WORDS), color: r.pick(PAPER) };
+    }
+  }
+
+  /** New values for where `o` is or how large, as a move, a resize or a dragged line end
+   * gives them. */
+  private moved(o: BoardObject, others: readonly BoardObject[]): Props {
+    const { r } = this;
+    const dx = (1 + r.below(9)) * 10;
+    const dy = (1 + r.below(9)) * 10;
+    switch (o.type) {
+      case "stroke":
+        return { points: o.points.map((p, i) => p + (i % 2 ? dy : dx)) };
+      case "line":
+      case "arrow": {
+        if (r.chance(0.4)) return { x1: o.x1 + dx, y1: o.y1 + dy, x2: o.x2 + dx, y2: o.y2 + dy, start: null, end: null };
+        const which = r.pick(["start", "end"] as const);
+        const point = which === "start" ? { x1: o.x1 + dx, y1: o.y1 + dy } : { x2: o.x2 + dx, y2: o.y2 + dy };
+        return { ...point, [which]: r.chance(0.6) ? this.binding(others.filter((other) => other.id !== o.id)) : null };
+      }
+      case "text":
+        return { x: o.x + dx, y: o.y + dy };
+      default:
+        return r.chance(0.6) ? { x: o.x + dx, y: o.y + dy } : { x: o.x + dx, y: o.y + dy, w: o.w + dx, h: o.h + dy };
+    }
+  }
+
+  /** New values for how `o` looks or what it says. */
+  private restyled(o: BoardObject, others: readonly BoardObject[]): Props {
+    const { r } = this;
+    switch (o.type) {
+      case "note":
+        return r.chance(0.5) ? { text: r.pick(WORDS) } : { color: r.pick(PAPER) };
+      case "text":
+        return r.pick<Props>([{ text: r.pick(WORDS) }, { color: r.pick(LINE) }, { size: r.pick(SIZES) }]);
+      case "mermaid":
+        return r.chance(0.7) ? { source: r.pick(SOURCES) } : this.moved(o, others);
+      case "image":
+        return r.pick<Props>([{ name: "plan.png" }, { name: null }, { description: r.pick(WORDS) }, { description: null }]);
+      default:
+        return r.chance(0.5) ? { color: r.pick(LINE) } : { width: r.pick(WIDE) };
+    }
+  }
+}
+
+/** The run of `seed`, played to its end. */
+async function run(seed: number, tally: Map<string, number>): Promise<{ scenario: Scenario; end: Ending }> {
+  const r = new Random(seed);
+  const length = r.pick([30, 60, 120, 200]);
+  const scenario: Scenario = { board: [], steps: [] };
+  const world = new World(scenario.board, tally);
+  // The world is made first, so that the generator can look at it; the board is filled before
+  // anyone joins.
+  const generator = new Generator(r, world);
+  scenario.board.push(...generator.board());
+  world.room.objects = copy(scenario.board);
+  for (let tries = 0; scenario.steps.length < length && tries < length * 20; tries++) {
+    const step = generator.step();
+    if (step && (await world.apply(step))) scenario.steps.push(step);
+  }
+  await world.finish();
+  return { scenario, end: ending(world, []) };
+}
+
+/** The shortest part of `scenario` found that still ends with a problem: steps are left out,
+ * many at a time and then one by one, as long as the rest still fails. */
+async function reduced(scenario: Scenario): Promise<Scenario> {
+  let { steps } = scenario;
+  let trials = 0;
+  const fails = async (shorter: Step[]): Promise<boolean> => ++trials < 3000 && (await play({ board: scenario.board, steps: shorter })).problems.length > 0;
+  for (let size = Math.ceil(steps.length / 2); size >= 1; ) {
+    let cut = false;
+    for (let at = 0; at < steps.length; ) {
+      const shorter = [...steps.slice(0, at), ...steps.slice(at + size)];
+      if (await fails(shorter)) {
+        steps = shorter;
+        cut = true;
+      } else at += size;
+    }
+    if (size === 1 && !cut) break;
+    size = size === 1 ? 1 : Math.ceil(size / 2);
+  }
+  // What is left may hold steps that never happen; the report shows only those that do.
+  const end = await play({ board: scenario.board, steps });
+  return { board: scenario.board, steps: steps.filter((step) => !end.skipped.includes(step)) };
+}
+
+function numbered(log: readonly string[]): string {
+  return log.map((line, i) => `  ${String(i + 1).padStart(3)}  ${line}`).join("\n");
+}
+
+/** What to print for a seed that failed: the problems, the shortest run found that shows
+ * them, and the whole run. */
+async function report(seed: number, scenario: Scenario, end: Ending): Promise<string> {
+  const short = await reduced(scenario);
+  const shortEnd = await play(short);
+  return [
+    `Seed ${seed}: ${end.problems.join("; ")}.`,
+    `To see it again: CONVERGENCE_SEED=${seed} npx vitest run tests/convergence.test.ts`,
+    "",
+    `The shortest run found that still fails (${shortEnd.problems.join("; ")}):`,
+    `  the room starts with: ${named(short.board) || "an empty board"}`,
+    numbered(shortEnd.log),
+    shortEnd.told,
+    "",
+    "The same as a scenario, to keep as a test with `play`:",
+    JSON.stringify(short),
+    "",
+    `The whole run of seed ${seed}:`,
+    `  the room starts with: ${named(scenario.board) || "an empty board"}`,
+    numbered(end.log),
+    end.told,
+  ].join("\n");
+}
+
+// --- the tests -------------------------------------------------------------------------------
+
+beforeAll(() => {
+  // The sessions' timers and clock stand still until a step moves them. setImmediate stays
+  // real: `drained` waits with it.
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
+  globalThis.requestAnimationFrame = (frame) => {
+    if (!acting) throw new Error("A session asked for a frame outside a step, so the test cannot tell whose it is.");
+    acting.frame = frame;
+    return 1;
+  };
+  globalThis.cancelAnimationFrame = () => {
+    if (acting) acting.frame = null;
+  };
+});
+
+afterAll(() => {
+  vi.useRealTimers();
+});
+
+const note = (id: string, props: Partial<{ x: number; text: string; color: string }> = {}): BoardObject => ({ id, type: "note", x: 0, y: 0, w: 100, h: 100, text: "", color: PAPER[0], ...props });
+
+/** `a` makes the room from its board and is in it, with nothing on the way: after the welcome
+ * a session says where its pointer and view are, and the next change would wait for the
+ * answer to that. */
+const alone: Step[] = [
+  { do: "join", who: "a", sharing: true },
+  { do: "connect", who: "a" },
+  { do: "event", who: "a" },
+  { do: "post", who: "a" },
+  { do: "answer", who: "a" },
+];
+
+/** The room made by `a` from `board` and joined by `b`, both with the board on screen and
+ * nothing on the way. */
+const together = (board: BoardObject[]): Scenario => ({
+  board,
+  steps: [
+    ...alone,
+    { do: "join", who: "b" },
+    { do: "connect", who: "b" },
+    { do: "event", who: "b" },
+    { do: "post", who: "b" },
+    { do: "answer", who: "b" },
+    // a hears that b joined, and b's work in progress and pointer.
+    { do: "event", who: "a" },
+    { do: "event", who: "a" },
+    { do: "event", who: "a" },
+  ],
+});
+
+/** Plays `steps` after `start`, and fails if one of them could not happen: a scenario written
+ * by hand that skips a step tests something else than it says. */
+async function played(start: Scenario, steps: Step[]): Promise<Ending> {
+  const end = await play({ board: start.board, steps: [...start.steps, ...steps] });
+  expect(end.skipped).toEqual([]);
+  if (process.env.CONVERGENCE_LOG) console.log(numbered(end.log));
+  return end;
+}
+
+describe("a room, step by step", () => {
+  it("gives a late joiner the changes that were on their way when they joined", async () => {
+    const end = await played({ board: [note("n")], steps: alone }, [
+      { do: "change", who: "a", changes: [{ id: "n", props: { x: 50 } }] },
+      // b's welcome is made before the server has a's change, and read after.
+      { do: "join", who: "b" },
+      { do: "connect", who: "b" },
+      { do: "post", who: "a" },
+      { do: "event", who: "b" },
+      { do: "frame", who: "b" },
+    ]);
+    expect(end.problems).toEqual([]);
+    expect(end.boards.get("b")).toEqual([note("n", { x: 50 })]);
+  });
+
+  it("drops an undo whose object a colleague deleted, on every board", async () => {
+    const end = await played(together([note("n"), note("m")]), [
+      { do: "change", who: "a", changes: [{ id: "n", props: { x: 50 } }] },
+      { do: "post", who: "a" },
+      { do: "event", who: "b" },
+      { do: "frame", who: "b" },
+      { do: "remove", who: "b", ids: ["n"] },
+      // a undoes the move before b's delete arrives: the server puts the delete first.
+      { do: "post", who: "b" },
+      { do: "undo", who: "a" },
+    ]);
+    expect(end.problems).toEqual([]);
+    expect(end.server).toEqual([note("m")]);
+  });
+
+  it("does not apply a change twice when its answer and the stream are lost together", async () => {
+    const end = await played(together([note("n")]), [
+      { do: "change", who: "a", changes: [{ id: "n", props: { x: 50 } }] },
+      { do: "post", who: "a" },
+      { do: "cut", who: "a" },
+      { do: "lose-post", who: "a" },
+      // b moves the note on; a's change, sent again after the drop, must not move it back.
+      { do: "event", who: "b" },
+      { do: "frame", who: "b" },
+      { do: "change", who: "b", changes: [{ id: "n", props: { x: 90 } }] },
+      { do: "post", who: "b" },
+      { do: "wait", ms: RESEND_DELAY },
+      { do: "connect", who: "a" },
+    ]);
+    expect(end.problems).toEqual([]);
+    expect(end.server).toEqual([note("n", { x: 90 })]);
+  });
+
+  it("ends a drag whose object a colleague deleted, and keeps the delete", async () => {
+    const end = await played(together([note("n"), note("m")]), [
+      { do: "drag", who: "a", changes: [{ id: "n", props: { x: 50 } }] },
+      { do: "remove", who: "b", ids: ["n"] },
+      { do: "post", who: "b" },
+      { do: "event", who: "a" },
+      { do: "frame", who: "a" },
+    ]);
+    expect(end.problems).toEqual([]);
+    expect(end.server).toEqual([note("m")]);
+  });
+});
+
+describe("a room, with random steps", () => {
+  const only = process.env.CONVERGENCE_SEED;
+  const runs = Number(process.env.CONVERGENCE_RUNS ?? RUNS);
+
+  it.skipIf(only !== undefined)(`ends ${runs} random runs with the same board on every browser and the server`, { timeout: 120_000 }, async () => {
+    const tally = new Map<string, number>();
+    const failed: number[] = [];
+    let first: { seed: number; scenario: Scenario; end: Ending } | null = null;
+    for (let seed = 1; seed <= runs; seed++) {
+      const { scenario, end } = await run(seed, tally);
+      if (end.problems.length === 0) continue;
+      failed.push(seed);
+      first ??= { seed, scenario, end };
+    }
+    if (first) {
+      throw new Error(`${failed.length} of ${runs} seeds fail: ${failed.join(", ")}.\n\n${await report(first.seed, first.scenario, first.end)}`);
+    }
+    // The runs are worth something only while they reach the cases they are for. If the
+    // generator stops producing one of these, this says so.
+    if (runs >= RUNS) {
+      const missing = REACHED.filter((what) => !tally.has(what));
+      expect(missing).toEqual([]);
+    }
+  });
+
+  it.skipIf(only === undefined)(`ends the run of seed ${only} with the same board on every browser and the server`, { timeout: 120_000 }, async () => {
+    const seed = Number(only);
+    const { scenario, end } = await run(seed, new Map());
+    if (end.problems.length) throw new Error(await report(seed, scenario, end));
+    console.log(`Seed ${seed}:\n  the room starts with: ${named(scenario.board) || "an empty board"}\n${numbered(end.log)}\n${end.told}`);
+  });
+});
+
+/** What the random runs must reach at least once, steps aside. */
+const REACHED = [
+  "a change before the welcome",
+  "a person joins a room that has changes",
+  "a person leaves",
+  "a change sent again is ignored",
+  "a POST is lost on the way",
+  "the answer to a POST is lost",
+  "a POST is refused: not in the room",
+  "events are lost with a broken stream",
+  "a welcome after a drop",
+  "a welcome takes changes off the pending list",
+  "a person is out of the room after the grace period",
+  "a drag ends because its object is gone",
+  "an undo or redo changes nothing",
+  ...KINDS.map(([kind]) => kind),
+];
+
+describe("a room and a change its browsers cannot draw", () => {
+  // Known and decided, not fixed here: the server keeps every `set`, also one whose result
+  // this malzeit cannot draw, such as a colour a newer version has. The browsers in the room
+  // leave that `set` out (session.ts, `drawablePatches`) and keep the object as it was. A
+  // browser that joins later gets the object as the server has it, cannot draw it, and drops
+  // the whole object. So the three boards differ. The answer is a version check on joining,
+  // so that browsers of different versions do not share a room; it comes as its own change.
+  // When it is there, this test is the one to turn around.
+  it("known gap: the server, the browsers in the room and a late joiner end with three different boards", async () => {
+    const end = await played({ board: [note("n")], steps: alone }, [
+      { do: "foreign", who: "x", patches: [{ set: "n", props: { color: "#123456" } }] },
+      { do: "join", who: "b" },
+      { do: "connect", who: "b" },
+    ]);
+    expect(end.server).toEqual([note("n", { color: "#123456" })]);
+    expect(end.boards.get("a")).toEqual([note("n")]);
+    expect(end.boards.get("b")).toEqual([]);
+    expect(end.problems).toEqual(["a's board differs from the server's", "b's board differs from the server's"]);
+  });
+});
