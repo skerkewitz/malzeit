@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import queue
 import re
 import threading
@@ -32,6 +33,8 @@ MAX_ROOM_PICTURES = 100 * 1024 * 1024
 """The most bytes of pictures one room holds."""
 MAX_BOARD = 20 * 1024 * 1024
 """The largest board, in bytes of JSON: far above what a drawn board needs."""
+MAX_DEPTH = 32
+"""How deep the lists and objects of a request nest at most: far above what a board needs."""
 MAX_NAME = 40
 MAX_ID = 100
 REMEMBERED_CHANGES = 1000
@@ -68,9 +71,66 @@ class MessageError(ValueError):
         self.status = status
 
 
+def _refuse_constant(name: str) -> None:
+    raise MessageError("%s is not a number in JSON" % name)
+
+
+def _check_value(value: Any) -> None:
+    """Refuses numbers that are not finite and nesting deeper than MAX_DEPTH, without
+    recursion."""
+    # The root counts as level 1: it is the one item of a list that does not count.
+    level = [[value]]
+    for _ in range(MAX_DEPTH + 1):
+        deeper = []
+        for container in level:
+            for item in container.values() if isinstance(container, dict) else container:
+                if isinstance(item, float):
+                    if not math.isfinite(item):
+                        raise MessageError("a number is too large")
+                elif isinstance(item, (dict, list)):
+                    deeper.append(item)
+        if not deeper:
+            return
+        level = deeper
+    raise MessageError("lists and objects nest deeper than %d levels" % MAX_DEPTH)
+
+
+def decode(body: bytes) -> Any:
+    """The JSON of a request's body. Raises MessageError for what is not JSON, and for what
+    Python reads but the server could not pass on: NaN, Infinity and -Infinity, which a
+    browser refuses to read; a number too large to be one, such as 1e999, which Python reads
+    as infinity; and nesting deeper than MAX_DEPTH, which near Python's own limit can be read
+    but not written again inside an event."""
+    try:
+        value = json.loads(body.decode("utf-8"), parse_constant=_refuse_constant)
+    except MessageError:
+        raise
+    except RecursionError:
+        raise MessageError("lists and objects nest deeper than %d levels" % MAX_DEPTH) from None
+    except ValueError:
+        raise MessageError("not JSON") from None
+    _check_value(value)
+    return value
+
+
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def _json(value: Any) -> str:
+    """Compact JSON that UTF-8 can carry. A request can bring half of a surrogate pair in a
+    string, which UTF-8 cannot: it goes out as the escape it came in as, and a browser reads
+    it back unchanged. Every other character stays as it is, so the limits on a board and on
+    a stream count the characters they counted before. A number that is not finite is an
+    error here and never goes out."""
+    text = json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    if text.isascii():
+        return text
+    return _SURROGATE.sub(lambda half: "\\u%04x" % ord(half.group()), text)
+
+
 def encode(event: Dict[str, Any]) -> str:
     """One event of the event stream."""
-    return "data: %s\n\n" % json.dumps(event, separators=(",", ":"), ensure_ascii=False)
+    return "data: %s\n\n" % _json(event)
 
 
 def picture_type(data: bytes) -> Optional[str]:
@@ -96,7 +156,7 @@ def check_picture(name: str, data: bytes) -> str:
 
 
 def _size(obj: Any) -> int:
-    return len(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))
+    return len(_json(obj))
 
 
 def _is_id(value: Any) -> bool:

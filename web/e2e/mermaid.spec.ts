@@ -2,6 +2,7 @@
 // drawing-style and undo-history.
 import { readFile } from "node:fs/promises";
 import { Board, expect, test, type BoardObject } from "./fixtures";
+import { openFile } from "./files";
 
 const STARTER = "flowchart LR\n  A[Start] --> B[End]";
 
@@ -50,10 +51,9 @@ async function diagramOf(board: Board, source: string, x = 400, y = 400): Promis
   return id;
 }
 
-/** Opens a .malzeit file with these objects through Ctrl+O. */
+/** Opens a .malzeit file with these objects. */
 async function openBoard(board: Board, objects: object[]): Promise<void> {
-  const [chooser] = await Promise.all([board.page.waitForEvent("filechooser"), board.page.keyboard.press("Control+o")]);
-  await chooser.setFiles({ name: "b.malzeit", mimeType: "application/octet-stream", buffer: Buffer.from(JSON.stringify({ malzeit: 1, objects })) });
+  await openFile(board, "b.malzeit", JSON.stringify({ malzeit: 1, objects }));
   await expect.poll(async () => (await board.objects()).length).toBe(objects.length);
 }
 

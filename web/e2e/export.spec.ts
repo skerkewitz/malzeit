@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { Board, expect, test, toolbar } from "./fixtures";
+import { openFile } from "./files";
 import { images, pastePicture } from "./pictures";
 
 function dialog(board: Board) {
@@ -88,10 +89,9 @@ async function select(board: Board, x: number, y: number): Promise<void> {
   await board.click(x, y);
 }
 
-/** Opens a .malzeit file with these objects through Ctrl+O. */
+/** Opens a .malzeit file with these objects. */
 async function openBoard(board: Board, name: string, objects: object[]): Promise<void> {
-  const [chooser] = await Promise.all([board.page.waitForEvent("filechooser"), board.page.keyboard.press("Control+o")]);
-  await chooser.setFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(JSON.stringify({ malzeit: 1, objects })) });
+  await openFile(board, name, JSON.stringify({ malzeit: 1, objects }));
   await expect.poll(async () => (await board.objects()).length).toBe(objects.length);
 }
 
@@ -446,7 +446,9 @@ test.describe("clipboard", () => {
     await rect(board, 300, 200, 500, 300);
     await openExport(board);
     await dialog(board).getByRole("button", { name: "Copy image" }).click();
-    await expect(page.getByRole("alert")).toContainText("Image copied");
+    // Chromium encodes a canvas's PNG while the page is idle, and only after 6.7 seconds
+    // without an idle moment does it encode regardless: now and then the image comes that late.
+    await expect(page.getByRole("alert")).toContainText("Image copied", { timeout: 15000 });
     await expect(dialog(board)).toBeHidden();
     const size = await page.evaluate(async () => {
       for (const item of await navigator.clipboard.read()) {

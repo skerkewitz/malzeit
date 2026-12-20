@@ -16,6 +16,7 @@ import unittest
 from malzeit_server.rooms import (
     COLOURS,
     EXPIRY,
+    MAX_DEPTH,
     MAX_PICTURE,
     MAX_REQUEST,
     MAX_ROOM_PICTURES,
@@ -26,6 +27,8 @@ from malzeit_server.rooms import (
     Rooms,
     Stream,
     apply_patches,
+    decode,
+    encode,
 )
 from malzeit_server.server import AppServer
 
@@ -39,6 +42,16 @@ def note(id, x=0):
 HOUR = 3600.0
 
 
+def _not_json(name):
+    raise ValueError("%s is not JSON" % name)
+
+
+def as_a_browser(text):
+    """Reads JSON as a browser does: NaN and the infinities, which Python would take, are
+    errors."""
+    return json.loads(text, parse_constant=_not_json)
+
+
 def events_of(stream):
     """The events waiting in a room's stream, decoded."""
     out = []
@@ -49,7 +62,7 @@ def events_of(stream):
             return out
         if data is None:
             return out
-        out.append(json.loads(data[len("data: "):]))
+        out.append(as_a_browser(data[len("data: "):]))
 
 
 class Clock:
@@ -77,6 +90,71 @@ def wait_until(condition, timeout=5.0):
 
 def leave(room, client):
     room.handle(client, [{"type": "leave"}])
+
+
+NOT_NUMBERS = ["NaN", "Infinity", "-Infinity"]
+"""What Python reads as a number and JSON does not have."""
+TOO_LARGE = ["1e999", "-1e999"]
+"""JSON numbers that Python reads as infinity."""
+LONE_SURROGATE = "\ud83d"
+"""Half of a surrogate pair: a string a browser can send, and UTF-8 cannot carry."""
+
+
+class JsonTest(unittest.TestCase):
+    def refused(self, body):
+        with self.assertRaises(MessageError) as caught:
+            decode(body)
+        self.assertEqual(caught.exception.status, 400)
+        return str(caught.exception)
+
+    def test_each_constant_is_refused_wherever_it_stands(self):
+        for constant in NOT_NUMBERS:
+            for text in ["%s", "[1, %s]", '{"x": %s}', '{"messages": [{"pointer": {"x": 1, "y": %s}}]}']:
+                self.assertIn(constant.lstrip("-"), self.refused((text % constant).encode()), text % constant)
+
+    def test_a_number_too_large_is_refused(self):
+        for number in TOO_LARGE:
+            for text in ["%s", "[1, %s]", '{"x": {"y": [%s]}}']:
+                self.assertEqual(self.refused((text % number).encode()), "a number is too large")
+        # The largest and the smallest numbers there are stay.
+        self.assertEqual(decode(b"[1.7976931348623157e308, -1.7976931348623157e308, 5e-324, 1e-999]")[3], 0.0)
+
+    def test_what_is_not_json_is_refused(self):
+        for body in [b"", b"not json", b'{"a": 1', b"\xff\xfe", b'"\xed\xa0\x80"']:
+            self.assertEqual(self.refused(body), "not JSON")
+
+    def test_nesting_has_a_limit(self):
+        def nested(depth):
+            return b"[" * depth + b"]" * depth
+
+        self.assertEqual(MAX_DEPTH, 32)
+        decode(nested(MAX_DEPTH))
+        decode(b'{"a":' * (MAX_DEPTH - 1) + b"[1.5]" + b"}" * (MAX_DEPTH - 1))
+        # Deeper than Python reads at all, too.
+        for depth in (MAX_DEPTH + 1, 1000, 200000):
+            self.assertIn("deeper than 32 levels", self.refused(nested(depth)))
+        self.assertIn("deeper", self.refused(b'{"a":' * MAX_DEPTH + b"[]" + b"}" * MAX_DEPTH))
+
+    def test_an_event_can_be_sent_whatever_the_strings(self):
+        for text in [LONE_SURROGATE, "\udc00", "a\ud800\ud800b", "\\\udfff", "Zo\u00eb \U0001f600", "\x00\u2028"]:
+            event = {"type": "change", "patches": [{"add": {"id": "n", "type": "note", "text": text, text: 1}}]}
+            # As the stream sends it.
+            sent = encode(event).encode("utf-8").decode("utf-8")
+            self.assertEqual(as_a_browser(sent[len("data: "):]), event)
+
+    def test_only_half_a_surrogate_pair_is_escaped(self):
+        # A character outside ASCII counts once, as the limits on a board and a stream expect.
+        self.assertEqual(encode({"text": "Zo\u00eb \U0001f600"}), 'data: {"text":"Zo\u00eb \U0001f600"}\n\n')
+        self.assertEqual(encode({"text": "a" + LONE_SURROGATE}), 'data: {"text":"a\\ud83d"}\n\n')
+
+    def test_a_surrogate_pair_comes_back_as_its_character(self):
+        self.assertEqual(decode(b'"\\ud83d\\ude00"'), "\U0001f600")
+        self.assertEqual(decode(b'"\\ud83d"'), LONE_SURROGATE)
+
+    def test_a_number_that_is_not_finite_never_goes_out(self):
+        for number in (float("nan"), float("inf"), float("-inf")):
+            with self.assertRaises(ValueError):
+                encode({"type": "presence", "pointer": {"x": number, "y": 0}})
 
 
 class PatchTest(unittest.TestCase):
@@ -236,6 +314,17 @@ class RoomTest(unittest.TestCase):
             self.assertEqual(self.room.objects, [note("n")])
         finally:
             module.MAX_BOARD = limit
+
+    def test_a_lone_surrogate_stays_in_the_board_and_the_welcome(self):
+        anna = self.room.join("anna", "Anna")
+        events_of(anna)
+        half = dict(note("half"), text=LONE_SURROGATE)
+        self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": half}]}])
+        self.assertEqual(events_of(anna)[0]["patches"], [{"add": half}])
+        stefan = self.room.join("stefan", "Stefan")
+        welcome = stefan.get_nowait()
+        welcome.encode("utf-8")
+        self.assertEqual(as_a_browser(welcome[len("data: "):])["objects"], [note("n"), half])
 
 
 class ExpiryTest(unittest.TestCase):
@@ -647,7 +736,7 @@ class Events:
                     return
                 text = line.decode("utf-8").rstrip("\n")
                 if text.startswith("data: "):
-                    self.events.put(json.loads(text[6:]))
+                    self.events.put(as_a_browser(text[6:]))
                 elif text.startswith(":"):
                     self.comments += 1
         except (OSError, ValueError):
@@ -756,6 +845,92 @@ class RoomHttpTest(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(self.send(room, "anna", [{"type": "nonsense"}]), 400)
         self.assertEqual(self.events(room, "check", "Check").next("welcome")["objects"], [note("n")])
+
+    def raw_batch(self, room, client, messages):
+        """Posts a batch whose messages are JSON text already, and returns the status and the
+        reason the server gave."""
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            body = '{"client": "%s", "messages": %s}' % (client, messages)
+            conn.request("POST", "/api/rooms/%s/messages" % room, body=body.encode("ascii"), headers={"Content-Type": "application/json"})
+            response = conn.getresponse()
+            response.read()
+            return response.status, response.reason
+        finally:
+            conn.close()
+
+    def assert_usable(self, room, people, objects):
+        """The room takes a change, everyone in it receives it, and a new person gets the
+        board."""
+        seq = self.rooms.get(room).seq
+        self.assertEqual(self.send(room, "anna", [{"type": "change", "id": "after-%d" % seq, "patches": [{"set": "n", "props": {"x": seq + 1}}]}]), 204)
+        for person in people:
+            self.assertEqual(person.next("change")["seq"], seq + 1)
+        late = self.events(room, "late-%d" % seq, "Late")
+        self.assertEqual(late.next("welcome")["objects"], [dict(objects[0], x=seq + 1)] + objects[1:])
+        late.close()
+
+    def test_numbers_that_are_not_json_are_refused_and_the_room_goes_on(self):
+        room = self.create([note("n")])
+        anna = self.events(room, "anna", "Anna")
+        anna.next("welcome")
+        stefan = self.events(room, "stefan", "Stefan")
+        stefan.next("welcome")
+        for number in NOT_NUMBERS + TOO_LARGE:
+            for messages in [
+                '[{"type": "change", "id": "bad", "patches": [{"set": "n", "props": {"x": %s}}]}]',
+                '[{"type": "change", "id": "bad", "patches": [{"add": {"id": "m", "type": "stroke", "points": [0, %s]}}]}]',
+                '[{"type": "progress", "objects": [{"id": "p", "type": "stroke", "points": [%s]}], "hidden": []}]',
+                '[{"type": "presence", "pointer": {"x": %s, "y": 0}, "view": null}]',
+            ]:
+                status, reason = self.raw_batch(room, "anna", messages % number)
+                self.assertEqual(status, 400, messages % number)
+                self.assertIn("too large" if number in TOO_LARGE else number.lstrip("-"), reason)
+            # A new room with such a number is not made.
+            status, _ = self.request("POST", "/api/rooms", raw=('{"objects": [{"id": "n", "type": "note", "x": %s}]}' % number).encode())
+            self.assertEqual(status, 400)
+        self.assertEqual(self.rooms.get(room).objects, [note("n")])
+        self.assert_usable(room, [anna, stefan], [note("n")])
+
+    def test_a_lone_surrogate_is_carried_through_and_the_room_goes_on(self):
+        room = self.create([note("n")])
+        anna = self.events(room, "anna", "Anna")
+        anna.next("welcome")
+        stefan = self.events(room, "stefan", "Stefan")
+        stefan.next("welcome")
+        half = dict(note("half"), text=LONE_SURROGATE)
+        escaped = json.dumps(half)
+        self.assertIn("\\ud83d", escaped)
+        self.assertEqual(self.raw_batch(room, "anna", '[{"type": "change", "id": "a1", "patches": [{"add": %s}]}]' % escaped)[0], 204)
+        for person in (anna, stefan):
+            self.assertEqual(person.next("change")["patches"], [{"add": half}])
+        # Passed on as they are, too: work in progress, and a property named by half a pair.
+        self.assertEqual(self.raw_batch(room, "anna", '[{"type": "progress", "objects": [%s], "hidden": ["\\udc00"]}]' % escaped)[0], 204)
+        self.assertEqual(stefan.next("progress")["hidden"], ["\udc00"])
+        self.assertEqual(self.raw_batch(room, "anna", '[{"type": "change", "id": "a2", "patches": [{"set": "half", "props": {"\\ud800": 1}}]}]')[0], 204)
+        half["\ud800"] = 1
+        for person in (anna, stefan):
+            person.next("change")
+        self.assert_usable(room, [anna, stefan], [note("n"), half])
+        # A room that starts with such a string gives its board to whoever joins.
+        status, text = self.request("POST", "/api/rooms", raw=('{"objects": [%s]}' % json.dumps(dict(note("n"), text=LONE_SURROGATE))).encode())
+        self.assertEqual(status, 201)
+        started = json.loads(text)["id"]
+        first = self.events(started, "anna", "Anna")
+        self.assertEqual(first.next("welcome")["objects"], [dict(note("n"), text=LONE_SURROGATE)])
+        self.assert_usable(started, [first], [dict(note("n"), text=LONE_SURROGATE)])
+
+    def test_nesting_too_deep_is_refused_and_the_room_goes_on(self):
+        room = self.create([note("n")])
+        anna = self.events(room, "anna", "Anna")
+        anna.next("welcome")
+        for depth in (MAX_DEPTH, 60000, 200000):
+            deep = "[" * depth + "]" * depth
+            status, reason = self.raw_batch(room, "anna", '[{"type": "change", "id": "deep", "patches": [{"set": "n", "props": {"x": %s}}]}]' % deep)
+            self.assertEqual(status, 400)
+            self.assertIn("deeper", reason)
+            self.assertEqual(self.request("POST", "/api/rooms", raw=('{"objects": [{"id": "n", "type": "note", "x": %s}]}' % deep).encode())[0], 400)
+        self.assert_usable(room, [anna], [note("n")])
 
     def test_requests_are_checked(self):
         room = self.create([])

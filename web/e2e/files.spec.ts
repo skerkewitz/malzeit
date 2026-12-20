@@ -172,6 +172,11 @@ test("Ctrl+O opens the file chooser, also from a field", async ({ board, page })
   expect((await board.objects()).map((o) => o.id)).toEqual(["n1", "n2"]);
 });
 
+test("Ctrl+O opens the file chooser as the first thing on a page just opened", async ({ board, page }) => {
+  await openFile(board, "two.malzeit", twoNotes, { trigger: () => page.keyboard.press("Control+o") });
+  expect((await board.objects()).map((o) => o.id)).toEqual(["n1", "n2"]);
+});
+
 test("a file dropped on the canvas opens", async ({ board }) => {
   await dropFile(board, "two.malzeit", twoNotes, 600, 500);
   expect((await board.objects()).map((o) => o.id)).toEqual(["n1", "n2"]);
