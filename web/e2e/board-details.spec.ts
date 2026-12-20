@@ -1,5 +1,5 @@
 // The board's name at the top left and a new board from the menu (page-layout spec, "The board's
-// name at the top left", "Rename the board", "Keys in the name field"; board-files, "File name"
+// name at the top left", "Rename the board", "Keys go into a focused text field"; board-files, "File name"
 // and "Start a new board").
 import { Board, expect, test, toolbar } from "./fixtures";
 import { openFile, save } from "./files";

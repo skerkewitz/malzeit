@@ -44,11 +44,11 @@ compact text. It SHALL NOT hold the view, the selection or the history.
 - **THEN** the file is smaller than 4 MB, and opened again it shows every stroke where it was
 
 ### Requirement: File name
-A saved file SHALL take the board's name: the name given at the top left (see `page-layout`),
-or else the name of the file that was last opened or saved on this board, or, for a board never
-opened from a file, saved or named, `malzeit-` followed by the local date and time,
-`YYYY-MM-DD-HHMM`, and `.malzeit`. Where the file goes and whether the browser asks SHALL be
-left to the browser.
+A saved file SHALL take the board's name: the name given in the name field (see "Rename the
+board" in `page-layout`), or else the name of the file that was last opened or saved on this
+board, or, for a board never opened from a file, saved or named, `malzeit-` followed by the
+local date and time, `YYYY-MM-DD-HHMM`, and `.malzeit`. Where the file goes and whether the
+browser asks SHALL be left to the browser.
 
 #### Scenario: New board
 - **WHEN** the user saves a new board at 14:30 on 18 December 2026

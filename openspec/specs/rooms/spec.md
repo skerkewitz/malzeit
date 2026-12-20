@@ -7,10 +7,10 @@ a screen name, seeing who is in it, and what happens when a room is left or gone
 ## Requirements
 
 ### Requirement: Share the board
-The Share button in the inspector's header (see `inspector`) SHALL turn the current board into a
-new room on the server: the room starts with the board's objects, the page's address changes to
-the room's link, which holds a random UUID, and the user is in the room. If the browser knows no
-screen name yet, the user SHALL be asked for one first.
+The Share button (see "The inspector's header" in `inspector`) SHALL turn the current board into
+a new room on the server: the room starts with the board's objects, the page's address changes
+to the room's link, which holds a random UUID, and the user is in the room. If the browser knows
+no screen name yet, the user SHALL be asked for one first.
 
 #### Scenario: Share a board
 - **WHEN** the board has a rectangle and the user clicks Share and enters the name "Stefan"
@@ -58,19 +58,19 @@ others in the room as long as fewer than nine people are in it.
 - **THEN** both are in the room, each with a different colour
 
 ### Requirement: The people in the room
-While the user is in a room, the inspector's header, or the small bar that replaces a collapsed
-inspector, SHALL show everyone in the room with their colour and name, the user marked as
-themselves. A person who joins SHALL appear for everyone, and a person who leaves or closes the
-page SHALL disappear.
+While the user is in a room, malzeit SHALL show everyone in the room with their colour and name,
+the user marked as themselves (where, see "The inspector's header" and "Collapse and expand" in
+`inspector`). A person who joins SHALL appear for everyone, and a person who leaves or closes
+the page SHALL disappear.
 
 #### Scenario: Someone leaves
 - **WHEN** Anna and Stefan are in a room and Anna closes her tab
 - **THEN** Stefan's inspector header no longer shows Anna
 
 ### Requirement: Leave a room
-The Leave button in the inspector's room section (see "The room link in the inspector" in
-`inspector`) SHALL take the user out of the room and back to the board they had before they
-shared or joined, at malzeit's own address. The room SHALL go on for the others.
+The Leave button (see "The room link in the inspector" in `inspector`) SHALL take the user out
+of the room and back to the board they had before they shared or joined, at malzeit's own
+address. The room SHALL go on for the others.
 
 #### Scenario: Leave
 - **WHEN** Anna had a stroke on her own board, joins Stefan's room and clicks Leave
@@ -108,8 +108,8 @@ because the browser did not keep up (see "A stream that does not keep up is clos
 - **THEN** Anna's browser connects again by itself, and both boards have the stroke and the rectangle
 
 ### Requirement: Start a new room
-In a room, New room in the menu (see `page-layout`) and the New room button in the inspector's
-room section SHALL ask whether to start a new room, saying that the user leaves the current room
+In a room, New room (see "The menu" in `page-layout` and "The room link in the inspector" in
+`inspector`) SHALL ask whether to start a new room, saying that the user leaves the current room
 and its board stays for the others. If the user agrees, malzeit SHALL take the user out of the
 room, as the others see with Leave, start a new room with an empty board, change the address to
 its link, and show the dialog with the link to send. Clearing a room's board for everyone is not

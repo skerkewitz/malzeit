@@ -20,14 +20,6 @@ does for a note (see `sticky-notes`): Escape or a click elsewhere. The tool SHAL
 - **WHEN** a diamond is selected and the user presses Enter and types "ok?"
 - **THEN** the diamond shows "ok?"
 
-### Requirement: Keys go to the shape's text while writing
-While a shape is open for writing, Enter SHALL start a new line, and letters, Delete and
-Backspace SHALL edit the text; they SHALL NOT switch tools, delete objects or undo board changes.
-
-#### Scenario: Letters and Delete
-- **WHEN** the user writes in a rectangle and types `r`, then presses Delete
-- **THEN** the text ends in "r", the rectangle is still on the board, and the tool has not changed
-
 ### Requirement: Text sits in the middle of the shape
 A shape's text SHALL be centred horizontally and vertically in the area inside the shape's
 outline, with a small margin, and SHALL wrap at spaces to that area's width; a word longer than
@@ -86,3 +78,10 @@ Closing a shape with only spaces and line breaks in it SHALL leave the shape wit
 #### Scenario: Only spaces
 - **WHEN** the user writes three spaces into an empty rectangle and presses Escape
 - **THEN** the rectangle has no text
+
+### Requirement: Several lines in a shape
+While a shape is open for writing, Enter SHALL start a new line in its text.
+
+#### Scenario: Two lines in a shape
+- **WHEN** the user writes "API" in a rectangle, presses Enter and types "r"
+- **THEN** the rectangle's text is "API" and "r" on two lines
