@@ -1,0 +1,302 @@
+// The Select and Lasso tools without a browser: picking, moving, resizing, the ends of a line,
+// and what a double-click opens (selection, move-and-resize and connectors specs).
+import { describe, expect, it } from "vitest";
+import { selectionFrame } from "../src/engine/tools/handles";
+import { SelectTool } from "../src/engine/tools/select";
+import type { Point } from "../src/engine/tools/tool";
+import type { BoardObject, LineObject } from "../src/engine/types";
+import { box, countingContext, drag, fakeToolContext, measure, pointer, segment, type FakeToolContext } from "./fakeToolContext";
+
+const note: BoardObject = { id: "n", type: "note", x: 400, y: 0, w: 100, h: 100, text: "hi", color: "#ffec99" };
+const text: BoardObject = { id: "t", type: "text", x: 400, y: 300, text: "hello", size: 20, color: "#000" };
+/** A line from (300, 50) whose end sticks to the middle of the right side of box("a", 0, 0). */
+const stuckLine: BoardObject = { ...(segment("l", 300, 50, 100, 50) as LineObject), end: { id: "a", fx: 1, fy: 0.5 } };
+const diagram: BoardObject = { id: "m", type: "mermaid", x: 0, y: 300, w: 100, h: 100, source: "graph TD; A-->B" };
+
+/** The corner handles of the selection's frame, clockwise from the top left. */
+function handles(ctx: FakeToolContext): Point[] {
+  const f = selectionFrame(ctx.board.objects, ctx.selection, measure, ctx.view().zoom)!;
+  return [
+    { x: f.x, y: f.y },
+    { x: f.x + f.w, y: f.y },
+    { x: f.x + f.w, y: f.y + f.h },
+    { x: f.x, y: f.y + f.h },
+  ];
+}
+
+function selected(ctx: FakeToolContext): string[] {
+  return [...ctx.selection].sort();
+}
+
+describe("SelectTool: picking", () => {
+  it("selects the object clicked, and nothing after a click on empty space", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), box("b", 200, 0)]);
+    const tool = new SelectTool(ctx, false);
+    drag(tool, [{ x: 0, y: 50 }]);
+    expect(selected(ctx)).toEqual(["a"]);
+    drag(tool, [{ x: 200, y: 50 }]);
+    expect(selected(ctx)).toEqual(["b"]);
+    drag(tool, [{ x: 150, y: 500 }]);
+    expect(selected(ctx)).toEqual([]);
+    expect(ctx.ops).toEqual([]);
+    expect(ctx.calls.selection).toBeGreaterThanOrEqual(3);
+  });
+
+  it("adds and takes away with Shift", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), box("b", 200, 0)]);
+    const tool = new SelectTool(ctx, false);
+    drag(tool, [{ x: 0, y: 50 }]);
+    drag(tool, [{ x: 200, y: 50 }], { shiftKey: true });
+    expect(selected(ctx)).toEqual(["a", "b"]);
+    drag(tool, [{ x: 0, y: 50 }], { shiftKey: true });
+    expect(selected(ctx)).toEqual(["b"]);
+  });
+
+  it("makes a clicked object of several selected the only one", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), box("b", 200, 0)]);
+    ctx.selection.add("a").add("b");
+    drag(new SelectTool(ctx, false), [{ x: 0, y: 50 }]);
+    expect(selected(ctx)).toEqual(["a"]);
+  });
+
+  it("selects what lies wholly inside a dragged box, adding with Shift", () => {
+    const ctx = fakeToolContext([box("a", 0, 0, 50, 50), box("b", 100, 0, 50, 50), box("c", 500, 500, 50, 50)]);
+    const tool = new SelectTool(ctx, false);
+    tool.down({ x: -10, y: -10 }, pointer());
+    tool.move([{ x: 120, y: 60 }], pointer());
+    expect(tool.busy()).toBe(true);
+    const { ctx: canvas, calls } = countingContext();
+    tool.preview(canvas);
+    expect(calls).toContain("strokeRect");
+    tool.up({ x: 160, y: 60 }, pointer());
+    expect(selected(ctx)).toEqual(["a", "b"]);
+    drag(tool, [{ x: 490, y: 490 }, { x: 560, y: 560 }], { shiftKey: true });
+    expect(selected(ctx)).toEqual(["a", "b", "c"]);
+  });
+
+  it("draws a loop with Alt, and with the Lasso tool always", () => {
+    const objects = [box("a", 0, 0, 50, 50), box("b", 100, 0, 50, 50)];
+    const loop = [
+      { x: -10, y: -10 },
+      { x: 70, y: -10 },
+      { x: 70, y: 70 },
+      { x: -10, y: 70 },
+      { x: -10, y: -10 },
+    ];
+    const alt = fakeToolContext(objects);
+    const select = new SelectTool(alt, false);
+    select.altChanged(true);
+    expect(select.cursor).toBe("crosshair");
+    select.down(loop[0]!, pointer({ altKey: true }));
+    for (const p of loop.slice(1)) select.move([p], pointer());
+    const { ctx: canvas, calls } = countingContext();
+    select.preview(canvas);
+    expect(calls).toContain("lineTo");
+    select.up(loop[4]!, pointer());
+    expect(selected(alt)).toEqual(["a"]);
+
+    const lasso = fakeToolContext(objects);
+    drag(new SelectTool(lasso, true), loop);
+    expect(selected(lasso)).toEqual(["a"]);
+  });
+
+  it("starts a loop with the Lasso tool also on an object that is not selected", () => {
+    const ctx = fakeToolContext([box("a", 0, 0, 50, 50)]);
+    const lasso = new SelectTool(ctx, true);
+    lasso.hover({ x: 0, y: 25 });
+    expect(lasso.cursor).toBe("crosshair");
+    drag(lasso, [{ x: 0, y: 25 }, { x: 10, y: 25 }]);
+    expect(ctx.board.objects[0]).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it("leaves out what is being written", () => {
+    const ctx = fakeToolContext([box("a", 0, 0, 50, 50)]);
+    ctx.editing.add("a");
+    const tool = new SelectTool(ctx, false);
+    drag(tool, [{ x: 0, y: 25 }]);
+    drag(tool, [{ x: -10, y: -10 }, { x: 60, y: 60 }]);
+    expect(selected(ctx)).toEqual([]);
+  });
+});
+
+describe("SelectTool: moving and resizing", () => {
+  it("moves the selection on screen during the drag and records one step at the end", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), box("b", 200, 0)]);
+    ctx.selection.add("a").add("b");
+    const tool = new SelectTool(ctx, false);
+    tool.hover({ x: 0, y: 50 });
+    expect(tool.cursor).toBe("move");
+    tool.down({ x: 0, y: 50 }, pointer());
+    // Closer than a click distance: still a click.
+    tool.move([{ x: 1, y: 50 }], pointer());
+    expect(ctx.at("a")).toMatchObject({ x: 0 });
+    tool.move([{ x: 30, y: 70 }], pointer());
+    expect(ctx.at("a")).toMatchObject({ x: 30, y: 20 });
+    expect(ctx.ops).toEqual([]);
+    tool.up({ x: 40, y: 70 }, pointer());
+    expect(ctx.at("a")).toMatchObject({ x: 40, y: 20 });
+    expect(ctx.at("b")).toMatchObject({ x: 240, y: 20 });
+    expect(ctx.ops.map((o) => [o.how, o.op.kind])).toEqual([["record", "update"]]);
+    ctx.board.undo();
+    expect(ctx.at("a")).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it("puts everything back when the drag is lost", () => {
+    // The line's end sticks to the right side of "a".
+    const ctx = fakeToolContext([box("a", 0, 0), stuckLine]);
+    const tool = new SelectTool(ctx, false);
+    tool.down({ x: 0, y: 50 }, pointer());
+    tool.move([{ x: 0, y: 150 }], pointer());
+    expect(ctx.at("l")).toMatchObject({ x2: 100, y2: 150 });
+    tool.cancel();
+    expect(ctx.at("a")).toMatchObject({ x: 0, y: 0 });
+    expect(ctx.at("l")).toMatchObject({ x2: 100, y2: 50 });
+    expect(ctx.ops).toEqual([]);
+  });
+
+  it("moves the stuck ends of other lines along, in the same step", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), stuckLine]);
+    drag(new SelectTool(ctx, false), [
+      { x: 0, y: 50 },
+      { x: 0, y: 150 },
+    ]);
+    expect(ctx.at("l")).toMatchObject({ x1: 300, y1: 50, x2: 100, y2: 150 });
+    const op = ctx.ops[0]!.op;
+    expect(op.kind === "update" && op.items.map((c) => c.after.id).sort()).toEqual(["a", "l"]);
+  });
+
+  it("unsticks a moved line from what does not move with it", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), stuckLine]);
+    ctx.selection.add("l");
+    drag(new SelectTool(ctx, false), [
+      { x: 200, y: 50 },
+      { x: 200, y: 250 },
+    ]);
+    expect(ctx.at("l")).toMatchObject({ y1: 250, y2: 250 });
+    expect(ctx.at("l")).not.toHaveProperty("end");
+  });
+
+  it("resizes from a corner handle about the opposite corner", () => {
+    const ctx = fakeToolContext([box("a", 0, 0)]);
+    ctx.selection.add("a");
+    const tool = new SelectTool(ctx, false);
+    const corner = handles(ctx)[2]!;
+    tool.hover(corner);
+    expect(tool.cursor).toBe("nwse-resize");
+    tool.hover(handles(ctx)[1]!);
+    expect(tool.cursor).toBe("nesw-resize");
+    drag(tool, [corner, { x: corner.x + 100, y: corner.y + 50 }]);
+    expect(ctx.at("a")).toMatchObject({ x: 0, y: 0, w: 200, h: 150 });
+    expect(ctx.ops.map((o) => o.op.kind)).toEqual(["update"]);
+  });
+
+  it("keeps the proportions with Shift, and for texts always", () => {
+    const ctx = fakeToolContext([box("a", 0, 0)]);
+    ctx.selection.add("a");
+    const tool = new SelectTool(ctx, false);
+    const corner = handles(ctx)[2]!;
+    tool.down(corner, pointer());
+    tool.move([{ x: corner.x + 100, y: corner.y }], pointer());
+    expect(ctx.at("a")).toMatchObject({ w: 200, h: 100 });
+    tool.shiftChanged(true);
+    expect(ctx.at("a")).toMatchObject({ w: 200, h: 200 });
+    tool.up({ x: corner.x + 100, y: corner.y }, pointer({ shiftKey: true }));
+
+    const words = fakeToolContext([text]);
+    words.selection.add("t");
+    const before = words.at("t") as { size: number };
+    const c = handles(words)[2]!;
+    drag(new SelectTool(words, false), [c, { x: c.x + 200, y: c.y }]);
+    expect((words.at("t") as { size: number }).size).toBeGreaterThan(before.size);
+  });
+
+  it("keeps a resized selection at least a few screen pixels big", () => {
+    const ctx = fakeToolContext([box("a", 0, 0)]);
+    ctx.selection.add("a");
+    const corner = handles(ctx)[2]!;
+    drag(new SelectTool(ctx, false), [corner, { x: -500, y: -500 }]);
+    const a = ctx.at("a") as { w: number; h: number };
+    expect(a.w).toBeGreaterThan(0);
+    expect(a.h).toBeGreaterThan(0);
+  });
+
+  it("moves an end of the only selected line and sticks it to what it is dropped on", () => {
+    const ctx = fakeToolContext([box("a", 300, 0), segment("l", 0, 50, 100, 50)]);
+    ctx.selection.add("l");
+    const tool = new SelectTool(ctx, false);
+    tool.hover({ x: 100, y: 50 });
+    expect(tool.cursor).toBe("move");
+    tool.down({ x: 100, y: 50 }, pointer());
+    tool.move([{ x: 300, y: 50 }], pointer());
+    const { ctx: canvas, calls } = countingContext();
+    tool.preview(canvas);
+    expect(calls).toContain("stroke");
+    tool.up({ x: 300, y: 50 }, pointer());
+    expect(ctx.at("l")).toMatchObject({ x1: 0, y1: 50, x2: 300, y2: 50, end: { id: "a", fx: 0, fy: 0.5 } });
+    expect(ctx.ops.map((o) => o.op.kind)).toEqual(["update"]);
+  });
+
+  it("moves an end at a step of 45 degrees with Shift, and puts it back on cancel", () => {
+    const ctx = fakeToolContext([segment("l", 0, 0, 100, 0)]);
+    ctx.selection.add("l");
+    const tool = new SelectTool(ctx, false);
+    tool.down({ x: 0, y: 0 }, pointer());
+    tool.move([{ x: 10, y: 20 }], pointer());
+    expect(ctx.at("l")).toMatchObject({ x1: 10, y1: 20 });
+    tool.shiftChanged(true);
+    const l = ctx.at("l") as { x1: number; y1: number };
+    expect(Math.abs(l.y1) < 1e-9 || Math.abs(Math.abs(l.y1) - Math.abs(l.x1 - 100)) < 1e-9).toBe(true);
+    tool.cancel();
+    expect(ctx.at("l")).toMatchObject({ x1: 0, y1: 0, x2: 100, y2: 0 });
+  });
+});
+
+describe("SelectTool: double-click", () => {
+  it("opens a note for writing through its middle, and a press finishes it", () => {
+    const ctx = fakeToolContext([note]);
+    ctx.selection.add("n");
+    const tool = new SelectTool(ctx, false);
+    tool.doubleClick({ x: 450, y: 50 });
+    expect(ctx.opened).toEqual(["note at 450,50"]);
+    expect(selected(ctx)).toEqual([]);
+    ctx.editing.add("n");
+    tool.viewChanged();
+    drag(tool, [{ x: 0, y: 0 }]);
+    expect(ctx.opened).toEqual(["note at 450,50", "finished"]);
+    // The press only finished the note.
+    expect(ctx.calls.preview).toBe(0);
+  });
+
+  it("forgets a field that closed by itself", () => {
+    const ctx = fakeToolContext([note]);
+    const tool = new SelectTool(ctx, false);
+    tool.doubleClick({ x: 450, y: 50 });
+    // Escape closed the field: nothing is being written any more.
+    drag(tool, [{ x: 450, y: 0 }]);
+    expect(selected(ctx)).toEqual(["n"]);
+    expect(ctx.opened).toEqual(["note at 450,50"]);
+  });
+
+  it("opens a text, the source editor of a diagram, and the text of a shape", () => {
+    const ctx = fakeToolContext([text, diagram, box("s", 0, 0)]);
+    const tool = new SelectTool(ctx, false);
+    tool.doubleClick({ x: 410, y: 310 });
+    expect(ctx.opened[0]).toMatch(/^text at /);
+    tool.doubleClick({ x: 50, y: 350 });
+    expect(ctx.opened[1]).toBe("source m");
+    expect(selected(ctx)).toEqual(["m"]);
+    // Inside a shape without fill, away from its outline.
+    tool.doubleClick({ x: 50, y: 50 });
+    expect(ctx.opened.slice(2)).toEqual(["finished", "shape text s"]);
+    expect(selected(ctx)).toEqual([]);
+  });
+
+  it("opens nothing on a line or on empty space", () => {
+    const ctx = fakeToolContext([segment("l", 0, 0, 100, 0)]);
+    const tool = new SelectTool(ctx, false);
+    tool.doubleClick({ x: 50, y: 0 });
+    tool.doubleClick({ x: 500, y: 500 });
+    tool.finish();
+    expect(ctx.opened).toEqual([]);
+  });
+});
