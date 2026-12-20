@@ -11,7 +11,7 @@ import sys
 from http.server import SimpleHTTPRequestHandler
 from urllib.parse import parse_qs, urlsplit
 
-from malzeit_server.rooms import MAX_REQUEST, PICTURE_NAME, MessageError, Room
+from malzeit_server.rooms import MAX_REQUEST, PICTURE_NAME, MessageError, Room, decode
 
 # Set explicitly: on Windows, Python takes content types from the registry, where .js is
 # sometimes text/plain, and browsers refuse to run module scripts served that way.
@@ -162,11 +162,7 @@ class AppHandler(SimpleHTTPRequestHandler):
         return self.rfile.read(int(length))
 
     def _read_json(self):
-        body = self._read_body()
-        try:
-            return json.loads(body.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
-            raise MessageError("not JSON") from None
+        return decode(self._read_body())
 
     def _json(self, status: int, data) -> None:
         body = json.dumps(data).encode("utf-8")
