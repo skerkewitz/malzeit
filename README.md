@@ -185,13 +185,25 @@ the format and size the last picture got.
 
 ```bash
 ./build.sh              # everything, as above: packages, build, release zip
+python3 dev/verify.py   # every check CI runs, in CI's order, stopping at the first failure;
+                        # about a minute and a half. --skip e2e leaves the browser tests
+                        # out, --list shows the steps
+```
+
+`dev/verify.py` is the one command to run before a pull request. Its steps, one by one:
+
+```bash
 cd web
-npm run dev             # Vite dev server with hot reload, at http://localhost:5173/
+npm run dev             # Vite dev server with hot reload, at http://localhost:5173/; it
+                        # has no room API, so sharing a board needs the Python server
 npm run check           # types (svelte-check)
+npm run knip            # dead code: files, dependencies and exports nothing uses
+npm run jscpd           # duplicate code in web/src and server/; fails above 2%
 npm run build           # build into web/dist, which the Python server serves
 npm test                # unit tests (Vitest); after a build also checks the built files
 npm run e2e             # browser tests (Playwright) on the build, through the Python server;
-                        # once per machine first: npx playwright install chromium
+                        # once per machine first: npx playwright install chromium.
+                        # MALZEIT_E2E_PORT=8770 moves their server from port 8765
 MALZEIT_LOAD=1 npx playwright test e2e/load.spec.ts
                         # eight pages on a board of 2000 objects for a minute; prints the
                         # lag of each change and the server's processor time
@@ -199,6 +211,8 @@ cd ..
 python3 -m unittest discover -s server/tests -t server   # server tests
 python3 dev/check_adr.py                                 # decision records
 python3 dev/package.py                                   # the release zip from web/dist
+ruff check server dev                                    # Python lint (ruff.toml), if ruff
+                                                         # is installed; CI always runs it
 ```
 
 A release is an annotated tag `v<version>` on `main`, with the version of
@@ -234,8 +248,13 @@ to be a problem ([ADR-6HPH4VR6](docs/adr/6HPH4VR6-live-updates-stay-on-server-se
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
-| `dev/` | Scripts for development: `new_adr.py`, `check_adr.py`, `package.py` |
-| `apm.yml`, `apmw` | The agent skills this project uses, installed with `./apmw install` |
+| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `package.py` |
+| `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week |
+| `CLAUDE.md`, `web/CLAUDE.md` | Instructions for the AI agents that write most of the code: the constraints, the layout, how work is done |
+| `.claude/` | Claude Code's part: `settings.json` (commands allowed without a question, a hook that checks the checkout when a session starts) and `skills/`, which holds links to `.agents/skills/` and what `./apmw install` adds |
+| `.agents/` | The OpenSpec skills, where OpenSpec installs them |
+| `apm.yml`, `apm.lock.yaml`, `apmw`, `apmw.cmd`, `apm/` | The agent skills this project uses, installed with `./apmw install`: `apm.yml` names the package and its version, `apm.lock.yaml` the commit that version resolved to |
+| `ruff.toml`, `.editorconfig` | The lint rules for the Python code; indentation and line ends for editors |
 
 ## License
 

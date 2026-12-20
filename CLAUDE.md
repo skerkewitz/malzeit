@@ -32,14 +32,19 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
   `malzeit.sh` and `malzeit.cmd` call; the package is `server/malzeit_server/`, its tests
   (`unittest`, no pytest) are in `server/tests/`. Code must run on Python 3.9: no `match`, no
   `X | Y` outside annotations, `from __future__ import annotations` where annotations use
-  newer syntax.
+  newer syntax. `server/tests/test_python_version.py` checks the grammar on any Python, and
+  `ruff.toml` holds the lint rules.
 - `web/`: the browser app. `web/src/engine/` is the canvas engine (no Svelte, no imports from
-  `ui/`; `web/tests/engine-boundary.test.ts` checks it), `web/src/ui/` the Svelte components,
+  `ui/`; `web/tests/engine-boundary.test.ts` checks it), `web/src/room/` the room's side in
+  the browser, in plain TypeScript: the session between the engine and the server, and the
+  transport (ADR-6HK9Y7A7). `web/src/ui/` holds the Svelte components,
   `web/tests/` the Vitest tests, `web/e2e/` the browser tests (Playwright, against the Python
-  server and the build; `npx playwright install chromium` once per machine). The build goes to `web/dist/`, which the server serves.
+  server and the build; `npx playwright install chromium` once per machine). The build goes to
+  `web/dist/`, which the server serves. `web/CLAUDE.md` says how the browser tests read the
+  board, what `npm run dev` cannot do and how the load test runs.
 - The page is not a secure context when a colleague opens it over plain HTTP at a network
   address. Use only browser APIs that work without one: `crypto.getRandomValues`, not
-  `crypto.randomUUID`.
+  `crypto.randomUUID` (`web/tests/secure-context.test.ts` checks that one).
 
 ## How work is done
 
@@ -50,8 +55,14 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
   prototype first and specified afterwards.
 - A problem that is still unclear goes to `sker-brainstorm` first; its result becomes an
   OpenSpec change. `sker-implement-idea` is not used here.
-- Run OpenSpec with `OPENSPEC_TELEMETRY=0` set. `openspec/config.yaml` holds the context and
-  rules OpenSpec gives to every change.
+- OpenSpec runs with `OPENSPEC_TELEMETRY=0`. `.claude/settings.json` sets it for every Claude
+  Code session and `dev/verify.py` for its own run; anywhere else, set it yourself.
+  `openspec/config.yaml` holds the context and rules OpenSpec gives to every change.
+- `.claude/settings.json` is the project's part of Claude Code's settings: that variable, the
+  commands that run without a question (the verify script and what it runs, the record
+  scripts, `./apmw install`, `npm ci`), and a hook that warns at the start of a session when
+  the checkout lacks the skills or `web/node_modules`. Personal settings go into
+  `.claude/settings.local.json`, which git ignores.
 - `sker-pr` and `sker-adr` come from the `sker-project` package (ADR-6HK9XYQS), pinned in
   `apm.yml`. `./apmw install` puts them into `.claude/skills/` (git-ignored); run it once per
   checkout or worktree, and again when the version in `apm.yml` changes.
@@ -82,6 +93,7 @@ When a change touches what a document describes, update that document in the sam
 | `docs/vision.md` | The product: the problem, the users, the first and second version, open questions | The scope changes or an open question is answered |
 | `docs/missing-features.md` | What malzeit lacks compared with similar tools, and what it should get when | A missing feature is built, or its priority changes |
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes | A control is added or moved, or the look changes |
+| `web/CLAUDE.md` | What work in `web/` needs to know: how the browser tests read the board, their port, the dev server, the load test, the checks | One of those changes |
 | `openspec/specs/` | What malzeit does, per capability | Archiving an OpenSpec change, in the same pull request |
 | `openspec/config.yaml` | Context and rules for every OpenSpec change | A hard constraint is added or changed |
 | `docs/ADR.md`, `docs/adr/*.md` | Why a decision was taken | A decision is made or changed: a new record |
@@ -106,11 +118,16 @@ The steps are the `sker-pr` skill. For this project:
   `git push origin --delete`.
 - Worktrees: `malzeit-wt/<branch>`, next to the main checkout. After creating one, run
   `./apmw install` and `cd web && npm ci` in it.
-- Verify: `python3 dev/check_adr.py`, `OPENSPEC_TELEMETRY=0 openspec validate --all --strict`,
-  `python3 -m unittest discover -s server/tests -t server`, and in `web/`: `npm run check`,
-  `npm run build`, `npm test` (after the build, so the test of the built files runs),
-  `npm run e2e` (the browser tests, on that build). CI runs the same on every pull request,
-  the server tests on Python 3.9 and 3.14, the browser tests in Chromium.
+- Verify: `python3 dev/verify.py`. It runs what CI runs (`.github/workflows/check.yml`), in
+  CI's order, and stops at the first failure: the decision records, OpenSpec in CI's version,
+  ruff, the server tests, and in `web/` the types, dead code (knip), duplicate code (jscpd),
+  the build, the unit tests, the release zip and the browser tests. It takes about a minute
+  and a half, a minute of it the browser tests; `--skip e2e` leaves those out, a step's name
+  runs that step alone, `--list` shows them. Read its warnings: it tells when
+  `openspec/changes/` holds a change that is not archived, and when it left ruff out because
+  neither ruff nor pipx is installed. CI runs the same on every pull request, the server
+  tests on Python 3.9 and 3.14 and on Windows, the browser tests in Chromium. A check added
+  to CI belongs in the script too.
 - What follows, in a description: the OpenSpec change it implements and archives, the
   documents of the table above that it brought in step, and any new record with what it
   decides.
