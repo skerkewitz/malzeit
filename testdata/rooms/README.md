@@ -43,6 +43,7 @@ A patch is what a change message carries, as `web/src/engine/patch.ts` types it:
 | `patches.json` | The patches within one change: adds at an index, removes, sets, `null`, `id` and `type`, objects that are not there, and hundreds of inserts and removals |
 | `limits.json` | At most 20,000 objects on a board and 20,000 patches in a change (status 413), and other limits a server was started with; a refused change applies nothing |
 | `drawable.json` | Objects the server takes but malzeit cannot draw, which the browsers leave out |
+| `bindings.json` | Line ends bound to another object: the server keeps what was set, and a browser draws a bound end on its target (ADR-6HRMMRE9) |
 
 The rules never look into the value of a property: a `set` replaces it whole, whatever it
 holds. So the cases use no stroke and depend on no shape of a stroke's points, which #33 turns

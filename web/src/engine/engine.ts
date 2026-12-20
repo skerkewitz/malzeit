@@ -2,7 +2,7 @@
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
 import { applyOp, Board, placesOf, type Change, type Op } from "./board";
 import { copiesAt, fromHtml, toClipboard } from "./clipboard";
-import { bindTo, followUps, STICK_REACH, targetAt, touchedIds } from "./connectors";
+import { bindTo, followUps, placeBoundEnds, STICK_REACH, targetAt, touchedIds } from "./connectors";
 import { newId } from "./ids";
 import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, MAX_SOURCE } from "./format";
@@ -259,7 +259,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let ownChanges = 0;
   let style: Style = { ...DEFAULT_STYLE };
   let view: View = { x: 0, y: 0, zoom: 1 };
-  const board = new Board();
+  const board = new Board((objects) => placeBoundEnds(objects, measure));
   const editing = new Set<string>();
   const selection = new Set<string>();
   const viewListeners = new Set<(view: View) => void>();
