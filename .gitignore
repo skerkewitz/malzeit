@@ -22,3 +22,6 @@ apm_modules/
 # Playwright (npm run e2e)
 test-results/
 playwright-report/
+
+# Claude Code: the project settings in .claude/settings.json are shared, these are personal.
+.claude/settings.local.json
