@@ -35,7 +35,8 @@ release zip into `release/`.
 
 The server prints the address to open on your machine and the addresses colleagues on the
 same network can open. Options: `--port 9000` for another port, `--host 127.0.0.1` to allow
-only your own machine; `./malzeit.sh --help` lists them all. "Run it as a shared server"
+only your own machine, `--allow-host <name>` for a name the server should answer to;
+`./malzeit.sh --help` lists them all. "Run it as a shared server"
 below is for a server that stays up and that a team shares.
 
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
@@ -206,6 +207,15 @@ in memory, and writes nothing to disk. Anyone who can reach the port can open ma
 rooms, and anyone who has a room's link can join it, so put the server where only colleagues
 reach it.
 
+The server answers only to the names it knows: IP addresses, `localhost`, and the machine's
+name as the system gives it, its first part and that part with `.local`. A page of another
+site cannot change anything on it, and cannot read its answers by making its own name point at
+the server. Colleagues who open it under another name, such as its full DNS name, get status
+403 until it is started with that name: `--allow-host malzeit.example.com`, once for each
+name ([ADR-6HR7N7Y5](docs/adr/6HR7N7Y5-the-server-answers-only-to-known-host-names-and.md)).
+A connection that sends or takes nothing for 30 seconds is closed, so a client that sends
+half a request holds no thread; event streams carry a comment every 15 seconds and stay open.
+
 To start it with the machine, a systemd unit such as this one, saved as
 `/etc/systemd/system/malzeit.service` and started with `systemctl enable --now malzeit`:
 
@@ -250,8 +260,10 @@ event stream `/api/rooms/<uuid>/events` on as it comes, without buffering, and l
 The server sends `X-Accel-Buffering: no` with it, which nginx obeys; other proxies need
 buffering switched off for that path. A quiet stream carries a comment line every 15 seconds,
 so a read timeout of a minute is enough. Requests are up to 4 MB, which is more than nginx
-takes by default (`client_max_body_size 4m;`). Start malzeit with `--host 127.0.0.1` then, so
-that only the proxy reaches it.
+takes by default (`client_max_body_size 4m;`). The proxy has to pass on the browser's `Host`
+(nginx: `proxy_set_header Host $host;`), and malzeit needs the proxy's name with
+`--allow-host`; without both, the server refuses the page's requests with 403. Start malzeit
+with `--host 127.0.0.1` then, so that only the proxy reaches it.
 
 Every tab in a room holds one connection for its event stream, and a browser opens at most six
 to one server. With all rooms on one server that is about five room tabs per browser, whatever
@@ -317,6 +329,9 @@ that carry it are refused with 409 for a lower one, and a browser that joins wit
 takes everyone below it out of the room with `outdated`. A request without a version comes
 from a malzeit older than this check: the event stream and the messages get 404, as for a room
 that is gone, and a new room gets 409.
+
+Every request gets 403 when its `Host` names a host the server does not answer to, and a POST
+or PUT also when its `Origin` names another scheme, host or port than its `Host`.
 
 ## Layout
 

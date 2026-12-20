@@ -43,3 +43,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HPH4XF4 | [malzeit is for sketches, and a board is built to hold nine full 4K screens](adr/6HPH4XF4-malzeit-is-for-sketches-and-a-board-is-built-to.md) | Accepted | 2026-12-20 |
 | ADR-6HPJB6KJ | [malzeit runs on a laptop or on a shared server, and empty rooms expire](adr/6HPJB6KJ-malzeit-runs-on-a-laptop-or-on-a-shared-server-and.md) | Accepted; amends ADR-6HM066BZ | 2026-12-20 |
 | ADR-6HR66APX | [A room takes no browser that draws an older file format than the room has seen](adr/6HR66APX-a-room-takes-no-browser-that-draws-an-older-file.md) | Accepted; amends ADR-6HM0645P | 2026-12-20 |
+| ADR-6HR7N7Y5 | [The server answers only to known host names and refuses changes from pages of other origins](adr/6HR7N7Y5-the-server-answers-only-to-known-host-names-and.md) | Accepted | 2026-12-20 |

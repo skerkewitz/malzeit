@@ -81,6 +81,14 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="the most rooms held at a time; at the limit a new room takes the place of the "
         "one that has been empty longest (default: %(default)s)",
     )
+    parser.add_argument(
+        "--allow-host",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="a host name the server answers to besides IP addresses, localhost and this "
+        "machine's name, such as the name of a proxy in front of it; may be given more than once",
+    )
     return parser.parse_args(argv)
 
 
@@ -93,7 +101,9 @@ def start(args: argparse.Namespace, out: TextIO, quiet: bool = False) -> AppServ
         )
     try:
         rooms = Rooms(expiry=args.empty_room_hours * 3600, max_rooms=args.max_rooms)
-        server = AppServer((args.host, args.port), args.app_dir, quiet=quiet, rooms=rooms)
+        server = AppServer(
+            (args.host, args.port), args.app_dir, quiet=quiet, rooms=rooms, allowed_hosts=args.allow_host
+        )
     except OSError as error:
         if error.errno in ADDRESS_IN_USE or getattr(error, "winerror", None) in ADDRESS_IN_USE:
             raise StartError(
