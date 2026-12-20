@@ -135,14 +135,17 @@ class JsonTest(unittest.TestCase):
             self.assertIn("deeper than 32 levels", self.refused(nested(depth)))
         self.assertIn("deeper", self.refused(b'{"a":' * MAX_DEPTH + b"[]" + b"}" * MAX_DEPTH))
 
-    def test_an_event_is_ascii_whatever_the_strings(self):
-        for text in [LONE_SURROGATE, "\udc00", "Zo\u00eb \U0001f600", "\x00\u2028"]:
+    def test_an_event_can_be_sent_whatever_the_strings(self):
+        for text in [LONE_SURROGATE, "\udc00", "a\ud800\ud800b", "\\\udfff", "Zo\u00eb \U0001f600", "\x00\u2028"]:
             event = {"type": "change", "patches": [{"add": {"id": "n", "type": "note", "text": text, text: 1}}]}
-            data = encode(event)
-            self.assertTrue(data.isascii())
             # As the stream sends it.
-            sent = data.encode("utf-8").decode("utf-8")
+            sent = encode(event).encode("utf-8").decode("utf-8")
             self.assertEqual(as_a_browser(sent[len("data: "):]), event)
+
+    def test_only_half_a_surrogate_pair_is_escaped(self):
+        # A character outside ASCII counts once, as the limits on a board and a stream expect.
+        self.assertEqual(encode({"text": "Zo\u00eb \U0001f600"}), 'data: {"text":"Zo\u00eb \U0001f600"}\n\n')
+        self.assertEqual(encode({"text": "a" + LONE_SURROGATE}), 'data: {"text":"a\\ud83d"}\n\n')
 
     def test_a_surrogate_pair_comes_back_as_its_character(self):
         self.assertEqual(decode(b'"\\ud83d\\ude00"'), "\U0001f600")
@@ -309,24 +312,6 @@ class RoomTest(unittest.TestCase):
                 self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": big}]}])
             self.assertEqual(refused.exception.status, 413)
             self.assertEqual(self.room.objects, [note("n")])
-        finally:
-            module.MAX_BOARD = limit
-
-    def test_the_size_limit_counts_the_bytes_sent(self):
-        from malzeit_server import rooms as module
-
-        self.room.join("anna", "Anna")
-        limit, module.MAX_BOARD = module.MAX_BOARD, 2000
-        try:
-            # 250 characters, sent as 250 escapes of 6 bytes each.
-            wide = dict(note("wide"), text="\u00e4" * 250)
-            self.room.handle("anna", [{"type": "change", "id": "a1", "patches": [{"add": wide}]}])
-            self.assertEqual(self.room.size, sum(len(encode(o)) - len("data: \n\n") for o in self.room.objects))
-            self.assertGreater(self.room.size, 250 * 6)
-            with self.assertRaises(MessageError) as refused:
-                self.room.handle("anna", [{"type": "change", "id": "a2", "patches": [{"set": "wide", "props": {"text": "\u00e4" * 400}}]}])
-            self.assertEqual(refused.exception.status, 413)
-            self.assertEqual(self.room.objects, [note("n"), wide])
         finally:
             module.MAX_BOARD = limit
 

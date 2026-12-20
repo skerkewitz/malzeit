@@ -113,11 +113,19 @@ def decode(body: bytes) -> Any:
     return value
 
 
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
 def _json(value: Any) -> str:
-    """Compact JSON in ASCII. A request can bring any string, also half of a surrogate pair,
-    which UTF-8 cannot carry: escaped, it reaches the browsers as it came. A number that is
-    not finite is an error here and never goes out."""
-    return json.dumps(value, separators=(",", ":"), allow_nan=False)
+    """Compact JSON that UTF-8 can carry. A request can bring half of a surrogate pair in a
+    string, which UTF-8 cannot: it goes out as the escape it came in as, and a browser reads
+    it back unchanged. Every other character stays as it is, so the limits on a board and on
+    a stream count the characters they counted before. A number that is not finite is an
+    error here and never goes out."""
+    text = json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    if text.isascii():
+        return text
+    return _SURROGATE.sub(lambda half: "\\u%04x" % ord(half.group()), text)
 
 
 def encode(event: Dict[str, Any]) -> str:
@@ -148,8 +156,6 @@ def check_picture(name: str, data: bytes) -> str:
 
 
 def _size(obj: Any) -> int:
-    """The bytes of `obj` as the server sends it: a character outside ASCII counts as its
-    escape, 6 bytes, or 12 beyond the Basic Multilingual Plane."""
     return len(_json(obj))
 
 
