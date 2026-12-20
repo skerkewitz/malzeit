@@ -32,6 +32,10 @@ finds out again each time.
 - `npm run knip` fails on a file, dependency or export that nothing uses. `knip.json` lets
   through an export used inside its own file and what the engine's `src/engine/index.ts`
   offers. `npm run jscpd` fails above 2% duplicated lines in `src/` and `../server/`.
+- `tests/fixtures/` holds boards saved and kept in the browser by older versions, made by
+  their own apps; `tests/old-versions.test.ts` and `e2e/old-versions.spec.ts` open them. A
+  change of the format or a new kind of object adds to them: `tests/fixtures/README.md` says
+  how, and how to make the files of a new version.
 - Two tests in `tests/` check rules of the root `CLAUDE.md` and not behaviour:
   `engine-boundary.test.ts` (no Svelte and no `ui/` in the engine) and
   `secure-context.test.ts` (no `crypto.randomUUID`).
