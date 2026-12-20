@@ -103,7 +103,7 @@ it would work before it can be planned. **Good for now** works, could be better,
 
 | Feature | Notes |
 |---|---|
-| Shape recognition | Works, but knows few shapes. It can learn the new ones later. |
+| Shape recognition | Works for lines, arrows, lines with corners, rectangles and ellipses, but not yet for the newer shapes (diamond, cylinder, cloud, rounded box). It can learn them later (issue #94). |
 | Mermaid | All diagram types work and the source stays editable, but diagrams cannot be styled and changing one means editing its source. A visual editor for each diagram type, opened from a context menu, would help, and so would converting a diagram into shapes, now that malzeit has the shapes for it. |
 
 ### Unclear

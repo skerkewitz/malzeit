@@ -85,8 +85,8 @@ test("the tuning panel shows with ?tune and has no width any more", { tag: "@int
   await board.frame();
   const panel = page.locator("aside", { hasText: "Pen tuning" });
   await expect(panel).toBeVisible();
-  // Two for the pen, the ten tolerances of shape recognition, and four for pictures.
-  await expect(panel.locator("input[type=range]")).toHaveCount(2 + 10 + 4);
+  // Two for the pen, the thirteen tolerances of shape recognition, and four for pictures.
+  await expect(panel.locator("input[type=range]")).toHaveCount(2 + 13 + 4);
   await expect(panel).toContainText("Shape recognition");
   await expect(panel).toContainText("Pictures");
   await expect(panel).not.toContainText("Width");
