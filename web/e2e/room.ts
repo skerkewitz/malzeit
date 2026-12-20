@@ -86,7 +86,7 @@ export const test = base.extend<{ people: People }>({
     const opened: { context: BrowserContext; errors: string[]; foreign: string[] }[] = [];
     const open = async (name: string | null, path = "/?test", viewport = { width: 1200, height: 800 }, script?: () => void): Promise<Person> => {
       const context = await browser.newContext({
-        baseURL,
+        baseURL: baseURL!,
         viewport,
         deviceScaleFactor: 2,
         permissions: ["clipboard-read", "clipboard-write"],

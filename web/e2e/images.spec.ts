@@ -269,7 +269,7 @@ test.describe("images in files and on the clipboard", () => {
     expect(data.malzeit).toBe(2);
     expect(Object.keys(data.images!)).toEqual([shot.picture]);
     // Another browser, which has never seen the picture.
-    const context = await browser.newContext({ baseURL });
+    const context = await browser.newContext({ baseURL: baseURL! });
     const other = new Board(await context.newPage());
     await other.page.goto("/?test");
     await expect(toolbar(other.page)).toBeVisible();
