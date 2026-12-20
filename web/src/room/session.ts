@@ -12,6 +12,37 @@ export const SEND_INTERVAL = 33;
 /** How long to wait before sending again after the server could not be reached, in ms. */
 export const RESEND_DELAY = 1000;
 
+/** The most objects of a room's board and patches of one change (server spec, "Limits on a
+ * room's board"). */
+export interface RoomLimits {
+  objects: number;
+  patches: number;
+}
+
+/** The limits of a server started without options, used until a welcome names others. */
+export const DEFAULT_LIMITS: RoomLimits = { objects: 20_000, patches: 20_000 };
+
+const isLimit = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
+
+/** The limits a welcome names, or DEFAULT_LIMITS for each that is missing or not a whole number
+ * from 1 (server spec, "The welcome names the room's limits"). */
+export function limitsOf(raw: unknown): RoomLimits {
+  const l = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  return { objects: isLimit(l.objects) ? l.objects : DEFAULT_LIMITS.objects, patches: isLimit(l.patches) ? l.patches : DEFAULT_LIMITS.patches };
+}
+
+/** Whether the server refuses `patches` on a board of `objects` for the limits: more patches,
+ * or more objects after them (shared-board spec, "The browser checks a change against the
+ * room's limits"). `objects` is left as it is. */
+export function exceedsLimits(objects: readonly BoardObject[], patches: readonly Patch[], limits: RoomLimits): boolean {
+  if (patches.length > limits.patches) return true;
+  // Without an add the board cannot grow.
+  if (!patches.some((p) => "add" in p)) return false;
+  const after = [...objects];
+  applyPatches(after, patches);
+  return after.length > limits.objects;
+}
+
 export interface Person {
   client: string;
   name: string;
@@ -135,6 +166,7 @@ export class RoomSession {
   /** Set while sending fails: no batch goes before this time (Date.now()). */
   private resendAt = 0;
   private you: Person | null = null;
+  private limits: RoomLimits = DEFAULT_LIMITS;
   private readonly others = new Map<string, Person & { pointer: Other["pointer"]; view: Area | null; progress: Progress }>();
   private followed: string | null = null;
   private counter = 0;
@@ -208,6 +240,13 @@ export class RoomSession {
   // --- sending ----------------------------------------------------------------------------
 
   private ownChange(patches: Patch[]): void {
+    if (exceedsLimits(this.board(), patches, this.limits)) {
+      // The server would refuse it with 413: take it back without sending it.
+      this.boardDirty = true;
+      this.schedule();
+      this.listener.refused(413);
+      return;
+    }
     const change = { id: `${this.client}-${++this.counter}`, patches };
     this.pending.push(change);
     this.outbox.push(change);
@@ -401,6 +440,7 @@ export class RoomSession {
     const you = asPerson(m.you);
     if (!you) return;
     this.you = you;
+    this.limits = limitsOf(m.limits);
     this.confirmed = objects;
     // Changes that arrived before the drop are on the board already; the rest go again.
     const applied = new Set(Array.isArray(m.applied) ? m.applied : []);

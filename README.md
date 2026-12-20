@@ -261,7 +261,12 @@ What keeps the server's memory within bounds:
 - A room's board holds at most 20,000 objects, and one change at most 20,000 patches, five
   times the large board of nine 4K screens of handwriting. The server refuses a change or a
   new room above either, so that no one in a room holds it up with a huge change, and the
-  person sees that the board is full or too large to share.
+  person sees that the board is full or too large to share. `--max-objects 50000` and
+  `--max-patches 50000` set other numbers, for a team with very large boards or a small
+  machine that wants tighter limits; each takes a whole number from 1. The browsers in a room
+  learn the numbers when they join and take back a change above them without sending it.
+  Raising them leaves the 20 MB board and the 4 MB request in force: past about 200,000
+  patches a change no longer fits into one request.
 - A browser that stops reading, such as a laptop gone to sleep, is cut off once 8 MB of events
   wait for it. It connects again by itself when it is back and gets the board as it is then.
 

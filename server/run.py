@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Start the malzeit server: python3 server/run.py [--host HOST] [--port PORT] [--app-dir DIR]
-[--empty-room-hours HOURS] [--max-rooms ROOMS].
+[--empty-room-hours HOURS] [--max-rooms ROOMS] [--max-objects OBJECTS] [--max-patches PATCHES]
+[--allow-host NAME].
 
 The start scripts malzeit.sh and malzeit.cmd call this file. Running it by path puts this
 folder on sys.path, so the malzeit_server package is found without installing anything.
