@@ -1,0 +1,98 @@
+// The row of choices below the toolbar for the pen, the shape tool and the connector tool
+// (tool-selection spec, "A row of choices for the active tool"), its place and that it does not
+// draw (page-layout), the routes in the connector's row (shape-tools), the pen's colours and
+// widths (drawing-style) and the recognition switch in two places (shape-recognition).
+import { expect, test, toolbar } from "./fixtures";
+
+const ROWS = ["Pen choices", "Shapes", "Connector choices"] as const;
+
+test("The row comes and goes: R shows the shape row, V takes it away", async ({ board }) => {
+  await board.press("r");
+  await expect(board.toolRow("Shapes")).toBeVisible();
+  await board.press("v");
+  for (const name of ROWS) await expect(board.toolRow(name)).toHaveCount(0);
+});
+
+test("The arrow opens the row: the arrow beside the connector picks it and shows Line, Arrow and the routes", async ({ board }) => {
+  await board.press("v");
+  await board.button("Choose the connector").click();
+  expect(await board.tool()).toBe("Connector");
+  const names = await board.toolRow("Connector choices").getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+  expect(names).toEqual(["Line", "Arrow", "Straight", "Elbow", "Curved"]);
+  await expect(board.toolRow("Connector choices").getByRole("button", { name: "Arrow", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(board.toolRow("Connector choices").getByRole("button", { name: "Straight", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the arrow beside the pen picks the pen and shows its row", { tag: "@regression" }, async ({ board }) => {
+  await board.press("v");
+  await board.button("Choose the pen").click();
+  expect(await board.tool()).toBe("Pen");
+  await expect(board.toolRow("Pen choices")).toBeVisible();
+});
+
+test("The row under the toolbar: centred below it, without touching it", async ({ board, page }) => {
+  await board.press("r");
+  const bar = (await toolbar(page).boundingBox())!;
+  const row = (await board.toolRow("Shapes").boundingBox())!;
+  expect(row.y).toBeGreaterThan(bar.y + bar.height);
+  expect(row.y - (bar.y + bar.height)).toBeLessThan(12);
+  expect(Math.abs(row.x + row.width / 2 - (bar.x + bar.width / 2))).toBeLessThan(2);
+});
+
+test("The quick bar keeps clear of the row: P hides the quick bar and shows the pen's row", async ({ board }) => {
+  await board.press("r");
+  await board.drag([[300, 150], [500, 250]]);
+  await board.press("v");
+  await board.click(300, 200);
+  await expect(board.quickBar()).toBeVisible();
+  for (const name of ROWS) await expect(board.toolRow(name)).toHaveCount(0);
+  await board.press("p");
+  await expect(board.quickBar()).toHaveCount(0);
+  await expect(board.toolRow("Pen choices")).toBeVisible();
+});
+
+test("Click the pen's row: red is picked and nothing is drawn", async ({ board }) => {
+  await board.toolRow("Pen choices").getByRole("button", { name: "Red", exact: true }).click();
+  await board.frame();
+  expect(await board.objects()).toEqual([]);
+  expect(await board.tool()).toBe("Pen");
+  await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("A colour from the pen's row: blue shows in the row and the inspector, and the stroke is blue", async ({ board }) => {
+  await board.toolRow("Pen choices").getByRole("button", { name: "Blue", exact: true }).click();
+  await expect(board.toolRow("Pen choices").getByRole("button", { name: "Blue", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Blue")).toHaveAttribute("aria-pressed", "true");
+  await board.drag([[200, 400], [500, 400]]);
+  expect((await board.objects())[0]).toMatchObject({ type: "stroke", color: "#1971c2" });
+});
+
+test("A width from the pen's row: a thin stroke, and thin pressed in the inspector", async ({ board }) => {
+  await board.toolRow("Pen choices").getByRole("button", { name: "Thin", exact: true }).click();
+  await expect(board.style("Thin")).toHaveAttribute("aria-pressed", "true");
+  await board.drag([[200, 400], [500, 400]]);
+  expect((await board.objects())[0]).toMatchObject({ type: "stroke", width: 1.5 });
+});
+
+test("a pick in the inspector shows in the pen's row", { tag: "@regression" }, async ({ board }) => {
+  await board.style("Green").click();
+  await board.style("Thick").click();
+  await expect(board.toolRow("Pen choices").getByRole("button", { name: "Green", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(board.toolRow("Pen choices").getByRole("button", { name: "Thick", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("An elbow from the row: the connector is an elbow and the inspector shows Elbow", async ({ board }) => {
+  await board.press("a");
+  await board.toolRow("Connector choices").getByRole("button", { name: "Elbow", exact: true }).click();
+  await expect(board.style("Elbow")).toHaveAttribute("aria-pressed", "true");
+  await board.drag([[200, 300], [500, 500]]);
+  expect((await board.objects())[0]).toMatchObject({ type: "connector", route: "elbow" });
+});
+
+test("One switch in two places: the switch in the pen's row turns the toolbar's on too", async ({ board }) => {
+  const inRow = board.toolRow("Pen choices").getByRole("button", { name: "Recognise shapes", exact: true });
+  await inRow.click();
+  await expect(inRow).toHaveAttribute("aria-pressed", "true");
+  await expect(board.button("Recognise shapes")).toHaveAttribute("aria-pressed", "true");
+  expect(await board.tool()).toBe("Pen");
+});

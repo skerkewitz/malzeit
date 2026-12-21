@@ -10,7 +10,7 @@ about 95% of the time.
 ```
 +--------------------------------------------------------------+-----------+
 | [=] Board name          [ tools with their keys ]            | Inspector |
-|                                                              |  people,  |
+|                         [ the active tool's row ]            |  people,  |
 |                   +---------------------+                    |  Share    |
 |                   | quick bar           |                    |-----------|
 |                   +---------------------+                    |  style    |
@@ -28,11 +28,22 @@ sits at the edge: zoom and undo at the bottom left, the inspector on the right. 
 few times a session goes into the menu at the top left: open, save, export, a new board or room.
 
 **One button for a family of tools.** The six shapes share one toolbar button with one key,
-`R`: the button shows the shape last chosen, and a small arrow beside it opens a menu of the six.
-Line and arrow share the connector button the same way: `L` and `A` pick it with Line or Arrow,
-and it shows the one last chosen.
-The toolbar stays short, and a sketch that needs many boxes of one kind needs one choice. A
-choice of one value out of a few, such as the shape kind or the fill in the quick bar, is a
+`R`: the button shows the shape last chosen. Line and arrow share the connector button the same
+way: `L` and `A` pick it with Line or Arrow, and it shows the one last chosen.
+The toolbar stays short, and a sketch that needs many boxes of one kind needs one choice.
+
+**The active tool's choices in a row below the toolbar.** While the pen, the shape tool or the
+connector tool is active, a second row hangs centred below the toolbar, in the look of a
+floating panel, with that tool's choices all visible: the six shapes; Line, Arrow and the three
+routes for new connectors; the pen's six colours, three widths and the recognition switch. One
+click picks, the chosen ones look pressed, and the row goes away with another tool. The small
+arrow beside the pen, shape and connector buttons picks the tool and so opens its row; it
+opens no menu. The row is a shortcut to the inspector's tool section, which stays the full
+view: both show the same style, and fills, outlines and heads are only in the inspector. The
+recognition switch is one switch shown in two places, at the end of the toolbar and in the
+pen's row.
+
+A choice of one value out of a few in the quick bar, such as the shape kind or the fill, is a
 button that opens a small menu below it and closes after the pick; a popover beside the
 selection is for things that stay open, such as an image's details.
 
@@ -43,7 +54,8 @@ so a button is never only reachable by key.
 **Never cover what is being edited.** The quick bar goes above the selection, below it when
 there is no room above, and inside the board in any case. Popovers and the Mermaid source
 editor open beside their object, to the right, else the left, else below. While something is
-drawn, moved, written or the board is panned, the quick bar hides.
+drawn, moved, written or the board is panned, the quick bar hides. The quick bar shows only with
+Select and Lasso, which have no row, so it never ends up under the active tool's row.
 
 **Keep the frame quiet.** The board is white and is the page. The controls around it are small,
 grey and flat, in one look shared through the custom properties in `web/src/ui/global.css`;
@@ -89,7 +101,8 @@ Ask, in this order:
    those objects. If people will change it several times in a sketch, it also goes into the quick
    bar, as a button, a small menu or a popover, not as a field.
 2. **Is it a tool, something that makes new objects?** Then it goes into the toolbar with a key.
-   Its style for new objects goes into the inspector's tool section.
+   Its style for new objects goes into the inspector's tool section; the choices made most
+   often while drawing with it also go into its row below the toolbar.
 3. **Does it change the view or the history?** Then it goes to the bottom left.
 4. **Does it act on the whole board or the room?** Then it goes into the menu if it is used a few
    times a session, or into the inspector's room section if it is about the people.

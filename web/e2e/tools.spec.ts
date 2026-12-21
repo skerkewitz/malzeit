@@ -28,7 +28,7 @@ test("Keys on the buttons: each tool shows its key", async ({ board }) => {
 
 test("Only tools in the toolbar: no colours, widths, file, room or undo buttons", async ({ board }) => {
   const names = await board.toolbar().getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  expect(names).toEqual([...TOOLS.slice(0, 4), "Choose the shape", "Connector", "Choose the connector", ...TOOLS.slice(5), "Mermaid diagram", "Recognise shapes"]);
+  expect(names).toEqual([...TOOLS.slice(0, 3), "Choose the pen", "Shape", "Choose the shape", "Connector", "Choose the connector", ...TOOLS.slice(5), "Mermaid diagram", "Recognise shapes"]);
 });
 
 test("Pick a tool with the mouse: a click on a tool button picks it", async ({ board }) => {
@@ -53,9 +53,8 @@ test("Ellipse by key: O picks the shape tool with the ellipse, and R keeps it", 
   expect((await board.objects()).map(kindOf)).toEqual(["ellipse"]);
 });
 
-test("R keeps the chosen shape: the cylinder from the chooser", async ({ board, page }) => {
-  await board.button("Choose the shape").click();
-  await page.getByRole("menuitemradio", { name: "Cylinder" }).click();
+test("R keeps the chosen shape: the cylinder from the shape row", async ({ board }) => {
+  await board.chooseShape("Cylinder");
   expect(await board.tool()).toBe("Shape");
   await board.press("p");
   await board.press("r");

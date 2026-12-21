@@ -11,8 +11,8 @@ single key, so that switching costs no more than reaching for another pen.
 The toolbar (see "The controls around the board" in `page-layout`) SHALL hold one button each
 for select, lasso, pen, shape, connector, text, note and eraser, followed by the Mermaid button
 (see `mermaid-diagrams`) and the recognition switch (see `shape-recognition`), and nothing else.
-Each tool's button SHALL show its key in small letters. The button of the active tool SHALL look
-pressed, and each button SHALL name its tool and key when the pointer rests on it.
+The pen, shape and connector buttons SHALL have a small arrow that picks the tool. Each tool's
+button SHALL show its key, look pressed while active, and name its tool and key on hover.
 
 #### Scenario: Toolbar on load
 - **WHEN** the page has loaded
@@ -73,3 +73,17 @@ chosen shape, until the user picks another.
 #### Scenario: Several rectangles in a row
 - **WHEN** the shape tool with the rectangle is active and the user draws a rectangle
 - **THEN** the shape tool is still active, and the next drag draws another rectangle
+
+### Requirement: A row of choices for the active tool
+While the pen, the shape tool or the connector tool is active, a second row SHALL show below the
+toolbar with that tool's choices, picked with one click and the chosen ones pressed. It SHALL
+show when the tool is picked, by click, key or the small arrow, and SHALL go away when another
+tool is picked. The other tools have no row.
+
+#### Scenario: The row comes and goes
+- **WHEN** the user presses R, then V
+- **THEN** the shape row shows after R and is gone after V
+
+#### Scenario: The arrow opens the row
+- **WHEN** the select tool is active and the user clicks the small arrow beside the connector button
+- **THEN** the connector tool is active and its row shows Line, Arrow and the three routes
