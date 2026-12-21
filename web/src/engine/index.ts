@@ -24,6 +24,7 @@ export {
   type Picture,
   type PictureSettings,
 } from "./picture";
+export { definitionOf } from "./objects";
 export { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type RecognitionSettings } from "./recognize";
 export { DEFAULT_PEN, PEN_LIMITS, type PenSettings } from "./smoothing";
 export { GRID_STEPS, isObject, type Grid } from "./grid";

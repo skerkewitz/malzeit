@@ -73,9 +73,10 @@ for (const { screens, density } of BOARDS) {
     await page.frame();
     const mouse = page.page.mouse;
     await mouse.move(1920, 1080);
-    const pointer = page.page.evaluate(() => new Promise<number>((resolve) => document.addEventListener("pointerdown", (e) => resolve(e.pointerId), { once: true, capture: true })));
+    // Listening before the button goes down: a call still on its way to the page would miss it.
+    await page.page.evaluate(() => document.addEventListener("pointerdown", (e) => ((window as unknown as { benchPointer: number }).benchPointer = e.pointerId), { once: true, capture: true }));
     await mouse.down({ button: "middle" });
-    const pointerId = await pointer;
+    const pointerId = await page.page.evaluate(() => (window as unknown as { benchPointer: number }).benchPointer);
     const panFps = await page.page.evaluate(
       (pointerId) =>
         new Promise<number>((resolve) => {

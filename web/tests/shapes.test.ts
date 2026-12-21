@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { boxOfPoints, grownHeight, layoutShapeText, sample, SHAPE_KINDS, shapePaths, shapePolygon, svgPath, textArea, TEXT_MARGIN } from "../src/engine/shapes";
+import { boxOf } from "../src/engine/box";
+import { sample, svgPath } from "../src/engine/path";
+import { grownHeight, layoutShapeText, SHAPE_KINDS, shapePaths, shapePolygon, textArea, TEXT_MARGIN } from "../src/engine/shapes";
 import { LINE_HEIGHT, type Measure } from "../src/engine/text";
 import type { ShapeKind, ShapeObject } from "../src/engine/types";
 
@@ -19,7 +21,7 @@ describe("shapePaths (shape-tools spec, 'Six shapes')", () => {
 
   it("fills the box with every kind", () => {
     for (const { kind } of SHAPE_KINDS) {
-      const box = boxOfPoints(sample(shapePaths(shape(kind)).outline));
+      const box = boxOf(sample(shapePaths(shape(kind)).outline));
       expect([near(box.x, 100), near(box.y, 100), near(box.w, 200), near(box.h, 100)], kind).toEqual([true, true, true, true]);
     }
   });

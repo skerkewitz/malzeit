@@ -2,31 +2,14 @@
 // shapes (drawing-style and shape-tools specs).
 import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isShapeKind, TEXT_SIZES } from "./shapes";
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
+import { definitionOf } from "./objects";
+import { COLORS, isHeadShape, NOTE_COLORS } from "./palette";
 import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeKind, TextFit } from "./types";
-
-export const COLORS = [
-  { name: "Black", value: "#1e1e1e" },
-  { name: "Red", value: "#e03131" },
-  { name: "Blue", value: "#1971c2" },
-  { name: "Green", value: "#2f9e44" },
-  { name: "Orange", value: "#f08c00" },
-  { name: "Grey", value: "#868e96" },
-] as const;
 
 export const WIDTHS = [
   { name: "Thin", value: 1.5, textSize: 16 },
   { name: "Medium", value: 3, textSize: 24 },
   { name: "Thick", value: 6, textSize: 36 },
-] as const;
-
-/** The colours of sticky notes (sticky-notes spec); light, so dark text stays readable. */
-export const NOTE_COLORS = [
-  { name: "Yellow", value: "#ffec99" },
-  { name: "Orange", value: "#ffd8a8" },
-  { name: "Pink", value: "#fcc2d7" },
-  { name: "Purple", value: "#d0bfff" },
-  { name: "Blue", value: "#a5d8ff" },
-  { name: "Green", value: "#b2f2bb" },
 ] as const;
 
 /** A connector's heads, line style and route (drawing-style spec, "Connector style"). */
@@ -36,18 +19,6 @@ export interface ConnectorStyle {
   dash: DashStyle;
   route: Route;
 }
-
-/** The eight heads, in the order the inspector and the quick bar offer them. */
-export const HEAD_SHAPES: { value: HeadShape; name: string }[] = [
-  { value: "none", name: "No head" },
-  { value: "arrow", name: "Arrow" },
-  { value: "triangle", name: "Triangle" },
-  { value: "hollow-triangle", name: "Hollow triangle" },
-  { value: "diamond", name: "Diamond" },
-  { value: "hollow-diamond", name: "Hollow diamond" },
-  { value: "circle", name: "Circle" },
-  { value: "bar", name: "Bar" },
-];
 
 export const DASH_STYLES: { value: DashStyle; name: string }[] = [
   { value: "solid", name: "Solid" },
@@ -60,10 +31,6 @@ export const ROUTES: { value: Route; name: string }[] = [
   { value: "elbow", name: "Elbow" },
   { value: "curve", name: "Curved" },
 ];
-
-export function isHeadShape(v: unknown): v is HeadShape {
-  return HEAD_SHAPES.some((h) => h.value === v);
-}
 
 /** The heads of new connectors after choosing Line or Arrow (shape-tools spec). */
 export function headsFor(kind: "line" | "arrow"): Pick<ConnectorStyle, "startHead" | "endHead"> {
@@ -112,6 +79,8 @@ export function reconnected(object: BoardObject, changes: Partial<ConnectorStyle
   return next;
 }
 
+export { COLORS, HEAD_SHAPES, NOTE_COLORS } from "./palette";
+
 export interface Style {
   color: string;
   width: number;
@@ -138,16 +107,15 @@ export function textSizeFor(width: number): number {
 export function recoloured(object: BoardObject, color: string): BoardObject {
   if (NOTE_COLORS.some((c) => c.value === color)) return object.type === "note" ? { ...object, color } : object;
   if (!COLORS.some((c) => c.value === color)) return object;
-  return object.type === "note" || object.type === "mermaid" || object.type === "image" ? object : { ...object, color };
+  return definitionOf(object).look === "line" ? ({ ...object, color } as BoardObject) : object;
 }
 
 /** `object` at `width`: lines and shapes take the width, a text the size that goes with it;
  * notes, diagrams and images are left as they are, and so is everything for another value. */
 export function rewidened(object: BoardObject, width: number): BoardObject {
   if (!WIDTHS.some((w) => w.value === width)) return object;
-  if (object.type === "note" || object.type === "mermaid" || object.type === "image") return object;
   if (object.type === "text") return { ...object, size: textSizeFor(width) };
-  return { ...object, width };
+  return definitionOf(object).look === "line" ? ({ ...object, width } as BoardObject) : object;
 }
 
 /** A shape turned into `kind`, keeping its box, colours, outline and text; anything else is

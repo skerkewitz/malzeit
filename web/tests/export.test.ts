@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EXPORT_MARGIN, exportArea, pngScale, PNG_MAX_SIDE, toSvg } from "../src/engine/export";
-import { HALF_LEADING } from "../src/engine/render";
+import { HALF_LEADING } from "../src/engine/painter";
 import { LINE_HEIGHT, type Measure } from "../src/engine/text";
 import type { DiagramState } from "../src/engine/mermaid";
 import { pictureFrom, toBase64 } from "../src/engine/picture";
@@ -79,14 +79,14 @@ describe("toSvg", () => {
 
   it("draws a line", () => {
     const out = svg([{ id: "l", type: "connector", x1: 0, y1: 0, x2: 100, y2: 0, color: "#1e1e1e", width: 1.5 }]);
-    expect(out).toContain('<path d="M0 0L100 0" fill="none" stroke="#1e1e1e" stroke-width="1.5"');
+    expect(out).toContain('<path d="M0 0 L100 0" fill="none" stroke="#1e1e1e" stroke-width="1.5"');
   });
 
   it("draws an arrow with its head", () => {
     const out = svg([{ id: "a", type: "connector", endHead: "arrow", x1: 0, y1: 0, x2: 100, y2: 0, color: "#1971c2", width: 3 }]);
     // Head length 8 + 3 * 3 = 17 at 30 degrees: back 14.72, out 8.5.
-    expect(out).toContain('<path d="M0 0L100 0" fill="none" stroke="#1971c2" stroke-width="3"');
-    expect(out).toContain('<path d="M85.28 8.5L100 0L85.28 -8.5" fill="none" stroke="#1971c2" stroke-width="3"');
+    expect(out).toContain('<path d="M0 0 L100 0" fill="none" stroke="#1971c2" stroke-width="3"');
+    expect(out).toContain('<path d="M85.28 8.5 L100 0 L85.28 -8.5" fill="none" stroke="#1971c2" stroke-width="3"');
   });
 
   it("draws a dashed curved connector with a hollow diamond at its start (board-export spec)", () => {

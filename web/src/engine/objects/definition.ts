@@ -1,0 +1,35 @@
+// What the engine asks of a type of object. Each type answers in a file of its own beside this
+// one, so a new type is one file, its line in index.ts and its interface in types.ts.
+import type { Box, Transform } from "../box";
+import type { Painter } from "../painter";
+import type { Measure } from "../text";
+import type { Arranged, BoardObject } from "../types";
+import type { Raw } from "./checks";
+
+export interface ObjectDefinition<T extends BoardObject> {
+  /** A clean copy of `raw` with only the fields the type has besides those of Arranged, or null
+   * if it is not one malzeit draws. */
+  check(raw: Raw): Omit<T, keyof Arranged> | null;
+  /** The box it takes up, along the centre of its lines. */
+  bounds(o: T, measure: Measure): Box;
+  /** Points along its drawn shape, as a flat list x0, y0, x1, y1, ... */
+  outline(o: T, measure: Measure): number[];
+  /** How far (px, py) is from its drawn centre line; 0 inside what is filled. */
+  distance(o: T, px: number, py: number, measure: Measure): number;
+  /** Half the width of its line, which counts as touching it too. */
+  halfWidth(o: T): number;
+  transform(o: T, t: Transform): T;
+  /** Draws it; `withoutText` leaves out the text while that is being written in a field. */
+  draw(painter: Painter, o: T, measure: Measure, withoutText: boolean): void;
+  /** What its colours are: those of lines, with a width; those of paper; or its own, which
+   * restyling leaves alone (drawing-style spec, "Style applies to the selection"). */
+  look: "line" | "paper" | "own";
+  /** Whether ends of connectors stick to it (connectors spec). */
+  holdsEnds: boolean;
+  /** Whether it is resized only with its proportions kept (move-and-resize spec). */
+  keepsRatio: boolean;
+  /** Whether a double-click opens it for writing, a diagram's source included (selection spec). */
+  opens: boolean;
+  /** What a copy of it is as plain text, or empty (clipboard spec). */
+  words(o: T): string;
+}

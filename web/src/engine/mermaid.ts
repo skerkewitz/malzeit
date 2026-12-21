@@ -3,9 +3,11 @@
 // the clipboard cannot reach another host (ADR-6HK9Y204). The drawing is a cache; the source
 // is the object.
 import { FONT_FAMILY } from "./text";
-import type { Box } from "./transform";
+import type { Box } from "./box";
 
 /** The source of a newly inserted diagram. */
+/** The longest source malzeit takes, as long as Mermaid itself draws. */
+export const MAX_SOURCE = 50_000;
 export const STARTER_SOURCE = "flowchart LR\n  A[Start] --> B[End]";
 
 const INK = "#1e1e1e";

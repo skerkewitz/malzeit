@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkedObject, FORMAT_VERSION, MAX_SOURCE, parseBoard, readStored, serializeBoard, storedForm } from "../src/engine/format";
+import { checkedObject, FORMAT_VERSION, parseBoard, readStored, serializeBoard, storedForm } from "../src/engine/format";
+import { MAX_SOURCE } from "../src/engine/mermaid";
 import { encodePoints } from "../src/engine/strokes";
 import { pictureFrom, toBase64, type Picture } from "../src/engine/picture";
 import type { BoardObject, ImageObject, ConnectorObject, ShapeObject } from "../src/engine/types";
