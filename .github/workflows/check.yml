@@ -4,8 +4,9 @@ name: check
 # OpenSpec and ruff from this file. A check added here belongs there too.
 on:
   pull_request:
-  # A feature branch is squash-merged, so the push to develop is the only run of the merged
-  # result.
+  # A pull request's run checks its branch merged into the base as the base was then; other
+  # pull requests may land before it does, so the push to develop or main checks what is really
+  # there. A release pull request (head develop) runs twice on the same code; that is accepted.
   push:
     branches: [main, develop]
 
