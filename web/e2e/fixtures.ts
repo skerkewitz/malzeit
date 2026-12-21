@@ -1,5 +1,5 @@
 // The page under test, opened with ?test, and helpers that read the canvas and the board.
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { WRITE_DELAY } from "../src/ui/storage";
 
 export interface BoardObject {
@@ -204,8 +204,21 @@ export class Board {
 
   /** The name of the tool whose toolbar button looks pressed. */
   async tool(): Promise<string | null> {
-    const pressed = this.toolbar().locator("button[title*='('][aria-pressed='true']");
+    const pressed = this.toolbar().locator("button.tool[aria-pressed='true']");
     return (await pressed.count()) === 1 ? pressed.getAttribute("aria-label") : null;
+  }
+
+  /** The tooltip of `control`, shown by resting the pointer on it: "Name [key] detail", without
+   * the parts it does not have (page-layout spec, "Tooltips"). */
+  async tip(control: Locator): Promise<string> {
+    // Away first: a control the pointer is already on shows no tooltip after a press.
+    await this.page.mouse.move(480, 400);
+    await control.hover();
+    const tip = this.page.getByRole("tooltip");
+    await expect(tip).toBeVisible();
+    const part = async (name: string) => (await tip.locator(`.ui-tooltip-${name}`).allTextContents())[0];
+    const [name, key, detail] = [await part("name"), await part("key"), await part("detail")];
+    return [name, key && `[${key}]`, detail].filter(Boolean).join(" ");
   }
 
   /** The toolbar at the top centre (tool-selection spec). */
@@ -264,7 +277,7 @@ export class Board {
   }
 
   zoomDisplay() {
-    return this.page.getByTitle("Reset to 100%");
+    return this.page.getByRole("group", { name: "Zoom" }).locator(".value");
   }
 
   textField() {

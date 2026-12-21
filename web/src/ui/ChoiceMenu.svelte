@@ -19,10 +19,11 @@
   // text being written does not end.
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
+  import { tooltip, type Tip } from "./tooltip";
 
   let {
     label,
-    title,
+    tip,
     items,
     selected,
     onpick,
@@ -31,7 +32,8 @@
     open = $bindable(false),
   }: {
     label: string;
-    title: string;
+    /** What the button chooses, with the current choice. */
+    tip: Tip;
     items: readonly Choice[];
     selected: string | null;
     onpick: (value: string) => void;
@@ -67,7 +69,7 @@
   <button
     type="button"
     class={triggerClass}
-    {title}
+    use:tooltip={tip}
     aria-label={label}
     aria-haspopup="menu"
     aria-expanded={open}

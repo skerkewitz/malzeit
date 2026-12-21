@@ -36,6 +36,7 @@
   import type { Person } from "../room/session";
   import { copyText } from "./copy";
   import Icon from "./Icon.svelte";
+  import { tooltip } from "./tooltip";
   import ImageFields from "./ImageFields.svelte";
   import PeopleRow from "./PeopleRow.svelte";
   import { editSource, type SourceEditing } from "./sourceEditing";
@@ -157,9 +158,9 @@
 
 {#snippet share()}
   {#if inRoom}
-    <button type="button" class="share" title="Show the room's link to send" onclick={onlink}><Icon name="link" size={14} />Share</button>
+    <button type="button" class="share" use:tooltip={{ label: "Share", detail: "Shows the room's link to send" }} onclick={onlink}><Icon name="link" size={14} />Share</button>
   {:else}
-    <button type="button" class="share" title="Share the board" onclick={onshare}><Icon name="link" size={14} />Share</button>
+    <button type="button" class="share" use:tooltip={{ label: "Share", detail: "Turns the board into a room" }} onclick={onshare}><Icon name="link" size={14} />Share</button>
   {/if}
 {/snippet}
 
@@ -167,7 +168,7 @@
   {#if collapsed}
     {#if inRoom}<PeopleRow {people} {you} {following} {onfollow} />{/if}
     {@render share()}
-    <button type="button" class="ui-icon-btn quiet" title="Show the inspector" aria-label="Expand inspector" onclick={toggle}><Icon name="panel" /></button>
+    <button type="button" class="ui-icon-btn quiet" use:tooltip={{ label: "Show the inspector" }} aria-label="Expand inspector" onclick={toggle}><Icon name="panel" /></button>
   {:else}
     <header>
       {#if inRoom}
@@ -177,7 +178,7 @@
       {/if}
       <span class="spacer"></span>
       {@render share()}
-      <button type="button" class="ui-icon-btn quiet" title="Hide the inspector" aria-label="Collapse inspector" onclick={toggle}><Icon name="panel" /></button>
+      <button type="button" class="ui-icon-btn quiet" use:tooltip={{ label: "Hide the inspector" }} aria-label="Collapse inspector" onclick={toggle}><Icon name="panel" /></button>
     </header>
 
     <div class="sections">
@@ -217,7 +218,7 @@
             {#if diagram.error}
               <pre class="error" role="status">{diagram.error}</pre>
             {/if}
-            <button type="button" class="ui-button" onclick={() => diagram && oneditor(diagram.id)}>
+            <button type="button" class="ui-button" use:tooltip={{ label: "Open editor", detail: "Edits the source in a larger window" }} onclick={() => diagram && oneditor(diagram.id)}>
               <Icon name="edit" size={14} />Open editor
             </button>
           </section>
@@ -229,7 +230,7 @@
         {:else if strokes}
           <section>
             <h3 class="ui-title">Shapes</h3>
-            <button type="button" class="ui-button" onclick={tidyUp}>Tidy up</button>
+            <button type="button" class="ui-button" use:tooltip={{ label: "Tidy up", detail: "Turns strokes that look like shapes into shapes" }} onclick={tidyUp}>Tidy up</button>
             {#if nothingFound}
               <p class="ui-hint" role="status">No shape found.</p>
             {/if}
@@ -270,13 +271,14 @@
                 <button
                   type="button"
                   class="ui-button"
+                  use:tooltip={{ label: "Copy the link" }}
                   onclick={() => copy(link, document.getElementById(`room-link-${i}`) as HTMLInputElement)}>{copied === link ? "Copied" : "Copy"}</button
                 >
               </div>
             {/each}
             <div class="pair">
-              <button type="button" class="ui-button" onclick={onnew}><Icon name="newBoard" size={14} />New room</button>
-              <button type="button" class="ui-button" aria-label="Leave" title="Leave the room" onclick={onleave}><Icon name="leave" size={14} />Leave</button>
+              <button type="button" class="ui-button" use:tooltip={{ label: "New room", detail: "Leaves this one and starts an empty one" }} onclick={onnew}><Icon name="newBoard" size={14} />New room</button>
+              <button type="button" class="ui-button" aria-label="Leave" use:tooltip={{ label: "Leave the room", detail: "Goes back to your own board" }} onclick={onleave}><Icon name="leave" size={14} />Leave</button>
             </div>
           </section>
         {/if}

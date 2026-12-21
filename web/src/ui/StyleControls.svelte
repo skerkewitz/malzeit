@@ -9,7 +9,9 @@
   import { COLORS, FILL_COLORS, NOTE_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES, WIDTHS, type OutlineStyle, type ShapeKind, type TextFit } from "../engine";
   import ChoiceMenu, { type Choice } from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
+  import { KEYS } from "./keys";
   import type { StyleChoice } from "./styleChoice";
+  import { tooltip } from "./tooltip";
 
   let {
     choice,
@@ -52,10 +54,11 @@
   let colors = $derived(choice.kind === "note" ? NOTE_COLORS : COLORS);
   let shape = $derived(choice.shape);
 
-  const kindChoices: Choice[] = SHAPE_KINDS.map((k) => ({ value: k.kind, name: k.name, icon: k.kind, ...(k.kind === "ellipse" ? { key: "O" } : {}) }));
+  const kindChoices: Choice[] = SHAPE_KINDS.map((k) => ({ value: k.kind, name: k.name, icon: k.kind, ...(k.kind === "ellipse" ? { key: KEYS.ellipse } : {}) }));
   const fillChoices: Choice[] = [{ value: "none", name: "No fill", swatch: "none" }, ...FILL_COLORS.map((c) => ({ value: c.value, name: c.name, swatch: c.value }))];
 
   const pickFill = (value: string) => onfill(value === "none" ? null : value);
+  const nameOf = (choices: Choice[], value: string | null) => choices.find((c) => c.value === value)?.name ?? "Mixed";
   const kindName = (kind: ShapeKind | null) => SHAPE_KINDS.find((k) => k.kind === kind)?.name ?? "Mixed";
   const fillName = (fill: string | null) => (fill === null ? "Mixed" : fillChoices.find((c) => c.value === fill)?.name ?? "Other fill");
 
@@ -70,7 +73,7 @@
       <button
         type="button"
         class="ui-swatch"
-        title={c.name}
+        use:tooltip={{ label: c.name }}
         aria-label={c.name}
         aria-pressed={choice.color === c.value}
         onmousedown={keepFocus}
@@ -87,7 +90,7 @@
     {#each WIDTHS as w (w.value)}
       <button
         type="button"
-        title={w.name}
+        use:tooltip={{ label: w.name }}
         aria-label={w.name}
         aria-pressed={choice.width === w.value}
         onmousedown={keepFocus}
@@ -105,22 +108,22 @@
 
 {#if choice.kind && layout === "bar"}
   {#if shape && choice.onlyShapes}
-    <ChoiceMenu label="Shape" title="Shape: {kindName(shape.kind)}" items={kindChoices} selected={shape.kind} onpick={(v) => onkind(v as ShapeKind)} triggerClass="ui-icon-btn ui-small menu-btn">
+    <ChoiceMenu label="Shape" tip={{ label: "Shape", detail: kindName(shape.kind) }} items={kindChoices} selected={shape.kind} onpick={(v) => onkind(v as ShapeKind)} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<Icon name={shape?.kind ?? "shapes"} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
-    <ChoiceMenu label="Fill" title="Fill: {fillName(shape.fill)}" items={fillChoices} selected={shape.fill} onpick={pickFill} triggerClass="ui-icon-btn ui-small menu-btn">
+    <ChoiceMenu label="Fill" tip={{ label: "Fill", detail: fillName(shape.fill) }} items={fillChoices} selected={shape.fill} onpick={pickFill} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}{@render fillSwatch(shape?.fill ?? null)}<Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
     <span class="ui-divider"></span>
   {/if}
   {#if connector && choice.onlyConnectors}
-    <ChoiceMenu label="Start" title="Start head" items={startChoices} selected={connector.startHead} onpick={(v) => onconnector({ startHead: v as ConnectorStyle["startHead"] })} triggerClass="ui-icon-btn ui-small menu-btn">
+    <ChoiceMenu label="Start" tip={{ label: "Start head", detail: nameOf(startChoices, connector.startHead) }} items={startChoices} selected={connector.startHead} onpick={(v) => onconnector({ startHead: v as ConnectorStyle["startHead"] })} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<Icon name={headIcon("start", connector?.startHead ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
-    <ChoiceMenu label="Route" title="Route" items={routeChoices} selected={connector.route} onpick={(v) => onconnector({ route: v as ConnectorStyle["route"] })} triggerClass="ui-icon-btn ui-small menu-btn">
+    <ChoiceMenu label="Route" tip={{ label: "Route", detail: nameOf(routeChoices, connector.route) }} items={routeChoices} selected={connector.route} onpick={(v) => onconnector({ route: v as ConnectorStyle["route"] })} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<Icon name={routeIcon(connector?.route ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
-    <ChoiceMenu label="End" title="End head" items={endChoices} selected={connector.endHead} onpick={(v) => onconnector({ endHead: v as ConnectorStyle["endHead"] })} triggerClass="ui-icon-btn ui-small menu-btn">
+    <ChoiceMenu label="End" tip={{ label: "End head", detail: nameOf(endChoices, connector.endHead) }} items={endChoices} selected={connector.endHead} onpick={(v) => onconnector({ endHead: v as ConnectorStyle["endHead"] })} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<Icon name={headIcon("end", connector?.endHead ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
     <span class="ui-divider"></span>
@@ -136,7 +139,7 @@
       <span class="ui-key">Shape</span>
       <div class="ui-segments" role="group" aria-label="Shape">
         {#each SHAPE_KINDS as k (k.kind)}
-          <button type="button" title={k.name} aria-label={k.name} aria-pressed={shape.kind === k.kind} onmousedown={keepFocus} onclick={() => onkind(k.kind)}>
+          <button type="button" use:tooltip={{ label: k.name, key: k.kind === "ellipse" ? KEYS.ellipse : undefined }} aria-label={k.name} aria-pressed={shape.kind === k.kind} onmousedown={keepFocus} onclick={() => onkind(k.kind)}>
             <Icon name={k.kind} size={15} />
           </button>
         {/each}
@@ -159,7 +162,7 @@
       <span class="ui-key">Start</span>
       <div class="ui-segments heads" role="group" aria-label="Start head">
         {#each startChoices as h (h.value)}
-          <button type="button" title={h.name} aria-label="Start: {h.name}" aria-pressed={c.startHead === h.value} onmousedown={keepFocus} onclick={() => onconnector({ startHead: h.value as ConnectorStyle["startHead"] })}>
+          <button type="button" use:tooltip={{ label: h.name }} aria-label="Start: {h.name}" aria-pressed={c.startHead === h.value} onmousedown={keepFocus} onclick={() => onconnector({ startHead: h.value as ConnectorStyle["startHead"] })}>
             <Icon name={h.icon ?? "endNone"} size={16} />
           </button>
         {/each}
@@ -169,7 +172,7 @@
       <span class="ui-key">End</span>
       <div class="ui-segments heads" role="group" aria-label="End head">
         {#each endChoices as h (h.value)}
-          <button type="button" title={h.name} aria-label="End: {h.name}" aria-pressed={c.endHead === h.value} onmousedown={keepFocus} onclick={() => onconnector({ endHead: h.value as ConnectorStyle["endHead"] })}>
+          <button type="button" use:tooltip={{ label: h.name }} aria-label="End: {h.name}" aria-pressed={c.endHead === h.value} onmousedown={keepFocus} onclick={() => onconnector({ endHead: h.value as ConnectorStyle["endHead"] })}>
             <Icon name={h.icon ?? "endNone"} size={16} />
           </button>
         {/each}
@@ -179,7 +182,7 @@
       <span class="ui-key">Line</span>
       <div class="ui-segments" role="group" aria-label="Line style">
         {#each DASH_STYLES as d (d.value)}
-          <button type="button" title={d.name} aria-label={d.name} aria-pressed={c.dash === d.value} onmousedown={keepFocus} onclick={() => onconnector({ dash: d.value })}>
+          <button type="button" use:tooltip={{ label: d.name }} aria-label={d.name} aria-pressed={c.dash === d.value} onmousedown={keepFocus} onclick={() => onconnector({ dash: d.value })}>
             <Icon name={d.value} size={16} />
           </button>
         {/each}
@@ -189,7 +192,7 @@
       <span class="ui-key">Route</span>
       <div class="ui-segments" role="group" aria-label="Route">
         {#each routeChoices as r (r.value)}
-          <button type="button" title={r.name} aria-label={r.name} aria-pressed={c.route === r.value} onmousedown={keepFocus} onclick={() => onconnector({ route: r.value as ConnectorStyle["route"] })}>
+          <button type="button" use:tooltip={{ label: r.name }} aria-label={r.name} aria-pressed={c.route === r.value} onmousedown={keepFocus} onclick={() => onconnector({ route: r.value as ConnectorStyle["route"] })}>
             <Icon name={r.icon ?? "routeStraight"} size={16} />
           </button>
         {/each}
@@ -201,7 +204,7 @@
       <span class="ui-key">Outline</span>
       <div class="ui-segments" role="group" aria-label="Outline style">
         {#each OUTLINE_STYLES as o (o.value)}
-          <button type="button" title={o.name} aria-label={o.name} aria-pressed={shape.outline === o.value} onmousedown={keepFocus} onclick={() => onoutline(o.value)}>
+          <button type="button" use:tooltip={{ label: o.name }} aria-label={o.name} aria-pressed={shape.outline === o.value} onmousedown={keepFocus} onclick={() => onoutline(o.value)}>
             <Icon name={o.value} size={16} />
           </button>
         {/each}
@@ -211,7 +214,7 @@
       <span class="ui-key">Fill</span>
       <div class="ui-swatches" role="group" aria-label="Fill">
         {#each fillChoices as c (c.value)}
-          <button type="button" class="ui-swatch" title={c.name} aria-label={c.name} aria-pressed={shape.fill === c.value} onmousedown={keepFocus} onclick={() => pickFill(c.value)}>
+          <button type="button" class="ui-swatch" use:tooltip={{ label: c.name }} aria-label={c.name} aria-pressed={shape.fill === c.value} onmousedown={keepFocus} onclick={() => pickFill(c.value)}>
             {@render fillSwatch(c.value)}
           </button>
         {/each}
@@ -223,7 +226,7 @@
         <span class="ui-key">Text size</span>
         <div class="ui-segments" role="group" aria-label="Text size">
           {#each TEXT_SIZES as t (t.value)}
-            <button type="button" title={t.name} aria-label="{t.name} text" aria-pressed={text.size === t.value} onmousedown={keepFocus} onclick={() => ontextsize(t.value)}>
+            <button type="button" use:tooltip={{ label: t.name }} aria-label="{t.name} text" aria-pressed={text.size === t.value} onmousedown={keepFocus} onclick={() => ontextsize(t.value)}>
               <span class="size" style:font-size="{t.value / 2.4}px">A</span>
             </button>
           {/each}
@@ -233,7 +236,7 @@
         <span class="ui-key">Text fit</span>
         <div class="ui-segments" role="group" aria-label="Text fit">
           {#each TEXT_FITS as f (f.value)}
-            <button type="button" title={f.name} aria-label={f.name} aria-pressed={text.fit === f.value} onmousedown={keepFocus} onclick={() => onfit(f.value)}>
+            <button type="button" use:tooltip={{ label: f.name }} aria-label={f.name} aria-pressed={text.fit === f.value} onmousedown={keepFocus} onclick={() => onfit(f.value)}>
               <span class="label">{f.name}</span>
             </button>
           {/each}

@@ -103,3 +103,18 @@ export function grab(e: PointerEvent, from: Rect | null, area: Size, to: (p: Poi
   grip.addEventListener("pointerup", end);
   grip.addEventListener("pointercancel", end);
 }
+
+/** The space between a control and its tooltip, which the tooltip's arrow bridges. */
+const TIP_GAP = 8;
+/** The arrow's least distance from the tooltip's corners. */
+const TIP_CORNER = 10;
+
+/** A tooltip's place: centred above its control, below it when there is no room above, and moved
+ * sideways to stay inside `area`. `arrow` is where along it the arrow points at the control. */
+export function tipPlace(control: Rect, tip: Size, area: Size): Point & { below: boolean; arrow: number } {
+  const above = control.y - TIP_GAP - tip.h;
+  const below = above < 4;
+  const middle = control.x + control.w / 2;
+  const x = clamp(middle - tip.w / 2, 4, area.w - tip.w - 4);
+  return { x, y: below ? control.y + control.h + TIP_GAP : above, below, arrow: clamp(middle - x, TIP_CORNER, tip.w - TIP_CORNER) };
+}

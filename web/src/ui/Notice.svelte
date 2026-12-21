@@ -1,6 +1,8 @@
 <script lang="ts">
   // A short message at the bottom of the window, such as why a file was not opened
   // (board-files and board-storage specs). It goes after a while or with its close button.
+  import { tooltip } from "./tooltip";
+
   let { message, ondismiss }: { message: string; ondismiss: () => void } = $props();
 
   $effect(() => {
@@ -12,7 +14,7 @@
 
 <div class="notice" role="alert">
   <span>{message}</span>
-  <button type="button" aria-label="Dismiss" title="Dismiss" onclick={ondismiss}>×</button>
+  <button type="button" aria-label="Dismiss" use:tooltip={{ label: "Dismiss" }} onclick={ondismiss}>×</button>
 </div>
 
 <style>

@@ -227,7 +227,7 @@ test.describe("Moving and pinning", () => {
     await rect(board, 400, 300, 560, 400);
     await select(board, 400, 350);
     const before = await box(board.quickBar());
-    const grip = await box(board.quickBar().getByTitle("Drag to move"));
+    const grip = await box(board.quickBar().locator(".ui-grip"));
     await board.drag([[grip.x + grip.width / 2, grip.y + grip.height / 2], [grip.x + grip.width / 2 + 200, grip.y + grip.height / 2]]);
     const after = await box(board.quickBar());
     expect(after.x).toBeCloseTo(before.x + 200, 0);
@@ -240,7 +240,7 @@ test.describe("Moving and pinning", () => {
     // Away from the window's edge, so the bar of shapes, wider with kind and fill, fits above it.
     await ellipse(board, 300, 500, 400, 600);
     await select(board, 400, 350);
-    const grip = await box(board.quickBar().getByTitle("Drag to move"));
+    const grip = await box(board.quickBar().locator(".ui-grip"));
     await board.drag([[grip.x + 5, grip.y + 5], [grip.x + 205, grip.y + 5]]);
     await select(board, 300, 550);
     const b = await box(board.quickBar());
@@ -346,8 +346,8 @@ test.describe("Shapes in the quick bar", () => {
     await board.press("Control+a");
     const bar = board.quickBar();
     expect(await buttons(bar)).toEqual(["Shape", "Fill", "Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick", "Delete", "More", "Pin the quick bar"]);
-    await expect(bar.getByRole("button", { name: "Shape" })).toHaveAttribute("title", "Shape: Mixed");
-    await expect(bar.getByRole("button", { name: "Fill" })).toHaveAttribute("title", "Fill: Light blue");
+    expect(await board.tip(bar.getByRole("button", { name: "Shape" }))).toBe("Shape Mixed");
+    expect(await board.tip(bar.getByRole("button", { name: "Fill" }))).toBe("Fill Light blue");
     await bar.getByRole("button", { name: "Shape" }).click();
     const kinds = page.getByRole("menu", { name: "Shape" }).getByRole("menuitemradio");
     await expect(kinds).toHaveCount(6);

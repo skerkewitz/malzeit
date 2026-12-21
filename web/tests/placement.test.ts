@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barPlace, GAP, keepInside, linkLine, MARGIN, popoverPlace } from "../src/ui/placement";
+import { barPlace, GAP, keepInside, linkLine, MARGIN, popoverPlace, tipPlace } from "../src/ui/placement";
 
 const area = { w: 960, h: 800 };
 const bands = { top: 60, bottom: 60 };
@@ -62,5 +62,22 @@ describe("keepInside and linkLine", () => {
       { x: 300, y: 20 },
     ]);
     expect(linkLine({ x: 0, y: 0, w: 100, h: 40 }, { x: 105, y: 0, w: 100, h: 40 })).toBeNull();
+  });
+});
+
+describe("tipPlace (page-layout spec, 'Where a tooltip goes')", () => {
+  const tip = { w: 100, h: 24 };
+
+  it("centres the tooltip above the control, with the arrow in its middle", () => {
+    expect(tipPlace({ x: 400, y: 300, w: 28, h: 28 }, tip, area)).toEqual({ x: 364, y: 268, below: false, arrow: 50 });
+  });
+
+  it("goes below a control at the top", () => {
+    expect(tipPlace({ x: 400, y: 14, w: 28, h: 28 }, tip, area)).toMatchObject({ y: 50, below: true });
+  });
+
+  it("stays inside at the sides, with the arrow still at the control", () => {
+    expect(tipPlace({ x: 6, y: 300, w: 28, h: 28 }, tip, area)).toMatchObject({ x: 4, arrow: 16 });
+    expect(tipPlace({ x: 926, y: 300, w: 28, h: 28 }, tip, area)).toMatchObject({ x: 856, arrow: 84 });
   });
 });
