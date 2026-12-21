@@ -87,7 +87,7 @@ const at = (board: Board, id: string) => board.objects.find((o) => o.id === id) 
 function fromOthers(board: Board, patches: Patch[]): BoardObject[] {
   const shared = [...board.sharedObjects()];
   for (const p of patches) {
-    if ("add" in p) shared.push(p.add);
+    if ("add" in p) shared.push(p.add as BoardObject);
     else if ("remove" in p) shared.splice(shared.findIndex((o) => o.id === p.remove), 1);
     else {
       const i = shared.findIndex((o) => o.id === p.set);

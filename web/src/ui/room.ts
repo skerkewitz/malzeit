@@ -1,6 +1,6 @@
 // Room links, the screen name the browser remembers, and the room interface's requests that
 // are not part of the transport (rooms spec).
-import { FORMAT_VERSION, storedObject, type BoardObject } from "../engine";
+import { FORMAT_VERSION, storedObject, type BoardEntry } from "../engine";
 
 const NAME_KEY = "malzeit.name";
 /** The longest screen name (rooms spec, "Screen names and colours"). */
@@ -53,7 +53,7 @@ export class CreateError extends Error {
 
 /** Creates a room with `objects` on the server; resolves to its id. Rejects with a
  * CreateError when the server refuses. */
-export async function createRoom(objects: BoardObject[]): Promise<string> {
+export async function createRoom(objects: BoardEntry[]): Promise<string> {
   const response = await fetch("/api/rooms", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

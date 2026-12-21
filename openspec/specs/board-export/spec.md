@@ -171,3 +171,10 @@ so that the file shows it without malzeit and without network access.
 #### Scenario: An image in an SVG
 - **WHEN** the user exports a board with a pasted screenshot as SVG and opens the file without network access
 - **THEN** the SVG shows the screenshot in the image's place
+
+### Requirement: The grid is not exported
+An exported image SHALL NOT show the grid.
+
+#### Scenario: Export with the grid on
+- **WHEN** the grid is on and the user exports a board with one rectangle as SVG
+- **THEN** the image shows the rectangle alone

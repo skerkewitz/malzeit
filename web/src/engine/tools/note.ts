@@ -4,6 +4,7 @@
 import { toScreen } from "../camera";
 import { newId } from "../ids";
 import { fitNote, NOTE_PADDING, NOTE_SIZE } from "../note";
+import { snapCorner } from "../snap";
 import { LINE_HEIGHT } from "../text";
 import type { NoteObject } from "../types";
 import { EditField } from "./field";
@@ -80,11 +81,12 @@ export class NoteTool extends WritingTool {
       id = original.id;
     } else {
       const half = NOTE_SIZE / 2;
+      // Its corner goes onto the grid when that is on (layout spec).
+      const corner = snapCorner({ x: p.x - half, y: p.y - half }, { boxes: [], step: this.ctx.snapTargets(new Set()).step }, 0);
       const note: NoteObject = {
         id: newId(),
         type: "note",
-        x: p.x - half,
-        y: p.y - half,
+        ...corner,
         w: NOTE_SIZE,
         h: NOTE_SIZE,
         text: "",

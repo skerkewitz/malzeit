@@ -9,7 +9,7 @@ smaller, without drawing them again.
 
 ### Requirement: Move by dragging
 With the Select or Lasso tool, dragging a selected object SHALL move every selected object by
-the same distance, following the pointer. Dragging an object that is not selected SHALL first
+the same distance, following the pointer and snapping (see `layout`). Dragging an object that is not selected SHALL first
 make it the only selected object and then move it. A press and release that moves the pointer
 less than 3 screen pixels SHALL NOT move anything.
 

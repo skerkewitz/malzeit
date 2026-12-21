@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Op } from "../src/engine/board";
 import { applyPatches, diff, IndexedObjects, patchesOf, type Patch } from "../src/engine/patch";
-import type { BoardObject, ConnectorObject } from "../src/engine/types";
+import type { BoardEntry, BoardObject, ConnectorObject } from "../src/engine/types";
 
 const w = (o: BoardObject, props: Record<string, unknown>) => ({ ...o, ...props }) as BoardObject;
 
@@ -101,7 +101,7 @@ describe("applyPatches", () => {
 
 /** The rules of applying patches as plainly as they read: a search of the board for each
  * patch. The server's tests check its Board against the same rules. */
-function applyBySearch(objects: BoardObject[], patches: readonly Patch[]): void {
+function applyBySearch(objects: BoardEntry[], patches: readonly Patch[]): void {
   for (const p of patches) {
     if ("add" in p) {
       if (objects.some((o) => o.id === p.add.id)) continue;

@@ -231,6 +231,10 @@ test("make the fixtures of this version", async ({ page }) => {
   await page.keyboard.press("Escape");
   await frame(page);
 
+  // From format 9: the board's grid, with large squares.
+  if (await press(page, "Grid size")) await page.getByRole("menuitemradio", { name: "Large", exact: true }).click();
+  await frame(page);
+
   const held = await objects(page);
   const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
   await download.saveAs(join(OUT!, `${VERSION}.malzeit`));

@@ -35,7 +35,7 @@ certain.
 |---|---|---|---|---|
 | Frames or sections | Yes | Yes | Yes | No |
 | Group, lock, bring to front or back | Yes | Yes | Yes | Yes: groups within groups, locks, front, back and one step past what overlaps |
-| Align, distribute, snap, grid | Yes | Yes | Yes | No, only arrow ends snap |
+| Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, and to a grid in three sizes that belongs to the board; not yet to equal gaps |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
 | Search on the board | Yes | Yes | Yes | No |
 | Selection, undo, copy and paste | Yes | Yes | Yes | Yes, with per-person undo in rooms |
@@ -81,7 +81,6 @@ it would work before it can be planned. **Good for now** works, could be better,
 
 | Feature | Notes |
 |---|---|
-| Align, distribute, snap, grid | A big gap. |
 | Frames | Every comparable tool has them, and they structure a large board. |
 
 ### Later
@@ -129,7 +128,7 @@ The second version builds on itself, so the order matters:
 1. Shapes, text in shapes and connectors. All three change what an object on the board can be,
    and the file format with it. All three are built.
 2. Group, lock, bring to front or back. Built.
-3. Align, distribute, snap and grid.
+3. Align, distribute, snap and grid. Built.
 4. Frames, which hold other objects.
 
 Libraries come after that, because a library piece is a group of shapes.

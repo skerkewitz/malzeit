@@ -4,11 +4,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FORMAT_VERSION, parseBoard, serializeBoard } from "../src/engine/format";
 import type { Picture } from "../src/engine/picture";
-import type { BoardObject } from "../src/engine/types";
+import type { BoardEntry } from "../src/engine/types";
 import { restoreBoard } from "../src/ui/storage";
-import { expectedObjects as expected, fixture, VERSIONS, type Kept } from "./fixtures/old-versions";
+import { expectedGrid, expectedObjects, fixture, VERSIONS, type Kept } from "./fixtures/old-versions";
 
-function opened(version: string): { objects: BoardObject[]; pictures: Picture[] } {
+/** The board's list: the grid's entry, if there is one, and the objects. */
+const expected = (version: string) => [...expectedGrid(version), ...expectedObjects(version)];
+
+function opened(version: string): { objects: BoardEntry[]; pictures: Picture[] } {
   const board = parseBoard(fixture(`${version}.malzeit`));
   if ("error" in board) throw new Error(`${version}.malzeit: ${board.error}`);
   return board;

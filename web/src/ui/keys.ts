@@ -1,11 +1,11 @@
-// How a key is written on a control: Ctrl and Shift on Windows and Linux, ⌘ and ⇧ on macOS,
+// How a key is written on a control: Ctrl, Alt and Shift on Windows and Linux, ⌘, ⌥ and ⇧ on macOS,
 // as the menus show them (ui-philosophy, "Show the keys").
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
 /** `keys` as "Ctrl+Shift+E" written for this platform. */
 export function keyLabel(keys: string): string {
-  return MAC ? keys.replace("Ctrl+", "⌘").replace("Shift+", "⇧") : keys;
+  return MAC ? keys.replace("Ctrl+", "⌘").replace("Alt+", "⌥").replace("Shift+", "⇧") : keys;
 }
 
 /** The keys that more than one control shows, so that a menu and a tooltip never disagree. */
@@ -23,6 +23,7 @@ export const KEYS = {
   backward: keyLabel("Shift+PgDn"),
   back: "PgDn",
   lock: keyLabel("Ctrl+Shift+L"),
+  grid: "G",
   ellipse: "O",
   line: "L",
   arrow: "A",

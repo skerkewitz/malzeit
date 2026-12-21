@@ -81,10 +81,14 @@ often and are only in the inspector.
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
 clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, Edit source), then
 arranging (Group or Ungroup, the drawing order, Lock), then export, and Delete last. A new action
-on a selection, such as aligning or copying a style,
+on a selection, such as copying a style,
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
 Delete and Edit source have. Actions on the board rather than on a selection, such as Paste and
 Select all, stay out of it.
+
+**Aligning has a menu of its own.** Its eight ways would double the length of More, so the quick bar
+has Align beside Delete when several objects are selected, a menu of the same look with a key for
+each item. The inspector shows the same eight as one row of buttons.
 
 **Locked objects show how to unlock them, and nothing that would not work.** Their quick bar holds
 Unlock, spelled out, and More; the inspector shows Unlock in place of colours and widths; and they
@@ -117,7 +121,8 @@ Ask, in this order:
 2. **Is it a tool, something that makes new objects?** Then it goes into the toolbar with a key.
    Its style for new objects goes into the inspector's tool section; the choices made most
    often while drawing with it also go into its row below the toolbar.
-3. **Does it change the view or the history?** Then it goes to the bottom left.
+3. **Does it change the view or the history, or how the board takes the pointer, such as the grid and
+   snapping?** Then it goes to the bottom left.
 4. **Does it act on the whole board or the room?** Then it goes into the menu if it is used a few
    times a session, or into the inspector's room section if it is about the people.
 5. **Does it open something larger, an editor or a dialog?** Then it opens beside the object it

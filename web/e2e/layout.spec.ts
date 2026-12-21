@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 const VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
 
-test("On load; Bottom left on load: toolbar at the top centre, menu and name at the top left, zoom and undo at the bottom left, inspector on the right", async ({ board, page }) => {
+test("On load; Bottom left on load: toolbar at the top centre, menu and name at the top left, zoom, undo and snapping at the bottom left, inspector on the right", async ({ board, page }) => {
   const width = 960;
   const tools = (await toolbar(page).boundingBox())!;
   expect(Math.abs(tools.x + tools.width / 2 - width / 2)).toBeLessThan(2);
@@ -16,11 +16,13 @@ test("On load; Bottom left on load: toolbar at the top centre, menu and name at 
     expect(box.x).toBeLessThan(300);
     expect(box.y).toBeLessThan(40);
   }
-  for (const control of [page.getByRole("group", { name: "Zoom" }), page.getByRole("group", { name: "History" })]) {
+  for (const control of [page.getByRole("group", { name: "Zoom" }), page.getByRole("group", { name: "History" }), page.getByRole("group", { name: "Snapping" })]) {
     const box = (await control.boundingBox())!;
     expect(box.x).toBeLessThan(300);
     expect(box.y + box.height).toBeGreaterThan(760);
   }
+  await expect(page.getByRole("button", { name: "Grid", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Snap to objects" })).toHaveAttribute("aria-pressed", "true");
   expect((await board.inspector().boundingBox())!.x).toBe(width);
 });
 

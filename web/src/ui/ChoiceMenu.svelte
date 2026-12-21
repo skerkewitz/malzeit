@@ -13,7 +13,7 @@
 </script>
 
 <script lang="ts">
-  // A button that opens a small menu of choices below it, such as the shapes on the tool bar's
+  // A button that opens a small menu of choices below or above it, such as the shapes on the tool bar's
   // shape button and the kind and fill in the quick bar. Picking one closes the menu; so do
   // Escape, wherever the focus is, and a press outside it. The focus stays where it was, so a
   // text being written does not end.
@@ -29,6 +29,7 @@
     onpick,
     trigger,
     triggerClass = "",
+    above = false,
     open = $bindable(false),
   }: {
     label: string;
@@ -39,6 +40,8 @@
     onpick: (value: string) => void;
     trigger: Snippet;
     triggerClass?: string;
+    /** Opens above the button, for one at the bottom of the page. */
+    above?: boolean;
     open?: boolean;
   } = $props();
 
@@ -79,7 +82,7 @@
     {@render trigger()}
   </button>
   {#if open}
-    <div class="menu ui-panel" role="menu" aria-label={label}>
+    <div class="menu ui-panel" class:above role="menu" aria-label={label}>
       {#each items as item (item.value)}
         <button type="button" role="menuitemradio" aria-checked={selected === item.value} aria-label={item.name} onmousedown={keepFocus} onclick={() => pick(item.value)}>
           {#if item.icon}<Icon name={item.icon} size={18} />{/if}
@@ -107,6 +110,11 @@
     z-index: 5;
     min-width: 160px;
     padding: 4px;
+  }
+
+  .menu.above {
+    top: auto;
+    bottom: calc(100% + 6px);
   }
 
   [role="menuitemradio"] {
