@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copiesAt, fromHtml, toClipboard } from "../src/engine/clipboard";
+import { copiesAt, DUPLICATE_GAP, duplicatesOf, fromHtml, toClipboard } from "../src/engine/clipboard";
 import { FORMAT_VERSION } from "../src/engine/format";
 import { pictureFrom } from "../src/engine/picture";
 import type { Measure } from "../src/engine/text";
@@ -132,5 +132,42 @@ describe("copiesAt", () => {
     const [r, a] = copiesAt([rect, arrow], 0, 0, measure) as [BoardObject, ConnectorObject];
     expect(a.start).toEqual({ id: r.id, fx: 1, fy: 0.5 });
     expect(a.end).toBeUndefined();
+  });
+});
+
+describe("duplicatesOf (clipboard spec, 'Duplicate')", () => {
+  it("places the copies 40 units to the right of the objects' bounds, level with them", () => {
+    const [copy] = duplicatesOf([rect], measure);
+    expect(DUPLICATE_GAP).toBe(40);
+    expect(copy.id).not.toBe("r");
+    expect(copy).toMatchObject({ type: "shape", x: 140, y: 0, w: 100, h: 50 });
+  });
+
+  it("makes a row when the copies are duplicated again", () => {
+    const [first] = duplicatesOf([rect], measure);
+    const [second] = duplicatesOf([first], measure);
+    expect(second).toMatchObject({ x: 280, y: 0 });
+  });
+
+  it("moves several objects as one, keeping the bindings between the copies only", () => {
+    const [r, o, a] = duplicatesOf([rect, other, arrow], measure) as [BoardObject, BoardObject, ConnectorObject];
+    // Bounds 0..600: the copies start at 640.
+    expect(r).toMatchObject({ x: 640, y: 0 });
+    expect(o).toMatchObject({ x: 1140, y: 0 });
+    expect(a.start?.id).toBe(r.id);
+    expect(a.end?.id).toBe(o.id);
+    const [lone] = duplicatesOf([arrow], measure) as [ConnectorObject];
+    expect(lone.start).toBeUndefined();
+    expect(lone.end).toBeUndefined();
+  });
+
+  it("gives an image's copy the same picture", () => {
+    const image: BoardObject = { id: "i", type: "image", x: 0, y: 0, w: 80, h: 60, picture: "sha256-abc" };
+    const [copy] = duplicatesOf([image], measure);
+    expect(copy).toMatchObject({ type: "image", x: 120, picture: "sha256-abc" });
+  });
+
+  it("makes nothing of nothing", () => {
+    expect(duplicatesOf([], measure)).toEqual([]);
   });
 });

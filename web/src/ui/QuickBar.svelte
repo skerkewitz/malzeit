@@ -16,6 +16,7 @@
     width,
     height,
     oneditor,
+    onexport,
   }: {
     engine: Engine;
     state: EngineState;
@@ -23,6 +24,7 @@
     width: number;
     height: number;
     oneditor: (id: string) => void;
+    onexport: () => void;
   } = $props();
 
   interface PinnedBar {
@@ -130,6 +132,7 @@
     onpinpopover={(id, at) => pinPopover(b.key, id, at)}
     onshowpinned={showPinned}
     {oneditor}
+    {onexport}
   />
 {/each}
 {#each popovers as p (p.key)}
@@ -160,4 +163,5 @@
   onpinpopover={(id, at) => pinPopover(null, id, at)}
   onshowpinned={showPinned}
   {oneditor}
+  {onexport}
 />

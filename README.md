@@ -87,7 +87,9 @@ Backspace removes the selection. A double-click opens a text or note for writing
 source editor of a diagram. Ctrl+C,
 Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and
 from the Windows clipboard history (Windows+V); a paste lands under the pointer, and text
-from another program becomes a text, or a diagram if Mermaid reads it as one. The stuck end of a line or arrow follows its object when
+from another program becomes a text, or a diagram if Mermaid reads it as one. Ctrl+D
+duplicates the selection: the copies go 40 units to the right of it and are selected, so
+pressing it again makes a row, and the clipboard keeps what it had. The stuck end of a line or arrow follows its object when
 that is moved or resized, and lets go when the end is dragged off it or the line is moved with
 other objects but without it. Dragging a stuck line or arrow on its own bends it instead of
 moving it, so a slip of the mouse never tears it off.
@@ -102,8 +104,9 @@ look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z
 is one move or resize.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
-colours and widths or the note colours, Details for an image, Edit source for a diagram, and
-Delete. It hides while you draw, move, write or pan. Details opens a popover beside the image,
+colours and widths or the note colours, Details for an image, Edit source for a diagram,
+Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
+Duplicate, Edit text for a shape or Edit source for a diagram, Export… and Delete. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
 keep it open for its own objects while you select others. A dashed line shows what it belongs
 to. A pinned panel goes away when you unpin it (unpinning a bar closes its popovers too), pick a

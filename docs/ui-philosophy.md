@@ -36,7 +36,7 @@ choice of one value out of a few, such as the shape kind or the fill in the quic
 button that opens a small menu below it and closes after the pick; a popover beside the
 selection is for things that stay open, such as an image's details.
 
-**Show the keys.** Every tool button shows its key, and the menu shows the keys of its items.
+**Show the keys.** Every tool button shows its key, and the menus show the keys of their items.
 People learn the keys by seeing them, and in a call the hands are on the mouse most of the time,
 so a button is never only reachable by key.
 
@@ -58,8 +58,16 @@ when nothing is selected. The quick bar holds what is changed most often, colour
 note colours, for shapes also their kind and fill, for connectors their heads and route, and leads to the rest through Details or Edit
 source. The quick bar's colours, widths, shape kinds, fills, image details and diagram source
 are also in the inspector, where a connector's eight heads stand in two rows of four, and Delete is also the Delete key, so nothing is reachable only from
-the bar. A shape's outline style, a connector's line style, text size and text fit are changed less
+the bar; each item of the More menu is also a key or a button on the bar. A shape's outline style, a connector's line style, text size and text fit are changed less
 often and are only in the inspector.
+
+**Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
+bar before the pin, lists everything that can be done with the bar's objects, each with its key:
+clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, Edit source), then
+export, and Delete last. A new action on a selection, such as arranging, lock or copying a style,
+joins the group it belongs to there; only one used very often also gets a button on the bar, as
+Delete and Edit source have. Actions on the board rather than on a selection, such as Paste and
+Select all, stay out of it.
 
 **What the user moves stays where it was put.** A quick bar can be dragged by its grip and
 pinned. A pinned bar or popover stays tied to its own objects, whatever is selected later, and

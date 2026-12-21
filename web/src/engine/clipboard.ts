@@ -58,6 +58,17 @@ export function copiesAt(objects: BoardObject[], cx: number, cy: number, measure
   });
 }
 
+/** The gap between objects and their duplicates, in board units (clipboard spec, "Duplicate"). */
+export const DUPLICATE_GAP = 40;
+
+/** Copies of `objects` as `copiesAt` makes them, placed DUPLICATE_GAP to the right of the
+ * objects' bounds, level with them (clipboard spec, "Duplicate"). */
+export function duplicatesOf(objects: BoardObject[], measure: Measure): BoardObject[] {
+  const box = boundsOf(objects, measure);
+  if (!box) return [];
+  return copiesAt(objects, box.x + box.w * 1.5 + DUPLICATE_GAP, box.y + box.h / 2, measure);
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
