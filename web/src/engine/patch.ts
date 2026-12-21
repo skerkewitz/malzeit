@@ -177,6 +177,9 @@ export function applyPatches(objects: BoardObject[], patches: readonly Patch[]):
 export function patchesOf(op: Op, base: readonly BoardObject[]): Patch[] {
   const work = new IndexedObjects(base);
   const out: Patch[] = [];
+  // The place an object just left: on screen, where the tool sees it, and in the list, where the
+  // patch must put what comes in its stead. The two differ once objects have an order key.
+  let left: { shown: number; listed: number } | null = null;
   const walk = (part: Op): void => {
     switch (part.kind) {
       case "batch":
@@ -185,15 +188,20 @@ export function patchesOf(op: Op, base: readonly BoardObject[]): Patch[] {
       case "add":
         for (const { object, index } of [...part.items].sort((a, b) => a.index - b.index)) {
           if (work.get(object.id)) continue;
-          const patch: Patch = index < work.length ? { add: object, index } : { add: object };
+          const at = left?.shown === index ? left.listed : index;
+          const patch: Patch = at < work.length ? { add: object, index: at } : { add: object };
+          left = null;
           work.apply(patch);
           out.push(patch);
         }
         return;
       case "remove":
-        for (const { object } of part.items) {
+        for (const { object, index } of part.items) {
           const patch: Patch = { remove: object.id };
-          if (work.apply(patch)) out.push(patch);
+          const back = work.apply(patch);
+          if (!back) continue;
+          out.push(patch);
+          left = "add" in back ? { shown: index, listed: back.index! } : null;
         }
         return;
       case "update":

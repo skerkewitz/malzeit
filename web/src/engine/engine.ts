@@ -1,11 +1,14 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
-import { applyOp, Board, type Op } from "./board";
+import { applyOp, Board, touchedIds, type Op } from "./board";
+import { arrange, type ArrangeCommand } from "./arrange";
 import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
 import { add, remove, replaceAll, restyle, type StyleChanges } from "./commands";
-import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, touchedIds } from "./connectors";
+import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
 import { EditSession } from "./editSession";
+import { Groups } from "./groups";
 import { newId } from "./ids";
+import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, MAX_SOURCE } from "./format";
 import { Diagrams, STARTER_SOURCE, worthAsking, type Drawing } from "./mermaid";
@@ -56,7 +59,9 @@ export interface EngineState {
   /** How many objects are selected, and whether all of them are notes. */
   /** `strokes`: the selection holds at least one pen stroke, which Tidy up can turn into a
    * shape (inspector spec). */
-  selection: { count: number; onlyNotes: boolean; strokes: boolean };
+  /** `locked`: the selection is locked; `groupable`: it is more than one object or group;
+   * `grouped`: it holds a group (arranging spec). */
+  selection: { count: number; onlyNotes: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean };
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
   diagram: { id: string; source: string; error: string | null } | null;
@@ -150,6 +155,9 @@ export interface Engine {
   restyleObjects(ids: string[], changes: StyleChanges): void;
   /** Removes the objects `ids` as one change, as the Delete key does for the selection. */
   deleteObjects(ids: string[]): void;
+  /** Groups, orders or locks the objects `ids` as one change, or the selection without them
+   * (arranging spec). */
+  arrange(command: ArrangeCommand, ids?: string[]): void;
   /** Adds copies of the objects `ids` to the right of them as one change and selects only the
    * copies, with Select, as Ctrl+D does for the selection (clipboard spec, "Duplicate"). */
   duplicate(ids: string[]): void;
@@ -456,11 +464,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** What `selected` is, for EngineState and describe(). */
   function summary(selected: BoardObject[]): Pick<EngineState, "selection" | "diagram" | "image"> {
+    const groups = new Groups(board.objects);
+    const units = groups.units(new Set(selected.map((o) => o.id)));
     return {
       selection: {
         count: selected.length,
         onlyNotes: selected.length > 0 && selected.every((o) => o.type === "note"),
         strokes: selected.some((o) => o.type === "stroke"),
+        locked: selected.some((o) => groups.locked(o.id)),
+        groupable: units.length > 1,
+        grouped: units.some((u) => u.size > 1),
       },
       diagram: selected.length === 1 && selected[0].type === "mermaid" ? diagramInfo(selected[0]) : null,
       image: selected.length === 1 && selected[0].type === "image" ? imageInfo(selected[0]) : null,
@@ -470,6 +483,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   /** Records `op`, already applied, together with the changes that keep connectors stuck to
    * what it changed, as one step (connectors and undo-history specs). */
   function recordWithFollowUps(op: Op): void {
+    if (op.kind === "add") op = onTop(op);
     const follow = followUps(board.objects, touchedIds(op), measure);
     if (follow.length) {
       const update: Op = { kind: "update", items: follow };
@@ -479,6 +493,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     changed(board.record(op));
     boardChanged();
     notifyBoard();
+  }
+
+  /** The add `op` with a place above every object that was brought to the front, so that what
+   * is drawn last covers the rest (arranging spec, "New objects go on top"). */
+  function onTop(op: Extract<Op, { kind: "add" }>): Op {
+    const added = touchedIds(op);
+    const others = board.objects.filter((o) => !added.has(o.id));
+    const items = op.items.map((item) => {
+      const order = keyOnTop(others);
+      const object = order === undefined ? item.object : { ...item.object, order };
+      others.push(object);
+      return { ...item, object };
+    });
+    return { kind: "add", items };
   }
 
   function changed(patches: Patch[]): void {
@@ -511,6 +539,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function boardChanged(): void {
     const present = new Set(board.objects.map((o) => o.id));
     for (const id of selection) if (!present.has(id)) selection.delete(id);
+    // Someone locked a part of the selection: the rest stays selected.
+    const free = new Groups(board.objects).free(selection);
+    if (free.size > 0) for (const id of selection) if (!free.has(id)) selection.delete(id);
     sceneChanged();
     liveDirty = true;
     emitState();
@@ -524,7 +555,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function selectAll(): void {
     setTool("select");
-    for (const o of board.objects) selection.add(o.id);
+    // A locked object that was selected goes out of the selection.
+    selection.clear();
+    for (const id of new Groups(board.objects).free(board.objects.map((o) => o.id))) selection.add(id);
     context.selectionChanged();
   }
 
@@ -538,6 +571,25 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function restyleSelection(changes: StyleChanges): void {
     run(restyle(board.objects, selection, changes, measure));
+  }
+
+  function arrangeObjects(command: ArrangeCommand, ids?: string[]): void {
+    const op = arrange(command, board.objects, ids ? new Set(ids) : selection, measure);
+    if (!run(op) || !op || ids) return;
+    // Grouping and locking take whole groups; the selection shows what they took.
+    if (command === "group" || command === "lock") for (const id of touchedIds(op)) selection.add(id);
+    context.selectionChanged();
+  }
+
+  /** Escape: from inside a group back to the whole group, else nothing selected. */
+  function selectOutwards(): void {
+    const around = new Groups(board.objects).context(selection);
+    if (!around) {
+      clearSelection();
+      return;
+    }
+    for (const id of around) selection.add(id);
+    context.selectionChanged();
   }
 
   function deleteSelection(): void {
@@ -568,7 +620,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (end) out.end = bindTo(end, line.x2, line.y2, measure);
       return out;
     };
-    const { op, selection: next } = tidy(board.objects, selection, view.zoom, recognition.settings, stick);
+    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick);
     if (!op || op.kind !== "batch") return 0;
     context.commit(op);
     selection.clear();
@@ -662,7 +714,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function beginEdit(id: string, type: BoardObject["type"]): void {
     if (edit.id === id) return;
     endEdit();
-    if (objectById(id)?.type !== type) return;
+    if (objectById(id)?.type !== type || new Groups(board.objects).locked(id)) return;
     tool.finish?.();
     edit.begin(id);
   }
@@ -1025,7 +1077,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if ((!wanted && notForBoard(e.target)) || !e.clipboardData || gesture.kind !== "none") return false;
     const objects = wanted ? board.objects.filter((o) => wanted.has(o.id)) : selectedObjects();
     if (objects.length === 0) return false;
-    const { text, html } = toClipboard(objects, (name) => pictures.get(name));
+    const { text, html } = toClipboard(new Groups(board.objects).forCopy(objects), (name) => pictures.get(name));
     e.clipboardData.setData("text/plain", text);
     e.clipboardData.setData("text/html", html);
     e.preventDefault();
@@ -1060,7 +1112,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool.finish?.();
     const wanted = new Set(ids);
     const copies = duplicatesOf(
-      board.objects.filter((o) => wanted.has(o.id)),
+      new Groups(board.objects).forCopy(board.objects.filter((o) => wanted.has(o.id))),
       measure,
     );
     if (copies.length) addSelected(copies);
@@ -1113,17 +1165,23 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // Taken as Ctrl+D is, so the browser's bookmark dialog never opens over the board
     // (clipboard spec, "Duplicate").
     "shift+d": () => {},
+    g: () => arrangeObjects("group"),
+    "shift+g": () => arrangeObjects("ungroup"),
+    "shift+l": () => arrangeObjects(state().selection.locked ? "unlock" : "lock"),
   };
 
-  /** The keys without Ctrl, besides those of the tools; Shift makes no difference. */
+  /** The keys without Ctrl, besides those of the tools; Shift makes no difference but where the
+   * command reads it. */
   const plainKeys: Record<string, KeyCommand> = {
     escape: () => {
-      clearSelection();
+      selectOutwards();
       return false;
     },
     delete: deleteSelection,
     backspace: deleteSelection,
     m: () => void insertDiagram(),
+    pageup: (e) => arrangeObjects(e.shiftKey ? "forward" : "front"),
+    pagedown: (e) => arrangeObjects(e.shiftKey ? "backward" : "back"),
     enter: (e) => (e.shiftKey ? false : writeSelected()),
     // The shape tool with the ellipse (tool-selection spec, "A key for each tool").
     o: () => {
@@ -1136,7 +1194,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
    * false when there is none. */
   function writeSelected(): false | void {
     const selected = selectedObjects();
-    if (!(tool instanceof SelectTool) || selected.length !== 1 || !holdsText(selected[0])) return false;
+    if (!(tool instanceof SelectTool) || selected.length !== 1 || !holdsText(selected[0]) || selected[0].locked) return false;
     tool.writeText(selected[0].id);
   }
 
@@ -1372,11 +1430,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     deleteObjects(ids) {
       run(remove(board.objects, new Set(ids)));
     },
+    arrange: arrangeObjects,
     duplicate,
     copyObjects,
     writeText(id) {
       const target = objectById(id);
-      if (gesture.kind !== "none" || !target || !holdsText(target)) return;
+      if (gesture.kind !== "none" || !target || !holdsText(target) || new Groups(board.objects).locked(id)) return;
       setTool("select");
       if (tool instanceof SelectTool) tool.writeText(id);
     },

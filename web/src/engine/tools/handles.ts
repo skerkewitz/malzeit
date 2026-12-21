@@ -2,8 +2,9 @@
 // pixels, starting values for the owner's test (design of add-selection).
 import { controlPoints, elbowHandles, segmentHandles, type ElbowHandle, type SegmentHandle } from "../connectorPath";
 import { outlinesIn } from "../connectors";
+import { Groups } from "../groups";
 import type { Measure } from "../text";
-import { bounds, boundsOf, outlinePoints, type Box } from "../transform";
+import { boundsOf, outlinePoints, type Box } from "../transform";
 import type { BoardObject, ConnectorObject } from "../types";
 import type { Point } from "./tool";
 
@@ -39,11 +40,11 @@ export function selectedObjects(objects: BoardObject[], selection: Set<string>):
   return objects.filter((o) => selection.has(o.id));
 }
 
-/** The selected line or arrow when it is the only selected object, else null. */
+/** The selected line or arrow when it is the only selected object and not locked, else null. */
 export function singleLine(objects: BoardObject[], selection: Set<string>): ConnectorObject | null {
   if (selection.size !== 1) return null;
   const only = objects.find((o) => selection.has(o.id));
-  return only && only.type === "connector" ? only : null;
+  return only?.type === "connector" && !only.locked ? only : null;
 }
 
 /** `box` widened by `gap` screen pixels on every side. */
@@ -77,6 +78,22 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
   ctx.strokeStyle = SELECTION_COLOR;
   ctx.lineWidth = px;
   ctx.fillStyle = "#fff";
+  const groups = new Groups(objects);
+  const boxOf = (ids: ReadonlySet<string>) => boundsOf(objects.filter((o) => ids.has(o.id)), measure);
+  const dashed = (box: Box | null, gap: number) => {
+    if (!box) return;
+    const { x, y, w, h } = widen(box, gap, zoom);
+    ctx.setLineDash([4 * px, 3 * px]);
+    ctx.strokeRect(x, y, w, h);
+    ctx.setLineDash([]);
+  };
+  // The group the selection is picked in.
+  const context = groups.context(selection);
+  if (context) {
+    ctx.globalAlpha = 0.5;
+    dashed(boxOf(context), 3 * FRAME_GAP);
+    ctx.globalAlpha = 1;
+  }
   const line = singleLine(objects, selection);
   if (line) {
     for (const [x, y] of [[line.x1, line.y1], [line.x2, line.y2]]) {
@@ -111,18 +128,17 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
     ctx.restore();
     return;
   }
-  const selected = selectedObjects(objects, selection);
-  if (selected.length > 1) {
-    ctx.setLineDash([4 * px, 3 * px]);
-    for (const o of selected) {
-      const box = widen(bounds(o, measure), FRAME_GAP, zoom);
-      ctx.strokeRect(box.x, box.y, box.w, box.h);
-    }
-    ctx.setLineDash([]);
-  }
+  // Each selected object or group, when there are several.
+  const units = groups.units(selection);
+  if (units.length > 1) for (const unit of units) dashed(boxOf(unit), FRAME_GAP);
   const frame = selectionFrame(objects, selection, measure, zoom);
   if (frame) {
     ctx.strokeRect(frame.x, frame.y, frame.w, frame.h);
+    // Nothing to resize on locked objects.
+    if ([...selection].some((id) => groups.locked(id))) {
+      ctx.restore();
+      return;
+    }
     const half = (HANDLE_SIZE / 2) * px;
     for (const c of cornersOf(frame)) {
       ctx.fillRect(c.x - half, c.y - half, 2 * half, 2 * half);

@@ -49,6 +49,20 @@ async function press(page: Page, name: string): Promise<boolean> {
   return true;
 }
 
+/** Clicks `item` in the More menu of the selection's quick bar, if this version has it. */
+async function more(page: Page, item: string): Promise<boolean> {
+  await frame(page);
+  const button = page.getByRole("button", { name: "More", exact: true }).first();
+  if (!(await button.isVisible())) return false;
+  await button.click();
+  const entry = page.getByRole("menuitem", { name: item, exact: true });
+  const there = await entry.isVisible();
+  if (there) await entry.click();
+  else await page.keyboard.press("Escape");
+  await frame(page);
+  return there;
+}
+
 /** Pastes a 48 × 32 PNG of three coloured bars at (x, y), as a screenshot tool's Ctrl+V. */
 async function pasteTinyPicture(page: Page, x: number, y: number): Promise<void> {
   await page.mouse.move(x, y);
@@ -196,6 +210,26 @@ test("make the fixtures of this version", async ({ page }) => {
     await drag(page, [[670, 130], [670, 100]]);
     await page.keyboard.press("Escape");
   }
+
+  // From format 8: the text and the note as a group, the diagram locked, and the red line, the
+  // second object drawn, brought to the front.
+  await page.keyboard.press("v");
+  await page.keyboard.press("Escape");
+  await page.mouse.click(500, 210);
+  if (await more(page, "Bring to front")) {
+    await page.keyboard.press("Escape");
+    await page.mouse.click(300, 640);
+    await more(page, "Lock");
+    await page.keyboard.press("Escape");
+    await page.mouse.click(190, 475);
+    await page.keyboard.down("Shift");
+    await page.mouse.click(620, 560);
+    await page.keyboard.up("Shift");
+    await more(page, "Group");
+  }
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await frame(page);
 
   const held = await objects(page);
   const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);

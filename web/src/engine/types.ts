@@ -1,7 +1,18 @@
 // The objects on the board, in canvas units (ADR-6HK9Y5RS). The .malzeit file format and live
 // collaboration build on these shapes later.
 
-export interface Stroke {
+/** What every object can have besides its own properties (arranging spec); each is left out at
+ * its default. */
+export interface Arranged {
+  /** The ids of the groups the object is in, the innermost first (groups.ts). */
+  groups?: string[];
+  /** Locked: nothing changes the object until it is unlocked. */
+  locked?: true;
+  /** The object's place in the drawing order; without it, its place in the list (order.ts). */
+  order?: string;
+}
+
+export interface Stroke extends Arranged {
   id: string;
   type: "stroke";
   /** Flat list x0, y0, x1, y1, ... */
@@ -44,7 +55,7 @@ export interface ElbowLeg {
  * points (ADR-6HRP3AY2, ADR-6HRZN130). Properties at their default are left out: no heads,
  * solid, straight, no control points, no legs, no bend. A head set to
  * "none" means none as well; it is written where a head was removed (design of add-connectors). */
-export interface ConnectorObject {
+export interface ConnectorObject extends Arranged {
   id: string;
   type: "connector";
   x1: number;
@@ -81,7 +92,7 @@ export type TextFit = "shrink" | "grow" | "overflow";
 /** A shape of any kind, stored normalised: (x, y) is the top left corner of the box it fills,
  * w and h >= 0. Properties at their default are left out: no fill, a solid outline, no text,
  * text size 24, text that shrinks (design of add-shapes, ADR-6HPC35GD). */
-export interface ShapeObject {
+export interface ShapeObject extends Arranged {
   id: string;
   type: "shape";
   shape: ShapeKind;
@@ -100,7 +111,7 @@ export interface ShapeObject {
 }
 
 /** (x, y) is the top left corner of the first line; `size` is the font size. */
-export interface TextObject {
+export interface TextObject extends Arranged {
   id: string;
   type: "text";
   x: number;
@@ -111,7 +122,7 @@ export interface TextObject {
 }
 
 /** A sticky note: (x, y) is its top left corner. Its font size follows from text and size. */
-export interface NoteObject {
+export interface NoteObject extends Arranged {
   id: string;
   type: "note";
   x: number;
@@ -124,7 +135,7 @@ export interface NoteObject {
 
 /** A Mermaid diagram (mermaid-diagrams spec): its source, and the box on the board its drawing
  * is fitted into. The drawing is not stored; it is made from the source again. */
-export interface MermaidObject {
+export interface MermaidObject extends Arranged {
   id: string;
   type: "mermaid";
   x: number;
@@ -136,7 +147,7 @@ export interface MermaidObject {
 
 /** An image (images spec): the box on the board its picture is drawn into, and the name of the
  * picture, which is stored once apart from the objects (picture.ts). */
-export interface ImageObject {
+export interface ImageObject extends Arranged {
   id: string;
   type: "image";
   x: number;

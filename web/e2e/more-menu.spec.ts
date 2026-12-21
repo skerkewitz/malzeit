@@ -40,13 +40,25 @@ async function lines(board: Board): Promise<string[]> {
     .evaluateAll((els) => els.map((el) => [...el.querySelectorAll("span")].map((s) => s.textContent!.trim()).join(" ").trim()));
 }
 
-test("The items and their keys: Copy, Cut, Duplicate, Edit text, Export… and Delete, in order", async ({ board }) => {
+test("The items and their keys: clipboard, editing, arranging, Export… and Delete, in order", async ({ board }) => {
   await rect(board, 300, 300, 400, 400);
   await select(board, 300, 350);
   await board.quickBar().getByRole("button", { name: "More" }).click();
-  expect(await lines(board)).toEqual(["Copy Ctrl+C", "Cut Ctrl+X", "Duplicate Ctrl+D", "Edit text Enter", "Export… Ctrl+Shift+E", "Delete Delete"]);
-  // Clipboard actions, editing, export and Delete are four groups.
-  await expect(menu(board).getByRole("separator")).toHaveCount(3);
+  expect(await lines(board)).toEqual([
+    "Copy Ctrl+C",
+    "Cut Ctrl+X",
+    "Duplicate Ctrl+D",
+    "Edit text Enter",
+    "Bring to front PgUp",
+    "Bring forward Shift+PgUp",
+    "Send backward Shift+PgDn",
+    "Send to back PgDn",
+    "Lock Ctrl+Shift+L",
+    "Export… Ctrl+Shift+E",
+    "Delete Delete",
+  ]);
+  // Clipboard actions, editing, arranging, export and Delete are five groups.
+  await expect(menu(board).getByRole("separator")).toHaveCount(4);
 });
 
 test("Edit source in the menu: a diagram has Edit source and no Edit text, and it opens the editor", async ({ board, page }) => {

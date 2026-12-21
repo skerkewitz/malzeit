@@ -1,6 +1,7 @@
 // The board's objects as an ordered list (drawing order), changed only through operations.
 // Tools describe their changes as operations; the board turns them into patches (patch.ts),
 // which the history keeps and a room sends to the others.
+import { inOrder } from "./order";
 import { applyPatches, patchedIds, patchesOf, type Patch } from "./patch";
 import type { BoardObject } from "./types";
 
@@ -97,6 +98,8 @@ export class Board {
     this.derive = derive;
   }
 
+  /** The shared board as patches build it: the list the server has too, whose places the
+   * patches of removed and added objects name. What shows is `inOrder` of it. */
   private shared: BoardObject[] = [];
   private readonly undoStack: Patch[][] = [];
   private readonly redoStack: Patch[][] = [];
@@ -149,7 +152,7 @@ export class Board {
   replace(objects: BoardObject[]): void {
     this.shared = [...objects];
     this.derive(this.shared);
-    this.objects.splice(0, this.objects.length, ...this.shared);
+    this.reset();
     this.undoStack.length = 0;
     this.redoStack.length = 0;
   }
@@ -165,12 +168,12 @@ export class Board {
 
   /** Shows the shared board as it is, dropping what a gesture changed on screen only. */
   reset(): void {
-    this.objects.splice(0, this.objects.length, ...this.shared);
+    this.objects.splice(0, this.objects.length, ...inOrder(this.shared));
   }
 
   /** The shared board, in drawing order. */
   sharedObjects(): readonly BoardObject[] {
-    return this.shared;
+    return inOrder(this.shared);
   }
 
   /** What a gesture in progress shows on screen in place of the shared board: objects changed
@@ -197,6 +200,10 @@ export class Board {
       if (o) this.objects[i] = o;
       else this.objects.splice(i, 1);
     }
+    if (!this.shared.some((o) => o.order !== undefined)) return;
+    // The change may have given objects another place; what only a gesture shows stays on top.
+    const place = new Map(inOrder(this.shared).map((o, i) => [o.id, i] as [string, number]));
+    this.objects.sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity) || 0);
   }
 
   /** Builds the objects on screen from the shared board, after it changed from `before`,
@@ -210,7 +217,7 @@ export class Board {
       if (previous.get(o.id) !== o) live.set(o.id, o);
     }
     const next: BoardObject[] = [];
-    for (const o of this.shared) {
+    for (const o of inOrder(this.shared)) {
       // Taken away by the gesture (an eraser drag) and not by the change.
       if (previous.has(o.id) && !shown.has(o.id)) continue;
       next.push(live.get(o.id) ?? o);
