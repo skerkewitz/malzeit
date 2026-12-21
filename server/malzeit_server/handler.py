@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from malzeit_server.info import info_page
 from malzeit_server.rooms import MAX_REQUEST, PICTURE_NAME, MessageError, Room, decode, version_from_query
+from malzeit_server.shortlink import only_this_machine
 
 # Set explicitly: on Windows, Python takes content types from the registry, where .js is
 # sometimes text/plain, and browsers refuse to run module scripts served that way.
@@ -52,6 +53,7 @@ _UUID = r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
 ROOM_PAGE = re.compile(r"^/r/%s/?$" % _UUID)
 ROOM_EVENTS = re.compile(r"^/api/rooms/%s/events$" % _UUID)
 ROOM_MESSAGES = re.compile(r"^/api/rooms/%s/messages$" % _UUID)
+ROOM_SHORT_LINK = re.compile(r"^/api/rooms/%s/short-link$" % _UUID)
 # Any last part, so that a wrong picture name gets a 400 that says why rather than a 404.
 ROOM_PICTURE = re.compile(r"^/api/rooms/%s/pictures/([^/]*)$" % _UUID)
 
@@ -131,10 +133,21 @@ class AppHandler(SimpleHTTPRequestHandler):
             return None
         path = urlsplit(self.path).path
         messages = ROOM_MESSAGES.match(path)
-        if path != "/api/rooms" and not messages:
+        short_link = ROOM_SHORT_LINK.match(path)
+        # While short links are off, there is no such address (ADR-6HTEJJTC).
+        if self.server.rooms.shortener is None:
+            short_link = None
+        if path != "/api/rooms" and not messages and not short_link:
             return self.send_error(404)
         try:
             body = self._read_json()
+            if short_link:
+                room = self._room(short_link.group(1))
+                link = body.get("link") if isinstance(body, dict) else None
+                if not _is_own_link(link, room.id, self.headers.get("Host")):
+                    raise MessageError("the link to shorten is this room's own, at the address the page was opened at")
+                # Asks is.gd at most once a room, with no lock that anything else waits for.
+                return self._json(200, {"link": room.short_link(link)})
             if messages:
                 room = self._room(messages.group(1))
                 if not isinstance(body, dict):
@@ -352,6 +365,20 @@ def _same_host(origin: str, host: str) -> bool:
     return parts.hostname.rstrip(".") == split[0].rstrip(".") and (origin_port or default) == (
         split[1] or default
     )
+
+
+def _is_own_link(link, room_id: str, host: str | None) -> bool:
+    """Whether `link` is the address of the room at the `host` the request came to, which a page
+    cannot choose, and leads other machines there too (server spec, "The link a page may have
+    shortened")."""
+    if not isinstance(link, str) or host is None or not _same_host(link, host):
+        return False
+    parts = urlsplit(link)
+    # Written out again and compared, so that nothing urlsplit drops or reads in another way
+    # than a browser passes: a user name, a query, a line break.
+    if "@" in parts.netloc or link != "%s://%s/r/%s" % (parts.scheme, parts.netloc, room_id):
+        return False
+    return not only_this_machine((parts.hostname or "").rstrip("."))
 
 
 def is_ip_literal(name: str) -> bool:

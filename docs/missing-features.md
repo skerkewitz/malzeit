@@ -59,7 +59,7 @@ certain.
 |---|---|---|---|---|
 | Export | PNG, PDF | PNG, SVG, PDF | PNG, SVG with the board inside | PNG, SVG, copy as image |
 | Open file format | No | No | JSON | JSON |
-| Runs without the internet | No | No | Self-hosting needs Node and a collaboration server | **Zip and Python, contacts nothing** |
+| Runs without the internet | No | No | Self-hosting needs Node and a collaboration server | **Zip and Python, contacts nothing unless told to** |
 | Phone and touch | Apps | View only | Works | Works, but awkward |
 
 ### UI design (Figma's area)

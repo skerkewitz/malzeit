@@ -6,7 +6,7 @@ context: |
   malzeit is an endless-canvas whiteboard in the browser for sketching during calls at work;
   docs/vision.md describes the product. Hard constraints:
   - Running malzeit needs nothing but Python 3: the server uses the standard library only (ADR-6HK9Y1XX).
-  - No requests to external services at run time: no CDN, every library is bundled (ADR-6HK9Y204).
+  - No requests to external services at run time: no CDN, every library is bundled (ADR-6HK9Y204). One exception: the server asks is.gd for a room's short link, only when started with --allow-short-links and --unsafe (ADR-6HTEJJTC).
   - Rooms are joined by a UUID link and a screen name, never accounts (ADR-6HK9Y3J5).
   - Everyone in a room draws at once; the server orders changes, a property's last value wins, deletion wins, undo is per person (ADR-6HM0645P).
   - A room's board lives in the server's memory until the server stops or the room has been empty for a day; browsers keep copies (ADR-6HM066BZ, ADR-6HPJB6KJ).

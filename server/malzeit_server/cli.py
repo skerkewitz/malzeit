@@ -12,6 +12,7 @@ from typing import TextIO
 
 from malzeit_server.rooms import EXPIRY, MAX_OBJECTS, MAX_PATCHES, MAX_ROOMS, MAX_SAFE_INTEGER, Rooms
 from malzeit_server.server import ALL_INTERFACES, AppServer, local_ipv4_addresses, share_urls
+from malzeit_server.shortlink import Shortener
 
 DEFAULT_PORT = 8080
 DEFAULT_APP_DIR = os.path.join(
@@ -26,6 +27,15 @@ NETWORK_NOTICE = (
     "Anyone on this network can open malzeit, but a room only with its link. "
     "--host 127.0.0.1 keeps it to this machine."
 )
+
+
+SHORT_LINKS_NEED_UNSAFE = (
+    "--allow-short-links needs --unsafe as well. It sends the link of every room to is.gd, an "
+    "outside service, and the code of a short link has six characters, which can be guessed: "
+    "whoever has a room's link can join it. That is fine for a demo and wrong for a server at "
+    "work. Add --unsafe to accept this, or leave --allow-short-links out."
+)
+SHORT_LINKS_NOTICE = "Short links are on: is.gd, an outside service, learns the link of every room."
 
 
 def is_loopback(host: str) -> bool:
@@ -136,11 +146,26 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="a host name the server answers to besides IP addresses, localhost and this "
         "machine's name, such as the name of a proxy in front of it; may be given more than once",
     )
+    parser.add_argument(
+        "--allow-short-links",
+        action="store_true",
+        help="show a short link from is.gd next to a room's link, for demos; is.gd then learns "
+        "every room link, and a short link can be guessed, so this needs --unsafe (default: off)",
+    )
+    parser.add_argument(
+        "--unsafe",
+        action="store_true",
+        help="accept an option that weakens the protection of the rooms, which is "
+        "--allow-short-links; does nothing by itself (default: off)",
+    )
     return parser.parse_args(argv)
 
 
 def start(args: argparse.Namespace, out: TextIO, quiet: bool = False) -> AppServer:
-    """Check the build, bind the port and print the addresses. Raises StartError."""
+    """Check the options and the build, bind the port and print the addresses. Raises
+    StartError."""
+    if args.allow_short_links and not args.unsafe:
+        raise StartError(SHORT_LINKS_NEED_UNSAFE)
     if not os.path.isfile(os.path.join(args.app_dir, "index.html")):
         raise StartError(
             "The browser app is not built: %s has no index.html.\nBuild it with: %s"
@@ -152,6 +177,7 @@ def start(args: argparse.Namespace, out: TextIO, quiet: bool = False) -> AppServ
             max_rooms=args.max_rooms,
             max_objects=args.max_objects,
             max_patches=args.max_patches,
+            shortener=Shortener() if args.allow_short_links else None,
         )
         server = AppServer(
             (args.host, args.port), args.app_dir, quiet=quiet, rooms=rooms, allowed_hosts=args.allow_host
@@ -177,6 +203,8 @@ def start(args: argparse.Namespace, out: TextIO, quiet: bool = False) -> AppServ
             out.write("  %s\n" % url)
     if not is_loopback(args.host):
         out.write(NETWORK_NOTICE + "\n")
+    if args.allow_short_links:
+        out.write(SHORT_LINKS_NOTICE + "\n")
     out.write("Press Ctrl+C to stop.\n")
     out.flush()
     return server
