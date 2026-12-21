@@ -1,4 +1,5 @@
 // What every drawing tool implements, and what the engine gives it.
+import type { Selection } from "../selection";
 import type { Board, Op } from "../board";
 import type { RecognitionSettings } from "../recognize";
 import type { PenSettings } from "../smoothing";
@@ -40,7 +41,7 @@ export interface ToolContext {
   /** The element the canvases are in, for the text field. */
   readonly container: HTMLElement;
   /** The ids of the selected objects; tools change it and then call selectionChanged. */
-  readonly selection: Set<string>;
+  readonly selection: Selection;
   selectionChanged(): void;
   /** Opens the text or note at `p` for writing with the text or note tool's field, while the
    * active tool stays; returns that tool, which then owns the open field. */

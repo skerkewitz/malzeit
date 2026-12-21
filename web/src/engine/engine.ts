@@ -1,7 +1,7 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
 import { applyOp, Board, touchedIds, type Op } from "./board";
-import { align, alignable, type AlignCommand } from "./align";
+import { align, alignable, fixedUnit, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
 import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
 import { add, remove, replaceAll, restyle, type StyleChanges } from "./commands";
@@ -19,6 +19,7 @@ import { drawObject, type DiagramLook, type PictureLook } from "./render";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
+import { Selection } from "./selection";
 import { drawGrid, gridStep, MIN_STROKE_TARGET, snapBoxes } from "./snap";
 import { FILL_PATTERN, isShapeKind } from "./shapes";
 import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, textSizeFor, WIDTHS, type ConnectorStyle, type Style } from "./style";
@@ -61,6 +62,8 @@ export interface EngineState {
   canRedo: boolean;
   /** Whether things snap to objects, kept by the UI (layout spec). */
   snapToObjects: boolean;
+  /** Whether aligning leaves the object picked first in place, kept by the UI (layout spec). */
+  keepFirst: boolean;
   /** The board's grid, the same for everybody in a room. */
   grid: Grid;
   /** How many objects are selected, and whether all of them are notes. */
@@ -133,6 +136,8 @@ export interface Engine {
   tidyUp(): number;
   /** Switches snapping to objects on or off (layout spec). */
   setSnapToObjects(on: boolean): void;
+  /** Switches whether aligning leaves the object picked first in place (layout spec). */
+  setKeepFirst(on: boolean): void;
   /** Changes the board's grid, as one change that can be undone (layout spec). */
   setGrid(changes: Partial<Grid>): void;
   setTool(tool: ToolName): void;
@@ -307,6 +312,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   /** The user's own changes so far, undo and redo included (ToolContext.changeCount). */
   let ownChanges = 0;
   let snapToObjects = true;
+  let keepFirst = false;
   let style: Style = { ...DEFAULT_STYLE };
   let view: View = { x: 0, y: 0, zoom: 1 };
   const board = new Board((objects) => {
@@ -315,7 +321,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return moved;
   });
   const editing = new Set<string>();
-  const selection = new Set<string>();
+  const selection = new Selection();
   const viewListeners = new Set<(view: View) => void>();
   const stateListeners = new Set<(state: EngineState) => void>();
   const boardListeners = new Set<() => void>();
@@ -478,6 +484,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       outline,
       shapeKind,
       snapToObjects,
+      keepFirst,
       grid: board.grid(),
       canUndo: board.canUndo,
       canRedo: board.canRedo,
@@ -607,12 +614,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function alignObjects(command: AlignCommand, ids?: string[]): void {
-    run(align(command, board.objects, ids ? new Set(ids) : selection, measure));
+    const wanted = ids ? new Set(ids) : selection;
+    // Other objects than the selection, of a pinned bar, were not picked one by one.
+    const selected = wanted.size === selection.size && [...wanted].every((id) => selection.has(id));
+    run(align(command, board.objects, wanted, measure, keepFirst && selected ? selection.first : null));
   }
 
   function setSnapToObjects(on: boolean): void {
     snapToObjects = on;
     emitState();
+  }
+
+  function setKeepFirst(on: boolean): void {
+    keepFirst = on;
+    context.selectionChanged();
   }
 
   function setGrid(changes: Partial<Grid>): void {
@@ -973,7 +988,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       liveDirty = false;
       prepare(liveCtx);
       tool.preview(liveCtx);
-      drawSelection(liveCtx, board.objects, selection, measure, view.zoom);
+      drawSelection(liveCtx, board.objects, selection, keepFirst ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom);
       drawPointers();
     }
   }
@@ -1562,6 +1577,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     insertDiagram,
     setSnapToObjects,
+    setKeepFirst,
     setGrid,
     tidyUp,
     onChange(listener) {

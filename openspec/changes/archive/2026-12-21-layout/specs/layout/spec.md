@@ -25,6 +25,29 @@ itself.
 - **WHEN** two rectangles joined by an arrow are selected with the arrow, and the user chooses Align middle
 - **THEN** the rectangles' middles are level, and the arrow still sticks to both
 
+### Requirement: Keep the first in place
+A switch, Keep first in place, SHALL be off at first and kept in the browser. While it is on and the
+selected objects were picked one by one, Align SHALL leave the object or group picked first where it
+is and bring the others to its edge or middle, and a thicker frame SHALL show which it is. Objects
+selected at once, as with a box, a lasso or Ctrl+A, SHALL be aligned as with the switch off.
+Distribute SHALL not follow it.
+
+#### Scenario: Keep the first
+- **WHEN** the switch is on, the user clicks one rectangle, Shift+clicks another and chooses Align centre
+- **THEN** the first is where it was, and the middle of the other is in line with it
+
+#### Scenario: The first shows
+- **WHEN** two rectangles were picked one by one and the user switches Keep first in place on
+- **THEN** the frame around the one picked first is thicker
+
+#### Scenario: Selected at once
+- **WHEN** the switch is on, the user presses Ctrl+A with two rectangles on the board and chooses Align centre
+- **THEN** both move to the middle of the box around them
+
+#### Scenario: The switch stays
+- **WHEN** the user switches it on and reloads the page
+- **THEN** it is on
+
 ### Requirement: Distribute
 With at least three objects or groups selected, Distribute horizontally (Alt+Shift+H) and Distribute
 vertically (Alt+Shift+V) SHALL move those between the outermost two so that all gaps are equal. What

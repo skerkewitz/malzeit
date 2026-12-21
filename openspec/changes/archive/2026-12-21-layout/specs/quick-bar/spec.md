@@ -5,7 +5,8 @@
 ### Requirement: Align in the quick bar
 When at least two of the bar's objects or groups can be aligned (see `layout`), the bar SHALL hold
 Align before Delete. It SHALL open a menu with the six ways to align, and from three objects on the
-two to distribute, each with its key, and act on the bar's objects also when the bar is pinned.
+two to distribute, each with its key, and act on the bar's objects also when the bar is pinned. At the
+end the menu SHALL hold the switch Keep first in place, which leaves it open.
 
 #### Scenario: Align from the quick bar
 - **WHEN** two notes at different heights are selected and the user chooses Align top in the bar's Align menu

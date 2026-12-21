@@ -34,7 +34,7 @@
   // name is at the top left of the board, beside the menu (page-layout spec).
   import { MIN_TO_ALIGN, type Engine, type EngineState, type ToolName } from "../engine";
   import type { Person } from "../room/session";
-  import { ALIGN_ITEMS } from "./align";
+  import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import { copyText } from "./copy";
   import Icon from "./Icon.svelte";
   import { KEYS } from "./keys";
@@ -243,6 +243,10 @@
                 </button>
               {/each}
             </div>
+            <label class="keep-first" use:tooltip={{ label: KEEP_FIRST.label, detail: KEEP_FIRST.detail }}>
+              <input type="checkbox" checked={es.keepFirst} onchange={(e) => engine.setKeepFirst(e.currentTarget.checked)} />
+              {KEEP_FIRST.label}
+            </label>
           </section>
         {/if}
         {#if diagram}
@@ -332,6 +336,19 @@
   .align {
     display: flex;
     justify-content: space-between;
+  }
+
+  .keep-first {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    cursor: pointer;
+  }
+
+  .keep-first input {
+    margin: 0;
+    accent-color: var(--ui-accent);
   }
 
   .align .ui-icon-btn {

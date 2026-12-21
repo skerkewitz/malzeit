@@ -1,12 +1,12 @@
 // Align and distribute (layout spec), without a browser.
 import { describe, expect, it } from "vitest";
-import { align, type AlignCommand } from "../src/engine/align";
+import { align, fixedUnit, type AlignCommand } from "../src/engine/align";
 import { applyOp } from "../src/engine/board";
 import type { BoardObject } from "../src/engine/types";
 import { box, measure, segment } from "./fakeToolContext";
 
-function run(command: AlignCommand, objects: BoardObject[], ids = objects.map((o) => o.id)): Record<string, [number, number]> | null {
-  const op = align(command, objects, new Set(ids), measure);
+function run(command: AlignCommand, objects: BoardObject[], ids = objects.map((o) => o.id), fixed: string | null = null): Record<string, [number, number]> | null {
+  const op = align(command, objects, new Set(ids), measure, fixed);
   if (!op) return null;
   const board = [...objects];
   applyOp(board, op);
@@ -32,6 +32,26 @@ describe("align", () => {
   it("does nothing for one object, or when all are in line", () => {
     expect(run("left", two(), ["a"])).toBeNull();
     expect(run("top", [at("a", 0, 0, 10, 10), at("b", 50, 0, 10, 30)])).toBeNull();
+  });
+
+  it.each<[AlignCommand, number[], number[]]>([
+    ["left", [50, 10], [50, 200]],
+    ["center", [10, 10], [50, 200]],
+    ["right", [-30, 10], [50, 200]],
+    ["top", [0, 200], [50, 200]],
+    ["middle", [0, 220], [50, 200]],
+    ["bottom", [0, 240], [50, 200]],
+  ])("%s brings the others to the one that stays", (command, a, b) => {
+    expect(run(command, two(), ["a", "b"], "b")).toEqual({ a, b });
+  });
+
+  it("keeps a group in place by any of its members, and nothing that cannot be aligned", () => {
+    const group = { groups: ["g"] };
+    const objects = [at("a", 100, 0, 10, 10, group), at("b", 150, 50, 10, 10, group), at("c", 0, 200, 10, 10)];
+    expect(run("left", objects, undefined, "b")).toEqual({ a: [100, 0], b: [150, 50], c: [100, 200] });
+    expect(fixedUnit(objects, new Set(["a", "b", "c"]), "b")).toEqual(new Set(["a", "b"]));
+    expect(fixedUnit(objects, new Set(["a", "b"]), "b")).toBeNull();
+    expect(fixedUnit(objects, new Set(["a", "b", "c"]), null)).toBeNull();
   });
 
   it("moves a group as one", () => {

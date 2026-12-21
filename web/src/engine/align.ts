@@ -25,12 +25,22 @@ export function alignable(objects: readonly BoardObject[], groups: Groups, ids: 
   });
 }
 
-export function align(command: AlignCommand, objects: readonly BoardObject[], ids: Ids, measure: Measure): Op | null {
+/** The object or group of `ids` that `id` is in, if it can be lined up with others there: the one
+ * that stays in place while they come to it. */
+export function fixedUnit(objects: readonly BoardObject[], ids: Ids, id: string | null): Ids | null {
+  if (id === null) return null;
+  const units = alignable(objects, new Groups(objects), ids);
+  return (units.length >= MIN_TO_ALIGN && units.find((unit) => unit.has(id))) || null;
+}
+
+/** Lines up or distributes the objects and groups `ids`. With `fixed`, aligning leaves the one
+ * that holds this id in place and brings the others to it. */
+export function align(command: AlignCommand, objects: readonly BoardObject[], ids: Ids, measure: Measure, fixed: string | null = null): Op | null {
   const distribute = command === "across" || command === "down";
   const units = alignable(objects, new Groups(objects), ids).map((unit) => ({ unit, box: boundsOf(objects.filter((o) => unit.has(o.id)), measure)! }));
   if (units.length < (distribute ? MIN_TO_DISTRIBUTE : MIN_TO_ALIGN)) return null;
   const boxes = units.map((u) => u.box);
-  const moves = distribute ? distributed(boxes, command === "across" ? "x" : "y") : aligned(boxes, command);
+  const moves = distribute ? distributed(boxes, command === "across" ? "x" : "y") : aligned(boxes, command, units.find(({ unit }) => fixed !== null && unit.has(fixed))?.box);
   const moveOf = new Map<string, { x: number; y: number }>();
   units.forEach(({ unit }, i) => {
     // Nothing to see: keeps the rounding of a sum from making a step in the history.
@@ -45,14 +55,16 @@ export function align(command: AlignCommand, objects: readonly BoardObject[], id
   return items.length ? { kind: "update", items } : null;
 }
 
-/** How far each box goes so that all have the same edge or middle as the box around them. */
-function aligned(boxes: Box[], command: Exclude<AlignCommand, "across" | "down">): { x: number; y: number }[] {
+/** How far each box goes so that all have the same edge or middle as `fixed`, or as the box
+ * around them. */
+function aligned(boxes: Box[], command: Exclude<AlignCommand, "across" | "down">, fixed?: Box): { x: number; y: number }[] {
   const across = command === "left" || command === "center" || command === "right";
   const [from, size] = across ? (["x", "w"] as const) : (["y", "h"] as const);
   // The share of a box's size at which the line lies: its near edge, its middle or its far edge.
   const share = command === "left" || command === "top" ? 0 : command === "right" || command === "bottom" ? 1 : 0.5;
-  const low = Math.min(...boxes.map((b) => b[from]));
-  const high = Math.max(...boxes.map((b) => b[from] + b[size]));
+  const around = fixed ? [fixed] : boxes;
+  const low = Math.min(...around.map((b) => b[from]));
+  const high = Math.max(...around.map((b) => b[from] + b[size]));
   const line = low + share * (high - low);
   return boxes.map((b) => {
     const by = line - (b[from] + share * b[size]);

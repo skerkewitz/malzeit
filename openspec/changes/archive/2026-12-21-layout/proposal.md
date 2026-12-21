@@ -8,7 +8,7 @@ comparable tool aligns, distributes and snaps (issue #79, step 3 of the second v
 ## What Changes
 
 - Selected objects and groups can be aligned in six ways and distributed in two, by key, from the
-  quick bar and from the inspector.
+  quick bar and from the inspector. A switch leaves the object picked first in place.
 - What is moved, resized or drawn snaps to the edges and middles of the objects in view, with lines
   that show what is in line. Ctrl places freely, and a switch turns it off.
 - A grid to snap to, off until switched on, in three sizes. It belongs to the board: one for everybody

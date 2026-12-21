@@ -10,6 +10,13 @@
     group: number;
     run: () => void;
   }
+
+  /** A switch at the end of the menu, about what its items do; the menu stays open. */
+  export interface MoreOption {
+    label: string;
+    on: boolean;
+    set: (on: boolean) => void;
+  }
 </script>
 
 <script lang="ts">
@@ -23,10 +30,11 @@
 
   let {
     items,
+    option,
     label = "More",
     icon = "more",
     tip = { label: "More actions" },
-  }: { items: readonly MoreItem[]; label?: string; icon?: IconName; tip?: Tip } = $props();
+  }: { items: readonly MoreItem[]; option?: MoreOption; label?: string; icon?: IconName; tip?: Tip } = $props();
 
   let open = $state(false);
   let up = $state(false);
@@ -49,7 +57,7 @@
       const button = (e.currentTarget as HTMLElement).getBoundingClientRect();
       const below = window.innerHeight - button.bottom - GAP;
       const above = button.top - GAP;
-      up = below < items.length * ITEM_HEIGHT + PADDING && above > below;
+      up = below < (items.length + (option ? 1 : 0)) * ITEM_HEIGHT + PADDING && above > below;
       room = up ? above : below;
       rightwards = button.right < MENU_WIDTH;
     }
@@ -78,7 +86,7 @@
   function arrows(e: KeyboardEvent): void {
     if (!open || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
     e.preventDefault();
-    const list = [...(root?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? [])];
+    const list = [...(root?.querySelectorAll<HTMLButtonElement>("[role^=menuitem]") ?? [])];
     const at = list.indexOf(document.activeElement as HTMLButtonElement);
     const step = e.key === "ArrowDown" ? 1 : list.length - 1;
     list[(at + step) % list.length]?.focus();
@@ -113,6 +121,13 @@
           <span class="keys">{item.keys}</span>
         </button>
       {/each}
+      {#if option}
+        <span class="separator" role="separator"></span>
+        <button type="button" role="menuitemcheckbox" aria-checked={option.on} aria-label={option.label} onmousedown={keepFocus} onclick={() => option.set(!option.on)}>
+          <span class="box">{#if option.on}<Icon name="check" size={12} />{/if}</span>
+          <span class="label">{option.label}</span>
+        </button>
+      {/if}
     </div>
   {/if}
 </span>
@@ -148,7 +163,7 @@
     bottom: calc(100% + 6px);
   }
 
-  [role="menuitem"] {
+  [role^="menuitem"] {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -165,10 +180,26 @@
     cursor: pointer;
   }
 
-  [role="menuitem"]:hover,
-  [role="menuitem"]:focus-visible {
+  [role^="menuitem"]:hover,
+  [role^="menuitem"]:focus-visible {
     outline: none;
     background: var(--ui-hover);
+  }
+
+  .box {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--ui-text-3);
+    border-radius: 4px;
+  }
+
+  [aria-checked="true"] .box {
+    border-color: var(--ui-accent);
+    background: var(--ui-accent);
+    color: #fff;
   }
 
   .label {

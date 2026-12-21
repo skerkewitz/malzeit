@@ -24,3 +24,6 @@ export const ALIGN_ITEMS: readonly AlignItem[] = [
   item("across", "Distribute horizontally", "distributeAcross", "Alt+Shift+H", MIN_TO_DISTRIBUTE),
   item("down", "Distribute vertically", "distributeDown", "Alt+Shift+V", MIN_TO_DISTRIBUTE),
 ];
+
+/** The switch below them: what it is called and what it does. */
+export const KEEP_FIRST = { label: "Keep first in place", detail: "The object picked first stays, the others come to it" };

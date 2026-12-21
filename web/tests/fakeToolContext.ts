@@ -1,6 +1,7 @@
 // What the engine gives a tool (tools/tool.ts, `ToolContext`), around the real board, so that
 // the tools run in Vitest without a canvas. Changes go through the real Board; the fake counts
 // what the tool asked the engine to redraw and keeps the ops it committed or recorded.
+import { Selection } from "../src/engine/selection";
 import { Board, type Op } from "../src/engine/board";
 import { DEFAULT_RECOGNITION } from "../src/engine/recognize";
 import { DEFAULT_PEN } from "../src/engine/smoothing";
@@ -69,7 +70,7 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
     measure,
     editing: new Set(),
     container: {} as HTMLElement,
-    selection: new Set(),
+    selection: new Selection(),
     selectionChanged: () => void calls.selection++,
     openForWriting(type, p: Point) {
       opened.push(`${type} at ${p.x},${p.y}`);

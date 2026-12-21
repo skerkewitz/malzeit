@@ -117,7 +117,8 @@ beside it has small, medium and large squares. The grid belongs to the board: it
 everyone in a room and is saved in the file. With several objects or groups selected,
 Align in the quick bar and in the inspector lines them up: Alt+A, H and D for left, centre and right,
 Alt+W, V and S for top, middle and bottom. With three or more, Alt+Shift+H and Alt+Shift+V make the
-gaps between them equal. Arrows that stick to something follow.
+gaps between them equal. With "Keep first in place" switched on there, the object you clicked first
+stays where it is, marked by a thicker frame, and the ones you add with Shift+click come to it. Arrows that stick to something follow.
 
 With a drawing tool active, the inspector shows six colours and three widths (thin, medium,
 thick) for what you draw next. With objects selected it shows theirs, and picking one changes

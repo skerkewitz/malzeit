@@ -84,10 +84,8 @@ export class SelectTool implements Tool {
     if (target && unit && !(this.lasso && !selection.has(target.id))) {
       if (e.shiftKey) {
         const selected = selection.has(target.id);
-        for (const id of unit) {
-          if (selected) selection.delete(id);
-          else selection.add(id);
-        }
+        if (selected) for (const id of unit) selection.delete(id);
+        else selection.pick(unit);
         this.ctx.selectionChanged();
         this.drag = { kind: "swallowed" };
         return;
@@ -371,7 +369,7 @@ export class SelectTool implements Tool {
   private selectOnly(ids: ReadonlySet<string>): void {
     const { selection } = this.ctx;
     selection.clear();
-    for (const id of ids) selection.add(id);
+    selection.pick(ids);
     this.ctx.selectionChanged();
   }
 

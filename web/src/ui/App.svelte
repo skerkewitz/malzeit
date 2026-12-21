@@ -35,7 +35,7 @@
   import { HttpRoomPictures, pictureBytes, ROOM_PICTURES } from "../room/pictures";
   import { loadPenSettings } from "./penSettings";
   import { loadPictureSettings } from "./pictureSettings";
-  import { loadSnapToObjects, saveSnapToObjects } from "./snapping";
+  import { loadKeepFirst, loadSnapToObjects, saveKeepFirst, saveSnapToObjects } from "./snapping";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
@@ -70,6 +70,7 @@
     tool: "pen",
     ...DEFAULT_STYLE,
     snapToObjects: loadSnapToObjects(),
+    keepFirst: loadKeepFirst(),
     grid: { on: false, step: 20 },
     canUndo: false,
     canRedo: false,
@@ -585,6 +586,7 @@
     const created = createEngine(board!, loadPenSettings());
     created.setRecognition({ on: recognizing, settings: loadTuning() });
     created.setSnapToObjects(engineState.snapToObjects);
+    created.setKeepFirst(engineState.keepFirst);
     created.setPictureSettings(loadPictureSettings());
     // A picture goes to the browser's storage as soon as it is here, before its image is on
     // the board; a picture not here is looked for there.
@@ -617,7 +619,11 @@
       zoom = view.zoom;
       keeper.viewChanged();
     });
-    const stopState = created.onStateChange((next) => (engineState = next));
+    const stopState = created.onStateChange((next) => {
+      // The bar and the inspector both switch it in the engine.
+      if (next.keepFirst !== engineState.keepFirst) saveKeepFirst(next.keepFirst);
+      engineState = next;
+    });
     const stopEditor = created.onOpenSourceEditor(openEditor);
     const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {

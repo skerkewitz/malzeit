@@ -71,7 +71,7 @@ export function cornersOf(box: Box): Point[] {
   ];
 }
 
-export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObject[], selection: Set<string>, measure: Measure, zoom: number): void {
+export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObject[], selection: Set<string>, fixed: ReadonlySet<string> | null, measure: Measure, zoom: number): void {
   if (selection.size === 0) return;
   const px = 1 / zoom;
   ctx.save();
@@ -131,6 +131,14 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
   // Each selected object or group, when there are several.
   const units = groups.units(selection);
   if (units.length > 1) for (const unit of units) dashed(boxOf(unit), FRAME_GAP);
+  // The one that stays in place when the others are aligned (layout spec).
+  const kept = fixed && boxOf(fixed);
+  if (kept) {
+    const { x, y, w, h } = widen(kept, FRAME_GAP, zoom);
+    ctx.lineWidth = 3 * px;
+    ctx.strokeRect(x, y, w, h);
+    ctx.lineWidth = px;
+  }
   const frame = selectionFrame(objects, selection, measure, zoom);
   if (frame) {
     ctx.strokeRect(frame.x, frame.y, frame.w, frame.h);

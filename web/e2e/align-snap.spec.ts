@@ -43,21 +43,25 @@ async function strokeBox(board: Board, id: string): Promise<{ x: number; y: numb
   return { x: Math.min(...points.filter((_, i) => i % 2 === 0)), y: Math.min(...points.filter((_, i) => i % 2 === 1)) };
 }
 
-/** How many of the pixels between (x, y1) and (x, y2) have the colour of the guide lines. */
-async function guideAt(board: Board, x: number, y1: number, y2: number): Promise<number> {
+/** How many of the pixels between (x, y1) and (x, y2), two to each side, have the colour of
+ * the guide lines or of the selection. */
+async function pixelsAt(board: Board, x: number, y1: number, y2: number, colour: "guide" | "selection"): Promise<number> {
   return board.page.evaluate(
-    ([x, y1, y2]) => {
+    ([x, y1, y2, colour]) => {
       const c = [...document.querySelectorAll("canvas")].at(-1)!;
       const dpr = c.width / c.clientWidth;
       const w = Math.round(4 * dpr);
       const d = c.getContext("2d")!.getImageData(Math.round(x * dpr) - w / 2, y1 * dpr, w, (y2 - y1) * dpr).data;
       let n = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 100 && d[i] > 200 && d[i + 1] < 110) n++;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 100 && (colour === "guide" ? d[i] > 200 && d[i + 1] < 110 : d[i] < 100 && d[i + 2] > 150)) n++;
       return n;
     },
-    [x, y1, y2],
+    [x, y1, y2, colour] as const,
   );
 }
+
+/** How many of the pixels between (x, y1) and (x, y2) have the colour of the guide lines. */
+const guideAt = (board: Board, x: number, y1: number, y2: number) => pixelsAt(board, x, y1, y2, "guide");
 
 const button = (board: Board, name: string) => board.page.getByRole("button", { name, exact: true });
 
@@ -197,6 +201,62 @@ test("Align hand-drawn circles: the left edges of their boxes meet", async ({ bo
   await board.press("Alt+a");
   expect((await strokeBox(board, a)).x).toBeCloseTo(300, 1);
   expect((await strokeBox(board, b)).x).toBeCloseTo(300, 1);
+});
+
+/** Two rectangles, the second picked first; their ids. */
+async function secondPickedFirst(board: Board): Promise<[string, string]> {
+  const a = await rect(board, 200, 200, 300, 250);
+  const b = await rect(board, 400, 400, 440, 460);
+  await board.press("v");
+  await board.press("Escape");
+  await board.click(400, 430);
+  await board.page.keyboard.down("Shift");
+  await board.click(200, 225);
+  await board.page.keyboard.up("Shift");
+  return [a, b];
+}
+
+const keepFirst = (board: Board) => board.inspector().getByRole("checkbox", { name: "Keep first in place" });
+
+test("Keep the first; The first shows: the others come to the one picked first, which has a thick frame", async ({ board, page }) => {
+  const [a, b] = await secondPickedFirst(board);
+  const thin = await pixelsAt(board, 396, 410, 450, "selection");
+  const other = await pixelsAt(board, 196, 210, 240, "selection");
+  await board.quickBar().getByRole("button", { name: "Align" }).click();
+  const option = page.getByRole("menuitemcheckbox", { name: "Keep first in place" });
+  await expect(option).toHaveAttribute("aria-checked", "false");
+  await option.click();
+  await expect(option).toHaveAttribute("aria-checked", "true");
+  await expect(keepFirst(board)).toBeChecked();
+  await board.frame();
+  expect(await pixelsAt(board, 396, 410, 450, "selection")).toBeGreaterThan(2 * thin);
+  expect(await pixelsAt(board, 196, 210, 240, "selection")).toBe(other);
+  await page.getByRole("menuitem", { name: "Align centre" }).click();
+  expect(await boxOf(board, b)).toEqual([400, 400, 40, 60]);
+  expect(await boxOf(board, a)).toEqual([370, 200, 100, 50]);
+  // The key does the same.
+  await board.press("Alt+v");
+  expect(await boxOf(board, a)).toEqual([370, 405, 100, 50]);
+  expect(await boxOf(board, b)).toEqual([400, 400, 40, 60]);
+});
+
+test("Selected at once: with the switch on, objects selected with Ctrl+A meet in the middle", async ({ board }) => {
+  const [a, b] = await secondPickedFirst(board);
+  await keepFirst(board).check();
+  await board.press("Control+a");
+  await board.press("Alt+h");
+  expect((await boxOf(board, a))[0]).toBe(270);
+  expect((await boxOf(board, b))[0]).toBe(300);
+});
+
+test("The switch stays: it is on after a reload", async ({ board, page }) => {
+  await secondPickedFirst(board);
+  await keepFirst(board).check();
+  await board.writesDone();
+  await page.reload();
+  await board.frame();
+  await board.press("Control+a");
+  await expect(keepFirst(board)).toBeChecked();
 });
 
 // --- snapping to objects ---------------------------------------------------------------------

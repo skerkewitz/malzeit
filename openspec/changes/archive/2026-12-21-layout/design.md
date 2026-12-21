@@ -10,6 +10,9 @@ What lasts is in ADR-6HTW09ZS: a board has one grid for everybody.
   or aligned. As a target it counts from 40 screen pixels each way: a drawn circle is worth lining up
   with, but handwriting would pull at every letter. Connectors are no targets. Locked objects count: a screenshot is worth lining up with. Only objects in view
   count, so nothing snaps to what cannot be seen.
+- **Keep first in place.** Without it both objects move to a common middle, as in Figma. The switch is
+  in the Align menu and not at the bottom left, because it matters only while aligning. Only picking
+  one by one makes a first; a box has none, so nothing is guessed.
 - **Kept proportions.** Only one side can lie on a line, so the nearer one does.
 - **The grid's lines are what things snap to**, also when zoomed out, where the squares double.
 - **Not built:** snapping to equal gaps while moving. Distribute does it afterwards; the drag can
