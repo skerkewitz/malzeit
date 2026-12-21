@@ -174,7 +174,7 @@ export function drawGuides(ctx: CanvasRenderingContext2D, guides: readonly Guide
   ctx.restore();
 }
 
-const GRID_COLOR = "#e9ecef";
+const GRID_COLOR = "#dcdcdc";
 
 /** Draws the grid over `area`, one device pixel thin, in the board's grey or in `color` at
  * `opacity`, as a frame's grid of squares is. */

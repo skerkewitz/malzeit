@@ -1,7 +1,7 @@
 // canvas-navigation, ported from the first slice's browser check.
 import { expect, test } from "./fixtures";
 
-test("Open the app; Screen with device pixel ratio 2: a white canvas fills the window beside the inspector", async ({ board, page }) => {
+test("Open the app; Screen with device pixel ratio 2: a light grey canvas fills the window beside the inspector", async ({ board, page }) => {
   const layout = await page.evaluate(() => {
     const c = document.querySelector("canvas")!;
     return {
@@ -10,7 +10,7 @@ test("Open the app; Screen with device pixel ratio 2: a white canvas fills the w
       background: getComputedStyle(document.body).backgroundColor,
     };
   });
-  expect(layout).toEqual({ size: [960, 800, 1920, 1600], scrolls: false, background: "rgb(255, 255, 255)" });
+  expect(layout).toEqual({ size: [960, 800, 1920, 1600], scrolls: false, background: "rgb(236, 236, 236)" });
   await expect(board.zoomDisplay()).toHaveText("100%");
 });
 
@@ -85,4 +85,29 @@ test("a middle-button pan pastes no selected text onto the board, a middle click
   await expect(field).toHaveValue("selected");
   await board.press("Escape");
   expect((await board.objects()).map((o) => [o.type, o.text])).toEqual([["note", "selected"], ["note", "selected"]]);
+});
+
+test("A frame on the grey board: the frame is white, the board grey, and the light grey fill shows", async ({ board, page }) => {
+  await board.press("r");
+  await board.style("Light grey").click();
+  await board.drag([[600, 300], [760, 420]]);
+  await board.press("f");
+  await board.drag([[150, 250], [450, 550]]);
+  await board.press("Escape");
+  await page.mouse.move(900, 780);
+  // What the screen shows, the page's grey behind the canvas included.
+  const png = (await page.screenshot({ clip: { x: 0, y: 0, width: 960, height: 800 } })).toString("base64");
+  // Read in an empty page: the app's policy refuses data: URLs to fetch.
+  const empty = await page.context().newPage();
+  const seen = await empty.evaluate(async (png) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const c = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(bitmap, 0, 0);
+    const k = bitmap.width / 960;
+    const at = (x: number, y: number) => "#" + [...ctx.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data.slice(0, 3)].map((v) => v.toString(16).padStart(2, "0")).join("");
+    return { frame: at(300, 400), board: at(520, 650), fill: at(680, 360) };
+  }, png);
+  await empty.close();
+  expect(seen).toEqual({ frame: "#ffffff", board: "#ececec", fill: "#f1f3f5" });
 });

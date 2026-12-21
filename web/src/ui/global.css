@@ -3,7 +3,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #fff;
+  background: var(--ui-board);
   font-family: system-ui, sans-serif;
 }
 
@@ -25,6 +25,9 @@ body {
   --ui-small: 11px;
   --ui-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --ui-surface: #fff;
+  /* The board behind everything: a neutral grey that sets it apart from the white panels and lets
+     white frames and notes stand out, dark enough that the light grey fill stays visible on it. */
+  --ui-board: #ececec;
   --ui-error: #c92a2a;
   --ui-panel-radius: 8px;
   /* The edge that keeps light swatches visible on white, and the lift of a pressed segment. */
