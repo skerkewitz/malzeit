@@ -99,15 +99,15 @@ each item. The inspector shows the same eight as one row of buttons.
 frame's layout grids are a property of that frame, so Grids in the frame's quick bar opens them in a
 popover beside the frame, where an image has Details, and the inspector shows the same list below
 the frame's name. A list with several values for each grid does not fit a small menu, so it is a
-popover that can be moved and pinned.
+popover that can be moved and pinned. Remove frame stands in More where Ungroup is, with the same
+key: both take apart what holds the objects together and leave the objects.
 
 **An image's mode is a detail, cropping is on the bar.** Fill, Fit and Crop are three buttons at
 the top of the image's details, in the Details popover and in the inspector: the mode is chosen
 seldom. Cropping a screenshot down to what matters happens often in a call, so Crop also stands
 in the image's quick bar beside Details, and a double-click on the image opens it as one opens a
-text. Cropping happens on the board itself, with no panel of its own; Enter, Escape or a click
-elsewhere ends it. Remove frame stands in More where Ungroup is, with the same
-key: both take apart what holds the objects together and leave the objects.
+text. Cropping happens on the board itself, with no panel of its own; while it is open, Reset
+takes Crop's place in the bar, and Enter, Escape or a click elsewhere ends it.
 
 **Locked objects show how to unlock them, and nothing that would not work.** Their quick bar holds
 Unlock, spelled out, and More; the inspector shows Unlock in place of colours and the width; and they

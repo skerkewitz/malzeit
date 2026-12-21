@@ -176,10 +176,10 @@ crop SHALL be saved with the board and shared in a room.
 
 ### Requirement: Cropping
 Crop in the image's quick bar, a double-click on the image, or choosing Crop as its mode SHALL
-open cropping, starting from what the image showed. While cropping, the whole picture SHALL
-show, dimmed outside the box, and the box keeps its handles. A drag on the picture SHALL move
-it, a drag on its corner SHALL scale it with its proportions. Enter, Escape or a press elsewhere
-SHALL end cropping; all of it SHALL be one change in the history.
+open cropping from what the image showed. While cropping, the whole picture SHALL show,
+dimmed outside the box. A drag on the picture SHALL move it, a drag on its corner SHALL scale
+it with its proportions, and Reset SHALL fit it into the box as Fit does. Enter, Escape or a
+press elsewhere SHALL end cropping; all of it SHALL be one change in the history.
 
 #### Scenario: Move the picture
 - **WHEN** the user clicks Crop in an image's quick bar and drags the picture 50 left and 30 up
@@ -200,6 +200,10 @@ SHALL end cropping; all of it SHALL be one change in the history.
 #### Scenario: End with a click elsewhere
 - **WHEN** the user moves the picture while cropping and clicks the empty board
 - **THEN** cropping ends, the picture stays where it was put, and nothing is selected
+
+#### Scenario: Reset the crop
+- **WHEN** the user moves the picture of an image 400 by 150 while cropping and clicks Reset in its quick bar
+- **THEN** the whole picture shows, 200 by 150 in the middle of the box, and the image stays in Crop
 
 #### Scenario: Crop starts from what was shown
 - **WHEN** the user chooses Crop for an image in Fill whose box is flatter than its picture

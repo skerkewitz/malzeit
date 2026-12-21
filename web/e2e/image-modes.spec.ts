@@ -143,6 +143,23 @@ test.describe("Cropping", () => {
     expect(await image(board)).not.toHaveProperty("crop");
   });
 
+  test("Reset the crop: while cropping, Reset in the quick bar fits the whole picture into the box, in the same change", async ({ board }) => {
+    await screenshot(board);
+    await resize(board, 0, -150);
+    const bar = board.quickBar();
+    await bar.getByRole("button", { name: "Crop", exact: true }).click();
+    await expect(bar.getByRole("button", { name: "Crop", exact: true })).toHaveCount(0);
+    await board.drag([[400, 275], [300, 250]]);
+    await bar.getByRole("button", { name: "Reset", exact: true }).click();
+    // The box is 400 by 150: the whole picture, 200 by 150, in its middle.
+    expect(await image(board)).toMatchObject({ x: 200, y: 200, w: 400, h: 150, fit: "crop", crop: { x: 100, y: 0, w: 200, h: 150 } });
+    await board.press("Enter");
+    await expect(bar.getByRole("button", { name: "Crop", exact: true })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Reset", exact: true })).toHaveCount(0);
+    await board.press("Control+z");
+    expect(await image(board)).not.toHaveProperty("fit");
+  });
+
   test("Crop starts from what was shown: choosing Crop for a flat box in Fill moves nothing", async ({ board }) => {
     await screenshot(board);
     await resize(board, 0, -150);

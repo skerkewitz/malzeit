@@ -410,6 +410,19 @@ export class SelectTool implements Tool {
     this.ctx.previewChanged();
   }
 
+  /** The id of the image being cropped, or null. */
+  croppingId(): string | null {
+    return this.cropping?.id ?? null;
+  }
+
+  /** While cropping: the whole picture inside the box, centred, as Fit shows it. */
+  resetCrop(): void {
+    const o = this.cropping && this.croppedImage();
+    const image = o && this.ctx.pictureOf(o);
+    if (!o || !image) return;
+    this.put([croppedTo(o, pictureBox({ ...o, fit: "fit" }, ...sizeOf(image)))], false);
+  }
+
   /** Ends cropping as one change, or with none when nothing was moved; false when nothing was
    * being cropped. */
   endCrop(): boolean {
@@ -419,6 +432,7 @@ export class SelectTool implements Tool {
     const now = this.croppedImage(cropping.id);
     if (now && JSON.stringify(now) === JSON.stringify(cropping.started) && this.followed.size === 0) this.put([cropping.original], false);
     this.recordChanges([cropping.original]);
+    this.ctx.selectionChanged();
     return true;
   }
 

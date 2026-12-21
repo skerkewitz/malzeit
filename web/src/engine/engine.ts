@@ -99,6 +99,8 @@ export interface ImageInfo {
   description: string;
   /** How its picture sits in its box (images spec). */
   fit: ImageFit;
+  /** Whether it is being cropped (images spec, "Cropping"). */
+  cropping: boolean;
   picture: { width: number; height: number; type: string; bytes: number } | null;
 }
 
@@ -303,6 +305,8 @@ export interface Engine {
   setImageFit(fit: ImageFit, ids: string[]): void;
   /** Opens cropping of the image `id`, with it selected (images spec, "Cropping"). */
   cropImage(id: string): void;
+  /** While cropping: fits the whole picture into the box again, as Fit and then Crop would. */
+  resetCrop(): void;
   /** Calls `listener` with a message for the user, such as why a picture was not added.
    * Returns a function to stop. */
   onMessage(listener: (message: string) => void): () => void;
@@ -957,6 +961,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       name: o.name ?? "",
       description: o.description ?? "",
       fit: fitOf(o),
+      cropping: tool instanceof SelectTool && tool.croppingId() === o.id,
       picture: picture ? { width: picture.width, height: picture.height, type: picture.type, bytes: picture.bytes.length } : null,
     };
   }
@@ -1005,6 +1010,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function setImageFit(fit: ImageFit, ids: string[]): void {
+    endCrop();
     const wanted = new Set(ids);
     const groups = new Groups(board.objects);
     const items = board.objects.flatMap((o) => {
@@ -1024,6 +1030,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (o?.type !== "image" || new Groups(board.objects).locked(id)) return;
     setTool("select");
     if (tool instanceof SelectTool) tool.crop(id);
+  }
+
+  function resetCrop(): void {
+    if (tool instanceof SelectTool) tool.resetCrop();
   }
 
   function setImageFields(fields: { name?: string; description?: string }): void {
@@ -1838,6 +1848,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setImageFields,
     setImageFit,
     cropImage,
+    resetCrop,
     onMessage(listener) {
       messageListeners.add(listener);
       return () => messageListeners.delete(listener);
