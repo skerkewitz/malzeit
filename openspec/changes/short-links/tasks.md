@@ -10,9 +10,9 @@
 
 ## 2. App
 
-- [ ] 2.1 The session reads the field and the page asks once in the room; verified by unit tests
-- [ ] 2.2 The short link in the link dialog and the inspector; verified by `web/e2e/short-links.spec.ts` with a stand-in for is.gd
-- [ ] 2.3 `docs/ui-philosophy.md` says where it sits
+- [x] 2.1 The session reads the field and the page asks once in the room; verified by unit tests
+- [x] 2.2 The short link in the link dialog and the inspector; verified by `web/e2e/short-links.spec.ts` with a stand-in for is.gd
+- [x] 2.3 `docs/ui-philosophy.md` says where it sits
 
 ## 3. Integration
 

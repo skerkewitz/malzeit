@@ -4,9 +4,9 @@
 // limits" and "A stream that does not keep up is closed" of the server spec, and "The browser
 // checks a change against the room's limits" of the shared-board spec). The other browser tests share one server with its defaults; each test here
 // starts a server of its own, on a port the server picks, with the limits the test needs.
-import { spawn } from "node:child_process";
 import { FORMAT_VERSION } from "../src/engine/format";
 import { kindOf } from "./fixtures";
+import { withServer } from "./ownServer";
 import { expect, test as base } from "./room";
 
 interface OwnServer {
@@ -23,22 +23,7 @@ const test = base.extend<OwnServer>({
   streamBound: [null, { option: true }],
   ownServer: async ({ serverOptions, streamBound }, use) => {
     const script = streamBound === null ? ["../server/run.py"] : ["e2e/small_server.py", String(streamBound)];
-    const server = spawn("python3", [...script, "--host", "127.0.0.1", "--port", "0", ...serverOptions], { stdio: ["ignore", "pipe", "ignore"] });
-    const stopped = new Promise<void>((resolve) => server.on("exit", () => resolve()));
-    // With port 0 the system picks a free port, and the server prints the address it got.
-    const address = await new Promise<string>((resolve, reject) => {
-      let printed = "";
-      server.stdout.on("data", (chunk: Buffer) => {
-        printed += chunk.toString();
-        const port = /http:\/\/localhost:(\d+)\//.exec(printed)?.[1];
-        if (port) resolve(`http://127.0.0.1:${port}`);
-      });
-      server.on("error", reject);
-      server.on("exit", (code) => reject(new Error(`the server stopped with ${code}: ${printed}`)));
-    });
-    await use(address);
-    server.kill();
-    await stopped;
+    await withServer([...script, ...serverOptions], use);
   },
   // The pages of `people` open at the test's own server.
   baseURL: async ({ ownServer }, use) => use(ownServer),

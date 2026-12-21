@@ -94,6 +94,11 @@ its objects are deleted. A dashed line shows which objects it belongs to.
 it, the people in the room next to Share, zoom next to undo because both are about the view and
 the history rather than about one object.
 
+The room's short link, on a server that gives one, sits right under the room's link, in the link
+dialog and in the inspector, with a Copy button of its own. The room's link comes first, and the
+short one appears under it when it arrives, so that it moves neither the link nor its button in the
+inspector.
+
 **The controls do not draw.** A click or a drag on a control never reaches the board, and keys
 typed into a field are text, not tool keys.
 
