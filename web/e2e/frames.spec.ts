@@ -52,9 +52,20 @@ async function moveFrame(board: Board, id: string, dx: number, dy: number): Prom
 const nameField = (board: Board) => board.page.getByRole("textbox", { name: "Frame name" });
 const grid = (board: Board) => board.page.getByRole("button", { name: "Grid", exact: true });
 
-async function chooseGrid(board: Board, size: string): Promise<void> {
-  await board.quickBar().getByRole("button", { name: "Frame grid" }).click();
-  await board.page.getByRole("menuitemradio", { name: size, exact: true }).click();
+const gridsPopover = (board: Board) => board.page.getByRole("dialog", { name: "Frame grids" });
+
+/** Gives the selected frame one grid of squares of `step`, through its Grids popover, or none. */
+async function chooseGrid(board: Board, step: 10 | 20 | 40 | null): Promise<void> {
+  await board.quickBar().getByRole("button", { name: "Grids", exact: true }).click();
+  const popover = gridsPopover(board);
+  const grids = popover.getByRole("group", { name: /^Grid \d+$/ });
+  while ((await grids.count()) > 0) await grids.first().getByRole("button", { name: "Remove grid" }).click();
+  if (step !== null) {
+    await popover.getByRole("button", { name: "Add grid" }).click();
+    await grids.first().getByRole("combobox", { name: "Kind" }).selectOption("squares");
+    await grids.first().getByRole("combobox", { name: "Size" }).selectOption(String(step));
+  }
+  await popover.getByRole("button", { name: "Close the grids" }).click();
   await board.frame();
 }
 
@@ -367,14 +378,14 @@ test("Wipe over a frame's edge: the eraser takes the stroke and leaves the frame
 
 // --- the grid --------------------------------------------------------------------------------
 
-/** Whether a grid line crosses (x, y) at 100%, as a pixel that is not white. */
+/** Whether a grid line crosses (x, y) at 100%, as a pixel that is not white, in any colour. */
 async function lineAt(board: Board, x: number, y: number): Promise<boolean> {
   return board.page.evaluate(
     ([x, y]) => {
       const c = document.querySelector("canvas")!;
       const dpr = c.width / c.clientWidth;
       const d = c.getContext("2d")!.getImageData(Math.round((x - 2) * dpr), Math.round(y * dpr), 4 * dpr, 1).data;
-      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i] < 250) return true;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && Math.min(d[i], d[i + 1], d[i + 2]) < 250) return true;
       return false;
     },
     [x, y],
@@ -383,7 +394,7 @@ async function lineAt(board: Board, x: number, y: number): Promise<boolean> {
 
 test("Two frames, two grids: each shows its own, and a rectangle lies on the grid counted from the frame's corner", async ({ board }) => {
   await draw(board, "f", 107, 213, 407, 513);
-  await chooseGrid(board, "Large");
+  await chooseGrid(board, 40);
   await draw(board, "f", 507, 213, 807, 513);
   await board.press("Escape");
   expect(await lineAt(board, 107 + 80, 213 + 100)).toBe(true);
@@ -397,18 +408,18 @@ test("Two frames, two grids: each shows its own, and a rectangle lies on the gri
   await board.press("Control+z");
   await board.press("v");
   await board.click(107, 450);
-  await chooseGrid(board, "No grid");
+  await chooseGrid(board, null);
   await board.press("Escape");
   expect(await lineAt(board, 107 + 80, 213 + 100)).toBe(false);
   await board.press("Control+z");
   expect(await lineAt(board, 107 + 80, 213 + 100)).toBe(true);
 });
 
-test("No grid in a frame: the board's grid ends at the frame, and a note goes as far as the pointer", async ({ board, page }) => {
+test("No grid in a frame: without its only grid, the board's grid ends at the frame, and a note goes as far as the pointer", async ({ board, page }) => {
   await board.press("g");
   const f = await draw(board, "f", 100, 200, 700, 700);
-  await chooseGrid(board, "No grid");
-  expect(await get(board, f)).not.toHaveProperty("grid");
+  await chooseGrid(board, null);
+  expect(await get(board, f)).not.toHaveProperty("grids");
   const n = await note(board, 300, 400);
   await page.getByRole("button", { name: "Snap to objects" }).click();
   await board.press("v");
@@ -426,8 +437,9 @@ test("A new frame takes the board's grid: large squares on the board, large squa
   await board.press("f");
   await board.drag([[203, 243], [521, 561]]);
   const f = (await board.objects())[0] as Boxed;
-  expect(f).toMatchObject({ x: 200, y: 240, w: 320, h: 320, grid: 40 });
-  await expect(board.inspector().getByRole("combobox", { name: "Grid" })).toHaveValue("40");
+  expect(f).toMatchObject({ x: 200, y: 240, w: 320, h: 320, grids: [{ kind: "squares", step: 40 }] });
+  expect((f as unknown as { grids: unknown[] }).grids).toHaveLength(1);
+  await expect(board.inspector().getByRole("combobox", { name: "Size" })).toHaveValue("40");
 });
 
 // --- files and export ------------------------------------------------------------------------
@@ -435,14 +447,14 @@ test("A new frame takes the board's grid: large squares on the board, large squa
 test("Save and open a frame: the note still moves along", async ({ board, page }) => {
   const n = await note(board, 250, 400);
   const f = await draw(board, "f", 100, 250, 400, 550);
-  await chooseGrid(board, "Small");
+  await chooseGrid(board, 10);
   const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
   const text = await readFile((await download.path())!, "utf8");
   await board.menu("New board");
   await page.getByRole("dialog").getByRole("button", { name: "New board" }).click();
   await expect.poll(() => board.objects()).toEqual([]);
   await openFile(board, "frames.malzeit", text);
-  expect(await get(board, f)).toMatchObject({ name: "Frame 1", grid: 10 });
+  expect(await get(board, f)).toMatchObject({ name: "Frame 1", grids: [{ kind: "squares", step: 10 }] });
   const [x, y] = await at(board, n);
   await moveFrame(board, f, 50, 0);
   expect(await at(board, n)).toEqual([x + 50, y]);

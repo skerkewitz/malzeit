@@ -72,7 +72,7 @@
     <ChoiceMenu
       label="Grid size"
       tip={{ label: "Grid size", detail: `${grid.step} units, for everyone on this board` }}
-      items={GRID_SIZES.slice(1)}
+      items={GRID_SIZES}
       selected={String(grid.step)}
       onpick={(value) => ongrid({ on: true, step: Number(value) })}
       triggerClass="ui-icon-btn size"

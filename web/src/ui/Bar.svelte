@@ -9,12 +9,10 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { GRID_SIZES, NO_GRID, stepOf } from "./gridSizes";
   import type { Area, ArrangeCommand, BoardObject, ConnectorStyle, Engine, EngineState, ShapeKind } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
-  import ChoiceMenu from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
-  import ImageDetails from "./ImageDetails.svelte";
+  import DetailsPopover, { subjectOf } from "./DetailsPopover.svelte";
   import { KEYS, keyLabel } from "./keys";
   import LinkLine from "./LinkLine.svelte";
   import MoreMenu, { type MoreItem } from "./MoreMenu.svelte";
@@ -32,7 +30,7 @@
     at,
     area,
     hidden = false,
-    pinnedImages,
+    pinnedPopovers,
     onmove,
     onpin,
     onpinpopover,
@@ -52,14 +50,14 @@
     area: Size;
     /** Whether to leave the bar out, as for a selection that has a pinned bar already. */
     hidden?: boolean;
-    /** The images that have a pinned Details popover. */
-    pinnedImages: Set<string>;
+    /** The images and frames that have a pinned Details or Grids popover. */
+    pinnedPopovers: Set<string>;
     onmove: (at: Point) => void;
     /** Pins the bar at `at`, or unpins it with null. */
     onpin: (at: Point | null) => void;
-    /** Pins the Details popover of image `id` at `at`. */
+    /** Pins the popover of image or frame `id` at `at`. */
     onpinpopover: (id: string, at: Point) => void;
-    /** Brings the pinned Details popover of image `id` to the front. */
+    /** Brings the pinned popover of image or frame `id` to the front. */
     onshowpinned: (id: string) => void;
     oneditor: (id: string) => void;
     /** Opens the export dialog for the selection, as Ctrl+Shift+E does. */
@@ -198,14 +196,16 @@
     return auto ? { x: auto.x, y: auto.y, w: barW, h: barH } : null;
   });
 
-  // --- the Details popover, while not pinned ----------------------------------------------
+  // --- the Details or Grids popover, while not pinned ---------------------------------------
 
   let image = $derived(info.image);
+  let subject = $derived(subjectOf(info));
+  let subjectId = $derived(subject && (subject.kind === "image" ? subject.image.id : subject.frame.id));
   let details = $state(false);
   let popAt: Point | null = $state(null);
   let popH = $state(0);
-  let popPinnedHere = $derived(image !== null && pinnedImages.has(image.id));
-  let popShown = $derived(details && !locked && shown && image !== null && !popPinnedHere);
+  let popPinnedHere = $derived(subjectId !== null && pinnedPopovers.has(subjectId));
+  let popShown = $derived(details && !locked && shown && subject !== null && !popPinnedHere);
   let pop: Rect | null = $derived.by(() => {
     const size = { w: POPOVER_WIDTH, h: popH };
     if (popAt) return { ...keepInside(popAt, size, area), ...size };
@@ -230,8 +230,8 @@
   });
 
   function pinPopover(): void {
-    if (!image || !pop) return;
-    onpinpopover(image.id, { x: pop.x, y: pop.y });
+    if (!subjectId || !pop) return;
+    onpinpopover(subjectId, { x: pop.x, y: pop.y });
     closeDetails();
   }
 
@@ -289,19 +289,18 @@
         >
           <Icon name="info" size={14} />Details
         </button>
-      {/if}
-      {#if info.frame}
-        {@const { id, grid } = info.frame}
-        <ChoiceMenu
-          label="Frame grid"
-          tip={{ label: "Frame grid", detail: "The grid inside this frame, for everyone" }}
-          items={GRID_SIZES}
-          selected={grid === null ? NO_GRID : String(grid)}
-          onpick={(value) => engine.setFrame([id], { grid: stepOf(value) })}
-          triggerClass="ui-icon-btn ui-small"
+      {:else if info.frame}
+        {@const frame = info.frame}
+        <button
+          type="button"
+          class="ui-text-btn"
+          use:tooltip={{ label: "Grids", detail: popPinnedHere ? "Pinned for this frame" : "The layout grids inside this frame, for everyone" }}
+          aria-expanded={details || popPinnedHere}
+          onmousedown={keepFocus}
+          onclick={() => (popPinnedHere ? onshowpinned(frame.id) : details ? closeDetails() : (details = true))}
         >
-          {#snippet trigger()}<Icon name="grid" size={15} />{/snippet}
-        </ChoiceMenu>
+          <Icon name="grid" size={14} />Grids
+        </button>
       {/if}
       {#if style.kind || info.diagram || image || info.frame}<span class="ui-divider"></span>{/if}
       {#if aligning.length}<MoreMenu items={aligning} option={{ label: KEEP_FIRST.label, on: es.keepFirst, set: (on) => engine.setKeepFirst(on) }} label="Align" icon="align" tip={{ label: "Align", detail: "Lines the objects up or spaces them evenly" }} />{/if}
@@ -324,10 +323,10 @@
   </div>
 {/if}
 
-{#if popShown && pop && image}
-  <ImageDetails
+{#if popShown && pop && subject}
+  <DetailsPopover
     {engine}
-    {image}
+    {subject}
     x={pop.x}
     y={pop.y}
     width={POPOVER_WIDTH}

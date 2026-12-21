@@ -124,8 +124,10 @@ stays where it is, marked by a thicker frame, and the ones you add with Shift+cl
 with its middle in a frame belongs to it and goes along when the frame is moved, copied, exported or
 deleted. Pick a frame by its title or its edge; inside it you work as on the empty board. A
 double-click on the title or Enter renames it. Remove frame in More, or Ctrl+Shift+G, takes away the
-frame and leaves what was in it. Each frame has a grid of its own, or none, chosen in its quick bar;
-inside the frame it replaces the board's.
+frame and leaves what was in it. Each frame has layout grids of its own, as in Figma: squares,
+columns and rows, each with its own colour, which can be hidden. Grids in the frame's quick bar, or
+the inspector, adds and changes them. Inside the frame they replace the board's grid, and what is
+moved, resized or drawn there snaps to the edges of the columns and rows.
 
 With a drawing tool active, the inspector shows six colours and three widths (thin, medium,
 thick) for what you draw next. With objects selected it shows theirs, and picking one changes

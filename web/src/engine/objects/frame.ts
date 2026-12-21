@@ -1,8 +1,8 @@
 // A frame: a named area that holds objects (frames.ts says which). Its title stands above it and
 // is as large on the screen at every zoom.
 import { distanceToPolyline } from "../box";
-import { isStep } from "../grid";
 import type { Painter, TextBlock } from "../painter";
+import { checkedGrids } from "../layoutGrid";
 import { polySegs } from "../path";
 import { LINE_HEIGHT, type Measure } from "../text";
 import type { FrameObject } from "../types";
@@ -50,11 +50,11 @@ const edge = ({ x, y, w, h }: FrameObject) => [x, y, x + w, y, x + w, y + h, x, 
 export const frame: ObjectDefinition<FrameObject> = {
   ...boxed,
   check(raw) {
-    const { id, name, grid } = raw;
+    const { id, name } = raw;
     const box = boxIn(raw);
-    if (!box || typeof name !== "string" || name.length > MAX_FRAME_NAME) return null;
-    if (grid !== undefined && !isStep(grid)) return null;
-    return { id, type: "frame", ...box, name, ...(grid !== undefined && { grid }) };
+    const grids = checkedGrids(raw);
+    if (!box || typeof name !== "string" || name.length > MAX_FRAME_NAME || !grids) return null;
+    return { id, type: "frame", ...box, name, ...(grids.length > 0 && { grids }) };
   },
   // Only its edge: inside it, presses are for what it holds, as on the board.
   distance: (o, px, py) => distanceToPolyline(px, py, [...edge(o), o.x, o.y]),

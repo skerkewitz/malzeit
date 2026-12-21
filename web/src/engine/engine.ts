@@ -23,7 +23,8 @@ import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { Selection } from "./selection";
-import { drawGrid, gridStep, MIN_STROKE_TARGET, snapBoxes, type GridLines, type SnapTargets } from "./snap";
+import { drawGrid, gridStep, MIN_STROKE_TARGET, SNAP_REACH, snapBoxes, type GridLines, type GridsAt, type SnapTargets } from "./snap";
+import { bands, shown, type LayoutGrid } from "./layoutGrid";
 import { FILL_PATTERN, isShapeKind } from "./shapes";
 import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, textSizeFor, WIDTHS, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
@@ -81,9 +82,8 @@ export interface EngineState {
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
   diagram: { id: string; source: string; error: string | null } | null;
-  /** The frame when it is the only selected object: its name, and the size of its grid or null for
-   * none (frames spec). */
-  frame: { id: string; name: string; grid: number | null } | null;
+  /** The frame when it is the only selected object: its name and its grids (frames spec). */
+  frame: { id: string; name: string; grids: readonly LayoutGrid[] } | null;
   /** The image when it is the only selected object, with its picture's size, format and bytes
    * once the picture is there (inspector spec, "Image details"). */
   image: ImageInfo | null;
@@ -534,7 +534,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       },
       diagram: only?.type === "mermaid" ? diagramInfo(only) : null,
       image: only?.type === "image" ? imageInfo(only) : null,
-      frame: only?.type === "frame" ? { id: only.id, name: only.name, grid: only.grid ?? null } : null,
+      frame: only?.type === "frame" ? { id: only.id, name: only.name, grids: only.grids ?? [] } : null,
     };
   }
 
@@ -675,17 +675,26 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return grid.on ? { step: gridStep(grid.step, view.zoom), x: 0, y: 0 } : null;
   }
 
-  /** The grid of `frame` as it shows, from its top left corner, or null when it has none. */
-  function frameGrid(frame: FrameObject): GridLines | null {
-    return frame.grid ? { step: gridStep(frame.grid, view.zoom), x: frame.x, y: frame.y } : null;
+  /** The visible grids of `frame` to snap to: its finest squares, from its top left corner, and
+   * the edges of its columns and rows (frames spec). */
+  function frameGrids(frame: FrameObject): GridsAt {
+    const grids = shown(frame.grids);
+    const steps = grids.flatMap((g) => (g.kind === "squares" ? [g.step] : []));
+    const edges = (kind: "columns" | "rows") =>
+      grids.flatMap((g) => (g.kind === kind ? bands(g, kind === "columns" ? frame.x : frame.y, kind === "columns" ? frame.w : frame.h).flat() : []));
+    return {
+      squares: steps.length ? { step: gridStep(Math.min(...steps), view.zoom), x: frame.x, y: frame.y } : null,
+      lines: { x: edges("columns"), y: edges("rows") },
+      reach: SNAP_REACH / view.zoom,
+    };
   }
 
-  /** The grid at a point: that of the frame there, or the board's, which is also that of frames
-   * themselves (`ofBoard`). */
+  /** The grids at a point: those of the frame there, or the board's, which is also that of
+   * frames themselves (`ofBoard`). */
   function gridFor(ofBoard: boolean): SnapTargets["grid"] {
     return (x, y) => {
       const frame = ofBoard ? null : frameAt(board.objects, x, y);
-      return frame ? frameGrid(frame) : boardGrid();
+      return frame ? frameGrids(frame) : { squares: boardGrid(), lines: { x: [], y: [] }, reach: 0 };
     };
   }
 
@@ -1055,17 +1064,35 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     }
   }
 
-  /** Draws the grid of `o` over what of it is in view, inside its edge. */
+  /** Draws the visible grids of `o` in their order over what of it is in view, inside its edge:
+   * squares as lines, columns and rows as bands (frames spec, "How a frame's grids look"). */
   function drawFrameGrid(o: FrameObject): void {
-    const grid = frameGrid(o);
-    if (!grid) return;
+    const grids = shown(o.grids);
+    if (!grids.length) return;
     const area = visibleArea();
     const inset = 1 / view.zoom;
     const x = Math.max(area.x, o.x + inset);
     const y = Math.max(area.y, o.y + inset);
     const w = Math.min(area.x + area.w, o.x + o.w - inset) - x;
     const h = Math.min(area.y + area.h, o.y + o.h - inset) - y;
-    if (w > 0 && h > 0) drawGrid(sceneCtx, { x, y, w, h }, grid, view.zoom, dpr);
+    if (w > 0 && h > 0) for (const grid of grids) drawLayoutGrid(o, grid, { x, y, w, h });
+  }
+
+  function drawLayoutGrid(o: FrameObject, grid: LayoutGrid, clip: Area): void {
+    if (grid.kind === "squares") {
+      drawGrid(sceneCtx, clip, { step: gridStep(grid.step, view.zoom), x: o.x, y: o.y }, view.zoom, dpr, grid.color, grid.opacity);
+      return;
+    }
+    const ctx = sceneCtx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(clip.x, clip.y, clip.w, clip.h);
+    ctx.clip();
+    ctx.fillStyle = grid.color;
+    ctx.globalAlpha = grid.opacity;
+    if (grid.kind === "columns") for (const [a, b] of bands(grid, o.x, o.w)) ctx.fillRect(a, o.y, b - a, o.h);
+    else for (const [a, b] of bands(grid, o.y, o.h)) ctx.fillRect(o.x, a, o.w, b - a);
+    ctx.restore();
   }
 
   /** Draws the others' pointers in screen pixels, gliding each towards its latest place, and

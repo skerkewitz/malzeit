@@ -32,4 +32,5 @@ export { DEFAULT_TEXT_SIZE, FILL_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS,
 export { COLORS, DASH_STYLES, DEFAULT_STYLE, HEAD_SHAPES, NOTE_COLORS, ROUTES, WIDTHS, type ConnectorStyle } from "./style";
 export type { ToolName } from "./tools/tool";
 export { MAX_FRAME_NAME } from "./objects/frame";
+export { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, withKind, type GridAlign, type GridKind, type LayoutGrid } from "./layoutGrid";
 export type { BoardEntry, BoardObject, DashStyle, HeadShape, Route, OutlineStyle, ShapeKind, ShapeObject, TextFit, View } from "./types";

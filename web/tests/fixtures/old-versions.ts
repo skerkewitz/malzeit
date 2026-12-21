@@ -38,6 +38,12 @@ export function expectedObjects(version: string): Record<string, unknown>[] {
     // arrow with an open arrow at its end (ADR-6HRP3AY2).
     if (o.type === "line") return { ...o, type: "connector" };
     if (o.type === "arrow") return { ...o, type: "connector", endHead: "arrow" };
+    // Before format 11 a frame had one grid of squares; now it has a list of layout grids, and
+    // that grid is the first, black at 10% (frames spec).
+    if (o.type === "frame" && typeof o.grid === "number") {
+      const { grid, ...rest } = o;
+      return { ...rest, grids: [{ kind: "squares", step: grid, color: "#1e1e1e", opacity: 0.1 }] };
+    }
     return o;
   });
 }

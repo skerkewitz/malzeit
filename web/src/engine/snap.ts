@@ -36,11 +36,19 @@ export interface GridLines {
   y: number;
 }
 
-/** What to snap to: the boxes of the objects around, and the grid at a point, the board's or the
- * one of the frame there, or null for none. */
+/** The grids at a point: the squares to round to, the board's or the finest of the frame there,
+ * or null for none; and the edges of the frame's columns (x) and rows (y), which pull what comes
+ * within `reach` canvas units of them (frames spec, "Snap to columns and rows"). */
+export interface GridsAt {
+  squares: GridLines | null;
+  lines: { x: readonly number[]; y: readonly number[] };
+  reach: number;
+}
+
+/** What to snap to: the boxes of the objects around, and the grids at a point. */
 export interface SnapTargets {
   boxes: Box[];
-  grid(x: number, y: number): GridLines | null;
+  grid(x: number, y: number): GridsAt;
 }
 
 /** Edges line up with edges and middles with middles. */
@@ -80,17 +88,33 @@ function toObjects(lines: Line[], boxes: readonly Box[], axis: "x" | "y", reach:
 
 const toGrid = (at: number, axis: "x" | "y", grid: GridLines | null) => (grid ? Math.round((at - grid[axis]) / grid.step) * grid.step + grid[axis] - at : 0);
 
-/** How far to move `box` further so that it snaps, within `reach` canvas units of an object. */
+/** How far to move the edges `at` so that the one nearest to a column or row edge lies on it;
+ * null when none is within the grids' reach. */
+function toBands(at: readonly number[], axis: "x" | "y", grids: GridsAt): number | null {
+  let best: number | null = null;
+  for (const line of grids.lines[axis]) {
+    for (const a of at) {
+      const by = line - a;
+      if (Math.abs(by) <= grids.reach && (best === null || Math.abs(by) < Math.abs(best))) best = by;
+    }
+  }
+  return best;
+}
+
+/** How far to move `box` further so that it snaps, within `reach` canvas units of an object:
+ * to an object, else to a column or row, else onto the squares. */
 export function snapBox(box: Box, targets: SnapTargets, reach: number): { x: number; y: number } {
-  const grid = targets.grid(box.x + box.w / 2, box.y + box.h / 2);
-  const by = (axis: "x" | "y") => toObjects(linesOf(box, axis), targets.boxes, axis, reach) ?? toGrid(box[axis], axis, grid);
+  const grids = targets.grid(box.x + box.w / 2, box.y + box.h / 2);
+  const by = (axis: "x" | "y") =>
+    toObjects(linesOf(box, axis), targets.boxes, axis, reach) ?? toBands([box[axis], box[axis] + box[SIZE[axis]]], axis, grids) ?? toGrid(box[axis], axis, grids.squares);
   return { x: by("x"), y: by("y") };
 }
 
 /** Where the corner (x, y) of something being drawn or resized snaps to. */
 export function snapCorner(p: { x: number; y: number }, targets: SnapTargets, reach: number): { x: number; y: number } {
-  const grid = targets.grid(p.x, p.y);
-  const to = (axis: "x" | "y") => p[axis] + (toObjects([{ at: p[axis], kind: "edge" }], targets.boxes, axis, reach) ?? toGrid(p[axis], axis, grid));
+  const grids = targets.grid(p.x, p.y);
+  const to = (axis: "x" | "y") =>
+    p[axis] + (toObjects([{ at: p[axis], kind: "edge" }], targets.boxes, axis, reach) ?? toBands([p[axis]], axis, grids) ?? toGrid(p[axis], axis, grids.squares));
   return { x: to("x"), y: to("y") };
 }
 
@@ -152,10 +176,12 @@ export function drawGuides(ctx: CanvasRenderingContext2D, guides: readonly Guide
 
 const GRID_COLOR = "#e9ecef";
 
-/** Draws the grid over `area`, one device pixel thin. */
-export function drawGrid(ctx: CanvasRenderingContext2D, area: Box, { step, x: left, y: top }: GridLines, zoom: number, dpr: number): void {
+/** Draws the grid over `area`, one device pixel thin, in the board's grey or in `color` at
+ * `opacity`, as a frame's grid of squares is. */
+export function drawGrid(ctx: CanvasRenderingContext2D, area: Box, { step, x: left, y: top }: GridLines, zoom: number, dpr: number, color = GRID_COLOR, opacity = 1): void {
   ctx.save();
-  ctx.strokeStyle = GRID_COLOR;
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = opacity;
   ctx.lineWidth = 1 / (zoom * dpr);
   ctx.beginPath();
   for (let x = left + Math.ceil((area.x - left) / step) * step; x <= area.x + area.w; x += step) {

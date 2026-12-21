@@ -1,5 +1,6 @@
 // The objects on the board, in canvas units (ADR-6HK9Y5RS). The .malzeit file format and live
 // collaboration build on these shapes later.
+import type { LayoutGrid } from "./layoutGrid";
 
 /** What every object can have besides its own properties (arranging spec); each is left out at
  * its default. */
@@ -170,9 +171,8 @@ export interface FrameObject extends Arranged {
   w: number;
   h: number;
   name: string;
-  /** The side of the squares of its own grid, counted from its top left corner; without it, it
-   * has none. */
-  grid?: number;
+  /** Its layout grids (layoutGrid.ts), in the order they are drawn; without them, it has none. */
+  grids?: LayoutGrid[];
 }
 
 export type BoardObject = Stroke | ConnectorObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject | FrameObject;

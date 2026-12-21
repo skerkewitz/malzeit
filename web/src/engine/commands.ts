@@ -4,7 +4,8 @@
 // Locked objects are left as they are (arranging spec, "Locked objects stay as they are").
 import { placesOf, type Change, type Op } from "./board";
 import { isFrame, withContents } from "./frames";
-import { gridOf, isObject, isStep } from "./grid";
+import { gridOf, isObject } from "./grid";
+import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { grown } from "./shapes";
@@ -68,21 +69,24 @@ export function remove(objects: readonly BoardObject[], ids: ReadonlySet<string>
   return items.length ? { kind: "remove", items } : null;
 }
 
-/** What a frame can be given; null for no grid. */
+/** What a frame can be given: a name, or its whole list of grids. */
 export interface FrameChanges {
   name?: string;
-  grid?: number | null;
+  grids?: readonly LayoutGrid[];
 }
 
 /** Gives the frames `ids` a name or a grid (frames spec). An empty name is none. */
-export function reframe(objects: readonly BoardObject[], ids: ReadonlySet<string>, { name, grid }: FrameChanges): Op | null {
+export function reframe(objects: readonly BoardObject[], ids: ReadonlySet<string>, { name, grids }: FrameChanges): Op | null {
   const text = name?.trim().slice(0, MAX_FRAME_NAME);
   return updated(objects, ids, (before) => {
     if (!isFrame(before)) return before;
     const after = { ...before };
     if (text) after.name = text;
-    if (grid === null) delete after.grid;
-    else if (isStep(grid)) after.grid = grid;
+    if (grids) {
+      const checked = checkedGrids({ grids });
+      if (checked?.length) after.grids = checked;
+      else if (checked) delete after.grids;
+    }
     return after;
   });
 }

@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The name and the grid of the selected frame in the inspector (frames spec).
+  // The name and the grids of the selected frame in the inspector (inspector spec, "Frame
+  // details"; frames spec).
   import { MAX_FRAME_NAME, type Engine, type EngineState } from "../engine";
-  import { GRID_SIZES, NO_GRID, stepOf } from "./gridSizes";
+  import FrameGrids from "./FrameGrids.svelte";
 
   let { engine, frame }: { engine: Engine; frame: NonNullable<EngineState["frame"]> } = $props();
 
@@ -16,11 +17,12 @@
   <label class="ui-key" for="frame-name">Name</label>
   <input id="frame-name" class="ui-field" maxlength={MAX_FRAME_NAME} value={frame.name} onchange={(e) => rename(e.currentTarget)} />
 </div>
-<div class="ui-row">
-  <label class="ui-key" for="frame-grid">Grid</label>
-  <select id="frame-grid" class="ui-field" value={frame.grid === null ? NO_GRID : String(frame.grid)} onchange={(e) => engine.setFrame([frame.id], { grid: stepOf(e.currentTarget.value) })}>
-    {#each GRID_SIZES as size (size.value)}
-      <option value={size.value}>{size.name}</option>
-    {/each}
-  </select>
-</div>
+<h4 class="ui-key grids">Grids</h4>
+<FrameGrids {engine} {frame} />
+
+<style>
+  .grids {
+    margin: 8px 0 4px;
+    font-weight: normal;
+  }
+</style>

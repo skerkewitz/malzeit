@@ -90,10 +90,12 @@ Select all, stay out of it.
 has Align beside Delete when several objects are selected, a menu of the same look with a key for
 each item. The inspector shows the same eight as one row of buttons.
 
-**A frame has its grid on its own bar.** The grid button at the bottom left is the board's; a frame's
-grid is a property of that frame, so it is in the frame's quick bar and in the inspector, beside its
-name. Remove frame stands in More where Ungroup is, with the same key: both take apart what holds the
-objects together and leave the objects.
+**A frame has its grids on its own bar.** The grid button at the bottom left is the board's; a
+frame's layout grids are a property of that frame, so Grids in the frame's quick bar opens them in a
+popover beside the frame, where an image has Details, and the inspector shows the same list below
+the frame's name. A list with several values for each grid does not fit a small menu, so it is a
+popover that can be moved and pinned. Remove frame stands in More where Ungroup is, with the same
+key: both take apart what holds the objects together and leave the objects.
 
 **Locked objects show how to unlock them, and nothing that would not work.** Their quick bar holds
 Unlock, spelled out, and More; the inspector shows Unlock in place of colours and widths; and they
