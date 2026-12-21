@@ -280,7 +280,19 @@ export class SelectTool implements Tool {
       this.ctx.openSourceEditor(target.id);
       return;
     }
+    if (target?.type === "text" || target?.type === "note") this.writeText(target.id);
+  }
+
+  /** Opens the shape, note or text `id` for writing, with nothing selected, as a double-click
+   * on it does (selection spec, "Double-click to write" and "Enter to write"). */
+  writeText(id: string): void {
+    const target = this.ctx.board.objects.find((o) => o.id === id);
+    if (target?.type === "shape") {
+      this.writeShape(id);
+      return;
+    }
     if (target?.type !== "text" && target?.type !== "note") return;
+    this.finish();
     this.ctx.selection.clear();
     this.ctx.selectionChanged();
     // Opened through its middle, so the text tool cannot miss it and start a new text.
@@ -290,7 +302,7 @@ export class SelectTool implements Tool {
 
   /** Opens the text of the shape `id` for writing, with nothing selected (shape-text spec,
    * "Write in a shape"). */
-  writeShape(id: string): void {
+  private writeShape(id: string): void {
     this.finish();
     this.ctx.selection.clear();
     this.ctx.selectionChanged();

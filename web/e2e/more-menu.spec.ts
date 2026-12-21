@@ -115,6 +115,16 @@ test("Edit text from the menu: typing writes into the rectangle", async ({ board
   expect(await board.objects()).toMatchObject([{ type: "shape", text: "a" }]);
 });
 
+test("Edit text for a note: Edit text in the menu opens the selected note for writing", async ({ board }) => {
+  await note(board, 400, 400, "API");
+  await select(board, 400, 400);
+  await choose(board, "Edit text");
+  await expect(board.noteField()).toBeFocused();
+  await board.page.keyboard.type("s");
+  await board.press("Escape");
+  expect(await board.objects()).toMatchObject([{ type: "note", text: "APIs" }]);
+});
+
 test("Export from the menu: the export dialog opens for the selection", async ({ board }) => {
   await rect(board, 300, 300, 400, 400);
   await rect(board, 600, 300, 700, 400);

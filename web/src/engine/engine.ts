@@ -31,6 +31,11 @@ import { drawPointer, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
 import type { BoardObject, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
 
+/** Whether `o` is opened for writing by Enter: a shape, a note or a text. */
+function holdsText(o: BoardObject): boolean {
+  return o.type === "shape" || o.type === "note" || o.type === "text";
+}
+
 export interface EngineState {
   tool: ToolName;
   color: string;
@@ -151,8 +156,8 @@ export interface Engine {
    * and Ctrl+X do for the selection. Goes through the document's copy command, so it works only
    * inside a click or a key press (quick-bar spec, "The More menu"). */
   copyObjects(ids: string[], cut: boolean): void;
-  /** Opens the text of the shape `id` for writing, as Enter does (shape-text spec). */
-  writeShape(id: string): void;
+  /** Opens the shape, note or text `id` for writing, as Enter does (selection spec). */
+  writeText(id: string): void;
   /** Selects the objects `ids` that are on the board, alone, with the Select tool. */
   select(ids: string[]): void;
   /** Whether a text or note is open for writing. */
@@ -1173,11 +1178,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return;
     }
     if (e.key === "Enter" && !e.shiftKey && tool instanceof SelectTool) {
-      // Enter on one selected shape opens it for writing (shape-text spec).
+      // Enter on one selected shape, note or text opens it for writing (selection spec, "Enter
+      // to write").
       const selected = board.objects.filter((o) => selection.has(o.id));
-      if (selected.length === 1 && selected[0].type === "shape") {
+      if (selected.length === 1 && holdsText(selected[0])) {
         e.preventDefault();
-        tool.writeShape(selected[0].id);
+        tool.writeText(selected[0].id);
       }
       return;
     }
@@ -1416,10 +1422,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     duplicate,
     copyObjects,
-    writeShape(id) {
-      if (gesture.kind !== "none" || objectById(id)?.type !== "shape") return;
+    writeText(id) {
+      const target = objectById(id);
+      if (gesture.kind !== "none" || !target || !holdsText(target)) return;
       setTool("select");
-      if (tool instanceof SelectTool) tool.writeShape(id);
+      if (tool instanceof SelectTool) tool.writeText(id);
     },
     select(ids) {
       if (gesture.kind !== "none") return;
