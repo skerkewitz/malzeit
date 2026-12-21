@@ -111,7 +111,7 @@ test("Save while writing: the note is finished and saved", async ({ board, page 
 test("Everything comes back: a file holds every kind of object with all its properties", async ({ board, page }) => {
   await board.drag([[100, 600], [200, 650], [300, 600]]);
   await board.style("Red").click();
-  await board.style("Thick").click();
+  await board.width(6);
   await board.press("l");
   await board.drag([[100, 200], [300, 200]]);
   await board.press("o");

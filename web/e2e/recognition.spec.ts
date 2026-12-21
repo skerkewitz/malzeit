@@ -73,7 +73,7 @@ test.describe("strokes become shapes", () => {
 
   test("A rough box: a rectangle of the box it spans, in the stroke's colour and width", async ({ board }) => {
     await board.style("Blue").click();
-    await board.style("Thick").click();
+    await board.width(6);
     await board.drag(wobbly(BOX), { steps: 6 });
     const rect = await only(board);
     expect(rect).toMatchObject({ type: "shape", shape: "rect", color: "#1971c2" });

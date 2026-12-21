@@ -386,10 +386,10 @@ test("Text stays text: an SVG text keeps its spaces and is as wide as on the boa
 
 test("Shapes: an SVG draws a red thick rectangle and a blue arrow with its head", async ({ board }) => {
   await board.style("Red").click();
-  await board.style("Thick").click();
+  await board.width(6);
   await rect(board, 200, 200, 400, 300);
   await board.style("Blue").click();
-  await board.style("Medium").click();
+  await board.width(3);
   await board.press("a");
   await board.drag([[500, 250], [700, 250]]);
   const svg = await exportSvg(board);

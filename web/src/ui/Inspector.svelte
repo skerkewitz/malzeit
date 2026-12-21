@@ -220,6 +220,7 @@
               layout="panel"
               oncolor={(c) => engine.setColor(c)}
               onwidth={(w) => engine.setWidth(w)}
+              onpreview={(w) => engine.previewWidth(w)}
               onkind={(k) => engine.setShapeKind(k)}
               onfill={(f) => engine.setFill(f)}
               onoutline={(o) => engine.setOutline(o)}
@@ -306,9 +307,9 @@
             <StyleControls
               choice={newStyle}
               layout="panel"
-              widthLabel={es.tool === "text" ? "Size" : "Width"}
               oncolor={(c) => engine.setColor(c)}
               onwidth={(w) => engine.setWidth(w)}
+              ontextsize={(s) => engine.setTextSize(s)}
               onkind={(k) => engine.setShapeKind(k)}
               onfill={(f) => engine.setFill(f)}
               onoutline={(o) => engine.setOutline(o)}

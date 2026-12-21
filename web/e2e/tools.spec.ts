@@ -6,7 +6,7 @@ const TOOLS = ["Select", "Lasso", "Pen", "Shape", "Connector", "Text", "Note", "
 test("Toolbar on load: the nine tools with their keys, the shape button showing a rectangle, the connector button an arrow, the pen pressed", async ({ board }) => {
   for (const [name, key] of TOOLS.map((t, i) => [t, "VSPRATNFE"[i]])) {
     // The second line says what the tool draws next.
-    const setting = { Pen: " Black, medium", Shape: " Rectangle", Connector: " Arrow", Text: " Black, medium", Note: " Yellow" }[name] ?? "";
+    const setting = { Pen: " Black, width 3", Shape: " Rectangle", Connector: " Arrow", Text: " Black, medium", Note: " Yellow" }[name] ?? "";
     expect(await board.tip(board.button(name))).toBe(`${name} [${key}]${setting}`);
   }
   expect(await board.tool()).toBe("Pen");
@@ -87,23 +87,23 @@ test("Several rectangles in a row: the tool stays active after drawing", async (
 test("Click a toolbar button: nothing is drawn", async ({ board }) => {
   for (const name of ["Shape", "Connector", "Pen"]) await board.button(name).click();
   await board.style("Red").click();
-  await board.style("Thick").click();
+  await board.width(6);
   expect(await board.objects()).toEqual([]);
 });
 
-test("six colours and three widths in the inspector, black and medium selected on load", { tag: "@regression" }, async ({ board }) => {
-  for (const name of ["Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick"]) {
+test("six colours and the width in the inspector, black and 3 on load", { tag: "@regression" }, async ({ board }) => {
+  for (const name of ["Black", "Red", "Blue", "Green", "Orange", "Grey"]) {
     await expect(board.style(name)).toBeVisible();
   }
   await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Medium")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.widthField()).toHaveValue("3");
   await board.style("Red").click();
   await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
   await expect(board.style("Black")).toHaveAttribute("aria-pressed", "false");
 });
 
-test("Pick a width: a thick line is 6 units wide", async ({ board }) => {
-  await board.style("Thick").click();
+test("Pick a width: a line drawn at 6 is 6 units wide", async ({ board }) => {
+  await board.width(6);
   await board.press("l");
   await board.drag([[200, 300], [500, 300]]);
   expect((await board.objects())[0]).toMatchObject({ type: "connector", width: 6 });
@@ -126,9 +126,10 @@ test("Switch tools: the style stays", async ({ board }) => {
   expect((await board.objects())[0]).toMatchObject({ type: "shape", shape: "ellipse", color: "#2f9e44" });
 });
 
-test("Thick text: it is 36 units high", async ({ board, page }) => {
-  await board.style("Thick").click();
+test("Large text: it is 36 units high, whatever the width", async ({ board, page }) => {
+  await board.width(1.5);
   await board.press("t");
+  await board.style("Large text").click();
   await board.click(200, 300);
   await page.keyboard.type("Big");
   await board.press("Escape");

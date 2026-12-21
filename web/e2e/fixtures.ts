@@ -248,6 +248,20 @@ export class Board {
     return this.inspector().getByRole("button", { name, exact: true });
   }
 
+  /** Sets the width in the inspector's field, for the selection or new objects (drawing-style
+   * spec, "Line widths"). */
+  async width(value: number): Promise<void> {
+    const field = this.inspector().getByRole("spinbutton", { name: "Exact width" });
+    await field.fill(String(value));
+    await field.press("Enter");
+    await this.frame();
+  }
+
+  /** The width the inspector's field shows. */
+  widthField() {
+    return this.inspector().getByRole("spinbutton", { name: "Exact width" });
+  }
+
   /** Undo or Redo at the bottom left (undo-history spec). */
   history(name: "Undo" | "Redo") {
     return this.page.getByRole("group", { name: "History" }).getByRole("button", { name, exact: true });

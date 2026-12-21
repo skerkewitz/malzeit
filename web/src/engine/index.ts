@@ -29,7 +29,7 @@ export { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type RecognitionSettings } fro
 export { DEFAULT_PEN, PEN_LIMITS, type PenSettings } from "./smoothing";
 export { GRID_STEPS, isObject, type Grid } from "./grid";
 export { DEFAULT_TEXT_SIZE, FILL_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES } from "./shapes";
-export { COLORS, DASH_STYLES, DEFAULT_STYLE, HEAD_SHAPES, NOTE_COLORS, ROUTES, WIDTHS, type ConnectorStyle } from "./style";
+export { COLORS, DASH_STYLES, DEFAULT_STYLE, HEAD_SHAPES, NOTE_COLORS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS, type ConnectorStyle } from "./style";
 export type { ToolName } from "./tools/tool";
 export { MAX_FRAME_NAME } from "./objects/frame";
 export { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, withKind, type GridAlign, type GridKind, type LayoutGrid } from "./layoutGrid";

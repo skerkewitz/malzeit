@@ -137,7 +137,7 @@ test("Pick a note colour: note colours replace the line colours while the note t
   await expect(board.style("Yellow")).toHaveAttribute("aria-pressed", "true");
   await expect(board.style("Black")).toHaveCount(0);
   // No widths for notes (sticky-notes spec, "Note colours").
-  await expect(board.inspector().getByRole("group", { name: "Width" })).toHaveCount(0);
+  await expect(board.inspector().getByRole("slider", { name: "Width" })).toHaveCount(0);
   await board.style("Pink").click();
   await board.click(400, 400);
   await board.press("Escape");
@@ -150,7 +150,7 @@ test("Back to the pen: the line colour is kept through the note tool", async ({ 
   await board.style("Pink").click();
   await board.press("p");
   await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Medium")).toBeEnabled();
+  await expect(board.widthField()).toHaveValue("3");
   await board.drag([[200, 300], [400, 300]]);
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", color: "#e03131" });
 });

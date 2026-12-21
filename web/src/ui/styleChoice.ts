@@ -1,6 +1,6 @@
 // Which colours, widths and shape controls the quick bar and the inspector offer, and which of
 // them look selected (drawing-style, sticky-notes, shape-tools, shape-text and quick-bar specs).
-import { DEFAULT_TEXT_SIZE, definitionOf, WIDTHS, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeKind, type ShapeObject, type TextFit } from "../engine";
+import { DEFAULT_TEXT_SIZE, definitionOf, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeKind, type ShapeObject, type TextFit } from "../engine";
 
 /** What the connector controls show; null for a value the connectors do not share. */
 export interface ConnectorChoice {
@@ -40,7 +40,11 @@ export interface ShapeChoice {
 export interface StyleChoice {
   kind: "line" | "note" | null;
   color: string | null;
+  /** Whether a width is offered: something it is for has one. */
+  widths: boolean;
   width: number | null;
+  /** The size the texts share, null when they differ; no entry without texts. */
+  texts: { size: number | null } | null;
   shape: ShapeChoice | null;
   connector: ConnectorChoice | null;
   /** Whether everything it is for is a connector, which the quick bar's connector menus need. */
@@ -49,18 +53,13 @@ export interface StyleChoice {
   onlyShapes: boolean;
 }
 
-const NOTHING: StyleChoice = { kind: null, color: null, width: null, shape: null, onlyShapes: false, connector: null, onlyConnectors: false };
+const NOTHING: StyleChoice = { kind: null, color: null, widths: false, width: null, texts: null, shape: null, onlyShapes: false, connector: null, onlyConnectors: false };
 
 /** The value every item has, or null. */
 function shared<T>(values: T[]): T | null {
   return values.length > 0 && values.every((v) => v === values[0]) ? values[0] : null;
 }
 
-/** The width an object shows: its line width, or for a text the width its size belongs to. */
-function widthOf(object: BoardObject): number | null {
-  if (object.type === "text") return WIDTHS.find((w) => w.textSize === object.size)?.value ?? null;
-  return "width" in object ? object.width : null;
-}
 
 function shapesChoice(shapes: ShapeObject[]): ShapeChoice | null {
   if (shapes.length === 0) return null;
@@ -84,12 +83,16 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
   if (styled.length === 0 || objects.some((o) => definitionOf(o).look === "paper")) return NOTHING;
   const shapes = objects.filter((o): o is ShapeObject => o.type === "shape");
   const lines = objects.filter((o): o is Lineish => o.type === "connector");
+  const wide = styled.flatMap((o) => ("width" in o ? [o.width] : []));
+  const texts = objects.flatMap((o) => (o.type === "text" ? [o.size] : []));
   return {
     connector: connectorsChoice(lines),
     onlyConnectors: lines.length === objects.length,
     kind: "line",
     color: shared(styled.map((o) => ("color" in o ? o.color : null))),
-    width: shared(styled.map(widthOf)),
+    widths: wide.length > 0,
+    width: shared(wide),
+    texts: texts.length ? { size: shared(texts) } : null,
     shape: shapesChoice(shapes),
     onlyShapes: shapes.length === objects.length,
   };
@@ -98,10 +101,11 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
 /** For new objects of the active tool: its line colour and width, the note colour for the note
  * tool, nothing for the tools that draw no styled objects; for the shape tool also its kind,
  * fill and outline. */
-export function toolStyle(state: Pick<EngineState, "tool" | "color" | "width" | "noteColor" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
+export function toolStyle(state: Pick<EngineState, "tool" | "color" | "width" | "textSize" | "noteColor" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
   if (state.tool === "note") return { ...NOTHING, kind: "note", color: state.noteColor };
   if (!STYLED_TOOLS.has(state.tool)) return NOTHING;
   const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline: state.outline, text: null } : null;
   const connector = state.tool === "line" || state.tool === "arrow" ? { ...state.connector } : null;
-  return { ...NOTHING, kind: "line", color: state.color, width: state.width, shape, onlyShapes: shape !== null, connector, onlyConnectors: connector !== null };
+  const text = state.tool === "text";
+  return { ...NOTHING, kind: "line", color: state.color, widths: !text, width: text ? null : state.width, texts: text ? { size: state.textSize } : null, shape, onlyShapes: shape !== null, connector, onlyConnectors: connector !== null };
 }

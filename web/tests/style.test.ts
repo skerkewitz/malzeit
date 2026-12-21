@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, textSizeFor, WIDTHS } from "../src/engine/style";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, WIDTH_STOPS, widthOf } from "../src/engine/style";
 import type { BoardObject } from "../src/engine/types";
 
 describe("style", () => {
@@ -7,8 +7,13 @@ describe("style", () => {
     expect(COLORS.map((c) => c.value)).toEqual(["#1e1e1e", "#e03131", "#1971c2", "#2f9e44", "#f08c00", "#868e96"]);
   });
 
-  it("has the three widths of the spec", () => {
-    expect(WIDTHS.map((w) => w.value)).toEqual([1.5, 3, 6]);
+  it("has the ten width stops of the spec, the three widths of before among them", () => {
+    expect(WIDTH_STOPS).toEqual([1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24]);
+  });
+
+  it("takes any width between 0.5 and 50, to a tenth", () => {
+    expect([0.1, 0.5, 2.345, 49.99, 80].map(widthOf)).toEqual([0.5, 0.5, 2.3, 50, 50]);
+    expect([NaN, Infinity].map(widthOf)).toEqual([null, null]);
   });
 
   it("has the six note colours of the spec, yellow first", () => {
@@ -16,12 +21,9 @@ describe("style", () => {
   });
 
   it("starts with black, medium and a yellow note", () => {
-    expect(DEFAULT_STYLE).toEqual({ color: "#1e1e1e", width: 3, noteColor: "#ffec99", fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
+    expect(DEFAULT_STYLE).toEqual({ textSize: 24, color: "#1e1e1e", width: 3, noteColor: "#ffec99", fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
   });
 
-  it("gives text the size of the width", () => {
-    expect([1.5, 3, 6].map(textSizeFor)).toEqual([16, 24, 36]);
-  });
 });
 
 describe("recoloured and rewidened (drawing-style spec, 'Style applies to the selection')", () => {
@@ -46,11 +48,16 @@ describe("recoloured and rewidened (drawing-style spec, 'Style applies to the se
     expect(recoloured(rect, "#123456")).toBe(rect);
   });
 
-  it("gives lines and shapes the width and a text its size", () => {
+  it("gives lines and shapes the width, and leaves texts, notes, diagrams and images", () => {
     expect(rewidened(rect, 6)).toMatchObject({ width: 6 });
-    expect(rewidened(text, 6)).toMatchObject({ size: 36 });
-    for (const o of [note, diagram, image]) expect(rewidened(o, 6)).toBe(o);
-    expect(rewidened(rect, 4)).toBe(rect);
+    expect(rewidened(rect, 4.25)).toMatchObject({ width: 4.3 });
+    for (const o of [text, note, diagram, image]) expect(rewidened(o, 6)).toBe(o);
+    expect(rewidened(rect, NaN)).toBe(rect);
+  });
+
+  it("gives a text one of the text sizes", () => {
+    expect(retextSized(text, 36)).toMatchObject({ size: 36 });
+    expect(retextSized(text, 30)).toBe(text);
   });
 });
 

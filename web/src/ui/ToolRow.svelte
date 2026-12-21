@@ -58,7 +58,7 @@
         </button>
       {/each}
     {:else}
-      <StyleControls choice={toolStyle(state)} layout="bar" oncolor={(c) => engine.setColor(c)} onwidth={(w) => engine.setWidth(w)} />
+      <StyleControls choice={toolStyle(state)} layout="bar" oncolor={(c) => engine.setColor(c)} onwidth={(w) => engine.setWidth(w)} onpreview={(w) => engine.previewWidth(w)} />
       <span class="divider"></span>
       <RecognitionSwitch {recognizing} {onrecognize} />
     {/if}

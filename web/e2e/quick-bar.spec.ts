@@ -112,7 +112,7 @@ test.describe("What the quick bar holds", () => {
     await board.press("Control+a");
     const bar = board.quickBar();
     await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(bar.getByRole("group", { name: "Width" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Width" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "Delete" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "More" })).toBeVisible();
   });
@@ -124,7 +124,7 @@ test.describe("What the quick bar holds", () => {
     await board.press("Control+a");
     const bar = board.quickBar();
     await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(bar.getByRole("group", { name: "Width" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Width" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "Details" })).toHaveCount(0);
     await expect(bar.getByRole("button", { name: "More" })).toBeVisible();
     // Red changes the rectangle and leaves the image as it is.
@@ -345,7 +345,7 @@ test.describe("Shapes in the quick bar", () => {
     await board.drag([[500, 300], [600, 400]]);
     await board.press("Control+a");
     const bar = board.quickBar();
-    expect(await buttons(bar)).toEqual(["Shape", "Fill", "Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick", "Align", "Delete", "More", "Pin the quick bar"]);
+    expect(await buttons(bar)).toEqual(["Shape", "Fill", "Black", "Red", "Blue", "Green", "Orange", "Grey", "Width", "Align", "Delete", "More", "Pin the quick bar"]);
     expect(await board.tip(bar.getByRole("button", { name: "Shape" }))).toBe("Shape Mixed");
     expect(await board.tip(bar.getByRole("button", { name: "Fill" }))).toBe("Fill Light blue");
     await bar.getByRole("button", { name: "Shape" }).click();
@@ -373,7 +373,7 @@ test.describe("Shapes in the quick bar", () => {
     await board.press("p");
     await board.drag([[500, 300], [600, 350], [550, 400]]);
     await board.press("Control+a");
-    expect(await buttons(board.quickBar())).toEqual(["Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick", "Align", "Delete", "More", "Pin the quick bar"]);
+    expect(await buttons(board.quickBar())).toEqual(["Black", "Red", "Blue", "Green", "Orange", "Grey", "Width", "Align", "Delete", "More", "Pin the quick bar"]);
   });
 
   test("Change through a pinned bar: a kind changes only its own shape", async ({ board, page }) => {

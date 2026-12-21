@@ -67,18 +67,22 @@ test("A colour from the pen's row: blue shows in the row and the inspector, and 
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", color: "#1971c2" });
 });
 
-test("A width from the pen's row: a thin stroke, and thin pressed in the inspector", async ({ board }) => {
-  await board.toolRow("Pen choices").getByRole("button", { name: "Thin", exact: true }).click();
-  await expect(board.style("Thin")).toHaveAttribute("aria-pressed", "true");
+test("A width from the pen's row: a stroke 1.5 wide, and 1.5 in the inspector", async ({ board, page }) => {
+  await board.toolRow("Pen choices").getByRole("button", { name: "Width", exact: true }).click();
+  const field = page.getByRole("dialog", { name: "Line width" }).getByRole("spinbutton", { name: "Exact width" });
+  await field.fill("1.5");
+  await field.press("Enter");
+  await board.press("Escape");
+  await expect(board.widthField()).toHaveValue("1.5");
   await board.drag([[200, 400], [500, 400]]);
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", width: 1.5 });
 });
 
 test("a pick in the inspector shows in the pen's row", { tag: "@regression" }, async ({ board }) => {
   await board.style("Green").click();
-  await board.style("Thick").click();
+  await board.width(6);
   await expect(board.toolRow("Pen choices").getByRole("button", { name: "Green", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(board.toolRow("Pen choices").getByRole("button", { name: "Thick", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(await board.tip(board.toolRow("Pen choices").getByRole("button", { name: "Width", exact: true }))).toBe("Width 6");
 });
 
 test("An elbow from the row: the connector is an elbow and the inspector shows Elbow", async ({ board }) => {

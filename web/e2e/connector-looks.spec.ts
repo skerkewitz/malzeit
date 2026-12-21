@@ -79,7 +79,7 @@ test("Heads at both ends: a filled diamond at the start and an outlined triangle
 });
 
 test("A dashed arrow: a thick dashed line with a solid head", async ({ board }) => {
-  await board.style("Thick").click();
+  await board.width(6);
   const c = await connector(board, 200, 300, 500, 300);
   await select(board, 350, 300);
   await board.style("Dashed").click();
@@ -200,17 +200,19 @@ test("Style for new connectors: elbow and dashed picked with the connector tool 
 test("An arrow selected: the inspector shows colours, widths, heads, line styles and routes", async ({ board }) => {
   await connector(board, 200, 300, 500, 300);
   await select(board, 350, 300);
-  for (const name of ["Black", "Medium", "Start: No head", "End: Arrow", "Solid", "Straight"]) {
+  await expect(board.widthField()).toHaveValue("3");
+  for (const name of ["Black", "Start: No head", "End: Arrow", "Solid", "Straight"]) {
     await expect(board.style(name)).toHaveAttribute("aria-pressed", "true");
   }
-  for (const name of ["Start: Bar", "End: Hollow diamond", "Dotted", "Curved", "Thick"]) {
+  for (const name of ["Start: Bar", "End: Hollow diamond", "Dotted", "Curved"]) {
     await expect(board.style(name)).toHaveAttribute("aria-pressed", "false");
   }
 });
 
 test("The connector tool active: with Line, the inspector shows the style for new connectors, both heads none", async ({ board }) => {
   await board.press("l");
-  for (const name of ["Black", "Medium", "Start: No head", "End: No head", "Solid", "Straight"]) {
+  await expect(board.widthField()).toHaveValue("3");
+  for (const name of ["Black", "Start: No head", "End: No head", "Solid", "Straight"]) {
     await expect(board.style(name)).toHaveAttribute("aria-pressed", "true");
   }
 });
@@ -223,7 +225,7 @@ test("Two arrows: the quick bar shows both heads, a route menu with none selecte
   await board.press("Control+a");
   const names = await buttons(board.quickBar());
   expect(names.slice(0, 3)).toEqual(["Start", "Route", "End"]);
-  expect(names).toEqual(expect.arrayContaining(["Black", "Medium", "Delete"]));
+  expect(names).toEqual(expect.arrayContaining(["Black", "Width", "Delete"]));
   await board.quickBar().getByRole("button", { name: "Route", exact: true }).click();
   await expect(board.page.getByRole("menuitemradio", { checked: true })).toHaveCount(0);
   await board.press("Escape");
@@ -247,7 +249,7 @@ test("A connector and a rectangle: the quick bar has no heads or route", async (
   await board.press("v");
   await board.press("Control+a");
   const names = await buttons(board.quickBar());
-  expect(names).toEqual(expect.arrayContaining(["Black", "Medium", "Delete"]));
+  expect(names).toEqual(expect.arrayContaining(["Black", "Width", "Delete"]));
   for (const name of ["Start", "Route", "End"]) expect(names).not.toContain(name);
 });
 
