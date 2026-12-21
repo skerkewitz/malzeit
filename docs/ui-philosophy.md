@@ -61,7 +61,9 @@ editor open beside their object, to the right, else the left, else below. While 
 drawn, moved, written or the board is panned, the quick bar hides. The quick bar shows only with
 Select and Lasso, which have no row, so it never ends up under the active tool's row.
 
-**Keep the frame quiet.** The board is white and is the page. The controls around it are small,
+**Keep the frame quiet.** The board is a light neutral grey and is the page: grey sets it apart from
+the white panels around it, and white frames and notes stand out on it, as on Miro's board. It is
+the app's, not the board's: exports are white or transparent. The controls around it are small,
 grey and flat, in one look shared through the custom properties in `web/src/ui/global.css`;
 the dialogs share its `.ui-dialog` class as well, and a floating panel `.ui-panel`.
 Nothing is coloured to draw attention: Share is a plain button in the inspector's header, not

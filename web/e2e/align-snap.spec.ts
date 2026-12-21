@@ -398,7 +398,7 @@ test("Export with the grid on: the image holds the rectangle alone", async ({ bo
   const [file] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Download SVG" }).click()]);
   const svg = await readFile(await file.path(), "utf8");
   expect(svg).toContain("#1e1e1e");
-  expect(svg).not.toContain("#e9ecef");
+  expect(svg).not.toContain("#dcdcdc");
 });
 
 /** The board's grid. */
