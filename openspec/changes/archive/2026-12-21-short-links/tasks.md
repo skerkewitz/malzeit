@@ -16,4 +16,4 @@
 
 ## 3. Integration
 
-- [ ] 3.1 `python3 dev/verify.py` passes
+- [x] 3.1 `python3 dev/verify.py` passes
