@@ -37,6 +37,7 @@
   import { loadPictureSettings } from "./pictureSettings";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import Toolbar from "./Toolbar.svelte";
+  import ToolRow from "./ToolRow.svelte";
   import TuningPanel from "./TuningPanel.svelte";
   import MainMenu from "./MainMenu.svelte";
   import { nextZoom } from "./zoomSteps";
@@ -648,7 +649,7 @@
 <div class="stage" style:right="{collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
   <div class="board" bind:this={board}></div>
   {#if engine}
-    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} oneditor={openEditor} />
+    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} oneditor={openEditor} onexport={openExport} />
     <MainMenu
       {name}
       {placeholder}
@@ -660,6 +661,7 @@
       onrename={rename}
     />
     <Toolbar {engine} state={engineState} ondiagram={() => engine?.insertDiagram()} {recognizing} onrecognize={toggleRecognition} />
+    <ToolRow {engine} state={engineState} {recognizing} onrecognize={toggleRecognition} />
     <BottomBar
       {zoom}
       onreset={() => engine?.resetZoom()}

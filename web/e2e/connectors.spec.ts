@@ -98,18 +98,6 @@ test("Resize a connected rectangle: an end on a side stays on that side", async 
   expect(await arrowOf(board)).toMatchObject({ x2: 400, y2: 250 });
 });
 
-test("Move the arrow alone: it stops sticking", async ({ board }) => {
-  await rect(board, 200, 200, 300, 300);
-  await rect(board, 600, 200, 700, 300);
-  await arrow(board, 250, 250, 650, 250);
-  await board.press("v");
-  await board.drag([[450, 250], [450, 450]]);
-  const moved = await arrowOf(board);
-  expect(moved).toMatchObject({ x1: 250, y1: 450, x2: 650, y2: 450 });
-  expect(moved.start).toBeUndefined();
-  expect(moved.end).toBeUndefined();
-});
-
 test("Move everything: an arrow moved with both its rectangles stays stuck", async ({ board }) => {
   await rect(board, 200, 200, 300, 300);
   await rect(board, 600, 200, 700, 300);

@@ -1,6 +1,6 @@
 // How the selection shows and where its handles are (selection spec). Sizes are in screen
 // pixels, starting values for the owner's test (design of add-selection).
-import { bendHandle } from "../connectorPath";
+import { controlPoints, elbowHandle, segmentHandles, type SegmentHandle } from "../connectorPath";
 import { outlinesIn } from "../connectors";
 import type { Measure } from "../text";
 import { bounds, boundsOf, outlinePoints, type Box } from "../transform";
@@ -13,6 +13,26 @@ export const FRAME_GAP = 4;
 export const HANDLE_SIZE = 8;
 /** How far from a handle's middle a press still grabs it. */
 export const HANDLE_REACH = 6;
+/** The shortest drawn segment of a connector that shows a segment handle (move-and-resize
+ * spec, "Where a connector's handles sit"). */
+export const MIN_SEGMENT_HANDLE = 32;
+
+/** The handles of a single selected connector besides its ends: its control points, the
+ * segment handles long enough to show, and an elbow's handle. */
+export interface ConnectorHandles {
+  points: Point[];
+  segments: SegmentHandle[];
+  elbow: Point | null;
+}
+
+export function connectorHandles(line: ConnectorObject, objects: BoardObject[], measure: Measure, zoom: number): ConnectorHandles {
+  const outlines = outlinesIn(line, objects, measure);
+  return {
+    points: controlPoints(line),
+    segments: segmentHandles(line, outlines).filter((h) => h.length * zoom >= MIN_SEGMENT_HANDLE),
+    elbow: elbowHandle(line, outlines),
+  };
+}
 
 export function selectedObjects(objects: BoardObject[], selection: Set<string>): BoardObject[] {
   return objects.filter((o) => selection.has(o.id));
@@ -64,9 +84,18 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
       ctx.fill();
       ctx.stroke();
     }
-    // The handle that bends it: a small diamond, so it does not look like an end.
-    const mid = bendHandle(line, outlinesIn(line, objects, measure));
-    if (mid) {
+    const handles = connectorHandles(line, objects, measure, zoom);
+    // Segment handles: small and light, so they do not look like the ends or the points.
+    ctx.fillStyle = "#d0ebff";
+    for (const h of handles.segments) {
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, (HANDLE_SIZE / 2 - 1) * px, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Control points and an elbow's handle: small diamonds.
+    ctx.fillStyle = "#fff";
+    for (const mid of handles.elbow ? [...handles.points, handles.elbow] : handles.points) {
       const r = (HANDLE_SIZE / 2 + 1) * px;
       ctx.beginPath();
       ctx.moveTo(mid.x, mid.y - r);

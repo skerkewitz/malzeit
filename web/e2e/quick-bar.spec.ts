@@ -63,7 +63,8 @@ test.describe("The quick bar at the selection", () => {
   });
 
   test("No room above: the bar shows below a rectangle at the top edge", async ({ board }) => {
-    await rect(board, 400, 70, 560, 170);
+    // Drawn from the bottom corner up: the shape tool's row covers the top corner.
+    await rect(board, 560, 170, 400, 70);
     await select(board, 400, 120);
     const b = await box(board.quickBar());
     expect(b.y).toBeGreaterThanOrEqual(170);
@@ -101,7 +102,7 @@ test.describe("The quick bar at the selection", () => {
 });
 
 test.describe("What the quick bar holds", () => {
-  test("Shapes and a text: line colours with red selected, the widths and Delete", async ({ board }) => {
+  test("Shapes and a text: line colours with red selected, the widths, Delete and More", async ({ board }) => {
     await board.style("Red").click();
     await rect(board, 200, 200, 300, 300);
     await board.press("t");
@@ -113,9 +114,10 @@ test.describe("What the quick bar holds", () => {
     await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(bar.getByRole("group", { name: "Width" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "Delete" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "More" })).toBeVisible();
   });
 
-  test("A rectangle and an image: line colours, widths and Delete, no Details", async ({ board }) => {
+  test("A rectangle and an image: line colours, widths, Delete and More, no Details", async ({ board }) => {
     await board.style("Red").click();
     await rect(board, 600, 200, 700, 300);
     await image(board);
@@ -124,6 +126,7 @@ test.describe("What the quick bar holds", () => {
     await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(bar.getByRole("group", { name: "Width" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "Details" })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "More" })).toBeVisible();
     // Red changes the rectangle and leaves the image as it is.
     await bar.getByRole("button", { name: "Blue", exact: true }).click();
     const objects = await board.objects();
@@ -131,18 +134,18 @@ test.describe("What the quick bar holds", () => {
     expect(objects.find((o) => o.type === "image")).not.toHaveProperty("color");
   });
 
-  test("A note and a rectangle: only Delete", async ({ board }) => {
+  test("A note and a rectangle: only Delete and More", async ({ board }) => {
     await rect(board, 200, 200, 300, 300);
     await board.press("n");
     await board.click(500, 300);
     await board.press("Escape");
     await board.press("Control+a");
-    expect(await buttons(board.quickBar())).toEqual(["Delete", "Pin the quick bar"]);
+    expect(await buttons(board.quickBar())).toEqual(["Delete", "More", "Pin the quick bar"]);
   });
 
-  test("An image: Details and Delete", async ({ board }) => {
+  test("An image: Details, Delete and More", async ({ board }) => {
     await image(board);
-    expect(await buttons(board.quickBar())).toEqual(["Details", "Delete", "Pin the quick bar"]);
+    expect(await buttons(board.quickBar())).toEqual(["Details", "Delete", "More", "Pin the quick bar"]);
   });
 });
 
@@ -342,7 +345,7 @@ test.describe("Shapes in the quick bar", () => {
     await board.drag([[500, 300], [600, 400]]);
     await board.press("Control+a");
     const bar = board.quickBar();
-    expect(await buttons(bar)).toEqual(["Shape", "Fill", "Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick", "Delete", "Pin the quick bar"]);
+    expect(await buttons(bar)).toEqual(["Shape", "Fill", "Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick", "Delete", "More", "Pin the quick bar"]);
     await expect(bar.getByRole("button", { name: "Shape" })).toHaveAttribute("title", "Shape: Mixed");
     await expect(bar.getByRole("button", { name: "Fill" })).toHaveAttribute("title", "Fill: Light blue");
     await bar.getByRole("button", { name: "Shape" }).click();
@@ -370,7 +373,7 @@ test.describe("Shapes in the quick bar", () => {
     await board.press("p");
     await board.drag([[500, 300], [600, 350], [550, 400]]);
     await board.press("Control+a");
-    expect(await buttons(board.quickBar())).toEqual(["Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick", "Delete", "Pin the quick bar"]);
+    expect(await buttons(board.quickBar())).toEqual(["Black", "Red", "Blue", "Green", "Orange", "Grey", "Thin", "Medium", "Thick", "Delete", "More", "Pin the quick bar"]);
   });
 
   test("Change through a pinned bar: a kind changes only its own shape", async ({ board, page }) => {

@@ -66,14 +66,23 @@ changed, its stuck ends SHALL keep their place relative to its box.
 - **THEN** the arrow ends at the rectangle's new bottom
 
 ### Requirement: Unstick
-An end SHALL stop sticking when its line or arrow is moved without the object it sticks to,
-when that end is dragged by its handle to a place without such an object, and when the object
-is removed. An end dragged by its handle onto another object SHALL stick to that object. A
-line or arrow moved together with the objects it sticks to SHALL stay stuck.
+An end SHALL stop sticking when it is dragged by its handle off any object, when its connector
+is moved with other objects but without the one it sticks to, and when that object is removed.
+An end dragged onto another object SHALL stick to it. A connector moved with the objects it
+sticks to SHALL stay stuck, and so SHALL one dragged on its own (see "Reshape a stuck connector
+by dragging it" in `move-and-resize`).
 
 #### Scenario: Move the arrow alone
-- **WHEN** an arrow is stuck to two rectangles and the user selects only the arrow and moves it
-- **THEN** the arrow moves and neither of its ends sticks any more
+- **WHEN** an arrow is stuck to two rectangles and the user selects only the arrow and drags its middle 60 pixels up
+- **THEN** both ends still stick to their rectangles, and the arrow runs through a new control point 60 pixels above where it was grabbed
+
+#### Scenario: Drag a free arrow
+- **WHEN** an arrow with no stuck end is selected and the user drags it 100 pixels to the right
+- **THEN** the whole arrow is 100 pixels further right
+
+#### Scenario: Move the arrow with another object
+- **WHEN** an arrow is stuck to two rectangles, and the user selects the arrow and a note and moves them
+- **THEN** the arrow moves with the note and neither of its ends sticks any more
 
 #### Scenario: Delete a connected rectangle
 - **WHEN** an arrow is stuck to a rectangle and the user deletes the rectangle
@@ -130,10 +139,11 @@ width, as a shape's outline does (see "Outline styles" in `drawing-style`).
 - **THEN** the line is drawn as a row of dots
 
 ### Requirement: Connector routes
-A connector SHALL run straight, as an elbow or as a curve. An elbow SHALL be made of horizontal
-and vertical segments: from an end stuck to an object it leaves that object's box on the side
-nearest the place it sticks to, from a free end along the larger distance to the other end. A
-curve SHALL be one smooth arc between the ends whose middle lies off the straight line.
+A connector SHALL run straight, as an elbow or as a curve. A straight connector SHALL run from
+its start through each control point to its end with sharp corners at the points, a curve as
+one smooth line through them all, straight when it has none. An elbow SHALL be made of
+horizontal and vertical segments: from a stuck end it leaves the object's box on the side
+nearest the place it sticks to, from a free end along the larger distance to the other end.
 
 #### Scenario: Elbow between two boxes
 - **WHEN** an elbow connector runs from the right side of a rectangle to the left side of a rectangle that is lower and further right
@@ -143,14 +153,28 @@ curve SHALL be one smooth arc between the ends whose middle lies off the straigh
 - **WHEN** the user picks curved for new connectors and draws one 300 pixels long
 - **THEN** the connector is drawn as an arc, not a straight line
 
-### Requirement: A bend follows its ends
-How far a curve's middle lies off the straight line, and where an elbow's middle segment lies
-from the middle between its ends, SHALL be kept as one distance per connector, so that a bent
-connector keeps its bend when its ends move, also when they follow the objects they stick to.
+#### Scenario: Around a box
+- **WHEN** a straight arrow runs through two control points, one above its start and one above its end
+- **THEN** it is drawn as three straight segments, up, across and down, with sharp corners at the points
+
+### Requirement: Control points follow their ends
+Each control point SHALL keep its place relative to the connector's ends, so that a connector
+keeps its shape when its ends move, also when they follow the objects they stick to: when one
+end moves, a point moves by a share of that end's movement, the larger the nearer the point lies
+to that end along the connector. Where an elbow's middle segment lies from the middle between
+its ends SHALL be kept as one distance per connector, as before.
 
 #### Scenario: Move a box with a curve to it
 - **WHEN** a curved connector runs between two rectangles and the user moves one rectangle 200 pixels down
-- **THEN** the connector still runs between both rectangles as a curve bent as far as before
+- **THEN** the connector still runs between both rectangles as a curve
+
+#### Scenario: Only the near part bends
+- **WHEN** a straight connector runs from rectangle A to rectangle B through three control points spread evenly along it, and the user moves rectangle B 200 pixels down
+- **THEN** the point nearest A moves 50 pixels down, the middle point 100 pixels and the point nearest B 150 pixels, and the end stuck to A stays where it was
+
+#### Scenario: Move the whole connector
+- **WHEN** a free connector with two control points is moved 100 pixels to the right
+- **THEN** both control points are 100 pixels further right as well
 
 ### Requirement: Ends drawn up to the outline
 A connector end that sticks to an object SHALL be drawn only up to that object's outline, where
@@ -165,3 +189,17 @@ outline, SHALL be drawn where it is.
 #### Scenario: The place it sticks to stays
 - **WHEN** an arrow ends inside a rectangle near its top, and the rectangle is made twice as tall
 - **THEN** the arrow is aimed at the same place relative to the rectangle and still ends at its outline
+
+### Requirement: Control points and the route
+Changing a connector between straight and curve SHALL keep its control points. An elbow SHALL
+have no control points: a connector changed to an elbow SHALL drop them. A connector changed to
+a curve without control points SHALL get one, off the middle of the straight line by a fifth of
+its length.
+
+#### Scenario: Sharp to smooth
+- **WHEN** a straight connector with two control points is changed to curved
+- **THEN** it is drawn as a smooth line through the same two points, and changing it back to straight draws the sharp corners again
+
+#### Scenario: To an elbow and back
+- **WHEN** a straight connector with two control points is changed to an elbow and then back to straight
+- **THEN** it runs straight from end to end without control points

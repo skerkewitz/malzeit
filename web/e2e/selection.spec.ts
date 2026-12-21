@@ -140,7 +140,7 @@ test("One rectangle selected: a frame with four corner handles", async ({ board 
   expect(await board.selectionPixels(350, 296, 2)).toBeLessThan(10);
 });
 
-test("One arrow selected: a handle on each end, a bend handle halfway, and no frame", async ({ board }) => {
+test("One arrow selected: a handle on each end, a segment handle halfway, and no frame", async ({ board }) => {
   await board.press("a");
   await board.drag([[300, 500], [500, 500]]);
   await board.press("v");
@@ -209,6 +209,47 @@ test("a double-click on a text opens it for writing", { tag: "@regression" }, as
   await expect(board.textField()).toHaveCount(0);
   expect(await board.objects()).toEqual([expect.objectContaining({ type: "text", text: "Hello!" })]);
   expect(await board.tool()).toBe("Select");
+});
+
+test("Enter on a note: Enter opens the selected note for writing and Select stays", async ({ board, page }) => {
+  await note(board, 400, 400, "API");
+  await board.press("v");
+  await board.click(400, 400);
+  await board.press("Enter");
+  await board.frame();
+  await expect(board.noteField()).toBeFocused();
+  await page.keyboard.type("s");
+  await board.press("Escape");
+  expect((await board.objects())[0]).toMatchObject({ type: "note", text: "APIs" });
+  expect(await board.tool()).toBe("Select");
+});
+
+test("Enter on a text: Enter opens the selected text for writing", async ({ board, page }) => {
+  await board.press("t");
+  await board.click(200, 500);
+  await page.keyboard.type("Hello");
+  await board.press("Escape");
+  const [text] = await board.objects();
+  await board.press("v");
+  await board.click((text.x as number) + 10, (text.y as number) + 10);
+  await board.press("Enter");
+  await board.frame();
+  await expect(board.textField()).toBeFocused();
+  await page.keyboard.type("!");
+  await board.press("Escape");
+  expect(await board.objects()).toEqual([expect.objectContaining({ type: "text", text: "Hello!" })]);
+});
+
+test("Enter on two notes: Enter opens neither of two selected notes", async ({ board }) => {
+  await note(board, 300, 400, "one");
+  await note(board, 700, 400, "two");
+  await board.press("v");
+  await board.press("Control+a");
+  await board.press("Enter");
+  await board.frame();
+  await expect(board.noteField()).toHaveCount(0);
+  expect((await board.selection()).length).toBe(2);
+  expect((await board.objects()).map((o) => o.text)).toEqual(["one", "two"]);
 });
 
 test("Undo a move: the selection is kept through undo", async ({ board }) => {

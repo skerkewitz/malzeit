@@ -1,7 +1,7 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
 import { applyOp, Board, placesOf, type Change, type Op } from "./board";
-import { copiesAt, fromHtml, toClipboard } from "./clipboard";
+import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
 import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, touchedIds } from "./connectors";
 import { newId } from "./ids";
 import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
@@ -30,6 +30,11 @@ import type { Patch } from "./patch";
 import { drawPointer, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
 import type { BoardObject, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
+
+/** Whether `o` is opened for writing by Enter: a shape, a note or a text. */
+function holdsText(o: BoardObject): boolean {
+  return o.type === "shape" || o.type === "note" || o.type === "text";
+}
 
 export interface EngineState {
   tool: ToolName;
@@ -144,6 +149,17 @@ export interface Engine {
   restyleObjects(ids: string[], style: { color?: string; width?: number; fill?: string | null; outline?: OutlineStyle; shapeKind?: ShapeKind; connector?: Partial<ConnectorStyle> }): void;
   /** Removes the objects `ids` as one change, as the Delete key does for the selection. */
   deleteObjects(ids: string[]): void;
+  /** Adds copies of the objects `ids` to the right of them as one change and selects only the
+   * copies, with Select, as Ctrl+D does for the selection (clipboard spec, "Duplicate"). */
+  duplicate(ids: string[]): void;
+  /** Writes the objects `ids` to the system clipboard, and with `cut` removes them, as Ctrl+C
+   * and Ctrl+X do for the selection. Goes through the document's copy command, so it works only
+   * inside a click or a key press (quick-bar spec, "The More menu"). */
+  copyObjects(ids: string[], cut: boolean): void;
+  /** Opens the shape, note or text `id` for writing, as Enter does (selection spec). */
+  writeText(id: string): void;
+  /** Selects the objects `ids` that are on the board, alone, with the Select tool. */
+  select(ids: string[]): void;
   /** Whether a text or note is open for writing. */
   writing(): boolean;
   /** Calls `listener` now and whenever the view changes. Returns a function to stop. */
@@ -1022,10 +1038,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return board.objects.filter((o) => selection.has(o.id));
   }
 
-  /** Writes the selection to the clipboard of `e`; false when there is nothing to copy. */
+  /** The objects copyObjects asks the copy event to write in place of the selection, until it
+   * has written them. */
+  let copying: Set<string> | null = null;
+
+  /** Writes the selection, or the objects of copyObjects, to the clipboard of `e`; false when
+   * there is nothing to copy. */
   function copy(e: ClipboardEvent): boolean {
-    if (notForBoard(e.target) || !e.clipboardData || selection.size === 0 || gesture.kind !== "none") return false;
-    const { text, html } = toClipboard(selectedObjects(), (name) => pictures.get(name));
+    const wanted = copying;
+    copying = null;
+    if ((!wanted && notForBoard(e.target)) || !e.clipboardData || gesture.kind !== "none") return false;
+    const objects = wanted ? board.objects.filter((o) => wanted.has(o.id)) : selectedObjects();
+    if (objects.length === 0) return false;
+    const { text, html } = toClipboard(objects, (name) => pictures.get(name));
     e.clipboardData.setData("text/plain", text);
     e.clipboardData.setData("text/html", html);
     e.preventDefault();
@@ -1038,6 +1063,32 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function onCut(e: ClipboardEvent): void {
     if (copy(e)) deleteSelection();
+  }
+
+  /** Copies the objects `ids` from a click: the copy command fires the copy event, which works
+   * without a secure context, unlike navigator.clipboard. A cut command is not used, since
+   * browsers fire no cut event without text to cut; removing the objects does that part. */
+  function copyObjects(ids: string[], cut: boolean): void {
+    if (gesture.kind !== "none") return;
+    const wanted = new Set(ids);
+    copying = wanted;
+    document.execCommand("copy");
+    const copied = copying === null;
+    copying = null;
+    if (copied && cut) deleteSelection(wanted);
+  }
+
+  /** Copies of the objects `ids` to the right of them, selected (clipboard spec, "Duplicate").
+   * An image's copy uses the same picture, which the picture store and the room have already. */
+  function duplicate(ids: string[]): void {
+    if (gesture.kind !== "none") return;
+    tool.finish?.();
+    const wanted = new Set(ids);
+    const copies = duplicatesOf(
+      board.objects.filter((o) => wanted.has(o.id)),
+      measure,
+    );
+    if (copies.length) addSelected(copies);
   }
 
   function onPaste(e: ClipboardEvent): void {
@@ -1103,6 +1154,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       } else if (key === "a" && !e.shiftKey && gesture.kind === "none") {
         e.preventDefault();
         selectAll();
+      } else if (key === "d") {
+        // Taken also with nothing selected, so the browser's bookmark dialog never opens over
+        // the board (clipboard spec, "Duplicate").
+        e.preventDefault();
+        if (!e.shiftKey) duplicate([...selection]);
       }
       return;
     }
@@ -1122,11 +1178,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return;
     }
     if (e.key === "Enter" && !e.shiftKey && tool instanceof SelectTool) {
-      // Enter on one selected shape opens it for writing (shape-text spec).
+      // Enter on one selected shape, note or text opens it for writing (selection spec, "Enter
+      // to write").
       const selected = board.objects.filter((o) => selection.has(o.id));
-      if (selected.length === 1 && selected[0].type === "shape") {
+      if (selected.length === 1 && holdsText(selected[0])) {
         e.preventDefault();
-        tool.writeShape(selected[0].id);
+        tool.writeText(selected[0].id);
       }
       return;
     }
@@ -1362,6 +1419,21 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     deleteObjects(ids) {
       if (gesture.kind === "none") deleteSelection(new Set(ids));
+    },
+    duplicate,
+    copyObjects,
+    writeText(id) {
+      const target = objectById(id);
+      if (gesture.kind !== "none" || !target || !holdsText(target)) return;
+      setTool("select");
+      if (tool instanceof SelectTool) tool.writeText(id);
+    },
+    select(ids) {
+      if (gesture.kind !== "none") return;
+      setTool("select");
+      selection.clear();
+      for (const id of ids) if (objectById(id)) selection.add(id);
+      context.selectionChanged();
     },
     writing() {
       return editing.size > 0;

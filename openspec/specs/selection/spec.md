@@ -87,16 +87,21 @@ clear the selection.
 ### Requirement: The selection shows
 Each selected object SHALL show a thin frame around it, and the selection as a whole a frame
 with a handle at each corner. A single selected line or arrow SHALL show a handle at each end
-instead of the frame, and a bend handle that looks unlike them (see "Bend a connector" in
-`move-and-resize`).
+instead of the frame, a handle on each of its control points that looks unlike the ends, and a
+smaller handle in the middle of each segment, or for an elbow its one bend handle (see "Shape a
+connector with control points" in `move-and-resize`).
 
 #### Scenario: One rectangle selected
 - **WHEN** a rectangle is selected
 - **THEN** a frame with four corner handles is shown around it
 
 #### Scenario: One arrow selected
-- **WHEN** an arrow is selected on its own
-- **THEN** a handle is shown on each of its two ends, and a bend handle halfway between them
+- **WHEN** an arrow without control points is selected on its own
+- **THEN** a handle is shown on each of its two ends, and a segment handle halfway between them
+
+#### Scenario: An arrow with a control point selected
+- **WHEN** an arrow with one control point is selected on its own
+- **THEN** a handle is shown on each end, a handle unlike them on the control point, and a segment handle halfway along each of its two segments
 
 ### Requirement: Delete the selection
 Delete and Backspace SHALL remove the selected objects from the board.
@@ -129,3 +134,20 @@ After undo or redo, the selection SHALL hold those of its objects that are still
 #### Scenario: Undo a move
 - **WHEN** the user moves a selected rectangle and undoes
 - **THEN** the rectangle is back in its old place and still selected
+
+### Requirement: Enter to write
+With the Select tool, Enter while exactly one note, text or shape is selected SHALL open it for
+writing, as a double-click on it does, and the tool SHALL stay Select. With anything else
+selected, or several objects, Enter SHALL do nothing.
+
+#### Scenario: Enter on a note
+- **WHEN** a note with the text "API" is selected with the Select tool, the user presses Enter and types "s"
+- **THEN** the note's text is "APIs", and after Escape the Select tool is still active
+
+#### Scenario: Enter on a text
+- **WHEN** a text is selected with the Select tool and the user presses Enter
+- **THEN** the text is open for writing
+
+#### Scenario: Enter on two notes
+- **WHEN** two notes are selected and the user presses Enter
+- **THEN** neither opens for writing

@@ -7,16 +7,10 @@ const LIGHT_BLUE = "#d0ebff";
 const LIGHT_GREEN = "#d3f9d8";
 const LIGHT_GREY = "#f1f3f5";
 
-/** Opens the toolbar's shape chooser and picks `kind`, such as "Diamond". */
-async function choose(board: Board, kind: string): Promise<void> {
-  await board.button("Choose the shape").click();
-  await board.page.getByRole("menuitemradio", { name: kind, exact: true }).click();
-  await board.frame();
-}
 
 /** Draws a shape of `kind` from (x1, y1) to (x2, y2) and returns it. */
 async function shape(board: Board, kind: string, x1: number, y1: number, x2: number, y2: number) {
-  await choose(board, kind);
+  await board.chooseShape(kind);
   await board.drag([[x1, y1], [x2, y2]]);
   const objects = await board.objects();
   return objects[objects.length - 1];
@@ -74,9 +68,10 @@ test("Arrow: dragged to the right, its head is on the right, pointing right", as
   expect(await board.ink(214, 292)).toBe(0);
 });
 
-test("Pick Line: the connector chooser's Line draws a connector without heads", async ({ board }) => {
-  await board.button("Choose the connector").click();
-  await board.page.getByRole("menuitemradio", { name: "Line", exact: true }).click();
+test("Pick Line: Line in the connector's row draws a connector without heads", async ({ board }) => {
+  await board.press("a");
+  await board.toolRow("Connector choices").getByRole("button", { name: "Line", exact: true }).click();
+  await expect(board.toolRow("Connector choices").getByRole("button", { name: "Line", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(await board.tool()).toBe("Connector");
   await expect(board.button("Connector")).toHaveAttribute("title", "Line (L)");
   await board.drag([[200, 300], [500, 300]]);
@@ -88,8 +83,7 @@ test("Pick Line: the connector chooser's Line draws a connector without heads", 
 
 test("Back to Arrow: after Line, Arrow draws a connector with an open arrow at its end", async ({ board }) => {
   await board.press("l");
-  await board.button("Choose the connector").click();
-  await board.page.getByRole("menuitemradio", { name: "Arrow", exact: true }).click();
+  await board.toolRow("Connector choices").getByRole("button", { name: "Arrow", exact: true }).click();
   await board.drag([[200, 300], [500, 300]]);
   expect((await board.objects())[0]).toMatchObject({ type: "connector", endHead: "arrow" });
 });
@@ -172,7 +166,7 @@ test.describe("Six shapes", () => {
   });
 
   test("Square diamond: Shift gives a 120 by 120 box", async ({ board, page }) => {
-    await choose(board, "Diamond");
+    await board.chooseShape("Diamond");
     await page.keyboard.down("Shift");
     await board.drag([[200, 200], [320, 280]]);
     await page.keyboard.up("Shift");
@@ -181,22 +175,23 @@ test.describe("Six shapes", () => {
 });
 
 test.describe("Choose the shape", () => {
-  test("Pick the cloud: the shape tool is active, shows a cloud and draws one", async ({ board }) => {
+  test("Pick the cloud: the cloud in the shape row is pressed, the button shows a cloud and the tool draws one", async ({ board }) => {
     await board.press("p");
-    await choose(board, "Cloud");
+    await board.chooseShape("Cloud");
+    await expect(board.toolRow("Shapes").getByRole("button", { name: "Cloud", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(board.toolRow("Shapes").getByRole("button", { name: "Rectangle", exact: true })).toHaveAttribute("aria-pressed", "false");
     expect(await board.tool()).toBe("Shape");
     await expect(board.button("Shape")).toHaveAttribute("title", "Cloud (R)");
     await board.drag([[200, 200], [400, 320]]);
     expect((await board.objects())[0]).toMatchObject({ type: "shape", shape: "cloud" });
   });
 
-  test("The chooser does not draw: Escape closes it and the pen stays", async ({ board, page }) => {
-    await board.press("p");
-    await board.button("Choose the shape").click();
-    await expect(page.getByRole("menuitemradio", { name: "Cloud" })).toBeVisible();
-    await board.press("Escape");
-    await expect(page.getByRole("menuitemradio", { name: "Cloud" })).toBeHidden();
-    expect(await board.tool()).toBe("Pen");
+  test("The chooser does not draw: a click on the diamond in the row picks it and draws nothing", async ({ board }) => {
+    await board.press("r");
+    await board.toolRow("Shapes").getByRole("button", { name: "Diamond", exact: true }).click();
+    await board.frame();
+    expect(await board.tool()).toBe("Shape");
+    await expect(board.button("Shape")).toHaveAttribute("title", "Diamond (R)");
     expect(await board.objects()).toEqual([]);
   });
 

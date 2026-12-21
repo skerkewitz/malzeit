@@ -80,18 +80,19 @@ elliptic top and bottom; and a cloud, a closed outline of bulges.
 - **THEN** an upright cylinder that fills the box is on the board
 
 ### Requirement: Choose the shape
-The shape tool's button SHALL show the chosen shape and have a small arrow that opens the six
-shapes; picking one SHALL make the shape tool active with that shape. The chosen shape SHALL be
-kept for the page visit; it starts as the rectangle. With the shape tool active, the inspector
-SHALL show the six shapes as well.
+The shape tool's button SHALL show the chosen shape. While the shape tool is active, its row
+below the toolbar (see "A row of choices for the active tool" in `tool-selection`) SHALL show the
+six shapes with the chosen one pressed; picking one SHALL keep the shape tool active with that
+shape. The chosen shape SHALL be kept for the page visit; it starts as the rectangle. The
+inspector SHALL show the six shapes as well.
 
 #### Scenario: Pick the cloud
-- **WHEN** the user opens the shape chooser on the toolbar and picks the cloud
+- **WHEN** the user picks the shape tool and clicks the cloud in its row
 - **THEN** the shape tool is active, its button shows a cloud, and the next drag draws a cloud
 
 #### Scenario: The chooser does not draw
-- **WHEN** the pen is active and the user opens the shape chooser and closes it with Escape
-- **THEN** nothing is drawn and the pen is still active
+- **WHEN** the shape tool is active and the user clicks the diamond in its row
+- **THEN** nothing is drawn and the shape tool is still active, with the diamond
 
 ### Requirement: Change a shape's kind
 Picking another shape in the quick bar or the inspector while shapes are selected SHALL turn them
@@ -103,16 +104,24 @@ picked shape SHALL become the shape tool's chosen shape.
 - **THEN** a diamond in the rectangle's box shows "ok?", and the arrow still sticks to it
 
 ### Requirement: Choose Line or Arrow
-The connector tool's button SHALL show Line or Arrow, whichever was chosen last, and have a
-small arrow that opens the two; picking one SHALL make the connector tool active with it. Arrow
-SHALL be chosen when the page loads. Choosing Line SHALL set the heads of new connectors to
-none at both ends, choosing Arrow to none at the start and an open arrow at the end; the
-inspector and the quick bar change them from there.
+The connector tool's button SHALL show Line or Arrow, whichever was chosen last. While the
+connector tool is active, its row SHALL show Line, Arrow and the three routes for new
+connectors; picking Line or Arrow SHALL make the connector tool active with it. Arrow SHALL be
+chosen when the page loads. Choosing Line SHALL set the heads of new connectors to none at both
+ends, choosing Arrow to none at the start and an open arrow at the end.
 
 #### Scenario: Pick Line
-- **WHEN** the user opens the connector chooser on the toolbar and picks Line
+- **WHEN** the connector tool is active and the user clicks Line in its row
 - **THEN** the connector tool is active, its button shows a line, and the next drag draws a connector without heads
 
 #### Scenario: Back to Arrow
 - **WHEN** the connector tool is active with Line and the user picks Arrow
 - **THEN** the next drag draws a connector with an open arrow at its end
+
+### Requirement: Routes in the connector's row
+Picking a route in the connector tool's row SHALL set the route of new connectors, as the same
+pick in the inspector does, and the chosen route SHALL look pressed in both.
+
+#### Scenario: An elbow from the row
+- **WHEN** the connector tool is active and the user clicks Elbow in its row and draws a connector
+- **THEN** the connector is an elbow, and the inspector shows Elbow as the route

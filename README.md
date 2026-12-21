@@ -8,7 +8,7 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 **State:** prototype. You can draw with a pen, lines, arrows, text and six shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud) with a fill, a dashed or dotted outline and text
 inside,
-let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, select, move, resize, copy
+let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, and bend them through as many control points as needed, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
 contains and what the second will add, `docs/ui-philosophy.md` how its controls are arranged.
@@ -42,7 +42,10 @@ only your own machine, `--allow-host <name>` for a name the server should answer
 below is for a server that stays up and that a team shares.
 
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
-drag with the left mouse button. A tool stays active until you pick another. The menu at the
+drag with the left mouse button. A tool stays active until you pick another. While the pen, the
+shape tool or the connector tool is active, a row below the toolbar shows its choices: the six
+colours, three widths and the recognition switch for the pen, the six shapes, and Line, Arrow
+and the three routes for connectors. The menu at the
 top left opens, saves and exports boards and starts a new one, next to the board's name; zoom
 and undo are at the bottom left, and the inspector on the right shows everything about the
 selection.
@@ -52,18 +55,19 @@ selection.
 | `V` | Select | On an object: moves it, or the whole selection. On empty space: selects what lies inside the box; with Alt held, inside a lasso |
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
-| `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it. The arrow beside the button chooses Line or Arrow; heads, line style and route are in the inspector and the quick bar |
-| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The arrow beside the button chooses one of six shapes; `R` keeps the last one |
+| `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar |
+| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses one of six shapes; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
 | `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note |
 | `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline |
 
-The switch at the end of the toolbar turns shape recognition on and off; the browser remembers it. While
+The switch at the end of the toolbar, also in the pen's row, turns shape recognition on and off; the browser remembers it. While
 it is on, a pen stroke that looks like a line, an arrow, a rectangle or an ellipse becomes that
 shape when you let go of the button, in the stroke's colour and width. A rectangle or ellipse
-fills the box the stroke spans; a box drawn clearly tilted stays a stroke. Draw an arrow in
+fills the box the stroke spans. A stroke of a few straight runs, such as an L, a zigzag or a box
+drawn tilted or left open, becomes one line with a control point at each corner. Draw an arrow in
 one stroke (the line, then the two sides of the head), or draw a line and then its head as
 your next stroke. A line or arrow made this way sticks to what its ends are on. Handwriting
 stays as drawn, and a stroke smaller than 24 pixels never becomes a shape. Ctrl+Z gives back the stroke as
@@ -79,13 +83,19 @@ A board saved with only plain rectangles and ellipses opens in older versions of
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
 proportions; a text or diagram always keeps them), or the handle at an end of a single selected line or
-arrow to move that end. Ctrl+A selects everything, Escape selects nothing, and Delete or
+arrow to move that end. Dragging the small handle in the middle of a segment of a selected line or
+arrow adds a control point there; drag a point to move it, double-click it to remove it. An elbow
+has one handle that moves its middle segment. Ctrl+A selects everything, Escape selects nothing, and Delete or
 Backspace removes the selection. A double-click opens a text or note for writing, or the
 source editor of a diagram. Ctrl+C,
 Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and
 from the Windows clipboard history (Windows+V); a paste lands under the pointer, and text
-from another program becomes a text, or a diagram if Mermaid reads it as one. The stuck end of a line or arrow follows its object when
-that is moved or resized, and lets go when the line is moved without it.
+from another program becomes a text, or a diagram if Mermaid reads it as one. Ctrl+D
+duplicates the selection: the copies go 40 units to the right of it and are selected, so
+pressing it again makes a row, and the clipboard keeps what it had. The stuck end of a line or arrow follows its object when
+that is moved or resized, and lets go when the end is dragged off it or the line is moved with
+other objects but without it. Dragging a stuck line or arrow on its own bends it instead of
+moving it, so a slip of the mouse never tears it off.
 
 With a drawing tool active, the inspector shows six colours and three widths (thin, medium,
 thick) for what you draw next. With objects selected it shows theirs, and picking one changes
@@ -97,8 +107,9 @@ look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z
 is one move or resize.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
-colours and widths or the note colours, Details for an image, Edit source for a diagram, and
-Delete. It hides while you draw, move, write or pan. Details opens a popover beside the image,
+colours and widths or the note colours, Details for an image, Edit source for a diagram,
+Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
+Duplicate, Edit text for a shape, note or text or Edit source for a diagram, Export… and Delete. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
 keep it open for its own objects while you select others. A dashed line shows what it belongs
 to. A pinned panel goes away when you unpin it (unpinning a bar closes its popovers too), pick a

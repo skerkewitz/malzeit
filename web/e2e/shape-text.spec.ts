@@ -71,8 +71,7 @@ test.describe("Write in a shape", () => {
 
   test("Enter on a selected shape: Enter on a selected diamond opens it", async ({ board, page }) => {
     await board.press("r");
-    await board.button("Choose the shape").click();
-    await page.getByRole("menuitemradio", { name: "Diamond" }).click();
+    await board.toolRow("Shapes").getByRole("button", { name: "Diamond", exact: true }).click();
     await board.drag([[300, 300], [500, 400]]);
     await board.press("v");
     await board.click(300, 350);
@@ -148,10 +147,9 @@ test.describe("Text sits in the middle of the shape", () => {
     expect(await dark(board, 340, 320, 460, 380)).toBeNull();
   });
 
-  test("Inside a diamond: ten words wrap and stay inside the outline", async ({ board, page }) => {
+  test("Inside a diamond: ten words wrap and stay inside the outline", async ({ board }) => {
     await board.press("r");
-    await board.button("Choose the shape").click();
-    await page.getByRole("menuitemradio", { name: "Diamond" }).click();
+    await board.toolRow("Shapes").getByRole("button", { name: "Diamond", exact: true }).click();
     await board.drag([[200, 200], [600, 400]]);
     await write(board, 400, 300, "one two three four five six seven eight nine ten");
     // The text area of the diamond is its middle half, from (300, 250) to (500, 350): the text

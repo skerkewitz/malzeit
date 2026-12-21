@@ -24,8 +24,17 @@ export type HeadShape = "none" | "arrow" | "triangle" | "hollow-triangle" | "dia
 export type Route = "straight" | "elbow" | "curve";
 export type DashStyle = "solid" | "dashed" | "dotted";
 
-/** A connector: a line from (x1, y1) to (x2, y2), with or without heads (ADR-6HRP3AY2).
- * Properties at their default are left out: no heads, solid, straight, no bend. A head set to
+/** A control point of a connector, kept relative to its ends: it lies at the share `t` of the
+ * way from start to end, moved by (dx, dy) in canvas units (design of connector-control-points). */
+export interface ViaPoint {
+  t: number;
+  dx: number;
+  dy: number;
+}
+
+/** A connector: a line from (x1, y1) to (x2, y2), with or without heads, through its control
+ * points (ADR-6HRP3AY2, ADR-6HRZN130). Properties at their default are left out: no heads,
+ * solid, straight, no control points, no bend. A head set to
  * "none" means none as well; it is written where a head was removed (design of add-connectors). */
 export interface ConnectorObject {
   id: string;
@@ -44,8 +53,11 @@ export interface ConnectorObject {
   endHead?: HeadShape;
   dash?: "dashed" | "dotted";
   route?: "elbow" | "curve";
-  /** How far the middle lies off the straight way between the ends, in canvas units, to the
-   * left of the way from start to end: a curve's middle, or an elbow's middle segment. */
+  /** The control points of a straight or curved connector, ordered by `t`. */
+  via?: ViaPoint[];
+  /** How far an elbow's middle segment lies off the middle between the ends, in canvas units.
+   * On a curve without `via`, as format 5 kept it: how far its middle lies off the straight way,
+   * to the left of the way from start to end, read as one control point. */
   bend?: number;
 }
 

@@ -213,9 +213,15 @@ export class Board {
     return toolbar(this.page);
   }
 
-  /** A button of the toolbar: a tool, Mermaid diagram or Recognise shapes. */
+  /** A button of the toolbar: a tool, an arrow beside one, Mermaid diagram or Recognise shapes. */
   button(name: string) {
     return this.toolbar().getByRole("button", { name, exact: true });
+  }
+
+  /** The row of choices below the toolbar: "Pen choices", "Shapes" or "Connector choices"
+   * (tool-selection spec, "A row of choices for the active tool"). */
+  toolRow(name: "Pen choices" | "Shapes" | "Connector choices") {
+    return this.page.getByRole("toolbar", { name, exact: true });
   }
 
   /** The inspector on the right (inspector spec). */
@@ -244,11 +250,11 @@ export class Board {
     await openMenu(this.page, item);
   }
 
-  /** Opens the toolbar's shape chooser and picks `kind`, such as "Diamond" (shape-tools spec,
-   * "Choose the shape"); the shape tool is active afterwards. */
+  /** Picks the shape tool with the arrow beside it and `kind`, such as "Diamond", from its row
+   * (shape-tools spec, "Choose the shape"); the shape tool is active afterwards. */
   async chooseShape(kind: string): Promise<void> {
     await this.button("Choose the shape").click();
-    await this.page.getByRole("menuitemradio", { name: kind, exact: true }).click();
+    await this.toolRow("Shapes").getByRole("button", { name: kind, exact: true }).click();
     await this.frame();
   }
 

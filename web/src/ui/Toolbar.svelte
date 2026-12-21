@@ -1,13 +1,14 @@
 <script lang="ts">
   // The tools, a new diagram and live shape recognition, floating at the top centre of the
   // board, each with its key on the icon (tool-selection, mermaid-diagrams, shape-recognition
-  // specs). The shape tool's button shows the kind it draws; its arrow opens the six kinds
-  // (shape-tools spec, "Choose the shape"). Colours and widths are in the quick bar and the inspector; files in the menu at the
-  // top left, zoom, undo and redo at the bottom left.
+  // specs). The shape tool's button shows the kind it draws. The pen, the shape tool and the
+  // connector tool have a small arrow that picks the tool; their choices are in the row below
+  // (ToolRow.svelte). Colours and widths are also in the quick bar and the inspector; files in
+  // the menu at the top left, zoom, undo and redo at the bottom left.
   import { SHAPE_KINDS, TOOL_KEYS, type Engine, type EngineState, type ShapeKind, type ToolName } from "../engine";
-  import ChoiceMenu, { type Choice } from "./ChoiceMenu.svelte";
-  import Icon from "./Icon.svelte";
+    import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
+  import RecognitionSwitch from "./RecognitionSwitch.svelte";
 
   let {
     engine,
@@ -43,7 +44,8 @@
     [{ name: "eraser", label: "Eraser" }],
   ];
 
-  const kinds: Choice[] = SHAPE_KINDS.map((k) => ({ value: k.kind, name: k.name, icon: k.kind, ...(k.kind === "ellipse" ? { key: "O" } : {}) }));
+  /** The small arrows beside the tools that have a row of choices. */
+  const chooserOf: Partial<Record<ToolName, string>> = { pen: "Choose the pen", shape: "Choose the shape", arrow: "Choose the connector" };
   let kindName = $derived(SHAPE_KINDS.find((k) => k.kind === state.shapeKind)?.name ?? "Shape");
 
   /** The icon of a tool's button: the shape tool shows the kind it draws. */
@@ -51,16 +53,6 @@
   /** The tool a button stands for: the connector button for the kind last chosen. */
   const toolOf = (name: ToolName): ToolName => (name === "arrow" ? state.connectorKind : name);
   const isActive = (name: ToolName) => state.tool === name || (name === "arrow" && state.tool === "line");
-  const connectorKinds: Choice[] = [
-    { value: "line", name: "Line", icon: "line", key: "L" },
-    { value: "arrow", name: "Arrow", icon: "arrow", key: "A" },
-  ];
-
-  function pickKind(kind: string): void {
-    engine.setTool("shape");
-    engine.setShapeKind(kind as ShapeKind);
-  }
-
   // Keeps the focus where it is, so a click on the toolbar does not end the text being written
   // through a lost focus, and Space does not press the button again.
   const keepFocus = (e: MouseEvent) => e.preventDefault();
@@ -82,15 +74,11 @@
         <Icon name={iconOf(tool.name, state.shapeKind)} size={18} />
         <span class="key" aria-hidden="true">{keyOf[toolOf(tool.name)]}</span>
       </button>
-      {#if tool.name === "arrow"}
-        <ChoiceMenu label="Choose the connector" title="Choose the connector" items={connectorKinds} selected={state.connectorKind} onpick={(v) => engine.setTool(v as ToolName)} triggerClass="chooser">
-          {#snippet trigger()}<Icon name="chevronDown" size={10} />{/snippet}
-        </ChoiceMenu>
-      {/if}
-      {#if tool.name === "shape"}
-        <ChoiceMenu label="Choose the shape" title="Choose the shape" items={kinds} selected={state.shapeKind} onpick={pickKind} triggerClass="chooser">
-          {#snippet trigger()}<Icon name="chevronDown" size={10} />{/snippet}
-        </ChoiceMenu>
+      {#if chooserOf[tool.name]}
+        <!-- Picks the tool, whose row below then shows its choices (tool-selection spec). -->
+        <button type="button" class="chooser" title={chooserOf[tool.name]} aria-label={chooserOf[tool.name]} onmousedown={keepFocus} onclick={() => engine.setTool(toolOf(tool.name))}>
+          <Icon name="chevronDown" size={10} />
+        </button>
       {/if}
     {/each}
   {/each}
@@ -102,18 +90,7 @@
   </button>
   <span class="divider"></span>
   <!-- Not a tool: it switches live shape recognition for the pen (shape-recognition spec). -->
-  <button
-    type="button"
-    class="switch"
-    title="Recognise shapes while drawing with the pen"
-    aria-label="Recognise shapes"
-    aria-pressed={recognizing}
-    onmousedown={keepFocus}
-    onclick={onrecognize}
-  >
-    <Icon name="recognise" size={16} />
-    <span class="track"><span class="knob"></span></span>
-  </button>
+  <RecognitionSwitch {recognizing} {onrecognize} />
 </div>
 
 <style>
@@ -147,24 +124,11 @@
     width: 32px;
   }
 
-  /* The arrow beside the shape tool that opens the six kinds. */
-  /* The button sits in ChoiceMenu, so the scoped button rules above do not reach it. */
-  :global(.toolbar .chooser) {
-    display: grid;
-    place-items: center;
+  /* The small arrow beside the pen, the shape tool and the connector tool. */
+  .chooser {
     width: 12px;
-    height: 32px;
     margin-left: -1px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--ui-radius);
-    background: transparent;
     color: var(--ui-text-2);
-    cursor: pointer;
-  }
-
-  :global(.toolbar .chooser:hover) {
-    background: var(--ui-hover);
   }
 
   button:hover {
@@ -187,47 +151,6 @@
 
   .tool[aria-pressed="true"] .key {
     color: var(--ui-accent);
-  }
-
-  .switch {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 7px;
-    color: var(--ui-text-2);
-  }
-
-  .switch[aria-pressed="true"] {
-    color: var(--ui-accent);
-  }
-
-  .track {
-    position: relative;
-    width: 22px;
-    height: 12px;
-    border-radius: 6px;
-    background: var(--ui-off);
-    transition: background 0.12s;
-  }
-
-  .knob {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--ui-surface);
-    box-shadow: var(--ui-raise);
-    transition: left 0.12s;
-  }
-
-  .switch[aria-pressed="true"] .track {
-    background: var(--ui-accent);
-  }
-
-  .switch[aria-pressed="true"] .knob {
-    left: 12px;
   }
 
   .divider {

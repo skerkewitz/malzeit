@@ -126,16 +126,14 @@ test("A new curve: a connector 300 pixels long drawn curved is an arc", async ({
   await board.press("a");
   await board.style("Curved").click();
   const c = await connector(board, 200, 300, 500, 300);
-  expect(c).toMatchObject({ route: "curve" });
-  const bend = c.bend as number;
-  expect(Math.abs(bend)).toBe(60);
+  expect(c).toMatchObject({ route: "curve", via: [{ t: 0.5, dx: -0, dy: 60 }] });
   await board.press("Escape");
   await board.frame();
-  expect(await board.ink(350, 300 + bend, 2)).toBeGreaterThan(100);
+  expect(await board.ink(350, 360, 2)).toBeGreaterThan(100);
   expect(await board.ink(350, 300, 2)).toBe(0);
 });
 
-test("Move a box with a curve to it: the curve still joins both boxes, bent as far as before", async ({ board }) => {
+test("Move a box with a curve to it: the curve still joins both boxes, through its point moved halfway", async ({ board }) => {
   await rect(board, 100, 200, 300, 300);
   await rect(board, 600, 200, 800, 300);
   await board.press("a");
@@ -145,7 +143,11 @@ test("Move a box with a curve to it: the curve still joins both boxes, bent as f
   await select(board, 700, 200);
   await board.drag([[700, 200], [700, 400]]);
   await expect.poll(async () => (await at(board, c.id)).y2).toBe(450);
-  expect(await at(board, c.id)).toMatchObject({ route: "curve", bend: c.bend, x1: c.x1, y1: c.y1 });
+  expect(await at(board, c.id)).toMatchObject({ route: "curve", via: c.via, x1: c.x1, y1: c.y1 });
+  await board.press("Escape");
+  await board.frame();
+  // The point lay 64 pixels below the middle (450, 250); half of the 200 pixels the end moved.
+  expect(await board.ink(450, 414, 2)).toBeGreaterThan(100);
 });
 
 test("Arrow into a box: it ends at the outline with its head there, and nothing of it is inside", async ({ board }) => {
@@ -249,18 +251,6 @@ test("A connector and a rectangle: the quick bar has no heads or route", async (
   for (const name of ["Start", "Route", "End"]) expect(names).not.toContain(name);
 });
 
-test("Bend a straight arrow: dragged 80 pixels aside, its handle makes a curve through that point", async ({ board }) => {
-  const c = await connector(board, 300, 500, 700, 500);
-  await select(board, 400, 500);
-  expect(await board.selectionPixels(500, 500, 4)).toBeGreaterThan(5);
-  await board.drag([[500, 500], [500, 580]]);
-  expect(await at(board, c.id)).toMatchObject({ route: "curve", bend: 80, x1: 300, x2: 700 });
-  await board.press("Escape");
-  await board.frame();
-  expect(await board.ink(500, 580, 2)).toBeGreaterThan(100);
-  expect(await board.ink(500, 500, 2)).toBe(0);
-});
-
 test("Move the middle of an elbow: dragged 50 pixels right, the middle segment moves and the ends stay", async ({ board }) => {
   await board.press("a");
   await board.style("Elbow").click();
@@ -272,15 +262,4 @@ test("Move the middle of an elbow: dragged 50 pixels right, the middle segment m
   await board.frame();
   expect(await board.ink(450, 300)).toBeGreaterThan(100);
   expect(await board.ink(400, 300, 2)).toBe(0);
-});
-
-test("Undo a bend: Ctrl+Z makes the arrow straight again", async ({ board }) => {
-  const c = await connector(board, 300, 500, 700, 500);
-  await select(board, 400, 500);
-  await board.drag([[500, 500], [500, 580]]);
-  expect(await at(board, c.id)).toMatchObject({ route: "curve" });
-  await board.press("Control+z");
-  const back = await at(board, c.id);
-  expect(back).not.toHaveProperty("route");
-  expect(back).not.toHaveProperty("bend");
 });

@@ -12,7 +12,9 @@
   import type { Area, BoardObject, ConnectorStyle, Engine, EngineState, ShapeKind } from "../engine";
   import Icon from "./Icon.svelte";
   import ImageDetails from "./ImageDetails.svelte";
+  import { keyLabel } from "./keys";
   import LinkLine from "./LinkLine.svelte";
+  import MoreMenu, { type MoreItem } from "./MoreMenu.svelte";
   import StyleControls from "./StyleControls.svelte";
   import { objectsStyle } from "./styleChoice";
   import { barPlace, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
@@ -32,6 +34,7 @@
     onpinpopover,
     onshowpinned,
     oneditor,
+    onexport,
   }: {
     engine: Engine;
     state: EngineState;
@@ -55,6 +58,8 @@
     /** Brings the pinned Details popover of image `id` to the front. */
     onshowpinned: (id: string) => void;
     oneditor: (id: string) => void;
+    /** Opens the export dialog for the selection, as Ctrl+Shift+E does. */
+    onexport: () => void;
   } = $props();
 
   /** The bands the tool bar at the top and the zoom at the bottom take. */
@@ -121,6 +126,34 @@
   function setConnector(value: Partial<ConnectorStyle>): void {
     if (live) engine.setConnector(value);
     else engine.restyleObjects(ids, { connector: value });
+  }
+
+  // --- the More menu (quick-bar spec, "The More menu") ---------------------------------------
+  // Clipboard actions first, then editing, then export, and Delete last; actions to come on a
+  // selection join the group they belong to (ui-philosophy).
+
+  let more: MoreItem[] = $derived.by(() => {
+    const only = objects.length === 1 ? objects[0] : null;
+    const writable = only && (only.type === "shape" || only.type === "note" || only.type === "text") ? only.id : null;
+    const diagram = info.diagram;
+    const items: MoreItem[] = [
+      { label: "Copy", icon: "copy", keys: keyLabel("Ctrl+C"), group: 0, run: () => engine.copyObjects(ids, false) },
+      { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) },
+      { label: "Duplicate", icon: "duplicate", keys: keyLabel("Ctrl+D"), group: 0, run: () => engine.duplicate(ids) },
+    ];
+    if (writable) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(writable) });
+    if (diagram) items.push({ label: "Edit source", icon: "code", keys: "", group: 1, run: () => oneditor(diagram.id) });
+    items.push(
+      { label: "Export\u2026", icon: "export", keys: keyLabel("Ctrl+Shift+E"), group: 2, run: exportThese },
+      { label: "Delete", icon: "trash", keys: "Delete", group: 3, run: () => engine.deleteObjects(ids) },
+    );
+    return items;
+  });
+
+  /** The export dialog exports the selection, so a pinned bar selects its objects first. */
+  function exportThese(): void {
+    if (!live) engine.select(ids);
+    onexport();
   }
 
   // --- place ----------------------------------------------------------------------------------
@@ -225,6 +258,7 @@
     <button type="button" class="ui-icon-btn ui-small" title="Delete (Del)" aria-label="Delete" onmousedown={keepFocus} onclick={() => engine.deleteObjects(ids)}>
       <Icon name="trash" size={15} />
     </button>
+    <MoreMenu items={more} />
     <button
       type="button"
       class="ui-icon-btn ui-small ui-pin"
