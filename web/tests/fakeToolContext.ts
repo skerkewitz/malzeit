@@ -54,6 +54,7 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
     style: () => DEFAULT_STYLE,
     pen: () => DEFAULT_PEN,
     recognition: () => ({ on: false, settings: DEFAULT_RECOGNITION }),
+    snapTargets: () => ({ boxes: [], step: null }),
     changeCount: () => changes,
     commit(op) {
       ops.push({ how: "commit", op });

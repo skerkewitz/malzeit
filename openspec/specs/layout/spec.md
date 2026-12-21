@@ -1,0 +1,106 @@
+# layout Specification
+
+## Purpose
+
+Boxes that line up without careful aiming: selected objects can be aligned and spaced evenly, and
+what is moved, resized or drawn snaps to the objects around it and to a grid.
+
+## Requirements
+
+### Requirement: Align
+With at least two objects or groups selected, Align left (Alt+A), centre (Alt+H), right (Alt+D), top
+(Alt+W), middle (Alt+V) and bottom (Alt+S) SHALL move each of them so that all have that edge or
+middle of the box around them in common. A group SHALL move as one object. Locked objects SHALL stay
+where they are. A connector with a stuck end SHALL follow what it sticks to and not be aligned
+itself.
+
+#### Scenario: Align left
+- **WHEN** three rectangles with different left edges are selected and the user presses Alt+A
+- **THEN** all three have the left edge of the leftmost one, and none moved up or down
+
+#### Scenario: Align a group with a note
+- **WHEN** a group of two rectangles and a note are selected and the user chooses Align top
+- **THEN** the top of the group and of the note are level, and the two rectangles lie to each other as before
+
+#### Scenario: Arrows follow
+- **WHEN** two rectangles joined by an arrow are selected with the arrow, and the user chooses Align middle
+- **THEN** the rectangles' middles are level, and the arrow still sticks to both
+
+### Requirement: Distribute
+With at least three objects or groups selected, Distribute horizontally (Alt+Shift+H) and Distribute
+vertically (Alt+Shift+V) SHALL move those between the outermost two so that all gaps are equal. What
+Align says of groups, locked objects and connectors SHALL hold here too.
+
+#### Scenario: Equal gaps
+- **WHEN** three rectangles of different widths stand in a row with different gaps, and the user presses Alt+Shift+H
+- **THEN** the two gaps are equal, and the outer rectangles are where they were
+
+### Requirement: Snap to objects
+While snapping to objects is on, an edge of what is moved, resized or drawn as a shape that comes
+within 6 screen pixels of an edge of an object in view SHALL lie on it; a moved middle SHALL snap to
+middles in the same way. A group SHALL count as one object. Pen strokes and connectors SHALL be
+nothing to snap to, and SHALL not snap to objects when only they are moved. A thin line SHALL show
+along each edge and middle in common during the drag.
+
+#### Scenario: Move beside another
+- **WHEN** the user drags a rectangle so that its left edge is 4 pixels from the left edge of another
+- **THEN** the left edges are the same, and a line shows along both until the button is released
+
+#### Scenario: Middles
+- **WHEN** the user drags a small rectangle so that its middle is 3 pixels beside the middle of a wide one below it
+- **THEN** their middles are in line
+
+#### Scenario: Draw to the same height
+- **WHEN** the user draws a rectangle beside another and lets go 4 pixels below the other's lower edge
+- **THEN** the lower edges are level
+
+#### Scenario: Resize to an edge
+- **WHEN** the user drags the bottom right handle of a rectangle to 5 pixels short of the right edge of one below it
+- **THEN** the right edges are in line
+
+#### Scenario: Handwriting is free
+- **WHEN** the user moves a pen stroke next to a rectangle
+- **THEN** it goes exactly as far as the pointer
+
+### Requirement: The grid
+The grid SHALL be off until it is switched on, with G or its button. While on, thin grey lines SHALL
+show 20 canvas units apart, twice as far each time they would be less than 10 screen pixels apart.
+What is moved SHALL have its top left corner on the lines, and so SHALL a new note; corners being
+drawn or resized, and ends of connectors that stick to nothing, SHALL lie on them. Pen strokes SHALL
+ignore the grid. An object within reach SHALL win over the grid.
+
+#### Scenario: Switch the grid on
+- **WHEN** malzeit is opened for the first time and the user presses G
+- **THEN** the board is plain white before and shows the grid after, and G again hides it
+
+#### Scenario: Draw on the grid
+- **WHEN** the grid is on and the user draws a rectangle from (103, 98) to (215, 164)
+- **THEN** its corners are at (100, 100) and (220, 160)
+
+#### Scenario: Move and place on the grid
+- **WHEN** the grid is on, the user moves a rectangle, and places a note
+- **THEN** the top left corner of each is on a crossing of the grid
+
+#### Scenario: A line on the grid
+- **WHEN** the grid is on and the user draws a line on an empty part of the board
+- **THEN** both its ends are on crossings of the grid
+
+### Requirement: Place freely
+While Ctrl (Command on macOS) is held during a drag, nothing SHALL snap.
+
+#### Scenario: Hold Ctrl
+- **WHEN** the user drags a rectangle to 4 pixels from the edge of another with Ctrl held
+- **THEN** it is where the pointer took it, 4 pixels off, and no line shows
+
+### Requirement: Snapping is a choice of the browser
+Whether things snap to objects and whether the grid is on SHALL be kept in the browser and hold for
+every board in it; snapping to objects SHALL be on at first. Neither SHALL be saved in files or
+shared in a room.
+
+#### Scenario: After a reload
+- **WHEN** the user switches the grid on and snapping to objects off, and reloads the page
+- **THEN** the grid is on and snapping to objects off
+
+#### Scenario: The grid is mine
+- **WHEN** Anna and Stefan are in a room and Anna switches the grid on
+- **THEN** Stefan's board shows no grid

@@ -35,6 +35,7 @@
   import { HttpRoomPictures, pictureBytes, ROOM_PICTURES } from "../room/pictures";
   import { loadPenSettings } from "./penSettings";
   import { loadPictureSettings } from "./pictureSettings";
+  import { loadSnapping, saveSnapping } from "./snapping";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
@@ -68,9 +69,10 @@
   let engineState: EngineState = $state({
     tool: "pen",
     ...DEFAULT_STYLE,
+    snapping: loadSnapping(),
     canUndo: false,
     canRedo: false,
-    selection: { count: 0, onlyNotes: false, strokes: false, locked: false, groupable: false, grouped: false },
+    selection: { count: 0, onlyNotes: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0 },
     diagram: null,
     image: null,
     lastPicture: null,
@@ -581,6 +583,7 @@
   onMount(() => {
     const created = createEngine(board!, loadPenSettings());
     created.setRecognition({ on: recognizing, settings: loadTuning() });
+    created.setSnapping(engineState.snapping);
     created.setPictureSettings(loadPictureSettings());
     // A picture goes to the browser's storage as soon as it is here, before its image is on
     // the board; a picture not here is looked for there.
@@ -613,7 +616,12 @@
       zoom = view.zoom;
       keeper.viewChanged();
     });
-    const stopState = created.onStateChange((next) => (engineState = next));
+    const stopState = created.onStateChange((next) => {
+      // The key switches the grid in the engine, so both ways are kept here.
+      const { objects, grid } = engineState.snapping;
+      if (next.snapping.objects !== objects || next.snapping.grid !== grid) saveSnapping(next.snapping);
+      engineState = next;
+    });
     const stopEditor = created.onOpenSourceEditor(openEditor);
     const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {
@@ -687,6 +695,8 @@
       canRedo={engineState.canRedo}
       onundo={() => engine?.undo()}
       onredo={() => engine?.redo()}
+      snapping={engineState.snapping}
+      onsnapping={(next) => engine?.setSnapping(next)}
     />
   {/if}
   {#if roomId && you && roomState === "lost"}

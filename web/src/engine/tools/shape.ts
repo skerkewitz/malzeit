@@ -5,10 +5,11 @@ import { constrainBox, constrainLine, normaliseBox } from "../geometry";
 import { reconnected } from "../style";
 import { newId } from "../ids";
 import { drawObject } from "../render";
+import { drawGuides, guidesOf, SNAP_REACH, snapCorner, type SnapTargets } from "../snap";
 import type { Style } from "../style";
 import type { ConnectorObject, ShapeObject } from "../types";
 import { drawHighlight } from "./handles";
-import type { Point, Tool, ToolContext } from "./tool";
+import { placesFreely, type Point, type Tool, type ToolContext } from "./tool";
 
 export type DragKind = "line" | "arrow" | "shape";
 
@@ -30,7 +31,19 @@ export function stuck(ctx: ToolContext, line: ConnectorObject, start: Target | n
 
 export class ShapeTool implements Tool {
   readonly cursor = "crosshair";
-  private drag: { id: string; start: Point; end: Point; shift: boolean; style: Style; startTarget: Target | null } | null = null;
+  /** `start` is snapped, `pressed` is where the pointer went down; `freely`: Ctrl is held, so the
+   * end does not snap. */
+  private drag: {
+    id: string;
+    pressed: Point;
+    start: Point;
+    end: Point;
+    shift: boolean;
+    freely: boolean;
+    targets: SnapTargets;
+    style: Style;
+    startTarget: Target | null;
+  } | null = null;
 
   constructor(
     private readonly ctx: ToolContext,
@@ -38,7 +51,13 @@ export class ShapeTool implements Tool {
   ) {}
 
   down(p: Point, e: PointerEvent): void {
-    this.drag = { id: newId(), start: p, end: p, shift: e.shiftKey, style: this.ctx.style(), startTarget: this.targetAt(p.x, p.y) };
+    const startTarget = this.targetAt(p.x, p.y);
+    const targets = this.ctx.snapTargets(new Set());
+    // A line's ends stick to objects instead of lining up with them (connectors spec).
+    if (this.kind !== "shape") targets.boxes = [];
+    const freely = placesFreely(e);
+    const start = startTarget || freely ? p : this.snapped(p, targets);
+    this.drag = { id: newId(), pressed: p, start, end: p, shift: e.shiftKey, freely, targets, style: this.ctx.style(), startTarget };
     this.ctx.previewChanged();
   }
 
@@ -46,6 +65,7 @@ export class ShapeTool implements Tool {
     if (!this.drag) return;
     this.drag.end = points[points.length - 1];
     this.drag.shift = e.shiftKey;
+    this.drag.freely = placesFreely(e);
     this.ctx.previewChanged();
   }
 
@@ -53,14 +73,15 @@ export class ShapeTool implements Tool {
     if (!this.drag) return;
     this.drag.end = p;
     this.drag.shift = e.shiftKey;
+    this.drag.freely = placesFreely(e);
     let shape = this.shape();
-    const { start, end, startTarget } = this.drag;
+    const { pressed, end, startTarget } = this.drag;
     this.drag = null;
     if (shape && shape.type === "connector") {
       // The ends stick to what they were drawn on (connectors spec).
       shape = stuck(this.ctx, shape, startTarget, this.targetAt(shape.x2, shape.y2));
     }
-    if (shape && Math.hypot(end.x - start.x, end.y - start.y) * this.ctx.view().zoom >= MIN_DRAG_PIXELS) {
+    if (shape && Math.hypot(end.x - pressed.x, end.y - pressed.y) * this.ctx.view().zoom >= MIN_DRAG_PIXELS) {
       this.ctx.commit({ kind: "add", items: [{ object: shape, index: this.ctx.board.objects.length }] });
     }
     this.ctx.previewChanged();
@@ -84,7 +105,7 @@ export class ShapeTool implements Tool {
     if (shape.type === "connector") {
       const target = this.targetAt(shape.x2, shape.y2);
       if (target) drawHighlight(c, target, this.ctx.measure, this.ctx.view().zoom);
-    }
+    } else if (this.drag && !this.drag.freely) drawGuides(c, guidesOf(shape, this.drag.targets.boxes), this.ctx.view().zoom);
   }
 
   previewObjects(): (ConnectorObject | ShapeObject)[] {
@@ -102,10 +123,25 @@ export class ShapeTool implements Tool {
     return this.drag !== null;
   }
 
+  private snapped(p: Point, targets: SnapTargets): Point {
+    return snapCorner(p, targets, SNAP_REACH / this.ctx.view().zoom);
+  }
+
+  /** Where the drag ends on the board: snapped, unless Ctrl is held or it would leave a box
+   * without a width or a height. */
+  private endPoint(): Point {
+    const { start, end, freely, shift, targets } = this.drag!;
+    if (freely) return end;
+    if (this.kind !== "shape") return shift || this.targetAt(end.x, end.y) ? end : this.snapped(end, targets);
+    const to = this.snapped(end, targets);
+    return { x: to.x === start.x ? end.x : to.x, y: to.y === start.y ? end.y : to.y };
+  }
+
   /** The shape the current drag would make. */
   private shape(): ConnectorObject | ShapeObject | null {
     if (!this.drag) return null;
-    const { id, start, end, shift, style } = this.drag;
+    const { id, start, shift, style } = this.drag;
+    const end = this.endPoint();
     const { color, width } = style;
     let dx = end.x - start.x;
     let dy = end.y - start.y;

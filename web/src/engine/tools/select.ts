@@ -7,11 +7,12 @@ import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
 import { grown } from "../shapes";
+import { drawGuides, guidesOf, isLoose, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
 import type { BoardObject, ConnectorObject } from "../types";
 import { ERASER_REACH } from "./eraser";
 import { connectorHandles, cornersOf, drawHighlight, FRAME_GAP, HANDLE_REACH, selectedObjects, singleLine, widen } from "./handles";
-import type { Point, Tool, ToolContext } from "./tool";
+import { placesFreely, type Point, type Tool, type ToolContext } from "./tool";
 
 /** Presses and releases closer than this many screen pixels are clicks. */
 export const CLICK_DISTANCE = 3;
@@ -27,8 +28,8 @@ type Drag =
   /** A press on an object, which picked `unit`: it, or the group it is in; a move turns it into
    * "move", a release is a click. */
   | { kind: "pressed"; start: Point; id: string; unit: ReadonlySet<string>; wasSelected: boolean }
-  | { kind: "move"; start: Point; originals: BoardObject[] }
-  | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; keepRatio: boolean; shift: boolean; last: Point }
+  | { kind: "move"; start: Point; originals: BoardObject[]; targets: SnapTargets }
+  | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; targets: SnapTargets; keepRatio: boolean; shift: boolean; last: Point }
   | { kind: "end"; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; target: Target | null }
   /** A segment of an elbow, moved across; nothing changes until the pointer has `moved` past a
    * click. */
@@ -47,6 +48,10 @@ export class SelectTool implements Tool {
   private writing: Tool | null = null;
   /** Lines not in the selection whose stuck ends followed the drag, as they were before it. */
   private readonly followed = new Map<string, BoardObject>();
+  /** Ctrl is held: the drag does not snap. */
+  private freely = false;
+  /** Where what is dragged lines up now (layout spec). */
+  private guides: Guide[] = [];
 
   /** `lasso`: every drag on empty space draws a loop (the Lasso tool). */
   constructor(
@@ -103,6 +108,7 @@ export class SelectTool implements Tool {
   move(points: Point[], e: PointerEvent): void {
     const p = points[points.length - 1];
     const drag = this.drag;
+    this.freely = placesFreely(e);
     switch (drag.kind) {
       case "pressed": {
         if (this.distance(drag.start, p) < CLICK_DISTANCE) return;
@@ -114,7 +120,8 @@ export class SelectTool implements Tool {
           this.move(points, e);
           return;
         }
-        this.drag = { kind: "move", start: drag.start, originals: this.selectedOriginals() };
+        const originals = this.selectedOriginals();
+        this.drag = { kind: "move", start: drag.start, originals, targets: this.targetsFor(originals) };
         this.moveTo(p);
         return;
       }
@@ -158,6 +165,7 @@ export class SelectTool implements Tool {
     this.move([p], e);
     const drag = this.drag;
     this.drag = { kind: "none" };
+    this.guides = [];
     const { selection } = this.ctx;
     switch (drag.kind) {
       case "pressed":
@@ -208,6 +216,7 @@ export class SelectTool implements Tool {
   cancel(): void {
     const drag = this.drag;
     this.drag = { kind: "none" };
+    this.guides = [];
     if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
     else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point") this.restore([drag.original]);
     this.ctx.previewChanged();
@@ -229,6 +238,7 @@ export class SelectTool implements Tool {
     const drag = this.drag;
     const px = 1 / this.ctx.view().zoom;
     if (drag.kind === "end" && drag.target) drawHighlight(c, drag.target, this.ctx.measure, this.ctx.view().zoom);
+    drawGuides(c, this.guides, this.ctx.view().zoom);
     if (drag.kind !== "box" && drag.kind !== "lasso") return;
     c.save();
     c.strokeStyle = "#1971c2";
@@ -428,6 +438,7 @@ export class SelectTool implements Tool {
         corner: corners[i],
         anchor: corners[(i + 2) % 4],
         originals,
+        targets: this.targetsFor(originals),
         // Texts and diagrams keep their proportions (move-and-resize spec).
         keepRatio: originals.some((o) => o.type === "text" || o.type === "mermaid" || o.type === "image"),
         shift,
@@ -515,8 +526,30 @@ export class SelectTool implements Tool {
   private moveTo(p: Point): void {
     const drag = this.drag;
     if (drag.kind !== "move") return;
-    const t = translation(p.x - drag.start.x, p.y - drag.start.y);
+    let [dx, dy] = [p.x - drag.start.x, p.y - drag.start.y];
+    const box = !this.freely && boundsOf(drag.originals, this.ctx.measure);
+    if (box) {
+      const by = snapBox({ ...box, x: box.x + dx, y: box.y + dy }, drag.targets, SNAP_REACH / this.ctx.view().zoom);
+      dx += by.x;
+      dy += by.y;
+    }
+    const t = translation(dx, dy);
     this.put(drag.originals.map((o) => this.unbindOutside(transform(o, t))));
+    this.showGuides(drag.originals, drag.targets);
+  }
+
+  /** What `originals` snap to. Pen strokes alone go exactly where they are put, and connectors
+   * alone line up only with the grid. */
+  private targetsFor(originals: readonly BoardObject[]): SnapTargets {
+    if (originals.every((o) => o.type === "stroke")) return { boxes: [], step: null };
+    const targets = this.ctx.snapTargets(new Set(originals.map((o) => o.id)));
+    return originals.every(isLoose) ? { ...targets, boxes: [] } : targets;
+  }
+
+  private showGuides(originals: readonly BoardObject[], targets: SnapTargets): void {
+    const ids = new Set(originals.map((o) => o.id));
+    const box = !this.freely && targets.boxes.length > 0 && boundsOf(selectedObjects(this.ctx.board.objects, ids), this.ctx.measure);
+    this.guides = box ? guidesOf(box, targets.boxes) : [];
   }
 
   private resizeTo(): void {
@@ -530,10 +563,23 @@ export class SelectTool implements Tool {
     };
     let sx = scale(anchor.x, corner.x + last.x - start.x, corner.x - anchor.x);
     let sy = scale(anchor.y, corner.y + last.y - start.y, corner.y - anchor.y);
-    if (drag.keepRatio || drag.shift) sx = sy = Math.max(sx, sy);
+    const keepRatio = drag.keepRatio || drag.shift;
+    if (keepRatio) sx = sy = Math.max(sx, sy);
+    if (!this.freely) {
+      const at = { x: anchor.x + (corner.x - anchor.x) * sx, y: anchor.y + (corner.y - anchor.y) * sy };
+      const to = snapCorner(at, drag.targets, SNAP_REACH / zoom);
+      const [nx, ny] = [scale(anchor.x, to.x, corner.x - anchor.x), scale(anchor.y, to.y, corner.y - anchor.y)];
+      if (!keepRatio) [sx, sy] = [nx, ny];
+      else {
+        // Only one side can lie on a line: the one that needs the smaller change.
+        const next = [...(to.x === at.x ? [] : [nx]), ...(to.y === at.y ? [] : [ny])].sort((a, b) => Math.abs(a - sx) - Math.abs(b - sx));
+        if (next.length) sx = sy = next[0];
+      }
+    }
     const t = scalingAbout(anchor.x, anchor.y, sx, sy);
     // A shape that grows stays as tall as its text needs (shape-text spec).
     this.put(drag.originals.map((o) => this.unbindOutside(transform(o, t))).map((o) => (o.type === "shape" ? grown(o, this.ctx.measure) : o)));
+    this.showGuides(drag.originals, drag.targets);
   }
 
   private endTo(): void {
@@ -546,10 +592,12 @@ export class SelectTool implements Tool {
     let dx = ex + drag.last.x - drag.start.x - fx;
     let dy = ey + drag.last.y - drag.start.y - fy;
     if (drag.shift) [dx, dy] = constrainLine(dx, dy);
-    const [x, y] = [fx + dx, fy + dy];
+    let [x, y] = [fx + dx, fy + dy];
     // The end sticks to what it is dropped on, or to nothing (connectors spec).
     const zoom = this.ctx.view().zoom;
     drag.target = targetAt(this.ctx.board.objects, x, y, STICK_REACH / zoom, this.ctx.measure, this.ctx.editing);
+    // An end that sticks to nothing goes onto the grid (layout spec).
+    if (!drag.target && !drag.shift && !this.freely) ({ x, y } = snapCorner({ x, y }, { boxes: [], step: this.ctx.snapTargets(new Set()).step }, 0));
     const binding = drag.target && bindTo(drag.target, x, y, this.ctx.measure);
     const moved = drag.which === 1 ? { ...o, x1: x, y1: y } : { ...o, x2: x, y2: y };
     this.put([withBinding(moved, drag.which === 1 ? "start" : "end", binding)]);

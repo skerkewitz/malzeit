@@ -32,8 +32,9 @@
   // source, an image's name and description, Tidy up for pen strokes); the style of new
   // objects while a drawing tool is active; and the room when nothing is selected. The board's
   // name is at the top left of the board, beside the menu (page-layout spec).
-  import type { Engine, EngineState, ToolName } from "../engine";
+  import { MIN_TO_ALIGN, type Engine, type EngineState, type ToolName } from "../engine";
   import type { Person } from "../room/session";
+  import { ALIGN_ITEMS } from "./align";
   import { copyText } from "./copy";
   import Icon from "./Icon.svelte";
   import { KEYS } from "./keys";
@@ -225,6 +226,25 @@
             />
           </section>
         {/if}
+        {#if es.selection.alignable >= MIN_TO_ALIGN}
+          <section>
+            <h3 class="ui-title">Align</h3>
+            <div class="align" role="group" aria-label="Align">
+              {#each ALIGN_ITEMS as item (item.command)}
+                <button
+                  type="button"
+                  class="ui-icon-btn"
+                  use:tooltip={{ label: item.label, key: item.keys }}
+                  aria-label={item.label}
+                  disabled={es.selection.alignable < item.needs}
+                  onclick={() => engine.align(item.command)}
+                >
+                  <Icon name={item.icon} />
+                </button>
+              {/each}
+            </div>
+          </section>
+        {/if}
         {#if diagram}
           <section>
             <h3 class="ui-title">Diagram</h3>
@@ -257,7 +277,7 @@
               <p class="ui-hint" role="status">No shape found.</p>
             {/if}
           </section>
-        {:else if !selectionStyle.kind}
+        {:else if !selectionStyle.kind && es.selection.alignable < MIN_TO_ALIGN}
           <p class="ui-hint footnote">
             Select a Mermaid diagram to see and edit its source here, an image to see its details and name it, or pen strokes to tidy them up
             into shapes.
@@ -309,6 +329,17 @@
 </aside>
 
 <style>
+  .align {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .align .ui-icon-btn {
+    min-width: 0;
+    padding: 0;
+    width: 26px;
+  }
+
   .inspector {
     position: absolute;
     top: 0;

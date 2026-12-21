@@ -35,15 +35,15 @@ objects all share SHALL look selected; diagrams and images keep their look (see 
 
 #### Scenario: Shapes and a text
 - **WHEN** a red rectangle and a red text are selected
-- **THEN** the quick bar shows the line colours with red selected, the widths, Delete and More
+- **THEN** the quick bar shows the line colours with red selected, the widths, Align, Delete and More
 
 #### Scenario: A rectangle and an image
 - **WHEN** a red rectangle and an image are selected
-- **THEN** the quick bar shows the line colours with red selected, the widths, Delete and More
+- **THEN** the quick bar shows the line colours with red selected, the widths, Align, Delete and More
 
 #### Scenario: A note and a rectangle
 - **WHEN** a note and a rectangle are selected
-- **THEN** the quick bar shows only Delete and More
+- **THEN** the quick bar shows only Align, Delete and More
 
 #### Scenario: An image
 - **WHEN** one image is selected
@@ -130,7 +130,7 @@ menu below the button, which closes after a pick (see "Choose the shape" in `sha
 
 #### Scenario: Two shapes
 - **WHEN** a rectangle and a diamond with a light blue fill are selected
-- **THEN** the quick bar shows the kind with no kind selected, the fill light blue, the line colours, the widths, and Delete
+- **THEN** the quick bar shows the kind with no kind selected, the fill light blue, the line colours, the widths, Align and Delete
 
 #### Scenario: Fill from the quick bar
 - **WHEN** a rectangle without a fill is selected and the user picks light green from the quick bar's fill
@@ -138,7 +138,7 @@ menu below the button, which closes after a pick (see "Choose the shape" in `sha
 
 #### Scenario: A shape and a stroke
 - **WHEN** a rectangle and a stroke are selected
-- **THEN** the quick bar shows the line colours, the widths and Delete, and no kind or fill
+- **THEN** the quick bar shows the line colours, the widths, Align and Delete, and no kind or fill
 
 ### Requirement: Connectors in the quick bar
 When the selection holds only connectors, the quick bar SHALL also hold the start head, the
@@ -222,3 +222,12 @@ Unlock (Ctrl+Shift+L) and Export….
 #### Scenario: Locked objects in the menu
 - **WHEN** a locked rectangle is selected and the user opens More
 - **THEN** the menu shows Copy, Duplicate, Unlock and Export…, and choosing Unlock unlocks the rectangle
+
+### Requirement: Align in the quick bar
+When at least two of the bar's objects or groups can be aligned (see `layout`), the bar SHALL hold
+Align before Delete. It SHALL open a menu with the six ways to align, and from three objects on the
+two to distribute, each with its key, and act on the bar's objects also when the bar is pinned.
+
+#### Scenario: Align from the quick bar
+- **WHEN** two notes at different heights are selected and the user chooses Align top in the bar's Align menu
+- **THEN** their tops are level, and the menu offered no Distribute

@@ -13,18 +13,25 @@
 </script>
 
 <script lang="ts">
-  // The More button (⋮) at the end of a quick bar and its menu of actions on the bar's objects,
-  // each with its key (quick-bar spec, "The More menu"). A pick runs the item and closes the
+  // A button of a quick bar and its menu of actions on the bar's objects, each with its key: More
+  // (⋮) at the end, or Align (quick-bar spec, "The More menu" and "Align in the quick bar"). A pick runs the item and closes the
   // menu; Escape, wherever the focus is, and a press outside close it and do nothing else. The
   // menu opens below the button, or above it when there is no room below and more above. The focus stays where
   // it was, so a text being written does not end.
   import Icon from "./Icon.svelte";
-  import { tooltip } from "./tooltip";
+  import { tooltip, type Tip } from "./tooltip";
 
-  let { items }: { items: readonly MoreItem[] } = $props();
+  let {
+    items,
+    label = "More",
+    icon = "more",
+    tip = { label: "More actions" },
+  }: { items: readonly MoreItem[]; label?: string; icon?: IconName; tip?: Tip } = $props();
 
   let open = $state(false);
   let up = $state(false);
+  /** Whether the menu runs to the right of the button, as it has no room to the left. */
+  let rightwards = $state(false);
   /** The most height the menu may take on the side it opens to; it scrolls beyond. */
   let room = $state(0);
   let root: HTMLElement | undefined = $state();
@@ -32,6 +39,8 @@
   /** The height of one item and of the menu's padding and lines, to know whether it fits below. */
   const ITEM_HEIGHT = 30;
   const PADDING = 48;
+  /** More than the widest menu takes. */
+  const MENU_WIDTH = 270;
   /** The space between the button and the menu, and between the menu and the window's edge. */
   const GAP = 14;
 
@@ -42,6 +51,7 @@
       const above = button.top - GAP;
       up = below < items.length * ITEM_HEIGHT + PADDING && above > below;
       room = up ? above : below;
+      rightwards = button.right < MENU_WIDTH;
     }
     open = !open;
   }
@@ -84,17 +94,17 @@
   <button
     type="button"
     class="ui-icon-btn ui-small"
-    use:tooltip={{ label: "More actions" }}
-    aria-label="More"
+    use:tooltip={tip}
+    aria-label={label}
     aria-haspopup="menu"
     aria-expanded={open}
     onmousedown={keepFocus}
     onclick={toggle}
   >
-    <Icon name="more" size={15} />
+    <Icon name={icon} size={15} />
   </button>
   {#if open}
-    <div class="menu ui-panel" class:up role="menu" aria-label="More" style:max-height="{room}px">
+    <div class="menu ui-panel" class:up class:rightwards role="menu" aria-label={label} style:max-height="{room}px">
       {#each items as item, i (item.label)}
         {#if i > 0 && item.group !== items[i - 1].group}<span class="separator" role="separator"></span>{/if}
         <button type="button" role="menuitem" aria-label={item.label} onmousedown={keepFocus} onclick={() => choose(item)}>
@@ -126,6 +136,11 @@
     min-width: 220px;
     overflow-y: auto;
     padding: 4px;
+  }
+
+  .menu.rightwards {
+    right: auto;
+    left: 0;
   }
 
   .menu.up {

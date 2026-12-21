@@ -8,7 +8,8 @@ covers how it fills the page and how a user moves around it with a mouse.
 ## Requirements
 
 ### Requirement: Endless white canvas
-The canvas SHALL fill the browser window beside the inspector, have a plain white background,
+The canvas SHALL fill the browser window beside the inspector, have a plain white background
+unless the grid is on (see `layout`),
 and have no edges: it can be moved in every direction without limit.
 
 #### Scenario: Open the app

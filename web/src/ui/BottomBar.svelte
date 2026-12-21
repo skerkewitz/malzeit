@@ -1,8 +1,10 @@
 <script lang="ts">
   // The bottom left of the board: zoom out, the zoom that goes back to 100% on a click, zoom in
-  // (navigation spec), and undo and redo beside it (undo-history spec).
+  // (navigation spec), undo and redo beside it (undo-history spec), and the switches for the grid
+  // and for snapping to objects (layout spec).
+  import type { Snapping } from "../engine";
   import Icon from "./Icon.svelte";
-  import { KEYS } from "./keys";
+  import { KEYS, keyLabel } from "./keys";
   import { tooltip } from "./tooltip";
 
   let {
@@ -13,6 +15,8 @@
     canRedo,
     onundo,
     onredo,
+    snapping,
+    onsnapping,
   }: {
     zoom: number;
     onreset: () => void;
@@ -21,6 +25,8 @@
     canRedo: boolean;
     onundo: () => void;
     onredo: () => void;
+    snapping: Snapping;
+    onsnapping: (snapping: Partial<Snapping>) => void;
   } = $props();
 
   // Keeps the focus where it is, so a click here does not end the text being written.
@@ -45,6 +51,30 @@
       <Icon name="redo" />
     </button>
   </div>
+  <div class="group ui-panel" role="group" aria-label="Snapping">
+    <button
+      type="button"
+      class="ui-icon-btn"
+      use:tooltip={{ label: "Grid", key: KEYS.grid, detail: snapping.grid ? "On: things snap to it" : "Off" }}
+      aria-label="Grid"
+      aria-pressed={snapping.grid}
+      onmousedown={keepFocus}
+      onclick={() => onsnapping({ grid: !snapping.grid })}
+    >
+      <Icon name="grid" />
+    </button>
+    <button
+      type="button"
+      class="ui-icon-btn"
+      use:tooltip={{ label: "Snap to objects", detail: snapping.objects ? `On; hold ${keyLabel("Ctrl+").replace("+", "")} to place freely` : "Off" }}
+      aria-label="Snap to objects"
+      aria-pressed={snapping.objects}
+      onmousedown={keepFocus}
+      onclick={() => onsnapping({ objects: !snapping.objects })}
+    >
+      <Icon name="snap" />
+    </button>
+  </div>
 </div>
 
 <style>
@@ -65,6 +95,11 @@
 
   .zoom .ui-icon-btn {
     color: var(--ui-text-2);
+  }
+
+  .ui-icon-btn[aria-pressed="true"] {
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent);
   }
 
   .value {

@@ -1,3 +1,4 @@
+export { MIN_TO_ALIGN, MIN_TO_DISTRIBUTE, type AlignCommand } from "./align";
 export type { ArrangeCommand } from "./arrange";
 export {
   createEngine,
@@ -25,6 +26,7 @@ export {
 } from "./picture";
 export { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type RecognitionSettings } from "./recognize";
 export { DEFAULT_PEN, PEN_LIMITS, type PenSettings } from "./smoothing";
+export { DEFAULT_SNAPPING, type Snapping } from "./snap";
 export { DEFAULT_TEXT_SIZE, FILL_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES } from "./shapes";
 export { COLORS, DASH_STYLES, DEFAULT_STYLE, HEAD_SHAPES, NOTE_COLORS, ROUTES, WIDTHS, type ConnectorStyle } from "./style";
 export type { ToolName } from "./tools/tool";

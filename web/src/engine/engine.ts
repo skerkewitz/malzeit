@@ -1,6 +1,7 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
 import { applyOp, Board, touchedIds, type Op } from "./board";
+import { align, alignable, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
 import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
 import { add, remove, replaceAll, restyle, type StyleChanges } from "./commands";
@@ -17,6 +18,7 @@ import { drawObject, type DiagramLook, type PictureLook } from "./render";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
+import { DEFAULT_SNAPPING, drawGrid, gridStep, snapBoxes, type Snapping } from "./snap";
 import { FILL_PATTERN, isShapeKind } from "./shapes";
 import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, textSizeFor, WIDTHS, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
@@ -56,12 +58,15 @@ export interface EngineState {
   connectorKind: "line" | "arrow";
   canUndo: boolean;
   canRedo: boolean;
+  /** What things snap to, kept by the UI (layout spec). */
+  snapping: Snapping;
   /** How many objects are selected, and whether all of them are notes. */
   /** `strokes`: the selection holds at least one pen stroke, which Tidy up can turn into a
    * shape (inspector spec). */
   /** `locked`: the selection is locked; `groupable`: it is more than one object or group;
-   * `grouped`: it holds a group (arranging spec). */
-  selection: { count: number; onlyNotes: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean };
+   * `grouped`: it holds a group (arranging spec). `alignable`: how many objects and groups in
+   * it align and distribute can move (layout spec). */
+  selection: { count: number; onlyNotes: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean; alignable: number };
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
   diagram: { id: string; source: string; error: string | null } | null;
@@ -123,6 +128,8 @@ export interface Engine {
    * selects the results; returns how many objects it replaced, 0 when it changed nothing
    * (shape-recognition spec, "Tidy up a selection"). */
   tidyUp(): number;
+  /** Switches snapping to objects or to the grid, which then shows (layout spec). */
+  setSnapping(snapping: Partial<Snapping>): void;
   setTool(tool: ToolName): void;
   /** One of the values of COLORS, or of NOTE_COLORS for notes; other values are ignored. */
   setColor(color: string): void;
@@ -158,6 +165,9 @@ export interface Engine {
   /** Groups, orders or locks the objects `ids` as one change, or the selection without them
    * (arranging spec). */
   arrange(command: ArrangeCommand, ids?: string[]): void;
+  /** Aligns or distributes the objects `ids` as one change, or the selection without them
+   * (layout spec). */
+  align(command: AlignCommand, ids?: string[]): void;
   /** Adds copies of the objects `ids` to the right of them as one change and selects only the
    * copies, with Select, as Ctrl+D does for the selection (clipboard spec, "Duplicate"). */
   duplicate(ids: string[]): void;
@@ -289,6 +299,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let recognition: Recognition = { on: false, settings: { ...DEFAULT_RECOGNITION } };
   /** The user's own changes so far, undo and redo included (ToolContext.changeCount). */
   let ownChanges = 0;
+  let snapping: Snapping = { ...DEFAULT_SNAPPING };
   let style: Style = { ...DEFAULT_STYLE };
   let view: View = { x: 0, y: 0, zoom: 1 };
   const board = new Board((objects) => {
@@ -366,6 +377,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     style: () => style,
     pen: () => pen,
     recognition: () => recognition,
+    snapTargets: (moving) => ({
+      boxes: snapping.objects ? snapBoxes(board.objects, moving, visibleArea(), measure) : [],
+      step: snapping.grid ? gridStep(view.zoom) : null,
+    }),
     changeCount: () => ownChanges,
     commit(op: Op) {
       applyOp(board.objects, op);
@@ -455,6 +470,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       fill,
       outline,
       shapeKind,
+      snapping,
       canUndo: board.canUndo,
       canRedo: board.canRedo,
       ...summary(board.objects.filter((o) => selection.has(o.id))),
@@ -474,6 +490,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         locked: selected.some((o) => groups.locked(o.id)),
         groupable: units.length > 1,
         grouped: units.some((u) => u.size > 1),
+        alignable: alignable(board.objects, groups, new Set(selected.map((o) => o.id))).length,
       },
       diagram: selected.length === 1 && selected[0].type === "mermaid" ? diagramInfo(selected[0]) : null,
       image: selected.length === 1 && selected[0].type === "image" ? imageInfo(selected[0]) : null,
@@ -579,6 +596,21 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // Grouping and locking take whole groups; the selection shows what they took.
     if (command === "group" || command === "lock") for (const id of touchedIds(op)) selection.add(id);
     context.selectionChanged();
+  }
+
+  function alignObjects(command: AlignCommand, ids?: string[]): void {
+    run(align(command, board.objects, ids ? new Set(ids) : selection, measure));
+  }
+
+  function setSnapping(next: Partial<Snapping>): void {
+    snapping = { ...snapping, ...next };
+    sceneChanged();
+    emitState();
+  }
+
+  /** The part of the board the canvas shows. */
+  function visibleArea(): Area {
+    return { x: view.x, y: view.y, w: width / view.zoom, h: height / view.zoom };
   }
 
   /** Escape: from inside a group back to the whole group, else nothing selected. */
@@ -896,6 +928,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (sceneDirty) {
       sceneDirty = false;
       prepare(sceneCtx);
+      if (snapping.grid) drawGrid(sceneCtx, visibleArea(), view.zoom, dpr);
       // What the others are drawing, dragging or erasing shows in place (shared-board spec).
       const replaced = new Map<string, BoardObject>();
       const hidden = new Set<string>();
@@ -1180,6 +1213,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     delete: deleteSelection,
     backspace: deleteSelection,
     m: () => void insertDiagram(),
+    g: () => setSnapping({ grid: !snapping.grid }),
     pageup: (e) => arrangeObjects(e.shiftKey ? "forward" : "front"),
     pagedown: (e) => arrangeObjects(e.shiftKey ? "backward" : "back"),
     enter: (e) => (e.shiftKey ? false : writeSelected()),
@@ -1189,6 +1223,25 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       setTool("shape");
     },
   };
+
+  /** The keys with Alt that align, and with Shift distribute, by the letter on the key; on macOS
+   * Option changes what the key types, so there its place on the keyboard counts. */
+  const altKeys: Record<string, AlignCommand> = {
+    a: "left",
+    h: "center",
+    d: "right",
+    w: "top",
+    v: "middle",
+    s: "bottom",
+    "shift+h": "across",
+    "shift+v": "down",
+  };
+
+  function altCommand(e: KeyboardEvent): AlignCommand | undefined {
+    const typed = e.key.toLowerCase();
+    const key = /^[a-z]$/.test(typed) ? typed : e.code.replace("Key", "").toLowerCase();
+    return altKeys[e.shiftKey ? `shift+${key}` : key];
+  }
 
   /** Opens the one selected shape, note or text for writing (selection spec, "Enter to write");
    * false when there is none. */
@@ -1214,6 +1267,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         updateCursor();
       }
       return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && selection.size > 0) {
+      const command = altCommand(e);
+      if (command) {
+        // Also with nothing to align, so that the browser's own Alt keys stay out of it.
+        e.preventDefault();
+        alignObjects(command);
+        return;
+      }
     }
     const key = e.key.toLowerCase();
     const chord = (e.ctrlKey || e.metaKey) && !e.altKey;
@@ -1431,6 +1493,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       run(remove(board.objects, new Set(ids)));
     },
     arrange: arrangeObjects,
+    align: alignObjects,
     duplicate,
     copyObjects,
     writeText(id) {
@@ -1477,6 +1540,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       });
     },
     insertDiagram,
+    setSnapping,
     tidyUp,
     onChange(listener) {
       changeListeners.add(listener);
@@ -1517,9 +1581,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const [x, y] = toCanvas(view, ...pointer);
       return { x, y };
     },
-    visibleArea() {
-      return { x: view.x, y: view.y, w: width / view.zoom, h: height / view.zoom };
-    },
+    visibleArea,
     showArea(area) {
       if (![area.x, area.y, area.w, area.h].every(Number.isFinite) || area.w <= 0 || area.h <= 0 || width <= 0 || height <= 0) return;
       const zoom = clampZoom(Math.min(width / area.w, height / area.h));
