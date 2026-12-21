@@ -6,7 +6,7 @@ import type { PenSettings } from "../smoothing";
 import type { SnapTargets } from "../snap";
 import type { Style } from "../style";
 import type { Measure } from "../text";
-import type { BoardObject, View } from "../types";
+import type { BoardObject, ImageObject, View } from "../types";
 
 export type ToolName = "select" | "lasso" | "pen" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser";
 
@@ -56,6 +56,8 @@ export interface ToolContext {
   selectNew(id: string): void;
   /** Asks the UI to open the source editor of the diagram `id` (mermaid-diagrams spec). */
   openSourceEditor(id: string): void;
+  /** The decoded picture of the image `o`, or null while there is none. */
+  pictureOf(o: ImageObject): CanvasImageSource | null;
 }
 
 export interface Point {

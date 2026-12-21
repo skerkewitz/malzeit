@@ -11,9 +11,9 @@ import { isRecord, type Raw } from "./objects/checks";
 import { decodePoints, encodePoints } from "./strokes";
 import type { Arranged, BoardEntry, BoardObject } from "./types";
 
-/** The format version malzeit writes, always (ADR-6HRH9KN6): with frames and the
- * frame each object is in (frames.ts). Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 11;
+/** The format version malzeit writes, always (ADR-6HRH9KN6): with how each image's picture sits in
+ * its box (objects/image.ts). Files with a higher one come from a newer malzeit. */
+export const FORMAT_VERSION = 12;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */

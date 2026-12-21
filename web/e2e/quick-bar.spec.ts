@@ -143,9 +143,9 @@ test.describe("What the quick bar holds", () => {
     expect(await buttons(board.quickBar())).toEqual(["Align", "Delete", "More", "Pin the quick bar"]);
   });
 
-  test("An image: Details, Delete and More", async ({ board }) => {
+  test("An image: Details, Crop, Delete and More", async ({ board }) => {
     await image(board);
-    expect(await buttons(board.quickBar())).toEqual(["Details", "Delete", "More", "Pin the quick bar"]);
+    expect(await buttons(board.quickBar())).toEqual(["Details", "Crop", "Delete", "More", "Pin the quick bar"]);
   });
 });
 

@@ -34,3 +34,4 @@ export type { ToolName } from "./tools/tool";
 export { MAX_FRAME_NAME } from "./objects/frame";
 export { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, withKind, type GridAlign, type GridKind, type LayoutGrid } from "./layoutGrid";
 export type { BoardEntry, BoardObject, DashStyle, HeadShape, Route, OutlineStyle, ShapeKind, ShapeObject, TextFit, View } from "./types";
+export { IMAGE_FITS } from "./objects/image";

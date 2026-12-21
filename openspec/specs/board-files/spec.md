@@ -224,3 +224,11 @@ size, black at 10% and visible; one saved without a grid SHALL open with none.
 #### Scenario: An old frame with a grid
 - **WHEN** the user opens a file of format version 10 with a frame that has a grid of 40
 - **THEN** the frame has one visible grid, of squares of 40, black at 10%
+
+### Requirement: Images of older malzeit
+An image saved before format version 12 SHALL open in Fill. Its box has its picture's
+proportions, so it SHALL look as it did.
+
+#### Scenario: An old image
+- **WHEN** the user opens a file of format version 10 with an image
+- **THEN** the image is in Fill and shows its whole picture, as before

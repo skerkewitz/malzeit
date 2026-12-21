@@ -14,7 +14,7 @@ import { newId } from "./ids";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
-import { MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME } from "./objects/image";
+import { croppedTo, fitOf, MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, pictureBox } from "./objects/image";
 import { Diagrams, MAX_SOURCE, STARTER_SOURCE, worthAsking, type Drawing } from "./mermaid";
 import { DEFAULT_PICTURE_SETTINGS, encodePicture, MAX_PASTED_PIXELS, newImageSize, Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import type { DiagramLook } from "./painter";
@@ -37,12 +37,12 @@ import { SelectTool } from "./tools/select";
 import { ShapeTool } from "./tools/shape";
 import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
-import { boundsOf } from "./transform";
+import { boundsOf, type Box } from "./transform";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
 import { drawPointer, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, FrameObject, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
+import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -97,6 +97,8 @@ export interface ImageInfo {
   id: string;
   name: string;
   description: string;
+  /** How its picture sits in its box (images spec). */
+  fit: ImageFit;
   picture: { width: number; height: number; type: string; bytes: number } | null;
 }
 
@@ -296,6 +298,11 @@ export interface Engine {
   editImage(id: string): void;
   /** Sets the name or description of the image being edited, cut to their longest length. */
   setImageFields(fields: { name?: string; description?: string }): void;
+  /** Sets how the pictures of the images `ids` sit in their boxes, as one change; Crop starts from
+   * what was seen, and with one image opens cropping (images spec, "Fill, Fit and Crop"). */
+  setImageFit(fit: ImageFit, ids: string[]): void;
+  /** Opens cropping of the image `id`, with it selected (images spec, "Cropping"). */
+  cropImage(id: string): void;
   /** Calls `listener` with a message for the user, such as why a picture was not added.
    * Returns a function to stop. */
   onMessage(listener: (message: string) => void): () => void;
@@ -455,6 +462,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     openSourceEditor(id) {
       for (const listener of editorListeners) listener(id);
+    },
+    pictureOf(o) {
+      return pictureLook(o);
     },
   };
   const shapeWriter = new ShapeWriter(context);
@@ -946,6 +956,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       id: o.id,
       name: o.name ?? "",
       description: o.description ?? "",
+      fit: fitOf(o),
       picture: picture ? { width: picture.width, height: picture.height, type: picture.type, bytes: picture.bytes.length } : null,
     };
   }
@@ -985,6 +996,34 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return image;
     });
     addSelected(added);
+  }
+
+  /** Where the picture of `o` is seen now, for Crop to start from. */
+  function seenPicture(o: ImageObject): Box {
+    const picture = pictures.get(o.picture);
+    return pictureBox(o, picture?.width ?? 0, picture?.height ?? 0);
+  }
+
+  function setImageFit(fit: ImageFit, ids: string[]): void {
+    const wanted = new Set(ids);
+    const groups = new Groups(board.objects);
+    const items = board.objects.flatMap((o) => {
+      if (o.type !== "image" || !wanted.has(o.id) || groups.locked(o.id) || fitOf(o) === fit) return [];
+      const after: ImageObject = fit === "crop" ? croppedTo(o, seenPicture(o)) : { ...o };
+      if (fit !== "crop") delete after.crop;
+      if (fit === "fit") after.fit = "fit";
+      else if (fit === "fill") delete after.fit;
+      return [{ before: o, after }];
+    });
+    if (items.length) run({ kind: "update", items });
+    if (fit === "crop" && ids.length === 1) cropImage(ids[0]);
+  }
+
+  function cropImage(id: string): void {
+    const o = objectById(id);
+    if (o?.type !== "image" || new Groups(board.objects).locked(id)) return;
+    setTool("select");
+    if (tool instanceof SelectTool) tool.crop(id);
   }
 
   function setImageFields(fields: { name?: string; description?: string }): void {
@@ -1359,10 +1398,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     "shift+l": () => arrangeObjects(state().selection.locked ? "unlock" : "lock"),
   };
 
+  /** Ends cropping (images spec), and shows the shared board if it changed nothing; false when
+   * nothing was being cropped. */
+  function endCrop(): boolean {
+    if (!(tool instanceof SelectTool && tool.endCrop())) return false;
+    settle();
+    return true;
+  }
+
   /** The keys without Ctrl, besides those of the tools; Shift makes no difference but where the
    * command reads it. */
   const plainKeys: Record<string, KeyCommand> = {
     escape: () => {
+      if (endCrop()) return;
       selectOutwards();
       return false;
     },
@@ -1372,7 +1420,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     g: () => setGrid({ on: !board.grid().on }),
     pageup: (e) => arrangeObjects(e.shiftKey ? "forward" : "front"),
     pagedown: (e) => arrangeObjects(e.shiftKey ? "backward" : "back"),
-    enter: (e) => (e.shiftKey ? false : writeSelected()),
+    enter: (e) => (e.shiftKey ? false : endCrop() ? undefined : writeSelected()),
     // The shape tool with the ellipse (tool-selection spec, "A key for each tool").
     o: () => {
       chooseShape("ellipse");
@@ -1788,6 +1836,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     editImage: (id) => beginEdit(id, "image"),
     setImageFields,
+    setImageFit,
+    cropImage,
     onMessage(listener) {
       messageListeners.add(listener);
       return () => messageListeners.delete(listener);

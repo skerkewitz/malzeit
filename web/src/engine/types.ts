@@ -160,7 +160,14 @@ export interface ImageObject extends Arranged {
   picture: string;
   name?: string;
   description?: string;
+  /** How the picture sits in the box; Fill when left out. */
+  fit?: "fit" | "crop";
+  /** With Crop, where the picture is, relative to the box's top left corner, in canvas units. */
+  crop?: { x: number; y: number; w: number; h: number };
 }
+
+/** How an image's picture sits in its box (images spec). */
+export type ImageFit = "fill" | "fit" | "crop";
 
 /** A frame (frames spec): a named area that holds the objects whose `frame` is its id. */
 export interface FrameObject extends Arranged {

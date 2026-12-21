@@ -174,8 +174,17 @@ describe("toSvg", () => {
 
     it("holds its picture as a data URL, scaled to the image's box", () => {
       const out = toSvg([image], measure, ascent, "white", undefined, (name) => (name === png.name ? png : undefined))!;
-      expect(out).toContain(`<image x="100" y="50" width="200" height="150" preserveAspectRatio="none" xlink:href="data:image/png;base64,${toBase64(png.bytes)}"/>`);
+      expect(out).toContain(
+        `<svg x="100" y="50" width="200" height="150" overflow="hidden"><image x="0" y="0" width="200" height="150" preserveAspectRatio="none" xlink:href="data:image/png;base64,${toBase64(png.bytes)}"/></svg>`,
+      );
       expect(out).toContain('xmlns:xlink="http://www.w3.org/1999/xlink"');
+    });
+
+    it("shows the picture as the image does in Fit and Crop, cut off at the box", () => {
+      const pictured = (o: BoardObject) => toSvg([o], measure, ascent, "white", undefined, () => png)!;
+      expect(pictured({ ...image, h: 200, fit: "fit" } as BoardObject)).toContain('<image x="0" y="25" width="200" height="150"');
+      const cropped = { ...image, fit: "crop", crop: { x: -50, y: -10, w: 400, h: 300 } } as BoardObject;
+      expect(pictured(cropped)).toContain('<image x="-50" y="-10" width="400" height="300"');
     });
 
     it("is a grey box when its picture is not there", () => {

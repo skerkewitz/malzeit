@@ -2,7 +2,7 @@
 // file format, where columns and rows are, and what snaps to them.
 import { describe, expect, it } from "vitest";
 import { reframe } from "../src/engine/commands";
-import { checkedObject, parseBoard, serializeBoard } from "../src/engine/format";
+import { checkedObject, FORMAT_VERSION, parseBoard, serializeBoard } from "../src/engine/format";
 import { bands, MAX_GRIDS, newGrid, squaresGrid, withKind, type BandsGrid, type LayoutGrid } from "../src/engine/layoutGrid";
 import { snapBox, snapCorner, type GridsAt } from "../src/engine/snap";
 import type { FrameObject } from "../src/engine/types";
@@ -67,7 +67,7 @@ describe("the file format", () => {
   it("saves the grids as they are", () => {
     const grids: LayoutGrid[] = [{ ...squaresGrid(20), hidden: true }, columns({ count: 4, color: BLUE })];
     const saved = JSON.parse(serializeBoard([frame(grids) as unknown as FrameObject]));
-    expect(saved.malzeit).toBe(11);
+    expect(saved.malzeit).toBe(FORMAT_VERSION);
     expect(saved.objects[0].grids).toEqual(grids);
     expect(saved.objects[0].grid).toBeUndefined();
   });

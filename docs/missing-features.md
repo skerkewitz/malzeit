@@ -26,7 +26,7 @@ certain.
 | Eraser | Yes | Yes | Yes | Yes, whole objects |
 | Mermaid | Through apps or AI | Through plugins | One-way conversion into shapes | **Live block, source stays editable** |
 | Sticky notes | Yes | Yes | No real notes | Yes |
-| Pasted pictures | Yes | Yes | Yes | Yes |
+| Pasted pictures | Yes | Yes | Yes | Yes: Fill, Fit and Crop, cropped on the board |
 | Embeds (video, web pages, PDF) | Yes | Some | Some | No |
 
 ### Organising the board

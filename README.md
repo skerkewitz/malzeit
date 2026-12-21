@@ -141,7 +141,7 @@ look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z
 is one move or resize.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
-colours and the width (a text size for texts) or the note colours, Details for an image, Edit source for a diagram,
+colours and the width (a text size for texts) or the note colours, Details and Crop for an image, Edit source for a diagram,
 Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
 Duplicate, Edit text for a shape, note or text, Edit source for a diagram or Rename for a frame, Group, Ungroup or Remove frame, the four steps in the
 drawing order, Lock, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
@@ -171,8 +171,13 @@ malzeit stores each picture once, however many images show it: scaled to at most
 pixels, as a PNG, or as a JPEG when the PNG is over 1 MB and the JPEG is smaller, and refused
 above 4 MB. A pasted picture that says it has more than 100 million pixels is refused before
 it is read, and a picture from a file, a room or the clipboard with more than 16 million is not
-shown, since decoding one that large can crash the browser. An image moves, resizes with its proportions kept and erases like a note; arrows
-stick to it. The inspector shows its size, format and file size, and takes a name and a
+shown, since decoding one that large can crash the browser. An image moves and erases like a
+note, and resizes to any proportions (Shift keeps them); arrows stick to it. Its mode says how
+the picture sits in the box: Fill (new images) covers the box and cuts off what sticks out, Fit
+shows all of the picture, and Crop keeps the picture where it was put, the box a window onto it.
+Crop in the quick bar or a double-click opens cropping: the whole picture shows, dimmed outside
+the box; drag it to move it, drag its corners to scale it, and press Enter or click elsewhere to
+end. The inspector and Details show the mode, its size, format and file size, and take a name and a
 description. A picture given only as a web address is not loaded.
 
 Ctrl+S or Save in the menu downloads the board as a `.malzeit` file

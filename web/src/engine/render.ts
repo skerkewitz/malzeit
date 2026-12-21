@@ -2,6 +2,7 @@
 import type { Box } from "./box";
 import { fitInto } from "./mermaid";
 import { definitionOf } from "./objects";
+import { pictureBox } from "./objects/image";
 import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, PLACEHOLDER, type DiagramLook, type Paint, type Painter, type TextBlock } from "./painter";
 import { tracePath, type Seg } from "./path";
 import { fontFor, type Measure } from "./text";
@@ -12,6 +13,13 @@ import type { BoardObject, ImageObject, MermaidObject } from "./types";
 export type PictureLook = (o: ImageObject) => CanvasImageSource | null;
 
 const PLACEHOLDER_LINE = "#ced4da";
+
+/** The size of a decoded picture, in its pixels. */
+export function sizeOf(image: CanvasImageSource): [number, number] {
+  if (typeof HTMLImageElement !== "undefined" && image instanceof HTMLImageElement) return [image.naturalWidth, image.naturalHeight];
+  const { width, height } = image as { width: number | SVGAnimatedLength; height: number | SVGAnimatedLength };
+  return [typeof width === "number" ? width : width.baseVal.value, typeof height === "number" ? height : height.baseVal.value];
+}
 const SOLID: number[] = [];
 
 /** Draws `o`. `withoutText` leaves out a note's or shape's text while it is being written in
@@ -100,9 +108,13 @@ class CanvasPainter implements Painter {
       this.placeholder(o);
       return;
     }
+    const at = pictureBox(o, ...sizeOf(image));
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(o.x, o.y, o.w, o.h);
+    ctx.clip();
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(image, o.x, o.y, o.w, o.h);
+    ctx.drawImage(image, at.x, at.y, at.w, at.h);
     ctx.restore();
   }
 
