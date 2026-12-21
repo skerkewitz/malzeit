@@ -72,6 +72,9 @@ MAX_UNJOINED = 10
 """The most rooms nobody has joined yet (server spec, "Which room gives way"). Each such room
 can push out a room people used; beyond this many, a new room takes the place of one of them,
 so a loop that only makes rooms pushes out at most this many used rooms."""
+SHORT_LINK_RETRY = 60.0
+"""Seconds after is.gd gave no short link in which a room does not ask again (server spec, "When
+is.gd gives no short link")."""
 MAX_WAITING = 2 * MAX_REQUEST
 """The most characters of events that wait for one event stream (server spec, "A stream that
 does not keep up is closed"): twice the largest request, so that the largest change still
@@ -621,6 +624,7 @@ class Room:
         clock: Callable[[], float] = time.monotonic,
         max_objects: int = MAX_OBJECTS,
         max_patches: int = MAX_PATCHES,
+        shortener: Optional[Callable[[str], Optional[str]]] = None,
     ):
         self.id = room_id
         # The most objects of the board and patches of a change (server spec, "Limits on a
@@ -657,6 +661,13 @@ class Room:
         # room gives way").
         self.made = self.empty_since
         self.joined = False
+        # Makes the room's short link, or None while short links are off (server spec, "The short
+        # link of a room"). `short_lock` is held while is.gd is asked, so that one request asks
+        # and the others wait for its link; it is never taken together with `lock`.
+        self.shortener = shortener
+        self.short_lock = threading.Lock()
+        self.kept_short_link: Optional[str] = None
+        self.no_short_link_until: Optional[float] = None
         # Set when the server removed the room. A request that found the room just before
         # gets the answer for no room.
         self.closed = False
@@ -718,19 +729,18 @@ class Room:
             person.streams.append(stream)
             self.empty_since = None
             self.joined = True
-            stream.put_welcome(
-                encode(
-                    {
-                        "type": "welcome",
-                        "seq": self.seq,
-                        "objects": self.board.objects(),
-                        "people": [p.public() for p in self.people.values()],
-                        "you": person.public(),
-                        "applied": list(person.applied),
-                        "limits": {"objects": self.max_objects, "patches": self.max_patches},
-                    }
-                )
-            )
+            welcome = {
+                "type": "welcome",
+                "seq": self.seq,
+                "objects": self.board.objects(),
+                "people": [p.public() for p in self.people.values()],
+                "you": person.public(),
+                "applied": list(person.applied),
+                "limits": {"objects": self.max_objects, "patches": self.max_patches},
+            }
+            if self.shortener is not None:
+                welcome["shortLinks"] = True
+            stream.put_welcome(encode(welcome))
         return stream
 
     def _outdate(self) -> None:
@@ -866,6 +876,18 @@ class Room:
         with self.lock:
             return None if self.closed else self.pictures.get(name)
 
+    def short_link(self, link: str) -> Optional[str]:
+        """The room's short link: the one it has, or else one made for `link`, the room's own
+        address. None when is.gd gives none; the room asks again after SHORT_LINK_RETRY."""
+        if self.shortener is None:
+            return None
+        with self.short_lock:
+            waiting = self.no_short_link_until is not None and self.clock() < self.no_short_link_until
+            if self.kept_short_link is None and not waiting:
+                self.kept_short_link = self.shortener(link)
+                self.no_short_link_until = self.clock() + SHORT_LINK_RETRY
+            return self.kept_short_link
+
     def close_if_empty(self, since: Optional[float] = None) -> bool:
         """Closes the room for good if nobody is in it, and with `since` only if nobody has
         been in it after that time. Returns whether the room is closed. Under the room's lock,
@@ -908,6 +930,7 @@ class Rooms:
         max_patches: int = MAX_PATCHES,
         fresh: float = FRESH,
         max_unjoined: int = MAX_UNJOINED,
+        shortener: Optional[Callable[[str], Optional[str]]] = None,
     ):
         self.grace = grace
         self.fresh = fresh
@@ -920,6 +943,8 @@ class Rooms:
         self.max_rooms = max_rooms
         self.stream_limit = stream_limit
         self.clock = clock
+        # Asks is.gd for a room's short link; None, the default, switches short links off.
+        self.shortener = shortener
         self._rooms: Dict[str, Room] = {}
         # Taken before a room's lock, never after it.
         self._lock = threading.Lock()
@@ -942,7 +967,7 @@ class Rooms:
             raise MessageError("the board holds more than %d objects" % self.max_objects, 413)
         room = Room(
             str(uuid.uuid4()), objects, version, self.grace, self.picture_limit, self.stream_limit, self.clock,
-            self.max_objects, self.max_patches,
+            self.max_objects, self.max_patches, self.shortener,
         )
         with self._lock:
             self._sweep()

@@ -39,6 +39,10 @@ finds out again each time.
   `dist/`: without `npm run build` first, `npm run e2e` tests the old build. The port is
   `MALZEIT_E2E_PORT`, 8765 by default, so a second checkout running the tests at the same
   time needs another one. `python3 dev/verify.py` builds first and picks a free port.
+- A test that needs a server with other options starts one with `withServer`
+  (`e2e/ownServer.ts`). No test asks is.gd (ADR-6HTEJJTC): `e2e/short_link_server.py` runs the
+  server with a stand-in for it, and `short-links.spec.ts` opens it as `board.test`, a name the
+  browser maps to this machine, since a page at 127.0.0.1 asks for no short link.
 - `npm run dev` has no proxy to the Python server (`vite.config.ts`). Drawing works there;
   everything under `/api/` does not, so no rooms and no shared pictures. To try a room, run
   `npm run build` and then `../malzeit.sh`. The dev server sends no Content Security Policy

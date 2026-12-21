@@ -27,7 +27,7 @@
   import NameDialog from "./NameDialog.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
   import OutdatedDialog from "./OutdatedDialog.svelte";
-  import { createRoom, CreateError, loadName, NO_FREE_ROOM, roomIdFromPath, roomLinks, roomPath, saveName } from "./room";
+  import { createRoom, CreateError, loadName, NO_FREE_ROOM, roomIdFromPath, roomLinks, roomPath, roomShortLink, saveName } from "./room";
   import { BoardKeeper, keepRoom, keptPictures, restoreBoard, roomKey } from "./storage";
   import { PictureStore } from "./pictureStore";
   import { newClientId, RoomSession, type Person } from "../room/session";
@@ -146,6 +146,10 @@
   let links: string[] | null = $state(null);
   /** The room's links, for the inspector while in a room. */
   let roomLinkList: string[] = $state([]);
+  /** The room's short link, once the server gave one (rooms spec, "The short link to send"). */
+  let shortLink: string | null = $state(null);
+  /** Whether the room's server gives short links. */
+  let shortLinks = false;
   /** The question before a new board or a new room, while it is asked. */
   let confirming: { title: string; text: string; confirm: string; answer: (yes: boolean) => void } | null = $state(null);
 
@@ -203,6 +207,8 @@
     keepRoom(id);
     roomId = id;
     roomLinkList = [];
+    shortLink = null;
+    shortLinks = false;
     void roomLinks(id, location).then((list) => {
       if (roomId === id) roomLinkList = list;
     });
@@ -220,8 +226,10 @@
           if (state === "gone") roomGone(id);
           else if (state === "outdated") roomOutdated();
         },
-        welcomed: (first) => {
+        welcomed: (first, short) => {
           if (first && fit) engine?.showAll();
+          shortLinks = short;
+          void askShortLink();
           keeper.changed();
         },
         following: (client) => (following = client),
@@ -300,7 +308,16 @@
     links = await roomLinks(id, location);
   }
 
+  /** Asks for the room's short link when the server gives them and the page has none yet. */
+  async function askShortLink(): Promise<void> {
+    const id = roomId;
+    if (!id || !shortLinks || shortLink) return;
+    const link = await roomShortLink(id, location);
+    if (roomId === id && link) shortLink = link;
+  }
+
   async function showLinks(): Promise<void> {
+    void askShortLink();
     if (roomId) links = await roomLinks(roomId, location);
   }
 
@@ -681,6 +698,7 @@
     {engine}
     state={engineState}
     links={roomLinkList}
+    {shortLink}
     onnew={() => void startNew()}
     bind:collapsed
     oneditor={openEditor}
@@ -714,7 +732,7 @@
   <NameDialog purpose={naming.purpose} initial={loadName()} onanswer={naming.answer} />
 {/if}
 {#if links}
-  <LinkDialog {links} onclose={() => (links = null)} />
+  <LinkDialog {links} {shortLink} onclose={() => (links = null)} />
 {/if}
 {#if outdated}
   <OutdatedDialog onreload={() => location.reload()} />
