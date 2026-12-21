@@ -161,7 +161,7 @@ choices in a small menu below the button, which closes after a pick (see "Connec
 ### Requirement: The More menu
 More SHALL open a menu of actions on the bar's objects, each with its key (Command for Ctrl on
 macOS): Copy (Ctrl+C), Cut (Ctrl+X) and Duplicate (Ctrl+D); Edit text (Enter) when the objects
-are one shape and Edit source when they are one Mermaid diagram; Export… (Ctrl+Shift+E); and
+are one shape, note or text, and Edit source when they are one Mermaid diagram; Export… (Ctrl+Shift+E); and
 Delete (Delete) last. An item SHALL do what its key does, to the bar's objects also on a pinned
 bar, and close the menu. Escape or a click elsewhere SHALL close it without doing anything.
 
@@ -196,3 +196,7 @@ bar, and close the menu. Escape or a click elsewhere SHALL close it without doin
 #### Scenario: Close the menu
 - **WHEN** a rectangle is selected, its More menu is open and the user presses Escape
 - **THEN** the menu closes, the rectangle is still selected and on the board
+
+#### Scenario: Edit text for a note
+- **WHEN** one note is selected and the user opens More and chooses Edit text and types "s"
+- **THEN** the note is open for writing and its text ends in "s"

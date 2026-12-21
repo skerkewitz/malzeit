@@ -133,14 +133,15 @@
   // selection join the group they belong to (ui-philosophy).
 
   let more: MoreItem[] = $derived.by(() => {
-    const shape = objects.length === 1 && objects[0].type === "shape" ? objects[0].id : null;
+    const only = objects.length === 1 ? objects[0] : null;
+    const writable = only && (only.type === "shape" || only.type === "note" || only.type === "text") ? only.id : null;
     const diagram = info.diagram;
     const items: MoreItem[] = [
       { label: "Copy", icon: "copy", keys: keyLabel("Ctrl+C"), group: 0, run: () => engine.copyObjects(ids, false) },
       { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) },
       { label: "Duplicate", icon: "duplicate", keys: keyLabel("Ctrl+D"), group: 0, run: () => engine.duplicate(ids) },
     ];
-    if (shape) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeShape(shape) });
+    if (writable) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(writable) });
     if (diagram) items.push({ label: "Edit source", icon: "code", keys: "", group: 1, run: () => oneditor(diagram.id) });
     items.push(
       { label: "Export\u2026", icon: "export", keys: keyLabel("Ctrl+Shift+E"), group: 2, run: exportThese },

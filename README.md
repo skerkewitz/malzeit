@@ -109,7 +109,7 @@ is one move or resize.
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and widths or the note colours, Details for an image, Edit source for a diagram,
 Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
-Duplicate, Edit text for a shape or Edit source for a diagram, Export… and Delete. It hides while you draw, move, write or pan. Details opens a popover beside the image,
+Duplicate, Edit text for a shape, note or text or Edit source for a diagram, Export… and Delete. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
 keep it open for its own objects while you select others. A dashed line shows what it belongs
 to. A pinned panel goes away when you unpin it (unpinning a bar closes its popovers too), pick a
