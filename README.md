@@ -3,7 +3,8 @@
 An endless-canvas whiteboard that runs in the browser, for sketching during calls at work.
 Draw lines, shapes, arrows and text, add sticky notes and Mermaid diagrams, and share the
 board with colleagues so that everyone draws on it at the same time. It runs on your own machine, or on a
-server your team shares, with nothing but Python 3 and contacts no service outside.
+server your team shares, with nothing but Python 3 and contacts no service outside, unless you turn on
+[short links](#short-links-for-a-demo).
 
 **State:** prototype. You can draw with a pen, lines, arrows, text and six shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud) with a fill, a dashed or dotted outline and text
@@ -38,6 +39,7 @@ same network can open. Anyone on that network can open them, a hotel's or a caf√
 included; they can make rooms of their own, but join yours only with its link. The server says
 so at start, unless it listens only on this machine. Options: `--port 9000` for another port, `--host 127.0.0.1` to allow
 only your own machine, `--allow-host <name>` for a name the server should answer to;
+`--allow-short-links --unsafe` for [short links in a demo](#short-links-for-a-demo);
 `./malzeit.sh --help` lists them all. "Run it as a shared server"
 below is for a server that stays up and that a team shares.
 
@@ -324,6 +326,32 @@ with `--host 127.0.0.1` then, so that only the proxy reaches it.
 Every tab in a room holds one connection for its event stream, and a browser opens at most six
 to one server. With all rooms on one server that is about five room tabs per browser, whatever
 the rooms; tabs that are not in a room do not count.
+
+## Short links for a demo
+
+On a public demo server, a room's link is too long to type or read out. Started with
+
+```bash
+./malzeit.sh --allow-short-links --unsafe
+```
+
+the server fetches a short link from [is.gd](https://is.gd) for each room, once, such as
+`https://is.gd/x0wJWF`, and the page shows it under the room's link. Both options are off by
+default. Do not use them on a server at work:
+
+- is.gd, an outside service, learns the link of every room, and whoever has a room's link can
+  join it.
+- The code of a short link has about six characters. It can be found by trying, unlike the UUID in
+  the room's link.
+
+`--unsafe` says that you accept this: without it, the server does not start with
+`--allow-short-links` and says why. Alone it changes nothing. Without the two options malzeit never
+contacts is.gd, and no page can switch short links on
+([ADR-6HTEJJTC](docs/adr/6HTEJJTC-short-links-from-is-gd-are-the-one-request-to-an.md)).
+
+The short link leads to the address the page was opened at, so open malzeit at the address your
+visitors use; a page at `localhost` gets none. When is.gd does not answer, only the room's link
+shows.
 
 ## Develop
 

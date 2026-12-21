@@ -22,7 +22,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HK9XYQS | [Workflow skills come from the sker-project package, pinned in apm.yml](adr/6HK9XYQS-workflow-skills-come-from-the-sker-project-package.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y0TY | [What malzeit does is specified in OpenSpec, and changes go through OpenSpec change proposals](adr/6HK9Y0TY-what-malzeit-does-is-specified-in-openspec-and.md) | Accepted; amended by ADR-6HPH4WQX | 2026-12-18 |
 | ADR-6HK9Y1XX | [malzeit ships as a release zip whose server is Python with the standard library only](adr/6HK9Y1XX-malzeit-ships-as-a-release-zip-whose-server-is.md) | Accepted | 2026-12-18 |
-| ADR-6HK9Y204 | [malzeit makes no requests to external services at run time](adr/6HK9Y204-malzeit-makes-no-requests-to-external-services-at.md) | Accepted | 2026-12-18 |
+| ADR-6HK9Y204 | [malzeit makes no requests to external services at run time](adr/6HK9Y204-malzeit-makes-no-requests-to-external-services-at.md) | Accepted; amended by ADR-6HTEJJTC | 2026-12-18 |
 | ADR-6HK9Y3J5 | [Rooms are joined through an unguessable link and a screen name, without accounts](adr/6HK9Y3J5-rooms-are-joined-through-an-unguessable-link-and-a.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y421 | [One person at a time drives the board, and control is handed over](adr/6HK9Y421-one-person-at-a-time-drives-the-board-and-control.md) | Superseded; superseded by ADR-6HM0645P | 2026-12-18 |
 | ADR-6HK9Y5RS | [The board is made of vector objects and saved as a JSON file](adr/6HK9Y5RS-the-board-is-made-of-vector-objects-and-saved-as-a.md) | Accepted; amended by ADR-6HNT3ZTP, ADR-6HPC35GD, ADR-6HRH9JCS, ADR-6HRP3AY2, ADR-6HTF8BQ9 | 2026-12-18 |
@@ -53,4 +53,5 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HRZN130 | [A connector holds a list of control points stored relative to its ends](adr/6HRZN130-a-connector-holds-a-list-of-control-points-stored.md) | Accepted; amends ADR-6HRP3AY2; amended by ADR-6HS6GHSY | 2026-12-20 |
 | ADR-6HS5H89Y | [The build is stamped into the app at build time, and the open info page shows only the build and the limits](adr/6HS5H89Y-the-build-is-stamped-into-the-app-at-build-time.md) | Accepted | 2026-12-21 |
 | ADR-6HS6GHSY | [An elbow keeps the segments a user moved as places relative to its ends](adr/6HS6GHSY-an-elbow-keeps-the-segments-a-user-moved-as-places.md) | Accepted; amends ADR-6HRP3AY2, ADR-6HRZN130 | 2026-12-21 |
+| ADR-6HTEJJTC | [Short links from is.gd are the one request to an outside service, and only when the server is started for it](adr/6HTEJJTC-short-links-from-is-gd-are-the-one-request-to-an.md) | Accepted; amends ADR-6HK9Y204 | 2026-12-21 |
 | ADR-6HTF8BQ9 | [Groups are lists of ids on their members, the drawing order is an optional key, and a lock is a guard of the browser](adr/6HTF8BQ9-groups-are-lists-of-ids-on-their-members-the.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-21 |

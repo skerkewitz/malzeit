@@ -25,8 +25,9 @@ There are no external guests. About 95% of the drawing is done with a mouse.
   3.9 and on the newest release.
 - **No online services.** Public whiteboards are not allowed at work for security reasons.
   malzeit runs on your own machine or on a server at work and contacts nothing outside
-  (ADR-6HK9Y204). Both are supported from the same zip: a laptop for one call, or a server
-  that stays up and that a team shares (ADR-6HPJB6KJ).
+  (ADR-6HK9Y204), unless whoever starts it turns on short links for a demo (ADR-6HTEJJTC).
+  Both are supported from the same zip: a laptop for one call, or a server that stays up and
+  that a team shares (ADR-6HPJB6KJ).
 
 ## What it is like
 

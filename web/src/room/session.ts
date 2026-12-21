@@ -54,8 +54,9 @@ export interface RoomListener {
   people(people: Person[], you: Person): void;
   /** The room can be reached, is being reached again, is gone, or uses a newer malzeit. */
   state(state: TransportState): void;
-  /** The board of the room arrived: `first` when the user just joined, else after a drop. */
-  welcomed(first: boolean): void;
+  /** The board of the room arrived: `first` when the user just joined, else after a drop.
+   * `shortLinks` says whether the server gives the room a short link when asked. */
+  welcomed(first: boolean, shortLinks: boolean): void;
   /** The person the user follows, or null. */
   following(client: string | null): void;
   /** The server refused a change of the user's; it is taken back. */
@@ -466,7 +467,7 @@ export class RoomSession {
     this.othersDirty = true;
     this.schedule();
     this.peopleChanged();
-    this.listener.welcomed(first);
+    this.listener.welcomed(first, m.shortLinks === true);
     this.flush();
   }
 

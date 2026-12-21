@@ -50,6 +50,7 @@
     collapsed = $bindable(),
     oneditor,
     links = [],
+    shortLink,
     onnew = () => {},
     inRoom,
     people,
@@ -66,6 +67,8 @@
     oneditor: (id: string) => void;
     /** The room's links to send, as the link dialog shows them. */
     links?: string[];
+    /** The room's short link, or null when there is none. */
+    shortLink: string | null;
     onnew?: () => void;
     inRoom: boolean;
     people: Person[];
@@ -163,6 +166,15 @@
   {:else}
     <button type="button" class="share" use:tooltip={{ label: "Share", detail: "Turns the board into a room" }} onclick={onshare}><Icon name="link" size={14} />Share</button>
   {/if}
+{/snippet}
+
+{#snippet linkRow(id: string, link: string, label: string, tip: string)}
+  <div class="link">
+    <input {id} class="ui-field" readonly value={link} aria-label={label} onfocus={(e) => e.currentTarget.select()} />
+    <button type="button" class="ui-button" use:tooltip={{ label: tip }} onclick={() => copy(link, document.getElementById(id) as HTMLInputElement)}
+      >{copied === link ? "Copied" : "Copy"}</button
+    >
+  </div>
 {/snippet}
 
 <aside class="inspector" class:collapsed aria-label="Inspector" style:width={collapsed ? null : `${INSPECTOR_WIDTH}px`}>
@@ -276,16 +288,12 @@
             <h3 class="ui-title">Room</h3>
             <span class="ui-key">Link to send</span>
             {#each links as link, i (link)}
-              <div class="link">
-                <input id="room-link-{i}" class="ui-field" readonly value={link} aria-label="Link to send" onfocus={(e) => e.currentTarget.select()} />
-                <button
-                  type="button"
-                  class="ui-button"
-                  use:tooltip={{ label: "Copy the link" }}
-                  onclick={() => copy(link, document.getElementById(`room-link-${i}`) as HTMLInputElement)}>{copied === link ? "Copied" : "Copy"}</button
-                >
-              </div>
+              {@render linkRow(`room-link-${i}`, link, "Link to send", "Copy the link")}
             {/each}
+            {#if shortLink}
+              <span class="ui-key">Short link</span>
+              {@render linkRow("room-short-link", shortLink, "Short link", "Copy the short link")}
+            {/if}
             <div class="pair">
               <button type="button" class="ui-button" use:tooltip={{ label: "New room", detail: "Leaves this one and starts an empty one" }} onclick={onnew}><Icon name="newBoard" size={14} />New room</button>
               <button type="button" class="ui-button" aria-label="Leave" use:tooltip={{ label: "Leave the room", detail: "Goes back to your own board" }} onclick={onleave}><Icon name="leave" size={14} />Leave</button>
