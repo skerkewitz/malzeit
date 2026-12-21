@@ -32,9 +32,17 @@ export interface ViaPoint {
   dy: number;
 }
 
+/** An inner segment of an elbow: it runs across `axis`, on which it lies at the share `t` of the
+ * way between the connector's ends plus `d` canvas units (ADR-6HS6GHSY). */
+export interface ElbowLeg {
+  axis: "x" | "y";
+  t: number;
+  d: number;
+}
+
 /** A connector: a line from (x1, y1) to (x2, y2), with or without heads, through its control
  * points (ADR-6HRP3AY2, ADR-6HRZN130). Properties at their default are left out: no heads,
- * solid, straight, no control points, no bend. A head set to
+ * solid, straight, no control points, no legs, no bend. A head set to
  * "none" means none as well; it is written where a head was removed (design of add-connectors). */
 export interface ConnectorObject {
   id: string;
@@ -55,7 +63,10 @@ export interface ConnectorObject {
   route?: "elbow" | "curve";
   /** The control points of a straight or curved connector, ordered by `t`. */
   via?: ViaPoint[];
-  /** How far an elbow's middle segment lies off the middle between the ends, in canvas units.
+  /** The inner segments of an elbow the user gave more than its own three, from start to end;
+   * their axes take turns. */
+  legs?: ElbowLeg[];
+  /** How far the middle segment of an elbow without legs lies off the middle between the ends, in canvas units.
    * On a curve without `via`, as format 5 kept it: how far its middle lies off the straight way,
    * to the left of the way from start to end, read as one control point. */
   bend?: number;

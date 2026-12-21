@@ -46,7 +46,7 @@ drag with the left mouse button. A tool stays active until you pick another. Whi
 shape tool or the connector tool is active, a row below the toolbar shows its choices: the six
 colours, three widths and the recognition switch for the pen, the six shapes, and Line, Arrow
 and the three routes for connectors. The menu at the
-top left opens, saves and exports boards and starts a new one, next to the board's name; zoom
+top left opens, saves and exports boards, starts a new one and shows malzeit's version, next to the board's name; zoom
 and undo are at the bottom left, and the inspector on the right shows everything about the
 selection.
 
@@ -84,8 +84,10 @@ With the Select tool, a click selects an object and a click with Shift adds it t
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
 proportions; a text or diagram always keeps them), or the handle at an end of a single selected line or
 arrow to move that end. Dragging the small handle in the middle of a segment of a selected line or
-arrow adds a control point there; drag a point to move it, double-click it to remove it. An elbow
-has one handle that moves its middle segment. Ctrl+A selects everything, Escape selects nothing, and Delete or
+arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
+segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
+so that an elbow can go round something, and lining a segment up with the next parallel one joins
+them. Ctrl+A selects everything, Escape selects nothing, and Delete or
 Backspace removes the selection. A double-click opens a text or note for writing, or the
 source editor of a diagram. Ctrl+C,
 Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and
@@ -256,6 +258,12 @@ The server needs no account or folder of its own, which is what `DynamicUser=yes
 request other than the messages a room took. Stopping or restarting the service ends every
 room; the browsers keep their copies and offer to share them again. A tab opened before an
 upgrade has to be reloaded before it can share a room on the new server.
+
+`/info` on the server, such as `http://<server>:8080/info`, shows which build it runs (version,
+commit and build time), the settings of its rooms and the fixed limits. "About malzeit" in the
+menu opens it, and when the tab still runs another build than the server, the page shows both.
+Anyone who reaches the server can open the page, so it names neither the hosts given with
+`--allow-host`, nor the address the server listens on, nor how many rooms are in use.
 
 What keeps the server's memory within bounds:
 

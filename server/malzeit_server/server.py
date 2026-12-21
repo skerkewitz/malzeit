@@ -10,6 +10,7 @@ import time
 from http.server import ThreadingHTTPServer
 
 from malzeit_server.handler import AppHandler, is_ip_literal
+from malzeit_server.info import read_build
 from malzeit_server.rooms import Rooms
 
 ALL_INTERFACES = "0.0.0.0"
@@ -37,6 +38,8 @@ class AppServer(ThreadingHTTPServer):
         self.quiet = quiet
         self.host_names = machine_names() | {n.strip().lower().rstrip(".") for n in allowed_hosts or []}
         self.rooms = rooms if rooms is not None else Rooms()
+        # Read once: what this process runs, also when the files are replaced under it.
+        self.build = read_build(app_dir)
         self.sweep_interval = sweep_interval
         self._sweep_at = time.monotonic() + sweep_interval
         handler = functools.partial(AppHandler, directory=app_dir)

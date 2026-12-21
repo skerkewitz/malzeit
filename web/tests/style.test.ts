@@ -115,6 +115,8 @@ describe("connector style (drawing-style spec, 'Connector style')", () => {
     expect(curve).toEqual({ ...arrow, via, route: "curve" });
     expect(reconnected(curve, { route: "straight" })).toEqual({ ...arrow, via });
     expect(reconnected(curve, { route: "elbow" })).toEqual({ ...arrow, route: "elbow" });
+    // An elbow drops its own segments when it becomes something else.
+    expect(reconnected({ ...arrow, route: "elbow", legs: [{ axis: "y", t: 0.5, d: 40 }] }, { route: "straight" })).toEqual(arrow);
   });
 
   it("writes the bend of an old curve as a point when it becomes straight", () => {

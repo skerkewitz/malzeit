@@ -5,10 +5,11 @@
   // connector tool have a small arrow that picks the tool; their choices are in the row below
   // (ToolRow.svelte). Colours and widths are also in the quick bar and the inspector; files in
   // the menu at the top left, zoom, undo and redo at the bottom left.
-  import { SHAPE_KINDS, TOOL_KEYS, type Engine, type EngineState, type ShapeKind, type ToolName } from "../engine";
-    import Icon from "./Icon.svelte";
+  import { COLORS, NOTE_COLORS, SHAPE_KINDS, TOOL_KEYS, WIDTHS, type Engine, type EngineState, type ShapeKind, type ToolName } from "../engine";
+  import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
+  import { tooltip } from "./tooltip";
 
   let {
     engine,
@@ -48,6 +49,16 @@
   const chooserOf: Partial<Record<ToolName, string>> = { pen: "Choose the pen", shape: "Choose the shape", arrow: "Choose the connector" };
   let kindName = $derived(SHAPE_KINDS.find((k) => k.kind === state.shapeKind)?.name ?? "Shape");
 
+  const nameIn = (list: readonly { value: string | number; name: string }[], value: string | number) => list.find((c) => c.value === value)?.name;
+  /** What the tool draws next, for its tooltip: the shape, Line or Arrow, the colour and width. */
+  function settingOf(name: ToolName): string | undefined {
+    if (name === "shape") return kindName;
+    if (name === "arrow") return state.connectorKind === "line" ? "Line" : "Arrow";
+    if (name === "pen" || name === "text") return [nameIn(COLORS, state.color), nameIn(WIDTHS, state.width)?.toLowerCase()].filter(Boolean).join(", ");
+    if (name === "note") return nameIn(NOTE_COLORS, state.noteColor);
+    return undefined;
+  }
+
   /** The icon of a tool's button: the shape tool shows the kind it draws. */
   const iconOf = (name: ToolName, kind: ShapeKind): IconName => (name === "shape" ? kind : name === "arrow" ? state.connectorKind : name);
   /** The tool a button stands for: the connector button for the kind last chosen. */
@@ -65,7 +76,7 @@
       <button
         type="button"
         class="tool"
-        title="{tool.name === 'shape' ? kindName : tool.name === 'arrow' ? (state.connectorKind === 'line' ? 'Line' : 'Arrow') : tool.label} ({keyOf[toolOf(tool.name)]})"
+        use:tooltip={{ label: tool.label, key: keyOf[toolOf(tool.name)], detail: settingOf(tool.name) }}
         aria-label={tool.label}
         aria-pressed={isActive(tool.name)}
         onmousedown={keepFocus}
@@ -76,7 +87,7 @@
       </button>
       {#if chooserOf[tool.name]}
         <!-- Picks the tool, whose row below then shows its choices (tool-selection spec). -->
-        <button type="button" class="chooser" title={chooserOf[tool.name]} aria-label={chooserOf[tool.name]} onmousedown={keepFocus} onclick={() => engine.setTool(toolOf(tool.name))}>
+        <button type="button" class="chooser" use:tooltip={{ label: chooserOf[tool.name] ?? "" }} aria-label={chooserOf[tool.name]} onmousedown={keepFocus} onclick={() => engine.setTool(toolOf(tool.name))}>
           <Icon name="chevronDown" size={10} />
         </button>
       {/if}
@@ -84,7 +95,7 @@
   {/each}
   <span class="divider"></span>
   <!-- Not a tool: it adds a diagram and opens its source (mermaid-diagrams spec). -->
-  <button type="button" class="tool" title="Mermaid diagram (M)" aria-label="Mermaid diagram" onmousedown={keepFocus} onclick={ondiagram}>
+  <button type="button" class="tool" use:tooltip={{ label: "Mermaid diagram", key: "M" }} aria-label="Mermaid diagram" onmousedown={keepFocus} onclick={ondiagram}>
     <Icon name="mermaid" size={18} />
     <span class="key" aria-hidden="true">M</span>
   </button>

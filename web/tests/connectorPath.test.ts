@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { connectorGeometry, controlPoints, elbowHandle, elbowMovedTo, geometryOf, isPlainLine, nearestOnLine, reversedVia, segmentHandles, viaOf, withPointAdded, withPointMoved, withPointRemoved } from "../src/engine/connectorPath";
+import { connectorGeometry, controlPoints, elbowHandles, elbowSegmentMoved, elbowTidied, geometryOf, isPlainLine, nearestOnLine, reversedVia, segmentHandles, viaOf, withPointAdded, withPointMoved, withPointRemoved } from "../src/engine/connectorPath";
 import { deriveConnectors } from "../src/engine/connectors";
 import { arrowHeadLength } from "../src/engine/geometry";
 import type { Measure } from "../src/engine/text";
@@ -33,11 +33,10 @@ describe("connector routes (connectors spec, 'Connector routes')", () => {
     expect(points).toEqual([50, 100, 50, 300, 400, 300]);
   });
 
-  it("has one corner and no bend handle when one end leaves sideways and the other up or down", () => {
+  it("has one corner when one end leaves sideways and the other up or down", () => {
     const o = line({ x1: 100, y1: 50, x2: 350, y2: 200, route: "elbow", start: { id: "a", fx: 1, fy: 0.5 }, end: { id: "b", fx: 0.5, fy: 0 } });
     const outlines = { start: square(0, 0), end: square(300, 200) };
     expect(connectorGeometry(o, outlines).line).toEqual([100, 50, 350, 50, 350, 200]);
-    expect(elbowHandle(o, outlines)).toBeNull();
   });
 
   it("draws a curve of format 5 through the middle pushed sideways by its bend (board-files spec, 'Curves of older malzeit')", () => {
@@ -199,21 +198,90 @@ describe("control points (connectors spec, ADR-6HRZN130)", () => {
   });
 });
 
-describe("the elbow's handle (move-and-resize spec, 'Shape a connector with control points')", () => {
-  it("moves the middle segment of an elbow across with the pointer", () => {
-    const o = line({ x1: 0, y1: 0, x2: 200, y2: 100, route: "elbow" });
-    expect(elbowHandle(o)).toEqual({ x: 100, y: 50 });
-    const bent = elbowMovedTo(o, { x: 150, y: 70 });
-    expect(bent.bend).toBe(50);
-    expect(connectorGeometry(bent).line).toEqual([0, 0, 150, 0, 150, 100, 200, 100]);
+describe("an elbow's segments (move-and-resize spec, 'Shape an elbow by its segments')", () => {
+  const free = line({ x1: 0, y1: 0, x2: 200, y2: 100, route: "elbow" });
+  /** From the right side of the box at (0, 0) to the left side of the box at (300, 200). */
+  const stuck = line({ x1: 100, y1: 50, x2: 300, y2: 250, route: "elbow", start: { id: "a", fx: 1, fy: 0.5 }, end: { id: "b", fx: 0, fy: 0.5 } });
+  const outlines = { start: square(0, 0), end: square(300, 200) };
+  const way = (o: ConnectorObject, at?: Parameters<typeof connectorGeometry>[1]) => connectorGeometry(o, at).line.map((v) => Math.round(v * 1000) / 1000);
+  const straight = (points: number[]) => {
+    for (let i = 0; i + 3 < points.length; i += 2) expect(points[i] === points[i + 2] || points[i + 1] === points[i + 3], `${points}`).toBe(true);
+  };
+
+  it("has a handle in the middle of each segment, the first and last of which add segments", () => {
+    expect(elbowHandles(free).map((h) => [h.x, h.y, h.axis, h.adds])).toEqual([[50, 0, "y", true], [100, 50, "x", false], [150, 100, "y", true]]);
+    expect(elbowHandles(line())).toEqual([]);
   });
 
-  it("has no handle on a straight or curved connector", () => {
-    expect(elbowHandle(line())).toBeNull();
-    expect(elbowMovedTo(line(), { x: 1, y: 1 })).toEqual(line());
+  it("moves the middle segment of a computed elbow by its bend", () => {
+    const bent = elbowSegmentMoved(free, 1, 150);
+    expect(bent).toEqual({ ...free, bend: 50 });
+    expect(way(bent)).toEqual([0, 0, 150, 0, 150, 100, 200, 100]);
   });
 
-  it("scales a bend with a resize", () => {
+  it("adds a segment at a free end and two at a stuck one", () => {
+    expect(way(elbowSegmentMoved(free, 0, -40))).toEqual([0, 0, 0, -40, 100, -40, 100, 100, 200, 100]);
+    const moved = elbowSegmentMoved(stuck, 0, -30, outlines);
+    expect(way(moved, outlines)).toEqual([100, 50, 124, 50, 124, -30, 200, -30, 200, 250, 300, 250]);
+    expect(moved.legs).toHaveLength(3);
+    expect(moved).not.toHaveProperty("bend");
+    expect(way(elbowSegmentMoved(stuck, 2, 330, outlines), outlines)).toEqual([100, 50, 200, 50, 200, 330, 276, 330, 276, 250, 300, 250]);
+  });
+
+  it("goes round something between two boxes side by side", () => {
+    const level = line({ x1: 100, y1: 50, x2: 300, y2: 50, route: "elbow", start: { id: "a", fx: 1, fy: 0.5 }, end: { id: "b", fx: 0, fy: 0.5 } });
+    const at = { start: square(0, 0), end: square(300, 0) };
+    expect(elbowHandles(level, at)).toHaveLength(1);
+    expect(way(elbowSegmentMoved(level, 0, -60, at), at)).toEqual([100, 50, 124, 50, 124, -60, 276, -60, 276, 50, 300, 50]);
+  });
+
+  it("slides an inner segment and leaves the others", () => {
+    const five = elbowSegmentMoved(stuck, 0, -30, outlines);
+    expect(way(elbowSegmentMoved(five, 3, 230, outlines), outlines)).toEqual([100, 50, 124, 50, 124, -30, 230, -30, 230, 250, 300, 250]);
+  });
+
+  it("stays horizontal and vertical when an end moves, with the detour at its start (connectors spec, 'An elbow keeps its segments')", () => {
+    const five = elbowSegmentMoved(stuck, 0, -30, outlines);
+    const lower = { ...five, y2: 450, x2: 500 };
+    const points = way(lower, { start: outlines.start, end: square(500, 400) });
+    straight(points);
+    expect(points.slice(0, 5)).toEqual([100, 50, 124, 50, 124]);
+    expect(points.slice(-4)).toEqual([points[points.length - 4], 450, 500, 450]);
+  });
+
+  it("keeps a segment clear of the box its end leaves", () => {
+    const five = elbowSegmentMoved(stuck, 0, -30, outlines);
+    const inside = elbowSegmentMoved(five, 1, 40, outlines);
+    expect(way(inside, outlines).slice(0, 4)).toEqual([100, 50, 112, 50]);
+  });
+
+  it("runs a stub first when the end sticks to another side than before", () => {
+    const five = elbowSegmentMoved(stuck, 0, -30, outlines);
+    // The start now leaves by the top of the box.
+    const turned = { ...five, x1: 50, y1: 0, start: { id: "a", fx: 0.5, fy: 0 } };
+    const points = way(turned, outlines);
+    straight(points);
+    expect(points.slice(0, 4)).toEqual([50, 0, 50, -24]);
+  });
+
+  it("lines up with a parallel neighbour within the snap, and joins it again", () => {
+    const five = elbowSegmentMoved(stuck, 0, -30, outlines);
+    // The leg beside the box goes: the end's stub runs the same way.
+    const tidy = elbowTidied(five, outlines);
+    expect(tidy.legs?.map((l) => l.axis)).toEqual(["y", "x"]);
+    expect(way(tidy, outlines)).toEqual(way(five, outlines));
+    expect(elbowTidied(tidy, outlines)).toBe(tidy);
+    // Back to the height of the start: only the middle segment is left.
+    const back = elbowTidied(elbowSegmentMoved(five, 2, 46, outlines, 6), outlines);
+    expect(way(back, outlines)).toEqual([100, 50, 200, 50, 200, 250, 300, 250]);
+    expect(back.legs ?? []).toHaveLength(0);
+    // Beyond the snap it stays.
+    expect(elbowTidied(elbowSegmentMoved(five, 2, 43, outlines, 6), outlines).legs).toHaveLength(2);
+  });
+
+  it("scales a bend and the legs with a resize", () => {
     expect(transform(line({ route: "elbow", bend: 40 }), { sx: 2, sy: 2, tx: 0, ty: 0 })).toMatchObject({ bend: 80, x2: 400 });
+    const moved = elbowSegmentMoved(free, 0, -40);
+    expect(way(transform(moved, { sx: 2, sy: 3, tx: 10, ty: 0 }) as ConnectorObject)).toEqual([10, 0, 10, -120, 210, -120, 210, 300, 410, 300]);
   });
 });

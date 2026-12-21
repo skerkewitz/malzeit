@@ -24,6 +24,8 @@ finds out again each time.
   without a scenario; with `--check` it is a step of `dev/verify.py` and of CI. Scenarios a
   browser cannot show are in its `ELSEWHERE`, with the test that proves them or the reason none
   does; those of `server` are proven by `../server/tests/`.
+- `Board.tip(control)` rests the pointer on a control and gives its tooltip as
+  "Name [key] detail"; the controls have no `title` to read.
 - A test waits for the state it needs, never for a fixed time: `expect.poll` on the board, the
   room (`Person.synced`, `Person.joined`) or what the browser kept (`Board.kept`,
   `Person.roomKept`). That something did not happen is shown by something that comes after it:
@@ -41,6 +43,9 @@ finds out again each time.
   everything under `/api/` does not, so no rooms and no shared pictures. To try a room, run
   `npm run build` and then `../malzeit.sh`. The dev server sends no Content Security Policy
   either: code that breaches it works there and fails only on the build.
+- `npm run build` stamps the version, the commit and the time into the app (`src/ui/build.ts`)
+  and into `dist/build.json`, which the server reads for its page `/info`. The dev server says
+  `dev`. `public/info.css` is that page's style sheet.
 - The load test `e2e/load.spec.ts` is skipped unless asked for:
   `MALZEIT_LOAD=1 npx playwright test e2e/load.spec.ts`. It puts eight pages on a board of
   2000 objects for a minute (`MALZEIT_LOAD_SECONDS` changes that), on a server of its own on

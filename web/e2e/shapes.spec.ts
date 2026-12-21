@@ -73,7 +73,7 @@ test("Pick Line: Line in the connector's row draws a connector without heads", a
   await board.toolRow("Connector choices").getByRole("button", { name: "Line", exact: true }).click();
   await expect(board.toolRow("Connector choices").getByRole("button", { name: "Line", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(await board.tool()).toBe("Connector");
-  await expect(board.button("Connector")).toHaveAttribute("title", "Line (L)");
+  expect(await board.tip(board.button("Connector"))).toBe("Connector [L] Line");
   await board.drag([[200, 300], [500, 300]]);
   const line = (await board.objects())[0]!;
   expect(line).toMatchObject({ type: "connector", x1: 200, x2: 500 });
@@ -181,7 +181,7 @@ test.describe("Choose the shape", () => {
     await expect(board.toolRow("Shapes").getByRole("button", { name: "Cloud", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(board.toolRow("Shapes").getByRole("button", { name: "Rectangle", exact: true })).toHaveAttribute("aria-pressed", "false");
     expect(await board.tool()).toBe("Shape");
-    await expect(board.button("Shape")).toHaveAttribute("title", "Cloud (R)");
+    expect(await board.tip(board.button("Shape"))).toBe("Shape [R] Cloud");
     await board.drag([[200, 200], [400, 320]]);
     expect((await board.objects())[0]).toMatchObject({ type: "shape", shape: "cloud" });
   });
@@ -191,7 +191,7 @@ test.describe("Choose the shape", () => {
     await board.toolRow("Shapes").getByRole("button", { name: "Diamond", exact: true }).click();
     await board.frame();
     expect(await board.tool()).toBe("Shape");
-    await expect(board.button("Shape")).toHaveAttribute("title", "Diamond (R)");
+    expect(await board.tip(board.button("Shape"))).toBe("Shape [R] Diamond");
     expect(await board.objects()).toEqual([]);
   });
 
@@ -200,7 +200,7 @@ test.describe("Choose the shape", () => {
     for (const name of ["Rectangle", "Ellipse", "Diamond", "Rounded box", "Cylinder", "Cloud"]) await expect(board.style(name)).toBeVisible();
     await expect(board.style("Rectangle")).toHaveAttribute("aria-pressed", "true");
     await board.style("Cylinder").click();
-    await expect(board.button("Shape")).toHaveAttribute("title", "Cylinder (R)");
+    expect(await board.tip(board.button("Shape"))).toBe("Shape [R] Cylinder");
   });
 });
 
@@ -224,7 +224,7 @@ test.describe("Change a shape's kind", () => {
     expect(diamond).toMatchObject({ id: rect.id, shape: "diamond", x: 300, y: 300, w: 200, h: 100, text: "ok?" });
     expect(arrow).toMatchObject({ end: { id: rect.id }, x2: 500, y2: 350 });
     // The change is the shape tool's chosen shape now.
-    await expect(board.button("Shape")).toHaveAttribute("title", "Diamond (R)");
+    expect(await board.tip(board.button("Shape"))).toBe("Shape [R] Diamond");
     await board.press("Control+z");
     expect((await board.objects())[0]).toMatchObject({ shape: "rect", text: "ok?" });
   });

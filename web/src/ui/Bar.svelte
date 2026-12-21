@@ -12,11 +12,12 @@
   import type { Area, BoardObject, ConnectorStyle, Engine, EngineState, ShapeKind } from "../engine";
   import Icon from "./Icon.svelte";
   import ImageDetails from "./ImageDetails.svelte";
-  import { keyLabel } from "./keys";
+  import { KEYS, keyLabel } from "./keys";
   import LinkLine from "./LinkLine.svelte";
   import MoreMenu, { type MoreItem } from "./MoreMenu.svelte";
   import StyleControls from "./StyleControls.svelte";
   import { objectsStyle } from "./styleChoice";
+  import { tooltip } from "./tooltip";
   import { barPlace, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
 
   let {
@@ -144,8 +145,8 @@
     if (writable) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(writable) });
     if (diagram) items.push({ label: "Edit source", icon: "code", keys: "", group: 1, run: () => oneditor(diagram.id) });
     items.push(
-      { label: "Export\u2026", icon: "export", keys: keyLabel("Ctrl+Shift+E"), group: 2, run: exportThese },
-      { label: "Delete", icon: "trash", keys: "Delete", group: 3, run: () => engine.deleteObjects(ids) },
+      { label: "Export\u2026", icon: "export", keys: KEYS.export, group: 2, run: exportThese },
+      { label: "Delete", icon: "trash", keys: KEYS.delete, group: 3, run: () => engine.deleteObjects(ids) },
     );
     return items;
   });
@@ -234,11 +235,11 @@
   >
     <!-- The grip moves the bar by pointer only; the keyboard needs no moving. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <span class="ui-grip" title="Drag to move" onpointerdown={(e) => grab(e, bar, area, onmove)}><Icon name="grip" size={14} /></span>
+    <span class="ui-grip" use:tooltip={{ label: "Drag to move" }} onpointerdown={(e) => grab(e, bar, area, onmove)}><Icon name="grip" size={14} /></span>
     <StyleControls choice={style} layout="bar" oncolor={setColor} onwidth={setWidth} onkind={setKind} onfill={setFill} onconnector={setConnector} />
     {#if info.diagram}
       {@const diagram = info.diagram}
-      <button type="button" class="ui-text-btn" title="Edit the Mermaid source" onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>
+      <button type="button" class="ui-text-btn" use:tooltip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>
         <Icon name="code" size={14} />Edit source
         {#if diagram.error}<span class="error-dot" role="status" aria-label="The source has an error"></span>{/if}
       </button>
@@ -246,7 +247,7 @@
       <button
         type="button"
         class="ui-text-btn"
-        title={popPinnedHere ? "The details of this image are pinned" : "Name, description and details of the image"}
+        use:tooltip={{ label: "Details", detail: popPinnedHere ? "Pinned for this image" : "Name, description and size of the image" }}
         aria-expanded={details || popPinnedHere}
         onmousedown={keepFocus}
         onclick={() => (popPinnedHere ? onshowpinned(image.id) : details ? closeDetails() : (details = true))}
@@ -255,14 +256,14 @@
       </button>
     {/if}
     {#if style.kind || info.diagram || image}<span class="ui-divider"></span>{/if}
-    <button type="button" class="ui-icon-btn ui-small" title="Delete (Del)" aria-label="Delete" onmousedown={keepFocus} onclick={() => engine.deleteObjects(ids)}>
+    <button type="button" class="ui-icon-btn ui-small" use:tooltip={{ label: "Delete", key: KEYS.delete }} aria-label="Delete" onmousedown={keepFocus} onclick={() => engine.deleteObjects(ids)}>
       <Icon name="trash" size={15} />
     </button>
     <MoreMenu items={more} />
     <button
       type="button"
       class="ui-icon-btn ui-small ui-pin"
-      title={pinned ? "Unpin and close" : "Pin here: stays open for these objects"}
+      use:tooltip={pinned ? { label: "Unpin and close" } : { label: "Pin here", detail: "Stays open for these objects" }}
       aria-label="Pin the quick bar"
       aria-pressed={pinned}
       onmousedown={keepFocus}

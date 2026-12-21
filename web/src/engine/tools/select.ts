@@ -1,7 +1,7 @@
 // The Select and Lasso tools: pick objects, move them, resize them, move the ends of a line
 // (selection and move-and-resize specs, design of add-selection).
 import type { Change } from "../board";
-import { elbowHandle, elbowMovedTo, nearestOnLine, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
+import { elbowSegmentAt, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
 import { bindTo, followUps, outlinesIn, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
 import { constrainLine } from "../geometry";
 import { hits, insideShape } from "../hit";
@@ -14,6 +14,8 @@ import type { Point, Tool, ToolContext } from "./tool";
 
 /** Presses and releases closer than this many screen pixels are clicks. */
 export const CLICK_DISTANCE = 3;
+/** Within this many screen pixels a moved segment of an elbow lines up with a parallel one. */
+const LINE_UP = 6;
 /** The smallest side a resized selection keeps, in screen pixels. */
 export const MIN_SIZE = 8;
 
@@ -26,8 +28,9 @@ type Drag =
   | { kind: "move"; start: Point; originals: BoardObject[] }
   | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; keepRatio: boolean; shift: boolean; last: Point }
   | { kind: "end"; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; target: Target | null }
-  /** An elbow's middle segment, moved across from where `grab` was. */
-  | { kind: "elbow"; start: Point; original: ConnectorObject; grab: Point }
+  /** A segment of an elbow, moved across; nothing changes until the pointer has `moved` past a
+   * click. */
+  | { kind: "elbow"; start: Point; original: ConnectorObject; handle: ElbowHandle; moved: boolean }
   /** A control point of `shaped`, which is `original` or `original` with the point just added;
    * nothing changes until the pointer has `moved` past a click. */
   | { kind: "point"; start: Point; original: ConnectorObject; shaped: ConnectorObject; index: number; grab: Point; moved: boolean }
@@ -126,12 +129,13 @@ export class SelectTool implements Tool {
         drag.last = p;
         this.endTo();
         return;
-      case "elbow":
-        this.put(
-          [elbowMovedTo(drag.original, { x: drag.grab.x + p.x - drag.start.x, y: drag.grab.y + p.y - drag.start.y }, outlinesIn(drag.original, this.ctx.board.objects, this.ctx.measure))],
-          false,
-        );
+      case "elbow": {
+        if (!drag.moved && this.distance(drag.start, p) < CLICK_DISTANCE) return;
+        drag.moved = true;
+        const { axis, segment, place } = drag.handle;
+        this.put([elbowSegmentMoved(drag.original, segment, place + p[axis] - drag.start[axis], this.outlines(drag.original), LINE_UP / this.ctx.view().zoom)], false);
         return;
+      }
       case "point":
         if (!drag.moved && this.distance(drag.start, p) < CLICK_DISTANCE) return;
         drag.moved = true;
@@ -166,8 +170,11 @@ export class SelectTool implements Tool {
       case "resize":
         this.recordChanges(drag.originals);
         return;
-      case "end":
       case "elbow":
+        if (drag.moved) this.finishElbow(drag.original);
+        this.recordChanges([drag.original]);
+        return;
+      case "end":
       case "point":
         this.recordChanges([drag.original]);
         return;
@@ -253,7 +260,8 @@ export class SelectTool implements Tool {
     if (handle?.kind === "resize") {
       const { corner, anchor } = handle;
       this.hovered = (corner.x - anchor.x) * (corner.y - anchor.y) > 0 ? "nwse-resize" : "nesw-resize";
-    } else if (handle?.kind === "end" || handle?.kind === "elbow" || handle?.kind === "point") this.hovered = "move";
+    } else if (handle?.kind === "elbow") this.hovered = handle.handle.axis === "x" ? "ew-resize" : "ns-resize";
+    else if (handle?.kind === "end" || handle?.kind === "point") this.hovered = "move";
     else {
       const target = this.objectAt(p);
       this.hovered = target && (!this.lasso || this.ctx.selection.has(target.id)) ? "move" : "default";
@@ -366,8 +374,8 @@ export class SelectTool implements Tool {
         const added = withPointAdded(line, segment.segment, 0.5, segment);
         return { kind: "point", start: p, original: line, shaped: added.connector, index: added.index, grab: { x: segment.x, y: segment.y }, moved: false };
       }
-      if (handles.elbow && near(handles.elbow)) return { kind: "elbow", start: p, original: line, grab: handles.elbow };
-      return null;
+      const elbow = handles.elbow.find(near);
+      return elbow ? { kind: "elbow", start: p, original: line, handle: elbow, moved: false } : null;
     }
     const box = boundsOf(selectedObjects(board.objects, selection), measure);
     if (!box) return null;
@@ -394,20 +402,32 @@ export class SelectTool implements Tool {
   }
 
   /** The drag that reshapes the connector `id` pressed at `start`, when it is the only selected
-   * object and an end of it sticks: a new control point there, or an elbow's middle segment
-   * moved across; null when the drag should move it. */
+   * object and an end of it sticks: a new control point there, or the segment of an elbow
+   * there moved across; null when the drag should move it. */
   private reshapeDrag(start: Point, id: string): Drag | null {
-    const { board, selection, measure } = this.ctx;
+    const { board, selection } = this.ctx;
     const line = singleLine(board.objects, selection);
     if (!line || line.id !== id || (!line.start && !line.end)) return null;
     if (line.route === "elbow") {
-      const grab = elbowHandle(line, outlinesIn(line, board.objects, measure));
-      // An elbow with one turn has nothing to move; it stays as it is.
-      return grab ? { kind: "elbow", start, original: line, grab } : { kind: "swallowed" };
+      const handle = elbowSegmentAt(line, start, this.outlines(line));
+      return handle ? { kind: "elbow", start, original: line, handle, moved: true } : { kind: "swallowed" };
     }
     const { segment, f } = nearestOnLine(line, start);
     const added = withPointAdded(line, segment, f, start);
     return { kind: "point", start, original: line, shaped: added.connector, index: added.index, grab: start, moved: true };
+  }
+
+  private outlines(line: ConnectorObject) {
+    return outlinesIn(line, this.ctx.board.objects, this.ctx.measure);
+  }
+
+  /** Drops the segments a drag of the elbow `original` left without a use, and leaves the elbow as
+   * it was when it runs the same way as before. */
+  private finishElbow(original: ConnectorObject): void {
+    const now = this.ctx.board.objects.find((o) => o.id === original.id);
+    if (now?.type !== "connector") return;
+    const outlines = this.outlines(original);
+    this.put([sameWay(now, original, outlines) ? original : elbowTidied(now, outlines)], false);
   }
 
   /** Removes the control point of the single selected connector at `p`, if there is one, as one

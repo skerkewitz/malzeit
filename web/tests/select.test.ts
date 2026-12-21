@@ -1,7 +1,7 @@
 // The Select and Lasso tools without a browser: picking, moving, resizing, the ends of a line,
 // and what a double-click opens (selection, move-and-resize and connectors specs).
 import { describe, expect, it } from "vitest";
-import { controlPoints } from "../src/engine/connectorPath";
+import { connectorGeometry, controlPoints } from "../src/engine/connectorPath";
 import { selectionFrame } from "../src/engine/tools/handles";
 import { SelectTool } from "../src/engine/tools/select";
 import type { Point } from "../src/engine/tools/tool";
@@ -210,7 +210,7 @@ describe("SelectTool: moving and resizing", () => {
     expect(ctx.at("l")).not.toHaveProperty("via");
   });
 
-  it("slides the middle of a stuck elbow when its body is dragged, and leaves an elbow with one turn", () => {
+  it("slides the segment of a stuck elbow its body is dragged by, and adds segments at one with a single turn", () => {
     const elbow: BoardObject = { ...(segment("l", 100, 50, 200, 400) as ConnectorObject), route: "elbow", start: { id: "a", fx: 1, fy: 0.5 } };
     const ctx = fakeToolContext([box("a", 0, 0), elbow]);
     ctx.selection.add("l");
@@ -219,7 +219,17 @@ describe("SelectTool: moving and resizing", () => {
       { x: 150, y: 50 },
       { x: 150, y: 90 },
     ]);
-    expect(ctx.at("l")).toBe(elbow);
+    // Its first segment, moved 40 down: out of the box, down, across, and down to the end.
+    expect(connectorGeometry(ctx.at("l") as ConnectorObject, { start: [0, 0, 100, 0, 100, 100, 0, 100], end: null }).line).toEqual([100, 50, 124, 50, 124, 90, 200, 90, 200, 400]);
+    // A slip that ends where the segment was changes nothing.
+    const still = fakeToolContext([box("a", 0, 0), elbow]);
+    still.selection.add("l");
+    drag(new SelectTool(still, false), [
+      { x: 150, y: 50 },
+      { x: 150, y: 54 },
+    ]);
+    expect(still.at("l")).toEqual(elbow);
+    expect(still.ops).toEqual([]);
     const twoTurns: BoardObject = { ...elbow, end: { id: "b", fx: 0, fy: 0.5 }, x2: 400, y2: 250 };
     const ctx2 = fakeToolContext([box("a", 0, 0), box("b", 400, 200), twoTurns]);
     ctx2.selection.add("l");

@@ -26,6 +26,7 @@ about 95% of the time.
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
 sits at the edge: zoom and undo at the bottom left, the inspector on the right. What is used a
 few times a session goes into the menu at the top left: open, save, export, a new board or room.
+The version is the menu's last item, with the longer one on the server's page `/info`.
 
 **One button for a family of tools.** The six shapes share one toolbar button with one key,
 `R`: the button shows the shape last chosen. Line and arrow share the connector button the same
@@ -49,7 +50,10 @@ selection is for things that stay open, such as an image's details.
 
 **Show the keys.** Every tool button shows its key, and the menus show the keys of their items.
 People learn the keys by seeing them, and in a call the hands are on the mouse most of the time,
-so a button is never only reachable by key.
+so a button is never only reachable by key. Every control has a tooltip with its name and its
+key, and with the current setting in a second line where that matters, such as the pen's colour
+and width; the key comes from the same place as the one in the menus. Tooltips are white like
+the panels: colour would look like a state.
 
 **Never cover what is being edited.** The quick bar goes above the selection, below it when
 there is no room above, and inside the board in any case. Popovers and the Mermaid source
@@ -108,5 +112,7 @@ Ask, in this order:
    times a session, or into the inspector's room section if it is about the people.
 5. **Does it open something larger, an editor or a dialog?** Then it opens beside the object it
    belongs to, or in the middle of the board if it belongs to none.
+
+Every control gets a tooltip (`use:tooltip` in `web/src/ui/tooltip.ts`), never a `title`.
 
 A control that fits none of these is a sign that the feature needs thought before a place.
