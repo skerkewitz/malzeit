@@ -17,6 +17,9 @@ export const DEFAULT_SNAPPING: Snapping = { objects: true, grid: false };
 
 /** Within this many screen pixels an edge or middle lines up with another. */
 export const SNAP_REACH = 6;
+/** A pen stroke at least this many screen pixels wide and high is something to snap to: a drawn
+ * circle is, a letter of handwriting is not. */
+export const MIN_STROKE_TARGET = 40;
 /** The side of the grid's squares, in canvas units at 100%, and the least it takes on screen. */
 export const GRID_STEP = 20;
 const MIN_GRID_PIXELS = 10;
@@ -109,12 +112,12 @@ export function guidesOf(box: Box, boxes: readonly Box[]): Guide[] {
 }
 
 /**
- * The boxes things snap to: each object or group in `area` that has none of `moving`. Pen
- * strokes and connectors are left out, or every letter of handwriting would pull; locked objects
- * are in, as a screenshot is worth lining up with. With something picked inside a group, the
- * other members count one by one.
+ * The boxes things snap to: each object or group in `area` that has none of `moving`.
+ * Connectors are left out, and so are pen strokes less than `minStroke` wide or high, or every
+ * letter of handwriting would pull; locked objects are in, as a screenshot is worth lining up
+ * with. With something picked inside a group, the other members count one by one.
  */
-export function snapBoxes(objects: readonly BoardObject[], moving: ReadonlySet<string>, area: Box, measure: Measure): Box[] {
+export function snapBoxes(objects: readonly BoardObject[], moving: ReadonlySet<string>, area: Box, minStroke: number, measure: Measure): Box[] {
   const groups = new Groups(objects);
   const context = groups.context(moving);
   const byId = new Map(objects.map((o) => [o.id, o] as [string, BoardObject]));
@@ -125,16 +128,12 @@ export function snapBoxes(objects: readonly BoardObject[], moving: ReadonlySet<s
     const unit = groups.unit(o.id, context);
     for (const id of unit) seen.add(id);
     if ([...unit].some((id) => moving.has(id))) continue;
-    if (unit.size === 1 && isLoose(o)) continue;
+    if (unit.size === 1 && o.type === "connector") continue;
     const box = boundsOf([...unit].map((id) => byId.get(id)!), measure)!;
+    if (unit.size === 1 && o.type === "stroke" && Math.min(box.w, box.h) < minStroke) continue;
     if (box.x <= area.x + area.w && box.x + box.w >= area.x && box.y <= area.y + area.h && box.y + box.h >= area.y) out.push(box);
   }
   return out;
-}
-
-/** Whether `o` has no box worth lining up: a pen stroke or a connector. */
-export function isLoose(o: BoardObject): boolean {
-  return o.type === "stroke" || o.type === "connector";
 }
 
 const GUIDE_COLOR = "#e64980";

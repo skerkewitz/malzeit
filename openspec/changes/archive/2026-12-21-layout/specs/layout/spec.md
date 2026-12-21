@@ -17,6 +17,10 @@ itself.
 - **WHEN** a group of two rectangles and a note are selected and the user chooses Align top
 - **THEN** the top of the group and of the note are level, and the two rectangles lie to each other as before
 
+#### Scenario: Align hand-drawn circles
+- **WHEN** two circles drawn with the pen are selected and the user presses Alt+A
+- **THEN** the left edges of the boxes around them are the same
+
 #### Scenario: Arrows follow
 - **WHEN** two rectangles joined by an arrow are selected with the arrow, and the user chooses Align middle
 - **THEN** the rectangles' middles are level, and the arrow still sticks to both
@@ -33,9 +37,9 @@ Align says of groups, locked objects and connectors SHALL hold here too.
 ### Requirement: Snap to objects
 While snapping to objects is on, an edge of what is moved, resized or drawn as a shape that comes
 within 6 screen pixels of an edge of an object in view SHALL lie on it; a moved middle SHALL snap to
-middles in the same way. A group SHALL count as one object. Pen strokes and connectors SHALL be
-nothing to snap to, and SHALL not snap to objects when only they are moved. A thin line SHALL show
-along each edge and middle in common during the drag.
+middles in the same way. A group SHALL count as one object, a pen stroke as the box around it.
+Nothing SHALL snap to connectors or to strokes under 40 screen pixels wide or high; connectors moved
+alone SHALL not snap to objects. A thin line SHALL show each edge and middle in common.
 
 #### Scenario: Move beside another
 - **WHEN** the user drags a rectangle so that its left edge is 4 pixels from the left edge of another
@@ -53,16 +57,24 @@ along each edge and middle in common during the drag.
 - **WHEN** the user drags the bottom right handle of a rectangle to 5 pixels short of the right edge of one below it
 - **THEN** the right edges are in line
 
-#### Scenario: Handwriting is free
-- **WHEN** the user moves a pen stroke next to a rectangle
+#### Scenario: Move a hand-drawn circle
+- **WHEN** the user drags a circle drawn with the pen so that its left edge is 3 pixels from the left edge of a rectangle
+- **THEN** the left edges are the same
+
+#### Scenario: Line up with a hand-drawn circle
+- **WHEN** the user drags a rectangle so that its left edge is 4 pixels from the left edge of a large circle drawn with the pen
+- **THEN** the left edges are the same
+
+#### Scenario: Handwriting does not pull
+- **WHEN** the user drags a rectangle so that its left edge is 4 pixels from the left edge of a handwritten letter 20 pixels wide
 - **THEN** it goes exactly as far as the pointer
 
 ### Requirement: The grid
 The grid SHALL be off until it is switched on, with G or its button. While on, thin grey lines SHALL
 show 20 canvas units apart, twice as far each time they would be less than 10 screen pixels apart.
 What is moved SHALL have its top left corner on the lines, and so SHALL a new note; corners being
-drawn or resized, and ends of connectors that stick to nothing, SHALL lie on them. Pen strokes SHALL
-ignore the grid. An object within reach SHALL win over the grid.
+drawn or resized, and ends of connectors that stick to nothing, SHALL lie on them. Drawing with the
+pen SHALL ignore the grid. An object within reach SHALL win over the grid.
 
 #### Scenario: Switch the grid on
 - **WHEN** malzeit is opened for the first time and the user presses G
@@ -75,6 +87,10 @@ ignore the grid. An object within reach SHALL win over the grid.
 #### Scenario: Move and place on the grid
 - **WHEN** the grid is on, the user moves a rectangle, and places a note
 - **THEN** the top left corner of each is on a crossing of the grid
+
+#### Scenario: A hand-drawn circle on the grid
+- **WHEN** the grid is on, the user draws a circle with the pen and then moves it
+- **THEN** it is where the pen drew it at first, and after the move the top left corner of the box around it is on a crossing of the grid
 
 #### Scenario: A line on the grid
 - **WHEN** the grid is on and the user draws a line on an empty part of the board

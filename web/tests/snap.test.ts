@@ -8,6 +8,7 @@ import { box, drag, fakeToolContext, measure, segment } from "./fakeToolContext"
 
 const target = { x: 100, y: 100, w: 50, h: 50 };
 const near = { boxes: [target], step: null };
+const stroke = (id: string, x1: number, y1: number, x2: number, y2: number) => ({ id, type: "stroke", points: [x1, y1, x2, y2], color: "#000", width: 2 }) as BoardObject;
 const AREA = { x: 0, y: 0, w: 1000, h: 800 };
 
 describe("snapBox", () => {
@@ -47,26 +48,29 @@ describe("snapBoxes", () => {
     { ...box("b", 50, 50, 10, 10), ...group },
     box("far", 5000, 0, 10, 10),
     segment("line", 0, 0, 100, 100),
+    stroke("letter", 400, 400, 420, 460),
+    stroke("circle", 500, 500, 560, 560),
     { ...box("locked", 300, 300, 10, 10), locked: true },
     box("m", 200, 200, 10, 10),
   ] as BoardObject[];
 
-  it("counts a group as one and leaves out lines, what moves and what is out of view", () => {
-    expect(snapBoxes(objects, new Set(["m"]), AREA, measure)).toEqual([
+  it("counts a group as one and leaves out lines, small strokes, what moves and what is out of view", () => {
+    expect(snapBoxes(objects, new Set(["m"]), AREA, 40, measure)).toEqual([
       { x: 0, y: 0, w: 60, h: 60 },
+      { x: 500, y: 500, w: 60, h: 60 },
       { x: 300, y: 300, w: 10, h: 10 },
     ]);
   });
 
   it("counts the other members one by one inside a group", () => {
-    expect(snapBoxes(objects, new Set(["a"]), AREA, measure)).toContainEqual({ x: 50, y: 50, w: 10, h: 10 });
+    expect(snapBoxes(objects, new Set(["a"]), AREA, 40, measure)).toContainEqual({ x: 50, y: 50, w: 10, h: 10 });
   });
 });
 
 describe("tools", () => {
   const withTargets = (objects: BoardObject[], step: number | null, zoom = 1) => {
     const ctx = fakeToolContext(objects, { x: 0, y: 0, zoom });
-    ctx.snapTargets = (moving) => ({ boxes: step ? [] : snapBoxes(objects, moving, AREA, measure), step });
+    ctx.snapTargets = (moving) => ({ boxes: step ? [] : snapBoxes(objects, moving, AREA, 40, measure), step });
     return ctx;
   };
 

@@ -7,7 +7,7 @@ import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
 import { grown } from "../shapes";
-import { drawGuides, guidesOf, isLoose, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
+import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
 import type { BoardObject, ConnectorObject } from "../types";
 import { ERASER_REACH } from "./eraser";
@@ -538,12 +538,10 @@ export class SelectTool implements Tool {
     this.showGuides(drag.originals, drag.targets);
   }
 
-  /** What `originals` snap to. Pen strokes alone go exactly where they are put, and connectors
-   * alone line up only with the grid. */
+  /** What `originals` snap to. Connectors alone line up only with the grid. */
   private targetsFor(originals: readonly BoardObject[]): SnapTargets {
-    if (originals.every((o) => o.type === "stroke")) return { boxes: [], step: null };
     const targets = this.ctx.snapTargets(new Set(originals.map((o) => o.id)));
-    return originals.every(isLoose) ? { ...targets, boxes: [] } : targets;
+    return originals.every((o) => o.type === "connector") ? { ...targets, boxes: [] } : targets;
   }
 
   private showGuides(originals: readonly BoardObject[], targets: SnapTargets): void {

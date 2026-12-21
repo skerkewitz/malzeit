@@ -29,6 +29,19 @@ async function boxOf(board: Board, id: string): Promise<[number, number, number,
   return [o.x, o.y, o.w, o.h];
 }
 
+/** A closed pen stroke through the middles of the sides of the square at (x, y); its id. */
+async function scribble(board: Board, x: number, y: number, size: number): Promise<string> {
+  const half = size / 2;
+  await board.press("p");
+  await board.drag([[x, y + half], [x + half, y], [x + size, y + half], [x + half, y + size], [x, y + half]]);
+  return (await board.ids()).at(-1)!;
+}
+
+async function strokeBox(board: Board, id: string): Promise<{ x: number; y: number }> {
+  const points = (await board.objects()).find((o) => o.id === id)!.points as number[];
+  return { x: Math.min(...points.filter((_, i) => i % 2 === 0)), y: Math.min(...points.filter((_, i) => i % 2 === 1)) };
+}
+
 /** How many of the pixels between (x, y1) and (x, y2) have the colour of the guide lines. */
 async function guideAt(board: Board, x: number, y1: number, y2: number): Promise<number> {
   return board.page.evaluate(
@@ -176,6 +189,15 @@ test("Align in the inspector: Align left works, Distribute is disabled for two",
   expect((await boxes(board)).map((o) => o.x)).toEqual([200, 200]);
 });
 
+test("Align hand-drawn circles: the left edges of their boxes meet", async ({ board }) => {
+  const a = await scribble(board, 300, 200, 80);
+  const b = await scribble(board, 450, 400, 60);
+  await board.press("Control+a");
+  await board.press("Alt+a");
+  expect((await strokeBox(board, a)).x).toBeCloseTo(300, 1);
+  expect((await strokeBox(board, b)).x).toBeCloseTo(300, 1);
+});
+
 // --- snapping to objects ---------------------------------------------------------------------
 
 test("Move beside another: the left edges meet, with a line while the button is down", async ({ board, page }) => {
@@ -221,15 +243,23 @@ test("Resize to an edge: the right edges are in line", async ({ board }) => {
   expect(await boxOf(board, id)).toEqual([200, 200, 200, 86]);
 });
 
-test("Handwriting is free: a stroke goes as far as the pointer", async ({ board }) => {
-  await rect(board, 200, 200, 300, 300);
-  await board.press("p");
-  await board.drag([[500, 400], [520, 440], [540, 400]]);
-  const before = ((await board.objects())[1].points as number[]).slice();
+test("Move a hand-drawn circle: its left edge meets the rectangle's", async ({ board }) => {
+  await rect(board, 200, 200, 300, 260);
+  const id = await scribble(board, 500, 400, 80);
   await board.press("v");
-  await board.drag([[500, 400], [203, 400]], { steps: 8 });
-  const after = (await board.objects())[1].points as number[];
-  expect(after[0] - before[0]).toBeCloseTo(-297, 5);
+  await board.drag([[500, 440], [203, 440]], { steps: 8 });
+  expect((await strokeBox(board, id)).x).toBeCloseTo(200, 1);
+});
+
+test("Line up with a hand-drawn circle; Handwriting does not pull: a large stroke attracts a rectangle, a small one does not", async ({ board }) => {
+  await scribble(board, 300, 200, 80);
+  await scribble(board, 500, 200, 20);
+  const id = await rect(board, 600, 400, 640, 430);
+  await board.press("v");
+  await board.drag([[600, 415], [504, 415]], { steps: 8 });
+  expect((await boxOf(board, id))[0]).toBe(504);
+  await board.drag([[504, 415], [304, 415]], { steps: 8 });
+  expect((await boxOf(board, id))[0]).toBeCloseTo(300, 1);
 });
 
 test("Hold Ctrl: the rectangle stays 4 pixels off, and no line shows", async ({ board, page }) => {
@@ -279,6 +309,16 @@ test("Move and place on the grid: both corners are on crossings", async ({ board
   expect([a.x, a.y]).toEqual([340, 220]);
   expect([a.w, a.h]).toEqual([87, 83]);
   expect([b.x, b.y]).toEqual([560, 380]);
+});
+
+test("A hand-drawn circle on the grid: drawn freely, moved onto a crossing", async ({ board }) => {
+  await board.press("g");
+  const id = await scribble(board, 307, 203, 80);
+  // Smoothing rounds off its top, so only the left end is where the pen was.
+  expect((await strokeBox(board, id)).x).toBeCloseTo(307, 1);
+  await board.press("v");
+  await board.drag([[307, 243], [431, 296]], { steps: 8 });
+  expect(await strokeBox(board, id)).toMatchObject({ x: expect.closeTo(440, 1), y: expect.closeTo(260, 1) });
 });
 
 test("A line on the grid: both ends are on crossings", async ({ board }) => {

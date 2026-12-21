@@ -18,7 +18,7 @@ import { drawObject, type DiagramLook, type PictureLook } from "./render";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
-import { DEFAULT_SNAPPING, drawGrid, gridStep, snapBoxes, type Snapping } from "./snap";
+import { DEFAULT_SNAPPING, drawGrid, gridStep, MIN_STROKE_TARGET, snapBoxes, type Snapping } from "./snap";
 import { FILL_PATTERN, isShapeKind } from "./shapes";
 import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, textSizeFor, WIDTHS, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
@@ -378,7 +378,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     pen: () => pen,
     recognition: () => recognition,
     snapTargets: (moving) => ({
-      boxes: snapping.objects ? snapBoxes(board.objects, moving, visibleArea(), measure) : [],
+      boxes: snapping.objects ? snapBoxes(board.objects, moving, visibleArea(), MIN_STROKE_TARGET / view.zoom, measure) : [],
       step: snapping.grid ? gridStep(view.zoom) : null,
     }),
     changeCount: () => ownChanges,
