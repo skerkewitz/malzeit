@@ -160,10 +160,10 @@ choices in a small menu below the button, which closes after a pick (see "Connec
 
 ### Requirement: The More menu
 More SHALL open a menu of actions on the bar's objects, each with its key (Command for Ctrl on
-macOS): Copy (Ctrl+C), Cut (Ctrl+X) and Duplicate (Ctrl+D); Edit text (Enter) when the objects
-are one shape, note or text, and Edit source for one Mermaid diagram; the arranging
-items; Export… (Ctrl+Shift+E); and Delete (Delete) last. An item SHALL do what its key does, to the bar's objects also on a pinned
-bar, and close the menu. Escape or a click elsewhere SHALL close it without doing anything.
+macOS): Copy (Ctrl+C), Cut (Ctrl+X), Duplicate (Ctrl+D); Edit text (Enter) for one shape, note or
+text, Edit source for one Mermaid diagram, Rename for one frame; the arranging items; Export…
+(Ctrl+Shift+E); and Delete (Delete) last. An item SHALL do what its key does, to the bar's objects
+also on a pinned bar, and close the menu. Escape or a click elsewhere SHALL only close it.
 
 #### Scenario: The items and their keys
 - **WHEN** one rectangle is selected and the user opens More in its quick bar
@@ -200,6 +200,10 @@ bar, and close the menu. Escape or a click elsewhere SHALL close it without doin
 #### Scenario: Edit text for a note
 - **WHEN** one note is selected and the user opens More and chooses Edit text and types "s"
 - **THEN** the note is open for writing and its text ends in "s"
+
+#### Scenario: The items of a frame
+- **WHEN** one frame is selected and the user opens More
+- **THEN** the menu shows Rename Enter and Remove frame Ctrl+Shift+G, and neither Edit text nor Group
 
 ### Requirement: Arranging in the More menu
 Between editing and Export…, More SHALL hold Group (Ctrl+G) when the bar's objects are more than one

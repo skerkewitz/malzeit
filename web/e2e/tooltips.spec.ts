@@ -54,7 +54,7 @@ test("With the keyboard: Tab to a control shows its tooltip, tied to it, and Tab
   await expect(tooltip(page)).toHaveText(/^Note/);
   await expect(board.button("Note")).toHaveAccessibleDescription("N Yellow");
   await page.keyboard.press("Tab");
-  await expect(tooltip(page)).toHaveText(/^Eraser/);
+  await expect(tooltip(page)).toHaveText(/^Frame/);
   await expect(board.button("Note")).toHaveAccessibleDescription("");
 });
 

@@ -43,8 +43,8 @@ export function fromHtml(html: string): { objects: BoardObject[]; pictures: Pict
 }
 
 /**
- * Copies of `objects` to add to the board: new ids, also for their groups, bindings kept only
- * between the copies, unlocked, on top, and moved so that the centre of their bounds is at
+ * Copies of `objects` to add to the board: new ids, also for their groups, bindings and frames
+ * kept only between the copies, unlocked, on top, and moved so that the centre of their bounds is at
  * (cx, cy).
  */
 export function copiesAt(objects: BoardObject[], cx: number, cy: number, measure: Measure): BoardObject[] {
@@ -56,6 +56,9 @@ export function copiesAt(objects: BoardObject[], cx: number, cy: number, measure
     const copy = { ...transform(o, t), id: ids.get(o.id)! };
     delete copy.locked;
     delete copy.order;
+    const frame = copy.frame && ids.get(copy.frame);
+    if (frame) copy.frame = frame;
+    else delete copy.frame;
     if (copy.groups) copy.groups = copy.groups.map((g) => groupIds.get(g) ?? groupIds.set(g, newId()).get(g)!);
     if (copy.type !== "connector") return copy;
     for (const which of ["start", "end"] as const) {

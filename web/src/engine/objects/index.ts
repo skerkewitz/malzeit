@@ -2,6 +2,7 @@
 import type { BoardObject } from "../types";
 import { connector } from "./connector";
 import type { ObjectDefinition } from "./definition";
+import { frame } from "./frame";
 import { image } from "./image";
 import { mermaid } from "./mermaid";
 import { note } from "./note";
@@ -11,7 +12,7 @@ import { text } from "./text";
 
 type Definitions = { [K in BoardObject["type"]]: ObjectDefinition<Extract<BoardObject, { type: K }>> };
 
-const DEFINITIONS: Definitions = { stroke, connector, shape, text, note, mermaid, image };
+const DEFINITIONS: Definitions = { stroke, connector, shape, text, note, mermaid, image, frame };
 
 /** The names older versions gave types that are now kinds of another (ADR-6HPC35GD,
  * ADR-6HRP3AY2); the type's check takes them. */

@@ -9,8 +9,10 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
+  import { GRID_SIZES, NO_GRID, stepOf } from "./gridSizes";
   import type { Area, ArrangeCommand, BoardObject, ConnectorStyle, Engine, EngineState, ShapeKind } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
+  import ChoiceMenu from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
   import ImageDetails from "./ImageDetails.svelte";
   import { KEYS, keyLabel } from "./keys";
@@ -144,6 +146,7 @@
   let more: MoreItem[] = $derived.by(() => {
     const only = objects.length === 1 ? objects[0] : null;
     const writable = only && (only.type === "shape" || only.type === "note" || only.type === "text") ? only.id : null;
+    const { frame } = info;
     const diagram = info.diagram;
     const copy: MoreItem = { label: "Copy", icon: "copy", keys: keyLabel("Ctrl+C"), group: 0, run: () => engine.copyObjects(ids, false) };
     const duplicate: MoreItem = { label: "Duplicate", icon: "duplicate", keys: keyLabel("Ctrl+D"), group: 0, run: () => engine.duplicate(ids) };
@@ -152,8 +155,10 @@
     const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate];
     if (writable) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(writable) });
     if (diagram) items.push({ label: "Edit source", icon: "code", keys: "", group: 1, run: () => oneditor(diagram.id) });
+    if (frame) items.push({ label: "Rename", icon: "edit", keys: KEYS.rename, group: 1, run: () => engine.writeText(frame.id) });
     if (info.selection.groupable) items.push({ label: "Group", icon: "group", keys: KEYS.group, group: 2, run: arrange("group") });
     if (info.selection.grouped) items.push({ label: "Ungroup", icon: "ungroup", keys: KEYS.ungroup, group: 2, run: arrange("ungroup") });
+    if (info.selection.onlyFrames) items.push({ label: objects.length > 1 ? "Remove frames" : "Remove frame", icon: "ungroup", keys: KEYS.ungroup, group: 2, run: arrange("ungroup") });
     items.push(
       { label: "Bring to front", icon: "front", keys: KEYS.front, group: 2, run: arrange("front") },
       { label: "Bring forward", icon: "forward", keys: KEYS.forward, group: 2, run: arrange("forward") },
@@ -285,7 +290,20 @@
           <Icon name="info" size={14} />Details
         </button>
       {/if}
-      {#if style.kind || info.diagram || image}<span class="ui-divider"></span>{/if}
+      {#if info.frame}
+        {@const { id, grid } = info.frame}
+        <ChoiceMenu
+          label="Frame grid"
+          tip={{ label: "Frame grid", detail: "The grid inside this frame, for everyone" }}
+          items={GRID_SIZES}
+          selected={grid === null ? NO_GRID : String(grid)}
+          onpick={(value) => engine.setFrame([id], { grid: stepOf(value) })}
+          triggerClass="ui-icon-btn ui-small"
+        >
+          {#snippet trigger()}<Icon name="grid" size={15} />{/snippet}
+        </ChoiceMenu>
+      {/if}
+      {#if style.kind || info.diagram || image || info.frame}<span class="ui-divider"></span>{/if}
       {#if aligning.length}<MoreMenu items={aligning} option={{ label: KEEP_FIRST.label, on: es.keepFirst, set: (on) => engine.setKeepFirst(on) }} label="Align" icon="align" tip={{ label: "Align", detail: "Lines the objects up or spaces them evenly" }} />{/if}
       <button type="button" class="ui-icon-btn ui-small" use:tooltip={{ label: "Delete", key: KEYS.delete }} aria-label="Delete" onmousedown={keepFocus} onclick={() => engine.deleteObjects(ids)}>
         <Icon name="trash" size={15} />

@@ -19,6 +19,7 @@ export const ICONS = {
   arrow: "M5 19 19 5M10 5h9v9",
   text: "M5 6V4h14v2M12 4v16M9 20h6",
   note: "M4 4h16v10l-6 6H4zM20 14h-6v6",
+  frame: "M7 3v18M17 3v18M3 7h18M3 17h18",
   eraser: "m15 4 5 5-9 9H7l-3-3zM10 9l5 5M9 20h11",
   recognise: "M3 4h9v9H3zM16.5 11a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM14 4.5c1.5-1 3-1 4 0s1 2.5 0 3.5",
   mermaid: "M3 9h6v6H3zM15 4h6v6h-6zM15 14h6v6h-6zM9 12h3m0-5v10m0-10h3m-3 10h3",

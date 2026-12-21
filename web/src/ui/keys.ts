@@ -24,6 +24,7 @@ export const KEYS = {
   back: "PgDn",
   lock: keyLabel("Ctrl+Shift+L"),
   grid: "G",
+  rename: "Enter",
   ellipse: "O",
   line: "L",
   arrow: "A",

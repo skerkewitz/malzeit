@@ -1,10 +1,10 @@
 // tool-selection and drawing-style, and the toolbar's place from page-layout's "On load".
 import { expect, test, toolbar, kindOf } from "./fixtures";
 
-const TOOLS = ["Select", "Lasso", "Pen", "Shape", "Connector", "Text", "Note", "Eraser"];
+const TOOLS = ["Select", "Lasso", "Pen", "Shape", "Connector", "Text", "Note", "Frame", "Eraser"];
 
-test("Toolbar on load: the eight tools with their keys, the shape button showing a rectangle, the connector button an arrow, the pen pressed", async ({ board }) => {
-  for (const [name, key] of TOOLS.map((t, i) => [t, "VSPRATNE"[i]])) {
+test("Toolbar on load: the nine tools with their keys, the shape button showing a rectangle, the connector button an arrow, the pen pressed", async ({ board }) => {
+  for (const [name, key] of TOOLS.map((t, i) => [t, "VSPRATNFE"[i]])) {
     // The second line says what the tool draws next.
     const setting = { Pen: " Black, medium", Shape: " Rectangle", Connector: " Arrow", Text: " Black, medium", Note: " Yellow" }[name] ?? "";
     expect(await board.tip(board.button(name))).toBe(`${name} [${key}]${setting}`);
@@ -36,8 +36,8 @@ test("Pick a tool with the mouse: a click on a tool button picks it", async ({ b
   expect(await board.tool()).toBe("Shape");
 });
 
-test("Switch with a key; Note tool by key; Select and lasso by key: each key picks its tool", async ({ board }) => {
-  for (const [key, name] of [["r", "Shape"], ["l", "Connector"], ["o", "Shape"], ["a", "Connector"], ["t", "Text"], ["n", "Note"], ["e", "Eraser"], ["v", "Select"], ["s", "Lasso"], ["p", "Pen"]]) {
+test("Switch with a key; Note tool by key; Frame tool by key; Select and lasso by key: each key picks its tool", async ({ board }) => {
+  for (const [key, name] of [["r", "Shape"], ["l", "Connector"], ["o", "Shape"], ["a", "Connector"], ["t", "Text"], ["n", "Note"], ["f", "Frame"], ["e", "Eraser"], ["v", "Select"], ["s", "Lasso"], ["p", "Pen"]]) {
     await board.press(key);
     expect(await board.tool()).toBe(name);
   }

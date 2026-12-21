@@ -1,0 +1,77 @@
+// Writing the name of a frame where it stands, above the frame (frames spec). One operation is
+// recorded when the field closes.
+import { toScreen } from "../camera";
+import { isFrame } from "../frames";
+import { FRAME_TEXT_COLOR, MAX_FRAME_NAME, TITLE_HEIGHT, TITLE_SIZE } from "../objects/frame";
+import { LINE_HEIGHT } from "../text";
+import type { FrameObject } from "../types";
+import { EditField } from "./field";
+import type { Tool, ToolContext } from "./tool";
+
+export class FrameNamer implements Tool {
+  readonly cursor = "text";
+  private editing: { field: EditField; id: string } | null = null;
+
+  constructor(private readonly ctx: ToolContext) {}
+
+  down(): void {}
+  move(): void {}
+  up(): void {}
+  cancel(): void {}
+  preview(): void {}
+
+  busy(): boolean {
+    return false;
+  }
+
+  viewChanged(): void {
+    this.place();
+  }
+
+  /** Opens the name of the frame `id`, all of it selected. */
+  open(id: string): void {
+    this.finish();
+    const frame = this.frame(id);
+    if (!frame) return;
+    const field = new EditField(this.ctx.container, this, { label: "Frame name", wrap: false, oneLine: true });
+    field.element.maxLength = MAX_FRAME_NAME;
+    this.editing = { field, id };
+    this.ctx.editing.add(id);
+    this.ctx.sceneChanged();
+    field.focus(frame.name);
+    field.element.select();
+  }
+
+  place(): void {
+    const frame = this.editing && this.frame(this.editing.id);
+    if (!this.editing || !frame) return;
+    const { element, value } = this.editing.field;
+    const [x, y] = toScreen(this.ctx.view(), frame.x, frame.y);
+    Object.assign(element.style, {
+      left: `${x}px`,
+      top: `${y - TITLE_HEIGHT}px`,
+      width: `${Math.ceil(Math.max(60, this.ctx.measure(value, TITLE_SIZE) + TITLE_SIZE))}px`,
+      height: `${Math.ceil(TITLE_SIZE * LINE_HEIGHT)}px`,
+      fontSize: `${TITLE_SIZE}px`,
+      color: FRAME_TEXT_COLOR,
+    });
+  }
+
+  finish(): void {
+    if (!this.editing) return;
+    const { field, id } = this.editing;
+    this.editing = null;
+    field.close();
+    this.ctx.editing.delete(id);
+    const before = this.frame(id);
+    // An empty name leaves the one it had.
+    const name = field.value.replace(/\s+/g, " ").trim();
+    if (before && name && name !== before.name) this.ctx.commit({ kind: "update", items: [{ before, after: { ...before, name } }] });
+    this.ctx.sceneChanged();
+  }
+
+  private frame(id: string): FrameObject | null {
+    const o = this.ctx.board.objects.find((x) => x.id === id);
+    return o && isFrame(o) ? o : null;
+  }
+}

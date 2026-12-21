@@ -2,15 +2,17 @@
 // (selection and move-and-resize specs, design of add-selection).
 import type { Change } from "../board";
 import { elbowSegmentAt, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
-import { bindTo, followUps, outlinesIn, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
+import { bindTo, followUps, heldOutside, outlinesIn, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
+import { isFrame, joins, withContents } from "../frames";
 import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
 import { definitionOf } from "../objects";
+import { onTitle } from "../objects/frame";
 import { grown } from "../shapes";
 import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
-import type { BoardObject, ConnectorObject } from "../types";
+import type { BoardObject, ConnectorObject, FrameObject } from "../types";
 import { ERASER_REACH } from "./eraser";
 import { connectorHandles, cornersOf, drawHighlight, FRAME_GAP, HANDLE_REACH, selectedObjects, singleLine, widen } from "./handles";
 import { placesFreely, type Point, type Tool, type ToolContext } from "./tool";
@@ -51,6 +53,8 @@ export class SelectTool implements Tool {
   private readonly followed = new Map<string, BoardObject>();
   /** Ctrl is held: the drag does not snap. */
   private freely = false;
+  /** The frames that what is moved would go into now (frames spec). */
+  private entered: FrameObject[] = [];
   /** Where what is dragged lines up now (layout spec). */
   private guides: Guide[] = [];
 
@@ -119,7 +123,8 @@ export class SelectTool implements Tool {
           this.move(points, e);
           return;
         }
-        const originals = this.selectedOriginals();
+        // A frame takes what it holds along.
+        const originals = this.originalsOf(withContents(this.ctx.board.objects, this.ctx.selection));
         this.drag = { kind: "move", start: drag.start, originals, targets: this.targetsFor(originals) };
         this.moveTo(p);
         return;
@@ -165,6 +170,7 @@ export class SelectTool implements Tool {
     const drag = this.drag;
     this.drag = { kind: "none" };
     this.guides = [];
+    this.entered = [];
     const { selection } = this.ctx;
     switch (drag.kind) {
       case "pressed":
@@ -216,6 +222,7 @@ export class SelectTool implements Tool {
     const drag = this.drag;
     this.drag = { kind: "none" };
     this.guides = [];
+    this.entered = [];
     if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
     else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point") this.restore([drag.original]);
     this.ctx.previewChanged();
@@ -223,12 +230,12 @@ export class SelectTool implements Tool {
 
   /** `o` without the bindings to objects that do not move with the selection (connectors spec,
    * "Unstick"). */
-  private unbindOutside(o: BoardObject): BoardObject {
+  private unbindOutside(o: BoardObject, moving: ReadonlySet<string> = this.ctx.selection): BoardObject {
     if (o.type !== "connector") return o;
     let next = o;
     for (const which of ["start", "end"] as const) {
       const binding = next[which];
-      if (binding && !this.ctx.selection.has(binding.id)) next = withBinding(next, which, null);
+      if (binding && !moving.has(binding.id)) next = withBinding(next, which, null);
     }
     return next;
   }
@@ -237,6 +244,7 @@ export class SelectTool implements Tool {
     const drag = this.drag;
     const px = 1 / this.ctx.view().zoom;
     if (drag.kind === "end" && drag.target) drawHighlight(c, drag.target, this.ctx.measure, this.ctx.view().zoom);
+    for (const frame of this.entered) drawHighlight(c, frame, this.ctx.measure, this.ctx.view().zoom);
     drawGuides(c, this.guides, this.ctx.view().zoom);
     if (drag.kind !== "box" && drag.kind !== "lasso") return;
     c.save();
@@ -315,10 +323,10 @@ export class SelectTool implements Tool {
       this.ctx.openSourceEditor(target.id);
       return;
     }
-    if (target.type === "text" || target.type === "note") this.writeText(target.id);
+    this.writeText(target.id);
   }
 
-  /** Opens the shape, note or text `id` for writing, with nothing selected, as a double-click
+  /** Opens the shape, note, text or frame's name `id` for writing, with nothing selected, as a double-click
    * on it does (selection spec, "Double-click to write" and "Enter to write"). */
   writeText(id: string): void {
     const target = this.ctx.board.objects.find((o) => o.id === id);
@@ -326,8 +334,12 @@ export class SelectTool implements Tool {
       this.writeShape(id);
       return;
     }
-    if (target?.type !== "text" && target?.type !== "note") return;
+    if (target?.type !== "text" && target?.type !== "note" && target?.type !== "frame") return;
     this.finish();
+    if (target.type === "frame") {
+      this.writing = this.ctx.openFrameName(id);
+      return;
+    }
     this.ctx.selection.clear();
     this.ctx.selectionChanged();
     // Opened through its middle, so the text tool cannot miss it and start a new text.
@@ -374,15 +386,18 @@ export class SelectTool implements Tool {
     this.ctx.selectionChanged();
   }
 
-  /** The topmost object under `p` that `wanted` accepts, hit as by the eraser; a locked one only
+  /** The topmost object under `p` that `wanted` accepts, hit as by the eraser, a frame also at its
+   * title; a locked one only
    * with `locked`. */
   private objectAt(p: Point, wanted: (o: BoardObject) => boolean = () => true, locked = false): BoardObject | null {
     const objects = this.ctx.board.objects;
     const groups = new Groups(objects);
-    const reach = ERASER_REACH / this.ctx.view().zoom;
+    const { zoom } = this.ctx.view();
+    const reach = ERASER_REACH / zoom;
+    const onIt = (o: BoardObject) => hits(o, p.x, p.y, reach, this.ctx.measure) || (isFrame(o) && onTitle(o, p.x, p.y, this.ctx.measure, zoom));
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
-      if (wanted(o) && (locked || !groups.locked(o.id)) && !this.ctx.editing.has(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) return o;
+      if (wanted(o) && (locked || !groups.locked(o.id)) && !this.ctx.editing.has(o.id) && onIt(o)) return o;
     }
     return null;
   }
@@ -430,7 +445,7 @@ export class SelectTool implements Tool {
     const corners = cornersOf(box);
     for (let i = 0; i < 4; i++) {
       if (!near(handles[i])) continue;
-      const originals = this.selectedOriginals();
+      const originals = this.originalsOf(selection);
       return {
         kind: "resize",
         start: p,
@@ -489,8 +504,8 @@ export class SelectTool implements Tool {
     return true;
   }
 
-  private selectedOriginals(): BoardObject[] {
-    return this.ctx.board.objects.filter((o) => this.ctx.selection.has(o.id));
+  private originalsOf(ids: ReadonlySet<string>): BoardObject[] {
+    return this.ctx.board.objects.filter((o) => ids.has(o.id));
   }
 
   /** Puts objects in the place of the objects with their ids, and with `follow` moves the
@@ -526,15 +541,31 @@ export class SelectTool implements Tool {
     const drag = this.drag;
     if (drag.kind !== "move") return;
     let [dx, dy] = [p.x - drag.start.x, p.y - drag.start.y];
-    const box = !this.freely && boundsOf(drag.originals, this.ctx.measure);
+    // What a frame holds goes along, but the frame's own box is what lines up.
+    const box = !this.freely && boundsOf(selectedObjects(drag.originals, this.ctx.selection), this.ctx.measure);
     if (box) {
       const by = snapBox({ ...box, x: box.x + dx, y: box.y + dy }, drag.targets, SNAP_REACH / this.ctx.view().zoom);
       dx += by.x;
       dy += by.y;
     }
     const t = translation(dx, dy);
-    this.put(drag.originals.map((o) => this.unbindOutside(transform(o, t))));
-    this.showGuides(drag.originals, drag.targets);
+    const ids = new Set(drag.originals.map((o) => o.id));
+    // What goes along with a frame was not picked itself, so its ends hold on to what stays.
+    const { selection } = this.ctx;
+    this.put(drag.originals.map((o) => (selection.has(o.id) ? this.unbindOutside(transform(o, t), ids) : heldOutside(o, transform(o, t), ids))));
+    this.showGuides(selectedObjects(drag.originals, selection), drag.targets);
+    this.showEntered(drag.originals);
+  }
+
+  /** Shows the frames that `originals` would go into if they were let go here. */
+  private showEntered(originals: readonly BoardObject[]): void {
+    const objects = this.ctx.board.objects;
+    this.entered = [];
+    if (!objects.some(isFrame)) return;
+    const now = new Map(objects.map((o) => [o.id, o] as [string, BoardObject]));
+    const items = originals.flatMap((before) => (now.has(before.id) ? [{ before, after: now.get(before.id)! }] : []));
+    const into = new Set(joins(objects, { kind: "update", items }, this.ctx.measure).map((c) => c.after.frame));
+    this.entered = objects.filter(isFrame).filter((f) => into.has(f.id));
   }
 
   /** What `originals` snap to. Connectors alone line up only with the grid. */
@@ -594,7 +625,7 @@ export class SelectTool implements Tool {
     const zoom = this.ctx.view().zoom;
     drag.target = targetAt(this.ctx.board.objects, x, y, STICK_REACH / zoom, this.ctx.measure, this.ctx.editing);
     // An end that sticks to nothing goes onto the grid (layout spec).
-    if (!drag.target && !drag.shift && !this.freely) ({ x, y } = snapCorner({ x, y }, { boxes: [], step: this.ctx.snapTargets(new Set()).step }, 0));
+    if (!drag.target && !drag.shift && !this.freely) ({ x, y } = snapCorner({ x, y }, { ...this.ctx.snapTargets(new Set()), boxes: [] }, 0));
     const binding = drag.target && bindTo(drag.target, x, y, this.ctx.measure);
     const moved = drag.which === 1 ? { ...o, x1: x, y1: y } : { ...o, x2: x, y2: y };
     this.put([withBinding(moved, drag.which === 1 ? "start" : "end", binding)]);

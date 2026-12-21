@@ -1,6 +1,7 @@
 // The commands that arrange objects (arranging spec): group, order and lock. Like those of
 // commands.ts, each gives the operation that does it, or null when there is nothing to do.
-import type { Change, Op } from "./board";
+import { placesOf, type Change, type Op } from "./board";
+import { isFrame } from "./frames";
 import { Groups, MAX_GROUPS, withGroups } from "./groups";
 import { newId } from "./ids";
 import { keysFor } from "./order";
@@ -18,9 +19,17 @@ export function arrange(command: ArrangeCommand, objects: readonly BoardObject[]
   if (command === "lock" || command === "unlock") return setLocked(objects, groups, present, command === "lock");
   const free = groups.free(present);
   if (free.size === 0) return null;
-  if (command === "group") return group(objects, groups, free);
-  if (command === "ungroup") return ungroup(objects, groups, free);
-  return reorder(command, objects, free, measure);
+  const frames = objects.filter((o) => isFrame(o) && free.has(o.id));
+  const others = new Set([...free].filter((id) => !frames.some((f) => f.id === id)));
+  if (command === "group") return group(objects, groups, others);
+  // Frames alone go and leave what they hold (frames spec); with others, those are taken apart.
+  if (command === "ungroup") return others.size ? ungroup(objects, groups, others) : { kind: "remove", items: placesOf(objects, free) };
+  // Frames lie below all others, so each kind has an order of its own.
+  const ops = [
+    reorder(command, objects.filter(isFrame), free, measure),
+    reorder(command, objects.filter((o) => !isFrame(o)), others, measure),
+  ].filter((op) => op !== null);
+  return ops.length > 1 ? { kind: "batch", ops } : (ops[0] ?? null);
 }
 
 function update(objects: readonly BoardObject[], change: (o: BoardObject) => BoardObject): Op | null {

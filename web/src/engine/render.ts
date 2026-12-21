@@ -16,7 +16,7 @@ const SOLID: number[] = [];
 
 /** Draws `o`. `withoutText` leaves out a note's or shape's text while it is being written in
  * the field; `look` says what each diagram shows and `picture` what each image shows, a grey box
- * without them. */
+ * without them. At `zoom`, a frame's title and line are as large on screen as at 100%. */
 export function drawObject(
   ctx: CanvasRenderingContext2D,
   o: BoardObject,
@@ -24,13 +24,15 @@ export function drawObject(
   withoutText = false,
   look?: DiagramLook,
   picture?: PictureLook,
+  zoom = 1,
 ): void {
-  definitionOf(o).draw(new CanvasPainter(ctx, look, picture), o, measure, withoutText);
+  definitionOf(o).draw(new CanvasPainter(ctx, 1 / zoom, look, picture), o, measure, withoutText);
 }
 
 class CanvasPainter implements Painter {
   constructor(
     private readonly ctx: CanvasRenderingContext2D,
+    readonly pixel: number,
     private readonly look?: DiagramLook,
     private readonly picture?: PictureLook,
   ) {}

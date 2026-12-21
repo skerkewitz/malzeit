@@ -27,7 +27,7 @@
 
   const keyOf = Object.fromEntries(Object.entries(TOOL_KEYS).map(([key, tool]) => [tool, key.toUpperCase()]));
 
-  /** The tools in groups: selecting, drawing, writing, erasing. */
+  /** The tools in groups: selecting, drawing, writing and arranging, erasing. */
   const groups: { name: ToolName; label: string }[][] = [
     [
       { name: "select", label: "Select" },
@@ -41,6 +41,7 @@
     [
       { name: "text", label: "Text" },
       { name: "note", label: "Note" },
+      { name: "frame", label: "Frame" },
     ],
     [{ name: "eraser", label: "Eraser" }],
   ];

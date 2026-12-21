@@ -37,6 +37,8 @@ export interface TextBlock {
 }
 
 export interface Painter {
+  /** How many canvas units a screen pixel is, for what keeps its size at every zoom. */
+  readonly pixel: number;
   path(segs: readonly Seg[], paint: Paint): void;
   dot(x: number, y: number, radius: number, color: string): void;
   /** A sheet of paper with a soft shadow. */

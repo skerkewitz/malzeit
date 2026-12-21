@@ -120,7 +120,7 @@ Delete and Backspace SHALL remove the selected objects from the board.
 With the Select tool, a double-click on a text or a note SHALL open it for writing, as a click
 with the text or note tool does; a double-click on a shape, also inside one without a fill, SHALL
 open its text for writing (see `shape-text`); and a double-click on a Mermaid diagram SHALL open
-its source editor. An object in a group
+its source editor. One on a frame's title SHALL open its name (see `frames`). An object in a group
 SHALL first be picked in it (see "Inside a group" in `arranging`). The tool SHALL stay
 Select.
 
@@ -144,8 +144,8 @@ After undo or redo, the selection SHALL hold those of its objects that are still
 - **THEN** the rectangle is back in its old place and still selected
 
 ### Requirement: Enter to write
-With the Select tool, Enter while exactly one note, text or shape is selected SHALL open it for
-writing, as a double-click on it does, and the tool SHALL stay Select. With anything else
+With the Select tool, Enter while exactly one note, text, shape or frame is selected SHALL open it, or
+the frame's name, for writing, as a double-click on it does, and the tool SHALL stay Select. With anything else
 selected, or several objects, Enter SHALL do nothing.
 
 #### Scenario: Enter on a note

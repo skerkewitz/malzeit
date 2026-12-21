@@ -89,6 +89,7 @@ export function toSvg(
 
 /** Writes what the board draws as SVG elements. */
 class SvgPainter implements Painter {
+  readonly pixel = 1;
   readonly defs: string[] = [];
   readonly body: string[] = [];
   private papers = 0;
