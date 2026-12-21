@@ -294,6 +294,15 @@
         >
           <Icon name="info" size={14} />Details
         </button>
+        <button
+          type="button"
+          class="ui-text-btn"
+          use:tooltip={{ label: "Crop", detail: "Move and scale the picture inside the box; Enter or a click outside ends it" }}
+          onmousedown={keepFocus}
+          onclick={() => engine.cropImage(image.id)}
+        >
+          <Icon name="crop" size={14} />Crop
+        </button>
       {:else if info.frame}
         {@const frame = info.frame}
         <button

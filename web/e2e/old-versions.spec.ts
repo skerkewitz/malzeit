@@ -84,10 +84,14 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
       case "mermaid":
         expect(await board.ink(...(await at(n.x + n.w / 2, n.y + n.h / 2)), Math.min(n.w, n.h) / 2), `diagram ${o.id}`).toBeGreaterThan(100);
         break;
-      case "image":
-        // The picture of the fixtures: green in its lower right part.
-        await expect.poll(async () => board.colorAt(...(await at(n.x + 0.75 * n.w, n.y + 0.75 * n.h)), 0), `image ${o.id}`).toBe("#2f9e44");
+      case "image": {
+        // The picture of the fixtures: green in its lower right part. A cropped image's picture
+        // is where its crop puts it, from format 12; that point is inside the box on the fixtures.
+        const crop = o.crop as { x: number; y: number; w: number; h: number } | undefined;
+        const p = crop ? { x: n.x + crop.x, y: n.y + crop.y, w: crop.w, h: crop.h } : n;
+        await expect.poll(async () => board.colorAt(...(await at(p.x + 0.75 * p.w, p.y + 0.75 * p.h)), 0), `image ${o.id}`).toBe("#2f9e44");
         break;
+      }
       case "frame":
         // White a little inside its corner, off its grid, where only the frame is; its edge is grey.
         expect(await board.colorAt(...(await at(n.x + 5, n.y + 5)), 0), `frame ${o.id}`).toBe("#ffffff");

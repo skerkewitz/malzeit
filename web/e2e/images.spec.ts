@@ -172,12 +172,17 @@ test.describe("an image on the board", () => {
     expect(await board.objects()).toEqual([]);
   });
 
-  test("Image keeps its proportions", async ({ board }) => {
+  test("Image takes any proportions; Image keeps its proportions: without Shift the box follows the pointer, with Shift it keeps the picture's proportions", async ({ board }) => {
     await screenshot(board);
     const box = (await board.selectionBox())!;
     const [x, y] = [box.x2 - 4, box.y2 - 4];
-    // Half as wide and a little less than half as high: the proportions stay.
+    await board.drag([[x, y], [x - 200, y - 200]]);
+    expect((await images(board))[0]).toMatchObject({ x: 200, y: 200, w: 200, h: 100 });
+    await board.press("Control+z");
+    // Half as wide and a little less than half as high: with Shift the proportions stay.
+    await board.page.keyboard.down("Shift");
     await board.drag([[x, y], [x - 200, y - 160]]);
+    await board.page.keyboard.up("Shift");
     const [image] = await images(board);
     expect(image.w / image.h).toBeCloseTo(4 / 3, 5);
     expect(image).toMatchObject({ x: 200, y: 200 });
@@ -236,6 +241,7 @@ test.describe("the image in the inspector", () => {
     await expect(panel).toContainText(/\d+ KB/);
     await expect(panel.getByRole("textbox", { name: "Name" })).toHaveValue("");
     await expect(panel.getByRole("textbox", { name: "Description" })).toHaveValue("");
+    await expect(panel.getByRole("group", { name: "Mode" }).getByRole("button", { name: "Fill", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 
   test("Typing a name", async ({ board }) => {

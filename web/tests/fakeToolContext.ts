@@ -90,6 +90,7 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
     openSourceEditor(id) {
       opened.push(`source ${id}`);
     },
+    pictureOf: () => null,
     ops,
     calls,
     opened,

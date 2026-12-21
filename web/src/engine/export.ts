@@ -4,6 +4,7 @@
 import type { Box } from "./box";
 import { fitInto, withRootAttributes } from "./mermaid";
 import { definitionOf } from "./objects";
+import { pictureBox } from "./objects/image";
 import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, PLACEHOLDER, type DiagramLook, type Paint, type Painter, type TextBlock } from "./painter";
 import { svgPath, type Seg } from "./path";
 import { dataUrl, type Picture } from "./picture";
@@ -160,7 +161,15 @@ class SvgPainter implements Painter {
    * it too. */
   image(o: ImageObject): void {
     const picture = this.pictureOf?.(o.picture);
-    this.body.push(picture ? `<image ${boxAttributes(o)} preserveAspectRatio="none" xlink:href="${dataUrl(picture)}"/>` : `<rect ${boxAttributes(o)} fill="${PLACEHOLDER}"/>`);
+    if (!picture) {
+      this.body.push(`<rect ${boxAttributes(o)} fill="${PLACEHOLDER}"/>`);
+      return;
+    }
+    // An inner svg is a window onto the picture: what lies outside the box is cut off, without a
+    // clip path that needs an id.
+    const at = pictureBox(o, picture.width, picture.height);
+    const inner = boxAttributes({ x: at.x - o.x, y: at.y - o.y, w: at.w, h: at.h });
+    this.body.push(`<svg ${boxAttributes(o)} overflow="hidden"><image ${inner} preserveAspectRatio="none" xlink:href="${dataUrl(picture)}"/></svg>`);
   }
 }
 

@@ -532,7 +532,9 @@ test.describe("images in an export", () => {
     const [image] = await images(board);
     await board.press("Escape");
     const svg = await exportSvg(board);
-    expect(svg).toContain(`<image x="${image.x}" y="${image.y}" width="200" height="150" preserveAspectRatio="none" xlink:href="data:image/png;base64,`);
+    expect(svg).toContain(
+      `<svg x="${image.x}" y="${image.y}" width="200" height="150" overflow="hidden"><image x="0" y="0" width="200" height="150" preserveAspectRatio="none" xlink:href="data:image/png;base64,`,
+    );
     // A page that can reach nothing: no server, no network.
     const context = await browser.newContext();
     let requests = 0;
@@ -558,6 +560,40 @@ test.describe("images in an export", () => {
     expect(color).toBe("#1971c2");
     expect(requests).toBe(0);
     await context.close();
+  });
+
+  test("A cropped image in an SVG: the file shows what the board shows, cut off at the image's box", async ({ board, browser }) => {
+    await pastePicture(board, "screenshot", 400, 300);
+    const [image] = await images(board);
+    await board.quickBar().getByRole("button", { name: "Crop", exact: true }).click();
+    const [cx, cy] = [image.x + image.w / 2, image.y + image.h / 2];
+    await board.drag([[cx, cy], [cx - 50, cy]]);
+    await board.press("Enter");
+    await board.press("Escape");
+    const svg = await exportSvg(board);
+    expect(svg).toContain(`<svg x="${image.x}" y="${image.y}" width="200" height="150" overflow="hidden"><image x="-50" y="0" width="200" height="150"`);
+    // A page of its own: the app's page does not load pictures from blobs.
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.setContent("<!DOCTYPE html><title>SVG</title>");
+    const colors = await page.evaluate(async (svg) => {
+      const picture = new Image();
+      picture.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+      await picture.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = picture.naturalWidth;
+      canvas.height = picture.naturalHeight;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(picture, 0, 0);
+      // In the title bar's height: left of the box, where the moved picture lies but is cut off,
+      // and inside the box.
+      return [10, 30].map((x) => {
+        const [r, g, b] = ctx.getImageData(x, 30, 1, 1).data;
+        return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+      });
+    }, svg);
+    await context.close();
+    expect(colors).toEqual(["#ffffff", "#1971c2"]);
   });
 });
 

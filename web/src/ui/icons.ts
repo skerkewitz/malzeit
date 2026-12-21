@@ -66,6 +66,7 @@ export const ICONS = {
   grip: "M10 7v10M14 7v10",
   pin: "M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
+  crop: "M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14",
   info: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v5M12 8h.01",
   code: "m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14",
   close: "M7 7l10 10M17 7 7 17",

@@ -239,12 +239,32 @@ test("make the fixtures of this version", async ({ page }) => {
   if (await page.getByRole("button", { name: "Frame", exact: true }).isVisible()) {
     await page.keyboard.press("f");
     await drag(page, [[160, 280], [560, 400]]);
-    await press(page, "Frame grid");
-    await page.getByRole("menuitemradio", { name: "Small", exact: true }).click();
+    // A menu of grid sizes in format 10; from format 11 the grids are set elsewhere.
+    if (await press(page, "Frame grid")) {
+      const small = page.getByRole("menuitemradio", { name: "Small", exact: true });
+      if (await small.isVisible()) await small.click();
+      else await page.keyboard.press("Escape");
+    }
     const name = page.getByRole("complementary", { name: "Inspector" }).getByRole("textbox", { name: "Name" });
     await name.fill("Shapes");
     await name.press("Enter");
     await page.mouse.click(860, 120);
+    await frame(page);
+  }
+
+  // From format 12: the image in Crop, its picture moved a quarter of its width to the left.
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const image = (await objects(page)).find((o) => o.type === "image") as { x: number; y: number; w: number; h: number } | undefined;
+  if (image) {
+    await page.mouse.click(720, 220);
+    const crop = inspector.getByRole("group", { name: "Mode" }).getByRole("button", { name: "Crop", exact: true });
+    if (await crop.isVisible()) {
+      await crop.click();
+      // The image was pasted with its middle at (720, 220).
+      await drag(page, [[720, 220], [720 - image.w / 4, 220]]);
+      await page.keyboard.press("Enter");
+    }
+    await page.keyboard.press("Escape");
     await frame(page);
   }
 
