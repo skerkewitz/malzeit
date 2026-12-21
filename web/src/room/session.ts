@@ -2,7 +2,7 @@
 // others with their work in progress and pointers (design of add-collaboration, "The room
 // module and the transport"). Plain TypeScript between the engine and the transport; the
 // engine knows nothing of rooms, the transport nothing of boards.
-import { applyPatches, checkedObject, decodePoints, IndexedObjects, readStored, storedObject, storedPatch, type Area, type BoardObject, type Engine, type Other, type Patch, type Progress } from "../engine";
+import { applyPatches, checkedEntry, decodePoints, IndexedObjects, isObject, readStored, storedObject, storedPatch, type Area, type BoardEntry, type Engine, type Other, type Patch, type Progress } from "../engine";
 import type { RoomPictures } from "./pictures";
 import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
 
@@ -34,7 +34,7 @@ export function limitsOf(raw: unknown): RoomLimits {
 /** Whether the server refuses `patches` on a board of `objects` for the limits: more patches,
  * or more objects after them (shared-board spec, "The browser checks a change against the
  * room's limits"). `objects` is left as it is. */
-export function exceedsLimits(objects: readonly BoardObject[], patches: readonly Patch[], limits: RoomLimits): boolean {
+export function exceedsLimits(objects: readonly BoardEntry[], patches: readonly Patch[], limits: RoomLimits): boolean {
   if (patches.length > limits.patches) return true;
   // Without an add the board cannot grow.
   if (!patches.some((p) => "add" in p)) return false;
@@ -109,10 +109,10 @@ function isPoint(v: unknown): v is { x: number; y: number } {
   return [p.x, p.y].every((n) => typeof n === "number" && Number.isFinite(n));
 }
 
-/** An object from the room as the engine holds it, or null when malzeit cannot draw it. The
+/** An object from the room, or the grid's entry, as the engine holds it, or null when malzeit cannot draw it. The
  * room's messages carry it as files do, its points as compact text (ADR-6HRH9JCS); a stroke
  * a browser of version 3 left on the board before a newer one joined still has a list. */
-function fromRoom(raw: unknown): BoardObject | null {
+function fromRoom(raw: unknown): BoardEntry | null {
   return readStored(raw, { either: true });
 }
 
@@ -129,7 +129,7 @@ function propsFromRoom(props: Record<string, unknown>): Record<string, unknown> 
  * after a `set`, must pass the file format's check (ADR-6HK9Y5RS). Every browser drops the same
  * ones, so all boards stay the same.
  */
-export function drawablePatches(objects: readonly BoardObject[], patches: unknown): Patch[] {
+export function drawablePatches(objects: readonly BoardEntry[], patches: unknown): Patch[] {
   if (!Array.isArray(patches)) return [];
   const work = new IndexedObjects(objects);
   const out: Patch[] = [];
@@ -146,7 +146,7 @@ export function drawablePatches(objects: readonly BoardObject[], patches: unknow
     } else if ("set" in p && typeof p.set === "string" && typeof p.props === "object" && p.props !== null && !Array.isArray(p.props)) {
       const props = propsFromRoom(p.props as Record<string, unknown>);
       const changed = props && work.afterSet(p.set, props);
-      if (props && (!changed || checkedObject(changed))) patch = { set: p.set, props };
+      if (props && (!changed || checkedEntry(changed))) patch = { set: p.set, props };
     }
     if (!patch) continue;
     work.apply(patch);
@@ -157,7 +157,7 @@ export function drawablePatches(objects: readonly BoardObject[], patches: unknow
 
 export class RoomSession {
   readonly client: string;
-  private confirmed: BoardObject[] = [];
+  private confirmed: BoardEntry[] = [];
   private pending: Pending[] = [];
   /** Changes to send, in order; the pending changes not yet sent. */
   private outbox: Pending[] = [];
@@ -401,7 +401,7 @@ export class RoomSession {
       case "progress": {
         const other = this.others.get(String(m.from));
         if (!other) return;
-        const objects = Array.isArray(m.objects) ? m.objects.map(fromRoom).filter((o): o is BoardObject => o !== null) : [];
+        const objects = Array.isArray(m.objects) ? m.objects.map(fromRoom).filter((o) => o !== null).filter(isObject) : [];
         const hidden = Array.isArray(m.hidden) ? m.hidden.filter((id): id is string => typeof id === "string") : [];
         other.progress = { objects, hidden };
         this.othersDirty = true;
@@ -437,7 +437,7 @@ export class RoomSession {
   }
 
   private welcome(m: Incoming): void {
-    const objects = (Array.isArray(m.objects) ? m.objects : []).map(fromRoom).filter((o): o is BoardObject => o !== null);
+    const objects = (Array.isArray(m.objects) ? m.objects : []).map(fromRoom).filter((o) => o !== null);
     const you = asPerson(m.you);
     if (!you) return;
     this.you = you;
@@ -491,7 +491,7 @@ export class RoomSession {
   }
 
   /** The board on screen: the confirmed board with the user's pending changes on top. */
-  private board(): BoardObject[] {
+  private board(): BoardEntry[] {
     const objects = [...this.confirmed];
     for (const change of this.pending) applyPatches(objects, change.patches);
     return objects;

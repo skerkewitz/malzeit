@@ -1,11 +1,11 @@
 # Design
 
-What lasts is in ADR-6HTPMGRK: what things snap to is a setting of the browser.
+What lasts is in ADR-6HTW09ZS: a board has one grid for everybody.
 
 - **Edges with edges, middles with middles.** An edge does not snap to a middle, or almost every
   place near a board of ten boxes would pull.
 - **Reach.** 6 screen pixels, as when an elbow's segments line up. It is a starting value for the
-  owner's test, as are the grid's 20 units and the colours of the lines and the grid.
+  owner's test, which it passed, as did the grid's 20 units and the colours of the lines and the grid.
 - **What counts.** A pen stroke counts as the box around it, like an image, when it is moved, resized
   or aligned. As a target it counts from 40 screen pixels each way: a drawn circle is worth lining up
   with, but handwriting would pull at every letter. Connectors are no targets. Locked objects count: a screenshot is worth lining up with. Only objects in view

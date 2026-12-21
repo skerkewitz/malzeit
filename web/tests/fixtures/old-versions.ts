@@ -3,7 +3,13 @@
 import { readFileSync } from "node:fs";
 
 /** Every version with fixtures, the oldest first. */
-export const VERSIONS = ["0.1.0", "0.2.0", "develop-09d7d29", "develop", "develop-77", "0.3.1", "develop-119", "develop-70"];
+export const VERSIONS = ["0.1.0", "0.2.0", "develop-09d7d29", "develop", "develop-77", "0.3.1", "develop-119", "develop-70", "develop-79"];
+
+/** The grid of a version's board (layout spec), as its entry in the board's list; none before
+ * format 9. */
+export function expectedGrid(version: string): Record<string, unknown>[] {
+  return version === "develop-79" ? [{ id: "grid", type: "grid", on: true, step: 40 }] : [];
+}
 
 /** The text of fixture `name`. */
 export function fixture(name: string): string {

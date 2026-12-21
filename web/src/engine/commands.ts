@@ -3,11 +3,12 @@
 // step (`run` in engine.ts), so a new command is a function here and a key or a method there.
 // Locked objects are left as they are (arranging spec, "Locked objects stay as they are").
 import { placesOf, type Change, type Op } from "./board";
+import { gridOf, isObject } from "./grid";
 import { Groups } from "./groups";
 import { grown } from "./shapes";
 import { reconnected, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, type ConnectorStyle } from "./style";
 import type { Measure } from "./text";
-import type { BoardObject, OutlineStyle, ShapeKind, TextFit } from "./types";
+import type { BoardEntry, BoardObject, OutlineStyle, ShapeKind, TextFit } from "./types";
 
 /** What a change of style sets; what is left out stays. Values an object cannot take leave it
  * as it is. */
@@ -69,13 +70,14 @@ export function add(objects: readonly BoardObject[], added: readonly BoardObject
   return added.length ? { kind: "add", items: added.map((object, i) => ({ object, index: objects.length + i })) } : null;
 }
 
-/** Puts `fresh` in place of everything on the board. */
-export function replaceAll(objects: readonly BoardObject[], fresh: readonly BoardObject[]): Op {
+/** Puts `fresh` in place of everything on the board, its grid included. */
+export function replaceAll(objects: readonly BoardObject[], fresh: readonly BoardEntry[]): Op {
   return {
     kind: "batch",
     ops: [
       { kind: "remove", items: objects.map((object, index) => ({ object, index })) },
-      { kind: "add", items: fresh.map((object, index) => ({ object, index })) },
+      { kind: "add", items: fresh.filter(isObject).map((object, index) => ({ object, index })) },
+      { kind: "grid", changes: gridOf(fresh) },
     ],
   };
 }

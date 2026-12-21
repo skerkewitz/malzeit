@@ -1,5 +1,6 @@
 // The board format: the version and the check every object from outside passes, for files,
 // the clipboard and the browser's storage (board-files spec, ADR-6HK9Y5RS).
+import { GRID_ID, gridEntry, isObject, isStep } from "./grid";
 import { MAX_GROUPS } from "./groups";
 import { isOrderKey } from "./order";
 import type { Patch } from "./patch";
@@ -7,7 +8,7 @@ import { fromBase64, isPictureName, pictureFrom, toBase64, type Picture } from "
 import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isShapeKind } from "./shapes";
 import { decodePoints, encodePoints, pointsOnTenth } from "./strokes";
 import { COLORS, isHeadShape, NOTE_COLORS } from "./style";
-import type { Arranged, Binding, BoardObject, ConnectorObject, ElbowLeg, HeadShape, ImageObject, ShapeObject, ViaPoint } from "./types";
+import type { Arranged, Binding, BoardEntry, BoardObject, ConnectorObject, ElbowLeg, HeadShape, ImageObject, ShapeObject, ViaPoint } from "./types";
 
 /** The longest Mermaid source malzeit takes, as long as Mermaid itself draws. */
 export const MAX_SOURCE = 50_000;
@@ -15,9 +16,9 @@ export const MAX_SOURCE = 50_000;
 export const MAX_IMAGE_NAME = 200;
 export const MAX_IMAGE_DESCRIPTION = 5000;
 
-/** The format version malzeit writes, always (ADR-6HRH9KN6): objects with groups, a lock and
- * an order key (arranging spec). Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 8;
+/** The format version malzeit writes, always (ADR-6HRH9KN6): among the objects, the entry of
+ * the board's grid (grid.ts). Files with a higher one come from a newer malzeit. */
+export const FORMAT_VERSION = 9;
 /** The most control points a connector may have. */
 export const MAX_VIA = 200;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
@@ -29,9 +30,10 @@ const FIRST_VERSION = 1;
 
 export type BoardError = "not-malzeit" | "newer" | "invalid";
 
-/** What a board's text holds: its objects and the pictures of its images. */
+/** What a board's text holds: its objects, with the grid's entry if it has one, and the
+ * pictures of its images. */
 export interface BoardContent {
-  objects: BoardObject[];
+  objects: BoardEntry[];
   pictures: Picture[];
 }
 
@@ -44,9 +46,9 @@ export type PictureLookup = (name: string) => Picture | undefined;
  * picture once. Images whose picture `pictureOf` does not have are left out; `missing` counts
  * them.
  */
-export function boardData(objects: readonly BoardObject[], pictureOf: PictureLookup = () => undefined): { data: Record<string, unknown>; missing: number } {
+export function boardData(objects: readonly BoardEntry[], pictureOf: PictureLookup = () => undefined): { data: Record<string, unknown>; missing: number } {
   const images: Record<string, { type: string; data: string }> = {};
-  const kept: BoardObject[] = [];
+  const kept: BoardEntry[] = [];
   let missing = 0;
   for (const o of objects) {
     if (o.type === "image" && !images[o.picture]) {
@@ -59,7 +61,7 @@ export function boardData(objects: readonly BoardObject[], pictureOf: PictureLoo
     }
     kept.push(o);
   }
-  const ids = new Set(kept.map((o) => o.id));
+  const ids = new Set(kept.filter(isObject).map((o) => o.id));
   const clean = missing ? kept.map((o) => withoutLooseEnds(o, ids)) : kept;
   const form = storedForm(clean);
   return { data: Object.keys(images).length ? { ...form, images } : form, missing };
@@ -67,13 +69,13 @@ export function boardData(objects: readonly BoardObject[], pictureOf: PictureLoo
 
 /** The version and objects of a board as malzeit writes it, without the pictures: for files,
  * the clipboard and the browser's storage. */
-export function storedForm(objects: readonly BoardObject[]): { malzeit: number; objects: unknown[] } {
+export function storedForm(objects: readonly BoardEntry[]): { malzeit: number; objects: unknown[] } {
   return { malzeit: FORMAT_VERSION, objects: objects.map(storedObject) };
 }
 
 /** `o` as files, the browser's storage and a room's messages hold it: a stroke's points as
  * compact text (ADR-6HRH9JCS), every other object as it is. */
-export function storedObject(o: BoardObject): unknown {
+export function storedObject(o: BoardEntry): unknown {
   return o.type === "stroke" ? { ...o, points: encodePoints(o.points) } : o;
 }
 
@@ -87,15 +89,15 @@ export function storedPatch(patch: Patch): unknown {
 /** The object of `raw` as files from version 4 and a room's messages hold it, as checkedObject
  * returns it, or null. A stroke's points must be compact text; with `either`, as in a room
  * whose board a browser of version 3 began, a list of numbers is taken too. */
-export function readStored(raw: unknown, options: { either?: boolean } = {}): BoardObject | null {
-  if (!isRecord(raw) || raw.type !== "stroke") return checkedObject(raw);
+export function readStored(raw: unknown, options: { either?: boolean } = {}): BoardEntry | null {
+  if (!isRecord(raw) || raw.type !== "stroke") return checkedEntry(raw);
   if (typeof raw.points !== "string") return options.either ? checkedObject(raw) : null;
   const points = decodePoints(raw.points);
   return points && checkedObject({ ...raw, points });
 }
 
 /** The board as the text of a `.malzeit` file (see boardData). */
-export function serializeBoard(objects: readonly BoardObject[], pictureOf?: PictureLookup): string {
+export function serializeBoard(objects: readonly BoardEntry[], pictureOf?: PictureLookup): string {
   return JSON.stringify(boardData(objects, pictureOf).data);
 }
 
@@ -131,7 +133,7 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
       pictures.set(name, picture);
     }
   }
-  const objects: BoardObject[] = [];
+  const objects: BoardEntry[] = [];
   const ids = new Set<string>();
   const used = new Set<string>();
   // Each older version comes up to this one on the way in: version 1 and 2 rectangles and
@@ -140,7 +142,7 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // and arrows before version 5 become connectors (checkedObject, ADR-6HRP3AY2).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
-    const o = compact ? readStored(raw) : checkedObject(raw);
+    const o = compact ? readStored(raw) : checkedEntry(raw);
     if (!o || ids.has(o.id)) return { error: "invalid" };
     if (o.type === "image") {
       if (!pictures.has(o.picture) && !options.picturesElsewhere) return { error: "invalid" };
@@ -149,6 +151,7 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
     ids.add(o.id);
     objects.push(o);
   }
+  ids.delete(GRID_ID);
   return { objects: objects.map((o) => withoutLooseEnds(o, ids)), pictures: [...pictures.values()].filter((p) => used.has(p.name)) };
 }
 
@@ -161,7 +164,7 @@ function checkedPicture(name: string, entry: unknown): Picture | null {
   return picture && picture.name === name && picture.type === entry.type ? picture : null;
 }
 
-function withoutLooseEnds(o: BoardObject, ids: ReadonlySet<string>): BoardObject {
+function withoutLooseEnds(o: BoardEntry, ids: ReadonlySet<string>): BoardEntry {
   if (o.type !== "connector" || (!o.start && !o.end)) return o;
   const next = { ...o };
   if (next.start && !ids.has(next.start.id)) delete next.start;
@@ -301,6 +304,14 @@ function arranged(raw: Record<string, unknown>): Arranged | null {
     out.order = order;
   }
   return out;
+}
+
+/** A clean copy of `raw`, an object or the grid's entry, or null if it is neither. Only the grid
+ * has the grid's id. */
+export function checkedEntry(raw: unknown): BoardEntry | null {
+  if (!isRecord(raw) || (raw.type === "grid") !== (raw.id === GRID_ID)) return null;
+  if (raw.type !== "grid") return checkedObject(raw);
+  return typeof raw.on === "boolean" && isStep(raw.step) ? gridEntry({ on: raw.on, step: raw.step }) : null;
 }
 
 /** A clean copy of `raw` with only the fields its type has, or null if it is not an object

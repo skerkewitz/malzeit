@@ -12,7 +12,7 @@ export {
   type Progress,
 } from "./engine";
 export type { Background } from "./export";
-export { boardData, checkedObject, FORMAT_VERSION, parseBoard, readStored, storedForm, storedObject, storedPatch, type BoardError } from "./format";
+export { boardData, checkedEntry, FORMAT_VERSION, parseBoard, readStored, storedForm, storedObject, storedPatch, type BoardError } from "./format";
 export { applyPatches, IndexedObjects, type Patch } from "./patch";
 export { decodePoints } from "./strokes";
 export {
@@ -26,8 +26,8 @@ export {
 } from "./picture";
 export { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type RecognitionSettings } from "./recognize";
 export { DEFAULT_PEN, PEN_LIMITS, type PenSettings } from "./smoothing";
-export { DEFAULT_SNAPPING, type Snapping } from "./snap";
+export { GRID_STEPS, isObject, type Grid } from "./grid";
 export { DEFAULT_TEXT_SIZE, FILL_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES } from "./shapes";
 export { COLORS, DASH_STYLES, DEFAULT_STYLE, HEAD_SHAPES, NOTE_COLORS, ROUTES, WIDTHS, type ConnectorStyle } from "./style";
 export type { ToolName } from "./tools/tool";
-export type { BoardObject, DashStyle, HeadShape, Route, OutlineStyle, ShapeKind, ShapeObject, TextFit, View } from "./types";
+export type { BoardEntry, BoardObject, DashStyle, HeadShape, Route, OutlineStyle, ShapeKind, ShapeObject, TextFit, View } from "./types";

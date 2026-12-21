@@ -6,28 +6,17 @@ import type { Measure } from "./text";
 import { boundsOf, type Box } from "./transform";
 import type { BoardObject } from "./types";
 
-export interface Snapping {
-  /** To the edges and middles of the objects in view. */
-  objects: boolean;
-  /** To the grid, which then shows. */
-  grid: boolean;
-}
-
-export const DEFAULT_SNAPPING: Snapping = { objects: true, grid: false };
-
 /** Within this many screen pixels an edge or middle lines up with another. */
 export const SNAP_REACH = 6;
 /** A pen stroke at least this many screen pixels wide and high is something to snap to: a drawn
  * circle is, a letter of handwriting is not. */
 export const MIN_STROKE_TARGET = 40;
-/** The side of the grid's squares, in canvas units at 100%, and the least it takes on screen. */
-export const GRID_STEP = 20;
+/** The least the side of the grid's squares takes on screen, in pixels. */
 const MIN_GRID_PIXELS = 10;
 
-/** The side of the grid's squares at `zoom`: doubled until they are large enough to see, so
- * that things snap to the lines on screen and to no others. */
-export function gridStep(zoom: number): number {
-  let step = GRID_STEP;
+/** The side of the squares shown at `zoom` for a grid of `step`: doubled until they are large
+ * enough to see, so that things snap to the lines on screen and to no others. */
+export function gridStep(step: number, zoom: number): number {
   while (step * zoom < MIN_GRID_PIXELS) step *= 2;
   return step;
 }
@@ -155,8 +144,7 @@ export function drawGuides(ctx: CanvasRenderingContext2D, guides: readonly Guide
 const GRID_COLOR = "#e9ecef";
 
 /** Draws the grid over `area`, one device pixel thin. */
-export function drawGrid(ctx: CanvasRenderingContext2D, area: Box, zoom: number, dpr: number): void {
-  const step = gridStep(zoom);
+export function drawGrid(ctx: CanvasRenderingContext2D, area: Box, step: number, zoom: number, dpr: number): void {
   ctx.save();
   ctx.strokeStyle = GRID_COLOR;
   ctx.lineWidth = 1 / (zoom * dpr);

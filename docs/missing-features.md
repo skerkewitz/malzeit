@@ -35,7 +35,7 @@ certain.
 |---|---|---|---|---|
 | Frames or sections | Yes | Yes | Yes | No |
 | Group, lock, bring to front or back | Yes | Yes | Yes | Yes: groups within groups, locks, front, back and one step past what overlaps |
-| Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, and to a grid that is off at first; not yet to equal gaps |
+| Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, and to a grid in three sizes that belongs to the board; not yet to equal gaps |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
 | Search on the board | Yes | Yes | Yes | No |
 | Selection, undo, copy and paste | Yes | Yes | Yes | Yes, with per-person undo in rooms |

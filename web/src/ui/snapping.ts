@@ -1,21 +1,18 @@
-// Keeps what things snap to in localStorage (layout spec, "Snapping is a choice of the browser").
-import { DEFAULT_SNAPPING, type Snapping } from "../engine";
+// Keeps whether things snap to objects in localStorage (layout spec, "Snapping to objects is a
+// choice of the browser"). The grid is the board's.
+const KEY = "malzeit.snap-to-objects";
 
-const KEY = "malzeit.snapping";
-
-export function loadSnapping(): Snapping {
+export function loadSnapToObjects(): boolean {
   try {
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Record<keyof Snapping, unknown>>;
-    const read = (key: keyof Snapping) => (typeof stored[key] === "boolean" ? stored[key] : DEFAULT_SNAPPING[key]);
-    return { objects: read("objects"), grid: read("grid") };
+    return localStorage.getItem(KEY) !== "off";
   } catch {
-    return { ...DEFAULT_SNAPPING };
+    return true;
   }
 }
 
-export function saveSnapping(snapping: Snapping): void {
+export function saveSnapToObjects(on: boolean): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(snapping));
+    localStorage.setItem(KEY, on ? "on" : "off");
   } catch {
     // Storage can be disabled; the choice then lasts until the page is reloaded.
   }

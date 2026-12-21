@@ -7,6 +7,7 @@ import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
 import { add, remove, replaceAll, restyle, type StyleChanges } from "./commands";
 import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
 import { EditSession } from "./editSession";
+import type { Grid } from "./grid";
 import { Groups } from "./groups";
 import { newId } from "./ids";
 import { keyOnTop } from "./order";
@@ -18,7 +19,7 @@ import { drawObject, type DiagramLook, type PictureLook } from "./render";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
-import { DEFAULT_SNAPPING, drawGrid, gridStep, MIN_STROKE_TARGET, snapBoxes, type Snapping } from "./snap";
+import { drawGrid, gridStep, MIN_STROKE_TARGET, snapBoxes } from "./snap";
 import { FILL_PATTERN, isShapeKind } from "./shapes";
 import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, textSizeFor, WIDTHS, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
@@ -35,7 +36,7 @@ import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
 import { drawPointer, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardObject, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
+import type { BoardEntry, BoardObject, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note or a text. */
 function holdsText(o: BoardObject): boolean {
@@ -58,8 +59,10 @@ export interface EngineState {
   connectorKind: "line" | "arrow";
   canUndo: boolean;
   canRedo: boolean;
-  /** What things snap to, kept by the UI (layout spec). */
-  snapping: Snapping;
+  /** Whether things snap to objects, kept by the UI (layout spec). */
+  snapToObjects: boolean;
+  /** The board's grid, the same for everybody in a room. */
+  grid: Grid;
   /** How many objects are selected, and whether all of them are notes. */
   /** `strokes`: the selection holds at least one pen stroke, which Tidy up can turn into a
    * shape (inspector spec). */
@@ -128,8 +131,10 @@ export interface Engine {
    * selects the results; returns how many objects it replaced, 0 when it changed nothing
    * (shape-recognition spec, "Tidy up a selection"). */
   tidyUp(): number;
-  /** Switches snapping to objects or to the grid, which then shows (layout spec). */
-  setSnapping(snapping: Partial<Snapping>): void;
+  /** Switches snapping to objects on or off (layout spec). */
+  setSnapToObjects(on: boolean): void;
+  /** Changes the board's grid, as one change that can be undone (layout spec). */
+  setGrid(changes: Partial<Grid>): void;
   setTool(tool: ToolName): void;
   /** One of the values of COLORS, or of NOTE_COLORS for notes; other values are ignored. */
   setColor(color: string): void;
@@ -187,14 +192,16 @@ export interface Engine {
   onStateChange(listener: (state: EngineState) => void): () => void;
   /** A copy of the objects on the board, in drawing order. */
   getObjects(): BoardObject[];
+  /** A copy of what a file or a new room holds of the board: its objects and its grid. */
+  getEntries(): BoardEntry[];
   /** The ids of the selected objects, in drawing order. */
   getSelection(): string[];
   /** Puts `objects` in place of the board, with nothing selected and an empty history
    * (board-files spec, "Open a file"). */
-  load(objects: BoardObject[]): void;
+  load(objects: BoardEntry[]): void;
   /** Puts `objects` in place of the board as one change that can be undone, with nothing
    * selected (board-files spec, "Open a file in a room"). */
-  replaceBoard(objects: BoardObject[]): void;
+  replaceBoard(objects: BoardEntry[]): void;
   /** Shows all objects, centred, at the zoom that fits them but not above 100%; an empty board
    * at 100% from the origin (board-files spec, "The view after opening"). */
   showAll(): void;
@@ -224,7 +231,7 @@ export interface Engine {
    * changes on their way. A drag keeps going; a drag on an object that is gone ends, and a
    * field or source edit of an object that is gone closes (shared-board spec). The history
    * stays. The engine keeps the objects: the caller must not change them afterwards. */
-  receive(objects: BoardObject[]): void;
+  receive(objects: BoardEntry[]): void;
   /** What the user shows in place of the shared board right now: the object being drawn,
    * dragged or written in a diagram's source, and the objects being erased. Texts and notes
    * being written are left out until they are finished. */
@@ -299,7 +306,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let recognition: Recognition = { on: false, settings: { ...DEFAULT_RECOGNITION } };
   /** The user's own changes so far, undo and redo included (ToolContext.changeCount). */
   let ownChanges = 0;
-  let snapping: Snapping = { ...DEFAULT_SNAPPING };
+  let snapToObjects = true;
   let style: Style = { ...DEFAULT_STYLE };
   let view: View = { x: 0, y: 0, zoom: 1 };
   const board = new Board((objects) => {
@@ -378,8 +385,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     pen: () => pen,
     recognition: () => recognition,
     snapTargets: (moving) => ({
-      boxes: snapping.objects ? snapBoxes(board.objects, moving, visibleArea(), MIN_STROKE_TARGET / view.zoom, measure) : [],
-      step: snapping.grid ? gridStep(view.zoom) : null,
+      boxes: snapToObjects ? snapBoxes(board.objects, moving, visibleArea(), MIN_STROKE_TARGET / view.zoom, measure) : [],
+      step: shownStep(),
     }),
     changeCount: () => ownChanges,
     commit(op: Op) {
@@ -470,7 +477,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       fill,
       outline,
       shapeKind,
-      snapping,
+      snapToObjects,
+      grid: board.grid(),
       canUndo: board.canUndo,
       canRedo: board.canRedo,
       ...summary(board.objects.filter((o) => selection.has(o.id))),
@@ -602,10 +610,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     run(align(command, board.objects, ids ? new Set(ids) : selection, measure));
   }
 
-  function setSnapping(next: Partial<Snapping>): void {
-    snapping = { ...snapping, ...next };
-    sceneChanged();
+  function setSnapToObjects(on: boolean): void {
+    snapToObjects = on;
     emitState();
+  }
+
+  function setGrid(changes: Partial<Grid>): void {
+    run({ kind: "grid", changes });
+  }
+
+  /** The side of the grid's squares on screen, or null while the grid is off. */
+  function shownStep(): number | null {
+    const grid = board.grid();
+    return grid.on ? gridStep(grid.step, view.zoom) : null;
   }
 
   /** The part of the board the canvas shows. */
@@ -928,7 +945,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (sceneDirty) {
       sceneDirty = false;
       prepare(sceneCtx);
-      if (snapping.grid) drawGrid(sceneCtx, visibleArea(), view.zoom, dpr);
+      const step = shownStep();
+      if (step) drawGrid(sceneCtx, visibleArea(), step, view.zoom, dpr);
       // What the others are drawing, dragging or erasing shows in place (shared-board spec).
       const replaced = new Map<string, BoardObject>();
       const hidden = new Set<string>();
@@ -1213,7 +1231,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     delete: deleteSelection,
     backspace: deleteSelection,
     m: () => void insertDiagram(),
-    g: () => setSnapping({ grid: !snapping.grid }),
+    g: () => setGrid({ on: !board.grid().on }),
     pageup: (e) => arrangeObjects(e.shiftKey ? "forward" : "front"),
     pagedown: (e) => arrangeObjects(e.shiftKey ? "backward" : "back"),
     enter: (e) => (e.shiftKey ? false : writeSelected()),
@@ -1431,6 +1449,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     getObjects() {
       return structuredClone(board.objects);
     },
+    getEntries() {
+      return structuredClone(board.entries());
+    },
     getSelection() {
       return board.objects.filter((o) => selection.has(o.id)).map((o) => o.id);
     },
@@ -1540,7 +1561,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       });
     },
     insertDiagram,
-    setSnapping,
+    setSnapToObjects,
+    setGrid,
     tidyUp,
     onChange(listener) {
       changeListeners.add(listener);

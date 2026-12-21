@@ -2,6 +2,7 @@
 // undo-history and board-export say of them. (layout.spec.ts tests page-layout.)
 import { readFile } from "node:fs/promises";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
+import { openFile } from "./files";
 import { test as roomTest } from "./room";
 
 type Boxed = BoardObject & { x: number; y: number; w: number; h: number };
@@ -340,9 +341,55 @@ test("Export with the grid on: the image holds the rectangle alone", async ({ bo
   expect(svg).not.toContain("#e9ecef");
 });
 
+/** The board's grid. */
+const grid = (board: Board) => board.page.evaluate(() => (window as unknown as { malzeit: { grid(): { on: boolean; step: number } } }).malzeit.grid());
+
+async function chooseSize(board: Board, name: string): Promise<void> {
+  await button(board, "Grid size").click();
+  await board.page.getByRole("menuitemradio", { name, exact: true }).click();
+  await board.frame();
+}
+
+test("Large squares: choosing them switches the grid on, and a rectangle's corners are on them", async ({ board }) => {
+  await chooseSize(board, "Large");
+  await expect(button(board, "Grid")).toHaveAttribute("aria-pressed", "true");
+  await board.press("r");
+  await board.drag([[105, 195], [215, 264]]);
+  expect((await boxes(board))[0]).toMatchObject({ x: 120, y: 200, w: 80, h: 80 });
+});
+
+test("the grid's menu stays on the page", { tag: "@regression" }, async ({ board, page }) => {
+  await button(board, "Grid size").click();
+  const menu = (await page.getByRole("menu", { name: "Grid size" }).boundingBox())!;
+  expect(menu.y).toBeGreaterThan(0);
+  expect(menu.y + menu.height).toBeLessThan(page.viewportSize()!.height);
+});
+
+test("Undo the grid: Ctrl+Z switches it off, Ctrl+Y on again", async ({ board }) => {
+  await board.press("g");
+  await board.press("Control+z");
+  expect(await gridShows(board)).toBe(false);
+  await board.press("Control+y");
+  expect(await gridShows(board)).toBe(true);
+});
+
+test("The grid is in the file: a new board has none, the opened one has it", async ({ board, page }) => {
+  await rect(board, 200, 200, 300, 260);
+  await chooseSize(board, "Large");
+  const [file] = await Promise.all([page.waitForEvent("download"), board.press("Control+s")]);
+  const text = await readFile(await file.path(), "utf8");
+  await board.menu("New board");
+  await page.getByRole("dialog").getByRole("button", { name: "New board" }).click();
+  await expect.poll(() => grid(board)).toEqual({ on: false, step: 20 });
+  await openFile(board, "grid.malzeit", text);
+  expect(await grid(board)).toEqual({ on: true, step: 40 });
+  await expect(button(board, "Grid")).toHaveAttribute("aria-pressed", "true");
+});
+
 test("After a reload: the grid is on and snapping to objects off", async ({ board, page }) => {
   await board.press("g");
   await button(board, "Snap to objects").click();
+  await board.writesDone();
   await page.reload();
   await expect(button(board, "Grid")).toHaveAttribute("aria-pressed", "true");
   await expect(button(board, "Snap to objects")).toHaveAttribute("aria-pressed", "false");
@@ -350,16 +397,15 @@ test("After a reload: the grid is on and snapping to objects off", async ({ boar
   expect(await gridShows(board)).toBe(true);
 });
 
-roomTest("The grid is mine: Stefan's board shows none", async ({ people }) => {
+roomTest("Everybody's grid; Join a board with a grid: Stefan finds Anna's grid, and Stefan's size reaches Anna", async ({ people }) => {
   const anna = await people.open("Anna");
-  const stefan = await people.join("Stefan", await anna.share());
   await anna.press("g");
-  // A note Anna places after it reaches Stefan, and no grid with it.
-  await anna.press("n");
-  await anna.click(700, 300);
-  await anna.press("Escape");
-  await expect.poll(() => stefan.ids()).toHaveLength(1);
-  expect(await gridShows(anna)).toBe(true);
-  await expect(button(stefan, "Grid")).toHaveAttribute("aria-pressed", "false");
-  expect(await gridShows(stefan)).toBe(false);
+  const stefan = await people.join("Stefan", await anna.share());
+  await expect.poll(() => grid(stefan)).toEqual({ on: true, step: 20 });
+  await stefan.frame();
+  expect(await gridShows(stefan)).toBe(true);
+  await chooseSize(stefan, "Large");
+  await expect.poll(() => grid(anna)).toEqual({ on: true, step: 40 });
+  await anna.press("g");
+  await expect.poll(() => grid(stefan)).toEqual({ on: false, step: 40 });
 });

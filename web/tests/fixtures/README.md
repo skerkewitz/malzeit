@@ -25,8 +25,9 @@ drawn where it should be.
 | 0.3.1 | tag `v0.3.1` | 6 | as develop-77, a line with a control point, and a plain elbow |
 | develop-119 | the change of issue #119 before its merge into `develop`, 2026-12-21 | 7 | as 0.3.1, the last elbow with its first segment moved up |
 | develop-70 | the change of issues #70 and #78 before its merge into `develop`, 2026-12-21 | 8 | as develop-119, the text and the note grouped, the diagram locked, the red line brought to the front |
+| develop-79 | the change of issue #79 before its merge into `develop`, 2026-12-21 | 9 | as develop-70, and the grid on with large squares |
 
-All but the last three, which are of 2026-12-21, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
+All but the last four, which are of 2026-12-21, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
 pixel, with the script `make-fixtures.spec.ts` in this folder. It uses only Playwright and the `?test` hook, so it runs
 against old versions as well, and skips what a version does not have (images before 0.2.0, the
 shape chooser before develop, the connector chooser before develop-77), and gives what a later version added in the way that version has it. The picture is 48 × 32 pixels, drawn in the page, so the files

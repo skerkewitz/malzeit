@@ -1,6 +1,6 @@
 // What things snap to (layout spec), without a browser.
 import { describe, expect, it } from "vitest";
-import { GRID_STEP, gridStep, guidesOf, snapBox, snapBoxes, snapCorner } from "../src/engine/snap";
+import { gridStep, guidesOf, snapBox, snapBoxes, snapCorner } from "../src/engine/snap";
 import { SelectTool } from "../src/engine/tools/select";
 import { ShapeTool } from "../src/engine/tools/shape";
 import type { BoardObject } from "../src/engine/types";
@@ -34,7 +34,7 @@ it("snapCorner takes a point to edges, not to middles", () => {
 });
 
 it("the grid's squares double until they can be seen", () => {
-  expect([2, 1, 0.5, 0.4, 0.1].map(gridStep)).toEqual([GRID_STEP, GRID_STEP, GRID_STEP, 40, 160]);
+  expect([2, 1, 0.5, 0.4, 0.1].map((zoom) => gridStep(20, zoom))).toEqual([20, 20, 20, 40, 160]);
 });
 
 it("a guide runs along all boxes on its line", () => {

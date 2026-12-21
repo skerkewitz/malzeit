@@ -2,15 +2,16 @@
 // (design of add-collaboration, "Changes as patches, ordered by the server"). A `set` names
 // only the properties that changed, so two people changing different properties of one object
 // both keep their change, and the last change of one property wins.
+import { DEFAULT_GRID, GRID_ID, gridEntry } from "./grid";
 import type { Op } from "./board";
-import type { BoardObject } from "./types";
+import type { BoardEntry } from "./types";
 
 /** Property values of an object; null removes the property (such as a line end's binding). */
 export type Props = Record<string, unknown>;
 
 export type Patch =
   /** A new object; at `index` in the drawing order, or on top without one. */
-  | { add: BoardObject; index?: number }
+  | { add: BoardEntry; index?: number }
   | { remove: string }
   | { set: string; props: Props };
 
@@ -29,7 +30,7 @@ function same(a: unknown, b: unknown): boolean {
 }
 
 /** The properties of `after` that differ from `before`, null for those `after` lacks. */
-export function diff(before: BoardObject, after: BoardObject): Props {
+export function diff(before: BoardEntry, after: BoardEntry): Props {
   const props: Props = {};
   const a = before as unknown as Props;
   const b = after as unknown as Props;
@@ -40,14 +41,14 @@ export function diff(before: BoardObject, after: BoardObject): Props {
   return props;
 }
 
-function withProps(o: BoardObject, props: Props): BoardObject {
+function withProps(o: BoardEntry, props: Props): BoardEntry {
   const next = { ...o } as unknown as Props;
   for (const [key, value] of Object.entries(props)) {
     if (FIXED.has(key)) continue;
     if (value === null) delete next[key];
     else next[key] = value;
   }
-  return next as unknown as BoardObject;
+  return next as unknown as BoardEntry;
 }
 
 /** How many inserts and removals an `IndexedObjects` takes before it numbers its ids again. */
@@ -61,11 +62,11 @@ const RENUMBER = 256;
  */
 export class IndexedObjects {
   private readonly ids: string[];
-  private readonly byId = new Map<string, BoardObject>();
+  private readonly byId = new Map<string, BoardEntry>();
   private at = new Map<string, number>();
   private drift = 0;
 
-  constructor(objects: readonly BoardObject[]) {
+  constructor(objects: readonly BoardEntry[]) {
     this.ids = objects.map((o) => o.id);
     for (const o of objects) this.byId.set(o.id, o);
     this.renumber();
@@ -75,17 +76,17 @@ export class IndexedObjects {
     return this.ids.length;
   }
 
-  get(id: string): BoardObject | undefined {
+  get(id: string): BoardEntry | undefined {
     return this.byId.get(id);
   }
 
   /** The objects in drawing order, as a new array. */
-  list(): BoardObject[] {
+  list(): BoardEntry[] {
     return this.ids.map((id) => this.byId.get(id)!);
   }
 
   /** The object `set` would leave, or undefined when there is none to set. */
-  afterSet(id: string, props: Props): BoardObject | undefined {
+  afterSet(id: string, props: Props): BoardEntry | undefined {
     const before = this.byId.get(id);
     return before && withProps(before, props);
   }
@@ -122,8 +123,14 @@ export class IndexedObjects {
     if (!before) return null;
     const back: Props = {};
     for (const key of Object.keys(patch.props)) if (!FIXED.has(key)) back[key] = key in before ? before[key] : null;
-    this.byId.set(patch.set, withProps(before as unknown as BoardObject, patch.props));
+    this.byId.set(patch.set, withProps(before as unknown as BoardEntry, patch.props));
     return { set: patch.set, props: back };
+  }
+
+  /** Where the object at `index` among the objects stands in the list, which may hold the grid's
+   * entry before it. */
+  listed(index: number): number {
+    return this.byId.has(GRID_ID) && this.position(GRID_ID) <= index ? index + 1 : index;
   }
 
   private position(id: string): number {
@@ -147,7 +154,7 @@ export class IndexedObjects {
  * `set` or `remove` of an object that is not there, an `add` of an id that is. Returns the
  * patches applied and the patches that take them back, in the order to apply those.
  */
-export function applyPatches(objects: BoardObject[], patches: readonly Patch[]): { applied: Patch[]; inverse: Patch[] } {
+export function applyPatches(objects: BoardEntry[], patches: readonly Patch[]): { applied: Patch[]; inverse: Patch[] } {
   const board = new IndexedObjects(objects);
   const applied: Patch[] = [];
   const inverse: Patch[] = [];
@@ -174,7 +181,7 @@ export function applyPatches(objects: BoardObject[], patches: readonly Patch[]):
  * object's geometry. Updates of objects that are not in `base`, and updates that change
  * nothing there, are left out.
  */
-export function patchesOf(op: Op, base: readonly BoardObject[]): Patch[] {
+export function patchesOf(op: Op, base: readonly BoardEntry[]): Patch[] {
   const work = new IndexedObjects(base);
   const out: Patch[] = [];
   // The place an object just left: on screen, where the tool sees it, and in the list, where the
@@ -188,7 +195,7 @@ export function patchesOf(op: Op, base: readonly BoardObject[]): Patch[] {
       case "add":
         for (const { object, index } of [...part.items].sort((a, b) => a.index - b.index)) {
           if (work.get(object.id)) continue;
-          const at = left?.shown === index ? left.listed : index;
+          const at = left?.shown === index ? left.listed : work.listed(index);
           const patch: Patch = at < work.length ? { add: object, index: at } : { add: object };
           left = null;
           work.apply(patch);
@@ -204,6 +211,18 @@ export function patchesOf(op: Op, base: readonly BoardObject[]): Patch[] {
           left = "add" in back ? { shown: index, listed: back.index! } : null;
         }
         return;
+      case "grid": {
+        const now = work.get(GRID_ID) ?? gridEntry(DEFAULT_GRID);
+        const props = diff(now, { ...now, ...part.changes } as BoardEntry);
+        if (Object.keys(props).length === 0) return;
+        const patches: Patch[] = [{ set: GRID_ID, props }];
+        // Added at its default and then set: when two people do it at once, the second add does
+        // not apply, but what they chose does.
+        if (!work.get(GRID_ID)) patches.unshift({ add: now });
+        for (const patch of patches) work.apply(patch);
+        out.push(...patches);
+        return;
+      }
       case "update":
         for (const { before, after } of part.items) {
           const current = work.get(after.id);

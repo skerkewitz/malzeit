@@ -76,13 +76,13 @@ alone SHALL not snap to objects. A thin line SHALL show each edge and middle in 
 
 ### Requirement: The grid
 The grid SHALL be off until it is switched on, with G or its button. While on, thin grey lines SHALL
-show 20 canvas units apart, twice as far each time they would be less than 10 screen pixels apart.
+show the grid's size apart, twice as far each time they would be less than 10 screen pixels apart.
 What is moved SHALL have its top left corner on the lines, and so SHALL a new note; corners being
 drawn or resized, and ends of connectors that stick to nothing, SHALL lie on them. Drawing with the
 pen SHALL ignore the grid. An object within reach SHALL win over the grid.
 
 #### Scenario: Switch the grid on
-- **WHEN** malzeit is opened for the first time and the user presses G
+- **WHEN** the user presses G on a new board
 - **THEN** the board is plain white before and shows the grid after, and G again hides it
 
 #### Scenario: Draw on the grid
@@ -101,6 +101,36 @@ pen SHALL ignore the grid. An object within reach SHALL win over the grid.
 - **WHEN** the grid is on and the user draws a line on an empty part of the board
 - **THEN** both its ends are on crossings of the grid
 
+### Requirement: The size of the grid
+A menu beside the grid's button SHALL offer squares of 10, 20 and 40 canvas units; a new board SHALL
+have 20. Choosing a size SHALL switch the grid on.
+
+#### Scenario: Large squares
+- **WHEN** the grid is off, the user chooses Large in the menu and draws a rectangle from (105, 195) to (215, 264)
+- **THEN** the grid is on, and the rectangle's corners are at (120, 200) and (200, 280)
+
+### Requirement: One grid for the board
+A board SHALL have one grid, on or off and of one size, for everybody: a change SHALL show for everyone
+in the room, and when two people change it at once the last SHALL win. It SHALL be saved in the
+board's file and kept with the board in the browser. Each change of it SHALL be one change that can be
+undone.
+
+#### Scenario: Everybody's grid
+- **WHEN** Anna and Stefan are in a room, Anna switches the grid on, and Stefan chooses Large
+- **THEN** both boards show the grid with large squares
+
+#### Scenario: Join a board with a grid
+- **WHEN** Anna switches the grid on and shares her board, and Stefan joins
+- **THEN** Stefan's board shows the grid
+
+#### Scenario: The grid is in the file
+- **WHEN** the user chooses Large, saves the board, starts a new board and opens the file
+- **THEN** the new board shows no grid, and the opened one shows it with large squares
+
+#### Scenario: Undo the grid
+- **WHEN** the user switches the grid on and presses Ctrl+Z
+- **THEN** the grid is off, and Ctrl+Y switches it on again
+
 ### Requirement: Place freely
 While Ctrl (Command on macOS) is held during a drag, nothing SHALL snap.
 
@@ -108,15 +138,10 @@ While Ctrl (Command on macOS) is held during a drag, nothing SHALL snap.
 - **WHEN** the user drags a rectangle to 4 pixels from the edge of another with Ctrl held
 - **THEN** it is where the pointer took it, 4 pixels off, and no line shows
 
-### Requirement: Snapping is a choice of the browser
-Whether things snap to objects and whether the grid is on SHALL be kept in the browser and hold for
-every board in it; snapping to objects SHALL be on at first. Neither SHALL be saved in files or
-shared in a room.
+### Requirement: Snapping to objects is a choice of the browser
+Whether things snap to objects SHALL be kept in the browser and hold for every board in it; it SHALL be
+on at first. It SHALL NOT be saved in files or shared in a room.
 
 #### Scenario: After a reload
 - **WHEN** the user switches the grid on and snapping to objects off, and reloads the page
-- **THEN** the grid is on and snapping to objects off
-
-#### Scenario: The grid is mine
-- **WHEN** Anna and Stefan are in a room and Anna switches the grid on
-- **THEN** Stefan's board shows no grid
+- **THEN** the grid is on, as it was on the board, and snapping to objects off
