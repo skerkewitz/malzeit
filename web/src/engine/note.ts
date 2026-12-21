@@ -1,6 +1,6 @@
 // How a sticky note's text is laid out: wrapped to the note and as large as fits
 // (sticky-notes spec, design of add-sticky-notes), with the layout shapes use too.
-import type { Measure } from "./text";
+import { LINE_HEIGHT, type Measure } from "./text";
 import { layoutText, type TextLayout } from "./textLayout";
 import type { NoteObject } from "./types";
 
@@ -10,6 +10,7 @@ export const NOTE_SIZE = 200;
 /** Room between the note's edge and its text, in canvas units. */
 export const NOTE_PADDING = 16;
 export const NOTE_MAX_FONT = 32;
+export const NOTE_TEXT_COLOR = "#1e1e1e";
 
 export type NoteLayout = TextLayout;
 
@@ -28,4 +29,9 @@ export function noteLayout(note: NoteObject, measure: Measure): NoteLayout {
     cache.set(note, layout);
   }
   return layout;
+}
+
+/** Where a note's text starts: its lines are centred in the note. */
+export function noteTextTop(note: NoteObject, size: number, lineCount: number): number {
+  return note.y + (note.h - lineCount * LINE_HEIGHT * size) / 2;
 }

@@ -1,6 +1,6 @@
 // Which colours, widths and shape controls the quick bar and the inspector offer, and which of
 // them look selected (drawing-style, sticky-notes, shape-tools, shape-text and quick-bar specs).
-import { DEFAULT_TEXT_SIZE, WIDTHS, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeKind, type ShapeObject, type TextFit } from "../engine";
+import { DEFAULT_TEXT_SIZE, definitionOf, WIDTHS, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeKind, type ShapeObject, type TextFit } from "../engine";
 
 /** What the connector controls show; null for a value the connectors do not share. */
 export interface ConnectorChoice {
@@ -21,13 +21,6 @@ function connectorsChoice(lines: Lineish[]): ConnectorChoice | null {
     route: shared(lines.map((l) => l.route ?? "straight")),
   };
 }
-
-/** The objects that take a line colour and a width. */
-const STYLED_TYPES = new Set<BoardObject["type"]>(["stroke", "connector", "shape", "text"]);
-
-/** The objects that keep their look when the selection is restyled (drawing-style spec, "Style
- * applies to the selection"). */
-const KEEP_LOOK = new Set<BoardObject["type"]>(["mermaid", "image"]);
 
 /** The tools whose new objects take a line colour and a width. */
 const STYLED_TOOLS = new Set<EngineState["tool"]>(["pen", "line", "shape", "arrow", "text"]);
@@ -87,8 +80,8 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
   if (objects.every((o) => o.type === "note")) {
     return { ...NOTHING, kind: "note", color: shared(objects.map((o) => (o.type === "note" ? o.color : null))) };
   }
-  const styled = objects.filter((o) => STYLED_TYPES.has(o.type));
-  if (styled.length === 0 || !objects.every((o) => STYLED_TYPES.has(o.type) || KEEP_LOOK.has(o.type))) return NOTHING;
+  const styled = objects.filter((o) => definitionOf(o).look === "line");
+  if (styled.length === 0 || objects.some((o) => definitionOf(o).look === "paper")) return NOTHING;
   const shapes = objects.filter((o): o is ShapeObject => o.type === "shape");
   const lines = objects.filter((o): o is Lineish => o.type === "connector");
   return {

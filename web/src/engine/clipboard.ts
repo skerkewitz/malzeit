@@ -5,6 +5,7 @@ import { boardData, readBoard, type PictureLookup } from "./format";
 import { newId } from "./ids";
 import { isObject } from "./grid";
 import type { Measure } from "./text";
+import { definitionOf } from "./objects";
 import type { Picture } from "./picture";
 import { boundsOf, transform, translation } from "./transform";
 import type { BoardObject } from "./types";
@@ -18,7 +19,7 @@ export interface ClipboardContent {
 /** The clipboard content of `objects`; the payload has the shape of a file, with the pictures
  * of the images (design of add-images, "File format 2"). */
 export function toClipboard(objects: BoardObject[], pictureOf?: PictureLookup): ClipboardContent {
-  const lines = objects.flatMap((o) => ((o.type === "text" || o.type === "note" || o.type === "shape") && o.text ? [o.text] : o.type === "mermaid" ? [o.source] : []));
+  const lines = objects.map((o) => definitionOf(o).words(o)).filter((words) => words !== "");
   const payload = encodeURIComponent(JSON.stringify(boardData(objects, pictureOf).data));
   const shown = lines.map(escapeHtml).join("<br>").replace(/\n/g, "<br>");
   return { text: lines.join("\n"), html: `<div data-malzeit="${payload}">${shown}</div>` };

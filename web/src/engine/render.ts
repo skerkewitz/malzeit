@@ -1,40 +1,22 @@
 // Draws board objects on a 2D context whose transform maps canvas units (ADR-6HKC2RSF).
-import { isDot, traceCurve } from "./curve";
-import { connectorDash, drawHeads, traceConnector } from "./connectorPath";
-import { fitInto, type DiagramState } from "./mermaid";
-import { noteLayout } from "./note";
-import { dashPattern, shapePaths, shapeTextLayout, tracePath } from "./shapes";
-import { fontFor, LINE_HEIGHT, splitLines, type Measure } from "./text";
-import type { BoardObject, ImageObject, MermaidObject, NoteObject, ShapeObject } from "./types";
-
-/** Where the glyphs of a line start below the top of its line box, as in a textarea. */
-export const HALF_LEADING = (LINE_HEIGHT - 1) / 2;
-
-export const NOTE_TEXT_COLOR = "#1e1e1e";
-
-/** Where a note's text starts: its lines are centred in the note. */
-export function noteTextTop(note: NoteObject, size: number, lineCount: number): number {
-  return note.y + (note.h - lineCount * LINE_HEIGHT * size) / 2;
-}
-
-/** What a diagram shows: its drawing, or why there is none yet. */
-export type DiagramLook = (o: MermaidObject) => DiagramState;
+import type { Box } from "./box";
+import { fitInto } from "./mermaid";
+import { definitionOf } from "./objects";
+import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, PLACEHOLDER, type DiagramLook, type Paint, type Painter, type TextBlock } from "./painter";
+import { tracePath, type Seg } from "./path";
+import { fontFor, type Measure } from "./text";
+import type { BoardObject, ImageObject, MermaidObject } from "./types";
 
 /** What an image shows: its decoded picture, or null while there is none (images spec, "Images
  * in a room": a grey box marks its place). */
 export type PictureLook = (o: ImageObject) => CanvasImageSource | null;
 
-/** The grey of a diagram's box while there is no drawing to show. */
-export const DIAGRAM_PLACEHOLDER = "#f1f3f5";
-const DIAGRAM_PLACEHOLDER_LINE = "#ced4da";
-const DIAGRAM_ERROR_TEXT = "#868e96";
-/** The words in a diagram's box when its source has never been drawn (mermaid-diagrams spec). */
-export const DIAGRAM_ERROR = "Mermaid error";
+const PLACEHOLDER_LINE = "#ced4da";
+const SOLID: number[] = [];
 
 /** Draws `o`. `withoutText` leaves out a note's or shape's text while it is being written in
- * the field;
- * `look` says what each diagram shows and `picture` what each image shows, a grey box without
- * them. */
+ * the field; `look` says what each diagram shows and `picture` what each image shows, a grey box
+ * without them. */
 export function drawObject(
   ctx: CanvasRenderingContext2D,
   o: BoardObject,
@@ -43,123 +25,95 @@ export function drawObject(
   look?: DiagramLook,
   picture?: PictureLook,
 ): void {
-  if (o.type === "image") {
-    drawImage(ctx, o, picture ? picture(o) : null);
-    return;
-  }
-  if (o.type === "note") {
-    drawNote(ctx, o, measure, withoutText);
-    return;
-  }
-  if (o.type === "mermaid") {
-    drawDiagram(ctx, o, look ? look(o) : { kind: "pending" });
-    return;
-  }
-  if (o.type === "shape") {
-    drawShape(ctx, o, measure, withoutText);
-    return;
-  }
-  ctx.beginPath();
-  if (o.type === "text") {
-    ctx.font = fontFor(o.size);
-    ctx.textBaseline = "top";
-    ctx.fillStyle = o.color;
-    splitLines(o.text).forEach((line, i) => ctx.fillText(line, o.x, o.y + (i * LINE_HEIGHT + HALF_LEADING) * o.size));
-    return;
-  }
-  if (o.type === "connector") {
-    ctx.save();
-    traceConnector(ctx, o);
-    ctx.lineWidth = o.width;
+  definitionOf(o).draw(new CanvasPainter(ctx, look, picture), o, measure, withoutText);
+}
+
+class CanvasPainter implements Painter {
+  constructor(
+    private readonly ctx: CanvasRenderingContext2D,
+    private readonly look?: DiagramLook,
+    private readonly picture?: PictureLook,
+  ) {}
+
+  path(segs: readonly Seg[], { fill, line }: Paint): void {
+    const { ctx } = this;
+    ctx.beginPath();
+    tracePath(ctx, segs);
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (!line) return;
+    ctx.lineWidth = line.width;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.strokeStyle = o.color;
-    ctx.setLineDash(connectorDash(o));
+    ctx.strokeStyle = line.color;
+    if (line.dash?.length) ctx.setLineDash(line.dash);
     ctx.stroke();
-    drawHeads(ctx, o);
-    ctx.restore();
-    return;
+    if (line.dash?.length) ctx.setLineDash(SOLID);
   }
-  if (o.type !== "stroke") return;
-  if (isDot(o.points)) {
-    ctx.arc(o.points[0], o.points[1], o.width / 2, 0, Math.PI * 2);
-    ctx.fillStyle = o.color;
-    ctx.fill();
-    return;
-  }
-  traceCurve(ctx, o.points);
-  ctx.lineWidth = o.width;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = o.color;
-  ctx.stroke();
-}
 
-/** A shape: its fill, then its outline and details, then its text in the outline's colour
- * (design of add-shapes, "Fill, outline style and drawing order"). */
-function drawShape(ctx: CanvasRenderingContext2D, o: ShapeObject, measure: Measure, withoutText: boolean): void {
-  const paths = shapePaths(o);
-  ctx.save();
-  ctx.beginPath();
-  tracePath(ctx, paths.outline);
-  if (o.fill) {
-    ctx.fillStyle = o.fill;
-    ctx.fill();
-  }
-  ctx.lineWidth = o.width;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = o.color;
-  ctx.setLineDash(dashPattern(o));
-  ctx.stroke();
-  if (paths.detail.length) {
+  dot(x: number, y: number, radius: number, color: string): void {
+    const { ctx } = this;
     ctx.beginPath();
-    tracePath(ctx, paths.detail);
-    ctx.stroke();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
   }
-  ctx.restore();
-  if (withoutText || !o.text) return;
-  const { size, lines, top, area } = shapeTextLayout(o, measure);
-  ctx.save();
-  ctx.font = fontFor(size);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  ctx.fillStyle = o.color;
-  lines.forEach((line, i) => ctx.fillText(line, area.x + area.w / 2, top + (i * LINE_HEIGHT + HALF_LEADING) * size));
-  ctx.restore();
-}
 
-function drawImage(ctx: CanvasRenderingContext2D, o: ImageObject, image: CanvasImageSource | null): void {
-  if (image) {
+  paper({ x, y, w, h }: Box, color: string): void {
+    const { ctx } = this;
+    // Shadows are in device pixels and ignore the transform: scale them by hand.
+    const scale = ctx.getTransform().a;
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.18)";
+    ctx.shadowBlur = 6 * scale;
+    ctx.shadowOffsetY = 2 * scale;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  }
+
+  text(block: TextBlock): void {
+    const { ctx } = this;
+    const { within } = block;
+    ctx.save();
+    if (within) {
+      ctx.beginPath();
+      ctx.rect(within.x, within.y, within.w, within.h);
+      ctx.clip();
+    }
+    ctx.font = fontFor(block.size);
+    if (block.centred) ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = block.color;
+    block.lines.forEach((line, i) => ctx.fillText(line, block.x, glyphTop(block, i)));
+    ctx.restore();
+  }
+
+  image(o: ImageObject): void {
+    const { ctx } = this;
+    const image = this.picture?.(o);
+    if (!image) {
+      this.placeholder(o);
+      return;
+    }
     ctx.save();
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, o.x, o.y, o.w, o.h);
     ctx.restore();
-    return;
   }
-  drawPlaceholder(ctx, o);
-}
 
-/** A grey box with a thin outline, where a diagram or picture is not there yet. */
-function drawPlaceholder(ctx: CanvasRenderingContext2D, o: { x: number; y: number; w: number; h: number }): void {
-  const scale = ctx.getTransform().a;
-  ctx.save();
-  ctx.fillStyle = DIAGRAM_PLACEHOLDER;
-  ctx.fillRect(o.x, o.y, o.w, o.h);
-  ctx.strokeStyle = DIAGRAM_PLACEHOLDER_LINE;
-  ctx.lineWidth = 1 / (scale || 1);
-  ctx.strokeRect(o.x, o.y, o.w, o.h);
-  ctx.restore();
-}
-
-function drawDiagram(ctx: CanvasRenderingContext2D, o: MermaidObject, state: DiagramState): void {
-  if (state.kind === "drawn" && state.drawing.image) {
-    const fit = fitInto(o, state.drawing.width, state.drawing.height);
-    ctx.drawImage(state.drawing.image, fit.x, fit.y, fit.w, fit.h);
-    return;
-  }
-  drawPlaceholder(ctx, o);
-  if (state.kind === "failed") {
+  diagram(o: MermaidObject): void {
+    const { ctx } = this;
+    const state = this.look?.(o);
+    if (state?.kind === "drawn" && state.drawing.image) {
+      const fit = fitInto(o, state.drawing.width, state.drawing.height);
+      ctx.drawImage(state.drawing.image, fit.x, fit.y, fit.w, fit.h);
+      return;
+    }
+    this.placeholder(o);
+    if (state?.kind !== "failed") return;
     ctx.save();
     ctx.font = fontFor(Math.min(16, o.h / 3));
     ctx.textAlign = "center";
@@ -168,30 +122,17 @@ function drawDiagram(ctx: CanvasRenderingContext2D, o: MermaidObject, state: Dia
     ctx.fillText(DIAGRAM_ERROR, o.x + o.w / 2, o.y + o.h / 2, o.w);
     ctx.restore();
   }
-}
 
-function drawNote(ctx: CanvasRenderingContext2D, note: NoteObject, measure: Measure, withoutText: boolean): void {
-  const { x, y, w, h } = note;
-  // Shadows are in device pixels and ignore the transform: scale them by hand.
-  const scale = ctx.getTransform().a;
-  ctx.save();
-  ctx.shadowColor = "rgba(0, 0, 0, 0.18)";
-  ctx.shadowBlur = 6 * scale;
-  ctx.shadowOffsetY = 2 * scale;
-  ctx.fillStyle = note.color;
-  ctx.fillRect(x, y, w, h);
-  ctx.restore();
-  if (withoutText || note.text === "") return;
-  const { size, lines } = noteLayout(note, measure);
-  const top = noteTextTop(note, size, lines.length);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, w, h);
-  ctx.clip();
-  ctx.font = fontFor(size);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  ctx.fillStyle = NOTE_TEXT_COLOR;
-  lines.forEach((line, i) => ctx.fillText(line, x + w / 2, top + (i * LINE_HEIGHT + HALF_LEADING) * size));
-  ctx.restore();
+  /** A grey box with a thin outline, where a diagram or picture is not there yet. */
+  private placeholder({ x, y, w, h }: Box): void {
+    const { ctx } = this;
+    const scale = ctx.getTransform().a;
+    ctx.save();
+    ctx.fillStyle = PLACEHOLDER;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = PLACEHOLDER_LINE;
+    ctx.lineWidth = 1 / (scale || 1);
+    ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+  }
 }

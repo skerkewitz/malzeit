@@ -6,6 +6,7 @@ import { bindTo, followUps, outlinesIn, STICK_REACH, targetAt, withBinding, type
 import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
+import { definitionOf } from "../objects";
 import { grown } from "../shapes";
 import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
@@ -294,7 +295,7 @@ export class SelectTool implements Tool {
     // A text, note, diagram or shape under a line, such as one with a connector's end on it,
     // still opens; a shape also inside its outline when it has no fill (selection spec).
     const target =
-      this.objectAt(p, (o) => o.type === "text" || o.type === "note" || o.type === "mermaid" || o.type === "shape") ??
+      this.objectAt(p, (o) => definitionOf(o).opens) ??
       this.shapeAround(p) ??
       this.objectAt(p);
     if (!target) return;
@@ -438,7 +439,7 @@ export class SelectTool implements Tool {
         originals,
         targets: this.targetsFor(originals),
         // Texts and diagrams keep their proportions (move-and-resize spec).
-        keepRatio: originals.some((o) => o.type === "text" || o.type === "mermaid" || o.type === "image"),
+        keepRatio: originals.some((o) => definitionOf(o).keepsRatio),
         shift,
         last: p,
       };

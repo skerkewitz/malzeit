@@ -4,6 +4,7 @@
 import type { Change } from "./board";
 import { connectorGeometry, keepGeometry, type Outlines } from "./connectorPath";
 import { hits } from "./hit";
+import { definitionOf } from "./objects";
 import type { Measure } from "./text";
 import { bounds, outlinePoints, pointInLoop } from "./transform";
 import type { Binding, BoardObject, ImageObject, ConnectorObject, MermaidObject, NoteObject, ShapeObject, TextObject } from "./types";
@@ -14,7 +15,7 @@ export const STICK_REACH = 6;
 export type Target = ShapeObject | NoteObject | TextObject | MermaidObject | ImageObject;
 
 export function isTarget(o: BoardObject): o is Target {
-  return o.type === "shape" || o.type === "note" || o.type === "text" || o.type === "mermaid" || o.type === "image";
+  return definitionOf(o).holdsEnds;
 }
 
 /** Whether (x, y) is inside `o` or within `reach` canvas units of its outline. */

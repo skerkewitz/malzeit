@@ -1,0 +1,55 @@
+// What objects are drawn with. A type says once how it looks (objects/), and the canvas
+// (render.ts) and the SVG export (export.ts) each put that where it belongs.
+import type { Box } from "./box";
+import type { DiagramState } from "./mermaid";
+import type { Seg } from "./path";
+import { LINE_HEIGHT } from "./text";
+import type { ImageObject, MermaidObject } from "./types";
+
+/** Where the glyphs of a line start below the top of its line box, as in a textarea. */
+export const HALF_LEADING = (LINE_HEIGHT - 1) / 2;
+
+/** The words in a diagram's box when its source has never been drawn (mermaid-diagrams spec). */
+export const DIAGRAM_ERROR = "Mermaid error";
+/** The grey of a diagram's or picture's box while there is nothing to show. */
+export const PLACEHOLDER = "#f1f3f5";
+export const DIAGRAM_ERROR_TEXT = "#868e96";
+
+/** How a path is drawn; its line has round ends and corners. */
+export interface Paint {
+  fill?: string;
+  line?: { color: string; width: number; dash?: number[] };
+  /** The box the path is a rectangle or ellipse of, for files other programs edit it in. */
+  as?: { kind: "rect" | "ellipse"; box: Box };
+}
+
+/** Lines of text below each other, the first line box's top at `top`. */
+export interface TextBlock {
+  lines: string[];
+  /** The left end of the lines, or their middle with `centred`. */
+  x: number;
+  top: number;
+  size: number;
+  color: string;
+  centred?: boolean;
+  /** What sticks out of this box is cut off. */
+  within?: Box;
+}
+
+export interface Painter {
+  path(segs: readonly Seg[], paint: Paint): void;
+  dot(x: number, y: number, radius: number, color: string): void;
+  /** A sheet of paper with a soft shadow. */
+  paper(box: Box, color: string): void;
+  text(block: TextBlock): void;
+  diagram(o: MermaidObject): void;
+  image(o: ImageObject): void;
+}
+
+/** What a diagram shows: its drawing, or why there is none yet. */
+export type DiagramLook = (o: MermaidObject) => DiagramState;
+
+/** The top of line `i` of `block`, where its glyphs start. */
+export function glyphTop(block: TextBlock, i: number): number {
+  return block.top + (i * LINE_HEIGHT + HALF_LEADING) * block.size;
+}
