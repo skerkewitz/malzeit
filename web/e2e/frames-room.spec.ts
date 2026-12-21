@@ -26,3 +26,22 @@ test("A frame in a room: a rectangle Stefan draws in Anna's frame moves with it 
   expect(movedRect.x - rect.x).toBeCloseTo(movedFrame.x - frame.x, 6);
   expect(movedRect.y - rect.y).toBeCloseTo(movedFrame.y - frame.y, 6);
 });
+
+test("Grids in a room: the columns Anna adds show on Stefan's frame", async ({ people }) => {
+  const anna = await people.open("Anna");
+  const stefan = await people.join("Stefan", await anna.share());
+  await anna.press("f");
+  await anna.page.keyboard.down("Control");
+  await anna.drag([[100, 200], [500, 500]]);
+  await anna.page.keyboard.up("Control");
+  await anna.quickBar().getByRole("button", { name: "Grids", exact: true }).click();
+  await anna.page.getByRole("dialog", { name: "Frame grids" }).getByRole("button", { name: "Add grid" }).click();
+  await anna.synced();
+  await expect.poll(async () => ((await stefan.objects())[0] as BoardObject & { grids?: unknown[] }).grids).toEqual([
+    { kind: "columns", count: 12, align: "stretch", gutter: 20, margin: 20, size: 60, offset: 0, color: "#e03131", opacity: 0.1 },
+  ]);
+  // The first column of 11.67 from 120 shows on Stefan's board, the margin before it does not.
+  await stefan.frame();
+  expect(await stefan.colorAt(125, 350, 0)).not.toBe("#ffffff");
+  expect(await stefan.colorAt(110, 350, 0)).toBe("#ffffff");
+});

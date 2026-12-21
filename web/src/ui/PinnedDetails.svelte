@@ -1,9 +1,9 @@
 <script lang="ts">
-  // A pinned Details popover: it stays at its place and shows its own image, whatever is
-  // selected, with a dashed line to the image that follows it.
+  // A pinned Details or Grids popover: it stays at its place and shows its own image or frame,
+  // whatever is selected, with a dashed line to it that follows it.
   import { untrack } from "svelte";
   import type { Area, Engine, EngineState } from "../engine";
-  import ImageDetails from "./ImageDetails.svelte";
+  import DetailsPopover, { subjectOf } from "./DetailsPopover.svelte";
   import LinkLine from "./LinkLine.svelte";
   import { followDrawn, grab, keepInside, sameRect, type Point, type Size } from "./placement";
 
@@ -42,18 +42,18 @@
     );
   });
 
-  let image = $derived.by(() => {
+  let subject = $derived.by(() => {
     void es;
-    return engine.describe([id]).image;
+    return subjectOf(engine.describe([id]));
   });
   let place = $derived({ ...keepInside(at, { w: WIDTH, h: height }, area), w: WIDTH, h: height });
 </script>
 
-{#if image}
+{#if subject}
   <LinkLine from={place} to={box} width={area.w} height={area.h} />
-  <ImageDetails
+  <DetailsPopover
     {engine}
-    {image}
+    {subject}
     x={place.x}
     y={place.y}
     width={WIDTH}

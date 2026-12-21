@@ -6,6 +6,7 @@ import { adopted, nextFrameName } from "../frames";
 import { constrainBox, constrainLine, normaliseBox } from "../geometry";
 import { reconnected } from "../style";
 import { newId } from "../ids";
+import { squaresGrid } from "../layoutGrid";
 import { drawObject } from "../render";
 import { drawGuides, guidesOf, SNAP_REACH, snapCorner, type SnapTargets } from "../snap";
 import type { Style } from "../style";
@@ -180,7 +181,7 @@ export class ShapeTool implements Tool {
     if (this.kind === "frame") {
       // It begins with the board's grid, so that nothing changes where it is drawn (frames spec).
       const grid = this.ctx.board.grid();
-      return { id, type: "frame", ...box, name: nextFrameName(this.ctx.board.objects), ...(grid.on && { grid: grid.step }) };
+      return { id, type: "frame", ...box, name: nextFrameName(this.ctx.board.objects), ...(grid.on && { grids: [squaresGrid(grid.step)] }) };
     }
     const shape: ShapeObject = { id, type: "shape", shape: style.shapeKind, ...box, color, width };
     if (style.fill !== null) shape.fill = style.fill;
