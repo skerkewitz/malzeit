@@ -78,7 +78,7 @@ export class PenTool implements Tool {
     const { settings } = this.ctx.recognition();
     const zoom = this.ctx.view().zoom;
     if (this.lastLine && this.lastLine.count === count) {
-      const line = this.ctx.board.objects.find((o): o is ConnectorObject => o.id === this.lastLine!.id && isPlainLine(o));
+      const line = this.ctx.board.objects.find((o): o is ConnectorObject => o.id === this.lastLine!.id && isPlainLine(o) && !o.locked);
       const end = line ? headEnd(points, line, zoom, settings) : null;
       if (line && end) return { kind: "head", line, end };
     }
@@ -104,6 +104,9 @@ export class PenTool implements Tool {
       return;
     }
     const shape = shapeObject(candidate.shape, newId(), stroke.color, stroke.width);
+    // On top like the stroke, also where that took an order key.
+    const { order } = objects[at];
+    if (order !== undefined) shape.order = order;
     const placed = shape.type === "connector" ? stuck(this.ctx, shape, stickTarget(this.ctx, shape.x1, shape.y1), stickTarget(this.ctx, shape.x2, shape.y2)) : shape;
     this.ctx.commit({ kind: "batch", ops: [removeStroke, { kind: "add", items: [{ object: placed, index: at }] }] });
     if (isPlainLine(placed)) this.lastLine = { id: placed.id, count: this.ctx.changeCount() };

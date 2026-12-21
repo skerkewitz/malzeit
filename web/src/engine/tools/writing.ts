@@ -1,6 +1,7 @@
 // What the text tool and the note tool share: a press finishes the field that is open, and
 // the release opens one where the pointer is, so the press does not take the focus away from
 // the new field again (text-tool and sticky-notes specs).
+import { Groups } from "../groups";
 import { hits } from "../hit";
 import type { BoardObject } from "../types";
 import type { FieldOwner } from "./field";
@@ -57,12 +58,13 @@ export abstract class WritingTool implements Tool, FieldOwner {
     this.place();
   }
 
-  /** The topmost object of `type` at `p`, within `reach` canvas units. */
+  /** The topmost object of `type` at `p` that is not locked, within `reach` canvas units. */
   protected topmost<K extends BoardObject["type"]>(type: K, p: Point, reach: number): Extract<BoardObject, { type: K }> | null {
     const objects = this.ctx.board.objects;
+    const groups = new Groups(objects);
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
-      if (o.type === type && hits(o, p.x, p.y, reach, this.ctx.measure)) return o as Extract<BoardObject, { type: K }>;
+      if (o.type === type && !groups.locked(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) return o as Extract<BoardObject, { type: K }>;
     }
     return null;
   }

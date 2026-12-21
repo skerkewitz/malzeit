@@ -1,3 +1,4 @@
+export type { ArrangeCommand } from "./arrange";
 export {
   createEngine,
   PICTURE_FILE_TYPES,

@@ -80,10 +80,15 @@ often and are only in the inspector.
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
 clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, Edit source), then
-export, and Delete last. A new action on a selection, such as arranging, lock or copying a style,
+arranging (Group or Ungroup, the drawing order, Lock), then export, and Delete last. A new action
+on a selection, such as aligning or copying a style,
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
 Delete and Edit source have. Actions on the board rather than on a selection, such as Paste and
 Select all, stay out of it.
+
+**Locked objects show how to unlock them, and nothing that would not work.** Their quick bar holds
+Unlock, spelled out, and More; the inspector shows Unlock in place of colours and widths; and they
+have a frame without handles.
 
 **What the user moves stays where it was put.** A quick bar can be dragged by its grip and
 pinned. A pinned bar or popover stays tied to its own objects, whatever is selected later, and
@@ -93,6 +98,11 @@ its objects are deleted. A dashed line shows which objects it belongs to.
 **Things that belong together sit together.** The board's name is next to the menu that saves
 it, the people in the room next to Share, zoom next to undo because both are about the view and
 the history rather than about one object.
+
+The room's short link, on a server that gives one, sits right under the room's link, in the link
+dialog and in the inspector, with a Copy button of its own. The room's link comes first, and the
+short one appears under it when it arrives, so that it moves neither the link nor its button in the
+inspector.
 
 **The controls do not draw.** A click or a drag on a control never reaches the board, and keys
 typed into a field are text, not tool keys.

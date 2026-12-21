@@ -1,0 +1,81 @@
+// The commands on objects: each takes the board's objects and gives the operation that does it,
+// or null when there is nothing to do, as tidy.ts does. The engine runs what they return as one
+// step (`run` in engine.ts), so a new command is a function here and a key or a method there.
+// Locked objects are left as they are (arranging spec, "Locked objects stay as they are").
+import { placesOf, type Change, type Op } from "./board";
+import { Groups } from "./groups";
+import { grown } from "./shapes";
+import { reconnected, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, type ConnectorStyle } from "./style";
+import type { Measure } from "./text";
+import type { BoardObject, OutlineStyle, ShapeKind, TextFit } from "./types";
+
+/** What a change of style sets; what is left out stays. Values an object cannot take leave it
+ * as it is. */
+export interface StyleChanges {
+  color?: string;
+  width?: number;
+  /** null for no fill. */
+  fill?: string | null;
+  outline?: OutlineStyle;
+  shapeKind?: ShapeKind;
+  connector?: Partial<ConnectorStyle>;
+  textSize?: number;
+  textFit?: TextFit;
+}
+
+function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
+  const { color, width, fill, outline, shapeKind, connector, textSize, textFit } = changes;
+  let out = color === undefined ? o : recoloured(o, color);
+  if (width !== undefined) out = rewidened(out, width);
+  if (fill !== undefined) out = refilled(out, fill);
+  if (outline !== undefined) out = reoutlined(out, outline);
+  if (shapeKind !== undefined) out = reshaped(out, shapeKind);
+  if (connector !== undefined) out = reconnected(out, connector);
+  if (textSize !== undefined) out = retextSized(out, textSize);
+  if (textFit !== undefined) out = refitted(out, textFit);
+  return out;
+}
+
+/** Changes the objects `ids` with `change`, leaving out those it leaves as they are. */
+function updated(objects: readonly BoardObject[], ids: ReadonlySet<string>, change: (o: BoardObject) => BoardObject): Op | null {
+  const items: Change[] = [];
+  const free = new Groups(objects).free(ids);
+  for (const before of objects) {
+    if (!free.has(before.id)) continue;
+    const after = change(before);
+    if (after !== before && JSON.stringify(after) !== JSON.stringify(before)) items.push({ before, after });
+  }
+  return items.length ? { kind: "update", items } : null;
+}
+
+/** Gives the objects `ids` the style of `changes` (drawing-style spec, "Style applies to the
+ * selection"). */
+export function restyle(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: StyleChanges, measure: Measure): Op | null {
+  return updated(objects, ids, (before) => {
+    const after = restyledObject(before, changes);
+    // A shape that grows stays as tall as its text needs, also in another kind or size.
+    return after.type === "shape" && after !== before ? grown(after, measure) : after;
+  });
+}
+
+/** Takes the objects `ids` off the board. */
+export function remove(objects: readonly BoardObject[], ids: ReadonlySet<string>): Op | null {
+  const items = placesOf(objects, new Groups(objects).free(ids));
+  return items.length ? { kind: "remove", items } : null;
+}
+
+/** Adds `added` on top of the board. */
+export function add(objects: readonly BoardObject[], added: readonly BoardObject[]): Op | null {
+  return added.length ? { kind: "add", items: added.map((object, i) => ({ object, index: objects.length + i })) } : null;
+}
+
+/** Puts `fresh` in place of everything on the board. */
+export function replaceAll(objects: readonly BoardObject[], fresh: readonly BoardObject[]): Op {
+  return {
+    kind: "batch",
+    ops: [
+      { kind: "remove", items: objects.map((object, index) => ({ object, index })) },
+      { kind: "add", items: fresh.map((object, index) => ({ object, index })) },
+    ],
+  };
+}

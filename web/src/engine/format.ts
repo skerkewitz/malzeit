@@ -1,11 +1,13 @@
 // The board format: the version and the check every object from outside passes, for files,
 // the clipboard and the browser's storage (board-files spec, ADR-6HK9Y5RS).
+import { MAX_GROUPS } from "./groups";
+import { isOrderKey } from "./order";
 import type { Patch } from "./patch";
 import { fromBase64, isPictureName, pictureFrom, toBase64, type Picture } from "./picture";
 import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isShapeKind } from "./shapes";
 import { decodePoints, encodePoints, pointsOnTenth } from "./strokes";
 import { COLORS, isHeadShape, NOTE_COLORS } from "./style";
-import type { Binding, BoardObject, ConnectorObject, ElbowLeg, HeadShape, ImageObject, ShapeObject, ViaPoint } from "./types";
+import type { Arranged, Binding, BoardObject, ConnectorObject, ElbowLeg, HeadShape, ImageObject, ShapeObject, ViaPoint } from "./types";
 
 /** The longest Mermaid source malzeit takes, as long as Mermaid itself draws. */
 export const MAX_SOURCE = 50_000;
@@ -13,9 +15,9 @@ export const MAX_SOURCE = 50_000;
 export const MAX_IMAGE_NAME = 200;
 export const MAX_IMAGE_DESCRIPTION = 5000;
 
-/** The format version malzeit writes, always (ADR-6HRH9KN6): elbows with legs
- * (ADR-6HS6GHSY). Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 7;
+/** The format version malzeit writes, always (ADR-6HRH9KN6): objects with groups, a lock and
+ * an order key (arranging spec). Files with a higher one come from a newer malzeit. */
+export const FORMAT_VERSION = 8;
 /** The most control points a connector may have. */
 export const MAX_VIA = 200;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
@@ -283,10 +285,34 @@ function checkedConnector(raw: Record<string, unknown>, type: "connector" | "lin
   return c;
 }
 
+/** The groups, lock and order key of `raw`, or null when one of them is none. */
+function arranged(raw: Record<string, unknown>): Arranged | null {
+  const { groups, locked, order } = raw;
+  const out: Arranged = {};
+  if (groups !== undefined) {
+    if (!Array.isArray(groups) || groups.length > MAX_GROUPS || !groups.every((g) => typeof g === "string" && g !== "" && g.length <= 100)) return null;
+    if (new Set(groups).size !== groups.length) return null;
+    if (groups.length) out.groups = [...groups];
+  }
+  if (locked !== undefined && typeof locked !== "boolean") return null;
+  if (locked) out.locked = true;
+  if (order !== undefined) {
+    if (!isOrderKey(order)) return null;
+    out.order = order;
+  }
+  return out;
+}
+
 /** A clean copy of `raw` with only the fields its type has, or null if it is not an object
  * malzeit draws. */
 export function checkedObject(raw: unknown): BoardObject | null {
   if (!isRecord(raw) || typeof raw.id !== "string") return null;
+  const object = checkedByType(raw as Record<string, unknown> & { id: string });
+  const place = object && arranged(raw);
+  return place && Object.assign(object, place);
+}
+
+function checkedByType(raw: Record<string, unknown> & { id: string }): BoardObject | null {
   const { id, color } = raw;
   const lined = typeof color === "string" && LINE_COLORS.has(color) && isNumber(raw.width) && raw.width > 0;
   switch (raw.type) {

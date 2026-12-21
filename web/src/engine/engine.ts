@@ -1,9 +1,14 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
-import { applyOp, Board, placesOf, type Change, type Op } from "./board";
+import { applyOp, Board, touchedIds, type Op } from "./board";
+import { arrange, type ArrangeCommand } from "./arrange";
 import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
-import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, touchedIds } from "./connectors";
+import { add, remove, replaceAll, restyle, type StyleChanges } from "./commands";
+import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
+import { EditSession } from "./editSession";
+import { Groups } from "./groups";
 import { newId } from "./ids";
+import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, MAX_SOURCE } from "./format";
 import { Diagrams, STARTER_SOURCE, worthAsking, type Drawing } from "./mermaid";
@@ -12,9 +17,8 @@ import { drawObject, type DiagramLook, type PictureLook } from "./render";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
-import { FILL_PATTERN, grown, isShapeKind } from "./shapes";
-import { headsFor, reconnected, type ConnectorStyle } from "./style";
-import { COLORS, DEFAULT_STYLE, NOTE_COLORS, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, textSizeFor, WIDTHS, type Style } from "./style";
+import { FILL_PATTERN, isShapeKind } from "./shapes";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, textSizeFor, WIDTHS, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
 import { drawSelection } from "./tools/handles";
@@ -55,7 +59,9 @@ export interface EngineState {
   /** How many objects are selected, and whether all of them are notes. */
   /** `strokes`: the selection holds at least one pen stroke, which Tidy up can turn into a
    * shape (inspector spec). */
-  selection: { count: number; onlyNotes: boolean; strokes: boolean };
+  /** `locked`: the selection is locked; `groupable`: it is more than one object or group;
+   * `grouped`: it holds a group (arranging spec). */
+  selection: { count: number; onlyNotes: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean };
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
   diagram: { id: string; source: string; error: string | null } | null;
@@ -146,9 +152,12 @@ export interface Engine {
   describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image">;
   /** Gives the objects `ids` a colour, width, fill, outline style or kind as one change, as the
    * setters do for the selection, without changing the style of new objects. */
-  restyleObjects(ids: string[], style: { color?: string; width?: number; fill?: string | null; outline?: OutlineStyle; shapeKind?: ShapeKind; connector?: Partial<ConnectorStyle> }): void;
+  restyleObjects(ids: string[], changes: StyleChanges): void;
   /** Removes the objects `ids` as one change, as the Delete key does for the selection. */
   deleteObjects(ids: string[]): void;
+  /** Groups, orders or locks the objects `ids` as one change, or the selection without them
+   * (arranging spec). */
+  arrange(command: ArrangeCommand, ids?: string[]): void;
   /** Adds copies of the objects `ids` to the right of them as one change and selects only the
    * copies, with Select, as Ctrl+D does for the selection (clipboard spec, "Duplicate"). */
   duplicate(ids: string[]): void;
@@ -455,11 +464,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** What `selected` is, for EngineState and describe(). */
   function summary(selected: BoardObject[]): Pick<EngineState, "selection" | "diagram" | "image"> {
+    const groups = new Groups(board.objects);
+    const units = groups.units(new Set(selected.map((o) => o.id)));
     return {
       selection: {
         count: selected.length,
         onlyNotes: selected.length > 0 && selected.every((o) => o.type === "note"),
         strokes: selected.some((o) => o.type === "stroke"),
+        locked: selected.some((o) => groups.locked(o.id)),
+        groupable: units.length > 1,
+        grouped: units.some((u) => u.size > 1),
       },
       diagram: selected.length === 1 && selected[0].type === "mermaid" ? diagramInfo(selected[0]) : null,
       image: selected.length === 1 && selected[0].type === "image" ? imageInfo(selected[0]) : null,
@@ -469,6 +483,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   /** Records `op`, already applied, together with the changes that keep connectors stuck to
    * what it changed, as one step (connectors and undo-history specs). */
   function recordWithFollowUps(op: Op): void {
+    if (op.kind === "add") op = onTop(op);
     const follow = followUps(board.objects, touchedIds(op), measure);
     if (follow.length) {
       const update: Op = { kind: "update", items: follow };
@@ -480,6 +495,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     notifyBoard();
   }
 
+  /** The add `op` with a place above every object that was brought to the front, so that what
+   * is drawn last covers the rest (arranging spec, "New objects go on top"). */
+  function onTop(op: Extract<Op, { kind: "add" }>): Op {
+    const added = touchedIds(op);
+    const others = board.objects.filter((o) => !added.has(o.id));
+    const items = op.items.map((item) => {
+      const order = keyOnTop(others);
+      const object = order === undefined ? item.object : { ...item.object, order };
+      others.push(object);
+      return { ...item, object };
+    });
+    return { kind: "add", items };
+  }
+
   function changed(patches: Patch[]): void {
     if (patches.length === 0) return;
     ownChanges++;
@@ -489,7 +518,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   /** Whether nothing holds objects changed on screen only: no drag, no open field, no source
    * edit. Then the screen shows the shared board as it is. */
   function idle(): boolean {
-    return gesture.kind === "none" && !tool.busy() && editing.size === 0 && session === null;
+    return gesture.kind === "none" && !tool.busy() && editing.size === 0 && edit.id === null;
   }
 
   /** After a gesture ended without a change, such as a cancelled drag: show the shared board,
@@ -510,6 +539,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function boardChanged(): void {
     const present = new Set(board.objects.map((o) => o.id));
     for (const id of selection) if (!present.has(id)) selection.delete(id);
+    // Someone locked a part of the selection: the rest stays selected.
+    const free = new Groups(board.objects).free(selection);
+    if (free.size > 0) for (const id of selection) if (!free.has(id)) selection.delete(id);
     sceneChanged();
     liveDirty = true;
     emitState();
@@ -523,28 +555,45 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function selectAll(): void {
     setTool("select");
-    for (const o of board.objects) selection.add(o.id);
+    // A locked object that was selected goes out of the selection.
+    selection.clear();
+    for (const id of new Groups(board.objects).free(board.objects.map((o) => o.id))) selection.add(id);
     context.selectionChanged();
   }
 
-  /** Changes the selected objects with `change`, as one step (drawing-style spec, "Style
-   * applies to the selection"). */
-  function restyle(change: (o: BoardObject) => BoardObject, ids: Set<string> = selection): void {
-    if (ids.size === 0 || gesture.kind !== "none") return;
-    const items: Change[] = [];
-    for (const before of board.objects) {
-      if (!ids.has(before.id)) continue;
-      let after = change(before);
-      // A shape that grows stays as tall as its text needs, also in another kind or size.
-      if (after.type === "shape" && after !== before) after = grown(after, measure);
-      if (JSON.stringify(after) !== JSON.stringify(before)) items.push({ before, after });
-    }
-    if (items.length) context.commit({ kind: "update", items });
+  /** Applies and records what a command gives, as one step; false when it gives nothing or a
+   * drag is in progress. */
+  function run(op: Op | null): boolean {
+    if (!op || gesture.kind !== "none") return false;
+    context.commit(op);
+    return true;
   }
 
-  function deleteSelection(ids: Set<string> = selection): void {
-    if (![...ids].some((id) => objectById(id))) return;
-    context.commit({ kind: "remove", items: placesOf(board.objects, ids) });
+  function restyleSelection(changes: StyleChanges): void {
+    run(restyle(board.objects, selection, changes, measure));
+  }
+
+  function arrangeObjects(command: ArrangeCommand, ids?: string[]): void {
+    const op = arrange(command, board.objects, ids ? new Set(ids) : selection, measure);
+    if (!run(op) || !op || ids) return;
+    // Grouping and locking take whole groups; the selection shows what they took.
+    if (command === "group" || command === "lock") for (const id of touchedIds(op)) selection.add(id);
+    context.selectionChanged();
+  }
+
+  /** Escape: from inside a group back to the whole group, else nothing selected. */
+  function selectOutwards(): void {
+    const around = new Groups(board.objects).context(selection);
+    if (!around) {
+      clearSelection();
+      return;
+    }
+    for (const id of around) selection.add(id);
+    context.selectionChanged();
+  }
+
+  function deleteSelection(): void {
+    run(remove(board.objects, selection));
   }
 
   /** Makes `kind` the kind the shape tool draws. */
@@ -571,7 +620,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (end) out.end = bindTo(end, line.x2, line.y2, measure);
       return out;
     };
-    const { op, selection: next } = tidy(board.objects, selection, view.zoom, recognition.settings, stick);
+    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick);
     if (!op || op.kind !== "batch") return 0;
     context.commit(op);
     selection.clear();
@@ -610,8 +659,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   /** The drawing each diagram showed last: it stays while the source has an error, or while
    * a new source is being drawn (spec "Sources with errors"). */
   const lastDrawn = new Map<string, Drawing>();
-  /** The objects an edit of a diagram's source changed, as they were before it. */
-  let session: { id: string; befores: Map<string, BoardObject> } | null = null;
+  /** The edit of a diagram's source or an image's name and description. */
+  const edit = new EditSession(board.objects, measure);
 
   const look: DiagramLook = (o) => {
     const state = diagrams.state(o.source);
@@ -630,8 +679,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function diagramDrawn(source: string): void {
     sceneChanged();
-    const o = session && objectById(session.id);
-    if (o?.type === "mermaid" && o.source === source) sizeToDrawing(o);
+    const o = edit.object("mermaid");
+    if (o?.source === source) sizeToDrawing(o);
     emitState();
   }
 
@@ -639,19 +688,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return board.objects.find((o) => o.id === id);
   }
 
-  /** Puts `after` on the board during an edit, with the ends stuck to it, remembering what
-   * each changed object was before the edit. */
+  /** Puts `after` on the board during an edit. */
   function liveChange(after: BoardObject): void {
-    if (!session) return;
-    const at = board.objects.findIndex((o) => o.id === after.id);
-    if (at < 0) return;
-    const befores = session.befores;
-    if (!befores.has(after.id)) befores.set(after.id, board.objects[at]);
-    board.objects[at] = after;
-    for (const change of followUps(board.objects, new Set([after.id]), measure)) {
-      if (!befores.has(change.before.id)) befores.set(change.before.id, change.before);
-      applyOp(board.objects, { kind: "update", items: [change] });
-    }
+    if (!edit.change(after)) return;
     sceneChanged();
     liveDirty = true;
     emitState();
@@ -671,37 +710,32 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     else sceneChanged();
   }
 
-  function editSource(id: string): void {
-    if (session?.id === id) return;
+  /** Starts editing the fields of the object `id`, when it is of type `type`. */
+  function beginEdit(id: string, type: BoardObject["type"]): void {
+    if (edit.id === id) return;
     endEdit();
-    if (objectById(id)?.type !== "mermaid") return;
+    if (objectById(id)?.type !== type || new Groups(board.objects).locked(id)) return;
     tool.finish?.();
-    session = { id, befores: new Map() };
+    edit.begin(id);
   }
 
   function setSource(source: string): void {
-    const o = session && objectById(session.id);
-    if (o?.type !== "mermaid" || o.source === source || source.length > MAX_SOURCE) return;
+    const o = edit.object("mermaid");
+    if (!o || o.source === source || source.length > MAX_SOURCE) return;
     const next = { ...o, source };
     liveChange(next);
     sizeToDrawing(next);
   }
 
   function endEdit(): void {
-    if (!session) return;
-    const { befores } = session;
-    session = null;
-    const items: Change[] = [];
-    for (const [id, before] of befores) {
-      const after = objectById(id);
-      if (after && after !== before) items.push({ before, after });
-    }
+    if (edit.id === null) return;
+    const op = edit.end();
     diagrams.keepOnly(new Set(board.objects.flatMap((o) => (o.type === "mermaid" ? [o.source] : []))));
-    if (!items.length) {
+    if (!op) {
       settle();
       return;
     }
-    changed(board.record({ kind: "update", items }));
+    changed(board.record(op));
     boardChanged();
     notifyBoard();
   }
@@ -709,8 +743,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   /** Adds `added` at the end of the board as one step and selects only them, with Select. */
   function addSelected(added: BoardObject[]): void {
     setTool("select");
-    const start = board.objects.length;
-    context.commit({ kind: "add", items: added.map((object, i) => ({ object, index: start + i })) });
+    // Not through `run`: a paste that had to wait for Mermaid lands also while a drag goes on.
+    const op = add(board.objects, added);
+    if (op) context.commit(op);
     selection.clear();
     for (const o of added) selection.add(o.id);
     context.selectionChanged();
@@ -814,17 +849,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     addSelected(added);
   }
 
-  function editImage(id: string): void {
-    if (session?.id === id) return;
-    endEdit();
-    if (objectById(id)?.type !== "image") return;
-    tool.finish?.();
-    session = { id, befores: new Map() };
-  }
-
   function setImageFields(fields: { name?: string; description?: string }): void {
-    const o = session && objectById(session.id);
-    if (o?.type !== "image") return;
+    const o = edit.object("image");
+    if (!o) return;
     const next: ImageObject = { ...o };
     if (fields.name !== undefined) next.name = fields.name.slice(0, MAX_IMAGE_NAME);
     if (fields.description !== undefined) next.description = fields.description.slice(0, MAX_IMAGE_DESCRIPTION);
@@ -1050,7 +1077,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if ((!wanted && notForBoard(e.target)) || !e.clipboardData || gesture.kind !== "none") return false;
     const objects = wanted ? board.objects.filter((o) => wanted.has(o.id)) : selectedObjects();
     if (objects.length === 0) return false;
-    const { text, html } = toClipboard(objects, (name) => pictures.get(name));
+    const { text, html } = toClipboard(new Groups(board.objects).forCopy(objects), (name) => pictures.get(name));
     e.clipboardData.setData("text/plain", text);
     e.clipboardData.setData("text/html", html);
     e.preventDefault();
@@ -1075,7 +1102,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     document.execCommand("copy");
     const copied = copying === null;
     copying = null;
-    if (copied && cut) deleteSelection(wanted);
+    if (copied && cut) run(remove(board.objects, wanted));
   }
 
   /** Copies of the objects `ids` to the right of them, selected (clipboard spec, "Duplicate").
@@ -1085,7 +1112,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool.finish?.();
     const wanted = new Set(ids);
     const copies = duplicatesOf(
-      board.objects.filter((o) => wanted.has(o.id)),
+      new Groups(board.objects).forCopy(board.objects.filter((o) => wanted.has(o.id))),
       measure,
     );
     if (copies.length) addSelected(copies);
@@ -1125,6 +1152,52 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     updateCursor();
   }
 
+  /** What a key does; false leaves the key to the browser. */
+  type KeyCommand = (e: KeyboardEvent) => false | void;
+
+  /** The keys with Ctrl on Windows and Linux or Command on macOS, with "shift+" for Shift. */
+  const chordKeys: Record<string, KeyCommand> = {
+    z: undo,
+    "shift+z": redo,
+    y: redo,
+    a: () => (gesture.kind === "none" ? selectAll() : false),
+    d: () => duplicate([...selection]),
+    // Taken as Ctrl+D is, so the browser's bookmark dialog never opens over the board
+    // (clipboard spec, "Duplicate").
+    "shift+d": () => {},
+    g: () => arrangeObjects("group"),
+    "shift+g": () => arrangeObjects("ungroup"),
+    "shift+l": () => arrangeObjects(state().selection.locked ? "unlock" : "lock"),
+  };
+
+  /** The keys without Ctrl, besides those of the tools; Shift makes no difference but where the
+   * command reads it. */
+  const plainKeys: Record<string, KeyCommand> = {
+    escape: () => {
+      selectOutwards();
+      return false;
+    },
+    delete: deleteSelection,
+    backspace: deleteSelection,
+    m: () => void insertDiagram(),
+    pageup: (e) => arrangeObjects(e.shiftKey ? "forward" : "front"),
+    pagedown: (e) => arrangeObjects(e.shiftKey ? "backward" : "back"),
+    enter: (e) => (e.shiftKey ? false : writeSelected()),
+    // The shape tool with the ellipse (tool-selection spec, "A key for each tool").
+    o: () => {
+      chooseShape("ellipse");
+      setTool("shape");
+    },
+  };
+
+  /** Opens the one selected shape, note or text for writing (selection spec, "Enter to write");
+   * false when there is none. */
+  function writeSelected(): false | void {
+    const selected = selectedObjects();
+    if (!(tool instanceof SelectTool) || selected.length !== 1 || !holdsText(selected[0]) || selected[0].locked) return false;
+    tool.writeText(selected[0].id);
+  }
+
   function onKeyDown(e: KeyboardEvent): void {
     if (notForBoard(e.target)) return;
     if (e.key === "Shift") tool.shiftChanged?.(true);
@@ -1143,61 +1216,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return;
     }
     const key = e.key.toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
-      // Ctrl on Windows and Linux, Command on macOS (undo-history spec).
-      if (key === "z" && !e.shiftKey) {
-        e.preventDefault();
-        undo();
-      } else if ((key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey)) {
-        e.preventDefault();
-        redo();
-      } else if (key === "a" && !e.shiftKey && gesture.kind === "none") {
-        e.preventDefault();
-        selectAll();
-      } else if (key === "d") {
-        // Taken also with nothing selected, so the browser's bookmark dialog never opens over
-        // the board (clipboard spec, "Duplicate").
-        e.preventDefault();
-        if (!e.shiftKey) duplicate([...selection]);
-      }
+    const chord = (e.ctrlKey || e.metaKey) && !e.altKey;
+    if (!chord && (e.altKey || e.ctrlKey || e.metaKey || gesture.kind !== "none")) return;
+    const command = chord ? chordKeys[e.shiftKey ? `shift+${key}` : key] : plainKeys[key];
+    if (command) {
+      if (command(e) !== false) e.preventDefault();
       return;
     }
-    if (e.altKey || e.ctrlKey || e.metaKey || gesture.kind !== "none") return;
-    if (e.key === "Escape") {
-      clearSelection();
-      return;
-    }
-    if (e.key === "Delete" || e.key === "Backspace") {
+    if (!chord && TOOL_KEYS[key]) {
       e.preventDefault();
-      deleteSelection();
-      return;
-    }
-    if (key === "m") {
-      e.preventDefault();
-      void insertDiagram();
-      return;
-    }
-    if (e.key === "Enter" && !e.shiftKey && tool instanceof SelectTool) {
-      // Enter on one selected shape, note or text opens it for writing (selection spec, "Enter
-      // to write").
-      const selected = board.objects.filter((o) => selection.has(o.id));
-      if (selected.length === 1 && holdsText(selected[0])) {
-        e.preventDefault();
-        tool.writeText(selected[0].id);
-      }
-      return;
-    }
-    if (key === "o") {
-      // The shape tool with the ellipse (tool-selection spec, "A key for each tool").
-      e.preventDefault();
-      chooseShape("ellipse");
-      setTool("shape");
-      return;
-    }
-    const name = TOOL_KEYS[key];
-    if (name) {
-      e.preventDefault();
-      setTool(name);
+      setTool(TOOL_KEYS[key]);
     }
   }
 
@@ -1271,12 +1299,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setColor(color) {
       // The two lists share no value, so the colour says which one it is.
       if (NOTE_COLORS.some((c) => c.value === color)) {
-        restyle((o) => recoloured(o, color));
+        restyleSelection({ color });
         if (color === style.noteColor) return;
         style = { ...style, noteColor: color };
       } else {
         if (!COLORS.some((c) => c.value === color)) return;
-        restyle((o) => recoloured(o, color));
+        restyleSelection({ color });
         if (color === style.color) return;
         style = { ...style, color };
       }
@@ -1285,7 +1313,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     setWidth(next) {
       if (!WIDTHS.some((w) => w.value === next)) return;
-      restyle((o) => rewidened(o, next));
+      restyleSelection({ width: next });
       if (next === style.width) return;
       style = { ...style, width: next };
       tool.styleChanged?.();
@@ -1293,7 +1321,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     setFill(fill) {
       if (fill !== null && !FILL_PATTERN.test(fill)) return;
-      restyle((o) => refilled(o, fill));
+      restyleSelection({ fill });
       const next = fill === null ? null : fill.toLowerCase();
       if (next === style.fill) return;
       style = { ...style, fill: next };
@@ -1301,27 +1329,27 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     setOutline(outline) {
       if (!["solid", "dashed", "dotted"].includes(outline)) return;
-      restyle((o) => reoutlined(o, outline));
+      restyleSelection({ outline });
       if (outline === style.outline) return;
       style = { ...style, outline };
       emitState();
     },
     setShapeKind(kind) {
       if (!isShapeKind(kind)) return;
-      restyle((o) => reshaped(o, kind));
+      restyleSelection({ shapeKind: kind });
       chooseShape(kind);
     },
     setConnector(changes) {
-      restyle((o) => reconnected(o, changes));
+      restyleSelection({ connector: changes });
       style = { ...style, connector: { ...style.connector, ...changes } };
       tool.styleChanged?.();
       emitState();
     },
     setTextSize(size) {
-      restyle((o) => retextSized(o, size));
+      restyleSelection({ textSize: size });
     },
     setTextFit(fit) {
-      restyle((o) => refitted(o, fit));
+      restyleSelection({ textFit: fit });
     },
     undo,
     redo,
@@ -1356,15 +1384,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     replaceBoard(objects) {
       tool.finish?.();
       endEdit();
-      const fresh = structuredClone(objects);
       selection.clear();
-      context.commit({
-        kind: "batch",
-        ops: [
-          { kind: "remove", items: placesOf(board.objects, board.objects.map((o) => o.id)) },
-          { kind: "add", items: fresh.map((object, index) => ({ object, index })) },
-        ],
-      });
+      context.commit(replaceAll(board.objects, structuredClone(objects)));
     },
     showAll() {
       const box = boundsOf(board.objects, measure);
@@ -1404,27 +1425,17 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return summary(board.objects.filter((o) => wanted.has(o.id)));
     },
     restyleObjects(ids, changes) {
-      const wanted = new Set(ids);
-      const { color, width: next, fill, outline, shapeKind, connector } = changes;
-      // One step in the history, whatever is given.
-      restyle((o) => {
-        let out = color === undefined ? o : recoloured(o, color);
-        if (next !== undefined) out = rewidened(out, next);
-        if (fill !== undefined) out = refilled(out, fill);
-        if (outline !== undefined) out = reoutlined(out, outline);
-        if (shapeKind !== undefined) out = reshaped(out, shapeKind);
-        if (connector !== undefined) out = reconnected(out, connector);
-        return out;
-      }, wanted);
+      run(restyle(board.objects, new Set(ids), changes, measure));
     },
     deleteObjects(ids) {
-      if (gesture.kind === "none") deleteSelection(new Set(ids));
+      run(remove(board.objects, new Set(ids)));
     },
+    arrange: arrangeObjects,
     duplicate,
     copyObjects,
     writeText(id) {
       const target = objectById(id);
-      if (gesture.kind !== "none" || !target || !holdsText(target)) return;
+      if (gesture.kind !== "none" || !target || !holdsText(target) || new Groups(board.objects).locked(id)) return;
       setTool("select");
       if (tool instanceof SelectTool) tool.writeText(id);
     },
@@ -1481,7 +1492,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         updateCursor();
       }
       if ([...editing].some((id) => !present.has(id))) tool.finish?.();
-      if (session && !present.has(session.id)) endEdit();
+      if (edit.id !== null && !present.has(edit.id)) endEdit();
       if (lost.length) settle();
       boardChanged();
       notifyBoard();
@@ -1522,7 +1533,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       editorListeners.add(listener);
       return () => editorListeners.delete(listener);
     },
-    editSource,
+    editSource: (id) => beginEdit(id, "mermaid"),
     setSource,
     endEdit,
     diagramState(id) {
@@ -1537,7 +1548,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     getPictureSettings() {
       return { ...pictureSettings };
     },
-    editImage,
+    editImage: (id) => beginEdit(id, "image"),
     setImageFields,
     onMessage(listener) {
       messageListeners.add(listener);

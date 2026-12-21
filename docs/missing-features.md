@@ -34,7 +34,7 @@ certain.
 | Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
 |---|---|---|---|---|
 | Frames or sections | Yes | Yes | Yes | No |
-| Group, lock, bring to front or back | Yes | Yes | Yes | No |
+| Group, lock, bring to front or back | Yes | Yes | Yes | Yes: groups within groups, locks, front, back and one step past what overlaps |
 | Align, distribute, snap, grid | Yes | Yes | Yes | No, only arrow ends snap |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
 | Search on the board | Yes | Yes | Yes | No |
@@ -59,7 +59,7 @@ certain.
 |---|---|---|---|---|
 | Export | PNG, PDF | PNG, SVG, PDF | PNG, SVG with the board inside | PNG, SVG, copy as image |
 | Open file format | No | No | JSON | JSON |
-| Runs without the internet | No | No | Self-hosting needs Node and a collaboration server | **Zip and Python, contacts nothing** |
+| Runs without the internet | No | No | Self-hosting needs Node and a collaboration server | **Zip and Python, contacts nothing unless told to** |
 | Phone and touch | Apps | View only | Works | Works, but awkward |
 
 ### UI design (Figma's area)
@@ -81,7 +81,6 @@ it would work before it can be planned. **Good for now** works, could be better,
 
 | Feature | Notes |
 |---|---|
-| Group, lock, bring to front or back | A big gap. |
 | Align, distribute, snap, grid | A big gap. |
 | Frames | Every comparable tool has them, and they structure a large board. |
 
@@ -89,7 +88,7 @@ it would work before it can be planned. **Good for now** works, could be better,
 
 | Feature | Notes |
 |---|---|
-| Libraries | Shape libraries with wireframe pieces (window, button, input), BPMN and architecture shapes. Could be a killer feature. One mechanism covers all of them, so BPMN does not go into the core. It needs the shapes and grouping of the second version. |
+| Libraries | Shape libraries with wireframe pieces (window, button, input), BPMN and architecture shapes. Could be a killer feature. One mechanism covers all of them, so BPMN does not go into the core. It needs the shapes and grouping of the second version, which are built. |
 | Formatted text | Markdown in sticky notes and text (switch between plain text and Markdown), with links that can be clicked. Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. The canvas draws text itself, so this needs its own text layout and is not a small change. |
 | Search | Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one. |
 | Comments | Would be nice. People in a call can talk, and a sticky note does much of the job, so it is not urgent. How it should work is open. |
@@ -129,7 +128,7 @@ The second version builds on itself, so the order matters:
 
 1. Shapes, text in shapes and connectors. All three change what an object on the board can be,
    and the file format with it. All three are built.
-2. Group, lock, bring to front or back.
+2. Group, lock, bring to front or back. Built.
 3. Align, distribute, snap and grid.
 4. Frames, which hold other objects.
 

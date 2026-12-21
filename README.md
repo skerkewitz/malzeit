@@ -3,7 +3,8 @@
 An endless-canvas whiteboard that runs in the browser, for sketching during calls at work.
 Draw lines, shapes, arrows and text, add sticky notes and Mermaid diagrams, and share the
 board with colleagues so that everyone draws on it at the same time. It runs on your own machine, or on a
-server your team shares, with nothing but Python 3 and contacts no service outside.
+server your team shares, with nothing but Python 3 and contacts no service outside, unless you turn on
+[short links](#short-links-for-a-demo).
 
 **State:** prototype. You can draw with a pen, lines, arrows, text and six shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud) with a fill, a dashed or dotted outline and text
@@ -38,6 +39,7 @@ same network can open. Anyone on that network can open them, a hotel's or a caf�
 included; they can make rooms of their own, but join yours only with its link. The server says
 so at start, unless it listens only on this machine. Options: `--port 9000` for another port, `--host 127.0.0.1` to allow
 only your own machine, `--allow-host <name>` for a name the server should answer to;
+`--allow-short-links --unsafe` for [short links in a demo](#short-links-for-a-demo);
 `./malzeit.sh --help` lists them all. "Run it as a shared server"
 below is for a server that stays up and that a team shares.
 
@@ -87,7 +89,7 @@ arrow to move that end. Dragging the small handle in the middle of a segment of 
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
 segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
 so that an elbow can go round something, and lining a segment up with the next parallel one joins
-them. Ctrl+A selects everything, Escape selects nothing, and Delete or
+them. Ctrl+A selects everything that is not locked, Escape selects nothing, and Delete or
 Backspace removes the selection. A double-click opens a text or note for writing, or the
 source editor of a diagram. Ctrl+C,
 Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and
@@ -98,6 +100,14 @@ pressing it again makes a row, and the clipboard keeps what it had. The stuck en
 that is moved or resized, and lets go when the end is dragged off it or the line is moved with
 other objects but without it. Dragging a stuck line or arrow on its own bends it instead of
 moving it, so a slip of the mouse never tears it off.
+
+Ctrl+G groups the selected objects and Ctrl+Shift+G takes a group apart; a group can hold groups.
+A click picks the whole group, a double-click goes into it to one of its objects, and Escape goes
+back out. Page Up brings the selection to the front and Page Down sends it to the back; with Shift
+it goes one step, past the next object it overlaps. Ctrl+Shift+L locks the selection: it can then
+not be moved, changed, erased or deleted, and a drag that starts on it draws a selection box, so
+one can work on top of a pasted screenshot. A click still selects a locked object, alone, to unlock
+it with the same key or with Unlock. In a room everyone can unlock.
 
 With a drawing tool active, the inspector shows six colours and three widths (thin, medium,
 thick) for what you draw next. With objects selected it shows theirs, and picking one changes
@@ -111,7 +121,8 @@ is one move or resize.
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and widths or the note colours, Details for an image, Edit source for a diagram,
 Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
-Duplicate, Edit text for a shape, note or text or Edit source for a diagram, Export… and Delete. It hides while you draw, move, write or pan. Details opens a popover beside the image,
+Duplicate, Edit text for a shape, note or text or Edit source for a diagram, Group or Ungroup, the four steps in the
+drawing order, Lock, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
 keep it open for its own objects while you select others. A dashed line shows what it belongs
 to. A pinned panel goes away when you unpin it (unpinning a bar closes its popovers too), pick a
@@ -155,7 +166,7 @@ new undo history, after asking when the board is not empty; what is not saved to
 gone then. A file holds the pictures of its images as base64, and the points of pen strokes as
 compact text, rounded to a tenth of a canvas unit, so that even nine 4K screens full of
 handwriting stay at about 2.5 MB. Every board is saved in the newest format; files of every older
-malzeit still open, but malzeit 0.2.0 and older do not open a new file.
+malzeit still open, but an older malzeit does not open a file in a newer format than its own.
 
 The browser also keeps the board you are working on: after a reload, or when you open the
 same address again in the same browser, the board is back with its name and view, though
@@ -315,6 +326,32 @@ with `--host 127.0.0.1` then, so that only the proxy reaches it.
 Every tab in a room holds one connection for its event stream, and a browser opens at most six
 to one server. With all rooms on one server that is about five room tabs per browser, whatever
 the rooms; tabs that are not in a room do not count.
+
+## Short links for a demo
+
+On a public demo server, a room's link is too long to type or read out. Started with
+
+```bash
+./malzeit.sh --allow-short-links --unsafe
+```
+
+the server fetches a short link from [is.gd](https://is.gd) for each room, once, such as
+`https://is.gd/x0wJWF`, and the page shows it under the room's link. Both options are off by
+default. Do not use them on a server at work:
+
+- is.gd, an outside service, learns the link of every room, and whoever has a room's link can
+  join it.
+- The code of a short link has about six characters. It can be found by trying, unlike the UUID in
+  the room's link.
+
+`--unsafe` says that you accept this: without it, the server does not start with
+`--allow-short-links` and says why. Alone it changes nothing. Without the two options malzeit never
+contacts is.gd, and no page can switch short links on
+([ADR-6HTEJJTC](docs/adr/6HTEJJTC-short-links-from-is-gd-are-the-one-request-to-an.md)).
+
+The short link leads to the address the page was opened at, so open malzeit at the address your
+visitors use; a page at `localhost` gets none. When is.gd does not answer, only the room's link
+shows.
 
 ## Develop
 

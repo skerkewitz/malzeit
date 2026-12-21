@@ -25,8 +25,9 @@ There are no external guests. About 95% of the drawing is done with a mouse.
   3.9 and on the newest release.
 - **No online services.** Public whiteboards are not allowed at work for security reasons.
   malzeit runs on your own machine or on a server at work and contacts nothing outside
-  (ADR-6HK9Y204). Both are supported from the same zip: a laptop for one call, or a server
-  that stays up and that a team shares (ADR-6HPJB6KJ).
+  (ADR-6HK9Y204), unless whoever starts it turns on short links for a demo (ADR-6HTEJJTC).
+  Both are supported from the same zip: a laptop for one call, or a server that stays up and
+  that a team shares (ADR-6HPJB6KJ).
 
 ## What it is like
 
@@ -90,7 +91,7 @@ change, in this order, because each builds on the ones before:
 |---|---|
 | Shapes | More shapes (diamond, cylinder, cloud, rounded box), fill, dashed and dotted outlines, text inside shapes. Built |
 | Connectors | Line and arrow become one connector: an optional head at either end in eight shapes, solid, dashed or dotted, straight, as an elbow or curved. Built; in 0.3.1 straight and curved connectors run through any number of control points, and dragging a stuck connector reshapes it instead of tearing it off; from 0.3.2 every segment of an elbow can be moved, so that it goes round things |
-| Arranging | Group, lock, bring to front or back |
+| Arranging | Group, lock, bring to front or back. Built |
 | Layout | Align, distribute, snap, grid |
 | Frames | Frames that hold the objects inside them |
 

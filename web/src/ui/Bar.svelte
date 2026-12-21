@@ -9,7 +9,7 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import type { Area, BoardObject, ConnectorStyle, Engine, EngineState, ShapeKind } from "../engine";
+  import type { Area, ArrangeCommand, BoardObject, ConnectorStyle, Engine, EngineState, ShapeKind } from "../engine";
   import Icon from "./Icon.svelte";
   import ImageDetails from "./ImageDetails.svelte";
   import { KEYS, keyLabel } from "./keys";
@@ -130,23 +130,37 @@
   }
 
   // --- the More menu (quick-bar spec, "The More menu") ---------------------------------------
-  // Clipboard actions first, then editing, then export, and Delete last; actions to come on a
-  // selection join the group they belong to (ui-philosophy).
+  // Clipboard actions first, then editing, then arranging, then export, and Delete last; actions
+  // to come on a selection join the group they belong to (ui-philosophy). Locked objects have
+  // only what does not change them, and Unlock.
+
+  let locked = $derived(info.selection.locked);
+
+  /** A command on the bar's objects. The selection's own bar works as the key does, so that the
+   * selection follows. */
+  const arrange = (command: ArrangeCommand) => () => (live ? engine.arrange(command) : engine.arrange(command, ids));
 
   let more: MoreItem[] = $derived.by(() => {
     const only = objects.length === 1 ? objects[0] : null;
     const writable = only && (only.type === "shape" || only.type === "note" || only.type === "text") ? only.id : null;
     const diagram = info.diagram;
-    const items: MoreItem[] = [
-      { label: "Copy", icon: "copy", keys: keyLabel("Ctrl+C"), group: 0, run: () => engine.copyObjects(ids, false) },
-      { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) },
-      { label: "Duplicate", icon: "duplicate", keys: keyLabel("Ctrl+D"), group: 0, run: () => engine.duplicate(ids) },
-    ];
+    const copy: MoreItem = { label: "Copy", icon: "copy", keys: keyLabel("Ctrl+C"), group: 0, run: () => engine.copyObjects(ids, false) };
+    const duplicate: MoreItem = { label: "Duplicate", icon: "duplicate", keys: keyLabel("Ctrl+D"), group: 0, run: () => engine.duplicate(ids) };
+    const toFile: MoreItem = { label: "Export\u2026", icon: "export", keys: KEYS.export, group: 3, run: exportThese };
+    if (locked) return [copy, duplicate, { label: "Unlock", icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, toFile];
+    const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate];
     if (writable) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(writable) });
     if (diagram) items.push({ label: "Edit source", icon: "code", keys: "", group: 1, run: () => oneditor(diagram.id) });
+    if (info.selection.groupable) items.push({ label: "Group", icon: "group", keys: KEYS.group, group: 2, run: arrange("group") });
+    if (info.selection.grouped) items.push({ label: "Ungroup", icon: "ungroup", keys: KEYS.ungroup, group: 2, run: arrange("ungroup") });
     items.push(
-      { label: "Export\u2026", icon: "export", keys: KEYS.export, group: 2, run: exportThese },
-      { label: "Delete", icon: "trash", keys: KEYS.delete, group: 3, run: () => engine.deleteObjects(ids) },
+      { label: "Bring to front", icon: "front", keys: KEYS.front, group: 2, run: arrange("front") },
+      { label: "Bring forward", icon: "forward", keys: KEYS.forward, group: 2, run: arrange("forward") },
+      { label: "Send backward", icon: "backward", keys: KEYS.backward, group: 2, run: arrange("backward") },
+      { label: "Send to back", icon: "back", keys: KEYS.back, group: 2, run: arrange("back") },
+      { label: "Lock", icon: "lock", keys: KEYS.lock, group: 2, run: arrange("lock") },
+      toFile,
+      { label: "Delete", icon: "trash", keys: KEYS.delete, group: 4, run: () => engine.deleteObjects(ids) },
     );
     return items;
   });
@@ -175,7 +189,7 @@
   let popAt: Point | null = $state(null);
   let popH = $state(0);
   let popPinnedHere = $derived(image !== null && pinnedImages.has(image.id));
-  let popShown = $derived(details && shown && image !== null && !popPinnedHere);
+  let popShown = $derived(details && !locked && shown && image !== null && !popPinnedHere);
   let pop: Rect | null = $derived.by(() => {
     const size = { w: POPOVER_WIDTH, h: popH };
     if (popAt) return { ...keepInside(popAt, size, area), ...size };
@@ -236,29 +250,35 @@
     <!-- The grip moves the bar by pointer only; the keyboard needs no moving. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <span class="ui-grip" use:tooltip={{ label: "Drag to move" }} onpointerdown={(e) => grab(e, bar, area, onmove)}><Icon name="grip" size={14} /></span>
-    <StyleControls choice={style} layout="bar" oncolor={setColor} onwidth={setWidth} onkind={setKind} onfill={setFill} onconnector={setConnector} />
-    {#if info.diagram}
-      {@const diagram = info.diagram}
-      <button type="button" class="ui-text-btn" use:tooltip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>
-        <Icon name="code" size={14} />Edit source
-        {#if diagram.error}<span class="error-dot" role="status" aria-label="The source has an error"></span>{/if}
+    {#if locked}
+      <button type="button" class="ui-text-btn" use:tooltip={{ label: "Unlock", key: KEYS.lock, detail: "Locked objects cannot be changed" }} onmousedown={keepFocus} onclick={arrange("unlock")}>
+        <Icon name="unlock" size={14} />Unlock
       </button>
-    {:else if image}
-      <button
-        type="button"
-        class="ui-text-btn"
-        use:tooltip={{ label: "Details", detail: popPinnedHere ? "Pinned for this image" : "Name, description and size of the image" }}
-        aria-expanded={details || popPinnedHere}
-        onmousedown={keepFocus}
-        onclick={() => (popPinnedHere ? onshowpinned(image.id) : details ? closeDetails() : (details = true))}
-      >
-        <Icon name="info" size={14} />Details
+    {:else}
+      <StyleControls choice={style} layout="bar" oncolor={setColor} onwidth={setWidth} onkind={setKind} onfill={setFill} onconnector={setConnector} />
+      {#if info.diagram}
+        {@const diagram = info.diagram}
+        <button type="button" class="ui-text-btn" use:tooltip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>
+          <Icon name="code" size={14} />Edit source
+          {#if diagram.error}<span class="error-dot" role="status" aria-label="The source has an error"></span>{/if}
+        </button>
+      {:else if image}
+        <button
+          type="button"
+          class="ui-text-btn"
+          use:tooltip={{ label: "Details", detail: popPinnedHere ? "Pinned for this image" : "Name, description and size of the image" }}
+          aria-expanded={details || popPinnedHere}
+          onmousedown={keepFocus}
+          onclick={() => (popPinnedHere ? onshowpinned(image.id) : details ? closeDetails() : (details = true))}
+        >
+          <Icon name="info" size={14} />Details
+        </button>
+      {/if}
+      {#if style.kind || info.diagram || image}<span class="ui-divider"></span>{/if}
+      <button type="button" class="ui-icon-btn ui-small" use:tooltip={{ label: "Delete", key: KEYS.delete }} aria-label="Delete" onmousedown={keepFocus} onclick={() => engine.deleteObjects(ids)}>
+        <Icon name="trash" size={15} />
       </button>
     {/if}
-    {#if style.kind || info.diagram || image}<span class="ui-divider"></span>{/if}
-    <button type="button" class="ui-icon-btn ui-small" use:tooltip={{ label: "Delete", key: KEYS.delete }} aria-label="Delete" onmousedown={keepFocus} onclick={() => engine.deleteObjects(ids)}>
-      <Icon name="trash" size={15} />
-    </button>
     <MoreMenu items={more} />
     <button
       type="button"

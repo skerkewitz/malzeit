@@ -1,0 +1,110 @@
+[
+  {
+    "name": "An object with an order key is drawn in its place, and the server's list stays as it was",
+    "note": "The key sorts; the list does not move (ADR-6HTF8BQ9).",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"order": "a1"}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "order": "a1"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "drawn_after": [
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "order": "a1"}
+    ]
+  },
+  {
+    "name": "Two objects brought to the front at once have the same key, and their ids decide",
+    "board": [
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "b", "props": {"order": "a1"}}]},
+      {"patches": [{"set": "a", "props": {"order": "a1"}}]}
+    ],
+    "board_after": [
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "order": "a1"},
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "order": "a1"},
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "drawn_after": [
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "order": "a1"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "order": "a1"}
+    ]
+  },
+  {
+    "name": "An undone bring to front puts the object back in its place in the list",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "order": "a1"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"order": null}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  },
+  {
+    "name": "Of two groupings of one object the last one wins, and a move is kept",
+    "note": "The groups are one property, set whole.",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "b", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"},
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"groups": ["g"]}}, {"set": "b", "props": {"groups": ["g"]}}]},
+      {"patches": [{"set": "b", "props": {"x": 50}}]},
+      {"patches": [{"set": "b", "props": {"groups": ["h"]}}, {"set": "c", "props": {"groups": ["h"]}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "groups": ["g"]},
+      {"id": "b", "type": "note", "x": 50, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "groups": ["h"]},
+      {"id": "c", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "groups": ["h"]}
+    ]
+  },
+  {
+    "name": "A change of a locked object is taken: the lock is the browser's guard",
+    "note": "A colleague may have moved the note before the lock reached them (ADR-6HTF8BQ9).",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"locked": true}}]},
+      {"patches": [{"set": "a", "props": {"x": 70}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 70, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "locked": true}
+    ]
+  },
+  {
+    "name": "A browser leaves out groups, a lock or an order key it cannot read",
+    "board": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ],
+    "changes": [
+      {"patches": [{"set": "a", "props": {"groups": ["g", "g"]}}]},
+      {"patches": [{"set": "a", "props": {"locked": "yes"}}]},
+      {"patches": [{"set": "a", "props": {"order": "a0"}}]}
+    ],
+    "board_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99", "groups": ["g", "g"], "locked": "yes", "order": "a0"}
+    ],
+    "drawn_after": [
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
+    ]
+  }
+]

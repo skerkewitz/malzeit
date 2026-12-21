@@ -67,12 +67,36 @@ export async function createRoom(objects: BoardObject[]): Promise<string> {
   return id;
 }
 
+/** Whether the page was opened at an address that leads each machine to itself. */
+function onOwnMachine(location: Location): boolean {
+  return /^((.+\.)?localhost|127(\.\d+){3}|\[::1\])$/.test(location.hostname);
+}
+
+/** The short link of room `id` from the server, or null when there is none to be had. Only for
+ * a server that says it gives short links (rooms spec, "When no short link is asked for");
+ * the link it shortens is the page's own address, so not on the server's own machine. */
+export async function roomShortLink(id: string, location: Location): Promise<string | null> {
+  if (onOwnMachine(location)) return null;
+  try {
+    const response = await fetch(`/api/rooms/${id}/short-link`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ link: `${location.origin}${roomPath(id)}` }),
+    });
+    if (!response.ok) return null;
+    const { link } = (await response.json()) as { link: unknown };
+    return typeof link === "string" ? link : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The links to send for room `id`: on the server's own machine, one per network address the
  * server printed for colleagues; elsewhere the page's own address (rooms spec, "The link to
  * send"). */
 export async function roomLinks(id: string, location: Location): Promise<string[]> {
   const own = `${location.origin}${roomPath(id)}`;
-  if (location.hostname !== "localhost" && location.hostname !== "127.0.0.1" && location.hostname !== "[::1]") return [own];
+  if (!onOwnMachine(location)) return [own];
   try {
     const response = await fetch("/api/addresses");
     const { links } = (await response.json()) as { links: unknown };

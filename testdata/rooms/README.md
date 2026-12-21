@@ -45,6 +45,7 @@ A patch is what a change message carries, as `web/src/engine/patch.ts` types it:
 | `drawable.json` | Objects the server takes but malzeit cannot draw, which the browsers leave out |
 | `bindings.json` | Connector ends bound to another object: the server keeps what was set, and a browser draws a bound end on its target (ADR-6HRMMRE9) |
 | `connectors.json` | Connectors: each part of their look a property of its own, the last bend wins, an arrow an older malzeit left in the room, a bent connector that follows its target (ADR-6HRP3AY2) |
+| `arranging.json` | Groups, locks and order keys: each one property, the list stays as it is while a browser draws by the keys (ADR-6HTF8BQ9) |
 
 The rules never look into the value of a property: a `set` replaces it whole, whatever it
 holds. So the cases use no stroke and depend on no shape of a stroke's points, which #33 turns
