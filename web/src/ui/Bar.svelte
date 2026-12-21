@@ -294,15 +294,21 @@
         >
           <Icon name="info" size={14} />Details
         </button>
-        <button
-          type="button"
-          class="ui-text-btn"
-          use:tooltip={{ label: "Crop", detail: "Move and scale the picture inside the box; Enter or a click outside ends it" }}
-          onmousedown={keepFocus}
-          onclick={() => engine.cropImage(image.id)}
-        >
-          <Icon name="crop" size={14} />Crop
-        </button>
+        {#if image.cropping}
+          <button type="button" class="ui-text-btn" use:tooltip={{ label: "Reset", detail: "Fits the whole picture into the box again" }} onmousedown={keepFocus} onclick={() => engine.resetCrop()}>
+            <Icon name="undo" size={14} />Reset
+          </button>
+        {:else}
+          <button
+            type="button"
+            class="ui-text-btn"
+            use:tooltip={{ label: "Crop", detail: "Move and scale the picture inside the box; Enter or a click outside ends it" }}
+            onmousedown={keepFocus}
+            onclick={() => engine.cropImage(image.id)}
+          >
+            <Icon name="crop" size={14} />Crop
+          </button>
+        {/if}
       {:else if info.frame}
         {@const frame = info.frame}
         <button

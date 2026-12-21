@@ -29,10 +29,11 @@ drags, draws, pans or writes a text or note.
 ### Requirement: What the quick bar holds
 The quick bar SHALL hold the line colours and the width when the selection holds a stroke,
 connector or shape and otherwise only texts, diagrams and images; the line colours and the text
-size for texts alone; the note colours for notes alone; Details and Crop for one image; Edit
+size for texts alone; the note colours for notes alone; Details and Crop (Reset while
+cropping) for one image; Edit
 source for one Mermaid diagram; and Delete and More always. Width and Text size SHALL be buttons
-that open the width control or the sizes (see `drawing-style`). What the objects share SHALL
-look selected.
+that open the width control or the sizes (see `drawing-style`). What they share SHALL look
+selected.
 
 #### Scenario: Shapes and a text
 - **WHEN** a red rectangle and a red text are selected

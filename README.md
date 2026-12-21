@@ -176,7 +176,7 @@ note, and resizes to any proportions (Shift keeps them); arrows stick to it. Its
 the picture sits in the box: Fill (new images) covers the box and cuts off what sticks out, Fit
 shows all of the picture, and Crop keeps the picture where it was put, the box a window onto it.
 Crop in the quick bar or a double-click opens cropping: the whole picture shows, dimmed outside
-the box; drag it to move it, drag its corners to scale it, and press Enter or click elsewhere to
+the box; drag it to move it, drag its corners to scale it, Reset in the quick bar fits it into the box again, and press Enter or click elsewhere to
 end. The inspector and Details show the mode, its size, format and file size, and take a name and a
 description. A picture given only as a web address is not loaded.
 
