@@ -58,7 +58,7 @@ export function touchedIds(op: Op, into: Set<string> = new Set()): Set<string> {
 }
 
 /** Where each object stands in `objects`, for an op that removes them. */
-export function placesOf(objects: BoardObject[], ids: Iterable<string>): Placed[] {
+export function placesOf(objects: readonly BoardObject[], ids: Iterable<string>): Placed[] {
   const wanted = new Set(ids);
   const items: Placed[] = [];
   objects.forEach((object, index) => {
