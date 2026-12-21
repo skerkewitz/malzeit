@@ -5,7 +5,7 @@
   // connector tool have a small arrow that picks the tool; their choices are in the row below
   // (ToolRow.svelte). Colours and widths are also in the quick bar and the inspector; files in
   // the menu at the top left, zoom, undo and redo at the bottom left.
-  import { COLORS, NOTE_COLORS, SHAPE_KINDS, TOOL_KEYS, WIDTHS, type Engine, type EngineState, type ShapeKind, type ToolName } from "../engine";
+  import { COLORS, NOTE_COLORS, SHAPE_KINDS, TEXT_SIZES, TOOL_KEYS, type Engine, type EngineState, type ShapeKind, type ToolName } from "../engine";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
@@ -55,7 +55,8 @@
   function settingOf(name: ToolName): string | undefined {
     if (name === "shape") return kindName;
     if (name === "arrow") return state.connectorKind === "line" ? "Line" : "Arrow";
-    if (name === "pen" || name === "text") return [nameIn(COLORS, state.color), nameIn(WIDTHS, state.width)?.toLowerCase()].filter(Boolean).join(", ");
+    if (name === "pen") return [nameIn(COLORS, state.color), `width ${state.width}`].filter(Boolean).join(", ");
+    if (name === "text") return [nameIn(COLORS, state.color), nameIn(TEXT_SIZES, state.textSize)?.toLowerCase()].filter(Boolean).join(", ");
     if (name === "note") return nameIn(NOTE_COLORS, state.noteColor);
     return undefined;
   }

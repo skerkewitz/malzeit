@@ -27,19 +27,19 @@ drags, draws, pans or writes a text or note.
 - **THEN** the quick bar is hidden during the drag and shows above the rectangle's new place after it
 
 ### Requirement: What the quick bar holds
-The quick bar SHALL hold the line colours and widths when the selection holds a stroke, line,
-arrow, rectangle, ellipse or text and otherwise only such objects, diagrams and images; the note
-colours when only notes are selected; Details when the selection is one image; Edit source when
-it is one Mermaid diagram; and Delete and More always. The colour and width that the styled
-objects all share SHALL look selected; diagrams and images keep their look (see `drawing-style`).
+The quick bar SHALL hold the line colours and the width when the selection holds a stroke,
+connector or shape and otherwise only texts, diagrams and images; the line colours and the text
+size for texts alone; the note colours for notes alone; Details for one image; Edit source for one
+Mermaid diagram; and Delete and More always. Width and Text size SHALL be buttons that open the
+width control or the sizes (see `drawing-style`). What the objects share SHALL look selected.
 
 #### Scenario: Shapes and a text
 - **WHEN** a red rectangle and a red text are selected
-- **THEN** the quick bar shows the line colours with red selected, the widths, Align, Delete and More
+- **THEN** the quick bar shows the line colours with red selected, the width, Align, Delete and More
 
 #### Scenario: A rectangle and an image
 - **WHEN** a red rectangle and an image are selected
-- **THEN** the quick bar shows the line colours with red selected, the widths, Align, Delete and More
+- **THEN** the quick bar shows the line colours with red selected, the width, Align, Delete and More
 
 #### Scenario: A note and a rectangle
 - **WHEN** a note and a rectangle are selected
@@ -48,6 +48,14 @@ objects all share SHALL look selected; diagrams and images keep their look (see 
 #### Scenario: An image
 - **WHEN** one image is selected
 - **THEN** the quick bar shows Details, Delete and More
+
+#### Scenario: A text alone
+- **WHEN** one red text is selected
+- **THEN** the quick bar shows the line colours with red selected, Text size, Delete and More, and no width
+
+#### Scenario: The width from the bar
+- **WHEN** a rectangle 3 wide is selected and the user opens Width in its quick bar and clicks the stop 6
+- **THEN** the rectangle is 6 wide, and the control stays open until Escape
 
 ### Requirement: Changes from the quick bar
 A colour or width picked in the quick bar SHALL change the selected objects as described in

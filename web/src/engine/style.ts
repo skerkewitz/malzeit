@@ -6,11 +6,19 @@ import { definitionOf } from "./objects";
 import { COLORS, isHeadShape, NOTE_COLORS } from "./palette";
 import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeKind, TextFit } from "./types";
 
-export const WIDTHS = [
-  { name: "Thin", value: 1.5, textSize: 16 },
-  { name: "Medium", value: 3, textSize: 24 },
-  { name: "Thick", value: 6, textSize: 36 },
-] as const;
+/** The widths to pick from (drawing-style spec, "Line widths"): each step looks as large as the
+ * last, since widths are seen in ratios, and the three widths of before are among them. */
+export const WIDTH_STOPS = [1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24] as const;
+export const MIN_WIDTH = 0.5;
+export const MAX_WIDTH = 50;
+export const DEFAULT_WIDTH = 3;
+
+/** `value` as a width: rounded to a tenth and kept between MIN_WIDTH and MAX_WIDTH; null for
+ * what is no number. */
+export function widthOf(value: number): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(value * 10) / 10));
+}
 
 /** A connector's heads, line style and route (drawing-style spec, "Connector style"). */
 export interface ConnectorStyle {
@@ -92,14 +100,11 @@ export interface Style {
   shapeKind: ShapeKind;
   connector: ConnectorStyle;
   connectorKind: "line" | "arrow";
+  /** The size of new texts, one of TEXT_SIZES. */
+  textSize: number;
 }
 
-export const DEFAULT_STYLE: Style = { color: COLORS[0].value, width: WIDTHS[1].value, noteColor: NOTE_COLORS[0].value, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
-
-/** The font size of text written with `width` selected. */
-export function textSizeFor(width: number): number {
-  return (WIDTHS.find((w) => w.value === width) ?? WIDTHS[1]).textSize;
-}
+export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
 /** `object` in `color`: a note colour recolours notes, a line colour every other object but
  * diagrams and images, which keep their look; anything else is left as it is (drawing-style
@@ -110,12 +115,12 @@ export function recoloured(object: BoardObject, color: string): BoardObject {
   return definitionOf(object).look === "line" ? ({ ...object, color } as BoardObject) : object;
 }
 
-/** `object` at `width`: lines and shapes take the width, a text the size that goes with it;
- * notes, diagrams and images are left as they are, and so is everything for another value. */
+/** `object` at `width`: lines and shapes take the width; texts, notes, diagrams and images are
+ * left as they are, and so is everything for what is no width. */
 export function rewidened(object: BoardObject, width: number): BoardObject {
-  if (!WIDTHS.some((w) => w.value === width)) return object;
-  if (object.type === "text") return { ...object, size: textSizeFor(width) };
-  return definitionOf(object).look === "line" ? ({ ...object, width } as BoardObject) : object;
+  const next = widthOf(width);
+  if (next === null || !("width" in object) || definitionOf(object).look !== "line") return object;
+  return { ...object, width: next } as BoardObject;
 }
 
 /** A shape turned into `kind`, keeping its box, colours, outline and text; anything else is
@@ -142,9 +147,12 @@ export function reoutlined(object: BoardObject, outline: OutlineStyle): BoardObj
   return next;
 }
 
-/** A shape whose text has the size `size`, one of TEXT_SIZES; anything else is left as it is. */
+/** A text or a shape whose text has the size `size`, one of TEXT_SIZES; anything else is left as
+ * it is. */
 export function retextSized(object: BoardObject, size: number): BoardObject {
-  if (object.type !== "shape" || !TEXT_SIZES.some((s) => s.value === size)) return object;
+  if (!TEXT_SIZES.some((s) => s.value === size)) return object;
+  if (object.type === "text") return { ...object, size };
+  if (object.type !== "shape") return object;
   const next = { ...object };
   if (size === DEFAULT_TEXT_SIZE) delete next.textSize;
   else next.textSize = size;

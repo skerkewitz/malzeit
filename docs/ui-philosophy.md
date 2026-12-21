@@ -36,7 +36,7 @@ The toolbar stays short, and a sketch that needs many boxes of one kind needs on
 **The active tool's choices in a row below the toolbar.** While the pen, the shape tool or the
 connector tool is active, a second row hangs centred below the toolbar, in the look of a
 floating panel, with that tool's choices all visible: the six shapes; Line, Arrow and the three
-routes for new connectors; the pen's six colours, three widths and the recognition switch. One
+routes for new connectors; the pen's six colours, its width and the recognition switch. One
 click picks, the chosen ones look pressed, and the row goes away with another tool. The small
 arrow beside the pen, shape and connector buttons picks the tool and so opens its row; it
 opens no menu. The row is a shortcut to the inspector's tool section, which stays the full
@@ -45,7 +45,10 @@ recognition switch is one switch shown in two places, at the end of the toolbar 
 pen's row.
 
 A choice of one value out of a few in the quick bar, such as the shape kind or the fill, is a
-button that opens a small menu below it and closes after the pick; a popover beside the
+button that opens a small menu below it and closes after the pick. The width is a button too, showing
+the width as a line; it opens the width control, a track of ten stops with the exact width beside
+it, which stays open for several tries and closes on Escape or a press elsewhere. The inspector shows
+the same control in its Width row, so one control sets a width everywhere; a popover beside the
 selection is for things that stay open, such as an image's details.
 
 **Show the keys.** Every tool button shows its key, and the menus show the keys of their items.
@@ -72,9 +75,9 @@ panel.
 
 **Two views of the same object: the inspector is the full one, the quick bar the short one.**
 The inspector shows everything about the selection, or about the next object of the active tool
-when nothing is selected. The quick bar holds what is changed most often, colours and widths or
+when nothing is selected. The quick bar holds what is changed most often, colours and the width (the text size for texts) or
 note colours, for shapes also their kind and fill, for connectors their heads and route, and leads to the rest through Details or Edit
-source. The quick bar's colours, widths, shape kinds, fills, image details and diagram source
+source. The quick bar's colours, width, text size, shape kinds, fills, image details and diagram source
 are also in the inspector, where a connector's eight heads stand in two rows of four, and Delete is also the Delete key, so nothing is reachable only from
 the bar; each item of the More menu is also a key or a button on the bar. A shape's outline style, a connector's line style, text size and text fit are changed less
 often and are only in the inspector.
@@ -100,7 +103,7 @@ popover that can be moved and pinned. Remove frame stands in More where Ungroup 
 key: both take apart what holds the objects together and leave the objects.
 
 **Locked objects show how to unlock them, and nothing that would not work.** Their quick bar holds
-Unlock, spelled out, and More; the inspector shows Unlock in place of colours and widths; and they
+Unlock, spelled out, and More; the inspector shows Unlock in place of colours and the width; and they
 have a frame without handles.
 
 **What the user moves stays where it was put.** A quick bar can be dragged by its grip and

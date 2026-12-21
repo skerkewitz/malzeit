@@ -33,7 +33,7 @@ test("A control that cannot be used: Undo with nothing to undo shows its key", a
 
 test("The setting in the second line: the pen in red says so", async ({ board }) => {
   await board.style("Red").click();
-  expect(await board.tip(board.button("Pen"))).toBe("Pen [P] Red, medium");
+  expect(await board.tip(board.button("Pen"))).toBe("Pen [P] Red, width 3");
 });
 
 test("No native tooltips: no control has a title of the browser's", async ({ board, page }) => {

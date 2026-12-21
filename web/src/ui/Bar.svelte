@@ -115,6 +115,11 @@
     else engine.restyleObjects(ids, { width: value });
   }
 
+  function setTextSize(value: number): void {
+    if (live) engine.setTextSize(value);
+    else engine.restyleObjects(ids, { textSize: value });
+  }
+
   function setKind(value: ShapeKind): void {
     if (live) engine.setShapeKind(value);
     else engine.restyleObjects(ids, { shapeKind: value });
@@ -271,7 +276,7 @@
         <Icon name="unlock" size={14} />Unlock
       </button>
     {:else}
-      <StyleControls choice={style} layout="bar" oncolor={setColor} onwidth={setWidth} onkind={setKind} onfill={setFill} onconnector={setConnector} />
+      <StyleControls choice={style} layout="bar" oncolor={setColor} onwidth={setWidth} onpreview={(w) => engine.previewWidth(w, ids)} ontextsize={setTextSize} onkind={setKind} onfill={setFill} onconnector={setConnector} />
       {#if info.diagram}
         {@const diagram = info.diagram}
         <button type="button" class="ui-text-btn" use:tooltip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>

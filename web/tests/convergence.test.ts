@@ -32,7 +32,7 @@ import { checkedObject, FORMAT_VERSION, readStored } from "../src/engine/format"
 import { inOrder } from "../src/engine/order";
 import { applyPatches, type Patch, type Props } from "../src/engine/patch";
 import { DEFAULT_TEXT_SIZE, FILL_COLORS, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
-import { COLORS, NOTE_COLORS, WIDTHS } from "../src/engine/style";
+import { COLORS, NOTE_COLORS } from "../src/engine/style";
 import type { BoardObject, ShapeObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
 import { RESEND_DELAY, RoomSession, SEND_INTERVAL } from "../src/room/session";
@@ -967,8 +967,8 @@ class Random {
 
 const LINE = COLORS.map((c) => c.value);
 const PAPER = NOTE_COLORS.map((c) => c.value);
-const WIDE = WIDTHS.map((w) => w.value);
-const SIZES = WIDTHS.map((w) => w.textSize);
+const WIDE = [1.5, 3, 6];
+const SIZES = TEXT_SIZES.map((s) => s.value);
 const SAID = ["todo", "ask Anna", "two\nlines"];
 const WORDS = ["", ...SAID];
 const KINDS_OF_SHAPE = SHAPE_KINDS.map((k) => k.kind);

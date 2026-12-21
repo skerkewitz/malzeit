@@ -69,8 +69,8 @@ test("Outside a room: the header shows Only you, Share and the collapse button",
 test("The pen active: the inspector shows the pen's colour and width for new strokes", async ({ board }) => {
   await expect(inspector(board).getByRole("heading", { name: "Pen" })).toBeVisible();
   await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Medium")).toHaveAttribute("aria-pressed", "true");
-  await board.style("Thick").click();
+  await expect(board.widthField()).toHaveValue("3");
+  await board.width(6);
   await board.drag([[200, 400], [500, 400]]);
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", width: 6 });
 });
@@ -79,7 +79,7 @@ test("The note tool active: note colours and no widths", async ({ board }) => {
   await board.press("n");
   await expect(inspector(board).getByRole("heading", { name: "Note" })).toBeVisible();
   await expect(board.style("Yellow")).toHaveAttribute("aria-pressed", "true");
-  await expect(inspector(board).getByRole("group", { name: "Width" })).toHaveCount(0);
+  await expect(inspector(board).getByRole("slider", { name: "Width" })).toHaveCount(0);
 });
 
 test("Nothing selected: a short hint and no board name", async ({ board }) => {
@@ -105,7 +105,7 @@ test("A rectangle selected: the inspector shows its colours and widths and no te
   await board.click(100, 550);
   expect(await board.selection()).toHaveLength(1);
   await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Medium")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.widthField()).toHaveValue("3");
   await expect(board.style("Rectangle")).toHaveAttribute("aria-pressed", "true");
   await expect(board.style("No fill")).toHaveAttribute("aria-pressed", "true");
   await expect(board.style("Solid")).toHaveAttribute("aria-pressed", "true");
@@ -135,7 +135,8 @@ test("every style row of a shape with text fits in the inspector's width", { tag
 test("The shape tool active: kinds, colours, widths, fills and outlines, and no text fits", async ({ board }) => {
   await board.press("r");
   await expect(inspector(board).getByRole("heading", { name: "Shape" })).toBeVisible();
-  for (const group of ["Shape", "Width", "Outline style", "Fill"]) await expect(inspector(board).getByRole("group", { name: group })).toBeVisible();
+  for (const group of ["Shape", "Outline style", "Fill"]) await expect(inspector(board).getByRole("group", { name: group })).toBeVisible();
+  await expect(inspector(board).getByRole("slider", { name: "Width" })).toBeVisible();
   await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
   await expect(inspector(board).getByRole("group", { name: "Text size" })).toHaveCount(0);
   await expect(inspector(board).getByRole("group", { name: "Text fit" })).toHaveCount(0);

@@ -33,20 +33,20 @@ test("the colour already picked still recolours a selection in another colour", 
   expect((await board.objects()).map((o) => o.color)).toEqual(["#1971c2", "#1971c2"]);
 });
 
-test("Thicker lines: a width picked with a selection changes lines and sets the text size", async ({ board, page }) => {
-  await board.style("Thin").click();
+test("Thicker lines: a width picked with a selection changes the line and leaves the text", async ({ board, page }) => {
+  await board.width(1.5);
   await board.press("l");
   await board.drag([[200, 200], [400, 200]]);
   await board.press("t");
   await board.click(200, 400);
   await page.keyboard.type("Small");
   await board.press("Escape");
-  expect((await board.objects()).map((o) => o.width ?? o.size)).toEqual([1.5, 16]);
+  expect((await board.objects()).map((o) => o.width ?? o.size)).toEqual([1.5, 24]);
   await board.press("Control+a");
-  await board.style("Thick").click();
+  await board.width(6);
   expect((await board.objects())[0]).toMatchObject({ type: "connector", width: 6 });
-  expect((await board.objects())[1]).toMatchObject({ type: "text", size: 36 });
-  await expect(board.style("Thick")).toHaveAttribute("aria-pressed", "true");
+  expect((await board.objects())[1]).toMatchObject({ type: "text", size: 24 });
+  await expect(board.widthField()).toHaveValue("6");
 });
 
 test("a note and a rectangle selected: no colours to pick", { tag: "@regression" }, async ({ board }) => {
@@ -63,7 +63,7 @@ test("Only notes selected: the inspector shows the note colours, and they recolo
   await note(board, 700, 400, "two");
   await board.press("Control+a");
   await expect(board.style("Pink")).toBeVisible();
-  await expect(board.style("Thick")).toHaveCount(0);
+  await expect(board.widthField()).toHaveCount(0);
   await board.style("Pink").click();
   expect((await board.objects()).map((o) => o.color)).toEqual(["#fcc2d7", "#fcc2d7"]);
   // With nothing selected the Select tool has no style to show.

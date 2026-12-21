@@ -25,8 +25,8 @@ import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { Selection } from "./selection";
 import { drawGrid, gridStep, MIN_STROKE_TARGET, SNAP_REACH, snapBoxes, type GridLines, type GridsAt, type SnapTargets } from "./snap";
 import { bands, shown, type LayoutGrid } from "./layoutGrid";
-import { FILL_PATTERN, isShapeKind } from "./shapes";
-import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, textSizeFor, WIDTHS, type ConnectorStyle, type Style } from "./style";
+import { FILL_PATTERN, isShapeKind, TEXT_SIZES } from "./shapes";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, rewidened, widthOf, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
@@ -53,6 +53,8 @@ export interface EngineState {
   tool: ToolName;
   color: string;
   width: number;
+  /** The size of new texts, one of TEXT_SIZES. */
+  textSize: number;
   /** The colour of new notes, and of the note that is open. */
   noteColor: string;
   /** The fill of new shapes, null for none; their outline style; the kind the shape tool draws. */
@@ -153,8 +155,12 @@ export interface Engine {
   setTool(tool: ToolName): void;
   /** One of the values of COLORS, or of NOTE_COLORS for notes; other values are ignored. */
   setColor(color: string): void;
-  /** One of the values of WIDTHS; other values are ignored. */
+  /** The width of the selected lines and shapes and of new ones, rounded to a tenth and kept
+   * between MIN_WIDTH and MAX_WIDTH (drawing-style spec, "Line widths"). */
   setWidth(width: number): void;
+  /** Shows the selected lines and shapes, or the objects `ids`, at `width` without changing
+   * them, as while the width control is dragged; null ends it. */
+  previewWidth(width: number | null, ids?: string[]): void;
   /** The fill of the selected shapes and of new ones: a colour "#rrggbb" or "#rrggbbaa", or
    * null for none (drawing-style spec, "Fill colours"). */
   setFill(fill: string | null): void;
@@ -164,7 +170,8 @@ export interface Engine {
   setShapeKind(kind: ShapeKind): void;
   /** The heads, dash or route of the selected connectors and of new ones (prototype, #77). */
   setConnector(changes: Partial<ConnectorStyle>): void;
-  /** The text size of the selected shapes, one of the values of TEXT_SIZES. */
+  /** The text size of the selected texts and shapes and of new texts, one of the values of
+   * TEXT_SIZES. */
   setTextSize(size: number): void;
   /** How the text of the selected shapes fits. */
   setTextFit(fit: TextFit): void;
@@ -495,8 +502,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, noteColor, fill, outline, shapeKind, connector, connectorKind } = style;
+    const { color, width, noteColor, fill, outline, shapeKind, connector, connectorKind, textSize } = style;
     return {
+      textSize,
       connectorKind,
       connector,
       tool: toolName,
@@ -634,6 +642,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (!op || gesture.kind !== "none") return false;
     context.commit(op);
     return true;
+  }
+
+  /** The width the width control shows while it is dragged, and on what. */
+  let widthShown: { width: number; ids: Set<string> } | null = null;
+
+  function previewWidth(width: number | null, ids?: string[]): void {
+    const next = width === null ? null : widthOf(width);
+    if (next === null && widthShown === null) return;
+    widthShown = next === null ? null : { width: next, ids: new Set(ids ?? selection) };
+    sceneChanged();
   }
 
   function restyleSelection(changes: StyleChanges): void {
@@ -899,7 +917,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   async function pasteText(text: string, x: number, y: number): Promise<void> {
     const isDiagram = text.length <= MAX_SOURCE && (await diagrams.isDiagram(text));
     addSelected([
-      isDiagram ? await diagramAt(text, x, y) : { id: newId(), type: "text", x, y, text, size: textSizeFor(style.width), color: style.color },
+      isDiagram ? await diagramAt(text, x, y) : { id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color },
     ]);
   }
 
@@ -1030,7 +1048,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         board.objects.map((o) => replaced.get(o.id) ?? o).concat([...replaced.values()].filter((o) => !board.objects.some((b) => b.id === o.id))),
         measure,
       );
-      const drawIt = (o: BoardObject, withoutText = false) => {
+      const drawIt = (shown: BoardObject, withoutText = false) => {
+        const o = widthShown && widthShown.ids.has(shown.id) ? rewidened(shown, widthShown.width) : shown;
         drawObject(sceneCtx, o, measure, withoutText, look, pictureLook, view.zoom);
         if (isFrame(o)) drawFrameGrid(o);
       };
@@ -1312,7 +1331,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     e.preventDefault();
     // Only text of more than one word goes to Mermaid, which takes a moment; a word is added at once.
     if (worthAsking(text)) void pasteText(text, x, y);
-    else addSelected([{ id: newId(), type: "text", x, y, text, size: textSizeFor(style.width), color: style.color }]);
+    else addSelected([{ id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color }]);
   }
 
   function setAlt(alt: boolean): void {
@@ -1510,8 +1529,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       tool.styleChanged?.();
       emitState();
     },
-    setWidth(next) {
-      if (!WIDTHS.some((w) => w.value === next)) return;
+    setWidth(value) {
+      const next = widthOf(value);
+      if (next === null) return;
+      previewWidth(null);
       restyleSelection({ width: next });
       if (next === style.width) return;
       style = { ...style, width: next };
@@ -1544,8 +1565,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       tool.styleChanged?.();
       emitState();
     },
+    previewWidth,
     setTextSize(size) {
+      if (!TEXT_SIZES.some((s) => s.value === size)) return;
       restyleSelection({ textSize: size });
+      if (size === style.textSize) return;
+      style = { ...style, textSize: size };
+      tool.styleChanged?.();
+      emitState();
     },
     setTextFit(fit) {
       restyleSelection({ textFit: fit });
@@ -1630,6 +1657,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return summary(board.objects.filter((o) => wanted.has(o.id)));
     },
     restyleObjects(ids, changes) {
+      if (changes.width !== undefined) previewWidth(null);
       run(restyle(board.objects, new Set(ids), changes, measure));
     },
     deleteObjects(ids) {

@@ -13,8 +13,10 @@ const image: BoardObject = { id: "i", type: "image", x: 0, y: 0, w: 100, h: 50, 
 const diagram: BoardObject = { id: "m", type: "mermaid", x: 0, y: 0, w: 100, h: 50, source: "flowchart LR\nA-->B" };
 
 describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
-  it("offers line colours and widths, with what shapes and a text share", () => {
-    expect(objectsStyle([rect, text])).toMatchObject({ kind: "line", color: red, width: 3 });
+  it("offers line colours and widths, with what shapes and a text share, and the text's size", () => {
+    expect(objectsStyle([rect, text])).toMatchObject({ kind: "line", color: red, widths: true, width: 3, texts: { size: 24 } });
+    expect(objectsStyle([text])).toMatchObject({ kind: "line", color: red, widths: false, texts: { size: 24 } });
+    expect(objectsStyle([text, { ...text, size: 16 }]).texts).toEqual({ size: null });
   });
 
   it("shows no width when the widths differ", () => {
@@ -45,11 +47,11 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
 });
 
 describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
-  const style = { color: red, width: 6, noteColor: "#a5d8ff", fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" } } as const;
+  const style = { color: red, width: 6, textSize: 36, noteColor: "#a5d8ff", fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" } } as const;
 
   it("gives a drawing tool its line colour and width", () => {
     expect(toolStyle({ tool: "pen", ...style })).toMatchObject({ kind: "line", color: red, width: 6 });
-    expect(toolStyle({ tool: "text", ...style }).kind).toBe("line");
+    expect(toolStyle({ tool: "text", ...style })).toMatchObject({ kind: "line", widths: false, texts: { size: 36 } });
   });
 
   it("gives the note tool the note colour and no width", () => {
@@ -73,7 +75,7 @@ describe("connectors in the quick bar and the inspector (quick-bar and inspector
   });
 
   it("shows the style of new connectors for the connector tool", () => {
-    const style = { color: red, width: 3, noteColor: "#ffec99", fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "none", dash: "dashed", route: "elbow" } } as const;
+    const style = { color: red, width: 3, textSize: 24, noteColor: "#ffec99", fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "none", dash: "dashed", route: "elbow" } } as const;
     expect(toolStyle({ tool: "line", ...style })).toMatchObject({ onlyConnectors: true, connector: { endHead: "none", dash: "dashed", route: "elbow" } });
     expect(toolStyle({ tool: "pen", ...style }).connector).toBeNull();
   });

@@ -2,7 +2,6 @@
 // (text-tool spec).
 import { toScreen } from "../camera";
 import { newId } from "../ids";
-import { textSizeFor } from "../style";
 import { LINE_HEIGHT, splitLines } from "../text";
 import type { TextObject } from "../types";
 import { ERASER_REACH } from "./eraser";
@@ -31,9 +30,9 @@ export class TextTool extends WritingTool {
     // The selected style applies to a text that is not on the board yet.
     const editing = this.editing;
     if (!editing || editing.original) return;
-    const { color, width } = this.ctx.style();
+    const { color, textSize } = this.ctx.style();
     editing.color = color;
-    editing.size = textSizeFor(width);
+    editing.size = textSize;
     this.place();
   }
 
@@ -65,11 +64,11 @@ export class TextTool extends WritingTool {
   open(p: Point): void {
     const reach = ERASER_REACH / this.ctx.view().zoom;
     const original = this.topmost("text", p, reach);
-    const { color, width } = this.ctx.style();
+    const { color, textSize } = this.ctx.style();
     const field = new EditField(this.ctx.container, this, { label: "Text", wrap: false });
     this.editing = original
       ? { field, original, x: original.x, y: original.y, size: original.size, color: original.color }
-      : { field, original: null, x: p.x, y: p.y, size: textSizeFor(width), color };
+      : { field, original: null, x: p.x, y: p.y, size: textSize, color };
     if (original) {
       this.ctx.editing.add(original.id);
       this.ctx.sceneChanged();

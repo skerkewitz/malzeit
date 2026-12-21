@@ -153,7 +153,7 @@ browser's own tooltip.
 
 #### Scenario: The setting in the second line
 - **WHEN** the pen draws in red and the pointer rests on its button
-- **THEN** the tooltip shows "Pen", the key P, and below them "Red, medium"
+- **THEN** the tooltip shows "Pen", the key P, and below them "Red, width 3"
 
 #### Scenario: No native tooltips
 - **WHEN** any tool is active or a rectangle is selected

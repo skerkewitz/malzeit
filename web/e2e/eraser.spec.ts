@@ -19,7 +19,7 @@ test("Wipe over two strokes: a drag across them removes both", async ({ board, p
 });
 
 test("a fast flick does not jump over a thin line", { tag: "@regression" }, async ({ board, page }) => {
-  await board.style("Thin").click();
+  await board.width(1.5);
   await board.drag([[400, 200], [400, 400]]);
   await board.press("e");
   await page.mouse.move(100, 300);

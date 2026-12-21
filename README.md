@@ -46,7 +46,7 @@ below is for a server that stays up and that a team shares.
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
 drag with the left mouse button. A tool stays active until you pick another. While the pen, the
 shape tool or the connector tool is active, a row below the toolbar shows its choices: the six
-colours, three widths and the recognition switch for the pen, the six shapes, and Line, Arrow
+colours, the width and the recognition switch for the pen, the six shapes, and Line, Arrow
 and the three routes for connectors. The menu at the
 top left opens, saves and exports boards, starts a new one and shows malzeit's version, next to the board's name; zoom
 undo and the switches for grid and snapping are at the bottom left, and the inspector on the right shows everything about the
@@ -129,9 +129,11 @@ columns and rows, each with its own colour, which can be hidden. Grids in the fr
 the inspector, adds and changes them. Inside the frame they replace the board's grid, and what is
 moved, resized or drawn there snaps to the edges of the columns and rows.
 
-With a drawing tool active, the inspector shows six colours and three widths (thin, medium,
-thick) for what you draw next. With objects selected it shows theirs, and picking one changes
-them and what you draw next. Text takes its size from the width. While the note tool is active,
+With a drawing tool active, the inspector shows six colours and the width for what you draw next.
+With objects selected it shows theirs, and picking one changes them and what you draw next. The
+width is a track of ten stops from 1 to 24, with the exact width beside it: click or drag to a
+stop, hold Shift for any width in steps of 0.1, or turn the wheel over it, or type a width from 0.5
+to 50. One drag is one change. Text has a size of its own, small, medium or large. While the note tool is active,
 or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
 green); picking one while a note is open recolours that note. Diagrams and images keep their
 look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
@@ -139,7 +141,7 @@ look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z
 is one move or resize.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
-colours and widths or the note colours, Details for an image, Edit source for a diagram,
+colours and the width (a text size for texts) or the note colours, Details for an image, Edit source for a diagram,
 Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
 Duplicate, Edit text for a shape, note or text, Edit source for a diagram or Rename for a frame, Group, Ungroup or Remove frame, the four steps in the
 drawing order, Lock, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
