@@ -26,6 +26,7 @@ about 95% of the time.
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
 sits at the edge: zoom and undo at the bottom left, the inspector on the right. What is used a
 few times a session goes into the menu at the top left: open, save, export, a new board or room.
+The version is the menu's last item, with the longer one on the server's page `/info`.
 
 **One button for a family of tools.** The six shapes share one toolbar button with one key,
 `R`: the button shows the shape last chosen. Line and arrow share the connector button the same

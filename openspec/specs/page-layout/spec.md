@@ -29,8 +29,9 @@ notices.
 
 ### Requirement: The menu
 A menu button at the top left SHALL open a menu with Open, Save, Export and New board, in a room
-New room instead of New board, each item showing its key where it has one. Choosing an item
-SHALL do what its key does (see `board-files`, `board-export`, `rooms`) and close the menu.
+New room instead of New board, and last About malzeit (see "The version in the menu"), each item
+showing its key where it has one. Choosing an item
+SHALL do what its key does, where it has one (see `board-files`, `board-export`, `rooms`) and close the menu.
 Escape or a click elsewhere SHALL close the menu without doing anything.
 
 #### Scenario: Save from the menu
@@ -119,3 +120,16 @@ switch tools, pan the view, delete or move objects, or undo board changes.
 #### Scenario: Letters and Delete
 - **WHEN** the user writes in a rectangle and types `r`, then presses Delete
 - **THEN** the text ends in "r", the rectangle is still on the board, and the tool has not changed
+
+### Requirement: The version in the menu
+The menu's item About malzeit SHALL show the version of the page itself, such as `v0.3.1`, also
+when the server runs another one by now, and SHALL open the server's info page (see "The info
+page" in `server`) in a new tab, so that the board stays open.
+
+#### Scenario: Which version is this
+- **WHEN** the user opens the menu
+- **THEN** its last item is About malzeit with the version
+
+#### Scenario: Open the info page from the menu
+- **WHEN** the user has drawn a rectangle and chooses About malzeit
+- **THEN** the info page opens in a new tab, and the board with the rectangle stays as it was

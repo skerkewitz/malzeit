@@ -14,6 +14,7 @@ from http.server import SimpleHTTPRequestHandler
 from typing import ClassVar
 from urllib.parse import parse_qs, urlsplit
 
+from malzeit_server.info import info_page
 from malzeit_server.rooms import MAX_REQUEST, PICTURE_NAME, MessageError, Room, decode, version_from_query
 
 # Set explicitly: on Windows, Python takes content types from the registry, where .js is
@@ -112,6 +113,8 @@ class AppHandler(SimpleHTTPRequestHandler):
             return self._json(200, {"links": self.server.colleague_urls()})
         if path.startswith("/api/"):
             return self.send_error(404)
+        if path == "/info":
+            return self._info()
         return super().do_GET()
 
     def do_HEAD(self):
@@ -119,6 +122,8 @@ class AppHandler(SimpleHTTPRequestHandler):
             return None
         if urlsplit(self.path).path.startswith("/api/"):
             return self.send_error(405)
+        if urlsplit(self.path).path == "/info":
+            return self._info()
         return super().do_HEAD()
 
     def do_POST(self):
@@ -223,6 +228,15 @@ class AppHandler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _info(self) -> None:
+        body = info_page(self.server.build, self.server.rooms, urlsplit(self.path).query)
+        self.send_response(200)
+        self.send_header("Content-Type", CONTENT_TYPES[".html"])
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def _empty(self, status: int) -> None:
         self.send_response(status)

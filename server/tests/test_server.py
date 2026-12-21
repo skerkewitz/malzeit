@@ -120,6 +120,79 @@ class ServingTest(unittest.TestCase):
         self.assertNotIn(SECRET, body)
 
 
+class InfoTest(unittest.TestCase):
+    """The page /info (server spec, "The info page", "The build the server runs")."""
+
+    BUILD = '{"version": "0.3.1", "commit": "f02491d", "built": "2026-12-20T21:40Z"}'
+
+    def setUp(self):
+        self.folder = AppFolder()
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def info(self, *options, query="", build=BUILD, rooms=0, method="GET"):
+        if build is not None:
+            self.folder._write("build.json", build)
+        args = cli.parse_args(["--host", "127.0.0.1", "--port", "0", "--app-dir", self.folder.app, *options])
+        server = cli.start(args, io.StringIO(), quiet=True)
+        for _ in range(rooms):
+            server.rooms.create([], 6)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+            conn.request(method, "/info" + query)
+            response = conn.getresponse()
+            body = response.read().decode()
+            conn.close()
+            self.assertEqual(response.status, 200)
+            self.assertTrue(response.getheader("Content-Type").startswith("text/html"))
+            self.assertIn("default-src 'self'", response.getheader("Content-Security-Policy"))
+            return body
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_shows_the_build_the_settings_and_the_limits(self):
+        body = self.info("--max-rooms", "7", "--empty-room-hours", "2.5", "--max-objects", "1234", "--max-patches", "500")
+        for text in ("v0.3.1", "f02491d", "2026-12-20 21:40 UTC", ">7<", ">2.5<", ">1,234<", ">500<",
+                     ">20 MB<", ">100 MB<", ">8 MB<", "4 MB, 16 million pixels"):
+            self.assertIn(text, body)
+        self.assertNotIn("Your tab", body)
+
+    def test_head_has_no_body(self):
+        self.assertEqual(self.info(method="HEAD"), "")
+
+    def test_keeps_host_names_address_and_rooms_in_use_out(self):
+        options = ("--allow-host", "malzeit.example.com")
+        body = self.info(*options, rooms=3)
+        self.assertNotIn("malzeit.example.com", body)
+        self.assertNotIn("127.0.0.1", body)
+        self.assertEqual(body, self.info(*options))
+
+    def test_no_record_or_a_broken_one_is_unknown(self):
+        for build in (None, "", "[]", "not json", '{"version": 3, "commit": "<b>", "built": "yesterday"}'):
+            with self.subTest(build=build):
+                body = self.info(build=build)
+                self.assertEqual(body.count("unknown"), 3)
+
+    def test_a_tab_of_another_build_is_shown_beside_the_servers(self):
+        body = self.info(query="?version=0.3.0&commit=aaaaaaa&built=2026-12-19T08%3A00Z")
+        for text in ("Your tab", "v0.3.0", "aaaaaaa", "2026-12-19 08:00 UTC", "v0.3.1", "Reload"):
+            self.assertIn(text, body)
+
+    def test_a_tab_of_the_same_build_shows_it_once(self):
+        body = self.info(query="?version=0.3.1&commit=f02491d&built=2026-12-20T21%3A40Z")
+        self.assertNotIn("Your tab", body)
+        self.assertEqual(body.count("v0.3.1"), 1)
+
+    def test_the_address_cannot_put_anything_else_on_the_page(self):
+        body = self.info(query="?version=%3Cscript%3E&commit=%22%3E%3Cimg%3E&built=now")
+        self.assertNotIn("<script", body)
+        self.assertNotIn("<img", body)
+        self.assertNotIn("Your tab", body)
+
+
 class StartTest(unittest.TestCase):
     def setUp(self):
         self.folder = AppFolder()

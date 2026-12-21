@@ -51,3 +51,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HRNAGTC | [A room nobody has joined yet is kept for a minute, and rooms nobody joined give way first](adr/6HRNAGTC-a-room-nobody-has-joined-yet-is-kept-for-a-minute.md) | Accepted; amends ADR-6HPJB6KJ | 2026-12-20 |
 | ADR-6HRP3AY2 | [A connector is one object whose look is optional properties, and its curve is one bend distance](adr/6HRP3AY2-a-connector-is-one-object-whose-look-is-optional.md) | Accepted; amends ADR-6HK9Y5RS; amended by ADR-6HRZN130 | 2026-12-20 |
 | ADR-6HRZN130 | [A connector holds a list of control points stored relative to its ends](adr/6HRZN130-a-connector-holds-a-list-of-control-points-stored.md) | Accepted; amends ADR-6HRP3AY2 | 2026-12-20 |
+| ADR-6HS5H89Y | [The build is stamped into the app at build time, and the open info page shows only the build and the limits](adr/6HS5H89Y-the-build-is-stamped-into-the-app-at-build-time.md) | Accepted | 2026-12-21 |
