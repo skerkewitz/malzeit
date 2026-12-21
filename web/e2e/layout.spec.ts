@@ -2,6 +2,9 @@
 // canvas-navigation, "Show and reset the zoom"; undo-history, "Undo and redo").
 import { expect, test, toolbar } from "./fixtures";
 import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+
+const VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
 
 test("On load; Bottom left on load: toolbar at the top centre, menu and name at the top left, zoom and undo at the bottom left, inspector on the right", async ({ board, page }) => {
   const width = 960;
@@ -56,6 +59,29 @@ test.describe("The menu", () => {
     await board.click(500, 500);
     await expect(page.getByRole("menu")).toHaveCount(0);
     await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("Which version is this: the last item is About malzeit with the version", async ({ board, page }) => {
+    await board.frame();
+    await page.getByRole("button", { name: "Main menu" }).click();
+    const last = page.getByRole("menuitem").last();
+    await expect(last).toContainText("About malzeit");
+    await expect(last).toContainText(`v${VERSION}`);
+  });
+
+  test("Open the info page from the menu: in a new tab, with the server's build once and its limits", async ({ board, page, context }) => {
+    await board.press("r");
+    await board.drag([[200, 200], [300, 300]]);
+    await page.getByRole("button", { name: "Main menu" }).click();
+    const [info] = await Promise.all([context.waitForEvent("page"), page.getByRole("menuitem", { name: "About malzeit" }).click()]);
+    await expect(info.getByRole("heading", { name: "malzeit", exact: true })).toBeVisible();
+    await expect(info.getByRole("cell", { name: `v${VERSION}`, exact: true })).toHaveCount(1);
+    await expect(info.getByText("Your tab")).toHaveCount(0);
+    await expect(info.getByRole("row", { name: /Size of a room's board/ })).toContainText("20 MB");
+    // Its style sheet got through the policy.
+    expect(await info.evaluate(() => getComputedStyle(document.querySelector("table")!).borderCollapse)).toBe("collapse");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    expect(await board.objects()).toHaveLength(1);
   });
 
   test("Click the menu button: nothing is drawn and the menu opens", async ({ board, page }) => {

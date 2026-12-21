@@ -1,7 +1,8 @@
 <script lang="ts">
   // The menu at the top left of the board: open, save, export and a new board or room
   // (board-files, board-export, rooms specs), with the board's name beside it, renamed in place
-  // (inspector spec, "Rename the board").
+  // (inspector spec, "Rename the board"). Its last item shows the version and leads to /info.
+  import { BUILD, infoUrl } from "./build";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
   import { keyLabel as keys } from "./keys";
@@ -78,8 +79,8 @@
     if (!open) return;
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
-    const list = [...(root?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? [])];
-    const at = list.indexOf(document.activeElement as HTMLButtonElement);
+    const list = [...(root?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+    const at = list.indexOf(document.activeElement as HTMLElement);
     const next = e.key === "ArrowDown" ? (at + 1) % list.length : (at - 1 + list.length) % list.length;
     list[next]?.focus();
   }
@@ -130,6 +131,19 @@
           <span class="keys">{item.keys}</span>
         </button>
       {/each}
+      <span class="separator" role="separator"></span>
+      <a
+        role="menuitem"
+        href={infoUrl(BUILD)}
+        target="_blank"
+        rel="noopener"
+        onmousedown={keepFocus}
+        onclick={() => (open = false)}
+      >
+        <Icon name="info" />
+        <span class="label">About malzeit</span>
+        <span class="keys">v{BUILD.version}</span>
+      </a>
     </div>
   {/if}
 </div>
@@ -230,6 +244,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    box-sizing: border-box;
     width: 100%;
     height: var(--ui-control);
     padding: 0 8px;
@@ -239,6 +254,7 @@
     color: inherit;
     font: inherit;
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
   }
 
