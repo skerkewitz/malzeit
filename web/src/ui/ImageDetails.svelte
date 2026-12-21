@@ -3,6 +3,7 @@
   // edited, and its size, format, file size and ID. It is moved by its grip and can be pinned.
   import type { Engine, ImageInfo } from "../engine";
   import Icon from "./Icon.svelte";
+  import { tooltip } from "./tooltip";
   import ImageFields from "./ImageFields.svelte";
 
   let {
@@ -49,13 +50,13 @@
   <div class="head">
     <!-- The grip moves the popover by pointer only; the keyboard needs no moving. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <span class="ui-grip" title="Drag to move" onpointerdown={ongrab}><Icon name="grip" size={14} /></span>
+    <span class="ui-grip" use:tooltip={{ label: "Drag to move" }} onpointerdown={ongrab}><Icon name="grip" size={14} /></span>
     <h3 class="ui-title">Image</h3>
     <span class="title">{image.name}</span>
     <button
       type="button"
       class="ui-icon-btn ui-small ui-pin"
-      title={pinned ? "Unpin and close" : "Pin here: stays open for this image"}
+      use:tooltip={pinned ? { label: "Unpin and close" } : { label: "Pin here", detail: "Stays open for this image" }}
       aria-label="Pin the details"
       aria-pressed={pinned}
       onmousedown={keepFocus}
@@ -64,7 +65,7 @@
       <Icon name="pin" size={14} />
     </button>
     {#if !pinned}
-      <button type="button" class="ui-icon-btn ui-small" title="Close" aria-label="Close the details" onmousedown={keepFocus} onclick={onclose}>
+      <button type="button" class="ui-icon-btn ui-small" use:tooltip={{ label: "Close" }} aria-label="Close the details" onmousedown={keepFocus} onclick={onclose}>
         <Icon name="close" size={14} />
       </button>
     {/if}

@@ -2,6 +2,7 @@
   // The people in the room, as avatars in the inspector's header; a click on someone follows
   // their view (rooms spec, "The people in the room"; presence spec, "Follow a person").
   import type { Person } from "../room/session";
+  import { tooltip } from "./tooltip";
 
   let {
     people,
@@ -16,7 +17,7 @@
 <div class="row" role="group" aria-label="People in the room">
   {#each people as person (person.client)}
     {#if person.client === you?.client}
-      <span class="person you" title="{person.name} (you)" aria-label="{person.name} (you)" style:background={person.colour}>
+      <span class="person you" use:tooltip={{ label: `${person.name} (you)` }} aria-label="{person.name} (you)" style:background={person.colour}>
         {initial(person.name)}
       </span>
     {:else}
@@ -26,7 +27,7 @@
         class:followed={following === person.client}
         aria-pressed={following === person.client}
         aria-label={person.name}
-        title={following === person.client ? `Stop following ${person.name}` : `Follow ${person.name}`}
+        use:tooltip={{ label: following === person.client ? `Stop following ${person.name}` : `Follow ${person.name}` }}
         style:background={person.colour}
         onclick={() => onfollow(following === person.client ? null : person.client)}
       >

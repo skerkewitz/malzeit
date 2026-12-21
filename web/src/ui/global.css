@@ -396,3 +396,57 @@ textarea.ui-field {
   opacity: 0.5;
   cursor: default;
 }
+
+/* The tooltip of a control (tooltip.ts): a panel like the others, with an arrow at its control. */
+.ui-tooltip {
+  position: fixed;
+  inset: auto;
+  max-width: 260px;
+  margin: 0;
+  padding: 5px 8px;
+  overflow: visible;
+  border: 1px solid var(--ui-edge-strong);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  color: var(--ui-text);
+  font: var(--ui-font);
+  pointer-events: none;
+  user-select: none;
+}
+
+.ui-tooltip-key {
+  margin-left: 8px;
+  padding: 1px 5px;
+  border: 1px solid var(--ui-line);
+  border-radius: 4px;
+  background: var(--ui-field);
+  color: var(--ui-text-2);
+  font: 600 10px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  white-space: nowrap;
+}
+
+.ui-tooltip-detail {
+  display: block;
+  color: var(--ui-text-2);
+  font-size: var(--ui-small);
+}
+
+.ui-tooltip-arrow {
+  position: absolute;
+  bottom: -5px;
+  left: var(--tip-arrow);
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: solid var(--ui-edge-strong);
+  border-width: 0 1px 1px 0;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.ui-tooltip-below .ui-tooltip-arrow {
+  top: -5px;
+  bottom: auto;
+  border-width: 1px 0 0 1px;
+}

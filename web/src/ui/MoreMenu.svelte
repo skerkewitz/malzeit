@@ -19,6 +19,7 @@
   // menu opens below the button, or above it when there is no room below. The focus stays where
   // it was, so a text being written does not end.
   import Icon from "./Icon.svelte";
+  import { tooltip } from "./tooltip";
 
   let { items }: { items: readonly MoreItem[] } = $props();
 
@@ -75,7 +76,7 @@
   <button
     type="button"
     class="ui-icon-btn ui-small"
-    title="More actions"
+    use:tooltip={{ label: "More actions" }}
     aria-label="More"
     aria-haspopup="menu"
     aria-expanded={open}

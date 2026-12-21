@@ -6,10 +6,12 @@
   import { ROUTES, SHAPE_KINDS, type Engine, type EngineState, type ToolName } from "../engine";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
+  import { KEYS } from "./keys";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
   import StyleControls from "./StyleControls.svelte";
   import { toolStyle } from "./styleChoice";
   import { rowOf } from "./toolRow";
+  import { tooltip } from "./tooltip";
 
   let {
     engine,
@@ -39,19 +41,19 @@
   <div class="row ui-panel" role="toolbar" aria-label={names[row]}>
     {#if row === "shape"}
       {#each SHAPE_KINDS as k (k.kind)}
-        <button type="button" class="choice" title={k.name} aria-label={k.name} aria-pressed={state.shapeKind === k.kind} onmousedown={keepFocus} onclick={() => engine.setShapeKind(k.kind)}>
+        <button type="button" class="choice" use:tooltip={{ label: k.name, key: k.kind === "ellipse" ? KEYS.ellipse : undefined }} aria-label={k.name} aria-pressed={state.shapeKind === k.kind} onmousedown={keepFocus} onclick={() => engine.setShapeKind(k.kind)}>
           <Icon name={k.kind} size={18} />
         </button>
       {/each}
     {:else if row === "connector"}
       {#each connectorKinds as c (c.tool)}
-        <button type="button" class="choice" title={c.name} aria-label={c.name} aria-pressed={state.connectorKind === c.tool} onmousedown={keepFocus} onclick={() => engine.setTool(c.tool)}>
+        <button type="button" class="choice" use:tooltip={{ label: c.name, key: KEYS[c.tool] }} aria-label={c.name} aria-pressed={state.connectorKind === c.tool} onmousedown={keepFocus} onclick={() => engine.setTool(c.tool)}>
           <Icon name={c.tool} size={18} />
         </button>
       {/each}
       <span class="divider"></span>
       {#each ROUTES as r (r.value)}
-        <button type="button" class="choice" title={r.name} aria-label={r.name} aria-pressed={state.connector.route === r.value} onmousedown={keepFocus} onclick={() => engine.setConnector({ route: r.value })}>
+        <button type="button" class="choice" use:tooltip={{ label: r.name }} aria-label={r.name} aria-pressed={state.connector.route === r.value} onmousedown={keepFocus} onclick={() => engine.setConnector({ route: r.value })}>
           <Icon name={routeIcon(r.value)} size={18} />
         </button>
       {/each}

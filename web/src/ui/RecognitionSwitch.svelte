@@ -2,6 +2,7 @@
   // The switch for live shape recognition (shape-recognition spec). The toolbar and the pen's
   // row show it with the same value and handler, so the two are one switch.
   import Icon from "./Icon.svelte";
+  import { tooltip } from "./tooltip";
 
   let { recognizing, onrecognize }: { recognizing: boolean; onrecognize: () => void } = $props();
 
@@ -12,7 +13,7 @@
 <button
   type="button"
   class="switch"
-  title="Recognise shapes while drawing with the pen"
+  use:tooltip={{ label: "Recognise shapes", detail: recognizing ? "On, while drawing with the pen" : "Off" }}
   aria-label="Recognise shapes"
   aria-pressed={recognizing}
   onmousedown={keepFocus}
