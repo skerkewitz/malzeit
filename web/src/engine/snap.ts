@@ -29,10 +29,18 @@ export interface Guide {
   to: number;
 }
 
-/** What to snap to: the boxes of the objects around, and the grid's step or null for none. */
+/** A grid as it shows: the side of its squares, and a corner of one. */
+export interface GridLines {
+  step: number;
+  x: number;
+  y: number;
+}
+
+/** What to snap to: the boxes of the objects around, and the grid at a point, the board's or the
+ * one of the frame there, or null for none. */
 export interface SnapTargets {
   boxes: Box[];
-  step: number | null;
+  grid(x: number, y: number): GridLines | null;
 }
 
 /** Edges line up with edges and middles with middles. */
@@ -70,18 +78,19 @@ function toObjects(lines: Line[], boxes: readonly Box[], axis: "x" | "y", reach:
   return best;
 }
 
-const toGrid = (at: number, step: number) => Math.round(at / step) * step - at;
+const toGrid = (at: number, axis: "x" | "y", grid: GridLines | null) => (grid ? Math.round((at - grid[axis]) / grid.step) * grid.step + grid[axis] - at : 0);
 
 /** How far to move `box` further so that it snaps, within `reach` canvas units of an object. */
 export function snapBox(box: Box, targets: SnapTargets, reach: number): { x: number; y: number } {
-  const by = (axis: "x" | "y") => toObjects(linesOf(box, axis), targets.boxes, axis, reach) ?? (targets.step ? toGrid(box[axis], targets.step) : 0);
+  const grid = targets.grid(box.x + box.w / 2, box.y + box.h / 2);
+  const by = (axis: "x" | "y") => toObjects(linesOf(box, axis), targets.boxes, axis, reach) ?? toGrid(box[axis], axis, grid);
   return { x: by("x"), y: by("y") };
 }
 
 /** Where the corner (x, y) of something being drawn or resized snaps to. */
 export function snapCorner(p: { x: number; y: number }, targets: SnapTargets, reach: number): { x: number; y: number } {
-  const to = (axis: "x" | "y") =>
-    p[axis] + (toObjects([{ at: p[axis], kind: "edge" }], targets.boxes, axis, reach) ?? (targets.step ? toGrid(p[axis], targets.step) : 0));
+  const grid = targets.grid(p.x, p.y);
+  const to = (axis: "x" | "y") => p[axis] + (toObjects([{ at: p[axis], kind: "edge" }], targets.boxes, axis, reach) ?? toGrid(p[axis], axis, grid));
   return { x: to("x"), y: to("y") };
 }
 
@@ -144,16 +153,16 @@ export function drawGuides(ctx: CanvasRenderingContext2D, guides: readonly Guide
 const GRID_COLOR = "#e9ecef";
 
 /** Draws the grid over `area`, one device pixel thin. */
-export function drawGrid(ctx: CanvasRenderingContext2D, area: Box, step: number, zoom: number, dpr: number): void {
+export function drawGrid(ctx: CanvasRenderingContext2D, area: Box, { step, x: left, y: top }: GridLines, zoom: number, dpr: number): void {
   ctx.save();
   ctx.strokeStyle = GRID_COLOR;
   ctx.lineWidth = 1 / (zoom * dpr);
   ctx.beginPath();
-  for (let x = Math.ceil(area.x / step) * step; x <= area.x + area.w; x += step) {
+  for (let x = left + Math.ceil((area.x - left) / step) * step; x <= area.x + area.w; x += step) {
     ctx.moveTo(x, area.y);
     ctx.lineTo(x, area.y + area.h);
   }
-  for (let y = Math.ceil(area.y / step) * step; y <= area.y + area.h; y += step) {
+  for (let y = top + Math.ceil((area.y - top) / step) * step; y <= area.y + area.h; y += step) {
     ctx.moveTo(area.x, y);
     ctx.lineTo(area.x + area.w, y);
   }

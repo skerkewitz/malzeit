@@ -16,6 +16,7 @@ const samples: { [K in BoardObject["type"]]: Extract<BoardObject, { type: K }> }
   text: { id: "d", type: "text", x: 10, y: 20, text: "words", size: 20, color: "#1e1e1e" },
   note: { id: "e", type: "note", ...box, text: "todo", color: "#ffec99" },
   mermaid: { id: "f", type: "mermaid", ...box, source: "graph TD" },
+  frame: { id: "h", type: "frame", ...box, name: "Login", grid: 20 },
   image: { id: "g", type: "image", ...box, picture: `sha256-${"0".repeat(64)}` },
 };
 const all = Object.values(samples) as BoardObject[];

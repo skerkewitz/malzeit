@@ -9,14 +9,14 @@ single key, so that switching costs no more than reaching for another pen.
 
 ### Requirement: Toolbar with the tools
 The toolbar (see "The controls around the board" in `page-layout`) SHALL hold one button each
-for select, lasso, pen, shape, connector, text, note and eraser, followed by the Mermaid button
+for select, lasso, pen, shape, connector, text, note, frame and eraser, followed by the Mermaid button
 (see `mermaid-diagrams`) and the recognition switch (see `shape-recognition`), and nothing else.
 The pen, shape and connector buttons SHALL have a small arrow that picks the tool. Each tool's
 button SHALL show its key, look pressed while active, and name its tool and key on hover.
 
 #### Scenario: Toolbar on load
 - **WHEN** the page has loaded
-- **THEN** the toolbar shows the eight tools, the shape button shows a rectangle, the connector button an arrow, and the pen's button looks pressed
+- **THEN** the toolbar shows the nine tools, the shape button shows a rectangle, the connector button an arrow, and the pen's button looks pressed
 
 #### Scenario: Pick a tool with the mouse
 - **WHEN** the user clicks the shape button
@@ -31,8 +31,8 @@ button SHALL show its key, look pressed while active, and name its tool and key 
 - **THEN** the toolbar holds no colours, widths, fills, file, room or undo buttons
 
 ### Requirement: A key for each tool
-Pressing `V`, `S`, `P`, `L`, `R`, `A`, `T`, `N` or `E` SHALL make select, lasso, pen, the
-connector with Line, shape, the connector with Arrow, text, note or eraser the active tool; `R`
+Pressing `V`, `S`, `P`, `L`, `R`, `A`, `T`, `N`, `F` or `E` SHALL make select, lasso, pen, the
+connector with Line, shape, the connector with Arrow, text, note, frame or eraser the active tool; `R`
 keeps the chosen shape. `O` SHALL make the shape tool active with the ellipse as its chosen
 shape. The keys SHALL do nothing while the user writes in a text field (see "Keys go into a
 focused text field" in `page-layout`), while Ctrl, Alt or Meta is held, or while a drag is in
@@ -65,6 +65,10 @@ progress.
 #### Scenario: Typing a letter in a text
 - **WHEN** the user is writing a text on the board and types `r`
 - **THEN** the letter goes into the text and the tool stays the text tool
+
+#### Scenario: Frame tool by key
+- **WHEN** the pen is active and the user presses `F`
+- **THEN** the frame tool is active
 
 ### Requirement: The tool stays active
 After an object was drawn, written or erased, the tool that made it SHALL stay active, with its

@@ -1,6 +1,7 @@
 // The commands that line objects up (layout spec): align and distribute. Like those of
 // arrange.ts, each gives the operation that does it, or null when there is nothing to do.
 import type { Change, Op } from "./board";
+import { withContents } from "./frames";
 import { Groups } from "./groups";
 import type { Measure } from "./text";
 import { boundsOf, transform, translation, type Box } from "./transform";
@@ -18,7 +19,9 @@ export const MIN_TO_DISTRIBUTE = 3;
  * connector stuck to something goes where that is. */
 export function alignable(objects: readonly BoardObject[], groups: Groups, ids: Ids): Ids[] {
   const byId = new Map(objects.map((o) => [o.id, o] as [string, BoardObject]));
-  return groups.units(groups.free([...ids].filter((id) => byId.has(id)))).filter((unit) => {
+  // What a selected frame holds goes along with it.
+  const own = (id: string) => ids.has(byId.get(id)?.frame ?? "");
+  return groups.units(groups.free([...ids].filter((id) => byId.has(id) && !own(id)))).filter((unit) => {
     if (unit.size > 1) return true;
     const only = byId.get([...unit][0])!;
     return !(only.type === "connector" && (only.start || only.end));
@@ -45,7 +48,7 @@ export function align(command: AlignCommand, objects: readonly BoardObject[], id
   units.forEach(({ unit }, i) => {
     // Nothing to see: keeps the rounding of a sum from making a step in the history.
     if (Math.hypot(moves[i].x, moves[i].y) < 1e-6) return;
-    for (const id of unit) moveOf.set(id, moves[i]);
+    for (const id of withContents(objects, unit)) moveOf.set(id, moves[i]);
   });
   const items: Change[] = [];
   for (const before of objects) {

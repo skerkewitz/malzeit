@@ -10,6 +10,8 @@ export interface Arranged {
   locked?: true;
   /** The object's place in the drawing order; without it, its place in the list (order.ts). */
   order?: string;
+  /** The id of the frame the object is in (frames.ts); one that is not there counts as none. */
+  frame?: string;
 }
 
 export interface Stroke extends Arranged {
@@ -159,7 +161,21 @@ export interface ImageObject extends Arranged {
   description?: string;
 }
 
-export type BoardObject = Stroke | ConnectorObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject;
+/** A frame (frames spec): a named area that holds the objects whose `frame` is its id. */
+export interface FrameObject extends Arranged {
+  id: string;
+  type: "frame";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  name: string;
+  /** The side of the squares of its own grid, counted from its top left corner; without it, it
+   * has none. */
+  grid?: number;
+}
+
+export type BoardObject = Stroke | ConnectorObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject | FrameObject;
 
 /** The board's grid (grid.ts): the one entry of a board that is no object on the canvas. Its id
  * is always "grid", so a board has one. */

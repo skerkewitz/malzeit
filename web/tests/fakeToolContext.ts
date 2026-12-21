@@ -55,7 +55,7 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
     style: () => DEFAULT_STYLE,
     pen: () => DEFAULT_PEN,
     recognition: () => ({ on: false, settings: DEFAULT_RECOGNITION }),
-    snapTargets: () => ({ boxes: [], step: null }),
+    snapTargets: () => ({ boxes: [], grid: () => null }),
     changeCount: () => changes,
     commit(op) {
       ops.push({ how: "commit", op });
@@ -79,6 +79,13 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
     openShapeText(id) {
       opened.push(`shape text ${id}`);
       return writer;
+    },
+    openFrameName(id) {
+      opened.push(`frame name ${id}`);
+      return writer;
+    },
+    selectNew(id) {
+      opened.push(`selected ${id}`);
     },
     openSourceEditor(id) {
       opened.push(`source ${id}`);

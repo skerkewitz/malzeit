@@ -235,6 +235,19 @@ test("make the fixtures of this version", async ({ page }) => {
   if (await press(page, "Grid size")) await page.getByRole("menuitemradio", { name: "Large", exact: true }).click();
   await frame(page);
 
+  // From format 10: a named frame with a grid of its own around the rectangle and the ellipse.
+  if (await page.getByRole("button", { name: "Frame", exact: true }).isVisible()) {
+    await page.keyboard.press("f");
+    await drag(page, [[160, 280], [560, 400]]);
+    await press(page, "Frame grid");
+    await page.getByRole("menuitemradio", { name: "Small", exact: true }).click();
+    const name = page.getByRole("complementary", { name: "Inspector" }).getByRole("textbox", { name: "Name" });
+    await name.fill("Shapes");
+    await name.press("Enter");
+    await page.mouse.click(860, 120);
+    await frame(page);
+  }
+
   const held = await objects(page);
   const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
   await download.saveAs(join(OUT!, `${VERSION}.malzeit`));

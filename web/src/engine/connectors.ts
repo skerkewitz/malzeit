@@ -59,6 +59,16 @@ export function withBinding(line: ConnectorObject, which: "start" | "end", bindi
   return next;
 }
 
+/** `after`, a connector that went along with its frame as `before`, with the ends that stick to
+ * something not in `moving` where they were: it is stretched, not torn off (frames spec). */
+export function heldOutside(before: BoardObject, after: BoardObject, moving: ReadonlySet<string>): BoardObject {
+  if (before.type !== "connector" || after.type !== "connector") return after;
+  const next = { ...after };
+  if (before.start && !moving.has(before.start.id)) [next.x1, next.y1] = [before.x1, before.y1];
+  if (before.end && !moving.has(before.end.id)) [next.x2, next.y2] = [before.x2, before.y2];
+  return next;
+}
+
 const CLOSE = 1e-6;
 
 /**

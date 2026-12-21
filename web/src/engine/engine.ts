@@ -1,17 +1,19 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
-import { applyOp, Board, touchedIds, type Op } from "./board";
+import { applyOp, Board, touchedIds, type Change, type Op } from "./board";
 import { align, alignable, fixedUnit, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
 import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
-import { add, remove, replaceAll, restyle, type StyleChanges } from "./commands";
+import { add, reframe, remove, replaceAll, restyle, type FrameChanges, type StyleChanges } from "./commands";
 import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
 import { EditSession } from "./editSession";
+import { frameAt, isFrame, joins, withContents } from "./frames";
 import type { Grid } from "./grid";
 import { Groups } from "./groups";
 import { newId } from "./ids";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
+import { TITLE_HEIGHT } from "./objects/frame";
 import { MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME } from "./objects/image";
 import { Diagrams, MAX_SOURCE, STARTER_SOURCE, worthAsking, type Drawing } from "./mermaid";
 import { DEFAULT_PICTURE_SETTINGS, encodePicture, MAX_PASTED_PIXELS, newImageSize, Pictures, type EncodeReport, type PictureSettings } from "./picture";
@@ -21,11 +23,12 @@ import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { Selection } from "./selection";
-import { drawGrid, gridStep, MIN_STROKE_TARGET, snapBoxes } from "./snap";
+import { drawGrid, gridStep, MIN_STROKE_TARGET, snapBoxes, type GridLines, type SnapTargets } from "./snap";
 import { FILL_PATTERN, isShapeKind } from "./shapes";
 import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, textSizeFor, WIDTHS, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
+import { FrameNamer } from "./tools/frameName";
 import { drawSelection } from "./tools/handles";
 import { NoteTool } from "./tools/note";
 import { PenTool } from "./tools/pen";
@@ -38,11 +41,11 @@ import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
 import { drawPointer, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
+import type { BoardEntry, BoardObject, FrameObject, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
 
-/** Whether `o` is opened for writing by Enter: a shape, a note or a text. */
+/** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
-  return o.type === "shape" || o.type === "note" || o.type === "text";
+  return o.type === "shape" || o.type === "note" || o.type === "text" || o.type === "frame";
 }
 
 export interface EngineState {
@@ -73,10 +76,14 @@ export interface EngineState {
   /** `locked`: the selection is locked; `groupable`: it is more than one object or group;
    * `grouped`: it holds a group (arranging spec). `alignable`: how many objects and groups in
    * it align and distribute can move (layout spec). */
-  selection: { count: number; onlyNotes: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean; alignable: number };
+  /** `onlyFrames`: it is nothing but frames, which Ungroup removes. */
+  selection: { count: number; onlyNotes: boolean; onlyFrames: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean; alignable: number };
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
   diagram: { id: string; source: string; error: string | null } | null;
+  /** The frame when it is the only selected object: its name, and the size of its grid or null for
+   * none (frames spec). */
+  frame: { id: string; name: string; grid: number | null } | null;
   /** The image when it is the only selected object, with its picture's size, format and bytes
    * once the picture is there (inspector spec, "Image details"). */
   image: ImageInfo | null;
@@ -141,6 +148,8 @@ export interface Engine {
   setKeepFirst(on: boolean): void;
   /** Changes the board's grid, as one change that can be undone (layout spec). */
   setGrid(changes: Partial<Grid>): void;
+  /** Gives the frames `ids` a name or a grid of their own as one change (frames spec). */
+  setFrame(ids: string[], changes: FrameChanges): void;
   setTool(tool: ToolName): void;
   /** One of the values of COLORS, or of NOTE_COLORS for notes; other values are ignored. */
   setColor(color: string): void;
@@ -167,7 +176,7 @@ export interface Engine {
    * canvas's top left corner; null when none is. Read-only, for controls placed beside them. */
   boxOf(ids: string[]): Area | null;
   /** What the objects `ids` are, as EngineState says it of the selection. */
-  describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image">;
+  describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image" | "frame">;
   /** Gives the objects `ids` a colour, width, fill, outline style or kind as one change, as the
    * setters do for the selection, without changing the style of new objects. */
   restyleObjects(ids: string[], changes: StyleChanges): void;
@@ -186,7 +195,7 @@ export interface Engine {
    * and Ctrl+X do for the selection. Goes through the document's copy command, so it works only
    * inside a click or a key press (quick-bar spec, "The More menu"). */
   copyObjects(ids: string[], cut: boolean): void;
-  /** Opens the shape, note or text `id` for writing, as Enter does (selection spec). */
+  /** Opens the shape, note, text or frame's name `id` for writing, as Enter does (selection spec). */
   writeText(id: string): void;
   /** Selects the objects `ids` that are on the board, alone, with the Select tool. */
   select(ids: string[]): void;
@@ -299,6 +308,7 @@ export const TOOL_KEYS: Record<string, ToolName> = {
   a: "arrow",
   t: "text",
   n: "note",
+  f: "frame",
   e: "eraser",
 };
 
@@ -391,9 +401,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     style: () => style,
     pen: () => pen,
     recognition: () => recognition,
-    snapTargets: (moving) => ({
+    snapTargets: (moving, frame = false) => ({
       boxes: snapToObjects ? snapBoxes(board.objects, moving, visibleArea(), MIN_STROKE_TARGET / view.zoom, measure) : [],
-      step: shownStep(),
+      grid: gridFor(frame || board.objects.some((o) => isFrame(o) && moving.has(o.id))),
     }),
     changeCount: () => ownChanges,
     commit(op: Op) {
@@ -426,11 +436,22 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       shapeWriter.open(id);
       return shapeWriter;
     },
+    openFrameName(id) {
+      frameNamer.open(id);
+      return frameNamer;
+    },
+    selectNew(id) {
+      setTool("select");
+      selection.clear();
+      selection.pick(new Set([id]));
+      context.selectionChanged();
+    },
     openSourceEditor(id) {
       for (const listener of editorListeners) listener(id);
     },
   };
   const shapeWriter = new ShapeWriter(context);
+  const frameNamer = new FrameNamer(context);
   const textTool = new TextTool(context);
   const noteTool = new NoteTool(context);
   const tools: Record<ToolName, Tool> = {
@@ -442,6 +463,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     arrow: new ShapeTool(context, "arrow"),
     text: textTool,
     note: noteTool,
+    frame: new ShapeTool(context, "frame"),
     eraser: new EraserTool(context),
   };
   let toolName: ToolName = "pen";
@@ -495,34 +517,46 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   /** What `selected` is, for EngineState and describe(). */
-  function summary(selected: BoardObject[]): Pick<EngineState, "selection" | "diagram" | "image"> {
+  function summary(selected: BoardObject[]): Pick<EngineState, "selection" | "diagram" | "image" | "frame"> {
     const groups = new Groups(board.objects);
-    const units = groups.units(new Set(selected.map((o) => o.id)));
+    const units = groups.units(new Set(selected.filter((o) => !isFrame(o)).map((o) => o.id)));
+    const only = selected.length === 1 ? selected[0] : null;
     return {
       selection: {
         count: selected.length,
         onlyNotes: selected.length > 0 && selected.every((o) => o.type === "note"),
+        onlyFrames: selected.length > 0 && selected.every(isFrame),
         strokes: selected.some((o) => o.type === "stroke"),
         locked: selected.some((o) => groups.locked(o.id)),
         groupable: units.length > 1,
         grouped: units.some((u) => u.size > 1),
         alignable: alignable(board.objects, groups, new Set(selected.map((o) => o.id))).length,
       },
-      diagram: selected.length === 1 && selected[0].type === "mermaid" ? diagramInfo(selected[0]) : null,
-      image: selected.length === 1 && selected[0].type === "image" ? imageInfo(selected[0]) : null,
+      diagram: only?.type === "mermaid" ? diagramInfo(only) : null,
+      image: only?.type === "image" ? imageInfo(only) : null,
+      frame: only?.type === "frame" ? { id: only.id, name: only.name, grid: only.grid ?? null } : null,
     };
   }
 
   /** Records `op`, already applied, together with the changes that keep connectors stuck to
-   * what it changed, as one step (connectors and undo-history specs). */
+   * what it changed and that put it into the frame it is in now, as one step (connectors, frames and
+   * undo-history specs). */
   function recordWithFollowUps(op: Op): void {
     if (op.kind === "add") op = onTop(op);
-    const follow = followUps(board.objects, touchedIds(op), measure);
-    if (follow.length) {
-      const update: Op = { kind: "update", items: follow };
-      applyOp(board.objects, update);
-      op = { kind: "batch", ops: [op, update] };
-    }
+    op = withUpdate(op, followUps(board.objects, touchedIds(op), measure));
+    record(withUpdate(op, joins(board.objects, op, measure)));
+  }
+
+  /** `op`, already applied, and `items` as one step, applying those too. */
+  function withUpdate(op: Op, items: Change[]): Op {
+    if (items.length === 0) return op;
+    const update: Op = { kind: "update", items };
+    applyOp(board.objects, update);
+    return { kind: "batch", ops: [op, update] };
+  }
+
+  /** Records `op`, already applied, and tells everyone. */
+  function record(op: Op): void {
     changed(board.record(op));
     boardChanged();
     notifyBoard();
@@ -635,10 +669,24 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     run({ kind: "grid", changes });
   }
 
-  /** The side of the grid's squares on screen, or null while the grid is off. */
-  function shownStep(): number | null {
+  /** The board's grid as it shows, or null while it is off. */
+  function boardGrid(): GridLines | null {
     const grid = board.grid();
-    return grid.on ? gridStep(grid.step, view.zoom) : null;
+    return grid.on ? { step: gridStep(grid.step, view.zoom), x: 0, y: 0 } : null;
+  }
+
+  /** The grid of `frame` as it shows, from its top left corner, or null when it has none. */
+  function frameGrid(frame: FrameObject): GridLines | null {
+    return frame.grid ? { step: gridStep(frame.grid, view.zoom), x: frame.x, y: frame.y } : null;
+  }
+
+  /** The grid at a point: that of the frame there, or the board's, which is also that of frames
+   * themselves (`ofBoard`). */
+  function gridFor(ofBoard: boolean): SnapTargets["grid"] {
+    return (x, y) => {
+      const frame = ofBoard ? null : frameAt(board.objects, x, y);
+      return frame ? frameGrid(frame) : boardGrid();
+    };
   }
 
   /** The part of the board the canvas shows. */
@@ -800,9 +848,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       settle();
       return;
     }
-    changed(board.record(op));
-    boardChanged();
-    notifyBoard();
+    record(op);
   }
 
   /** Adds `added` at the end of the board as one step and selects only them, with Select. */
@@ -961,8 +1007,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (sceneDirty) {
       sceneDirty = false;
       prepare(sceneCtx);
-      const step = shownStep();
-      if (step) drawGrid(sceneCtx, visibleArea(), step, view.zoom, dpr);
+      const grid = boardGrid();
+      if (grid) drawGrid(sceneCtx, visibleArea(), grid, view.zoom, dpr);
       // What the others are drawing, dragging or erasing shows in place (shared-board spec).
       const replaced = new Map<string, BoardObject>();
       const hidden = new Set<string>();
@@ -975,15 +1021,30 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         board.objects.map((o) => replaced.get(o.id) ?? o).concat([...replaced.values()].filter((o) => !board.objects.some((b) => b.id === o.id))),
         measure,
       );
-      for (const object of board.objects) {
-        const theirs = replaced.get(object.id);
-        replaced.delete(object.id);
-        if (hidden.has(object.id)) continue;
-        // An object being written in a field: a text is left out, a note drawn without its text.
-        if (!editing.has(object.id)) drawObject(sceneCtx, theirs ?? object, measure, false, look, pictureLook);
-        else if (object.type === "note" || object.type === "shape") drawObject(sceneCtx, object, measure, true);
+      const drawIt = (o: BoardObject, withoutText = false) => {
+        drawObject(sceneCtx, o, measure, withoutText, look, pictureLook, view.zoom);
+        if (isFrame(o)) drawFrameGrid(o);
+      };
+      const drawAll = (objects: readonly BoardObject[]) => {
+        for (const object of objects) {
+          const theirs = replaced.get(object.id);
+          replaced.delete(object.id);
+          if (hidden.has(object.id)) continue;
+          // An object being written in a field: a text is left out, the others drawn without theirs.
+          if (!editing.has(object.id)) drawIt(theirs ?? object);
+          else if (object.type !== "text") drawIt(object, true);
+        }
+      };
+      // The frames first, those the others are drawing included: they lie below everything.
+      const above = board.objects.findIndex((o) => !isFrame(o));
+      const frames = above < 0 ? board.objects.length : above;
+      drawAll(board.objects.slice(0, frames));
+      for (const o of [...replaced.values()].filter(isFrame)) {
+        replaced.delete(o.id);
+        drawIt(o);
       }
-      for (const o of replaced.values()) drawObject(sceneCtx, o, measure, false, look, pictureLook);
+      drawAll(board.objects.slice(frames));
+      for (const o of replaced.values()) drawIt(o);
     }
     if (liveDirty) {
       liveDirty = false;
@@ -992,6 +1053,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       drawSelection(liveCtx, board.objects, selection, keepFirst ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom);
       drawPointers();
     }
+  }
+
+  /** Draws the grid of `o` over what of it is in view, inside its edge. */
+  function drawFrameGrid(o: FrameObject): void {
+    const grid = frameGrid(o);
+    if (!grid) return;
+    const area = visibleArea();
+    const inset = 1 / view.zoom;
+    const x = Math.max(area.x, o.x + inset);
+    const y = Math.max(area.y, o.y + inset);
+    const w = Math.min(area.x + area.w, o.x + o.w - inset) - x;
+    const h = Math.min(area.y + area.h, o.y + o.h - inset) - y;
+    if (w > 0 && h > 0) drawGrid(sceneCtx, { x, y, w, h }, grid, view.zoom, dpr);
   }
 
   /** Draws the others' pointers in screen pixels, gliding each towards its latest place, and
@@ -1132,6 +1206,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return board.objects.filter((o) => selection.has(o.id));
   }
 
+  /** The objects `ids` and what the frames among them hold, in drawing order. */
+  function wholeObjects(ids: Iterable<string>): BoardObject[] {
+    const all = withContents(board.objects, ids);
+    return board.objects.filter((o) => all.has(o.id));
+  }
+
   /** The objects copyObjects asks the copy event to write in place of the selection, until it
    * has written them. */
   let copying: Set<string> | null = null;
@@ -1142,7 +1222,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const wanted = copying;
     copying = null;
     if ((!wanted && notForBoard(e.target)) || !e.clipboardData || gesture.kind !== "none") return false;
-    const objects = wanted ? board.objects.filter((o) => wanted.has(o.id)) : selectedObjects();
+    const objects = wholeObjects(wanted ?? selection);
     if (objects.length === 0) return false;
     const { text, html } = toClipboard(new Groups(board.objects).forCopy(objects), (name) => pictures.get(name));
     e.clipboardData.setData("text/plain", text);
@@ -1177,11 +1257,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function duplicate(ids: string[]): void {
     if (gesture.kind !== "none") return;
     tool.finish?.();
-    const wanted = new Set(ids);
-    const copies = duplicatesOf(
-      new Groups(board.objects).forCopy(board.objects.filter((o) => wanted.has(o.id))),
-      measure,
-    );
+    const copies = duplicatesOf(new Groups(board.objects).forCopy(wholeObjects(ids)), measure);
     if (copies.length) addSelected(copies);
   }
 
@@ -1277,7 +1353,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return altKeys[e.shiftKey ? `shift+${key}` : key];
   }
 
-  /** Opens the one selected shape, note or text for writing (selection spec, "Enter to write");
+  /** Opens the one selected shape, note, text or frame's name for writing (selection spec, "Enter to write");
    * false when there is none. */
   function writeSelected(): false | void {
     const selected = selectedObjects();
@@ -1484,7 +1560,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       tool.finish?.();
       endEdit();
       selection.clear();
-      context.commit(replaceAll(board.objects, structuredClone(objects)));
+      // As it is: every object says itself which frame it is in.
+      const op = replaceAll(board.objects, structuredClone(objects));
+      applyOp(board.objects, op);
+      record(op);
     },
     showAll() {
       const box = boundsOf(board.objects, measure);
@@ -1512,12 +1591,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     boxOf(ids) {
       const wanted = new Set(ids);
-      const box = boundsOf(
-        board.objects.filter((o) => wanted.has(o.id)),
-        measure,
-      );
+      const objects = board.objects.filter((o) => wanted.has(o.id));
+      const box = boundsOf(objects, measure);
       if (!box) return null;
-      return { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom, w: box.w * view.zoom, h: box.h * view.zoom };
+      // A frame's title is above its box.
+      const title = objects.some((o) => isFrame(o) && o.y === box.y) ? TITLE_HEIGHT : 0;
+      return { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom - title, w: box.w * view.zoom, h: box.h * view.zoom + title };
     },
     describe(ids) {
       const wanted = new Set(ids);
@@ -1560,7 +1639,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     exportImage(format, background) {
       if (gesture.kind === "none") tool.finish?.();
       endEdit();
-      const objects = selection.size ? board.objects.filter((o) => selection.has(o.id)) : [...board.objects];
+      const objects = selection.size ? wholeObjects(selection) : [...board.objects];
       if (objects.length === 0) return null;
       // Every diagram is drawn, or has failed, and every picture is there or missing, before
       // the image is made.
@@ -1580,6 +1659,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setSnapToObjects,
     setKeepFirst,
     setGrid,
+    setFrame(ids, changes) {
+      run(reframe(board.objects, new Set(ids), changes));
+    },
     tidyUp,
     onChange(listener) {
       changeListeners.add(listener);

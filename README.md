@@ -120,6 +120,13 @@ Alt+W, V and S for top, middle and bottom. With three or more, Alt+Shift+H and A
 gaps between them equal. With "Keep first in place" switched on there, the object you clicked first
 stays where it is, marked by a thicker frame, and the ones you add with Shift+click come to it. Arrows that stick to something follow.
 
+`F` draws a frame: a named area below everything else that takes in what lies in it. What is put down
+with its middle in a frame belongs to it and goes along when the frame is moved, copied, exported or
+deleted. Pick a frame by its title or its edge; inside it you work as on the empty board. A
+double-click on the title or Enter renames it. Remove frame in More, or Ctrl+Shift+G, takes away the
+frame and leaves what was in it. Each frame has a grid of its own, or none, chosen in its quick bar;
+inside the frame it replaces the board's.
+
 With a drawing tool active, the inspector shows six colours and three widths (thin, medium,
 thick) for what you draw next. With objects selected it shows theirs, and picking one changes
 them and what you draw next. Text takes its size from the width. While the note tool is active,
@@ -132,7 +139,7 @@ is one move or resize.
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and widths or the note colours, Details for an image, Edit source for a diagram,
 Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
-Duplicate, Edit text for a shape, note or text or Edit source for a diagram, Group or Ungroup, the four steps in the
+Duplicate, Edit text for a shape, note or text, Edit source for a diagram or Rename for a frame, Group, Ungroup or Remove frame, the four steps in the
 drawing order, Lock, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
 keep it open for its own objects while you select others. A dashed line shows what it belongs

@@ -1,6 +1,7 @@
-// The eraser: removes every object the pointer touches that is not locked; one drag is one undo
+// The eraser: removes every object the pointer touches that is neither locked nor a frame; one drag is one undo
 // step.
 import type { Placed } from "../board";
+import { isFrame } from "../frames";
 import { Groups } from "../groups";
 import { hits } from "../hit";
 import type { Point, Tool, ToolContext } from "./tool";
@@ -60,7 +61,8 @@ export class EraserTool implements Tool {
     let changed = false;
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
-      if (!this.ctx.editing.has(o.id) && !this.drag.groups.locked(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) {
+      // A frame is not erased: it would take all it holds with it (frames spec).
+      if (!isFrame(o) && !this.ctx.editing.has(o.id) && !this.drag.groups.locked(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) {
         objects.splice(i, 1);
         this.drag.removed.push({ object: o, index: this.drag.original.get(o.id)! });
         changed = true;

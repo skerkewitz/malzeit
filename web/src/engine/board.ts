@@ -233,7 +233,7 @@ export class Board {
       if (o) this.objects[i] = o;
       else this.objects.splice(i, 1);
     }
-    if (!shared.some((o) => o.order !== undefined)) return;
+    if (!shared.some((o) => o.order !== undefined || o.type === "frame")) return;
     // The change may have given objects another place; what only a gesture shows stays on top.
     const place = new Map(inOrder(shared).map((o, i) => [o.id, i] as [string, number]));
     this.objects.sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity) || 0);

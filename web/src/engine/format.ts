@@ -1,5 +1,6 @@
 // The board format: the version and the check every object from outside passes, for files,
 // the clipboard and the browser's storage (board-files spec, ADR-6HK9Y5RS).
+import { inFrame } from "./frames";
 import { GRID_ID, gridEntry, isObject, isStep } from "./grid";
 import { MAX_GROUPS } from "./groups";
 import { isOrderKey } from "./order";
@@ -10,9 +11,9 @@ import { isRecord, type Raw } from "./objects/checks";
 import { decodePoints, encodePoints } from "./strokes";
 import type { Arranged, BoardEntry, BoardObject } from "./types";
 
-/** The format version malzeit writes, always (ADR-6HRH9KN6): among the objects, the entry of
- * the board's grid (grid.ts). Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 9;
+/** The format version malzeit writes, always (ADR-6HRH9KN6): with frames and the
+ * frame each object is in (frames.ts). Files with a higher one come from a newer malzeit. */
+export const FORMAT_VERSION = 10;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
@@ -54,7 +55,7 @@ export function boardData(objects: readonly BoardEntry[], pictureOf: PictureLook
     kept.push(o);
   }
   const ids = new Set(kept.filter(isObject).map((o) => o.id));
-  const clean = missing ? kept.map((o) => withoutLooseEnds(o, ids)) : kept;
+  const clean = missing ? kept.map((o) => withoutLoose(o, ids)) : kept;
   const form = storedForm(clean);
   return { data: Object.keys(images).length ? { ...form, images } : form, missing };
 }
@@ -99,7 +100,7 @@ export function serializeBoard(objects: readonly BoardEntry[], pictureOf?: Pictu
  * `invalid` for an object malzeit cannot draw, two objects with one id, a picture whose bytes
  * do not match its name, or an image whose picture the text lacks. With `picturesElsewhere`,
  * as for the browser's storage, images need no picture in the text. Ends stuck to an object
- * that is not in the text no longer stick.
+ * that is not in the text no longer stick, and objects of a frame that is not are in none.
  */
 export function parseBoard(text: string, options: { picturesElsewhere?: boolean } = {}): BoardContent | { error: BoardError } {
   let data: unknown;
@@ -144,7 +145,7 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
     objects.push(o);
   }
   ids.delete(GRID_ID);
-  return { objects: objects.map((o) => withoutLooseEnds(o, ids)), pictures: [...pictures.values()].filter((p) => used.has(p.name)) };
+  return { objects: objects.map((o) => withoutLoose(o, ids)), pictures: [...pictures.values()].filter((p) => used.has(p.name)) };
 }
 
 /** The picture of an `images` entry, or null when its bytes are not a PNG or JPEG of the
@@ -156,7 +157,9 @@ function checkedPicture(name: string, entry: unknown): Picture | null {
   return picture && picture.name === name && picture.type === entry.type ? picture : null;
 }
 
-function withoutLooseEnds(o: BoardEntry, ids: ReadonlySet<string>): BoardEntry {
+/** `o` without the ends and the frame that name an object not in `ids`. */
+function withoutLoose(o: BoardEntry, ids: ReadonlySet<string>): BoardEntry {
+  if (isObject(o) && o.frame !== undefined && !ids.has(o.frame)) o = inFrame(o, undefined);
   if (o.type !== "connector" || (!o.start && !o.end)) return o;
   const next = { ...o };
   if (next.start && !ids.has(next.start.id)) delete next.start;
@@ -164,9 +167,9 @@ function withoutLooseEnds(o: BoardEntry, ids: ReadonlySet<string>): BoardEntry {
   return next;
 }
 
-/** The groups, lock and order key of `raw`, or null when one of them is none. */
+/** The groups, lock, order key and frame of `raw`, or null when one of them is none. */
 function arranged(raw: Record<string, unknown>): Arranged | null {
-  const { groups, locked, order } = raw;
+  const { groups, locked, order, frame } = raw;
   const out: Arranged = {};
   if (groups !== undefined) {
     if (!Array.isArray(groups) || groups.length > MAX_GROUPS || !groups.every((g) => typeof g === "string" && g !== "" && g.length <= 100)) return null;
@@ -178,6 +181,10 @@ function arranged(raw: Record<string, unknown>): Arranged | null {
   if (order !== undefined) {
     if (!isOrderKey(order)) return null;
     out.order = order;
+  }
+  if (frame !== undefined) {
+    if (typeof frame !== "string" || frame === "") return null;
+    out.frame = frame;
   }
   return out;
 }
@@ -196,6 +203,11 @@ export function checkedObject(raw: unknown): BoardObject | null {
   if (!isRecord(raw) || typeof raw.id !== "string") return null;
   const object = definitionNamed(raw.type)?.check(raw as Raw) ?? null;
   const place = object && arranged(raw);
+  if (place && raw.type === "frame") {
+    // Frames are in no group and in no frame (frames.ts).
+    delete place.groups;
+    delete place.frame;
+  }
   // The type's fields and those every object has are together all of its type.
   return place && (Object.assign(object, place) as BoardObject);
 }

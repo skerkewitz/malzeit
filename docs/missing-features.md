@@ -33,7 +33,7 @@ certain.
 
 | Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
 |---|---|---|---|---|
-| Frames or sections | Yes | Yes | Yes | No |
+| Frames or sections | Yes | Yes | Yes | Yes: hold what is put in them, each with its own grid; no frames in frames |
 | Group, lock, bring to front or back | Yes | Yes | Yes | Yes: groups within groups, locks, front, back and one step past what overlaps |
 | Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, and to a grid in three sizes that belongs to the board; not yet to equal gaps |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
@@ -79,9 +79,7 @@ it would work before it can be planned. **Good for now** works, could be better,
 
 ### Next
 
-| Feature | Notes |
-|---|---|
-| Frames | Every comparable tool has them, and they structure a large board. |
+Nothing is left: everything planned for the second version is built.
 
 ### Later
 
@@ -94,7 +92,7 @@ it would work before it can be planned. **Good for now** works, could be better,
 | Voting, timer, stamps | Nice to have. |
 | Phone and touch | Works, but awkward. Owners of a tablet or a touchscreen notebook will rate it higher. |
 | Overview map | A small map of the whole board in a corner, showing where the view is, to jump across a large board. Came up while trying the interface prototypes. |
-| Presentation mode | Came up again while trying the interface prototypes: step through parts of the board full screen. Probably built on frames, so after the second version. |
+| Presentation mode | Came up again while trying the interface prototypes: step through parts of the board full screen. Probably built on frames, which are there now. |
 | Customisable toolbar | Choosing which tools the toolbar shows and in what order. Came up while trying the interface prototypes; `docs/ui-philosophy.md` says where controls go meanwhile. |
 
 ### Good for now
@@ -129,7 +127,7 @@ The second version builds on itself, so the order matters:
    and the file format with it. All three are built.
 2. Group, lock, bring to front or back. Built.
 3. Align, distribute, snap and grid. Built.
-4. Frames, which hold other objects.
+4. Frames, which hold other objects. Built.
 
 Libraries come after that, because a library piece is a group of shapes.
 

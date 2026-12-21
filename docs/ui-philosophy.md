@@ -79,8 +79,8 @@ often and are only in the inspector.
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
-clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, Edit source), then
-arranging (Group or Ungroup, the drawing order, Lock), then export, and Delete last. A new action
+clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, Edit source, Rename), then
+arranging (Group, Ungroup or Remove frame, the drawing order, Lock), then export, and Delete last. A new action
 on a selection, such as copying a style,
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
 Delete and Edit source have. Actions on the board rather than on a selection, such as Paste and
@@ -89,6 +89,11 @@ Select all, stay out of it.
 **Aligning has a menu of its own.** Its eight ways would double the length of More, so the quick bar
 has Align beside Delete when several objects are selected, a menu of the same look with a key for
 each item. The inspector shows the same eight as one row of buttons.
+
+**A frame has its grid on its own bar.** The grid button at the bottom left is the board's; a frame's
+grid is a property of that frame, so it is in the frame's quick bar and in the inspector, beside its
+name. Remove frame stands in More where Ungroup is, with the same key: both take apart what holds the
+objects together and leave the objects.
 
 **Locked objects show how to unlock them, and nothing that would not work.** Their quick bar holds
 Unlock, spelled out, and More; the inspector shows Unlock in place of colours and widths; and they

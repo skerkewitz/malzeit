@@ -35,7 +35,8 @@ too.
 - **THEN** the rectangle is still on the board and selected, and the tool has not changed
 
 ### Requirement: What is exported
-When objects are selected, an export SHALL hold only the selected objects; otherwise it SHALL
+When objects are selected, an export SHALL hold only the selected objects, and
+with a frame everything in it; otherwise it SHALL
 hold the whole board. Objects SHALL appear in their drawing order. Selection outlines,
 handles, the pointer and the lasso SHALL NOT appear in the image.
 
@@ -46,6 +47,10 @@ handles, the pointer and the lasso SHALL NOT appear in the image.
 #### Scenario: Nothing selected
 - **WHEN** the board has a red rectangle and a blue ellipse, nothing is selected, and the user downloads a PNG
 - **THEN** the image shows both
+
+#### Scenario: Export one frame
+- **WHEN** the board has a frame with a note and a rectangle outside, and the user selects the frame and downloads an SVG
+- **THEN** the image holds the frame with its name and the note, and not the rectangle
 
 ### Requirement: An empty board
 When the board has no objects, export SHALL show a message that there is nothing to export and
