@@ -1,7 +1,9 @@
 // What every drawing tool implements, and what the engine gives it.
+import type { Selection } from "../selection";
 import type { Board, Op } from "../board";
 import type { RecognitionSettings } from "../recognize";
 import type { PenSettings } from "../smoothing";
+import type { SnapTargets } from "../snap";
 import type { Style } from "../style";
 import type { Measure } from "../text";
 import type { BoardObject, View } from "../types";
@@ -21,6 +23,8 @@ export interface ToolContext {
   style(): Style;
   pen(): PenSettings;
   recognition(): Recognition;
+  /** What the objects `moving`, or a new object for none, snap to now (layout spec). */
+  snapTargets(moving: ReadonlySet<string>): SnapTargets;
   /** Counts the user's own changes to the board, undo and redo included, not others'. */
   changeCount(): number;
   /** Applies a new change to the board and records it for undo. */
@@ -37,7 +41,7 @@ export interface ToolContext {
   /** The element the canvases are in, for the text field. */
   readonly container: HTMLElement;
   /** The ids of the selected objects; tools change it and then call selectionChanged. */
-  readonly selection: Set<string>;
+  readonly selection: Selection;
   selectionChanged(): void;
   /** Opens the text or note at `p` for writing with the text or note tool's field, while the
    * active tool stays; returns that tool, which then owns the open field. */
@@ -52,6 +56,11 @@ export interface ToolContext {
 export interface Point {
   x: number;
   y: number;
+}
+
+/** Whether the user holds Ctrl, or Command on macOS, to place something freely (layout spec). */
+export function placesFreely(e: PointerEvent): boolean {
+  return e.ctrlKey || e.metaKey;
 }
 
 export interface Tool {

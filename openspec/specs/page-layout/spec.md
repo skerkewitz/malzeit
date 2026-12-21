@@ -89,11 +89,12 @@ controls, the quick bar and its popovers SHALL NOT draw on the canvas below them
 ### Requirement: The controls at the bottom left
 At the bottom left of the board the page SHALL show a zoom out button, the zoom as a percentage
 and a zoom in button (see "Show and reset the zoom" in `canvas-navigation`), and beside them an
-undo and a redo button (see "Undo and redo" in `undo-history`).
+undo and a redo button (see "Undo and redo" in `undo-history`) and the switches for the grid and for
+snapping to objects (see `layout`).
 
 #### Scenario: Bottom left on load
 - **WHEN** malzeit is opened on an empty board
-- **THEN** the bottom left shows zoom out, 100% and zoom in, and beside them the undo and redo buttons
+- **THEN** the bottom left shows zoom out, 100% and zoom in, and beside them the undo and redo buttons, the grid switched off and snapping to objects switched on
 
 ### Requirement: Keys go into a focused text field
 While the user writes in a text field, which is the board's name field, a text box or field of

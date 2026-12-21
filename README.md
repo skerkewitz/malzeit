@@ -49,7 +49,7 @@ shape tool or the connector tool is active, a row below the toolbar shows its ch
 colours, three widths and the recognition switch for the pen, the six shapes, and Line, Arrow
 and the three routes for connectors. The menu at the
 top left opens, saves and exports boards, starts a new one and shows malzeit's version, next to the board's name; zoom
-and undo are at the bottom left, and the inspector on the right shows everything about the
+undo and the switches for grid and snapping are at the bottom left, and the inspector on the right shows everything about the
 selection.
 
 | Key | Tool | What a drag does |
@@ -109,6 +109,17 @@ not be moved, changed, erased or deleted, and a drag that starts on it draws a s
 one can work on top of a pasted screenshot. A click still selects a locked object, alone, to unlock
 it with the same key or with Unlock. In a room everyone can unlock.
 
+What you move, resize or draw as a shape snaps to the edges and middles of the objects in view, and
+thin lines show what is in line. A pen stroke counts as the box around it, and small ones, such as
+handwriting, attract nothing. Hold Ctrl to place it freely, or switch snapping off at the bottom
+left; the browser remembers that switch. `G` or the grid button shows a grid to snap to, and the menu
+beside it has small, medium and large squares. The grid belongs to the board: it is the same for
+everyone in a room and is saved in the file. With several objects or groups selected,
+Align in the quick bar and in the inspector lines them up: Alt+A, H and D for left, centre and right,
+Alt+W, V and S for top, middle and bottom. With three or more, Alt+Shift+H and Alt+Shift+V make the
+gaps between them equal. With "Keep first in place" switched on there, the object you clicked first
+stays where it is, marked by a thicker frame, and the ones you add with Shift+click come to it. Arrows that stick to something follow.
+
 With a drawing tool active, the inspector shows six colours and three widths (thin, medium,
 thick) for what you draw next. With objects selected it shows theirs, and picking one changes
 them and what you draw next. Text takes its size from the width. While the note tool is active,
@@ -120,7 +131,7 @@ is one move or resize.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and widths or the note colours, Details for an image, Edit source for a diagram,
-Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
+Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
 Duplicate, Edit text for a shape, note or text or Edit source for a diagram, Group or Ungroup, the four steps in the
 drawing order, Lock, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to

@@ -10,6 +10,7 @@
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
   import type { Area, ArrangeCommand, BoardObject, ConnectorStyle, Engine, EngineState, ShapeKind } from "../engine";
+  import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import Icon from "./Icon.svelte";
   import ImageDetails from "./ImageDetails.svelte";
   import { KEYS, keyLabel } from "./keys";
@@ -165,6 +166,16 @@
     return items;
   });
 
+  let aligning: MoreItem[] = $derived(
+    ALIGN_ITEMS.filter((item) => info.selection.alignable >= item.needs).map((item) => ({
+      label: item.label,
+      icon: item.icon,
+      keys: item.keys,
+      group: item.needs,
+      run: () => engine.align(item.command, ids),
+    })),
+  );
+
   /** The export dialog exports the selection, so a pinned bar selects its objects first. */
   function exportThese(): void {
     if (!live) engine.select(ids);
@@ -275,6 +286,7 @@
         </button>
       {/if}
       {#if style.kind || info.diagram || image}<span class="ui-divider"></span>{/if}
+      {#if aligning.length}<MoreMenu items={aligning} option={{ label: KEEP_FIRST.label, on: es.keepFirst, set: (on) => engine.setKeepFirst(on) }} label="Align" icon="align" tip={{ label: "Align", detail: "Lines the objects up or spaces them evenly" }} />{/if}
       <button type="button" class="ui-icon-btn ui-small" use:tooltip={{ label: "Delete", key: KEYS.delete }} aria-label="Delete" onmousedown={keepFocus} onclick={() => engine.deleteObjects(ids)}>
         <Icon name="trash" size={15} />
       </button>

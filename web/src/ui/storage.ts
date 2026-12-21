@@ -1,7 +1,7 @@
 // Keeping the current board in the browser, so a reload or a closed tab does not lose it
 // (board-storage spec, ADR-6HKP79KV). The user's own board and each room's board have keys of
 // their own, so a room never writes over the own board (spec "Room boards kept apart").
-import { parseBoard, storedForm, type BoardObject, type View } from "../engine";
+import { parseBoard, storedForm, type BoardEntry, type View } from "../engine";
 
 const BOARD_KEY = "malzeit.board";
 /** The tab that wrote the board last, apart from the board, so it is cheap to read. */
@@ -33,7 +33,8 @@ export function keepRoom(id: string): void {
 }
 
 export interface KeptBoard {
-  objects: BoardObject[];
+  /** The objects, and the grid's entry if the board has one. */
+  objects: BoardEntry[];
   /** The board's name, or null for a board never saved or opened. */
   name: string | null;
   unsaved: boolean;
@@ -104,7 +105,7 @@ export class BoardKeeper {
     private readonly current: () => KeptBoard,
     private readonly onRefused: () => void,
     private readonly key = BOARD_KEY,
-    private readonly onWritten: (objects: BoardObject[], became: boolean) => void = () => {},
+    private readonly onWritten: (objects: BoardEntry[], became: boolean) => void = () => {},
   ) {}
 
   /** The board, its name or its unsaved state changed. */

@@ -1,6 +1,6 @@
 // Boards saved and kept by older malzeit versions open and are drawn as they were (board-files
 // and board-storage). The fixtures are in tests/fixtures/, made by those versions' own apps.
-import { expectedObjects, fixture, VERSIONS, type Kept } from "../tests/fixtures/old-versions";
+import { expectedGrid, expectedObjects, fixture, VERSIONS, type Kept } from "../tests/fixtures/old-versions";
 import { Board, expect, test, type BoardObject } from "./fixtures";
 import { openFile } from "./files";
 
@@ -85,6 +85,7 @@ for (const version of VERSIONS) {
     expect(objects).toEqual(expectedObjects(version));
     await settled(board, objects);
     await drawn(board, objects);
+    await expect(board.page.getByRole("button", { name: "Grid", exact: true })).toHaveAttribute("aria-pressed", String(expectedGrid(version).length > 0));
   });
 
   test(`After an update: the board kept in the browser by malzeit ${version} comes back and is drawn`, async ({ board, page }) => {
@@ -117,6 +118,7 @@ for (const version of VERSIONS) {
     expect(objects).toEqual(expectedObjects(version));
     await settled(board, objects);
     await drawn(board, objects);
+    await expect(board.page.getByRole("button", { name: "Grid", exact: true })).toHaveAttribute("aria-pressed", String(expectedGrid(version).length > 0));
   });
 }
 

@@ -161,6 +161,19 @@ export interface ImageObject extends Arranged {
 
 export type BoardObject = Stroke | ConnectorObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject;
 
+/** The board's grid (grid.ts): the one entry of a board that is no object on the canvas. Its id
+ * is always "grid", so a board has one. */
+export interface GridEntry {
+  id: string;
+  type: "grid";
+  on: boolean;
+  /** The side of the squares, in canvas units. */
+  step: number;
+}
+
+/** What a board's list holds, in files, in a room and in the shared board. */
+export type BoardEntry = BoardObject | GridEntry;
+
 /** What part of the canvas the window shows: canvas point p appears at (p - (x, y)) * zoom. */
 export interface View {
   x: number;

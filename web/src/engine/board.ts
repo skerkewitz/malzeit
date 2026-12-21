@@ -1,9 +1,10 @@
 // The board's objects as an ordered list (drawing order), changed only through operations.
 // Tools describe their changes as operations; the board turns them into patches (patch.ts),
 // which the history keeps and a room sends to the others.
+import { gridEntry, gridOf, isObject, type Grid } from "./grid";
 import { inOrder } from "./order";
 import { applyPatches, patchedIds, patchesOf, type Patch } from "./patch";
-import type { BoardObject } from "./types";
+import type { BoardEntry, BoardObject } from "./types";
 
 export interface Placed {
   object: BoardObject;
@@ -19,6 +20,8 @@ export type Op =
   | { kind: "add"; items: Placed[] }
   | { kind: "remove"; items: Placed[] }
   | { kind: "update"; items: Change[] }
+  /** Changes the grid, which is on the shared board only: no gesture shows another. */
+  | { kind: "grid"; changes: Partial<Grid> }
   /** Several operations as one step: applied in order, undone in reverse order. */
   | { kind: "batch"; ops: Op[] };
 
@@ -44,6 +47,8 @@ export function applyOp(objects: BoardObject[], op: Op): void {
         if (at >= 0) objects[at] = after;
       }
       return;
+    case "grid":
+      return;
     case "batch":
       for (const part of op.ops) applyOp(objects, part);
       return;
@@ -54,7 +59,7 @@ export function applyOp(objects: BoardObject[], op: Op): void {
 export function touchedIds(op: Op, into: Set<string> = new Set()): Set<string> {
   if (op.kind === "batch") for (const inner of op.ops) touchedIds(inner, into);
   else if (op.kind === "update") for (const c of op.items) into.add(c.after.id);
-  else for (const p of op.items) into.add(p.object.id);
+  else if (op.kind !== "grid") for (const p of op.items) into.add(p.object.id);
   return into;
 }
 
@@ -99,8 +104,8 @@ export class Board {
   }
 
   /** The shared board as patches build it: the list the server has too, whose places the
-   * patches of removed and added objects name. What shows is `inOrder` of it. */
-  private shared: BoardObject[] = [];
+   * patches of removed and added objects name. What shows is `inOrder` of its objects. */
+  private shared: BoardEntry[] = [];
   private readonly undoStack: Patch[][] = [];
   private readonly redoStack: Patch[][] = [];
 
@@ -121,7 +126,7 @@ export class Board {
       this.undoStack.push(inverse);
       this.redoStack.length = 0;
       for (const id of patchedIds(patches)) ids.add(id);
-      for (const id of this.derive(this.shared)) ids.add(id);
+      for (const id of this.follow()) ids.add(id);
     }
     this.settle(ids);
     return patches;
@@ -143,15 +148,41 @@ export class Board {
     const before = [...this.shared];
     const { applied, inverse } = applyPatches(this.shared, patches);
     if (applied.length) to.push(inverse);
-    this.derive(this.shared);
+    this.follow();
     this.rebuild(before);
     return applied;
   }
 
-  /** Puts `objects` in place of everything on the board and forgets the history. */
-  replace(objects: BoardObject[]): void {
-    this.shared = [...objects];
-    this.derive(this.shared);
+  /** The objects of the shared board, in the order of its list. */
+  private sharedList(): BoardObject[] {
+    return this.shared.filter(isObject);
+  }
+
+  /** Puts what follows from the objects' relationships in place on the shared board. */
+  private follow(): Set<string> {
+    const objects = this.sharedList();
+    const ids = this.derive(objects);
+    // `derive` changes objects in their places.
+    let at = 0;
+    if (ids.size) this.shared = this.shared.map((entry) => (isObject(entry) ? objects[at++] : entry));
+    return ids;
+  }
+
+  /** The board's grid. */
+  grid(): Grid {
+    return gridOf(this.shared);
+  }
+
+  /** What a file, the browser's storage or a new room holds of the board on screen. */
+  entries(): BoardEntry[] {
+    const grid = this.shared.find((e) => !isObject(e));
+    return grid ? [gridEntry(this.grid()), ...this.objects] : [...this.objects];
+  }
+
+  /** Puts `entries` in place of everything on the board and forgets the history. */
+  replace(entries: readonly BoardEntry[]): void {
+    this.shared = [...entries];
+    this.follow();
     this.reset();
     this.undoStack.length = 0;
     this.redoStack.length = 0;
@@ -159,40 +190,42 @@ export class Board {
 
   /** Puts a shared board from the room in place, keeping what a gesture in progress changes
    * on screen: the objects it changed or added, and those it erased so far. */
-  receive(shared: readonly BoardObject[]): Received {
+  receive(shared: readonly BoardEntry[]): Received {
     const before = this.shared;
     this.shared = [...shared];
-    this.derive(this.shared);
+    this.follow();
     return this.rebuild(before);
   }
 
   /** Shows the shared board as it is, dropping what a gesture changed on screen only. */
   reset(): void {
-    this.objects.splice(0, this.objects.length, ...inOrder(this.shared));
+    this.objects.splice(0, this.objects.length, ...inOrder(this.sharedList()));
   }
 
   /** The shared board, in drawing order. */
   sharedObjects(): readonly BoardObject[] {
-    return inOrder(this.shared);
+    return inOrder(this.sharedList());
   }
 
   /** What a gesture in progress shows on screen in place of the shared board: objects changed
    * or added, and the ids of objects taken away. */
   live(): { objects: BoardObject[]; hidden: string[] } {
-    const byId = new Map(this.shared.map((o) => [o.id, o] as [string, BoardObject]));
+    const shared = this.sharedList();
+    const byId = new Map(shared.map((o) => [o.id, o] as [string, BoardObject]));
     const shown = new Set<string>();
     const objects: BoardObject[] = [];
     for (const o of this.objects) {
       shown.add(o.id);
       if (byId.get(o.id) !== o) objects.push(o);
     }
-    return { objects, hidden: this.shared.filter((o) => !shown.has(o.id)).map((o) => o.id) };
+    return { objects, hidden: shared.filter((o) => !shown.has(o.id)).map((o) => o.id) };
   }
 
   /** Makes the objects on screen with the ids in `ids` the shared board's objects again, after
    * a recorded change: the same values, without what others changed in between lost. */
   private settle(ids: Set<string>): void {
-    const byId = new Map(this.shared.map((o) => [o.id, o] as [string, BoardObject]));
+    const shared = this.sharedList();
+    const byId = new Map(shared.map((o) => [o.id, o] as [string, BoardObject]));
     for (let i = this.objects.length - 1; i >= 0; i--) {
       const id = this.objects[i].id;
       if (!ids.has(id)) continue;
@@ -200,16 +233,16 @@ export class Board {
       if (o) this.objects[i] = o;
       else this.objects.splice(i, 1);
     }
-    if (!this.shared.some((o) => o.order !== undefined)) return;
+    if (!shared.some((o) => o.order !== undefined)) return;
     // The change may have given objects another place; what only a gesture shows stays on top.
-    const place = new Map(inOrder(this.shared).map((o, i) => [o.id, i] as [string, number]));
+    const place = new Map(inOrder(shared).map((o, i) => [o.id, i] as [string, number]));
     this.objects.sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity) || 0);
   }
 
   /** Builds the objects on screen from the shared board, after it changed from `before`,
    * keeping the gesture's changes. */
-  private rebuild(before: readonly BoardObject[]): Received {
-    const previous = new Map(before.map((o) => [o.id, o] as [string, BoardObject]));
+  private rebuild(before: readonly BoardEntry[]): Received {
+    const previous = new Map(before.map((o) => [o.id, o] as [string, BoardEntry]));
     const live = new Map<string, BoardObject>();
     const shown = new Set<string>();
     for (const o of this.objects) {
@@ -217,7 +250,7 @@ export class Board {
       if (previous.get(o.id) !== o) live.set(o.id, o);
     }
     const next: BoardObject[] = [];
-    for (const o of inOrder(this.shared)) {
+    for (const o of inOrder(this.sharedList())) {
       // Taken away by the gesture (an eraser drag) and not by the change.
       if (previous.has(o.id) && !shown.has(o.id)) continue;
       next.push(live.get(o.id) ?? o);

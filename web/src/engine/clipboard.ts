@@ -1,9 +1,11 @@
 // What goes on the system clipboard and what comes back from it (clipboard spec, design of
 // add-selection). The objects travel in the `data-malzeit` attribute of an HTML fragment,
 // because the Windows clipboard history keeps HTML and drops formats of our own.
-import { boardData, readBoard, type BoardContent, type PictureLookup } from "./format";
+import { boardData, readBoard, type PictureLookup } from "./format";
 import { newId } from "./ids";
+import { isObject } from "./grid";
 import type { Measure } from "./text";
+import type { Picture } from "./picture";
 import { boundsOf, transform, translation } from "./transform";
 import type { BoardObject } from "./types";
 
@@ -24,7 +26,7 @@ export function toClipboard(objects: BoardObject[], pictureOf?: PictureLookup): 
 
 /** The objects in a pasted HTML fragment and the pictures of its images, or null when it
  * holds none that pass the check. */
-export function fromHtml(html: string): BoardContent | null {
+export function fromHtml(html: string): { objects: BoardObject[]; pictures: Picture[] } | null {
   const match = /data-malzeit="([^"]*)"/.exec(html);
   if (!match) return null;
   let data: unknown;
@@ -34,7 +36,9 @@ export function fromHtml(html: string): BoardContent | null {
     return null;
   }
   const content = readBoard(data);
-  return "error" in content || !content.objects.length ? null : content;
+  if ("error" in content) return null;
+  const objects = content.objects.filter(isObject);
+  return objects.length ? { objects, pictures: content.pictures } : null;
 }
 
 /**

@@ -11,7 +11,7 @@
     type BoardError,
     type Engine,
     type Area,
-    type BoardObject,
+    type BoardEntry,
     type EngineState,
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
@@ -35,6 +35,7 @@
   import { HttpRoomPictures, pictureBytes, ROOM_PICTURES } from "../room/pictures";
   import { loadPenSettings } from "./penSettings";
   import { loadPictureSettings } from "./pictureSettings";
+  import { loadKeepFirst, loadSnapToObjects, saveKeepFirst, saveSnapToObjects } from "./snapping";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
@@ -68,9 +69,12 @@
   let engineState: EngineState = $state({
     tool: "pen",
     ...DEFAULT_STYLE,
+    snapToObjects: loadSnapToObjects(),
+    keepFirst: loadKeepFirst(),
+    grid: { on: false, step: 20 },
     canUndo: false,
     canRedo: false,
-    selection: { count: 0, onlyNotes: false, strokes: false, locked: false, groupable: false, grouped: false },
+    selection: { count: 0, onlyNotes: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0 },
     diagram: null,
     image: null,
     lastPicture: null,
@@ -111,7 +115,7 @@
   });
 
   let refusedShown = false;
-  const currentBoard = () => ({ objects: engine!.getObjects(), name, unsaved, view: engine!.getView() });
+  const currentBoard = () => ({ objects: engine!.getEntries(), name, unsaved, view: engine!.getView() });
   const onRefused = () => {
     // Once per page visit (board-storage spec, "When the browser cannot keep the board").
     if (refusedShown) return;
@@ -122,7 +126,7 @@
   const pictureStore = new PictureStore(onRefused);
   /** After a board is kept: its pictures go to the store too, all again when the board has
    * just become this tab's (design of add-images, "Browser storage"). */
-  const keepPictures = (objects: BoardObject[], became: boolean) => {
+  const keepPictures = (objects: BoardEntry[], became: boolean) => {
     if (!engine) return;
     const names = objects.flatMap((o) => (o.type === "image" ? [o.picture] : []));
     for (const picture of engine.pictures.pick(names)) void pictureStore.put(picture, became);
@@ -275,10 +279,10 @@
     engine.finishWriting();
     const screenName = loadName() || (await askName("share"));
     if (!screenName) return;
-    await startRoom(engine.getObjects(), screenName, false);
+    await startRoom(engine.getEntries(), screenName, false);
   }
 
-  async function startRoom(objects: BoardObject[], screenName: string, fit: boolean): Promise<void> {
+  async function startRoom(objects: BoardEntry[], screenName: string, fit: boolean): Promise<void> {
     // The pictures go with the board: all of them must fit into the room (images spec, "A
     // room without space for a picture").
     const pictures = engine!.pictures;
@@ -446,7 +450,7 @@
   async function save(): Promise<void> {
     if (!engine || engine.busy()) return;
     engine.finishWriting();
-    const objects = engine.getObjects();
+    const objects = engine.getEntries();
     // The file holds the pictures of its images: those not loaded yet are fetched first.
     const pictures = engine.pictures;
     const absent = new Set(objects.flatMap((o) => (o.type === "image" && !pictures.has(o.picture) ? [o.picture] : [])));
@@ -581,6 +585,8 @@
   onMount(() => {
     const created = createEngine(board!, loadPenSettings());
     created.setRecognition({ on: recognizing, settings: loadTuning() });
+    created.setSnapToObjects(engineState.snapToObjects);
+    created.setKeepFirst(engineState.keepFirst);
     created.setPictureSettings(loadPictureSettings());
     // A picture goes to the browser's storage as soon as it is here, before its image is on
     // the board; a picture not here is looked for there.
@@ -613,7 +619,11 @@
       zoom = view.zoom;
       keeper.viewChanged();
     });
-    const stopState = created.onStateChange((next) => (engineState = next));
+    const stopState = created.onStateChange((next) => {
+      // The bar and the inspector both switch it in the engine.
+      if (next.keepFirst !== engineState.keepFirst) saveKeepFirst(next.keepFirst);
+      engineState = next;
+    });
     const stopEditor = created.onOpenSourceEditor(openEditor);
     const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {
@@ -629,6 +639,7 @@
       Object.assign(window, {
         malzeit: {
           objects: () => created.getObjects(),
+          grid: () => engineState.grid,
           selection: () => created.getSelection(),
           view: () => ({ ...view }),
           boardChanges: () => boardChanges,
@@ -687,6 +698,13 @@
       canRedo={engineState.canRedo}
       onundo={() => engine?.undo()}
       onredo={() => engine?.redo()}
+      grid={engineState.grid}
+      ongrid={(changes) => engine?.setGrid(changes)}
+      snapToObjects={engineState.snapToObjects}
+      onsnaptoobjects={(on) => {
+        engine?.setSnapToObjects(on);
+        saveSnapToObjects(on);
+      }}
     />
   {/if}
   {#if roomId && you && roomState === "lost"}
