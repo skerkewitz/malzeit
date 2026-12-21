@@ -295,6 +295,7 @@ test("Red columns: light red in a column, white in a gutter, nothing outside the
   await frameAt100(board);
   await openGrids(board);
   await addGrid(board);
+  await board.frame();
   // Red at 10% over the white of the frame.
   expect(await board.colorAt(125, 350, 0)).toMatch(/^#fce[9ab]e[9ab]$/);
   expect(await board.colorAt(141, 350, 0)).toBe("#ffffff");
