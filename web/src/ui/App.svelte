@@ -70,7 +70,7 @@
     ...DEFAULT_STYLE,
     canUndo: false,
     canRedo: false,
-    selection: { count: 0, onlyNotes: false, strokes: false },
+    selection: { count: 0, onlyNotes: false, strokes: false, locked: false, groupable: false, grouped: false },
     diagram: null,
     image: null,
     lastPicture: null,

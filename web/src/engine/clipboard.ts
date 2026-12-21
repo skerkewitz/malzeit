@@ -38,15 +38,20 @@ export function fromHtml(html: string): BoardContent | null {
 }
 
 /**
- * Copies of `objects` to add to the board: new ids, bindings kept only between the copies,
- * and moved so that the centre of their bounds is at (cx, cy).
+ * Copies of `objects` to add to the board: new ids, also for their groups, bindings kept only
+ * between the copies, unlocked, on top, and moved so that the centre of their bounds is at
+ * (cx, cy).
  */
 export function copiesAt(objects: BoardObject[], cx: number, cy: number, measure: Measure): BoardObject[] {
   const ids = new Map(objects.map((o) => [o.id, newId()] as [string, string]));
+  const groupIds = new Map<string, string>();
   const box = boundsOf(objects, measure);
   const t = box ? translation(cx - (box.x + box.w / 2), cy - (box.y + box.h / 2)) : translation(0, 0);
   return objects.map((o) => {
     const copy = { ...transform(o, t), id: ids.get(o.id)! };
+    delete copy.locked;
+    delete copy.order;
+    if (copy.groups) copy.groups = copy.groups.map((g) => groupIds.get(g) ?? groupIds.set(g, newId()).get(g)!);
     if (copy.type !== "connector") return copy;
     for (const which of ["start", "end"] as const) {
       const binding = copy[which];

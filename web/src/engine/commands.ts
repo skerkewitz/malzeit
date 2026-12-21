@@ -1,7 +1,9 @@
 // The commands on objects: each takes the board's objects and gives the operation that does it,
 // or null when there is nothing to do, as tidy.ts does. The engine runs what they return as one
 // step (`run` in engine.ts), so a new command is a function here and a key or a method there.
+// Locked objects are left as they are (arranging spec, "Locked objects stay as they are").
 import { placesOf, type Change, type Op } from "./board";
+import { Groups } from "./groups";
 import { grown } from "./shapes";
 import { reconnected, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, type ConnectorStyle } from "./style";
 import type { Measure } from "./text";
@@ -37,8 +39,9 @@ function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
 /** Changes the objects `ids` with `change`, leaving out those it leaves as they are. */
 function updated(objects: readonly BoardObject[], ids: ReadonlySet<string>, change: (o: BoardObject) => BoardObject): Op | null {
   const items: Change[] = [];
+  const free = new Groups(objects).free(ids);
   for (const before of objects) {
-    if (!ids.has(before.id)) continue;
+    if (!free.has(before.id)) continue;
     const after = change(before);
     if (after !== before && JSON.stringify(after) !== JSON.stringify(before)) items.push({ before, after });
   }
@@ -57,7 +60,7 @@ export function restyle(objects: readonly BoardObject[], ids: ReadonlySet<string
 
 /** Takes the objects `ids` off the board. */
 export function remove(objects: readonly BoardObject[], ids: ReadonlySet<string>): Op | null {
-  const items = placesOf(objects, ids);
+  const items = placesOf(objects, new Groups(objects).free(ids));
   return items.length ? { kind: "remove", items } : null;
 }
 

@@ -87,7 +87,7 @@ arrow to move that end. Dragging the small handle in the middle of a segment of 
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
 segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
 so that an elbow can go round something, and lining a segment up with the next parallel one joins
-them. Ctrl+A selects everything, Escape selects nothing, and Delete or
+them. Ctrl+A selects everything that is not locked, Escape selects nothing, and Delete or
 Backspace removes the selection. A double-click opens a text or note for writing, or the
 source editor of a diagram. Ctrl+C,
 Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and
@@ -98,6 +98,14 @@ pressing it again makes a row, and the clipboard keeps what it had. The stuck en
 that is moved or resized, and lets go when the end is dragged off it or the line is moved with
 other objects but without it. Dragging a stuck line or arrow on its own bends it instead of
 moving it, so a slip of the mouse never tears it off.
+
+Ctrl+G groups the selected objects and Ctrl+Shift+G takes a group apart; a group can hold groups.
+A click picks the whole group, a double-click goes into it to one of its objects, and Escape goes
+back out. Page Up brings the selection to the front and Page Down sends it to the back; with Shift
+it goes one step, past the next object it overlaps. Ctrl+Shift+L locks the selection: it can then
+not be moved, changed, erased or deleted, and a drag that starts on it draws a selection box, so
+one can work on top of a pasted screenshot. A click still selects a locked object, alone, to unlock
+it with the same key or with Unlock. In a room everyone can unlock.
 
 With a drawing tool active, the inspector shows six colours and three widths (thin, medium,
 thick) for what you draw next. With objects selected it shows theirs, and picking one changes
@@ -111,7 +119,8 @@ is one move or resize.
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and widths or the note colours, Details for an image, Edit source for a diagram,
 Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
-Duplicate, Edit text for a shape, note or text or Edit source for a diagram, Export… and Delete. It hides while you draw, move, write or pan. Details opens a popover beside the image,
+Duplicate, Edit text for a shape, note or text or Edit source for a diagram, Group or Ungroup, the four steps in the
+drawing order, Lock, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
 keep it open for its own objects while you select others. A dashed line shows what it belongs
 to. A pinned panel goes away when you unpin it (unpinning a bar closes its popovers too), pick a
@@ -155,7 +164,7 @@ new undo history, after asking when the board is not empty; what is not saved to
 gone then. A file holds the pictures of its images as base64, and the points of pen strokes as
 compact text, rounded to a tenth of a canvas unit, so that even nine 4K screens full of
 handwriting stay at about 2.5 MB. Every board is saved in the newest format; files of every older
-malzeit still open, but malzeit 0.2.0 and older do not open a new file.
+malzeit still open, but an older malzeit does not open a file in a newer format than its own.
 
 The browser also keeps the board you are working on: after a reload, or when you open the
 same address again in the same browser, the board is back with its name and view, though

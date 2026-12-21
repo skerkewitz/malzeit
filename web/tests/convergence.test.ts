@@ -25,9 +25,11 @@
 // CONVERGENCE_RUNS sets how many seeds run (the default is RUNS below), and CONVERGENCE_LOG=1
 // prints the steps of the scenarios written by hand.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { arrange, type ArrangeCommand } from "../src/engine/arrange";
 import { placesOf, type Change } from "../src/engine/board";
 import type { Engine } from "../src/engine";
 import { checkedObject, FORMAT_VERSION, readStored } from "../src/engine/format";
+import { inOrder } from "../src/engine/order";
 import { applyPatches, type Patch, type Props } from "../src/engine/patch";
 import { DEFAULT_TEXT_SIZE, FILL_COLORS, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
 import { COLORS, NOTE_COLORS, WIDTHS } from "../src/engine/style";
@@ -36,6 +38,7 @@ import type { RoomPictures } from "../src/room/pictures";
 import { RESEND_DELAY, RoomSession, SEND_INTERVAL } from "../src/room/session";
 import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "../src/room/transport";
 import { FakeEngine } from "./fakeEngine";
+import { measure } from "./fakeToolContext";
 
 const RUNS = 300;
 
@@ -427,6 +430,8 @@ type Step =
   | { do: "remove"; who: string; ids: string[] }
   /** One object takes the place of another in one change, as a recognised shape does. */
   | { do: "replace"; who: string; id: string; object: BoardObject }
+  /** Groups, orders or locks objects (arrange.ts). */
+  | { do: "arrange"; who: string; command: ArrangeCommand; ids: string[] }
   /** New objects in place of the whole board in one change, as opening a file does. */
   | { do: "fill"; who: string; objects: BoardObject[] }
   | { do: "undo" | "redo"; who: string }
@@ -726,6 +731,12 @@ class World {
         });
         return `${who} puts ${named([step.object])} in the place of ${step.id}`;
       }
+      case "arrange": {
+        const op = free ? arrange(step.command, screen, new Set(step.ids), measure) : null;
+        if (!op) return null;
+        engine.make(op);
+        return `${who} does "${step.command}" to ${step.ids.join(", ")}`;
+      }
       case "fill": {
         if (!free || step.objects.some((o) => shows(o.id))) return null;
         engine.make({
@@ -865,7 +876,9 @@ class World {
   check(): void {
     // The server keeps strokes as the browsers sent them, compact (ADR-6HRH9JCS); a browser
     // reads them as it reads every object from the room.
-    const server = asText(this.room.objects.map((o) => readStored(o, { either: true })));
+    // The server's list is in its own order; what shows follows the order keys (ADR-6HRMMRE9).
+    const read = this.room.objects.map((o) => readStored(o, { either: true }));
+    const server = asText(read.includes(null) ? read : inOrder(read as BoardObject[]));
     const people = asText([...this.room.people.values()].map((p) => p.shown()).sort((a, b) => a.client.localeCompare(b.client)));
     for (const m of this.live()) {
       if (asText(m.engine.board.objects) !== server) this.problems.push(`${m.who}'s board differs from the server's`);
@@ -968,6 +981,8 @@ const FITS = ["grow", "overflow"] as const;
 const SOURCES = ["graph TD; A-->B", "graph LR; A-->B-->C"];
 const PICTURES = ["a", "b"].map((digit) => "sha256-" + digit.repeat(64));
 
+const COMMANDS: ArrangeCommand[] = ["group", "group", "ungroup", "front", "forward", "backward", "back", "lock", "unlock", "unlock"];
+
 /** How much of each kind of step a run has: the weights, and the group that a run's mood
  * makes more or less of. */
 const KINDS: [Step["do"], number, "draw" | "net" | "fault" | "people"][] = [
@@ -975,6 +990,7 @@ const KINDS: [Step["do"], number, "draw" | "net" | "fault" | "people"][] = [
   ["change", 14, "draw"],
   ["remove", 5, "draw"],
   ["replace", 2, "draw"],
+  ["arrange", 8, "draw"],
   ["fill", 0.3, "draw"],
   ["undo", 7, "draw"],
   ["redo", 6, "draw"],
@@ -1071,6 +1087,8 @@ class Generator {
         return { do: "fill", who, objects: Array.from({ length: 1 + r.below(2) }, () => this.fresh(who, [])) };
       case "replace":
         return screen.length ? { do: "replace", who, id: r.pick(screen).id, object: this.fresh(who, screen) } : null;
+      case "arrange":
+        return screen.length ? { do: "arrange", who, command: r.pick(COMMANDS), ids: some(3).map((o) => o.id) } : null;
       case "change":
         return screen.length ? { do: "change", who, changes: some(2).map((o) => ({ id: o.id, props: r.chance(0.5) ? this.moved(o, screen) : this.restyled(o, screen) })) } : null;
       case "drag":

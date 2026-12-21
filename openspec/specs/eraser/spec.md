@@ -54,3 +54,14 @@ While the eraser is active, the pointer over the canvas SHALL show as a small ci
 #### Scenario: Pick the eraser
 - **WHEN** the user presses `E` with the pointer over the canvas
 - **THEN** the pointer shows as a circle
+
+### Requirement: The eraser, groups and locked objects
+The eraser SHALL pass over locked objects. Of a group it SHALL remove only the objects it touches.
+
+#### Scenario: Erase over a locked shape
+- **WHEN** a stroke lies on a locked rectangle and the user drags the eraser over both
+- **THEN** the stroke is gone and the rectangle is still there
+
+#### Scenario: Erase one of a group
+- **WHEN** two notes are a group and the user clicks one with the eraser
+- **THEN** only that note is gone

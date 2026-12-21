@@ -36,6 +36,7 @@
   import type { Person } from "../room/session";
   import { copyText } from "./copy";
   import Icon from "./Icon.svelte";
+  import { KEYS } from "./keys";
   import { tooltip } from "./tooltip";
   import ImageFields from "./ImageFields.svelte";
   import PeopleRow from "./PeopleRow.svelte";
@@ -182,7 +183,16 @@
     </header>
 
     <div class="sections">
-      {#if count > 0}
+      {#if es.selection.locked}
+        <section>
+          <div class="heading">
+            <h3 class="ui-title">Locked</h3>
+            <span class="muted">{count === 1 ? "1 object" : `${count} objects`}</span>
+          </div>
+          <button type="button" class="ui-button" use:tooltip={{ label: "Unlock", key: KEYS.lock }} onclick={() => engine.arrange("unlock")}><Icon name="unlock" size={14} />Unlock</button>
+          <p class="ui-hint">Locked objects stay as they are until you unlock them.</p>
+        </section>
+      {:else if count > 0}
         {#if selectionStyle.kind}
           <section>
             <div class="heading">

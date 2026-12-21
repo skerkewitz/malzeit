@@ -4,6 +4,7 @@ import type { Change } from "../board";
 import { elbowSegmentAt, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
 import { bindTo, followUps, outlinesIn, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
 import { constrainLine } from "../geometry";
+import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
 import { grown } from "../shapes";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
@@ -23,8 +24,9 @@ type Drag =
   | { kind: "none" }
   /** A press that only finished an open text or note. */
   | { kind: "swallowed" }
-  /** A press on an object; a move turns it into "move", a release is a click. */
-  | { kind: "pressed"; start: Point; id: string; wasSelected: boolean }
+  /** A press on an object, which picked `unit`: it, or the group it is in; a move turns it into
+   * "move", a release is a click. */
+  | { kind: "pressed"; start: Point; id: string; unit: ReadonlySet<string>; wasSelected: boolean }
   | { kind: "move"; start: Point; originals: BoardObject[] }
   | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; keepRatio: boolean; shift: boolean; last: Point }
   | { kind: "end"; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; target: Target | null }
@@ -73,21 +75,21 @@ export class SelectTool implements Tool {
     }
     const target = this.objectAt(p);
     const { selection } = this.ctx;
-    if (target && !(this.lasso && !selection.has(target.id))) {
+    const unit = target && this.unitOf(target);
+    if (target && unit && !(this.lasso && !selection.has(target.id))) {
       if (e.shiftKey) {
-        if (selection.has(target.id)) selection.delete(target.id);
-        else selection.add(target.id);
+        const selected = selection.has(target.id);
+        for (const id of unit) {
+          if (selected) selection.delete(id);
+          else selection.add(id);
+        }
         this.ctx.selectionChanged();
         this.drag = { kind: "swallowed" };
         return;
       }
       const wasSelected = selection.has(target.id);
-      if (!wasSelected) {
-        selection.clear();
-        selection.add(target.id);
-        this.ctx.selectionChanged();
-      }
-      this.drag = { kind: "pressed", start: p, id: target.id, wasSelected };
+      if (!wasSelected) this.selectOnly(unit);
+      this.drag = { kind: "pressed", start: p, id: target.id, unit, wasSelected };
       return;
     }
     if (!e.shiftKey && selection.size) {
@@ -159,12 +161,8 @@ export class SelectTool implements Tool {
     const { selection } = this.ctx;
     switch (drag.kind) {
       case "pressed":
-        // A click on a selected object makes it the only selected one.
-        if (drag.wasSelected && selection.size > 1) {
-          selection.clear();
-          selection.add(drag.id);
-          this.ctx.selectionChanged();
-        }
+        // A click on a selected object makes it, or its group, the only selected one.
+        if (drag.wasSelected && selection.size > drag.unit.size) this.selectOnly(drag.unit);
         return;
       case "move":
       case "resize":
@@ -181,11 +179,25 @@ export class SelectTool implements Tool {
       case "box":
       case "lasso": {
         const box = drag.kind === "box" ? boxBetween(drag.start, drag.end) : null;
-        for (const o of this.ctx.board.objects) {
-          if (this.ctx.editing.has(o.id)) continue;
-          const inside = box ? insideBox(o, box, this.ctx.measure) : drag.kind === "lasso" && insideLoop(o, drag.points, this.ctx.measure);
-          if (inside) selection.add(o.id);
+        const objects = this.ctx.board.objects;
+        const groups = new Groups(objects);
+        // A click where only a locked object is picks that, so that it can be unlocked.
+        if (drag.kind === "box" && !drag.add && this.distance(drag.start, drag.end) < CLICK_DISTANCE) {
+          const locked = this.objectAt(p, (o) => groups.locked(o.id), true);
+          if (locked) {
+            this.selectOnly(groups.unit(locked.id));
+            this.ctx.previewChanged();
+            return;
+          }
         }
+        const inside = new Set<string>();
+        for (const o of objects) {
+          if (this.ctx.editing.has(o.id) || groups.locked(o.id)) continue;
+          if (box ? insideBox(o, box, this.ctx.measure) : drag.kind === "lasso" && insideLoop(o, drag.points, this.ctx.measure)) inside.add(o.id);
+        }
+        // A group is picked when all of it is inside.
+        const context = groups.context(selection);
+        for (const id of inside) if ([...groups.unit(id, context)].every((x) => inside.has(x))) selection.add(id);
         this.ctx.selectionChanged();
         this.ctx.previewChanged();
         return;
@@ -275,20 +287,26 @@ export class SelectTool implements Tool {
     // still opens; a shape also inside its outline when it has no fill (selection spec).
     const target =
       this.objectAt(p, (o) => o.type === "text" || o.type === "note" || o.type === "mermaid" || o.type === "shape") ??
-      this.shapeAround(p);
-    if (target?.type === "shape") {
+      this.shapeAround(p) ??
+      this.objectAt(p);
+    if (!target) return;
+    // In a group, a double-click goes one group further in; what is alone there opens.
+    const unit = this.unitOf(target);
+    if (unit.size > 1) {
+      this.selectOnly(new Groups(this.ctx.board.objects).unit(target.id, unit));
+      return;
+    }
+    if (target.type === "shape") {
       this.writeShape(target.id);
       return;
     }
-    if (target?.type === "mermaid") {
+    if (target.type === "mermaid") {
       // Its source editor opens, with the diagram selected (selection spec).
-      this.ctx.selection.clear();
-      this.ctx.selection.add(target.id);
-      this.ctx.selectionChanged();
+      this.selectOnly(unit);
       this.ctx.openSourceEditor(target.id);
       return;
     }
-    if (target?.type === "text" || target?.type === "note") this.writeText(target.id);
+    if (target.type === "text" || target.type === "note") this.writeText(target.id);
   }
 
   /** Opens the shape, note or text `id` for writing, with nothing selected, as a double-click
@@ -333,23 +351,40 @@ export class SelectTool implements Tool {
     return Math.hypot(a.x - b.x, a.y - b.y) * this.ctx.view().zoom;
   }
 
-  /** The topmost object under `p` that `wanted` accepts, hit as by the eraser. */
-  private objectAt(p: Point, wanted: (o: BoardObject) => boolean = () => true): BoardObject | null {
+  /** What a click on `o` picks: the object, or the group it is in as seen from the selection
+   * (arranging spec, "A group is picked as one"). */
+  private unitOf(o: BoardObject): ReadonlySet<string> {
+    const groups = new Groups(this.ctx.board.objects);
+    return groups.unit(o.id, groups.context(this.ctx.selection));
+  }
+
+  private selectOnly(ids: ReadonlySet<string>): void {
+    const { selection } = this.ctx;
+    selection.clear();
+    for (const id of ids) selection.add(id);
+    this.ctx.selectionChanged();
+  }
+
+  /** The topmost object under `p` that `wanted` accepts, hit as by the eraser; a locked one only
+   * with `locked`. */
+  private objectAt(p: Point, wanted: (o: BoardObject) => boolean = () => true, locked = false): BoardObject | null {
     const objects = this.ctx.board.objects;
+    const groups = new Groups(objects);
     const reach = ERASER_REACH / this.ctx.view().zoom;
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
-      if (wanted(o) && !this.ctx.editing.has(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) return o;
+      if (wanted(o) && (locked || !groups.locked(o.id)) && !this.ctx.editing.has(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) return o;
     }
     return null;
   }
 
-  /** The topmost shape whose outline `p` is inside. */
+  /** The topmost shape that is not locked whose outline `p` is inside. */
   private shapeAround(p: Point): BoardObject | null {
     const objects = this.ctx.board.objects;
+    const groups = new Groups(objects);
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
-      if (o.type === "shape" && !this.ctx.editing.has(o.id) && insideShape(o, p.x, p.y)) return o;
+      if (o.type === "shape" && !groups.locked(o.id) && !this.ctx.editing.has(o.id) && insideShape(o, p.x, p.y)) return o;
     }
     return null;
   }
@@ -377,8 +412,9 @@ export class SelectTool implements Tool {
       const elbow = handles.elbow.find(near);
       return elbow ? { kind: "elbow", start: p, original: line, handle: elbow, moved: false } : null;
     }
+    const groups = new Groups(board.objects);
     const box = boundsOf(selectedObjects(board.objects, selection), measure);
-    if (!box) return null;
+    if (!box || [...selection].some((id) => groups.locked(id))) return null;
     // The handles sit on the frame; the scaling goes by the objects' own corners, so the
     // corner of the objects follows the pointer.
     const handles = cornersOf(widen(box, FRAME_GAP, zoom));

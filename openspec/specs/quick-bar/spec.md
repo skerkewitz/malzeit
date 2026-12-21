@@ -161,13 +161,13 @@ choices in a small menu below the button, which closes after a pick (see "Connec
 ### Requirement: The More menu
 More SHALL open a menu of actions on the bar's objects, each with its key (Command for Ctrl on
 macOS): Copy (Ctrl+C), Cut (Ctrl+X) and Duplicate (Ctrl+D); Edit text (Enter) when the objects
-are one shape, note or text, and Edit source when they are one Mermaid diagram; Export… (Ctrl+Shift+E); and
-Delete (Delete) last. An item SHALL do what its key does, to the bar's objects also on a pinned
+are one shape, note or text, and Edit source for one Mermaid diagram; the arranging
+items; Export… (Ctrl+Shift+E); and Delete (Delete) last. An item SHALL do what its key does, to the bar's objects also on a pinned
 bar, and close the menu. Escape or a click elsewhere SHALL close it without doing anything.
 
 #### Scenario: The items and their keys
 - **WHEN** one rectangle is selected and the user opens More in its quick bar
-- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Edit text Enter, Export… Ctrl+Shift+E and Delete Delete, in that order
+- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Edit text Enter, Bring to front PgUp, Bring forward Shift+PgUp, Send backward Shift+PgDn, Send to back PgDn, Lock Ctrl+Shift+L, Export… Ctrl+Shift+E and Delete Delete, in that order
 
 #### Scenario: Edit source in the menu
 - **WHEN** one diagram is selected and the user opens More
@@ -200,3 +200,25 @@ bar, and close the menu. Escape or a click elsewhere SHALL close it without doin
 #### Scenario: Edit text for a note
 - **WHEN** one note is selected and the user opens More and chooses Edit text and types "s"
 - **THEN** the note is open for writing and its text ends in "s"
+
+### Requirement: Arranging in the More menu
+Between editing and Export…, More SHALL hold Group (Ctrl+G) when the bar's objects are more than one
+object or group, Ungroup (Ctrl+Shift+G) when they hold a group, Bring to front (PgUp), Bring forward
+(Shift+PgUp), Send backward (Shift+PgDn), Send to back (PgDn) and Lock (Ctrl+Shift+L). See
+`arranging` for what they do.
+
+#### Scenario: Group from the menu
+- **WHEN** two notes are selected and the user chooses Group in More, and then opens More again
+- **THEN** the menu has Ungroup in place of Group
+
+#### Scenario: Arrange from a pinned bar
+- **WHEN** the quick bar of a rectangle is pinned, an ellipse drawn later is selected, and the user chooses Bring to front in the pinned bar's More
+- **THEN** the rectangle is above the ellipse, and the ellipse is still selected
+
+### Requirement: The quick bar of locked objects
+For locked objects the quick bar SHALL hold only Unlock and More, and More only Copy, Duplicate,
+Unlock (Ctrl+Shift+L) and Export….
+
+#### Scenario: Locked objects in the menu
+- **WHEN** a locked rectangle is selected and the user opens More
+- **THEN** the menu shows Copy, Duplicate, Unlock and Export…, and choosing Unlock unlocks the rectangle

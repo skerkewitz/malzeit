@@ -4,7 +4,7 @@ import type { Op } from "./board";
 import { newId } from "./ids";
 import { isPlainLine, reversedVia } from "./connectorPath";
 import { headEnd, recognize, type RecognitionSettings, type Recognized } from "./recognize";
-import type { BoardObject, ConnectorObject, ShapeObject, Stroke } from "./types";
+import type { Arranged, BoardObject, ConnectorObject, ShapeObject, Stroke } from "./types";
 
 /** The object a recognized shape becomes, in a stroke's colour and width; a rectangle or
  * ellipse without fill, with a solid outline (shape-recognition spec, "Strokes become shapes"). */
@@ -13,6 +13,11 @@ export function shapeObject(shape: Recognized, id: string, color: string, width:
   return "x1" in shape
     ? { id, type: "connector", x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2, color, width, ...(shape.type === "arrow" ? { endHead: "arrow" as const } : {}) }
     : { id, type: "shape", shape: shape.type, x: shape.x, y: shape.y, w: shape.w, h: shape.h, color, width };
+}
+
+/** The groups and the place in the drawing order of `o`, for what takes its place. */
+function placeOf({ groups, order }: Arranged): Arranged {
+  return { ...(groups && { groups }), ...(order !== undefined && { order }) };
 }
 
 /** A straight connector from the first of `points` through the others to the last: each corner
@@ -76,7 +81,7 @@ export function tidy(
     // A stroke that is no shape, or a V that is a line with one corner, may be a head.
     if (!shape || (shape.type === "corners" && shape.points.length === 3)) heads.push({ index, stroke: o });
     if (!shape) return;
-    let made = shapeObject(shape, newId(), o.color, o.width);
+    let made = { ...shapeObject(shape, newId(), o.color, o.width), ...placeOf(o) };
     if (made.type === "connector") made = stick(made);
     result.set(index, made);
     if (isPlainLine(made)) lines.push({ index, line: made });

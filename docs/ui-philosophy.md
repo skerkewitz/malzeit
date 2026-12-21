@@ -80,10 +80,15 @@ often and are only in the inspector.
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
 clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, Edit source), then
-export, and Delete last. A new action on a selection, such as arranging, lock or copying a style,
+arranging (Group or Ungroup, the drawing order, Lock), then export, and Delete last. A new action
+on a selection, such as aligning or copying a style,
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
 Delete and Edit source have. Actions on the board rather than on a selection, such as Paste and
 Select all, stay out of it.
+
+**Locked objects show how to unlock them, and nothing that would not work.** Their quick bar holds
+Unlock, spelled out, and More; the inspector shows Unlock in place of colours and widths; and they
+have a frame without handles.
 
 **What the user moves stays where it was put.** A quick bar can be dragged by its grip and
 pinned. A pinned bar or popover stays tied to its own objects, whatever is selected later, and

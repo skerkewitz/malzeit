@@ -135,3 +135,11 @@ selected and the connector tool active, it SHALL show them for new connectors.
 #### Scenario: The connector tool active
 - **WHEN** nothing is selected and the connector tool is active with Line
 - **THEN** the inspector shows the line colours, the widths, and the heads, line styles and routes for new connectors, both heads none
+
+### Requirement: Locked objects in the inspector
+While the selection is locked, the inspector SHALL say so and offer Unlock in place of the
+selection's style, diagram, image and Tidy up.
+
+#### Scenario: Unlock in the inspector
+- **WHEN** a locked rectangle is selected and the user clicks Unlock in the inspector
+- **THEN** the inspector shows the rectangle's colours again, and it can be moved
