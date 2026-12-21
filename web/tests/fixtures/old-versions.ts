@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 
 /** Every version with fixtures, the oldest first. */
-export const VERSIONS = ["0.1.0", "0.2.0", "develop-09d7d29", "develop", "develop-77"];
+export const VERSIONS = ["0.1.0", "0.2.0", "develop-09d7d29", "develop", "develop-77", "0.3.1", "develop-119"];
 
 /** The text of fixture `name`. */
 export function fixture(name: string): string {

@@ -137,6 +137,7 @@ export function transform(o: BoardObject, t: Transform): BoardObject {
       const next = { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2) };
       // Control points keep their share of the way and scale their offsets (ADR-6HRZN130).
       if (o.via) next.via = o.via.map((v) => ({ t: v.t, dx: v.dx * t.sx, dy: v.dy * t.sy }));
+      if (o.legs) next.legs = o.legs.map((l) => ({ ...l, d: l.d * (l.axis === "x" ? t.sx : t.sy) }));
       if (o.bend !== undefined) next.bend = (o.bend * (t.sx + t.sy)) / 2;
       return next;
     }

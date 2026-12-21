@@ -1130,6 +1130,7 @@ class Generator {
         if (r.chance(0.5)) line.endHead = r.pick(["arrow", "triangle", "hollow-diamond"] as const);
         if (r.chance(0.3)) line.route = r.pick(["elbow", "curve"] as const);
         if (r.chance(0.3)) line.bend = r.below(9) * 10 - 40;
+        if (line.route === "elbow" && r.chance(0.5)) line.legs = [{ axis: "x", t: 0, d: 24 }, { axis: "y", t: 0.25, d: r.below(9) * 10 - 40 }];
         const end = r.chance(0.5) ? this.binding(others) : null;
         if (end) line.end = end;
         return line;

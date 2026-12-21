@@ -57,6 +57,21 @@
     ]
   },
   {
+    "name": "The segments of an elbow are one property, the last of which wins, and take the bend's place",
+    "note": "An elbow's legs are kept relative to its ends (ADR-6HS6GHSY), so a move of an end changes only the end.",
+    "board": [
+      {"id": "k", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1e1e1e", "width": 3, "route": "elbow", "bend": 30}
+    ],
+    "changes": [
+      {"patches": [{"set": "k", "props": {"legs": [{"axis": "y", "t": 0.25, "d": -40}, {"axis": "x", "t": 0.5, "d": 30}], "bend": null}}]},
+      {"patches": [{"set": "k", "props": {"x2": 300}}]},
+      {"patches": [{"set": "k", "props": {"legs": [{"axis": "y", "t": 0.25, "d": -60}, {"axis": "x", "t": 0.5, "d": 30}]}}]}
+    ],
+    "board_after": [
+      {"id": "k", "type": "connector", "x1": 0, "y1": 0, "x2": 300, "y2": 100, "color": "#1e1e1e", "width": 3, "route": "elbow", "legs": [{"axis": "y", "t": 0.25, "d": -60}, {"axis": "x", "t": 0.5, "d": 30}]}
+    ]
+  },
+  {
     "name": "The last bend of a connector wins",
     "board": [
       {"id": "k", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 0, "color": "#1e1e1e", "width": 3, "route": "curve", "bend": 40}

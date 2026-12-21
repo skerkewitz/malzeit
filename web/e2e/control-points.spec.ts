@@ -1,9 +1,9 @@
 // Control points on connectors and the drag that reshapes a stuck connector (connectors,
-// move-and-resize, selection and undo-history specs; ADR-6HRZN130).
+// move-and-resize, selection and undo-history specs; ADR-6HRZN130), and an elbow's segments.
 import { Board, expect, test, type BoardObject } from "./fixtures";
 
 type Via = { t: number; dx: number; dy: number };
-type Connector = BoardObject & { x1: number; y1: number; x2: number; y2: number; via?: Via[]; start?: unknown; end?: unknown; bend?: number };
+type Connector = BoardObject & { x1: number; y1: number; x2: number; y2: number; via?: Via[]; start?: unknown; end?: unknown; bend?: number; legs?: { axis: "x" | "y"; t: number; d: number }[] };
 
 async function rect(board: Board, x1: number, y1: number, x2: number, y2: number): Promise<void> {
   await board.press("r");
@@ -253,4 +253,96 @@ test("Move the arrow with another object: selected with a note and moved, it sto
   expect(moved).toMatchObject({ y1: 400, y2: 400 });
   expect(moved.start).toBeUndefined();
   expect(moved.end).toBeUndefined();
+});
+
+// --- elbows (move-and-resize spec, "Shape an elbow by its segments"; ADR-6HS6GHSY) --------------
+
+/** Draws an elbow and selects it by a click at `on`. */
+async function elbow(board: Board, from: [number, number], to: [number, number], on: [number, number]): Promise<Connector> {
+  await board.press("a");
+  await board.toolRow("Connector choices").getByRole("button", { name: "Elbow", exact: true }).click();
+  const c = await arrow(board, ...from, ...to);
+  await board.press("v");
+  await board.click(...on);
+  return c;
+}
+
+/** Whether the connector's line runs through each of `points`, given as its corners and the
+ * middles between them. */
+async function runsThrough(board: Board, points: [number, number][]): Promise<void> {
+  await board.press("Escape");
+  await board.frame();
+  for (const [x, y] of points) expect(await board.ink(x, y, 2), `${x}, ${y}`).toBeGreaterThan(100);
+}
+
+/** Two rectangles side by side with a box between them, and an elbow straight through it. */
+async function throughABox(board: Board): Promise<Connector> {
+  await rect(board, 100, 350, 200, 450);
+  await rect(board, 600, 350, 700, 450);
+  await rect(board, 350, 320, 450, 480);
+  return elbow(board, [195, 400], [605, 400], [280, 400]);
+}
+
+test("Around a box in the way: five segments, out, up, across, down and in", async ({ board }) => {
+  const c = await throughABox(board);
+  await board.drag([[400, 400], [400, 280]]);
+  expect(await at(board, c.id)).toMatchObject({ start: c.start, end: c.end, x1: 195, x2: 605 });
+  await runsThrough(board, [[212, 400], [224, 340], [224, 280], [400, 280], [576, 280], [576, 340], [585, 400]]);
+  expect(await board.ink(270, 400, 5)).toBe(0);
+});
+
+test("Undo a detour: Ctrl+Z brings the straight elbow back in one step", async ({ board }) => {
+  const c = await throughABox(board);
+  await board.drag([[400, 400], [400, 280]]);
+  expect(await at(board, c.id)).toHaveProperty("legs");
+  await board.press("Control+z");
+  expect(await at(board, c.id)).toEqual(c);
+});
+
+test("Move a box with a detour to it: the elbow keeps its five segments and sticks", async ({ board }) => {
+  const c = await throughABox(board);
+  await board.drag([[400, 400], [400, 280]]);
+  await board.press("Escape");
+  await board.click(600, 370);
+  await board.drag([[600, 370], [660, 470]]);
+  expect(await at(board, c.id)).toMatchObject({ x1: 195, y1: 400, x2: 665, y2: 500, end: c.end });
+  // The segment across is halfway between the ends, so it went half of the 100 pixels down.
+  await runsThrough(board, [[212, 400], [224, 365], [224, 330], [430, 330], [636, 330], [636, 420], [645, 500]]);
+});
+
+test("The first segment of a free elbow: dragged up, the elbow goes up from its start", async ({ board }) => {
+  const c = await elbow(board, [200, 400], [600, 600], [250, 400]);
+  await board.drag([[300, 400], [300, 340]]);
+  expect(await at(board, c.id)).toMatchObject({ x1: 200, y1: 400, x2: 600, y2: 600, legs: [{ axis: "y" }, { axis: "x" }] });
+  await runsThrough(board, [[200, 370], [300, 340], [400, 470], [500, 600]]);
+  expect(await board.ink(300, 400, 5)).toBe(0);
+});
+
+test("Back to three segments: a segment dragged back to near its line joins it", async ({ board }) => {
+  await rect(board, 100, 200, 200, 300);
+  await rect(board, 500, 450, 600, 550);
+  const c = await elbow(board, [195, 250], [505, 500], [250, 250]);
+  await board.drag([[275, 250], [275, 150]]);
+  expect((await at(board, c.id)).legs?.map((l) => l.axis)).toEqual(["y", "x"]);
+  await board.drag([[275, 150], [275, 246]]);
+  const back = await at(board, c.id);
+  expect(back.legs ?? []).toHaveLength(0);
+  await runsThrough(board, [[275, 250], [350, 375], [425, 500]]);
+});
+
+test("Drag an elbow with one turn: its first segment moves up and its start still sticks", async ({ board }) => {
+  await rect(board, 100, 300, 200, 400);
+  // The end sticks to the top of a second rectangle, so the elbow turns once.
+  await rect(board, 450, 550, 550, 650);
+  const c = await elbow(board, [195, 350], [500, 555], [300, 350]);
+  await board.drag([[300, 350], [300, 290]]);
+  expect(await at(board, c.id)).toMatchObject({ start: c.start, end: c.end, x1: 195, y1: 350 });
+  await runsThrough(board, [[212, 350], [224, 320], [360, 290], [500, 420]]);
+});
+
+test("An elbow selected: a handle on each end and in the middle of each segment", async ({ board }) => {
+  await elbow(board, [200, 400], [600, 600], [250, 400]);
+  await board.frame();
+  for (const [x, y] of [[200, 400], [600, 600], [300, 400], [400, 500], [500, 600]]) expect(await board.selectionPixels(x, y, 6), `${x}, ${y}`).toBeGreaterThan(5);
+  expect(await board.selectionPixels(350, 400, 6)).toBe(0);
 });

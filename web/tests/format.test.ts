@@ -102,7 +102,7 @@ describe("serializeBoard and parseBoard", () => {
 
   it("refuse a newer version", () => {
     expect(parseBoard(JSON.stringify({ malzeit: FORMAT_VERSION + 1, objects: [rect] }))).toEqual({ error: "newer" });
-    expect(FORMAT_VERSION).toBe(6);
+    expect(FORMAT_VERSION).toBe(7);
   });
 
   it("refuse an object malzeit cannot draw, and two objects with one id", () => {
@@ -249,6 +249,15 @@ describe("connectors in files (board-files spec, ADR-6HRP3AY2)", () => {
       { via: "zigzag" }, { via: [{ t: 0.5, dx: 0 }] }, { via: [{ t: 0, dx: 0, dy: 0 }] }, { via: [{ t: 1, dx: 0, dy: 0 }] }, { via: [{ t: 0.6, dx: 0, dy: 0 }, { t: 0.4, dx: 0, dy: 0 }] }, { via: [{ t: 0.5, dx: NaN, dy: 0 }] },
       { via: Array.from({ length: 201 }, () => ({ t: 0.5, dx: 0, dy: 0 })) }]) {
       expect(checkedObject({ ...full, ...wrong })).toBeNull();
+    }
+  });
+
+  it("keep an elbow's legs, and refuse ones that do not take turns or lie outside its ends (ADR-6HS6GHSY)", () => {
+    const elbow = { id: "k", type: "connector", x1: 0, y1: 0, x2: 100, y2: 50, ...c, route: "elbow", legs: [{ axis: "x", t: 0, d: 24 }, { axis: "y", t: 0.25, d: -40 }, { axis: "x", t: 1, d: -24 }] };
+    expect(parseBoard(serializeBoard([elbow as BoardObject]))).toEqual({ objects: [elbow], pictures: [] });
+    expect(checkedObject({ ...elbow, legs: [] })).not.toHaveProperty("legs");
+    for (const legs of ["three", [{ axis: "z", t: 0, d: 0 }], [{ axis: "x", t: 1.5, d: 0 }], [{ axis: "x", t: 0 }], [{ axis: "x", t: 0, d: 0 }, { axis: "x", t: 1, d: 0 }]]) {
+      expect(checkedObject({ ...elbow, legs })).toBeNull();
     }
   });
 

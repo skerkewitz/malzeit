@@ -161,8 +161,7 @@ nearest the place it sticks to, from a free end along the larger distance to the
 Each control point SHALL keep its place relative to the connector's ends, so that a connector
 keeps its shape when its ends move, also when they follow the objects they stick to: when one
 end moves, a point moves by a share of that end's movement, the larger the nearer the point lies
-to that end along the connector. Where an elbow's middle segment lies from the middle between
-its ends SHALL be kept as one distance per connector, as before.
+to that end along the connector.
 
 #### Scenario: Move a box with a curve to it
 - **WHEN** a curved connector runs between two rectangles and the user moves one rectangle 200 pixels down
@@ -192,7 +191,8 @@ outline, SHALL be drawn where it is.
 
 ### Requirement: Control points and the route
 Changing a connector between straight and curve SHALL keep its control points. An elbow SHALL
-have no control points: a connector changed to an elbow SHALL drop them. A connector changed to
+have no control points: a connector changed to an elbow SHALL drop them, and one changed from an
+elbow SHALL drop the places of its segments. A connector changed to
 a curve without control points SHALL get one, off the middle of the straight line by a fifth of
 its length.
 
@@ -203,3 +203,13 @@ its length.
 #### Scenario: To an elbow and back
 - **WHEN** a straight connector with two control points is changed to an elbow and then back to straight
 - **THEN** it runs straight from end to end without control points
+
+### Requirement: An elbow keeps its segments
+The segments of an elbow the user moved SHALL keep their places relative to its ends, each
+following an end more the nearer it is to it, and SHALL stay horizontal and vertical when the ends
+move. An end stuck to another side of its object SHALL leave by that side. An elbow with more
+than three segments SHALL keep them clear of the objects its ends stick to, where it leaves them.
+
+#### Scenario: Move a box with a detour to it
+- **WHEN** an elbow runs in five segments round a box between two rectangles, and the user moves the second rectangle 100 pixels down and 60 to the right
+- **THEN** the elbow still has five segments, all horizontal or vertical, and its end sticks to the second rectangle
