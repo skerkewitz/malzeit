@@ -152,7 +152,8 @@ test("make the fixtures of this version", async ({ page }) => {
   if (await chooser.isVisible()) {
     await page.keyboard.press("r");
     await chooser.click();
-    await page.getByRole("menuitemradio", { name: "Diamond", exact: true }).click();
+    // A menu up to 0.3.0, a row of buttons after it.
+    await page.getByRole("menuitemradio", { name: "Diamond", exact: true }).or(page.getByRole("button", { name: "Diamond", exact: true })).first().click();
     await press(page, "Light blue");
     await drag(page, [[620, 600], [780, 700]]);
     await page.keyboard.press("v");
@@ -177,6 +178,23 @@ test("make the fixtures of this version", async ({ page }) => {
     await press(page, "Start: Circle");
     await press(page, "End: Bar");
     await drag(page, [[870, 200], [870, 450]]);
+    // From format 6: a straight line with a control point.
+    await press(page, "Straight");
+    await press(page, "Start: No head");
+    await press(page, "End: No head");
+    await drag(page, [[880, 520], [880, 720]]);
+    await page.keyboard.press("v");
+    await page.mouse.click(880, 570);
+    await drag(page, [[880, 620], [840, 620]]);
+    // From format 7: an elbow whose first segment was moved up; before, the whole elbow moves.
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("a");
+    await press(page, "Elbow");
+    await drag(page, [[610, 130], [850, 170]]);
+    await page.keyboard.press("v");
+    await page.mouse.click(640, 130);
+    await drag(page, [[670, 130], [670, 100]]);
+    await page.keyboard.press("Escape");
   }
 
   const held = await objects(page);

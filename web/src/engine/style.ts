@@ -80,7 +80,7 @@ function withHead(connector: ConnectorObject, which: "startHead" | "endHead", he
 }
 
 /** A connector changed by `changes`; anything else is left as it is. Straight and curve keep
- * the control points; an elbow has none and starts without a bend; a curve without points gets
+ * the control points; an elbow has none and starts as it is computed; a curve without points gets
  * one, a fifth of its length off the middle, so that it shows as a curve (connectors spec,
  * "Control points and the route"). */
 export function reconnected(object: BoardObject, changes: Partial<ConnectorStyle>): BoardObject {
@@ -98,6 +98,7 @@ export function reconnected(object: BoardObject, changes: Partial<ConnectorStyle
     next = { ...next };
     delete next.bend;
     delete next.via;
+    delete next.legs;
     if (changes.route === "straight") delete next.route;
     else next.route = changes.route;
     if (changes.route !== "elbow" && via.length) next.via = via;

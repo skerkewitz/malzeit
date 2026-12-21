@@ -84,8 +84,10 @@ With the Select tool, a click selects an object and a click with Shift adds it t
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
 proportions; a text or diagram always keeps them), or the handle at an end of a single selected line or
 arrow to move that end. Dragging the small handle in the middle of a segment of a selected line or
-arrow adds a control point there; drag a point to move it, double-click it to remove it. An elbow
-has one handle that moves its middle segment. Ctrl+A selects everything, Escape selects nothing, and Delete or
+arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
+segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
+so that an elbow can go round something, and lining a segment up with the next parallel one joins
+them. Ctrl+A selects everything, Escape selects nothing, and Delete or
 Backspace removes the selection. A double-click opens a text or note for writing, or the
 source editor of a diagram. Ctrl+C,
 Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and

@@ -1,6 +1,6 @@
 // How the selection shows and where its handles are (selection spec). Sizes are in screen
 // pixels, starting values for the owner's test (design of add-selection).
-import { controlPoints, elbowHandle, segmentHandles, type SegmentHandle } from "../connectorPath";
+import { controlPoints, elbowHandles, segmentHandles, type ElbowHandle, type SegmentHandle } from "../connectorPath";
 import { outlinesIn } from "../connectors";
 import type { Measure } from "../text";
 import { bounds, boundsOf, outlinePoints, type Box } from "../transform";
@@ -18,11 +18,11 @@ export const HANDLE_REACH = 6;
 export const MIN_SEGMENT_HANDLE = 32;
 
 /** The handles of a single selected connector besides its ends: its control points, the
- * segment handles long enough to show, and an elbow's handle. */
+ * segment handles long enough to show, and those of an elbow's segments. */
 export interface ConnectorHandles {
   points: Point[];
   segments: SegmentHandle[];
-  elbow: Point | null;
+  elbow: ElbowHandle[];
 }
 
 export function connectorHandles(line: ConnectorObject, objects: BoardObject[], measure: Measure, zoom: number): ConnectorHandles {
@@ -30,7 +30,8 @@ export function connectorHandles(line: ConnectorObject, objects: BoardObject[], 
   return {
     points: controlPoints(line),
     segments: segmentHandles(line, outlines).filter((h) => h.length * zoom >= MIN_SEGMENT_HANDLE),
-    elbow: elbowHandle(line, outlines),
+    // An inner segment of an elbow keeps its handle however short it is: it has no other.
+    elbow: elbowHandles(line, outlines).filter((h) => !h.adds || h.length * zoom >= MIN_SEGMENT_HANDLE),
   };
 }
 
@@ -85,17 +86,18 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
       ctx.stroke();
     }
     const handles = connectorHandles(line, objects, measure, zoom);
-    // Segment handles: small and light, so they do not look like the ends or the points.
+    // Handles that add a point or segments: small and light, so they do not look like the ends
+    // or the points.
     ctx.fillStyle = "#d0ebff";
-    for (const h of handles.segments) {
+    for (const h of [...handles.segments, ...handles.elbow.filter((e) => e.adds)]) {
       ctx.beginPath();
       ctx.arc(h.x, h.y, (HANDLE_SIZE / 2 - 1) * px, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
-    // Control points and an elbow's handle: small diamonds.
+    // Control points and an elbow's inner segments, which only move: small diamonds.
     ctx.fillStyle = "#fff";
-    for (const mid of handles.elbow ? [...handles.points, handles.elbow] : handles.points) {
+    for (const mid of [...handles.points, ...handles.elbow.filter((e) => !e.adds)]) {
       const r = (HANDLE_SIZE / 2 + 1) * px;
       ctx.beginPath();
       ctx.moveTo(mid.x, mid.y - r);

@@ -1,14 +1,17 @@
 // How a connector is drawn (connectors spec): its way from start to end (straight, elbow or
 // curve), its heads, its dash, and where it stops at the outline of an object an end sticks to.
-// All of it follows from the connector's ends, bindings, control points and bend, and from its
-// targets' outlines, so every board derives the same (ADR-6HRMMRE9, ADR-6HRP3AY2, ADR-6HRZN130).
+// All of it follows from the connector's ends, bindings, control points, legs and bend, and from
+// its targets' outlines, so every board derives the same (ADR-6HRMMRE9, ADR-6HRP3AY2,
+// ADR-6HRZN130, ADR-6HS6GHSY).
 import { ARROW_HEAD_ANGLE, arrowHeadLength } from "./geometry";
-import type { Binding, ConnectorObject, HeadShape, Route, ViaPoint } from "./types";
+import type { Binding, ConnectorObject, ElbowLeg, HeadShape, Route, ViaPoint } from "./types";
 
 type Vec = { x: number; y: number };
 
 /** How far an elbow runs straight out of the outline of its target before it turns. */
 export const ELBOW_STUB = 24;
+/** The least distance an elbow's inner segments keep from the outline an end sticks to. */
+const LEG_CLEARANCE = 12;
 /** How far off the straight line a new curve's control point lies, as a share of its length
  * (design of add-connectors). */
 export const CURVE_DEPTH = 0.2;
@@ -104,12 +107,82 @@ function exitDistance(x: number, y: number, d: Vec, loop: number[] | null): numb
 
 interface Elbow {
   points: number[];
-  /** The middle of the segment the bend moves, the axis it moves along, and its place without
-   * a bend. */
-  handle: (Vec & { axis: "x" | "y"; base: number }) | null;
+  /** The axis the middle segment of an elbow without legs moves along, and its place without a
+   * bend; null when it has only one turn or has legs. */
+  middle: { axis: Axis; base: number } | null;
+}
+
+type Axis = ElbowLeg["axis"];
+
+const across = (axis: Axis): Axis => (axis === "x" ? "y" : "x");
+
+/** An elbow's points without repeated ones, and without those in the middle of a straight run. */
+function corners(pts: Vec[]): number[] {
+  const kept: Vec[] = [];
+  const same = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+  for (const p of pts) {
+    const last = kept[kept.length - 1];
+    if (last && same(last.x, p.x) && same(last.y, p.y)) continue;
+    const before = kept[kept.length - 2];
+    if (before && last && ((same(before.x, last.x) && same(last.x, p.x)) || (same(before.y, last.y) && same(last.y, p.y)))) kept.pop();
+    kept.push(p);
+  }
+  return kept.flatMap((p) => [p.x, p.y]);
+}
+
+/** Where the leg `leg` of `o` lies on its axis (ADR-6HS6GHSY). */
+function legPlace(o: ConnectorObject, leg: ElbowLeg): number {
+  return leg.axis === "x" ? o.x1 + leg.t * (o.x2 - o.x1) + leg.d : o.y1 + leg.t * (o.y2 - o.y1) + leg.d;
+}
+
+/** How an end that sticks leaves its target: the side as a unit vector, its axis, and how far
+ * along it the outline is; null for a free end. */
+function exitOf(o: ConnectorObject, which: "start" | "end", outlines: Outlines): { d: Vec; axis: Axis; out: number } | null {
+  const binding = o[which];
+  if (!binding) return null;
+  const d = sideOf(binding);
+  const [x, y] = which === "start" ? [o.x1, o.y1] : [o.x2, o.y2];
+  return { d, axis: d.x !== 0 ? "x" : "y", out: exitDistance(x, y, d, outlines[which]) };
+}
+
+/** The point of an elbow with legs at one end and those that lead from there to the leg next to
+ * it, and that leg's place. A stuck end that leaves along the way to the leg goes straight there,
+ * and the leg stays clear of the target; one that leaves across it runs its stub first. */
+function endOf(o: ConnectorObject, which: "start" | "end", leg: ElbowLeg, outlines: Outlines, clear: boolean): { points: Vec[]; place: number } {
+  const p = which === "start" ? { x: o.x1, y: o.y1 } : { x: o.x2, y: o.y2 };
+  const exit = exitOf(o, which, outlines);
+  let place = legPlace(o, leg);
+  if (!exit) return { points: [p], place };
+  if (exit.axis !== leg.axis) {
+    const s = exit.out + ELBOW_STUB;
+    return { points: [p, { x: p.x + exit.d.x * s, y: p.y + exit.d.y * s }], place };
+  }
+  const sign = exit.d[exit.axis];
+  const nearest = p[exit.axis] + sign * (exit.out + LEG_CLEARANCE);
+  if (clear && (place - nearest) * sign < 0) place = nearest;
+  return { points: [p], place };
+}
+
+/** An elbow whose inner segments are its legs. */
+function leggedElbow(o: ConnectorObject, legs: readonly ElbowLeg[], outlines: Outlines): number[] {
+  // A single leg has both ends beside it, and cannot stay clear of both.
+  const clear = legs.length > 1;
+  const start = endOf(o, "start", legs[0], outlines, clear);
+  const end = endOf(o, "end", legs[legs.length - 1], outlines, clear);
+  const pts = [...start.points];
+  const at = { ...pts[pts.length - 1] };
+  legs.forEach((leg, i) => {
+    at[leg.axis] = i === 0 ? start.place : i === legs.length - 1 ? end.place : legPlace(o, leg);
+    pts.push({ ...at });
+  });
+  const last = across(legs[legs.length - 1].axis);
+  at[last] = end.points[end.points.length - 1][last];
+  pts.push({ ...at }, ...end.points.reverse());
+  return corners(pts);
 }
 
 function elbow(o: ConnectorObject, outlines: Outlines): Elbow {
+  if (o.legs?.length) return { points: leggedElbow(o, o.legs, outlines), middle: null };
   const dx = o.x2 - o.x1;
   const dy = o.y2 - o.y1;
   const d1 = o.start ? sideOf(o.start) : dominant(dx, dy);
@@ -120,33 +193,22 @@ function elbow(o: ConnectorObject, outlines: Outlines): Elbow {
   const b = { x: o.x2 + d2.x * s2, y: o.y2 + d2.y * s2 };
   const bend = o.bend ?? 0;
   const pts: Vec[] = [{ x: o.x1, y: o.y1 }, a];
-  let handle: Elbow["handle"] = null;
+  let middle: Elbow["middle"] = null;
   if (d1.x !== 0 && d2.x !== 0) {
     const base = (a.x + b.x) / 2;
-    const mx = base + bend;
-    pts.push({ x: mx, y: a.y }, { x: mx, y: b.y });
-    handle = { x: mx, y: (a.y + b.y) / 2, axis: "x", base };
+    pts.push({ x: base + bend, y: a.y }, { x: base + bend, y: b.y });
+    middle = { axis: "x", base };
   } else if (d1.y !== 0 && d2.y !== 0) {
     const base = (a.y + b.y) / 2;
-    const my = base + bend;
-    pts.push({ x: a.x, y: my }, { x: b.x, y: my });
-    handle = { x: (a.x + b.x) / 2, y: my, axis: "y", base };
+    pts.push({ x: a.x, y: base + bend }, { x: b.x, y: base + bend });
+    middle = { axis: "y", base };
   } else if (d1.x !== 0) {
     pts.push({ x: b.x, y: a.y });
   } else {
     pts.push({ x: a.x, y: b.y });
   }
   pts.push(b, { x: o.x2, y: o.y2 });
-  // Without repeated points, and without points in the middle of a straight run.
-  const kept: Vec[] = [];
-  for (const p of pts) {
-    const last = kept[kept.length - 1];
-    if (last && Math.abs(last.x - p.x) < 1e-9 && Math.abs(last.y - p.y) < 1e-9) continue;
-    const before = kept[kept.length - 2];
-    if (before && last && (before.x - last.x) * (last.y - p.y) === (before.y - last.y) * (last.x - p.x)) kept.pop();
-    kept.push(p);
-  }
-  return { points: kept.flatMap((p) => [p.x, p.y]), handle };
+  return { points: corners(pts), middle };
 }
 
 /** The unit normal of the chord, to the left of the way from start to end. */
@@ -422,21 +484,6 @@ export function drawHeads(ctx: CanvasRenderingContext2D, o: ConnectorObject): vo
   }
 }
 
-/** Where the handle that moves an elbow's middle segment is, or null for an elbow with one
- * turn and for every other route (move-and-resize spec). */
-export function elbowHandle(o: ConnectorObject, outlines: Outlines = NO_OUTLINES): Vec | null {
-  if (routeOf(o) !== "elbow") return null;
-  const h = elbow(o, outlines).handle;
-  return h && { x: h.x, y: h.y };
-}
-
-/** The elbow with its middle segment moved across to `p`. */
-export function elbowMovedTo(o: ConnectorObject, p: Vec, outlines: Outlines = NO_OUTLINES): ConnectorObject {
-  const h = routeOf(o) === "elbow" ? elbow(o, outlines).handle : null;
-  if (!h) return o;
-  return { ...o, bend: (h.axis === "x" ? p.x : p.y) - h.base };
-}
-
 function lengthOf(points: number[]): number {
   let length = 0;
   for (let i = 0; i + 3 < points.length; i += 2) length += Math.hypot(points[i + 2] - points[i], points[i + 3] - points[i + 1]);
@@ -477,6 +524,150 @@ export function segmentHandles(o: ConnectorObject, outlines: Outlines = NO_OUTLI
     const length = lengthOf(drawn);
     return { ...along(drawn, length / 2), length, segment: k };
   });
+}
+
+// --- an elbow's segments (move-and-resize spec, "Shape an elbow by its segments") -------------
+
+/** The handle of an elbow's segment. The segment moves along `axis`, on which it lies at
+ * `place`; `adds` for the first and the last one, which are held by an end, so that moving them
+ * adds segments. */
+export interface ElbowHandle extends SegmentHandle {
+  axis: Axis;
+  place: number;
+  adds: boolean;
+}
+
+/** The handles of all segments of an elbow, halfway along what is drawn of each. */
+export function elbowHandles(o: ConnectorObject, outlines: Outlines = NO_OUTLINES): ElbowHandle[] {
+  if (routeOf(o) !== "elbow") return [];
+  const p = elbow(o, outlines).points;
+  const count = p.length / 2 - 1;
+  const out: ElbowHandle[] = [];
+  for (let k = 0; k < count; k++) {
+    let drawn = p.slice(2 * k, 2 * k + 4);
+    const axis: Axis = Math.abs(drawn[0] - drawn[2]) < Math.abs(drawn[1] - drawn[3]) ? "x" : "y";
+    const place = axis === "x" ? drawn[0] : drawn[1];
+    if (k === 0 && o.start) drawn = cutStart(drawn, outlines.start);
+    if (k === count - 1 && o.end) drawn = reversed(cutStart(reversed(drawn), outlines.end));
+    const length = lengthOf(drawn);
+    out.push({ ...along(drawn, length / 2), length, segment: k, axis, place, adds: k === 0 || k === count - 1 });
+  }
+  return out;
+}
+
+/** The segment of the elbow `o` nearest to `p`. */
+export function elbowSegmentAt(o: ConnectorObject, p: Vec, outlines: Outlines = NO_OUTLINES): ElbowHandle | null {
+  const points = elbow(o, outlines).points;
+  const handles = elbowHandles(o, outlines);
+  const distance = (k: number) => nearestOn(points.slice(2 * k, 2 * k + 4), p).distance;
+  return handles.length ? handles.reduce((best, h) => (distance(h.segment) < distance(best.segment) ? h : best)) : null;
+}
+
+/** A leg while an elbow is reshaped, with its place on the canvas. */
+interface PlacedLeg {
+  axis: Axis;
+  t: number;
+  place: number;
+}
+
+/** The inner segments of `o` as it is drawn, as legs: each keeps its share of the way between
+ * the ends; the middle one of an elbow without legs takes a half, and a stub's end stays with the
+ * end it belongs to. */
+function innerLegs(o: ConnectorObject, handles: readonly ElbowHandle[]): PlacedLeg[] {
+  const inner = handles.filter((h) => !h.adds);
+  return inner.map((h, i) => {
+    const kept = o.legs?.find((l) => l.axis === h.axis && Math.abs(legPlace(o, l) - h.place) < 1e-6);
+    const t = kept ? kept.t : inner.length === 1 ? 0.5 : i === 0 && o.start ? 0 : i === inner.length - 1 && o.end ? 1 : 0.5;
+    return { axis: h.axis, t, place: h.place };
+  });
+}
+
+function withLegs(o: ConnectorObject, legs: readonly PlacedLeg[]): ConnectorObject {
+  const next: ConnectorObject = { ...o };
+  delete next.bend;
+  next.legs = legs.map(({ axis, t, place }) => ({ axis, t, d: place - legPlace(o, { axis, t, d: 0 }) }));
+  return next;
+}
+
+/** The leg beside a stuck end that a moved first or last segment needs: just outside the
+ * target, where the stub ends, or halfway to where the segment turned before if that is
+ * nearer. */
+function stubLeg(o: ConnectorObject, which: "start" | "end", handle: ElbowHandle, outlines: Outlines): PlacedLeg | null {
+  const exit = exitOf(o, which, outlines);
+  // An end that leaves along the moved segment's own axis turns onto it by itself.
+  if (!exit || exit.axis === handle.axis) return null;
+  const p = which === "start" ? { x: o.x1, y: o.y1 } : { x: o.x2, y: o.y2 };
+  const s = exit.out + Math.min(Math.max(handle.length / 2, LEG_CLEARANCE), ELBOW_STUB);
+  return { axis: exit.axis, t: which === "start" ? 0 : 1, place: p[exit.axis] + exit.d[exit.axis] * s };
+}
+
+/** The elbow `o` with its segment `segment` moved across to `place`, the other segments as they
+ * are and as many added as that needs. Within `snap` canvas units of a parallel neighbour the
+ * segment lines up with it, so that the two can be joined again. */
+export function elbowSegmentMoved(o: ConnectorObject, segment: number, place: number, outlines: Outlines = NO_OUTLINES, snap = 0): ConnectorObject {
+  const handles = elbowHandles(o, outlines);
+  const handle = handles[segment];
+  if (!handle) return o;
+  const { middle } = elbow(o, outlines);
+  if (middle && !handle.adds) return { ...o, bend: place - middle.base };
+  const legs = innerLegs(o, handles);
+  let index = segment - 1;
+  if (handle.adds) {
+    const first = segment === 0;
+    const last = segment === handles.length - 1;
+    const moved: PlacedLeg = { axis: handle.axis, t: first && last ? 0.5 : first ? 0.25 : 0.75, place };
+    const before = first ? stubLeg(o, "start", handle, outlines) : null;
+    const after = last ? stubLeg(o, "end", handle, outlines) : null;
+    const added = [...(before ? [before] : []), moved, ...(after ? [after] : [])];
+    index = (first ? 0 : legs.length) + (before ? 1 : 0);
+    if (first) legs.unshift(...added);
+    else legs.push(...added);
+  }
+  const lines = [legs[index - 2]?.place, legs[index + 2]?.place];
+  if (index < 2) lines.push(handle.axis === "x" ? o.x1 : o.y1);
+  if (index > legs.length - 3) lines.push(handle.axis === "x" ? o.x2 : o.y2);
+  let to = place;
+  let near = snap;
+  for (const line of lines) {
+    if (line === undefined || Math.abs(line - place) > near) continue;
+    near = Math.abs(line - place);
+    to = line;
+  }
+  legs[index] = { ...legs[index], place: to };
+  return withLegs(o, legs);
+}
+
+/** `o` without the legs that change nothing about how it runs, such as those between two
+ * segments that line up: what a drag leaves behind. */
+export function elbowTidied(o: ConnectorObject, outlines: Outlines = NO_OUTLINES): ConnectorObject {
+  let current = o;
+  for (;;) {
+    const legs = current.legs ?? [];
+    const next = fewerLegs(legs)
+      .map((fewer) => {
+        const candidate = { ...current };
+        if (fewer.length) candidate.legs = fewer;
+        else delete candidate.legs;
+        return candidate;
+      })
+      .find((candidate) => sameWay(candidate, current, outlines));
+    if (!next) return current;
+    current = next;
+  }
+}
+
+/** Whether two elbows run the same way. */
+export function sameWay(a: ConnectorObject, b: ConnectorObject, outlines: Outlines = NO_OUTLINES): boolean {
+  const p = elbow(a, outlines).points;
+  const q = elbow(b, outlines).points;
+  return p.length === q.length && p.every((v, i) => Math.abs(v - q[i]) < 1e-3);
+}
+
+/** `legs` without one leg at an end or without two neighbours: they still take turns. */
+function fewerLegs(legs: readonly ElbowLeg[]): ElbowLeg[][] {
+  if (legs.length === 0) return [];
+  const pairs = legs.slice(1).map((_, i) => [...legs.slice(0, i), ...legs.slice(i + 2)]);
+  return [...pairs, legs.slice(1), legs.slice(0, -1)];
 }
 
 /** `o` with `via` as its control points; an old `bend` goes, as it is now held by `via`. */
@@ -520,24 +711,31 @@ export function reversedVia(via: readonly ViaPoint[]): ViaPoint[] {
   return via.map((v) => ({ t: 1 - v.t, dx: v.dx, dy: v.dy })).reverse();
 }
 
+/** The place on the polyline `span` nearest to `p`: how far along it, and its distance. */
+function nearestOn(span: number[], p: Vec): { along: number; distance: number } {
+  let best = { along: 0, distance: Infinity };
+  let walked = 0;
+  for (let i = 0; i + 3 < span.length; i += 2) {
+    const ax = span[i];
+    const ay = span[i + 1];
+    const dx = span[i + 2] - ax;
+    const dy = span[i + 3] - ay;
+    const length2 = dx * dx + dy * dy;
+    const u = length2 ? Math.min(Math.max(((p.x - ax) * dx + (p.y - ay) * dy) / length2, 0), 1) : 0;
+    const distance = Math.hypot(ax + dx * u - p.x, ay + dy * u - p.y);
+    if (distance < best.distance) best = { along: walked + u * Math.sqrt(length2), distance };
+    walked += Math.sqrt(length2);
+  }
+  return best;
+}
+
 /** The segment of a straight or curved connector nearest to `p`, and the share of the way
  * along it of the place nearest to `p`. */
 export function nearestOnLine(o: ConnectorObject, p: Vec): { segment: number; f: number } {
   let best = { segment: 0, f: 0.5, distance: Infinity };
-  spans(o).forEach((span, k) => {
-    const total = lengthOf(span) || 1;
-    let walked = 0;
-    for (let i = 0; i + 3 < span.length; i += 2) {
-      const ax = span[i];
-      const ay = span[i + 1];
-      const dx = span[i + 2] - ax;
-      const dy = span[i + 3] - ay;
-      const length2 = dx * dx + dy * dy;
-      const u = length2 ? Math.min(Math.max(((p.x - ax) * dx + (p.y - ay) * dy) / length2, 0), 1) : 0;
-      const distance = Math.hypot(ax + dx * u - p.x, ay + dy * u - p.y);
-      if (distance < best.distance) best = { segment: k, f: (walked + u * Math.sqrt(length2)) / total, distance };
-      walked += Math.sqrt(length2);
-    }
+  spans(o).forEach((span, segment) => {
+    const near = nearestOn(span, p);
+    if (near.distance < best.distance) best = { segment, f: near.along / (lengthOf(span) || 1), distance: near.distance };
   });
   return { segment: best.segment, f: best.f };
 }
