@@ -161,7 +161,7 @@ test("Arrow from a diamond to a cylinder: the arrow sticks to both", async ({ bo
   await board.chooseShape("Diamond");
   await board.drag([[200, 200], [400, 300]]);
   await board.chooseShape("Cylinder");
-  await board.drag([[600, 150], [700, 350]]);
+  await board.drag([[600, 180], [700, 380]]);
   const [diamond, cylinder] = await board.ids();
   const drawn = await arrow(board, 400, 250, 600, 250);
   expect(drawn).toMatchObject({ start: { id: diamond }, end: { id: cylinder }, x1: 400, y1: 250, x2: 600, y2: 250 });

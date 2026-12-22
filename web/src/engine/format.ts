@@ -14,8 +14,9 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
 /** The format version malzeit writes, always (ADR-6HRH9KN6): with the corners of rectangles and
  * without rounded boxes of their own (ADR-6HVT8MTV), with notes that read Markdown
  * (ADR-6HVXRQRS), and with shapes and texts that read Markdown and shapes with their text aligned
- * left (ADR-6HWXVPPZ), and with texts on connectors (ADR-6HXBF8E1). Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 15;
+ * left (ADR-6HWXVPPZ), with texts on connectors (ADR-6HXBF8E1), and with shapes that have a meaning
+ * (ADR-6HXYHFKM). Files with a higher one come from a newer malzeit. */
+export const FORMAT_VERSION = 16;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
@@ -142,7 +143,8 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // (ADR-6HVXRQRS): that step needs no code. Neither
   // does the one to version 14: shapes and texts before it have no `markdown` and stay plain, and
   // shapes no `textAlign` and stay centred (ADR-6HWXVPPZ), nor the one to version 15: connectors
-  // before it have no texts and no `markdown` (ADR-6HXBF8E1).
+  // before it have no texts and no `markdown` (ADR-6HXBF8E1), nor the one to version 16: shapes
+  // before it have no `meaning` (ADR-6HXYHFKM).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);

@@ -1,6 +1,6 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
-import { cornersOf, DEFAULT_TEXT_SIZE, FILL_PATTERN, isEven, isRadius, isShapeEntry, kindOf, ROUNDED_RADIUS, storedCorners, TEXT_SIZES } from "./shapes";
+import { cornersOf, DEFAULT_TEXT_SIZE, FILL_PATTERN, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, ROUNDED_RADIUS, storedCorners, TEXT_SIZES } from "./shapes";
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { CONNECTOR_TEXT_SIZE } from "./connectorText";
 import { definitionOf } from "./objects";
@@ -142,8 +142,9 @@ export function rewidened(object: BoardObject, width: number): BoardObject {
 /** A shape turned into the chooser's entry `kind`, keeping its box, colours, outline and text;
  * anything else is left as it is (shape-tools spec, "Change a shape's kind"). The rounded box is
  * a rectangle with ROUNDED_RADIUS, unless it is a rectangle with round corners already; every
- * other entry has sharp corners (ADR-6HVT8MTV). Square and Circle make both sides the shorter
- * one, about the centre, and keep the proportions; the rectangle, the rounded box and the ellipse
+ * other plain entry has sharp corners (ADR-6HVT8MTV). An entry with a meaning gives its form and is
+ * kept as the meaning; a plain one takes the meaning away (shape-meanings spec). Square and Circle make both sides the shorter
+ * one, about the centre, and keep the proportions; the other rectangles and the ellipse
  * do not keep them; the other kinds leave that as it is ("Square or Circle for a selected
  * shape"). */
 export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
@@ -151,11 +152,17 @@ export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
   const next = { ...object, shape: kindOf(kind) };
   if (kind === "roundrect") {
     if (!(object.shape === "rect" && object.radius !== undefined)) next.radius = ROUNDED_RADIUS;
-  } else delete next.radius;
+  } else {
+    const radius = formOf(kind)?.radius;
+    if (radius) next.radius = radius;
+    else delete next.radius;
+  }
+  if (isFormMeaning(kind)) next.meaning = kind;
+  else delete next.meaning;
   if (isEven(kind)) {
     const side = Math.min(object.w, object.h);
     Object.assign(next, { x: object.x + (object.w - side) / 2, y: object.y + (object.h - side) / 2, w: side, h: side, keepRatio: true });
-  } else if (kind === "rect" || kind === "roundrect" || kind === "ellipse") delete next.keepRatio;
+  } else if (next.shape === "rect" || kind === "ellipse") delete next.keepRatio;
   return next;
 }
 
@@ -174,7 +181,8 @@ export function rekept(object: BoardObject, on: boolean): BoardObject {
 export type RadiusChange = number | readonly (number | null)[];
 
 /** A rectangle with the corners of `change`; anything else is left as it is, and so is
- * everything for a change that holds what is no radius (shape-tools spec, "Corner radius"). */
+ * everything for a change that holds what is no radius (shape-tools spec, "Corner radius"). Other
+ * corners than those of its meaning take the meaning away. */
 export function reradiused(object: BoardObject, change: RadiusChange): BoardObject {
   if (object.type !== "shape" || object.shape !== "rect") return object;
   const wanted = typeof change === "number" ? [change, change, change, change] : change;
@@ -184,6 +192,7 @@ export function reradiused(object: BoardObject, change: RadiusChange): BoardObje
   const next = { ...object };
   if (radius === undefined) delete next.radius;
   else next.radius = radius;
+  if (!meaningOf(next)) delete next.meaning;
   return next;
 }
 

@@ -124,7 +124,7 @@ describe("serializeBoard and parseBoard", () => {
 
   it("refuse a newer version", () => {
     expect(parseBoard(JSON.stringify({ malzeit: FORMAT_VERSION + 1, objects: [rect] }))).toEqual({ error: "newer" });
-    expect(FORMAT_VERSION).toBe(15);
+    expect(FORMAT_VERSION).toBe(16);
   });
 
   it("refuse an object malzeit cannot draw, and two objects with one id", () => {

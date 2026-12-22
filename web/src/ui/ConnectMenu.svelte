@@ -3,16 +3,15 @@
   // Enter adds the same again; Escape, and a press on the board, leave the arrow's end loose.
   import type { ConnectChoice, Engine } from "../engine";
   import Button from "./Button.svelte";
-  import type { IconName } from "./icons";
-  import { followDrawn, keepInside, MARGIN, type Point, type Size } from "./placement";
-  import { KINDS } from "./styleLists";
+  import type { ChoiceGroup } from "./choice";
+    import { followDrawn, keepInside, MARGIN, type Point, type Size } from "./placement";
+  import { KIND_GROUPS } from "./styleLists";
 
   let { engine, end, area }: { engine: Engine; end: Point; area: Size } = $props();
 
-  const CHOICES: { value: ConnectChoice; name: string; icon: IconName }[] = [
-    { value: "text", name: "Text", icon: "text" },
-    { value: "note", name: "Sticky note", icon: "note" },
-    ...KINDS.map((k) => ({ value: k.value, name: k.name, icon: k.icon as IconName })),
+  const GROUPS: readonly ChoiceGroup<ConnectChoice>[] = [
+    { name: "Writing", items: [{ value: "text", name: "Text", icon: "text" }, { value: "note", name: "Sticky note", icon: "note" }] },
+    ...KIND_GROUPS,
   ];
 
   let w = $state(0);
@@ -40,11 +39,16 @@
 
 <div class="ui-panel menu" role="menu" aria-label="Add at the end" bind:clientWidth={w} bind:clientHeight={h} style:left="{at.x}px" style:top="{at.y}px">
   <Button class="ui-text-btn" role="menuitem" text="Same again" onclick={() => engine.connectWith("same")}><kbd>Enter</kbd></Button>
-  <div class="grid">
-    {#each CHOICES as c (c.value)}
-      <Button class="ui-icon-btn" role="menuitem" tip={{ label: c.name }} icon={c.icon} iconSize={20} onclick={() => engine.connectWith(c.value)} />
-    {/each}
-  </div>
+  {#each GROUPS as group (group.name)}
+    <div role="group" aria-label={group.name}>
+      <span class="ui-group-title" aria-hidden="true">{group.name}</span>
+      <div class="grid">
+        {#each group.items as c (c.value)}
+          <Button class="ui-icon-btn" role="menuitem" tip={{ label: c.name }} icon={c.icon} iconSize={20} onclick={() => engine.connectWith(c.value)} />
+        {/each}
+      </div>
+    </div>
+  {/each}
 </div>
 
 <style>
@@ -58,7 +62,7 @@
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(5, auto);
+    grid-template-columns: repeat(5, max-content);
     gap: 4px;
   }
 

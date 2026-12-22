@@ -42,9 +42,9 @@ test("The row under the toolbar: centred below it, without touching it", async (
 
 test("The quick bar keeps clear of the row: P hides the quick bar and shows the pen's row", async ({ board }) => {
   await board.press("r");
-  await board.drag([[300, 150], [500, 250]]);
+  await board.drag([[300, 200], [500, 300]]);
   await board.press("v");
-  await board.click(300, 200);
+  await board.click(300, 250);
   await expect(board.quickBar()).toBeVisible();
   for (const name of ROWS) await expect(board.toolRow(name)).toHaveCount(0);
   await board.press("p");
