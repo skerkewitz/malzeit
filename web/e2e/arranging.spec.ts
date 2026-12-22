@@ -361,12 +361,12 @@ test("Click a locked object; A locked note selected; Locked objects in the menu:
   expect(await corner()).toBeGreaterThan(3);
   expect(await corner()).toBeLessThan(withHandle * 0.7);
   await expect(board.quickBar().getByRole("button", { name: "Unlock" })).toBeVisible();
-  await expect(board.quickBar().getByRole("button", { name: "Red" })).toHaveCount(0);
+  await expect(board.quickBar().getByRole("button", { name: "Line colour" })).toHaveCount(0);
   await expect(board.quickBar().getByRole("button", { name: "Delete" })).toHaveCount(0);
   expect(await openMore(board)).toEqual(["Copy", "Duplicate", "Unlock", "Export…"]);
   await pick(board, "Unlock");
   expect((await board.objects())[0]).not.toHaveProperty("locked");
-  await expect(board.quickBar().getByRole("button", { name: "Red" })).toBeVisible();
+  await expect(board.quickBar().getByRole("button", { name: "Line colour" })).toBeVisible();
 });
 
 test("A locked note is not written in: neither a double-click nor the note tool opens it", async ({ board }) => {

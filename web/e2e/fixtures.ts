@@ -274,6 +274,13 @@ export class Board {
     return this.page.getByRole("toolbar", { name: "Quick bar", exact: true });
   }
 
+  /** Opens Line colour in a quick bar, the selection's by default, and picks `name`, such as
+   * "Blue" (quick-bar spec, "The line colour menu"). */
+  async lineColour(name: string, bar: Locator = this.quickBar()): Promise<void> {
+    await bar.getByRole("button", { name: "Line colour", exact: true }).click();
+    await this.page.getByRole("menu", { name: "Line colour" }).getByRole("menuitemradio", { name, exact: true }).click();
+  }
+
   /** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
   async menu(item: "Open" | "Save" | "Export" | "New board" | "New room"): Promise<void> {
     await openMenu(this.page, item);

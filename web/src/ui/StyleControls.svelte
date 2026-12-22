@@ -4,7 +4,10 @@
   // come alone. Shapes add their kind, fill and outline style, and on the board their text size
   // and fit and the corners of rectangles; the quick bar shows only the kind and the fill, as
   // menus, when only shapes are selected, and the corners when only rectangles are (quick-bar
-  // spec, "Shapes in the quick bar", "Corners in the quick bar").
+  // spec, "Shapes in the quick bar", "Corners in the quick bar"). The quick bar shows the line
+  // colours as one button with a menu (`colorMenu`), right after the fill; the pen's row, which
+  // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
+  // quick bar").
   import { DASH_STYLES, HEAD_SHAPES, MAX_RADIUS, RADII, ROUTES, type ConnectorStyle, type RadiusChange } from "../engine";
   import type { IconName } from "./icons";
   import { COLORS, FILL_COLORS, NOTE_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES, type OutlineStyle, type ShapeEntry, type TextFit } from "../engine";
@@ -19,6 +22,7 @@
   let {
     choice,
     layout,
+    colorMenu = false,
     oncolor,
     onwidth,
     onpreview = () => {},
@@ -32,6 +36,8 @@
   }: {
     choice: StyleChoice;
     layout: "bar" | "panel";
+    /** Line colours as one button with a menu, for the quick bar; note colours stay swatches. */
+    colorMenu?: boolean;
     oncolor: (value: string) => void;
     onwidth: (value: number) => void;
     /** Shows a width on the objects while the width control is dragged; null ends it. */
@@ -63,6 +69,11 @@
 
   const kindChoices: Choice[] = SHAPE_KINDS.map((k) => ({ value: k.kind, name: k.name, icon: k.kind, ...(k.kind === "ellipse" ? { key: KEYS.ellipse } : {}) }));
   const fillChoices: Choice[] = [{ value: "none", name: "No fill", swatch: "none" }, ...FILL_COLORS.map((c) => ({ value: c.value, name: c.name, swatch: c.value }))];
+
+  const colorChoices: Choice[] = COLORS.map((c) => ({ value: c.value, name: c.name, swatch: c.value }));
+  let lineMenu = $derived(colorMenu && choice.kind === "line");
+  /** The line colour follows the fill, in the shapes' group, when there is one. */
+  let colorFirst = $derived(lineMenu && !!shape && choice.onlyShapes);
 
   const pickFill = (value: string) => onfill(value === "none" ? null : value);
 
@@ -127,6 +138,12 @@
   </div>
 {/snippet}
 
+{#snippet colorButton()}
+  <ChoiceMenu label="Line colour" tip={{ label: "Line colour", detail: nameOf(colorChoices, choice.color) }} items={colorChoices} selected={choice.color} onpick={oncolor} triggerClass="ui-icon-btn ui-small menu-btn">
+    {#snippet trigger()}<span class="ring" class:mixed={choice.color === null} style:border-color={choice.color ?? undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
+  </ChoiceMenu>
+{/snippet}
+
 {#snippet textSizes(size: number | null)}
   <div class="ui-row style-row">
     <span class="ui-key">Text size</span>
@@ -152,6 +169,7 @@
     <ChoiceMenu label="Fill" tip={{ label: "Fill", detail: fillName(shape.fill) }} items={fillChoices} selected={shape.fill} onpick={pickFill} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}{@render fillSwatch(shape?.fill ?? null)}<Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
+    {#if colorFirst}{@render colorButton()}{/if}
     {#if shape.corners && shape.onlyRects}
       {@const all = allCorners(shape.corners)}
       {@const preset = radiusChoices.find((c) => c.value === String(all))}
@@ -159,7 +177,7 @@
         {#snippet trigger()}<Icon name={preset?.icon ?? "roundrect"} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
       </ChoiceMenu>
     {/if}
-    <span class="ui-divider"></span>
+    {#if !colorFirst}<span class="ui-divider"></span>{/if}
   {/if}
   {#if connector && choice.onlyConnectors}
     <ChoiceMenu label="Start" tip={{ label: "Start head", detail: nameOf(startChoices, connector.startHead) }} items={startChoices} selected={connector.startHead} onpick={(v) => onconnector({ startHead: v as ConnectorStyle["startHead"] })} triggerClass="ui-icon-btn ui-small menu-btn">
@@ -173,7 +191,11 @@
     </ChoiceMenu>
     <span class="ui-divider"></span>
   {/if}
-  {@render swatches()}
+  {#if lineMenu}
+    {#if !colorFirst}{@render colorButton()}{/if}
+  {:else}
+    {@render swatches()}
+  {/if}
   {#if choice.kind === "line" && choice.widths}
     <span class="ui-divider"></span>
     <WidthMenu value={choice.width} {onwidth} {onpreview} />
@@ -397,6 +419,20 @@
   /* No fill: a white swatch crossed out. */
   .fill.none {
     background: linear-gradient(to top right, transparent calc(50% - 1px), var(--ui-error) calc(50% - 1px), var(--ui-error) calc(50% + 1px), transparent calc(50% + 1px)), #fff;
+  }
+
+  /* The line colour: a ring, so that it is not taken for the fill's filled square. */
+  .ring {
+    width: 16px;
+    height: 16px;
+    box-sizing: border-box;
+    border: 4px solid;
+    border-radius: 50%;
+  }
+
+  /* Line colours that differ: a neutral dashed ring. */
+  .ring.mixed {
+    border: 2px dashed var(--ui-text-3);
   }
 
   /* Fills that differ: half white, half grey. */

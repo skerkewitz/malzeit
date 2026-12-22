@@ -11,8 +11,8 @@ sketches stay readable and choosing is quick.
 The inspector, the quick bar and the pen's row SHALL offer six colours: black `#1e1e1e`, red
 `#e03131`, blue `#1971c2`, green `#2f9e44`, orange `#f08c00` and grey `#868e96`, where they show
 line colours (see `inspector`, `quick-bar` and "A row of choices for the active tool" in
-`tool-selection`); notes have their own colours (see `sticky-notes`). The selected colour SHALL
-look selected in each. Black SHALL be selected when the page loads.
+`tool-selection`), the quick bar in a menu; notes have their own colours (see `sticky-notes`).
+The selected colour SHALL look selected in each. Black SHALL be selected when the page loads.
 
 #### Scenario: Pick a colour
 - **WHEN** the pen is active and the user clicks the red colour in the inspector
