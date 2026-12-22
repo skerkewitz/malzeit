@@ -241,3 +241,11 @@ other texts as they are.
 #### Scenario: Undo a connector's text
 - **WHEN** the user writes "1" at an arrow's start and "reads" on its line, slides "reads" along the line and presses Ctrl+Z twice
 - **THEN** the arrow still shows "1" at its start and has no text on its line
+
+### Requirement: One change for a connected object
+Adding an object and the connector to it, by a click on a dot or from the menu at an arrow's end (see
+`connect-from-dots`), SHALL be one change. The text written in it afterwards SHALL be a change of its own.
+
+#### Scenario: Undo a connected copy
+- **WHEN** the user clicks a dot of a rectangle, types "Two", presses Escape and then Ctrl+Z twice
+- **THEN** the first Ctrl+Z empties the copy, and the second takes away the copy and its connector together

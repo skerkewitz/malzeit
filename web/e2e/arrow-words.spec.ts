@@ -164,11 +164,11 @@ test("A word by keyboard: Tab reaches it and Enter picks it", async ({ board, pa
   await expect(field(board)).toHaveCount(0);
 });
 
-test("What a word's tooltip says: the rule, or what to do first", async ({ board }) => {
+test("What a word's tooltip says: its meaning and the rule, or what to do first", async ({ board }) => {
   await boxes(board);
   expect(await board.tip(word(board, "reads"))).toBe('Write "reads" on the arrow First draw an arrow from one object to another');
   await board.drag(AB);
-  expect(await board.tip(word(board, "reads"))).toBe('Write "reads" on the arrow The arrow starts at whoever acts: Service reads Database');
+  expect(await board.tip(word(board, "reads"))).toBe('Write "reads" on the arrow Gets data from what it points at. The arrow starts at whoever acts: Service reads Database');
   expect(await board.tip(word(board, "Own…"))).toContain("[Enter]");
 });
 

@@ -26,7 +26,7 @@
   import Button from "./Button.svelte";
   import Icon from "./Icon.svelte";
   import Popup from "./Popup.svelte";
-  import type { Tip } from "./tooltip";
+  import type { Tip } from "./tooltip.svelte";
 
   let {
     items,
@@ -58,7 +58,7 @@
   {#if option}
     <span role="separator"></span>
     <Button role="menuitemcheckbox" aria-checked={option.on} name={option.label} onclick={() => option.set(!option.on)}>
-      <span class="box" class:on={option.on}>{#if option.on}<Icon name="check" size={12} />{/if}</span>
+      <span class={["box", { on: option.on }]}>{#if option.on}<Icon name="check" size={12} />{/if}</span>
       <span class="label">{option.label}</span>
     </Button>
   {/if}

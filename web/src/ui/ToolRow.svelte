@@ -1,10 +1,10 @@
 <script lang="ts">
   // The row of choices hanging below the toolbar while the pen, the shape tool or the connector
-  // tool is active (tool-selection spec, "A row of choices for the active tool"): the six shapes;
+  // tool is active (tool-selection spec, "A row of choices for the active tool"): the shapes,
+  // with a meaning and plain;
   // Line, Arrow, the routes of new connectors and the words for the arrow drawn last; the pen's colours, widths (as in the quick bar) and
   // the recognition switch. The Mermaid button opens a row of diagram types in its place. Its buttons call the same engine methods as the inspector, so both show one state.
-  import { DIAGRAM_TYPES, type Engine, type EngineState } from "../engine";
-  import { ARROW_RULE, ARROW_WORDS } from "./arrowWords";
+  import { ARROW_RULE, ARROW_WORDS, DIAGRAM_TYPES, type Engine, type EngineState } from "../engine";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
   import ChoiceRow from "./ChoiceRow.svelte";
@@ -12,7 +12,7 @@
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
   import StyleControls from "./StyleControls.svelte";
   import { toolStyle } from "./styleChoice";
-  import { KINDS, ROUTE_CHOICES } from "./styleLists";
+  import { KIND_GROUPS, ROUTE_CHOICES } from "./styleLists";
   import { rowOf } from "./toolRow";
 
   let {
@@ -57,17 +57,28 @@
     {/each}
   </div>
 {:else if row}
-  <div class="row ui-panel" role="toolbar" aria-label={names[row]}>
+  <div class={["row ui-panel", { shapes: row === "shape" }]} role="toolbar" aria-label={names[row]}>
     {#if row === "shape"}
-      <ChoiceRow look="loose" buttonClass="tool-choice" iconSize={18} items={KINDS} selected={state.shapeKind} onpick={(shapeKind) => engine.applyStyle({ shapeKind })} />
+      {#each KIND_GROUPS as group, i (group.name)}
+        {const plain = $derived(i === KIND_GROUPS.length - 1)}
+        {#if i > 0 && !plain}<span class="divider tall"></span>{/if}
+        <div class={{ plain }}>
+          <span class="ui-group-title heading" aria-hidden="true">{group.name}</span>
+          <div class="items">
+            <ChoiceRow label={group.name} look="loose" buttonClass={plain ? "tool-choice" : "tool-choice named"} iconSize={18} items={group.items} selected={state.shapeKind} onpick={(shapeKind) => engine.applyStyle({ shapeKind })}>
+              {#snippet children(item)}{#if !plain}<span>{item.name}</span>{/if}{/snippet}
+            </ChoiceRow>
+          </div>
+        </div>
+      {/each}
     {:else if row === "connector"}
       <ChoiceRow look="loose" buttonClass="tool-choice" iconSize={18} items={CONNECTORS} selected={state.connectorKind} onpick={(kind) => engine.setTool(kind)} />
       <span class="divider"></span>
       <ChoiceRow look="loose" buttonClass="tool-choice" iconSize={18} items={ROUTE_CHOICES} selected={state.connector.route} onpick={(route) => engine.applyStyle({ connector: { route } })} />
       <span class="divider"></span>
       <span class="words" role="group" aria-label="Words for the new arrow">
-        {#each ARROW_WORDS as word (word)}
-          <Button class="ui-text-btn" tip={{ label: `Write "${word}" on the arrow`, detail: wordDetail }} text={word} aria-disabled={!offered} onclick={() => pickWord(word)} />
+        {#each ARROW_WORDS as { word, says } (word)}
+          <Button class="ui-text-btn" tip={{ label: `Write "${word}" on the arrow`, detail: offered ? `${says}. ${ARROW_RULE}` : wordDetail }} text={word} aria-disabled={!offered} onclick={() => pickWord(word)} />
         {/each}
         <Button class="ui-text-btn" tip={{ label: "Write your own word", key: "Enter", detail: wordDetail }} text="Own…" aria-disabled={!offered} onclick={() => engine.writeOffered()} />
       </span>
@@ -115,6 +126,51 @@
   .row :global(.tool-choice[aria-pressed="true"]) {
     background: var(--ui-accent-soft);
     color: var(--ui-accent);
+  }
+
+  /* The two groups with a meaning side by side, the plain shapes below them. As wide as the names are
+     in the system's font: on more lines the row would cover more of the board. */
+  .shapes {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    align-items: start;
+    padding: 6px;
+  }
+
+  .heading {
+    padding: 0 6px 2px;
+  }
+
+  .items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+  }
+
+  .plain {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px solid var(--ui-line);
+  }
+
+  .plain .heading {
+    padding-bottom: 0;
+  }
+
+  .row :global(.tool-choice.named) {
+    grid-auto-flow: column;
+    gap: 5px;
+    width: auto;
+    padding: 0 7px;
+    font: inherit;
+    white-space: nowrap;
+  }
+
+  .divider.tall {
+    height: 44px;
   }
 
   .words {

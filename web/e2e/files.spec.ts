@@ -115,7 +115,7 @@ test("Everything comes back: a file holds every kind of object with all its prop
   await board.press("l");
   await board.drag([[100, 200], [300, 200]]);
   await board.press("o");
-  await board.drag([[400, 150], [550, 250]]);
+  await board.drag([[400, 180], [550, 280]]);
   await board.press("t");
   await board.click(100, 400);
   await page.keyboard.type("Hello");

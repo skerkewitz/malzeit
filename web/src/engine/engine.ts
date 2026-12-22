@@ -14,6 +14,7 @@ import { isFrame, joins } from "./frames";
 import type { Grid } from "./grid";
 import { Groups } from "./groups";
 import { createKeyboard } from "./keyboard";
+import { legendFor } from "./legend";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
@@ -43,6 +44,7 @@ import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
+import type { ConnectChoice } from "./tools/dots";
 import type { Point, Recognition, TextTarget, Tool, ToolContext, ToolName } from "./tools/tool";
 import type { BoardEntry, BoardObject, ImageFit, ConnectorObject, OutlineStyle, ShapeEntry, TextPlace, View } from "./types";
 
@@ -100,6 +102,9 @@ export interface EngineState {
   /** The arrow drawn last while words are offered for it, or null (connector-text spec, "Words for a
    * new arrow"). */
   offeredArrow: string | null;
+  /** The end, on the board, of a connector drawn from a dot that waits for what comes there, or
+   * null (connect-from-dots spec, "Choose what comes at the end"). */
+  connecting: Point | null;
 }
 
 /** What Ctrl+click acts on under the pointer, a link or a box of a checklist, and where it is in
@@ -218,6 +223,9 @@ export interface Engine {
   writeOffered(): void;
   /** Whether a text or note is open for writing. */
   writing(): boolean;
+  /** Puts `choice` at the end of the connector that waits (EngineState.connecting); null leaves the
+   * end loose. */
+  connectWith(choice: ConnectChoice | null): void;
   /** The id of the object whose text or name is open for writing, or null; the others in a
    * room see it outlined (presence spec, "Who is writing"). */
   writingObject(): string | null;
@@ -273,6 +281,12 @@ export interface Engine {
    * middle of the board, selects it and asks for its editor (mermaid-diagrams spec, "Insert a
    * diagram"). */
   insertDiagram(source?: string): Promise<void>;
+  /** Adds a legend of the meanings on the board below everything on it, as one change, and brings it
+   * into view; false when nothing on the board has a meaning (shape-meanings spec, "Insert a legend"). */
+  insertLegend(): boolean;
+  /** A canvas with `objects`, which need not be on the board, drawn as the board draws them, at two
+   * pixels per board unit. */
+  draw(objects: BoardObject[]): HTMLCanvasElement | null;
   /** Calls `listener` with the patches of each change the user makes: every recorded change,
    * undo and redo, in the order made. Returns a function to stop. */
   onChange(listener: (patches: Patch[]) => void): () => void;
@@ -430,6 +444,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   /** See EngineState. */
   let offeredArrow: string | null = null;
 
+  /** The connector the user drew last, as it last looked on the board (connect-from-dots spec,
+   * "Looks like the last connector"). */
+  let lastConnector: ConnectorObject | null = null;
+
   function endOffer(): void {
     if (offeredArrow === null) return;
     offeredArrow = null;
@@ -448,13 +466,18 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     }),
     changeCount: () => ownChanges,
     commit(op: Op) {
-      applyOp(board.objects, op);
-      recordWithFollowUps(op);
+      commit(op);
+      noteConnector(op);
     },
     record(op: Op) {
       recordWithFollowUps(op);
+      noteConnector(op);
     },
-    sceneChanged,
+    sceneChanged() {
+      sceneChanged();
+      // The dots around what is written in move with it, and are on the live layer.
+      liveChanged();
+    },
     previewChanged: liveChanged,
     measure,
     editing,
@@ -476,6 +499,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     openConnectorText(id, place) {
       connectorWriter.open(id, place);
       return connectorWriter;
+    },
+    lastConnector() {
+      const now = board.objects.find((o) => o.id === lastConnector?.id);
+      return now?.type === "connector" ? now : lastConnector;
     },
     offerWords(id) {
       offeredArrow = id;
@@ -564,6 +591,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     emitState();
   }
 
+  /** Applies and records `op`, as one step. */
+  function commit(op: Op): void {
+    applyOp(board.objects, op);
+    recordWithFollowUps(op);
+  }
+
+  /** Keeps a connector that a tool added. Those that commands add, such as pasted ones, and those
+   * from the room do not come through here. */
+  function noteConnector(op: Op): void {
+    if (op.kind === "batch") op.ops.forEach(noteConnector);
+    else if (op.kind === "add") for (const { object } of op.items) if (object.type === "connector") lastConnector = object;
+  }
+
   function updateCursor(): void {
     if (gesture.kind === "pan") canvas.style.cursor = "grabbing";
     else if (keyboard.space() && gesture.kind === "none") canvas.style.cursor = "grab";
@@ -593,6 +633,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       ...summary(board.objects.filter((o) => selection.has(o.id))),
       lastPicture: images.lastPicture(),
       offeredArrow,
+      connecting: tool instanceof SelectTool ? tool.connectingAt() : null,
     };
   }
 
@@ -686,6 +727,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function boardChanged(): void {
     const present = new Set(board.objects.map((o) => o.id));
     for (const id of selection) if (!present.has(id)) selection.delete(id);
+    lastConnector = context.lastConnector();
     // The arrow that words are offered for is gone, or someone locked it.
     if (offeredArrow !== null && (!present.has(offeredArrow) || new Groups(board.objects).locked(offeredArrow))) offeredArrow = null;
     // Someone locked a part of the selection: the rest stays selected.
@@ -718,7 +760,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
    * drag is in progress. */
   function run(op: Op | null): boolean {
     if (!op || gesture.kind !== "none") return false;
-    context.commit(op);
+    commit(op);
     return true;
   }
 
@@ -806,7 +848,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     };
     const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick, style.textMarkdown);
     if (!op || op.kind !== "batch") return 0;
-    context.commit(op);
+    commit(op);
     selection.clear();
     for (const id of next) selection.add(id);
     context.selectionChanged();
@@ -903,7 +945,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setTool("select");
     // Not through `run`: a paste that had to wait for Mermaid lands also while a drag goes on.
     const op = add(board.objects, added);
-    if (op) context.commit(op);
+    if (op) commit(op);
     selection.clear();
     for (const o of added) selection.add(o.id);
     context.selectionChanged();
@@ -1128,6 +1170,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const onPointerLeave = () => {
     pointer = null;
     context.targetHovered(null);
+    tool.leave?.();
   };
   canvas.addEventListener("pointerleave", onPointerLeave);
   // On the container, so the wheel also zooms over the text field.
@@ -1276,6 +1319,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     writing() {
       return editing.size > 0;
     },
+    connectWith(choice) {
+      if (tool instanceof SelectTool) tool.connect(choice);
+    },
     writingObject() {
       return editing.values().next().value ?? null;
     },
@@ -1313,6 +1359,17 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       });
     },
     insertDiagram,
+    insertLegend() {
+      const legend = legendFor(board.objects, measure);
+      if (!run(add(board.objects, legend))) return false;
+      const { x, y, w, h } = boundsOf(legend, measure)!;
+      // Within the margin that showAll leaves, where the controls are.
+      const [left, top] = toCanvas(view, SHOW_ALL_MARGIN, SHOW_ALL_MARGIN);
+      const [right, bottom] = toCanvas(view, size.width - SHOW_ALL_MARGIN, size.height - SHOW_ALL_MARGIN);
+      if (x < left || y < top || x + w > right || y + h > bottom) this.showAll();
+      return true;
+    },
+    draw: (objects) => drawPng(objects, measure, "transparent"),
     setSnapToObjects,
     setKeepFirst,
     setGrid,

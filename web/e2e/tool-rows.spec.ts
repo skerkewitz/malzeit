@@ -2,7 +2,7 @@
 // (tool-selection spec, "A row of choices for the active tool"), its place and that it does not
 // draw (page-layout), the routes in the connector's row (shape-tools), the pen's colours and
 // widths (drawing-style) and the recognition switch in two places (shape-recognition).
-import { ARROW_WORDS } from "../src/ui/arrowWords";
+import { ARROW_WORDS } from "../src/engine/arrowWords";
 import { expect, test, toolbar } from "./fixtures";
 
 const ROWS = ["Pen choices", "Shapes", "Connector choices"] as const;
@@ -19,7 +19,7 @@ test("The arrow opens the row: the arrow beside the connector picks it and shows
   await board.button("Choose the connector").click();
   expect(await board.tool()).toBe("Connector");
   const names = await board.toolRow("Connector choices").getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? el.textContent));
-  expect(names).toEqual(["Line", "Arrow", "Straight", "Elbow", "Curved", ...ARROW_WORDS, "Own…"]);
+  expect(names).toEqual(["Line", "Arrow", "Straight", "Elbow", "Curved", ...ARROW_WORDS.map((w) => w.word), "Own…"]);
   await expect(board.toolRow("Connector choices").getByRole("button", { name: "Arrow", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(board.toolRow("Connector choices").getByRole("button", { name: "Straight", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
@@ -42,9 +42,9 @@ test("The row under the toolbar: centred below it, without touching it", async (
 
 test("The quick bar keeps clear of the row: P hides the quick bar and shows the pen's row", async ({ board }) => {
   await board.press("r");
-  await board.drag([[300, 150], [500, 250]]);
+  await board.drag([[300, 200], [500, 300]]);
   await board.press("v");
-  await board.click(300, 200);
+  await board.click(300, 250);
   await expect(board.quickBar()).toBeVisible();
   for (const name of ROWS) await expect(board.toolRow(name)).toHaveCount(0);
   await board.press("p");

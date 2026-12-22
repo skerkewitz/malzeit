@@ -25,17 +25,18 @@ about 95% of the time.
 **Place a control by how often it is used.** What is used all the time is closest to the work:
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
 sits at the edge: zoom and undo at the bottom left, the inspector on the right. What is used a
-few times a session goes into the menu at the top left: open, save, export, a new board or room.
+few times a session goes into the menu at the top left: open, save, export, a legend, a new board or room, and
+the help on what shapes mean.
 The version is the menu's last item, with the longer one on the server's page `/info`.
 
-**One button for a family of tools.** The six shapes, with Square and Circle, share one toolbar button with one key,
+**One button for a family of tools.** All shapes share one toolbar button with one key,
 `R`: the button shows the shape last chosen. Line and arrow share the connector button the same
 way: `L` and `A` pick it with Line or Arrow, and it shows the one last chosen.
 The toolbar stays short, and a sketch that needs many boxes of one kind needs one choice.
 
 **The active tool's choices in a row below the toolbar.** While the pen, the shape tool or the
 connector tool is active, a second row hangs centred below the toolbar, in the look of a
-floating panel, with that tool's choices all visible: the six shapes, Square and Circle; Line, Arrow, the three
+floating panel, with that tool's choices all visible: the shapes; Line, Arrow, the three
 routes for new connectors and the words for arrows; the pen's six colours, its width and the recognition switch. One
 click picks, the chosen ones look pressed, and the row goes away with another tool. The small
 arrow beside the pen, shape and connector buttons picks the tool and so opens its row; it
@@ -43,6 +44,12 @@ opens no menu. The row is a shortcut to the inspector's tool section, which stay
 view: both show the same style, and fills, outlines and heads are only in the inspector. The
 recognition switch is one switch shown in two places, at the end of the toolbar and in the
 pen's row.
+
+**Shapes by what they mean, then the plain ones.** Wherever a shape is chosen, the seven with a meaning
+come first, under "What happens" and "What exists", and the plain shapes below. The headings teach the
+difference while people pick. The tool's row and the quick bar's menu write the names out; the inspector and
+the menu at an arrow's end have icons with tooltips, because they have less room. The tooltip of a shape with a meaning says in a sentence
+what it stands for, the same sentence as in the help and in a legend.
 
 The words in the connector tool's row are the one part that is about an object already drawn: a click
 puts a word on the arrow drawn last. They are grey while there is none, so that nothing moves when they
@@ -105,6 +112,13 @@ by shapes, images and notes and set seldom; it is not in the quick bar. The Mark
 two buttons Markdown and Plain, is changed seldom and is only in the inspector too: for notes below
 the note colours, for shapes, connectors and texts with their other text settings. There a shape's text
 alignment, left or centre, stands between the text size and the text fit.
+
+**The dots around a shape draw the next one.** A selected shape or note has a dot outside each side, for
+growing a diagram without a change of tool: a click adds a connected copy, a drag a connector. They are on
+the canvas and not in a bar because their place says where the next shape goes. They stay while the text is
+written, so that nobody has to leave the text first. Their blue is not the handles', which resize. The
+quick bar keeps clear of them. What to add at the end of a connector dropped on the empty board is a menu
+at that end, where the hand is, and it goes away with Escape or a press beside it.
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
@@ -194,8 +208,8 @@ Build it from the shared components in `web/src/ui/`, so that it behaves like th
   with the arrow keys.
 - `Dialog.svelte` is a modal dialog: its title, its opening and closing, and the answer Escape gives.
 
-Every control gets a tooltip, never a `title`: `tip` on a `Button`, and `use:tooltip` from
-`web/src/ui/tooltip.ts` on what is no button.
+Every control gets a tooltip, never a `title`: `tip` on a `Button`, and `{@attach tooltip(…)}` from
+`web/src/ui/tooltip.svelte.ts` on what is no button.
 Something on the board that does more than its object, such as a link in a note, gets the same
 tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link
 (ADR-6HWPPGJK) and ticks a box of a checklist (ADR-6HX080GS), so that a plain click still picks

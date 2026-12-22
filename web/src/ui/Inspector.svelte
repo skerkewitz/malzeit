@@ -38,7 +38,7 @@
   import { copyText } from "./copy";
   import Button from "./Button.svelte";
   import { KEYS } from "./keys";
-  import { tooltip } from "./tooltip";
+  import { tooltip } from "./tooltip.svelte";
   import FrameFields from "./FrameFields.svelte";
   import ImageFields from "./ImageFields.svelte";
   import PeopleRow from "./PeopleRow.svelte";
@@ -191,7 +191,7 @@
   </div>
 {/snippet}
 
-<aside class="inspector" class:collapsed aria-label="Inspector" style:width={collapsed ? null : `${INSPECTOR_WIDTH}px`}>
+<aside class={["inspector", { collapsed }]} aria-label="Inspector" style:width={collapsed ? null : `${INSPECTOR_WIDTH}px`}>
   {#if collapsed}
     {#if inRoom}<PeopleRow {people} {you} {following} {onfollow} />{/if}
     {@render share()}
@@ -236,7 +236,7 @@
         {#if kept}
           <section>
             <h3 class="ui-title">Size</h3>
-            <label class="check-row" use:tooltip={{ label: "Keep proportions", detail: "Width and height keep their ratio when resized" }}>
+            <label class="check-row" {@attach tooltip(() => ({ label: "Keep proportions", detail: "Width and height keep their ratio when resized" }))}>
               <input type="checkbox" checked={kept.all} indeterminate={kept.mixed} onchange={(e) => engine.applyStyle({ keepRatio: e.currentTarget.checked })} />
               Keep proportions
             </label>
@@ -263,7 +263,7 @@
                 />
               {/each}
             </div>
-            <label class="check-row" use:tooltip={{ label: KEEP_FIRST.label, detail: KEEP_FIRST.detail }}>
+            <label class="check-row" {@attach tooltip(() => ({ label: KEEP_FIRST.label, detail: KEEP_FIRST.detail }))}>
               <input type="checkbox" checked={es.keepFirst} onchange={(e) => engine.setKeepFirst(e.currentTarget.checked)} />
               {KEEP_FIRST.label}
             </label>

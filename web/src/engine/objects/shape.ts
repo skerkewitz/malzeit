@@ -1,7 +1,7 @@
 // A shape of any kind, with its fill and text, and a rectangle's corners (shapes.ts holds the
 // kinds).
 import { distanceToPolyline, placed, pointInLoop } from "../box";
-import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, FILL_PATTERN, isFilled, isShapeKind, shapeFormatted, shapePaths, shapePolygon, shapeTextLayout } from "../shapes";
+import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, FILL_PATTERN, isFilled, isFormMeaning, isShapeKind, shapeFormatted, shapePaths, shapePolygon, shapeTextLayout } from "../shapes";
 import { drawRich } from "../richText";
 import type { ShapeObject } from "../types";
 import { boxIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
@@ -11,7 +11,8 @@ export const shape: ObjectDefinition<ShapeObject> = {
   /** The `rect` and `ellipse` objects of 0.2.0 and older become shapes this way (ADR-6HPC35GD),
    * and a rounded box of format 12 and older a rectangle with the radius it was drawn with
    * (ADR-6HVT8MTV). Only rectangles draw a radius; one left on another kind, as by a change of
-   * kind and a change of radius meeting in a room, is kept and not drawn. */
+   * kind and a change of radius meeting in a room, is kept and not drawn. So is a meaning whose
+   * form the shape does not have; it does not count (`meaningOf`). */
   check(raw) {
     const held = raw.type === "shape" ? raw.shape : raw.type;
     const old = held === "roundrect";
@@ -22,10 +23,14 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const marked = markdownIn(raw);
     if (!line || !box || !kept || !marked || !isShapeKind(kind)) return null;
     const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked };
-    const { fill, outline, text, textSize, fit, textAlign } = raw;
+    const { meaning, fill, outline, text, textSize, fit, textAlign } = raw;
     const radius = old && raw.radius === undefined ? cornerRadius(box.w, box.h) : checkedCorners(raw.radius);
     if (radius === null) return null;
     if (radius !== undefined) shape.radius = radius;
+    if (meaning !== undefined) {
+      if (!isFormMeaning(meaning)) return null;
+      shape.meaning = meaning;
+    }
     if (fill !== undefined) {
       if (typeof fill !== "string" || !FILL_PATTERN.test(fill)) return null;
       shape.fill = fill.toLowerCase();

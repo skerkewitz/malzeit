@@ -12,7 +12,7 @@
       {#if hasCopy}This browser kept a copy of the room's board, which you can share as a new room.{/if}
     </p>
     <div class="buttons">
-      <button type="button" class:primary={!hasCopy} onclick={() => answer("own")}>Go to my board</button>
+      <button type="button" class={{ primary: !hasCopy }} onclick={() => answer("own")}>Go to my board</button>
       {#if hasCopy}
         <button type="button" class="primary" onclick={() => answer("share")}>Share the copy</button>
       {/if}

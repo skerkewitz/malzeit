@@ -100,12 +100,16 @@ export interface ConnectorObject extends Arranged {
   markdown?: true;
 }
 
-/** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV). */
-export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud";
+/** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV and ADR-6HXYHFKM). */
+export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document";
+/** The meanings that draw a form a plain shape has too, so that the shape holds them beside its
+ * form (shape-meanings spec). A person and a document have forms of their own, which say it. */
+export type FormMeaning = "start" | "step" | "decision" | "system" | "store";
 /** What the shape chooser offers (shape-tools spec, "Six shapes", "Square and Circle"): the
  * kinds; the rounded box, a rectangle that starts with round corners; Square and Circle, a
- * rectangle and an ellipse that start with equal sides and keep their proportions. */
-export type ShapeEntry = ShapeKind | "roundrect" | "square" | "circle";
+ * rectangle and an ellipse that start with equal sides and keep their proportions; and the shapes
+ * with a meaning. */
+export type ShapeEntry = ShapeKind | "roundrect" | "square" | "circle" | FormMeaning;
 /** A rectangle's corner radius in canvas units: one for all four corners, or one per corner,
  * top left, top right, bottom right, bottom left (shape-tools spec, "Corner radius"). */
 export type Corners = number | [number, number, number, number];
@@ -123,6 +127,8 @@ export interface ShapeObject extends Arranged {
   id: string;
   type: "shape";
   shape: ShapeKind;
+  /** What it stands for; counts only while the shape has that meaning's form (`meaningOf`). */
+  meaning?: FormMeaning;
   x: number;
   y: number;
   w: number;

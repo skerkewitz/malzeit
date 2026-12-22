@@ -114,7 +114,8 @@ row of diagram types without inserting anything. The active tool's own row SHALL
 ### Requirement: Words in the connector tool's row
 The connector tool's row SHALL also hold the seven words of "Words for a new arrow" (`connector-text`) and
 Own…, which does what Enter does there. They SHALL be grey and do nothing while no words are offered.
-Their tooltips SHALL say that an arrow starts at whoever acts, or, while grey, what to do first. In a
+Their tooltips SHALL say what the word means and that an arrow starts at whoever acts, or, while grey, what
+to do first. In a
 window too narrow for one line, the row SHALL wrap and stay inside the board's area.
 
 #### Scenario: Grey until an arrow is drawn
@@ -123,7 +124,7 @@ window too narrow for one line, the row SHALL wrap and stay inside the board's a
 
 #### Scenario: What a word's tooltip says
 - **WHEN** words are offered and the pointer rests on "reads"
-- **THEN** the tooltip says "The arrow starts at whoever acts: Service reads Database"
+- **THEN** the tooltip says "Gets data from what it points at" and "The arrow starts at whoever acts: Service reads Database"
 
 #### Scenario: Own word from the row
 - **WHEN** words are offered and the user clicks Own… and types "asks"

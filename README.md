@@ -6,8 +6,9 @@ board with colleagues so that everyone draws on it at the same time. It runs on 
 server your team shares, with nothing but Python 3 and contacts no service outside, unless you turn on
 [short links](#short-links-for-a-demo).
 
-**State:** prototype. You can draw with a pen, lines, arrows, text and six shapes (rectangle,
-ellipse, diamond, rounded box, cylinder, cloud), squares and circles that keep their proportions,
+**State:** prototype. You can draw with a pen, lines, arrows, text and six plain shapes (rectangle,
+ellipse, diamond, rounded box, cylinder, cloud), seven shapes that say what they stand for (start / end, step,
+decision, person, system, data store, document), squares and circles that keep their proportions,
 with a fill, a dashed or dotted outline, rounded corners of any radius on rectangles, and text inside,
 let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, bend them through as many control points as needed and write on them, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
@@ -46,9 +47,9 @@ below is for a server that stays up and that a team shares.
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
 drag with the left mouse button. A tool stays active until you pick another. While the pen, the
 shape tool or the connector tool is active, a row below the toolbar shows its choices: the six
-colours, the width and the recognition switch for the pen, the six shapes with Square and Circle, and Line, Arrow
+colours, the width and the recognition switch for the pen, the shapes, with a meaning and plain, and Line, Arrow
 and the three routes for connectors, with seven words to put on the arrow just drawn. The menu at the
-top left opens, saves and exports boards, starts a new one and shows malzeit's version, next to the board's name; zoom
+top left opens, saves and exports boards, inserts a legend, explains what shapes mean, starts a new one and shows malzeit's version, next to the board's name; zoom
 undo and the switches for grid and snapping are at the bottom left, and the inspector on the right shows everything about the
 selection.
 
@@ -58,7 +59,7 @@ selection.
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
 | `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar |
-| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses one of six shapes, or Square or Circle, which draw equal sides without Shift; `R` keeps the last one |
+| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, or Square or Circle, which draw equal sides without Shift; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
 | `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do. After an arrow between two objects, one click in the tool's row puts a word on it, such as "calls" or "reads", and Enter opens it for a word of your own; Word in the quick bar does it for any line or arrow. An arrow starts at whoever acts: "Service reads Database" points to the database |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
@@ -81,6 +82,13 @@ in the middle of the shape in its outline colour. In the inspector it can shrink
 default), make the shape grow downwards, or run out of the shape. Its text is centred,
 or aligned left when the inspector says so. The inspector and the quick
 bar also change a selected shape's kind and fill; the inspector its outline style and text size.
+Seven shapes have a meaning. Start / end, Step and Decision say what happens; Person, System, Data store and
+Document say what exists. The meaning is saved with the shape and shown when it is selected. Picking a
+plain shape, or other corners, takes it away. A shape needs no meaning: `R` starts with the plain rectangle.
+What shapes mean, in the menu at the top left, explains each of them and the words for arrows with an example.
+Insert legend puts a legend of those used on the board below the drawing, for whoever gets the exported
+picture. It is made once: after using another meaning, delete it and insert it again.
+
 A rounded box is a rectangle that starts with a corner radius of 16. The radius of selected
 rectangles is in the quick bar as None, Small, Large and Pill, and in the inspector as one number
 for all corners, with a button that opens a field for each corner; it stays the same when the
@@ -93,7 +101,8 @@ line sits in a gap of the line, or beside a line too short for one, and can be d
 near the middle it snaps there unless Ctrl is held. The texts at the ends place themselves beside
 the line. All three share the line's colour, a text size and the Markdown switch in the inspector.
 
-A board saved with only plain rectangles and ellipses opens in older versions of malzeit.
+Every board is saved in the newest file format, so an older malzeit may refuse a board a newer one saved:
+0.9.1 and older do not open boards of 0.10.0. A newer malzeit opens the boards of every older one.
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
@@ -167,6 +176,14 @@ typed, and a heading in a text is larger than the text's size. Diagrams and imag
 look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
 (Command on macOS), as do the buttons at the bottom left. One eraser drag is one change, and so
 is one move or resize.
+
+A selected shape or note has four blue dots around it, which draw the next one. Rest on a dot to
+see what a click adds: an empty copy on that side, connected by an arrow and open for writing.
+Drag from a dot to another object to connect the two, or to the empty board to choose what comes
+at the end: the same again (Enter), a text, a note or a shape; Escape leaves the arrow as it is.
+The dots stay while you write, so you can go on to the next shape without Escape. The arrow looks
+like the last line or arrow you drew. While you drag an end near an object, the middles of its
+sides show, and the end snaps to one that is close; hold Ctrl to put it anywhere.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and the width (a text size for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),

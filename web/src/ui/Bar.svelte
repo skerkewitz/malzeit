@@ -9,9 +9,8 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
+  import { ARROW_RULE, ARROW_WORDS, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
-  import { ARROW_RULE, ARROW_WORDS } from "./arrowWords";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
   import ChoiceMenu from "./ChoiceMenu.svelte";
@@ -22,8 +21,8 @@
   import MoreMenu, { type MoreItem } from "./MoreMenu.svelte";
   import StyleControls from "./StyleControls.svelte";
   import { objectsStyle } from "./styleChoice";
-  import { tooltip } from "./tooltip";
-  import { BANDS, barPlace, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
+  import { tooltip } from "./tooltip.svelte";
+  import { BANDS, barPlace, DOTS_GAP, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
 
   let {
     engine,
@@ -115,7 +114,7 @@
 
   /** Writing one's own word opens the text of a connector, so it is offered for one alone. */
   const OWN = "own word";
-  let words: Choice[] = $derived([...ARROW_WORDS.map((word) => ({ value: word, name: word })), ...(ids.length === 1 ? [{ value: OWN, name: "Own…", key: "Enter" }] : [])]);
+  let words: Choice[] = $derived([...ARROW_WORDS.map(({ word }) => ({ value: word, name: word })), ...(ids.length === 1 ? [{ value: OWN, name: "Own…", key: "Enter" }] : [])]);
   /** The text on the line that all the connectors share. */
   let word = $derived.by(() => {
     const texts = new Set(objects.map((o) => (o.type === "connector" ? o.text : undefined)));
@@ -195,8 +194,9 @@
 
   let barW = $state(0);
   let barH = $state(0);
-  let shown = $derived(!hidden && objects.length > 0 && (pinned ? !dragged : box !== null && onScreen(box, area) && !busy));
-  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, BANDS) : null);
+  let shown = $derived(!hidden && objects.length > 0 && (pinned ? !dragged : box !== null && onScreen(box, area) && !busy && !es.connecting));
+  let dotted = $derived(live && !locked && objects.length === 1 && (objects[0].type === "shape" || objects[0].type === "note"));
+  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, BANDS, dotted ? DOTS_GAP : undefined) : null);
   let bar: Rect | null = $derived.by(() => {
     if (at) return { ...keepInside(at, { w: barW, h: barH }, area), w: barW, h: barH };
     return auto ? { x: auto.x, y: auto.y, w: barW, h: barH } : null;
@@ -256,8 +256,7 @@
 
 {#if shown && bar}
   <div
-    class="bar ui-panel"
-    class:ui-pinned={pinned}
+    class={["bar ui-panel", { "ui-pinned": pinned }]}
     role="toolbar"
     aria-label={pinned ? "Pinned quick bar" : "Quick bar"}
     style:left="{bar.x}px"
@@ -267,7 +266,7 @@
   >
     <!-- The grip moves the bar by pointer only; the keyboard needs no moving. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <span class="ui-grip" use:tooltip={{ label: "Drag to move" }} onpointerdown={(e) => grab(e, bar, area, onmove)}><Icon name="grip" size={14} /></span>
+    <span class="ui-grip" {@attach tooltip(() => ({ label: "Drag to move" }))} onpointerdown={(e) => grab(e, bar, area, onmove)}><Icon name="grip" size={14} /></span>
     {#if locked}
       <Button class="ui-text-btn" tip={{ label: "Unlock", key: KEYS.lock, detail: "Locked objects cannot be changed" }} icon="unlock" iconSize={14} text="Unlock" onclick={arrange("unlock")} />
     {:else}
@@ -278,7 +277,7 @@
         </ChoiceMenu>
       {/if}
       {#if info.diagram}
-        {@const diagram = info.diagram}
+        {const diagram = $derived(info.diagram)}
         {#if isMindmap(diagram.source)}
           <Button
             class="ui-text-btn"
@@ -315,7 +314,7 @@
           />
         {/if}
       {:else if info.frame}
-        {@const frame = info.frame}
+        {const frame = $derived(info.frame)}
         <Button
           class="ui-text-btn"
           tip={{ label: "Grids", detail: popPinnedHere ? "Pinned for this frame" : "The layout grids inside this frame, for everyone" }}

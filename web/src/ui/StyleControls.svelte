@@ -15,7 +15,7 @@
   import ChoiceRow from "./ChoiceRow.svelte";
   import Icon from "./Icon.svelte";
   import type { StyleChoice } from "./styleChoice";
-  import { ALIGNS, CORNERS, DASHES, ENDS, FILLS, FITS, headIcon, KINDS, LINE_COLORS, nameOf, NOTE_FILLS, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS } from "./styleLists";
+  import { ALIGNS, CORNERS, DASHES, ENDS, FILLS, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, LINE_COLORS, nameOf, NOTE_FILLS, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -95,7 +95,7 @@
 
 {#snippet colorButton()}
   <ChoiceMenu label="Line colour" tip={{ label: "Line colour", detail: nameOf(LINE_COLORS, choice.color) }} items={LINE_COLORS} selected={choice.color} onpick={(color) => onchange({ color })} triggerClass="ui-icon-btn ui-small menu-btn">
-    {#snippet trigger()}<span class="ring" class:mixed={choice.color === null} style:border-color={choice.color ?? undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
+    {#snippet trigger()}<span class={["ring", { mixed: choice.color === null }]} style:border-color={choice.color ?? undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
   </ChoiceMenu>
 {/snippet}
 
@@ -121,17 +121,17 @@
 
 {#if choice.kind && layout === "bar"}
   {#if shape && choice.onlyShapes}
-    <ChoiceMenu label="Shape" tip={{ label: "Shape", detail: nameOf(KINDS, shape.kind) }} items={KINDS} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} triggerClass="ui-icon-btn ui-small menu-btn">
-      {#snippet trigger()}<Icon name={shape?.kind ?? "shapes"} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
+    <ChoiceMenu label="Shape" tip={{ label: "Shape", detail: nameOf(KINDS, shape.kind) }} groups={KIND_GROUPS} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} triggerClass="ui-icon-btn ui-small menu-btn">
+      {#snippet trigger()}<Icon name={kindIcon(shape?.kind ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
-    {@const fill = shape.fill}
+    {const fill = $derived(shape.fill)}
     <ChoiceMenu label="Fill" tip={{ label: "Fill", detail: fillName(fill) }} items={FILLS} selected={fill} onpick={pickFill} triggerClass="ui-icon-btn ui-small menu-btn">
-      {#snippet trigger()}<span class="ui-color fill" class:ui-none={fill === "none"} class:ui-mixed={fill === null} style:background={fill && fill !== "none" ? fill : undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
+      {#snippet trigger()}<span class={["ui-color fill", { "ui-none": fill === "none", "ui-mixed": fill === null }]} style:background={fill && fill !== "none" ? fill : undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
     {#if colorFirst}{@render colorButton()}{/if}
     {#if shape.corners && shape.onlyRects}
-      {@const all = allCorners(shape.corners)}
-      {@const preset = CORNERS.find((c) => c.value === all)}
+      {const all = $derived(allCorners(shape.corners))}
+      {const preset = $derived(CORNERS.find((c) => c.value === all))}
       <ChoiceMenu label="Corners" tip={{ label: "Corners", detail: preset?.name ?? (all === null ? "Mixed" : String(all)) }} items={CORNERS} selected={preset?.value ?? null} onpick={(radius) => onchange({ radius })} triggerClass="ui-icon-btn ui-small menu-btn">
         {#snippet trigger()}<Icon name={preset?.icon ?? "roundrect"} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
       </ChoiceMenu>
@@ -159,7 +159,7 @@
     <span class="ui-divider"></span>
     <WidthMenu value={choice.width} onwidth={(width) => onchange({ width })} {onpreview} />
   {:else if choice.kind === "line" && choice.texts}
-    {@const size = choice.texts.size}
+    {const size = $derived(choice.texts.size)}
     <span class="ui-divider"></span>
     <ChoiceMenu label="Text size" tip={{ label: "Text size", detail: nameOf(SIZES, size) }} items={SIZES} selected={size} onpick={(textSize) => onchange({ textSize })} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}{@render sizeLetter(size ?? 24)}<Icon name="chevronDown" size={10} />{/snippet}
@@ -167,10 +167,12 @@
   {/if}
 {:else if choice.kind}
   {#if shape}
-    <div class="ui-row style-row">
-      <span class="ui-key">Shape</span>
-      <ChoiceRow label="Shape" look="fours" iconSize={15} items={KINDS} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} />
-    </div>
+    {#each KIND_GROUPS as group, i (group.name)}
+      <div class="ui-row style-row">
+        <span class="ui-key">{["Happens", "Exists", "Plain"][i]}</span>
+        <ChoiceRow label={group.name} look="fours" iconSize={15} items={group.items} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} />
+      </div>
+    {/each}
   {/if}
   <div class="ui-row style-row">
     <span class="ui-key">{choice.kind === "note" ? "Fill" : "Colour"}</span>
@@ -215,8 +217,8 @@
       <ChoiceRow label="Outline style" items={OUTLINES} selected={shape.outline} onpick={(outline) => onchange({ outline })} />
     </div>
     {#if shape.corners}
-      {@const corners = shape.corners}
-      {@const all = allCorners(corners)}
+      {const corners = $derived(shape.corners)}
+      {const all = $derived(allCorners(corners))}
       <div class="ui-row style-row">
         <span class="ui-key">Corners</span>
         <div class="corners">

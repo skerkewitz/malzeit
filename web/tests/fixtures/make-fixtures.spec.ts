@@ -319,6 +319,11 @@ test("make the fixtures of this version", async ({ page }) => {
     await drag(page, [[360, 80], [440, 80]]);
     await page.keyboard.press("Escape");
   }
+  // From format 16: a decision, whose meaning is kept beside its form, and a person.
+  for (const [name, points] of [["Decision", [[160, 520], [280, 600]]], ["Person", [[600, 240], [680, 360]]]] as [string, [number, number][]][]) {
+    await page.keyboard.press("r");
+    if (await press(page, name)) await drag(page, points);
+  }
   await page.keyboard.press("v");
   await frame(page);
 

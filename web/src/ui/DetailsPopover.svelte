@@ -19,7 +19,7 @@
   import Button from "./Button.svelte";
   import FrameGrids from "./FrameGrids.svelte";
   import Icon from "./Icon.svelte";
-  import { tooltip } from "./tooltip";
+  import { tooltip } from "./tooltip.svelte";
   import ImageFields from "./ImageFields.svelte";
 
   let {
@@ -54,9 +54,7 @@
 </script>
 
 <div
-  class="popover ui-panel"
-  class:ui-pinned={pinned}
-  class:flash
+  class={["popover ui-panel", { "ui-pinned": pinned, flash }]}
   role="dialog"
   aria-label={isImage ? "Image details" : "Frame grids"}
   style:left="{x}px"
@@ -67,7 +65,7 @@
   <div class="head">
     <!-- The grip moves the popover by pointer only; the keyboard needs no moving. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <span class="ui-grip" use:tooltip={{ label: "Drag to move" }} onpointerdown={ongrab}><Icon name="grip" size={14} /></span>
+    <span class="ui-grip" {@attach tooltip(() => ({ label: "Drag to move" }))} onpointerdown={ongrab}><Icon name="grip" size={14} /></span>
     <h3 class="ui-title">{isImage ? "Image" : "Grids"}</h3>
     <span class="title">{subject.kind === "image" ? subject.image.name : subject.frame.name}</span>
     <Button

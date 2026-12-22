@@ -58,7 +58,7 @@ test.describe("The quick bar at the selection", () => {
     await select(board, 400, 350);
     const b = await box(board.quickBar());
     expect(b.y + b.height).toBeLessThanOrEqual(300);
-    expect(b.y + b.height).toBeGreaterThan(270);
+    expect(b.y + b.height).toBeGreaterThan(260);
     expect(Math.abs(b.x + b.width / 2 - 480)).toBeLessThan(2);
   });
 
@@ -68,7 +68,7 @@ test.describe("The quick bar at the selection", () => {
     await select(board, 400, 120);
     const b = await box(board.quickBar());
     expect(b.y).toBeGreaterThanOrEqual(170);
-    expect(b.y).toBeLessThan(200);
+    expect(b.y).toBeLessThan(210);
   });
 
   test("Hidden while moving: no bar during the drag, then above the new place", async ({ board, page }) => {
@@ -84,7 +84,7 @@ test.describe("The quick bar at the selection", () => {
     await board.frame();
     const b = await box(board.quickBar());
     expect(b.y + b.height).toBeLessThanOrEqual(400);
-    expect(b.y + b.height).toBeGreaterThan(370);
+    expect(b.y + b.height).toBeGreaterThan(360);
   });
 
   test("the bar follows the view", { tag: "@regression" }, async ({ board, page }) => {
@@ -351,7 +351,7 @@ test.describe("Shapes in the quick bar", () => {
     expect(await board.tip(bar.getByRole("button", { name: "Fill" }))).toBe("Fill Light blue");
     await bar.getByRole("button", { name: "Shape" }).click();
     const kinds = page.getByRole("menu", { name: "Shape" }).getByRole("menuitemradio");
-    await expect(kinds).toHaveCount(8);
+    await expect(kinds).toHaveCount(15);
     for (const checked of await kinds.evaluateAll((els) => els.map((el) => el.getAttribute("aria-checked")))) expect(checked).toBe("false");
     await board.press("Escape");
     await expect(kinds).toHaveCount(0);

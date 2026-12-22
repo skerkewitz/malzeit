@@ -8,9 +8,9 @@ import { polySegs, sample, type Seg } from "./path";
 import { layoutRich, type PlacedText } from "./richText";
 import { LINE_HEIGHT, type Measure } from "./text";
 import { blockHeight, layoutText, type TextLayout } from "./textLayout";
-import type { Corners, ShapeEntry, ShapeKind, ShapeObject, TextAlign, TextFit } from "./types";
+import type { Corners, FormMeaning, ShapeEntry, ShapeKind, ShapeObject, TextAlign, TextFit } from "./types";
 
-/** The entries of the chooser in the order it shows them; the rounded box and Square are
+/** The plain entries of the chooser in the order it shows them; the rounded box and Square are
  * rectangles, Circle an ellipse (shape-tools spec, "Square and Circle"). */
 export const SHAPE_KINDS: readonly { kind: ShapeEntry; name: string }[] = [
   { kind: "rect", name: "Rectangle" },
@@ -23,21 +23,91 @@ export const SHAPE_KINDS: readonly { kind: ShapeEntry; name: string }[] = [
   { kind: "cloud", name: "Cloud" },
 ];
 
-export function isShapeEntry(v: unknown): v is ShapeEntry {
-  return SHAPE_KINDS.some((k) => k.kind === v);
+/** A shape in the help, with the text in it. */
+export interface Example {
+  kind: ShapeEntry;
+  text: string;
 }
 
-/** The entries that are presets of a kind, and the kind each draws. */
+export interface Meaning {
+  kind: ShapeEntry;
+  name: string;
+  /** What it stands for, in one sentence without its full stop. */
+  says: string;
+  /** The text of the example in the help. */
+  example: string;
+}
+
+/** The shapes with a meaning, under the headings the chooser shows them (shape-meanings spec). */
+export const SHAPE_MEANINGS: readonly { name: string; shapes: readonly Meaning[] }[] = [
+  {
+    name: "What happens",
+    shapes: [
+      { kind: "start", name: "Start / end", says: "Where the flow begins or ends", example: "Order received" },
+      { kind: "step", name: "Step", says: "Something that is done", example: "Pack the order" },
+      { kind: "decision", name: "Decision", says: "A question; each arrow that leaves it is an answer", example: "In stock?" },
+    ],
+  },
+  {
+    name: "What exists",
+    shapes: [
+      { kind: "person", name: "Person", says: "Someone who takes part", example: "Customer" },
+      { kind: "system", name: "System", says: "A program or service that does something", example: "Shop" },
+      { kind: "store", name: "Data store", says: "Where data is kept", example: "Orders" },
+      { kind: "document", name: "Document", says: "Something written that is read or passed on", example: "Invoice" },
+    ],
+  },
+];
+
+/** The radius of a new rounded box, whatever its size. */
+export const ROUNDED_RADIUS = 16;
+/** The largest radius a corner holds; enough for a pill of any size a board has. */
+export const MAX_RADIUS = 9999;
+
+/** The form of each meaning that a plain shape could have too. */
+const FORMS: Readonly<Record<FormMeaning, { shape: ShapeKind; radius?: number }>> = {
+  start: { shape: "rect", radius: MAX_RADIUS },
+  step: { shape: "rect", radius: ROUNDED_RADIUS },
+  decision: { shape: "diamond" },
+  system: { shape: "rect" },
+  store: { shape: "cylinder" },
+};
+
+export function isFormMeaning(v: unknown): v is FormMeaning {
+  return typeof v === "string" && Object.hasOwn(FORMS, v);
+}
+
+/** The form of the entry `entry` when it has a meaning and that form is not its own. */
+export function formOf(entry: ShapeEntry): { shape: ShapeKind; radius?: number } | null {
+  return isFormMeaning(entry) ? FORMS[entry] : null;
+}
+
+/** What `o` stands for beside its form. Its meaning does not count once the form is another one, as
+ * when one person in a room picks a meaning while another changes the form (ADR-6HXYHFKM). */
+export function meaningOf(o: Pick<ShapeObject, "shape" | "radius" | "meaning">): FormMeaning | null {
+  if (!o.meaning) return null;
+  const { shape, radius = 0 } = FORMS[o.meaning];
+  return o.shape === shape && (shape !== "rect" || cornersOf(o).every((r) => r === radius)) ? o.meaning : null;
+}
+
+const ENTRIES: ReadonlySet<unknown> = new Set([...SHAPE_KINDS, ...SHAPE_MEANINGS.flatMap((m) => m.shapes)].map((k) => k.kind));
+
+export function isShapeEntry(v: unknown): v is ShapeEntry {
+  return ENTRIES.has(v);
+}
+
+/** The plain entries that are presets of a kind, and the kind each draws. */
 const PRESETS: Readonly<Record<string, ShapeKind>> = { roundrect: "rect", square: "rect", circle: "ellipse" };
 
-/** Whether `v` is a kind a shape holds: an entry of the chooser but the presets. */
+/** Whether `v` is a kind a shape holds: an entry of the chooser but the presets and the meanings
+ * that draw another kind. */
 export function isShapeKind(v: unknown): v is ShapeKind {
-  return typeof v === "string" && !Object.hasOwn(PRESETS, v) && isShapeEntry(v);
+  return isShapeEntry(v) && !Object.hasOwn(PRESETS, v) && !isFormMeaning(v);
 }
 
 /** The kind the entry `entry` draws. */
 export function kindOf(entry: ShapeEntry): ShapeKind {
-  return Object.hasOwn(PRESETS, entry) ? PRESETS[entry] : (entry as ShapeKind);
+  return formOf(entry)?.shape ?? (Object.hasOwn(PRESETS, entry) ? PRESETS[entry] : (entry as ShapeKind));
 }
 
 /** The entries that draw a shape that keeps its proportions, with equal sides. */
@@ -48,10 +118,6 @@ export function isEven(entry: ShapeEntry): boolean {
 /** How far apart two sides may be and still count as equal: scaling leaves rounding. */
 const EVEN = 0.01;
 
-/** The radius of a new rounded box, whatever its size. */
-export const ROUNDED_RADIUS = 16;
-/** The largest radius a corner holds; enough for a pill of any size a board has. */
-export const MAX_RADIUS = 9999;
 /** What the quick bar offers for all corners (quick-bar spec, "Corners in the quick bar"). */
 export const RADII = [
   { value: 0, name: "None" },
@@ -88,10 +154,12 @@ export function checkedCorners(raw: unknown): Corners | undefined | null {
   return null;
 }
 
-/** The entry of the chooser that `o` shows: the rounded box for a rectangle with a round corner;
- * Square or Circle for a rectangle or an ellipse that keeps its proportions with equal sides
+/** The entry of the chooser that `o` shows: its meaning; else the rounded box for a rectangle
+ * with a round corner; Square or Circle for a rectangle or an ellipse that keeps its proportions with equal sides
  * (shape-tools spec, "The shape a square or circle shows"). */
-export function entryOf(o: Pick<ShapeObject, "shape" | "radius" | "w" | "h" | "keepRatio">): ShapeEntry {
+export function entryOf(o: Pick<ShapeObject, "shape" | "meaning" | "radius" | "w" | "h" | "keepRatio">): ShapeEntry {
+  const meaning = meaningOf(o);
+  if (meaning) return meaning;
   if (o.shape === "rect" && cornersOf(o).some((r) => r > 0)) return "roundrect";
   const even = o.keepRatio === true && Math.abs(Math.abs(o.w) - Math.abs(o.h)) <= EVEN;
   if (even && o.shape === "rect") return "square";
@@ -221,6 +289,20 @@ export function capRadius(w: number, h: number): number {
   return Math.min(w, h) / 6;
 }
 
+/** The head of a person, a circle that overlaps the top edge of the body, and the body: its top
+ * and the radius of its shoulders. */
+function personParts(w: number, h: number): { r: number; top: number; neck: number; shoulder: number } {
+  const r = Math.min(w * 0.3, h * 0.2);
+  const top = 1.8 * r;
+  const neck = r * 0.6; // half as wide as the circle is at the body's top: sqrt(1 - 0.8 ** 2)
+  return { r, top, neck, shoulder: Math.max(0, Math.min(w / 2 - neck, (h - top) / 2, 1.4 * r)) };
+}
+
+/** How far the wave at a document's lower edge goes up and down from its middle. */
+function waveHeight(w: number, h: number): number {
+  return Math.min(w / 10, h / 12);
+}
+
 interface Cloud {
   /** The outline in the unit box, 0 to 1 on both axes. */
   outline: Seg[];
@@ -338,6 +420,37 @@ export function shapePaths(o: ShapeBox): ShapePaths {
       const cloud = cloudFor(w / h);
       return { outline: mapSegs(cloud.outline, (u, v) => [x + u * w, y + v * h]), detail: [] };
     }
+    case "person": {
+      const { r, top, neck, shoulder } = personParts(w, h);
+      const [left, right, bottom] = [x, x + w, y + h];
+      const out: Seg[] = [{ op: "M", p: [left, bottom] }, { op: "L", p: [left, y + top + shoulder] }];
+      arc(out, left + shoulder, y + top + shoulder, shoulder, shoulder, Math.PI, (3 * Math.PI) / 2);
+      out.push({ op: "L", p: [cx - neck, y + top] });
+      // Over the head, from where it meets the body on the left to the right.
+      const meets = Math.asin(0.8);
+      arc(out, cx, y + r, r, r, Math.PI - meets, 2 * Math.PI + meets);
+      out.push({ op: "L", p: [right - shoulder, y + top] });
+      arc(out, right - shoulder, y + top + shoulder, shoulder, shoulder, -Math.PI / 2, 0);
+      out.push({ op: "L", p: [right, bottom] }, { op: "Z" });
+      // The chin, in front of the body.
+      const detail: Seg[] = [];
+      arc(detail, cx, y + r, r, r, meets, Math.PI - meets, true);
+      return { outline: out, detail };
+    }
+    case "document": {
+      const a = waveHeight(w, h);
+      const edge = y + h - a;
+      // A cubic curve with its handles k above and below its ends swings k * sqrt(3) / 6 each way.
+      const k = a * 2 * Math.sqrt(3);
+      return {
+        outline: [
+          ...polySegs([x, y, x + w, y, x + w, edge]),
+          { op: "C", p: [x + (w * 2) / 3, edge - k, x + w / 3, edge + k, x, edge] },
+          { op: "Z" },
+        ],
+        detail: [],
+      };
+    }
   }
 }
 
@@ -391,6 +504,16 @@ export function textArea(o: ShapeBox): Box {
       area = { x: x + cx * w - iw / 2, y: y + cy * h - ih / 2, w: iw, h: ih };
       break;
     }
+    case "person": {
+      // In the body, below the head and clear of the shoulders.
+      const { r, shoulder } = personParts(w, h);
+      const side = Math.min(w / 2, Math.max(0, shoulder * (1 - Math.SQRT1_2) - TEXT_MARGIN));
+      area = { x: x + side, y: y + 2 * r, w: w - 2 * side, h: h - 2 * r };
+      break;
+    }
+    case "document":
+      area = { x, y, w, h: h - 2 * waveHeight(w, h) };
+      break;
   }
   return {
     x: area.x + TEXT_MARGIN,

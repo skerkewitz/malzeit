@@ -70,11 +70,11 @@
 
 <svelte:document onselectionchange={selectionChanged} />
 
-<div class="field" class:composing>
+<div class={["field", { composing }]}>
   <div class="page" style:--digits={Math.max(2, String(lines.length).length)}>
     <div class="layer" aria-hidden="true" bind:this={layer}>
       {#each lines as pieces, i}
-        <div class="line" class:current={current === i + 1} class:wrong={wrong === i + 1} data-line={i + 1}>{#each pieces as { text, color }}<span class={color}>{text}</span>{/each}</div>
+        <div class={["line", { current: current === i + 1, wrong: wrong === i + 1 }]} data-line={i + 1}>{#each pieces as { text, color }}<span class={color}>{text}</span>{/each}</div>
       {/each}
     </div>
     <textarea

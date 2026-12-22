@@ -1,6 +1,6 @@
 <script lang="ts">
   // The menu at the top left of the board: open, save, export and a new board or room
-  // (board-files, board-export, rooms specs), with the board's name beside it, renamed in place
+  // (board-files, board-export, rooms, shape-meanings specs), with the board's name beside it, renamed in place
   // (page-layout spec, "Rename the board"). Its last item shows the version and leads to /info.
   import { BUILD, infoUrl } from "./build";
   import Button from "./Button.svelte";
@@ -9,7 +9,7 @@
   import { keepFocus } from "./keepFocus";
   import { KEYS } from "./keys";
   import Popup from "./Popup.svelte";
-  import { tooltip } from "./tooltip";
+  import { tooltip } from "./tooltip.svelte";
 
   let {
     name,
@@ -18,7 +18,9 @@
     onopen,
     onsave,
     onexport,
+    onlegend,
     onnew,
+    onmeanings,
     onrename,
   }: {
     /** The board's name, or null before it is saved, opened or named. */
@@ -29,7 +31,10 @@
     onopen: () => void;
     onsave: () => void;
     onexport: () => void;
+    onlegend: () => void;
     onnew: () => void;
+    /** Opens the help on what shapes and words mean. */
+    onmeanings: () => void;
     onrename: (name: string) => void;
   } = $props();
 
@@ -53,11 +58,16 @@
 
   let open = $state(false);
 
+  /** The items that ask or show something first. */
+  const DIALOGS = new Set(["Open", "Export", "What shapes mean"]);
+
   let items: { label: string; icon: IconName; keys: string; run: () => void }[] = $derived([
     { label: "Open", icon: "open", keys: KEYS.open, run: onopen },
     { label: "Save", icon: "save", keys: KEYS.save, run: onsave },
     { label: "Export", icon: "export", keys: KEYS.export, run: onexport },
+    { label: "Insert legend", icon: "legend", keys: "", run: onlegend },
     { label: inRoom ? "New room" : "New board", icon: "newBoard", keys: "", run: onnew },
+    { label: "What shapes mean", icon: "help", keys: "", run: onmeanings },
   ]);
 
   function choose(run: () => void): void {
@@ -74,7 +84,7 @@
       class="name"
       maxlength="200"
       aria-label="Board name"
-      use:tooltip={{ label: "Board name", detail: "Click to rename" }}
+      {@attach tooltip(() => ({ label: "Board name", detail: "Click to rename" }))}
       spellcheck="false"
       {placeholder}
       bind:value={boardName}
@@ -85,13 +95,12 @@
     />
   {/snippet}
   {#each items as item, i (item.label)}
-    {#if i === 3}<span role="separator"></span>{/if}
+    {#if i === 4 || i === 5}<span role="separator"></span>{/if}
     <Button role="menuitem" name={item.label} icon={item.icon} onclick={() => choose(item.run)}>
-      <span class="label">{item.label}{item.label === "Open" || item.label === "Export" ? "\u2026" : ""}</span>
+      <span class="label">{item.label}{DIALOGS.has(item.label) ? "\u2026" : ""}</span>
       <span class="keys">{item.keys}</span>
     </Button>
   {/each}
-  <span role="separator"></span>
   <a role="menuitem" href={infoUrl(BUILD)} target="_blank" rel="noopener" onmousedown={keepFocus} onclick={() => (open = false)}>
     <Icon name="info" />
     <span class="label">About malzeit</span>

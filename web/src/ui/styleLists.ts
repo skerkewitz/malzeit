@@ -1,7 +1,7 @@
 // The values the style controls offer, each with its name and icon, for the quick bar's menus,
 // the inspector's rows and the toolbar's row: one list wherever a value can be chosen.
-import { COLORS, DASH_STYLES, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, OUTLINE_STYLES, RADII, ROUTES, SHAPE_KINDS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES, type HeadShape, type Route, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
-import type { Choice } from "./choice";
+import { COLORS, DASH_STYLES, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, OUTLINE_STYLES, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES, type HeadShape, type Route, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
+import type { Choice, ChoiceGroup } from "./choice";
 import type { IconName } from "./icons";
 import { KEYS } from "./keys";
 
@@ -19,7 +19,15 @@ export const ROUTE_CHOICES: Choice<Route>[] = ROUTES.map((r) => ({ ...r, icon: r
 export const DASHES = DASH_STYLES.map((d) => ({ ...d, icon: d.value }));
 export const OUTLINES = OUTLINE_STYLES.map((o) => ({ ...o, icon: o.value }));
 
-export const KINDS: Choice<ShapeEntry>[] = SHAPE_KINDS.map((k) => ({ value: k.kind, name: k.name, icon: k.kind, ...(k.kind === "ellipse" ? { key: KEYS.ellipse } : {}) }));
+const FORM_ICONS: Partial<Record<ShapeEntry, IconName>> = { decision: "diamond", system: "cornersNone", store: "cylinder" };
+/** The icon of a shape: its form; of several that differ, the shape tool's. */
+export const kindIcon = (kind: ShapeEntry | null): IconName => (kind ? (FORM_ICONS[kind] ?? (kind as IconName)) : "shapes");
+/** The shapes as they are offered everywhere: by their meaning first, then the plain ones. */
+export const KIND_GROUPS: readonly ChoiceGroup<ShapeEntry>[] = [...SHAPE_MEANINGS, { name: "Plain shapes", shapes: SHAPE_KINDS as readonly { kind: ShapeEntry; name: string; says?: string }[] }].map((g) => ({
+  name: g.name,
+  items: g.shapes.map((k) => ({ value: k.kind, name: k.name, icon: kindIcon(k.kind), ...(k.says && { detail: k.says }), ...(k.kind === "ellipse" ? { key: KEYS.ellipse } : {}) })),
+}));
+export const KINDS = KIND_GROUPS.flatMap((g) => g.items);
 export const CORNERS = RADII.map((r) => ({ ...r, icon: `corners${r.name}` as IconName }));
 
 const swatches = (colors: readonly { name: string; value: string }[]): Choice[] => colors.map((c) => ({ ...c, swatch: c.value }));

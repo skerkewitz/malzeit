@@ -87,7 +87,7 @@
 <span class="ui-popup {rootClass}" bind:this={root} onkeydown={arrows}>
   {@render button({ "aria-haspopup": role, "aria-expanded": open, onclick: () => (open = !open) })}
   {#if open}
-    <div class="ui-popup-panel {panelClass}" class:up class:right={!leftEdge} {role} aria-label={label} bind:this={panel} style:max-height="{room}px">
+    <div class={["ui-popup-panel", panelClass, { up, right: !leftEdge }]} {role} aria-label={label} bind:this={panel} style:max-height="{room}px">
       {@render children()}
     </div>
   {/if}

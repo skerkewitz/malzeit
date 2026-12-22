@@ -52,7 +52,7 @@
       onclick={() => onpick(item.value)}
     >
       {#if item.swatch !== undefined}
-        <span class="ui-color" class:ui-none={item.swatch === "none"} style:background={item.swatch === "none" ? undefined : item.swatch}></span>
+        <span class={["ui-color", { "ui-none": item.swatch === "none" }]} style:background={item.swatch === "none" ? undefined : item.swatch}></span>
       {:else if children}
         {@render children(item)}
       {:else if !item.icon}

@@ -25,6 +25,8 @@ export const BANDS: Bands = { top: 60, bottom: 56 };
 /** The space between the selection and what is placed beside it, and from the board's edges. */
 export const GAP = 12;
 export const MARGIN = 8;
+/** The same beside a shape or note, which has dots around it (connect-from-dots spec). */
+export const DOTS_GAP = 32;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(value, Math.max(low, high)));
 
@@ -40,11 +42,11 @@ export function onScreen(box: Rect, area: Size): boolean {
 
 /** The quick bar's place: centred above the selection, below it when there is no room above,
  * and inside the area. `below` says which it took. */
-export function barPlace(box: Rect, bar: Size, area: Size, bands: Bands): Point & { below: boolean } {
-  let y = box.y - GAP - bar.h;
+export function barPlace(box: Rect, bar: Size, area: Size, bands: Bands, gap = GAP): Point & { below: boolean } {
+  let y = box.y - gap - bar.h;
   let below = false;
   if (y < bands.top) {
-    y = box.y + box.h + GAP;
+    y = box.y + box.h + gap;
     below = true;
   }
   const x = clamp(box.x + box.w / 2 - bar.w / 2, MARGIN, area.w - bar.w - MARGIN);
