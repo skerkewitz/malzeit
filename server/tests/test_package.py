@@ -42,6 +42,8 @@ class ReleaseZipTest(unittest.TestCase):
             f.write("<!doctype html><title>malzeit release</title>")
         with open(os.path.join(dist, "assets", "app.js"), "w") as f:
             f.write("console.log('malzeit')")
+        with open(os.path.join(dist, "packages.json"), "w") as f:
+            f.write("[]")
         from pathlib import Path
 
         cls.zip_path = str(cls.package.package(Path(dist), Path(cls.tmp.name) / "out"))
@@ -64,6 +66,7 @@ class ReleaseZipTest(unittest.TestCase):
             "LICENSE",
             "LICENSE-lucide",
             "LICENSE-mermaid",
+            "LICENSE-packages",
             "server/run.py",
             "server/malzeit_server/__init__.py",
             "server/malzeit_server/rooms.py",
@@ -73,6 +76,7 @@ class ReleaseZipTest(unittest.TestCase):
             self.assertIn("%s/%s" % (self.folder, name), names)
         # One folder, without the tests, caches, sources of the browser app or development files.
         self.assertTrue(all(n.startswith(self.folder + "/") for n in names))
+        self.assertNotIn(self.folder + "/web/dist/packages.json", names)
         for part in ["/tests/", "__pycache__", "/web/src/", "/node_modules/", "/dev/", "/openspec/", ".pyc"]:
             self.assertFalse([n for n in names if part in n], part)
 

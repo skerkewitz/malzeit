@@ -19,7 +19,10 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ["malzeit.sh", "malzeit.cmd", "README.md", "LICENSE", "LICENSE-lucide", "LICENSE-mermaid", "server/run.py"]
+LICENCES = ["LICENSE", "LICENSE-lucide", "LICENSE-mermaid", "LICENSE-packages"]
+FILES = ["malzeit.sh", "malzeit.cmd", "README.md", *LICENCES, "server/run.py"]
+# The build's list of the packages in it, which only dev/check_licences.py reads.
+PACKAGE_LIST = "packages.json"
 SKIP_DIRS = {"__pycache__", "tests"}
 
 
@@ -35,7 +38,7 @@ def contents(dist: Path) -> list[tuple[Path, str]]:
         if path.is_file() and not SKIP_DIRS.intersection(relative.parts) and path.suffix != ".pyc":
             files.append((path, relative.as_posix()))
     for path in sorted(dist.rglob("*")):
-        if path.is_file():
+        if path.is_file() and path != dist / PACKAGE_LIST:
             files.append((path, "web/dist/" + path.relative_to(dist).as_posix()))
     return files
 

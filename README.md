@@ -461,6 +461,7 @@ python3 -m unittest discover -s server/tests -t server   # server tests
 python3 dev/check_adr.py                                 # decision records
 python3 dev/check_scenarios.py                           # scenarios without a browser test,
                                                          # tests without a scenario
+python3 dev/check_licences.py                            # licences of the packages in web/dist
 python3 dev/package.py                                   # the release zip from web/dist
 ruff check server dev                                    # Python lint (ruff.toml), if ruff
                                                          # is installed; CI always runs it
@@ -513,13 +514,13 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
-| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `package.py`, `lucide_icon.py` (turns a Lucide icon into a line of `web/src/ui/icons.ts`) |
+| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `check_licences.py`, `package.py`, `lucide_icon.py` (turns a Lucide icon into a line of `web/src/ui/icons.ts`) |
 | `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week. The workflows use actions by commit, with the version in a comment; Dependabot moves both |
 | `CLAUDE.md`, `web/CLAUDE.md` | Instructions for the AI agents that write most of the code: the constraints, the layout, how work is done |
 | `.claude/` | Claude Code's part: `settings.json` (commands allowed without a question, a hook that checks the checkout when a session starts) and `skills/`, which holds links to `.agents/skills/` and what `./apmw install` adds |
 | `.agents/` | The OpenSpec skills, where OpenSpec installs them |
 | `apm.yml`, `apm.lock.yaml`, `apmw`, `apmw.cmd`, `apm/` | The agent skills this project uses, installed with `./apmw install`: `apm.yml` names the package by commit, with its version tag in a comment, and `apm.lock.yaml` records what was installed |
-| `LICENSE`, `LICENSE-lucide`, `LICENSE-mermaid` | malzeit's licence, that of the Lucide icons it copies, and that of Mermaid with what Mermaid itself takes from others |
+| `LICENSE`, `LICENSE-lucide`, `LICENSE-mermaid`, `LICENSE-packages` | malzeit's licence, that of the Lucide icons it copies, that of Mermaid with what Mermaid itself takes from others, and those of the other packages in the built app |
 | `ruff.toml`, `.editorconfig` | The lint rules for the Python code; indentation and line ends for editors |
 
 ## License
@@ -527,5 +528,12 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 MIT, see `LICENSE`. The standard icons in `web/src/ui/icons.ts` are copied from
 [Lucide](https://lucide.dev), under the ISC licence and, for those Lucide took from Feather, the
 MIT licence; both are in `LICENSE-lucide`. The built app holds [Mermaid](https://mermaid.js.org)
-and its language package, under the MIT licence in `LICENSE-mermaid`. The release zip holds both
-files as well.
+and its language package, under the MIT licence in `LICENSE-mermaid`. It also holds code of
+[Svelte](https://svelte.dev), [@noble/hashes](https://github.com/paulmillr/noble-hashes),
+[clsx](https://github.com/lukeed/clsx), [Vite](https://vite.dev) and
+[Rolldown](https://rolldown.rs), all under the MIT licence; their texts are in
+`LICENSE-packages`. The release zip holds all of these files.
+
+A new package in the built app needs its licence text in `LICENSE-packages`, and so does one
+whose licence text changes with an update. `dev/check_licences.py` compares the build with the
+licence files and names what is missing.
