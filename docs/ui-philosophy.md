@@ -35,14 +35,21 @@ The toolbar stays short, and a sketch that needs many boxes of one kind needs on
 
 **The active tool's choices in a row below the toolbar.** While the pen, the shape tool or the
 connector tool is active, a second row hangs centred below the toolbar, in the look of a
-floating panel, with that tool's choices all visible: the six shapes, Square and Circle; Line, Arrow and the three
-routes for new connectors; the pen's six colours, its width and the recognition switch. One
+floating panel, with that tool's choices all visible: the six shapes, Square and Circle; Line, Arrow, the three
+routes for new connectors and the words for arrows; the pen's six colours, its width and the recognition switch. One
 click picks, the chosen ones look pressed, and the row goes away with another tool. The small
 arrow beside the pen, shape and connector buttons picks the tool and so opens its row; it
 opens no menu. The row is a shortcut to the inspector's tool section, which stays the full
 view: both show the same style, and fills, outlines and heads are only in the inspector. The
 recognition switch is one switch shown in two places, at the end of the toolbar and in the
 pen's row.
+
+The words in the connector tool's row are the one part that is about an object already drawn: a click
+puts a word on the arrow drawn last. They are grey while there is none, so that nothing moves when they
+can be used, and grey words still have a tooltip, which says what to do first. They stand there and
+not beside the arrow, where they would lie over the drawing and in the way of the next arrow
+(ADR-6HXDHHVG). They are not in the inspector's tool section. An offer that follows an action goes into a
+fixed place like this one, and never takes a press or a letter key from the next action.
 
 The Mermaid button is no tool, but it has a row too: the six diagram types to start from. It takes
 the place of the active tool's row until a type is picked or the row is closed, and leaves the tool
@@ -86,7 +93,7 @@ and arrows apart (ADR-6HXBGJKS).
 **Two views of the same object: the inspector is the full one, the quick bar the short one.**
 The inspector shows everything about the selection, or about the next object of the active tool
 when nothing is selected. The quick bar holds what is changed most often, the line colour and the width (the text size for texts) or
-the note colours, for shapes also their kind and fill (and the corners when all are rectangles), for connectors their heads and route, and leads to the rest through Details or Edit
+the note colours, for shapes also their kind and fill (and the corners when all are rectangles), for connectors their heads, route and word, and leads to the rest through Details or Edit
 source. The quick bar's colours, width, text size, shape kinds, fills, corners, image details and diagram source
 are also in the inspector, where a connector's eight heads stand in two rows of four, and Delete is also the Delete key, so nothing is reachable only from
 the bar; each item of the More menu is also a key, a button on the bar or a double-click on the object. A shape's outline style, a connector's line style, the text size of both and a shape's text fit are changed less

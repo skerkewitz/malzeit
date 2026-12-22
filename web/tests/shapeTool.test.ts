@@ -83,6 +83,28 @@ describe("ShapeTool", () => {
     expect(ctx.board.objects[2]).toMatchObject({ type: "connector", endHead: "arrow", start: { id: "a", fx: 0.5, fy: 0.5 }, end: { id: "b", fx: 0.5, fy: 0.5 } });
   });
 
+  it("reports a new arrow between two objects, and neither a loose one nor a line without a head", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), box("b", 300, 0)]);
+    const between = [{ x: 50, y: 50 }, { x: 350, y: 50 }];
+    drag(new ShapeTool(ctx, "arrow"), [{ x: 50, y: 50 }, { x: 250, y: 200 }]);
+    const { connector } = ctx.style();
+    ctx.style = () => ({ ...DEFAULT_STYLE, connector: { ...connector, endHead: "none" } });
+    drag(new ShapeTool(ctx, "line"), between);
+    expect(ctx.opened).toEqual([]);
+    ctx.style = () => DEFAULT_STYLE;
+    drag(new ShapeTool(ctx, "arrow"), between);
+    expect(ctx.opened).toEqual([`words for ${ctx.ids().at(-1)}`]);
+  });
+
+  it("writes on an arrow and finishes that with the next press, which draws", () => {
+    const ctx = fakeToolContext([box("a", 0, 0)]);
+    const tool = new ShapeTool(ctx, "arrow");
+    tool.write("x");
+    drag(tool, [{ x: 200, y: 200 }, { x: 300, y: 200 }]);
+    expect(ctx.opened).toEqual(["text of x", "finished"]);
+    expect(ctx.ids()).toHaveLength(2);
+  });
+
   it("does not stick a box to anything", () => {
     const ctx = fakeToolContext([box("a", 0, 0)]);
     drag(new ShapeTool(ctx, "shape"), [

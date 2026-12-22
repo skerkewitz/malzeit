@@ -11,6 +11,8 @@
   import { untrack } from "svelte";
   import { isMindmap, type Area, type ArrangeCommand, type BoardObject, type ConnectorStyle, type Engine, type EngineState, type RadiusChange, type ShapeEntry } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
+  import { ARROW_RULE, ARROW_WORDS } from "./arrowWords";
+  import ChoiceMenu, { type Choice } from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
   import DetailsPopover, { subjectOf } from "./DetailsPopover.svelte";
   import { KEYS, keyLabel } from "./keys";
@@ -139,6 +141,22 @@
   function setConnector(value: Partial<ConnectorStyle>): void {
     if (live) engine.setConnector(value);
     else engine.restyleObjects(ids, { connector: value });
+  }
+
+  // --- the words for connectors (quick-bar spec, "Connectors in the quick bar") ----------------
+
+  /** Writing one's own word opens the text of a connector, so it is offered for one alone. */
+  const OWN = "own word";
+  let words: Choice[] = $derived([...ARROW_WORDS.map((word) => ({ value: word, name: word })), ...(ids.length === 1 ? [{ value: OWN, name: "Own…", key: "Enter" }] : [])]);
+  /** The text on the line that all the connectors share. */
+  let word = $derived.by(() => {
+    const texts = new Set(objects.map((o) => (o.type === "connector" ? o.text : undefined)));
+    return texts.size === 1 ? ([...texts][0] ?? null) : null;
+  });
+
+  function pickWord(value: string): void {
+    if (value === OWN) engine.writeText(ids[0]);
+    else engine.labelConnectors(ids, value);
   }
 
   // --- the More menu (quick-bar spec, "The More menu") ---------------------------------------
@@ -292,6 +310,11 @@
       </button>
     {:else}
       <StyleControls choice={style} layout="bar" colorMenu oncolor={setColor} onwidth={setWidth} onpreview={(w) => engine.previewWidth(w, ids)} ontextsize={setTextSize} onkind={setKind} onfill={setFill} onradius={setRadius} onconnector={setConnector} />
+      {#if style.onlyConnectors}
+        <ChoiceMenu label="Word" tip={{ label: "Word on the line", detail: ARROW_RULE }} items={words} selected={word} onpick={pickWord} triggerClass="ui-text-btn">
+          {#snippet trigger()}Word<Icon name="chevronDown" size={10} />{/snippet}
+        </ChoiceMenu>
+      {/if}
       {#if info.diagram}
         {@const diagram = info.diagram}
         {#if isMindmap(diagram.source)}

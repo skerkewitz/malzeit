@@ -1,6 +1,7 @@
 // Line, arrow, the shape tool and the frame tool: drag from one point to another (shape-tools and
 // frames specs). The shape tool draws the kind, fill and outline of the style.
 import type { Op } from "../board";
+import { takesWords } from "../connectorText";
 import { bindTo, STICK_REACH, targetAt, type Target } from "../connectors";
 import { adopted, nextFrameName } from "../frames";
 import { constrainBox, constrainLine, normaliseBox } from "../geometry";
@@ -49,6 +50,9 @@ export class ShapeTool implements Tool {
     startTarget: Target | null;
   } | null = null;
 
+  /** Owns the field while the text of a new arrow is written. */
+  private writing: Tool | null = null;
+
   constructor(
     private readonly ctx: ToolContext,
     readonly kind: DragKind,
@@ -58,7 +62,23 @@ export class ShapeTool implements Tool {
     return this.kind === "line" || this.kind === "arrow";
   }
 
+  /** Opens the text of the connector `id` for writing, while this tool stays active. */
+  write(id: string): void {
+    this.finish();
+    this.writing = this.ctx.openConnectorText(id, "text");
+  }
+
+  finish(): void {
+    this.writing?.finish?.();
+    this.writing = null;
+  }
+
+  viewChanged(): void {
+    this.writing?.viewChanged?.();
+  }
+
   down(p: Point, e: PointerEvent): void {
+    this.finish();
     const startTarget = this.targetAt(p.x, p.y);
     const targets = this.ctx.snapTargets(new Set(), this.kind === "frame");
     // A line's ends stick to objects instead of lining up with them (connectors spec).
@@ -92,6 +112,7 @@ export class ShapeTool implements Tool {
     if (shape && Math.hypot(end.x - pressed.x, end.y - pressed.y) * this.ctx.view().zoom >= MIN_DRAG_PIXELS) {
       if (shape.type === "frame") this.addFrame(shape);
       else this.ctx.commit({ kind: "add", items: [{ object: shape, index: this.ctx.board.objects.length }] });
+      if (shape.type === "connector" && takesWords(shape)) this.ctx.offerWords(shape.id);
     }
     this.ctx.previewChanged();
   }

@@ -85,6 +85,7 @@
     image: null,
     frame: null,
     lastPicture: null,
+    offeredArrow: null,
   });
   const params = new URLSearchParams(location.search);
   /** The board's name: the last file opened or saved, without the extension. */
