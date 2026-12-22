@@ -7,7 +7,7 @@ import { isFrame, joins, withContents } from "../frames";
 import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
-import { definitionOf } from "../objects";
+import { definitionOf, keepsRatio } from "../objects";
 import { onTitle } from "../objects/frame";
 import { croppedTo, pictureBox, windowed } from "../objects/image";
 import { sizeOf } from "../render";
@@ -530,8 +530,8 @@ export class SelectTool implements Tool {
         anchor: corners[(i + 2) % 4],
         originals,
         targets: this.targetsFor(originals),
-        // Texts and diagrams keep their proportions (move-and-resize spec).
-        keepRatio: originals.some((o) => definitionOf(o).keepsRatio),
+        // Texts, diagrams and what keeps its proportions keep the selection's (move-and-resize spec).
+        keepRatio: originals.some(keepsRatio),
         shift,
         last: p,
       };

@@ -1,6 +1,6 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
-import { cornersOf, DEFAULT_TEXT_SIZE, FILL_PATTERN, isRadius, isShapeEntry, ROUNDED_RADIUS, storedCorners, TEXT_SIZES } from "./shapes";
+import { cornersOf, DEFAULT_TEXT_SIZE, FILL_PATTERN, isEven, isRadius, isShapeEntry, kindOf, ROUNDED_RADIUS, storedCorners, TEXT_SIZES } from "./shapes";
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { definitionOf } from "./objects";
 import { COLORS, isHeadShape, NOTE_COLORS } from "./palette";
@@ -138,12 +138,30 @@ export function rewidened(object: BoardObject, width: number): BoardObject {
 /** A shape turned into the chooser's entry `kind`, keeping its box, colours, outline and text;
  * anything else is left as it is (shape-tools spec, "Change a shape's kind"). The rounded box is
  * a rectangle with ROUNDED_RADIUS, unless it is a rectangle with round corners already; every
- * other entry has sharp corners (ADR-6HVT8MTV). */
+ * other entry has sharp corners (ADR-6HVT8MTV). Square and Circle make both sides the shorter
+ * one, about the centre, and keep the proportions; the rectangle, the rounded box and the ellipse
+ * do not keep them; the other kinds leave that as it is ("Square or Circle for a selected
+ * shape"). */
 export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
   if (object.type !== "shape" || !isShapeEntry(kind)) return object;
-  if (kind === "roundrect") return object.shape === "rect" && object.radius !== undefined ? object : { ...object, shape: "rect", radius: ROUNDED_RADIUS };
-  const next = { ...object, shape: kind };
-  delete next.radius;
+  const next = { ...object, shape: kindOf(kind) };
+  if (kind === "roundrect") {
+    if (!(object.shape === "rect" && object.radius !== undefined)) next.radius = ROUNDED_RADIUS;
+  } else delete next.radius;
+  if (isEven(kind)) {
+    const side = Math.min(object.w, object.h);
+    Object.assign(next, { x: object.x + (object.w - side) / 2, y: object.y + (object.h - side) / 2, w: side, h: side, keepRatio: true });
+  } else if (kind === "rect" || kind === "roundrect" || kind === "ellipse") delete next.keepRatio;
+  return next;
+}
+
+/** A shape, image or note that keeps its proportions when `on`, without changing its size;
+ * anything else is left as it is (move-and-resize spec, "Keep proportions"). */
+export function rekept(object: BoardObject, on: boolean): BoardObject {
+  if (object.type !== "shape" && object.type !== "image" && object.type !== "note") return object;
+  const next = { ...object };
+  if (on) next.keepRatio = true;
+  else delete next.keepRatio;
   return next;
 }
 

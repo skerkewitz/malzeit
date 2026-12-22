@@ -207,6 +207,16 @@ test("An old rounded box: a 0.6.0 rounded box opens as a rectangle with the radi
   expect(await board.ink(...(await onPage(board, 301, 431)), 1)).toBe(0);
 });
 
+test("An old image takes any proportions: a 0.6.0 image opens without Keep proportions", async ({ board }) => {
+  await openFile(board, "0.6.0.malzeit", fixture("0.6.0.malzeit"));
+  const image = (await board.objects()).find((o) => o.type === "image")!;
+  expect(image).not.toHaveProperty("keepRatio");
+  await board.press("v");
+  await board.click(...(await onPage(board, (image.x as number) + (image.w as number) / 2, (image.y as number) + (image.h as number) / 2)));
+  expect(await board.selection()).toEqual([image.id]);
+  await expect(board.keepProportions()).not.toBeChecked();
+});
+
 test("An old note: a 0.6.0 note with marks shows them as typed, centred, and the inspector shows Plain", async ({ board }) => {
   // The note of the 0.6.0 file, given marks and taken out of its group with the text, so that a
   // click selects it alone.

@@ -3,7 +3,7 @@ import { noteLayout, noteRichLayout, noteTextTop, NOTE_PADDING, NOTE_TEXT_COLOR 
 import { drawRich } from "../richText";
 import type { NoteObject } from "../types";
 import { boxed } from "./boxed";
-import { boxIn, isPaperColor } from "./checks";
+import { boxIn, isPaperColor, keptIn } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 export const note: ObjectDefinition<NoteObject> = {
@@ -11,8 +11,9 @@ export const note: ObjectDefinition<NoteObject> = {
   check(raw) {
     const { id, color, text, markdown } = raw;
     const box = boxIn(raw);
-    if (!box || !isPaperColor(color) || typeof text !== "string" || (markdown !== undefined && typeof markdown !== "boolean")) return null;
-    const note: NoteObject = { id, type: "note", ...box, text, color };
+    const kept = keptIn(raw);
+    if (!box || !kept || !isPaperColor(color) || typeof text !== "string" || (markdown !== undefined && typeof markdown !== "boolean")) return null;
+    const note: NoteObject = { id, type: "note", ...box, text, color, ...kept };
     if (markdown) note.markdown = true;
     return note;
   },

@@ -1427,6 +1427,23 @@ describe("a room, step by step", () => {
     expect(end.server).toEqual([note("n", { x: 90 })]);
   });
 
+  it("ends two resizes of one circle with one person's size on every board (move-and-resize spec, 'Two resize one circle')", async () => {
+    const circle: BoardObject = { id: "c", type: "shape", shape: "ellipse", x: 0, y: 0, w: 200, h: 200, color: COLORS[0].value, width: 2, keepRatio: true };
+    const end = await played(together([circle]), [
+      // Each resizes before hearing of the other's resize.
+      { do: "change", who: "a", changes: [{ id: "c", props: { w: 100, h: 100 } }] },
+      { do: "change", who: "b", changes: [{ id: "c", props: { x: -50, y: -50, w: 300, h: 300 } }] },
+      { do: "post", who: "a" },
+      { do: "post", who: "b" },
+      { do: "event", who: "a" },
+      { do: "frame", who: "a" },
+      { do: "event", who: "b" },
+      { do: "frame", who: "b" },
+    ]);
+    expect(end.problems).toEqual([]);
+    expect(end.server).toEqual([{ ...circle, x: -50, y: -50, w: 300, h: 300 }]);
+  });
+
   it("ends a drag whose object a colleague deleted, and keeps the delete", async () => {
     const end = await played(together([note("n"), note("m")]), [
       { do: "drag", who: "a", changes: [{ id: "n", props: { x: 50 } }] },

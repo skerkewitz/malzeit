@@ -7,8 +7,8 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 [short links](#short-links-for-a-demo).
 
 **State:** prototype. You can draw with a pen, lines, arrows, text and six shapes (rectangle,
-ellipse, diamond, rounded box, cylinder, cloud) with a fill, a dashed or dotted outline, rounded
-corners of any radius on rectangles, and text inside,
+ellipse, diamond, rounded box, cylinder, cloud), squares and circles that keep their proportions,
+with a fill, a dashed or dotted outline, rounded corners of any radius on rectangles, and text inside,
 let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, and bend them through as many control points as needed, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
@@ -46,7 +46,7 @@ below is for a server that stays up and that a team shares.
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
 drag with the left mouse button. A tool stays active until you pick another. While the pen, the
 shape tool or the connector tool is active, a row below the toolbar shows its choices: the six
-colours, the width and the recognition switch for the pen, the six shapes, and Line, Arrow
+colours, the width and the recognition switch for the pen, the six shapes with Square and Circle, and Line, Arrow
 and the three routes for connectors. The menu at the
 top left opens, saves and exports boards, starts a new one and shows malzeit's version, next to the board's name; zoom
 undo and the switches for grid and snapping are at the bottom left, and the inspector on the right shows everything about the
@@ -58,7 +58,7 @@ selection.
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
 | `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar |
-| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses one of six shapes; `R` keeps the last one |
+| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses one of six shapes, or Square or Circle, which draw equal sides without Shift; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
 | `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
@@ -88,7 +88,8 @@ A board saved with only plain rectangles and ellipses opens in older versions of
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
-proportions; a text or diagram always keeps them), or the handle at an end of a single selected line or
+proportions; a text or diagram always keeps them, and so does a shape, image or note with Keep
+proportions ticked in the inspector), or the handle at an end of a single selected line or
 arrow to move that end. Dragging the small handle in the middle of a segment of a selected line or
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
 segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
@@ -180,7 +181,8 @@ pixels, as a PNG, or as a JPEG when the PNG is over 1 MB and the JPEG is smaller
 above 4 MB. A pasted picture that says it has more than 100 million pixels is refused before
 it is read, and a picture from a file, a room or the clipboard with more than 16 million is not
 shown, since decoding one that large can crash the browser. An image moves and erases like a
-note, and resizes to any proportions (Shift keeps them); arrows stick to it. Its mode says how
+note; a new image keeps its proportions when resized, and Keep proportions in the inspector lets
+its box take any; arrows stick to it. Its mode says how
 the picture sits in the box: Fill (new images) covers the box and cuts off what sticks out, Fit
 shows all of the picture, and Crop keeps the picture where it was put, the box a window onto it.
 Crop in the quick bar or a double-click opens cropping: the whole picture shows, dimmed outside

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { boxOf } from "../src/engine/box";
 import { sample, svgPath } from "../src/engine/path";
-import { checkedCorners, cornersOf, drawnCorners, entryOf, grownHeight, layoutShapeText, SHAPE_KINDS, shapePaths, shapePolygon, textArea, TEXT_MARGIN } from "../src/engine/shapes";
+import { checkedCorners, cornersOf, drawnCorners, entryOf, grownHeight, kindOf, layoutShapeText, SHAPE_KINDS, shapePaths, shapePolygon, textArea, TEXT_MARGIN } from "../src/engine/shapes";
 import { shape as shapeType } from "../src/engine/objects/shape";
 import { pointInLoop } from "../src/engine/box";
 import { LINE_HEIGHT, type Measure } from "../src/engine/text";
@@ -11,17 +11,17 @@ import type { ShapeEntry, ShapeObject } from "../src/engine/types";
 const measure: Measure = (line, size) => line.length * size * 0.5;
 
 /** A shape of the chooser's entry `kind` in the box (100, 100, 200, 100); a rounded box is a
- * rectangle with a radius of 16. */
+ * rectangle with a radius of 16, Square and Circle a rectangle and an ellipse. */
 function shape(kind: ShapeEntry, extra: Partial<ShapeObject> = {}): ShapeObject {
-  const held = kind === "roundrect" ? { shape: "rect" as const, radius: 16 } : { shape: kind };
+  const held = kind === "roundrect" ? { shape: "rect" as const, radius: 16 } : { shape: kindOf(kind) };
   return { id: kind, type: "shape", ...held, x: 100, y: 100, w: 200, h: 100, color: "#1e1e1e", width: 3, ...extra };
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
 
 describe("shapePaths (shape-tools spec, 'Six shapes')", () => {
-  it("knows six kinds", () => {
-    expect(SHAPE_KINDS.map((k) => k.kind)).toEqual(["rect", "ellipse", "diamond", "roundrect", "cylinder", "cloud"]);
+  it("knows six shapes and two presets", () => {
+    expect(SHAPE_KINDS.map((k) => k.kind)).toEqual(["rect", "square", "ellipse", "circle", "diamond", "roundrect", "cylinder", "cloud"]);
   });
 
   it("fills the box with every kind", () => {

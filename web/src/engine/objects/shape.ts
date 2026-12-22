@@ -3,7 +3,7 @@
 import { distanceToPolyline, placed, pointInLoop } from "../box";
 import { checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, FILL_PATTERN, isFilled, isShapeKind, shapePaths, shapePolygon, shapeTextLayout } from "../shapes";
 import type { ShapeObject } from "../types";
-import { boxIn, isNumber, lineOf } from "./checks";
+import { boxIn, isNumber, keptIn, lineOf } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 export const shape: ObjectDefinition<ShapeObject> = {
@@ -17,8 +17,9 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const kind = old ? "rect" : held;
     const line = lineOf(raw);
     const box = boxIn(raw, true);
-    if (!line || !box || !isShapeKind(kind)) return null;
-    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line };
+    const kept = keptIn(raw);
+    if (!line || !box || !kept || !isShapeKind(kind)) return null;
+    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept };
     const { fill, outline, text, textSize, fit } = raw;
     const radius = old && raw.radius === undefined ? cornerRadius(box.w, box.h) : checkedCorners(raw.radius);
     if (radius === null) return null;

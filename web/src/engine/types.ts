@@ -88,9 +88,10 @@ export interface ConnectorObject extends Arranged {
 
 /** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV). */
 export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud";
-/** What the shape chooser offers (shape-tools spec, "Six shapes"): the kinds, and the rounded box,
- * a rectangle that starts with round corners. */
-export type ShapeEntry = ShapeKind | "roundrect";
+/** What the shape chooser offers (shape-tools spec, "Six shapes", "Square and Circle"): the
+ * kinds; the rounded box, a rectangle that starts with round corners; Square and Circle, a
+ * rectangle and an ellipse that start with equal sides and keep their proportions. */
+export type ShapeEntry = ShapeKind | "roundrect" | "square" | "circle";
 /** A rectangle's corner radius in canvas units: one for all four corners, or one per corner,
  * top left, top right, bottom right, bottom left (shape-tools spec, "Corner radius"). */
 export type Corners = number | [number, number, number, number];
@@ -119,6 +120,8 @@ export interface ShapeObject extends Arranged {
   fit?: "grow" | "overflow";
   /** Drawn on rectangles only; none for sharp corners. A number when the four corners are equal. */
   radius?: Corners;
+  /** Keep proportions: every resize keeps w / h (move-and-resize spec); left out when off. */
+  keepRatio?: true;
 }
 
 /** (x, y) is the top left corner of the first line; `size` is the font size. */
@@ -145,6 +148,8 @@ export interface NoteObject extends Arranged {
   text: string;
   color: string;
   markdown?: true;
+  /** Keep proportions, as on shapes. */
+  keepRatio?: true;
 }
 
 /** A Mermaid diagram (mermaid-diagrams spec): its source, and the box on the board its drawing
@@ -175,6 +180,8 @@ export interface ImageObject extends Arranged {
   fit?: "fit" | "crop";
   /** With Crop, where the picture is, relative to the box's top left corner, in canvas units (ADR-6HVQ4379). */
   crop?: { x: number; y: number; w: number; h: number };
+  /** Keep proportions, as on shapes; new images have it (images spec). */
+  keepRatio?: true;
 }
 
 /** How an image's picture sits in its box (images spec). */
