@@ -15,10 +15,13 @@ import { SELECTION_COLOR } from "./handles";
 import type { Point, ToolContext } from "./tool";
 
 export type Side = "right" | "bottom" | "left" | "top";
+/** Where on an object the ends of connectors snap to: a connection point, or its centre. */
+type Spot = Side | "centre";
 /** What can be added at the end of an arrow drawn to the empty board. */
 export type ConnectChoice = "same" | "text" | "note" | ShapeEntry;
 
 const SIDES: readonly Side[] = ["right", "bottom", "left", "top"];
+const SPOTS: readonly Spot[] = [...SIDES, "centre"];
 const OUT: Record<Side, Point> = { right: { x: 1, y: 0 }, bottom: { x: 0, y: 1 }, left: { x: -1, y: 0 }, top: { x: 0, y: -1 } };
 
 /** From the object's box to a dot, how near a press takes it, and the smallest side of an object
@@ -28,8 +31,8 @@ const DOT_REACH = 9;
 const DOT_MIN = 24;
 /** Not the frame's blue, so that the dots do not look like its handles. */
 const DOT_COLOR = "#4c6ef5";
-/** Within this many screen pixels of a connection point an end goes there, and within NEAR of an
- * object its connection points show. */
+/** Within this many screen pixels of a connection point or the centre an end goes there, and within
+ * NEAR of an object they show. */
 const MAGNET = 12;
 const NEAR = 24;
 /** From an object to its copy, and what a copy keeps clear of others, in canvas units. */
@@ -88,13 +91,19 @@ export function connectionPoint(o: Target, side: Side, measure: Measure): Point 
   return across ? { x: edge, y: cy } : { x: cx, y: edge };
 }
 
-/** What an end at `p` sticks to and where: the connection point it is close to, else `p` itself.
- * `near` is the object whose points show. */
+function spotPoint(o: Target, spot: Spot, measure: Measure): Point {
+  if (spot !== "centre") return connectionPoint(o, spot, measure);
+  const b = bounds(o, measure);
+  return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+}
+
+/** What an end at `p` sticks to and where: the connection point or the centre it is close to, else
+ * `p` itself. `near` is the object whose points show. */
 export interface Stick {
   point: Point;
   target: Target | null;
   near: Target | null;
-  side: Side | null;
+  spot: Spot | null;
 }
 
 export function stickAt(ctx: ToolContext, p: Point, freely: boolean, skip: ReadonlySet<string> = new Set()): Stick {
@@ -105,15 +114,15 @@ export function stickAt(ctx: ToolContext, p: Point, freely: boolean, skip: Reado
   const near = freely ? null : (target ?? at(NEAR));
   if (near) {
     let best = MAGNET;
-    let side: Side | null = null;
-    for (const s of SIDES) {
-      const q = connectionPoint(near, s, ctx.measure);
+    let spot: Spot | null = null;
+    for (const s of SPOTS) {
+      const q = spotPoint(near, s, ctx.measure);
       const d = Math.hypot(q.x - p.x, q.y - p.y) * zoom;
-      if (d <= best) [best, side] = [d, s];
+      if (d <= best) [best, spot] = [d, s];
     }
-    if (side) return { point: connectionPoint(near, side, ctx.measure), target: near, near, side };
+    if (spot) return { point: spotPoint(near, spot, ctx.measure), target: near, near, spot };
   }
-  return { point: p, target, near, side: null };
+  return { point: p, target, near, spot: null };
 }
 
 /** A new connector that looks like `look`, the one created last, or as the style says without one. */
@@ -238,16 +247,16 @@ export function drawDots(c: CanvasRenderingContext2D, o: Source, hovered: Side |
   c.restore();
 }
 
-/** The connection points of the object an end is near, the one it goes to filled. */
+/** The connection points and the centre of the object an end is near, the one it goes to filled. */
 export function drawPoints(c: CanvasRenderingContext2D, stick: Stick, measure: Measure, zoom: number): void {
   if (!stick.near) return;
   const px = 1 / zoom;
   c.save();
   c.lineWidth = 2 * px;
   c.strokeStyle = SELECTION_COLOR;
-  for (const side of SIDES) {
-    c.fillStyle = side === stick.side ? SELECTION_COLOR : "#fff";
-    disc(c, connectionPoint(stick.near, side, measure), (side === stick.side ? 6 : 4) * px);
+  for (const spot of SPOTS) {
+    c.fillStyle = spot === stick.spot ? SELECTION_COLOR : "#fff";
+    disc(c, spotPoint(stick.near, spot, measure), (spot === stick.spot ? 6 : 4) * px);
   }
   c.restore();
 }

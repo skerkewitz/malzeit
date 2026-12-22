@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { connectorGeometry, controlPoints, elbowHandles, elbowSegmentMoved, elbowTidied, geometryOf, isPlainLine, nearestOnLine, reversedVia, segmentHandles, viaOf, withPointAdded, withPointMoved, withPointRemoved } from "../src/engine/connectorPath";
-import { deriveConnectors } from "../src/engine/connectors";
+import { deriveConnectors, type Target } from "../src/engine/connectors";
 import { arrowHeadLength } from "../src/engine/geometry";
+import { distanceToPolyline, pointInLoop } from "../src/engine/box";
+import { SHAPE_KINDS, SHAPE_MEANINGS } from "../src/engine/shapes";
+import { reshaped } from "../src/engine/style";
 import type { Measure } from "../src/engine/text";
-import { transform } from "../src/engine/transform";
+import { bounds, outlinePoints, transform } from "../src/engine/transform";
 import type { BoardObject, ConnectorObject, ShapeObject } from "../src/engine/types";
 
 const c = { color: "#1e1e1e", width: 3 };
@@ -86,13 +89,76 @@ describe("connector heads (connectors spec, 'Connector heads')", () => {
 describe("ends drawn up to the outline (connectors spec)", () => {
   const boxB = box("b", 300, -50);
 
-  it("cuts an arrow into a box at its outline, with the head there", () => {
+  it("cuts an arrow into a box at its outline, with the head's painted tip at its outer edge", () => {
     const arrow = line({ x2: 350, endHead: "arrow", end: { id: "b", fx: 0.5, fy: 0.5 } });
     const board: BoardObject[] = [boxB, arrow];
     deriveConnectors(board, measure);
     const g = geometryOf(arrow);
-    expect(g.line.at(-2)).toBeCloseTo(300);
-    expect(near(g.heads[0]!.points, 1)).toEqual([300, 0]);
+    // Half the outline and half the arrow, both 3 wide.
+    expect(g.line.at(-2)).toBeCloseTo(297);
+    expect(near(g.heads[0]!.points, 1)).toEqual([297, 0]);
+  });
+
+  describe("the tip of a head", () => {
+    const kinds = [
+      ...[...SHAPE_KINDS, ...SHAPE_MEANINGS.flatMap((m) => m.shapes)].map(({ kind }) => reshaped({ ...box("b", 300, 200), w: 160, h: 100, width: 5 }, kind) as Target),
+      { id: "b", type: "note", x: 300, y: 200, w: 120, h: 120, text: "", color: "#a5d8ff" } as Target,
+      { id: "b", type: "image", x: 300, y: 200, w: 120, h: 60, picture: "p" } as Target,
+      { id: "b", type: "text", x: 300, y: 200, text: "hello", size: 20, color: "#1e1e1e" } as Target,
+    ];
+    const tipOf = (arrow: ConnectorObject, target: Target) => {
+      deriveConnectors([target, arrow], measure);
+      return geometryOf(arrow).path.slice(-2) as [number, number];
+    };
+
+    it.each(["straight", "curve", "elbow"] as const)("keeps half both widths from every outline, from 72 directions (%s)", (route) => {
+      for (const target of kinds) {
+        const b = bounds(target, measure);
+        const loop = outlinePoints(target, measure);
+        const gap = (9 + (target.type === "shape" ? 5 : 0)) / 2;
+        const [x, y] = [b.x + b.w / 2, b.y + b.h / 2];
+        for (let i = 0; i < 72; i++) {
+          const a = (i / 72) * Math.PI * 2;
+          const tip = tipOf(line({ x1: x + 400 * Math.cos(a), y1: y + 400 * Math.sin(a), x2: x, y2: y, width: 9, endHead: "arrow", ...(route !== "straight" && { route }), end: { id: "b", fx: 0.5, fy: 0.5 } }), target);
+          const label = `${target.type} ${target.type === "shape" ? target.shape : ""} ${i * 5}°`;
+          expect(distanceToPolyline(tip[0], tip[1], [...loop, loop[0], loop[1]]), label).toBeCloseTo(gap, 4);
+          expect(pointInLoop(tip[0], tip[1], loop), label).toBe(false);
+        }
+      }
+    });
+
+    it("keeps the distance at a connection point and just outside, not farther out", () => {
+      const at = (x2: number) => tipOf(line({ x2, endHead: "arrow", end: { id: "b", fx: (x2 - 300) / 100, fy: 0.5 } }), boxB)[0];
+      expect([at(300), at(299), at(295)]).toEqual([297, 297, 295]);
+    });
+
+    it("turns an elbow only behind the tip of a very wide arrow", () => {
+      const wide = line({ x1: 50, y1: 400, x2: 300, y2: 0, width: 50, endHead: "arrow", route: "elbow", end: { id: "b", fx: 0, fy: 0.5 } });
+      deriveConnectors([boxB, wide], measure);
+      const [ax, ay, tx, ty] = geometryOf(wide).path.slice(-4);
+      expect([tx, ty, ay]).toEqual([273.5, 0, 0]);
+      expect(ax).toBeLessThan(tx);
+    });
+
+    it("stays on the outline where there is no room, and at the far side of its object", () => {
+      const close = line({ x1: 298, x2: 300, endHead: "arrow", end: { id: "b", fx: 0, fy: 0.5 } });
+      expect(tipOf(close, boxB)).toEqual([300, 0]);
+      const through = line({ x2: 400, endHead: "arrow", end: { id: "b", fx: 1, fy: 0.5 } });
+      expect(tipOf(through, boxB)).toEqual([400, 0]);
+    });
+
+    it("lets an end without a head join the outline", () => {
+      expect(tipOf(line({ x2: 350, end: { id: "b", fx: 0.5, fy: 0.5 } }), boxB)[0]).toBeCloseTo(300);
+    });
+  });
+
+  it("leaves the centre of a wide box by the side with the most room to the other end", () => {
+    const wide = [0, 0, 400, 0, 400, 50, 0, 50];
+    const from = (x2: number, y2: number) => connectorGeometry(line({ x1: 200, y1: 25, x2, y2, route: "elbow", start: { id: "a", fx: 0.5, fy: 0.5 } }), { start: wide, end: null }).path.slice(0, 2);
+    expect(from(350, 125)).toEqual([200, 50]);
+    expect(from(700, 125)).toEqual([400, 25]);
+    expect(from(-300, 0)).toEqual([0, 25]);
+    expect(from(250, -200)).toEqual([200, 0]);
   });
 
   it("cuts at an ellipse's outline", () => {
