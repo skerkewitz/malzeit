@@ -399,7 +399,7 @@ test.describe("The line colour in the quick bar", () => {
     await rect(board, 200, 300, 300, 400);
     await select(board, 200, 350);
     const bar = board.quickBar();
-    expect(await buttons(bar)).toEqual(["Shape", "Fill", "Line colour", "Width", "Delete", "More", "Pin the quick bar"]);
+    expect(await buttons(bar)).toEqual(["Shape", "Fill", "Line colour", "Corners", "Width", "Delete", "More", "Pin the quick bar"]);
     const look = (name: string, part: string) =>
       bar.getByRole("button", { name, exact: true }).locator(part).evaluate((el) => {
         const s = getComputedStyle(el);

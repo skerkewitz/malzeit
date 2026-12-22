@@ -3,12 +3,12 @@
 import { readFileSync } from "node:fs";
 
 /** Every version with fixtures, the oldest first. */
-export const VERSIONS = ["0.1.0", "0.2.0", "develop-09d7d29", "develop", "develop-77", "0.3.1", "develop-119", "develop-70", "develop-79", "develop-80", "develop-161"];
+export const VERSIONS = ["0.1.0", "0.2.0", "develop-09d7d29", "develop", "develop-77", "0.3.1", "develop-119", "develop-70", "develop-79", "develop-80", "develop-161", "0.6.0"];
 
 /** The grid of a version's board (layout spec), as its entry in the board's list; none before
  * format 9. */
 export function expectedGrid(version: string): Record<string, unknown>[] {
-  return ["develop-79", "develop-80", "develop-161"].includes(version) ? [{ id: "grid", type: "grid", on: true, step: 40 }] : [];
+  return ["develop-79", "develop-80", "develop-161", "0.6.0"].includes(version) ? [{ id: "grid", type: "grid", on: true, step: 40 }] : [];
 }
 
 /** The text of fixture `name`. */
@@ -44,6 +44,9 @@ export function expectedObjects(version: string): Record<string, unknown>[] {
       const { grid, ...rest } = o;
       return { ...rest, grids: [{ kind: "squares", step: grid, color: "#1e1e1e", opacity: 0.1 }] };
     }
+    // Before format 13 a rounded box was a kind of its own, its radius a sixth of its shorter
+    // side and 24 at most; now it is a rectangle with that radius (ADR-6HVT8MTV).
+    if (o.type === "shape" && o.shape === "roundrect") return { ...o, shape: "rect", radius: Math.min(Math.min(o.w as number, o.h as number) / 6, 24) };
     return o;
   });
 }

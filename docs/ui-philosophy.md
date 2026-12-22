@@ -81,11 +81,13 @@ panel.
 **Two views of the same object: the inspector is the full one, the quick bar the short one.**
 The inspector shows everything about the selection, or about the next object of the active tool
 when nothing is selected. The quick bar holds what is changed most often, the line colour and the width (the text size for texts) or
-the note colours, for shapes also their kind and fill, for connectors their heads and route, and leads to the rest through Details or Edit
-source. The quick bar's colours, width, text size, shape kinds, fills, image details and diagram source
+the note colours, for shapes also their kind and fill (and the corners when all are rectangles), for connectors their heads and route, and leads to the rest through Details or Edit
+source. The quick bar's colours, width, text size, shape kinds, fills, corners, image details and diagram source
 are also in the inspector, where a connector's eight heads stand in two rows of four, and Delete is also the Delete key, so nothing is reachable only from
 the bar; each item of the More menu is also a key or a button on the bar. A shape's outline style, a connector's line style, text size and text fit are changed less
-often and are only in the inspector.
+often and are only in the inspector. The inspector's Corners row, below the outline, holds the
+exact radius for all corners and a button that opens a field for each corner; the quick bar has
+only four steps.
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:

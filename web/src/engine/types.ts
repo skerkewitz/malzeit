@@ -86,8 +86,14 @@ export interface ConnectorObject extends Arranged {
   bend?: number;
 }
 
-/** The kinds of shape the shape tool draws (shape-tools spec, "Six shapes"). */
-export type ShapeKind = "rect" | "ellipse" | "diamond" | "roundrect" | "cylinder" | "cloud";
+/** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV). */
+export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud";
+/** What the shape chooser offers (shape-tools spec, "Six shapes"): the kinds, and the rounded box,
+ * a rectangle that starts with round corners. */
+export type ShapeEntry = ShapeKind | "roundrect";
+/** A rectangle's corner radius in canvas units: one for all four corners, or one per corner,
+ * top left, top right, bottom right, bottom left (shape-tools spec, "Corner radius"). */
+export type Corners = number | [number, number, number, number];
 export type OutlineStyle = "solid" | "dashed" | "dotted";
 /** How a shape's text fits (shape-text spec, "How the text fits"). */
 export type TextFit = "shrink" | "grow" | "overflow";
@@ -111,6 +117,8 @@ export interface ShapeObject extends Arranged {
   text?: string;
   textSize?: number;
   fit?: "grow" | "overflow";
+  /** Drawn on rectangles only; none for sharp corners. A number when the four corners are equal. */
+  radius?: Corners;
 }
 
 /** (x, y) is the top left corner of the first line; `size` is the font size. */

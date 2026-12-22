@@ -4,7 +4,7 @@ import type { Op } from "../board";
 import { bindTo, STICK_REACH, targetAt, type Target } from "../connectors";
 import { adopted, nextFrameName } from "../frames";
 import { constrainBox, constrainLine, normaliseBox } from "../geometry";
-import { reconnected } from "../style";
+import { reconnected, reshaped } from "../style";
 import { newId } from "../ids";
 import { squaresGrid } from "../layoutGrid";
 import { drawObject } from "../render";
@@ -183,7 +183,8 @@ export class ShapeTool implements Tool {
       const grid = this.ctx.board.grid();
       return { id, type: "frame", ...box, name: nextFrameName(this.ctx.board.objects), ...(grid.on && { grids: [squaresGrid(grid.step)] }) };
     }
-    const shape: ShapeObject = { id, type: "shape", shape: style.shapeKind, ...box, color, width };
+    // The rounded box is a rectangle with round corners (ADR-6HVT8MTV).
+    const shape = reshaped({ id, type: "shape", shape: "rect", ...box, color, width }, style.shapeKind) as ShapeObject;
     if (style.fill !== null) shape.fill = style.fill;
     if (style.outline !== "solid") shape.outline = style.outline;
     return shape;

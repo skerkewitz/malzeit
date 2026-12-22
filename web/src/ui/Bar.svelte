@@ -9,7 +9,7 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import type { Area, ArrangeCommand, BoardObject, ConnectorStyle, Engine, EngineState, ShapeKind } from "../engine";
+  import type { Area, ArrangeCommand, BoardObject, ConnectorStyle, Engine, EngineState, RadiusChange, ShapeEntry } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import Icon from "./Icon.svelte";
   import DetailsPopover, { subjectOf } from "./DetailsPopover.svelte";
@@ -120,9 +120,14 @@
     else engine.restyleObjects(ids, { textSize: value });
   }
 
-  function setKind(value: ShapeKind): void {
+  function setKind(value: ShapeEntry): void {
     if (live) engine.setShapeKind(value);
     else engine.restyleObjects(ids, { shapeKind: value });
+  }
+
+  function setRadius(value: RadiusChange): void {
+    if (live) engine.setRadius(value);
+    else engine.restyleObjects(ids, { radius: value });
   }
 
   function setFill(value: string | null): void {
@@ -276,7 +281,7 @@
         <Icon name="unlock" size={14} />Unlock
       </button>
     {:else}
-      <StyleControls choice={style} layout="bar" colorMenu oncolor={setColor} onwidth={setWidth} onpreview={(w) => engine.previewWidth(w, ids)} ontextsize={setTextSize} onkind={setKind} onfill={setFill} onconnector={setConnector} />
+      <StyleControls choice={style} layout="bar" colorMenu oncolor={setColor} onwidth={setWidth} onpreview={(w) => engine.previewWidth(w, ids)} ontextsize={setTextSize} onkind={setKind} onfill={setFill} onradius={setRadius} onconnector={setConnector} />
       {#if info.diagram}
         {@const diagram = info.diagram}
         <button type="button" class="ui-text-btn" use:tooltip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>

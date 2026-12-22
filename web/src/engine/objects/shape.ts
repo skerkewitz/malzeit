@@ -1,19 +1,28 @@
-// A shape of any of the six kinds, with its fill and text (shapes.ts holds the kinds).
+// A shape of any kind, with its fill and text, and a rectangle's corners (shapes.ts holds the
+// kinds).
 import { distanceToPolyline, placed, pointInLoop } from "../box";
-import { dashPattern, DEFAULT_TEXT_SIZE, FILL_PATTERN, isFilled, isShapeKind, shapePaths, shapePolygon, shapeTextLayout } from "../shapes";
+import { checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, FILL_PATTERN, isFilled, isShapeKind, shapePaths, shapePolygon, shapeTextLayout } from "../shapes";
 import type { ShapeObject } from "../types";
 import { boxIn, isNumber, lineOf } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 export const shape: ObjectDefinition<ShapeObject> = {
-  /** The `rect` and `ellipse` objects of 0.2.0 and older become shapes this way (ADR-6HPC35GD). */
+  /** The `rect` and `ellipse` objects of 0.2.0 and older become shapes this way (ADR-6HPC35GD),
+   * and a rounded box of format 12 and older a rectangle with the radius it was drawn with
+   * (ADR-6HVT8MTV). Only rectangles draw a radius; one left on another kind, as by a change of
+   * kind and a change of radius meeting in a room, is kept and not drawn. */
   check(raw) {
-    const kind = raw.type === "shape" ? raw.shape : raw.type;
+    const held = raw.type === "shape" ? raw.shape : raw.type;
+    const old = held === "roundrect";
+    const kind = old ? "rect" : held;
     const line = lineOf(raw);
     const box = boxIn(raw, true);
     if (!line || !box || !isShapeKind(kind)) return null;
     const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line };
     const { fill, outline, text, textSize, fit } = raw;
+    const radius = old && raw.radius === undefined ? cornerRadius(box.w, box.h) : checkedCorners(raw.radius);
+    if (radius === null) return null;
+    if (radius !== undefined) shape.radius = radius;
     if (fill !== undefined) {
       if (typeof fill !== "string" || !FILL_PATTERN.test(fill)) return null;
       shape.fill = fill.toLowerCase();
@@ -53,7 +62,7 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const paths = shapePaths(o);
     const line = { color: o.color, width: o.width, dash: dashPattern(o) };
     const { x, y, w, h } = o;
-    painter.path(paths.outline, { ...(o.fill && { fill: o.fill }), line, ...((o.shape === "rect" || o.shape === "ellipse") && { as: { kind: o.shape, box: { x, y, w, h } } }) });
+    painter.path(paths.outline, { ...(o.fill && { fill: o.fill }), line, ...(((o.shape === "rect" && !cornersOf(o).some((r) => r > 0)) || o.shape === "ellipse") && { as: { kind: o.shape, box: { x, y, w, h } } }) });
     if (paths.detail.length) painter.path(paths.detail, { line });
     if (withoutText || !o.text) return;
     const { size, lines, top, area } = shapeTextLayout(o, measure);

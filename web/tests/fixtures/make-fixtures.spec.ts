@@ -178,6 +178,18 @@ test("make the fixtures of this version", async ({ page }) => {
     await frame(page);
   }
 
+  // From 0.3.0, for format 13: a rounded box of 160 by 100 without fill, which format 13 reads as
+  // a rectangle with the radius it was drawn with.
+  if (await chooser.isVisible()) {
+    await page.keyboard.press("r");
+    await chooser.click();
+    await page.getByRole("menuitemradio", { name: "Rounded box", exact: true }).or(page.getByRole("button", { name: "Rounded box", exact: true })).first().click();
+    await press(page, "No fill");
+    await drag(page, [[300, 430], [460, 530]]);
+    await page.keyboard.press("Escape");
+    await frame(page);
+  }
+
   // From format 5: connectors with heads and routes, a blue elbow with a filled diamond and an
   // outlined triangle, and a curve with a filled circle and a bar.
   if (await page.getByRole("button", { name: "Choose the connector" }).isVisible()) {

@@ -28,8 +28,9 @@ drawn where it should be.
 | develop-79 | the change of issue #79 before its merge into `develop`, 2026-12-21 | 9 | as develop-70, and the grid on with large squares |
 | develop-80 | the change of issue #80 before its merge into `develop`, 2026-12-21 | 10 | as develop-79, and a frame with the name "Shapes" and small squares around the rectangle and the ellipse |
 | develop-161 | the change of issue #161 before its merge into `develop`, 2026-12-22 | 12 | as develop-80, the frame with a layout grid of squares of 40, and the image in Crop, its picture moved a quarter of its width to the left |
+| 0.6.0 | tag `v0.6.0` | 12 | as develop-161, and a rounded box 160 wide and 100 high without fill |
 
-All but the last six, five of 2026-12-21 and one of 2026-12-22, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
+All but the last seven, five of 2026-12-21 and two of 2026-12-22, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
 pixel, with the script `make-fixtures.spec.ts` in this folder. It uses only Playwright and the `?test` hook, so it runs
 against old versions as well, and skips what a version does not have (images before 0.2.0, the
 shape chooser before develop, the connector chooser before develop-77), and gives what a later version added in the way that version has it. The picture is 48 × 32 pixels, drawn in the page, so the files

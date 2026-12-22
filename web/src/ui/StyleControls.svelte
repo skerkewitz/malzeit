@@ -2,13 +2,15 @@
   // The colours, widths and shape controls of a StyleChoice, for the quick bar (in one row) and
   // the inspector (a row each, with a label). Line colours come with the widths; note colours
   // come alone. Shapes add their kind, fill and outline style, and on the board their text size
-  // and fit; the quick bar shows only the kind and the fill, as menus, when only shapes are
-  // selected (quick-bar spec, "Shapes in the quick bar"). The quick bar shows the line colours
-  // as one button with a menu (`colorMenu`), right after the fill; the pen's row, which shares
-  // the bar layout, shows them side by side (quick-bar spec, "The line colour in the quick bar").
-  import { DASH_STYLES, HEAD_SHAPES, ROUTES, type ConnectorStyle } from "../engine";
+  // and fit and the corners of rectangles; the quick bar shows only the kind and the fill, as
+  // menus, when only shapes are selected, and the corners when only rectangles are (quick-bar
+  // spec, "Shapes in the quick bar", "Corners in the quick bar"). The quick bar shows the line
+  // colours as one button with a menu (`colorMenu`), right after the fill; the pen's row, which
+  // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
+  // quick bar").
+  import { DASH_STYLES, HEAD_SHAPES, MAX_RADIUS, RADII, ROUTES, type ConnectorStyle, type RadiusChange } from "../engine";
   import type { IconName } from "./icons";
-  import { COLORS, FILL_COLORS, NOTE_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES, type OutlineStyle, type ShapeKind, type TextFit } from "../engine";
+  import { COLORS, FILL_COLORS, NOTE_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES, type OutlineStyle, type ShapeEntry, type TextFit } from "../engine";
   import ChoiceMenu, { type Choice } from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
   import { KEYS } from "./keys";
@@ -27,6 +29,7 @@
     onkind = () => {},
     onfill = () => {},
     onoutline = () => {},
+    onradius = () => {},
     ontextsize = () => {},
     onfit = () => {},
     onconnector = () => {},
@@ -39,10 +42,11 @@
     onwidth: (value: number) => void;
     /** Shows a width on the objects while the width control is dragged; null ends it. */
     onpreview?: (value: number | null) => void;
-    onkind?: (value: ShapeKind) => void;
+    onkind?: (value: ShapeEntry) => void;
     /** A fill colour, or null for none. */
     onfill?: (value: string | null) => void;
     onoutline?: (value: OutlineStyle) => void;
+    onradius?: (value: RadiusChange) => void;
     ontextsize?: (value: number) => void;
     onfit?: (value: TextFit) => void;
     onconnector?: (value: Partial<ConnectorStyle>) => void;
@@ -72,8 +76,43 @@
   let colorFirst = $derived(lineMenu && !!shape && choice.onlyShapes);
 
   const pickFill = (value: string) => onfill(value === "none" ? null : value);
+
+  const cornerIcon = (name: string) => `corners${name}` as IconName;
+  const radiusChoices: Choice[] = RADII.map((r) => ({ value: String(r.value), name: r.name, icon: cornerIcon(r.name) }));
+  const CORNER_NAMES = ["Top left", "Top right", "Bottom right", "Bottom left"];
+  /** The radius of all corners, null when the corners or the rectangles differ. */
+  const allCorners = (corners: (number | null)[]) => (corners.every((c) => c !== null && c === corners[0]) ? corners[0] : null);
+  let eachCorner = $state(false);
+
+  /** The radius typed into `field`, kept between 0 and MAX_RADIUS, or null for what is no number;
+   * a field left empty or wrong shows its value again. */
+  function typedRadius(field: HTMLInputElement, shown: number | null): number | null {
+    const value = field.value.trim() === "" ? NaN : Number(field.value);
+    if (!Number.isFinite(value)) {
+      field.value = shown === null ? "" : String(shown);
+      return null;
+    }
+    return Math.min(MAX_RADIUS, Math.max(0, Math.round(value * 10) / 10));
+  }
+
+  function setAll(field: HTMLInputElement, shown: number | null): void {
+    const value = typedRadius(field, shown);
+    if (value !== null) onradius(value);
+  }
+
+  function setCorner(i: number, field: HTMLInputElement, shown: number | null): void {
+    const value = typedRadius(field, shown);
+    if (value !== null) onradius([0, 1, 2, 3].map((j) => (j === i ? value : null)));
+  }
+
+  /** Keys typed into a number field are the field's; Enter takes the number and gives the keys
+   * back to the board. */
+  function fieldKey(e: KeyboardEvent & { currentTarget: HTMLInputElement }): void {
+    e.stopPropagation();
+    if (e.key === "Enter") e.currentTarget.blur();
+  }
   const nameOf = (choices: Choice[], value: string | null) => choices.find((c) => c.value === value)?.name ?? "Mixed";
-  const kindName = (kind: ShapeKind | null) => SHAPE_KINDS.find((k) => k.kind === kind)?.name ?? "Mixed";
+  const kindName = (kind: ShapeEntry | null) => SHAPE_KINDS.find((k) => k.kind === kind)?.name ?? "Mixed";
   const fillName = (fill: string | null) => (fill === null ? "Mixed" : fillChoices.find((c) => c.value === fill)?.name ?? "Other fill");
 
   // Keeps the focus where it is, so a click on a swatch does not end the text being written
@@ -124,17 +163,21 @@
 
 {#if choice.kind && layout === "bar"}
   {#if shape && choice.onlyShapes}
-    <ChoiceMenu label="Shape" tip={{ label: "Shape", detail: kindName(shape.kind) }} items={kindChoices} selected={shape.kind} onpick={(v) => onkind(v as ShapeKind)} triggerClass="ui-icon-btn ui-small menu-btn">
+    <ChoiceMenu label="Shape" tip={{ label: "Shape", detail: kindName(shape.kind) }} items={kindChoices} selected={shape.kind} onpick={(v) => onkind(v as ShapeEntry)} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<Icon name={shape?.kind ?? "shapes"} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
     <ChoiceMenu label="Fill" tip={{ label: "Fill", detail: fillName(shape.fill) }} items={fillChoices} selected={shape.fill} onpick={pickFill} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}{@render fillSwatch(shape?.fill ?? null)}<Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
-    {#if colorFirst}
-      {@render colorButton()}
-    {:else}
-      <span class="ui-divider"></span>
+    {#if colorFirst}{@render colorButton()}{/if}
+    {#if shape.corners && shape.onlyRects}
+      {@const all = allCorners(shape.corners)}
+      {@const preset = radiusChoices.find((c) => c.value === String(all))}
+      <ChoiceMenu label="Corners" tip={{ label: "Corners", detail: preset?.name ?? (all === null ? "Mixed" : String(all)) }} items={radiusChoices} selected={preset?.value ?? null} onpick={(v) => onradius(Number(v))} triggerClass="ui-icon-btn ui-small menu-btn">
+        {#snippet trigger()}<Icon name={preset?.icon ?? "roundrect"} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
+      </ChoiceMenu>
     {/if}
+    {#if !colorFirst}<span class="ui-divider"></span>{/if}
   {/if}
   {#if connector && choice.onlyConnectors}
     <ChoiceMenu label="Start" tip={{ label: "Start head", detail: nameOf(startChoices, connector.startHead) }} items={startChoices} selected={connector.startHead} onpick={(v) => onconnector({ startHead: v as ConnectorStyle["startHead"] })} triggerClass="ui-icon-btn ui-small menu-btn">
@@ -243,6 +286,51 @@
         {/each}
       </div>
     </div>
+    {#if shape.corners}
+      {@const corners = shape.corners}
+      {@const all = allCorners(corners)}
+      <div class="ui-row style-row">
+        <span class="ui-key">Corners</span>
+        <div class="corners">
+          <input
+            class="ui-field"
+            type="number"
+            inputmode="decimal"
+            aria-label="Corner radius"
+            min="0"
+            max={MAX_RADIUS}
+            value={all ?? ""}
+            placeholder={all === null ? "Mixed" : ""}
+            onchange={(e) => setAll(e.currentTarget, all)}
+            onkeydown={fieldKey}
+          />
+          <button type="button" class="ui-icon-btn ui-small" use:tooltip={{ label: "Each corner" }} aria-label="Each corner" aria-pressed={eachCorner} onmousedown={keepFocus} onclick={() => (eachCorner = !eachCorner)}>
+            <Icon name="cornersEach" size={15} />
+          </button>
+        </div>
+      </div>
+      {#if eachCorner}
+        <div class="ui-row style-row">
+          <span class="ui-key"></span>
+          <div class="each" role="group" aria-label="Each corner">
+            {#each [0, 1, 3, 2] as i (i)}
+              <input
+                class="ui-field"
+                type="number"
+                inputmode="decimal"
+                aria-label="{CORNER_NAMES[i]} radius"
+                min="0"
+                max={MAX_RADIUS}
+                value={corners[i] ?? ""}
+                placeholder={corners[i] === null ? "Mixed" : ""}
+                onchange={(e) => setCorner(i, e.currentTarget, corners[i])}
+                onkeydown={fieldKey}
+              />
+            {/each}
+          </div>
+        </div>
+      {/if}
+    {/if}
     <div class="ui-row style-row">
       <span class="ui-key">Fill</span>
       <div class="ui-swatches" role="group" aria-label="Fill">
@@ -296,6 +384,29 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     row-gap: 2px;
+  }
+
+  .corners {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .corners input {
+    width: 72px;
+  }
+
+  /* The four corners two by two, where they sit on the rectangle. */
+  .each {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .each input {
+    min-width: 0;
   }
 
   .fill {
