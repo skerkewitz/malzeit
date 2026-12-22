@@ -1,0 +1,153 @@
+# mindmap-editor Specification
+
+## Purpose
+
+Changing a mind map on the board, node by node, as fast as one thinks: the source of the Mermaid
+diagram stays the truth, and nobody has to count its indentation.
+
+## Requirements
+
+### Requirement: Open the mind map editor
+The mind map editor SHALL open on a double-click on a mind map, on inserting one, and from the quick
+bar (see `quick-bar`). It SHALL work on the board itself: the map stays where it is, and the rest of
+the page stays usable. A double-click on a node SHALL open it with that node selected, anything else
+with the root selected. A locked mind map SHALL NOT open. For a mind map whose source has an error,
+the source editor SHALL open instead.
+
+#### Scenario: A mind map with an error
+- **WHEN** a mind map's source cannot be drawn and the user double-clicks it
+- **THEN** the source editor opens and shows the error
+
+### Requirement: Close the mind map editor
+Escape with a node selected, Done, a click on the board outside the map and picking a tool SHALL
+close the mind map editor. After Escape and Done the map SHALL still be selected.
+
+#### Scenario: Open on a node and close
+- **WHEN** the user double-clicks the node "Travel" and presses Escape
+- **THEN** the editor opened with "Travel" selected, and after Escape it is closed and the mind map is selected
+
+#### Scenario: Click the empty board
+- **WHEN** the mind map editor is open and the user clicks the board outside the map
+- **THEN** the editor closes and nothing is selected
+
+### Requirement: Select a node
+Exactly one node SHALL be selected while the editor is open, with a frame around it. A click on a
+node SHALL select it, and an arrow key the nearest node in that direction, if there is one.
+
+#### Scenario: Arrow keys
+- **WHEN** the root is selected, "Food" is to its right, and the user presses the right arrow key
+- **THEN** "Food" is selected
+
+### Requirement: Add nodes
+Tab and the plus button at the selected node SHALL add a sub-node after its last one. Enter SHALL
+add a sibling right after the selected node and its branch, on the root a sub-node. The new node
+SHALL be selected and open for naming, and take the shape of the sibling before it, or the
+underlined shape when it has none. Keys typed before the new node is drawn SHALL go into its name.
+
+#### Scenario: Add a sub-node
+- **WHEN** "Travel" is selected and the user presses Tab, types "Train" and presses Enter
+- **THEN** "Train" is a sub-node of "Travel" and is selected
+
+#### Scenario: Add a sibling
+- **WHEN** "Food", which has the sub-node "Lunch", is selected and the user presses Enter, types "Travel" and presses Enter
+- **THEN** "Travel" is a sibling right after "Food", and "Lunch" is still below "Food"
+
+#### Scenario: Add with the plus button
+- **WHEN** the user clicks the plus button at the root, types "Money" and presses Enter
+- **THEN** "Money" is a new main branch
+
+#### Scenario: A sibling takes the shape
+- **WHEN** "Food" is a cloud and selected, and the user presses Enter and types "Travel"
+- **THEN** "Travel" is a cloud
+
+### Requirement: Name a node
+Typing with a node selected SHALL replace its name; F2 and a double-click on it SHALL open the name
+as it is. The map SHALL follow while the user types. Enter and a press elsewhere SHALL confirm the
+name, and Tab SHALL confirm it and add a sub-node. Escape SHALL bring back the old name, and take a
+new node away again; so SHALL confirming an empty name.
+
+#### Scenario: Type over a name
+- **WHEN** "Food" is selected and the user types "Meals" and presses Enter
+- **THEN** the node is called "Meals" and keeps its sub-nodes
+
+#### Scenario: Tab goes on
+- **WHEN** the user presses Tab, types "Travel", presses Tab, types "Train" and presses Enter
+- **THEN** "Train" is a sub-node of "Travel"
+
+#### Scenario: Take back a new node
+- **WHEN** the user presses Tab, types "oops" and presses Escape
+- **THEN** no node was added, and the node that was selected before is selected
+
+### Requirement: Any text as a name
+Any text SHALL be possible, also characters
+that mean something in Mermaid's syntax, and renaming SHALL keep the node's shape and branch.
+
+#### Scenario: Brackets in a name
+- **WHEN** the user names a node `Food (all) [new]`
+- **THEN** the node shows exactly that text, in the shape it had
+
+### Requirement: Remove a node
+Delete and Backspace SHALL remove the selected node with its branch and select a sibling, or the
+parent when there is none. The root SHALL stay.
+
+#### Scenario: Remove a branch
+- **WHEN** "Travel", which has the sub-node "Train", is selected and the user presses Delete
+- **THEN** both are gone and the mind map is still on the board
+
+#### Scenario: Delete on the root
+- **WHEN** the root is selected and the user presses Delete
+- **THEN** nothing changes
+
+### Requirement: Move and order nodes
+Dragging a node onto another SHALL move it with its branch to the end of that node's sub-nodes.
+While dragging, the node it would go to SHALL be marked. Dropping it on the empty board, on itself or
+inside its own branch SHALL change nothing, and the root cannot be moved. Alt+Up and Alt+Down SHALL
+swap the selected node, with its branch, with the sibling before or after it.
+
+#### Scenario: Drag onto another node
+- **WHEN** the user drags "Train" from "Travel" onto "Food"
+- **THEN** "Train" is the last sub-node of "Food" and is selected
+
+#### Scenario: Drop into its own branch
+- **WHEN** the user drags "Travel" onto its own sub-node "Train"
+- **THEN** the mind map does not change
+
+#### Scenario: Move up
+- **WHEN** "Travel" follows its sibling "Food" and the user presses Alt+Up with "Travel" selected
+- **THEN** "Travel" with its branch comes before "Food"
+
+### Requirement: Shapes of nodes
+The selected node, the root included, SHALL be able to take each of the shapes underlined, box,
+rounded box, circle, hexagon, cloud and bang (where they are chosen is in `quick-bar`), and SHALL
+keep its text and its branch.
+
+#### Scenario: Make a node a cloud
+- **WHEN** "Food" is selected and the user picks the cloud
+- **THEN** "Food" is drawn as a cloud, and its source line is written the way Mermaid writes clouds
+
+### Requirement: The source stays the truth
+Every action SHALL change only the lines of the source it is about: comments, icons, classes,
+settings and the lines of other nodes SHALL stay as they were written. The drawing SHALL stay the
+one Mermaid makes from the source, and the root SHALL stay at its place on the board when the map
+grows or shrinks.
+
+#### Scenario: A comment stays
+- **WHEN** the source has a comment between two nodes and the user renames, adds and moves other nodes
+- **THEN** the comment is still in the source
+
+#### Scenario: The root stays in place
+- **WHEN** the user adds a sub-node on the left side, so that the map grows to the left
+- **THEN** the root is still at the same place on the board
+
+### Requirement: Others change the map
+While no name is being typed, the mind map editor SHALL show changes of the source that come from
+elsewhere, such as someone else in the room, the inspector or undo, and stay open with a node
+selected. When the map is deleted, or its source is no longer a mind map, the editor SHALL close.
+
+#### Scenario: A colleague adds a node
+- **WHEN** Anna and Stefan are in a room, Stefan has the mind map editor open, and Anna adds the node "Hotel" to the same map
+- **THEN** Stefan sees "Hotel", can select it, and his editor is still open
+
+#### Scenario: A colleague deletes the map
+- **WHEN** Stefan has the mind map editor open and Anna deletes the map
+- **THEN** Stefan's editor closes

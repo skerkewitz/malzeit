@@ -29,6 +29,18 @@ describe("EditSession", () => {
     expect(op?.kind === "update" && op.items.map((c) => c.before)).toEqual([image, arrow]);
   });
 
+  it("puts everything back, the stuck ends too, and then ends with nothing", () => {
+    const objects: BoardObject[] = [image, arrow];
+    const edit = new EditSession(objects, measure);
+    edit.begin("i");
+    edit.change({ ...image, w: 200 });
+    edit.change({ ...image, w: 300 });
+    edit.revert();
+    expect(objects).toEqual([image, arrow]);
+    expect(edit.id).toBe("i");
+    expect(edit.end()).toBeNull();
+  });
+
   it("changes nothing without an edit, for another object, or once the object is gone", () => {
     const objects: BoardObject[] = [image, box("a", 0, 0)];
     const edit = new EditSession(objects, measure);

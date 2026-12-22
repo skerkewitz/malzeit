@@ -9,7 +9,7 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import type { Area, ArrangeCommand, BoardObject, ConnectorStyle, Engine, EngineState, RadiusChange, ShapeEntry } from "../engine";
+  import { isMindmap, type Area, type ArrangeCommand, type BoardObject, type ConnectorStyle, type Engine, type EngineState, type RadiusChange, type ShapeEntry } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import Icon from "./Icon.svelte";
   import DetailsPopover, { subjectOf } from "./DetailsPopover.svelte";
@@ -19,7 +19,7 @@
   import StyleControls from "./StyleControls.svelte";
   import { objectsStyle } from "./styleChoice";
   import { tooltip } from "./tooltip";
-  import { barPlace, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
+  import { BANDS, barPlace, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
 
   let {
     engine,
@@ -36,6 +36,7 @@
     onpinpopover,
     onshowpinned,
     oneditor,
+    onmindmap,
     onexport,
   }: {
     engine: Engine;
@@ -60,12 +61,12 @@
     /** Brings the pinned popover of image or frame `id` to the front. */
     onshowpinned: (id: string) => void;
     oneditor: (id: string) => void;
+    /** Opens the mind map editor of the diagram `id`. */
+    onmindmap: (id: string) => void;
     /** Opens the export dialog for the selection, as Ctrl+Shift+E does. */
     onexport: () => void;
   } = $props();
 
-  /** The bands the tool bar at the top and the zoom at the bottom take. */
-  const BANDS = { top: 60, bottom: 56 };
   const POPOVER_WIDTH = 260;
 
   // --- following the objects ----------------------------------------------------------------
@@ -162,6 +163,7 @@
     if (locked) return [copy, duplicate, { label: "Unlock", icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, toFile];
     const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate];
     if (writable) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(writable) });
+    if (diagram && isMindmap(diagram.source)) items.push({ label: "Edit mind map", icon: "mermaid", keys: "", group: 1, run: () => onmindmap(diagram.id) });
     if (diagram) items.push({ label: "Edit source", icon: "code", keys: "", group: 1, run: () => oneditor(diagram.id) });
     if (frame) items.push({ label: "Rename", icon: "edit", keys: KEYS.rename, group: 1, run: () => engine.writeText(frame.id) });
     if (info.selection.groupable) items.push({ label: "Group", icon: "group", keys: KEYS.group, group: 2, run: arrange("group") });
@@ -284,6 +286,11 @@
       <StyleControls choice={style} layout="bar" colorMenu oncolor={setColor} onwidth={setWidth} onpreview={(w) => engine.previewWidth(w, ids)} ontextsize={setTextSize} onkind={setKind} onfill={setFill} onradius={setRadius} onconnector={setConnector} />
       {#if info.diagram}
         {@const diagram = info.diagram}
+        {#if isMindmap(diagram.source)}
+          <button type="button" class="ui-text-btn" use:tooltip={{ label: "Edit mind map", detail: "Adds, names and moves nodes on the board; a double-click does the same" }} onmousedown={keepFocus} onclick={() => onmindmap(diagram.id)}>
+            <Icon name="mermaid" size={14} />Edit mind map
+          </button>
+        {/if}
         <button type="button" class="ui-text-btn" use:tooltip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>
           <Icon name="code" size={14} />Edit source
           {#if diagram.error}<span class="error-dot" role="status" aria-label="The source has an error"></span>{/if}

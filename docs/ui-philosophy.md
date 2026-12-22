@@ -44,6 +44,10 @@ view: both show the same style, and fills, outlines and heads are only in the in
 recognition switch is one switch shown in two places, at the end of the toolbar and in the
 pen's row.
 
+The Mermaid button is no tool, but it has a row too: the six diagram types to start from. It takes
+the place of the active tool's row until a type is picked or the row is closed, and leaves the tool
+as it is. `M` adds a flowchart at once, since a key that is learned should not open a choice.
+
 A choice of one value out of a few in the quick bar, such as the shape kind, the fill or the line
 colour, is a button that opens a small menu below it (above it when there is no room below) and
 closes after the pick. The line colour's button shows the colour as a ring and sits right after
@@ -96,7 +100,7 @@ alignment, left or centre, stands between the text size and the text fit.
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
-clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, Edit source, Rename), then
+clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, Edit mind map, Edit source, Rename), then
 arranging (Group, Ungroup or Remove frame, the drawing order, Lock), then export, and Delete last. A new action
 on a selection, such as copying a style,
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
@@ -120,6 +124,13 @@ seldom. Cropping a screenshot down to what matters happens often in a call, so C
 in the image's quick bar beside Details, and a double-click on the image opens it as one opens a
 text. Cropping happens on the board itself, with no panel of its own; while it is open, Reset
 takes Crop's place in the bar, and Enter, Escape or a click elsewhere ends it.
+
+**A mind map is edited where it is.** Its editor has no window: the nodes of the drawing take
+clicks and keys on the board, and the quick bar holds the shapes of the selected node, Edit source
+and Done instead of what it holds for the diagram. The keys stand in a line at the bottom centre,
+because this is the one place where most of the work is done with keys that no button shows. The
+colours are changed seldom and are only in the inspector. Text stays the way to edit every other
+diagram, and an editor like this one is for types where text is the worse tool (ADR-6HX1JT4X).
 
 **Locked objects show how to unlock them, and nothing that would not work.** Their quick bar holds
 Unlock, spelled out, and More; the inspector shows Unlock in place of colours and the width; and they

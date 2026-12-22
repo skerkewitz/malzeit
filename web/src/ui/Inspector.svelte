@@ -32,7 +32,7 @@
   // source, an image's name and description, Tidy up for pen strokes); the style of new
   // objects while a drawing tool is active; and the room when nothing is selected. The board's
   // name is at the top left of the board, beside the menu (page-layout spec).
-  import { MIN_TO_ALIGN, type Engine, type EngineState, type ToolName } from "../engine";
+  import { isMindmap, MIN_TO_ALIGN, type Engine, type EngineState, type ToolName } from "../engine";
   import type { Person } from "../room/session";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import { copyText } from "./copy";
@@ -83,6 +83,9 @@
   } = $props();
 
   let diagram = $derived(es.diagram);
+  let mindmap = $derived(diagram !== null && isMindmap(diagram.source));
+  /** Loaded for the first mind map, as it brings Mermaid's parser along. */
+  const loadMindmapFields = () => import("./MindmapFields.svelte");
   let image = $derived(es.image);
   let frame = $derived(es.frame);
   let strokes = $derived(es.selection.strokes);
@@ -287,6 +290,16 @@
               {KEEP_FIRST.label}
             </label>
           </section>
+        {/if}
+        {#if mindmap}
+          {#await loadMindmapFields() then { default: MindmapFields }}
+            {#if diagram}
+              <section>
+                <h3 class="ui-title">Colours</h3>
+                {#key diagram.id}<MindmapFields {engine} {diagram} />{/key}
+              </section>
+            {/if}
+          {/await}
         {/if}
         {#if diagram}
           <section>

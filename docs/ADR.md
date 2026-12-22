@@ -68,3 +68,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HVZZK1N | [Writing keys edit a text field through the browser's insertText command, so each is one undo step of the field](adr/6HVZZK1N-writing-keys-edit-a-text-field-through-the-browser.md) | Accepted | 2026-12-22 |
 | ADR-6HWPPGJK | [Links open only http, https and mailto addresses, on Ctrl+click or Cmd+click](adr/6HWPPGJK-links-open-only-http-https-and-mailto-addresses-on.md) | Accepted | 2026-12-22 |
 | ADR-6HWXVPPZ | [Shapes and texts read Markdown by a switch, and a shape's text is centred or aligned left](adr/6HWXVPPZ-shapes-and-texts-read-markdown-by-a-switch-and-a.md) | Accepted | 2026-12-22 |
+| ADR-6HX1JT4X | [A UI editor for a Mermaid diagram is a layer over its drawing that edits the source](adr/6HX1JT4X-a-ui-editor-for-a-mermaid-diagram-is-a-layer-over.md) | Accepted; amends ADR-6HKVVHXA | 2026-12-22 |
