@@ -1,0 +1,251 @@
+// The Markdown of sticky notes, read into the parsed form of richText.ts (sticky-notes spec,
+// "Markdown in a note"; ADR-6HVXRQRS). Written here rather than taken from a library: it reads
+// only the marks a note shows, and nothing is loaded from outside (ADR-6HK9Y204). Each typed
+// line stays a line of its own, as in the note's plain text: a note is too small for Markdown's
+// paragraphs that join lines.
+import type { Block, Marker, RichText, Span, SpanStyle } from "./richText";
+
+const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
+const ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])(?:[ \t]+(.*))?$/;
+const CHECK = /^\[([ xX])\](?:[ \t]+(.*))?$/;
+/** Characters a backslash makes literal, as in CommonMark. */
+const ESCAPABLE = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
+const SPACE = /\s/;
+const WORD = /[\p{L}\p{N}]/u;
+
+/** The blocks of `text`, one per typed line. */
+export function parseMarkdown(text: string): RichText {
+  const blocks: Block[] = [];
+  // The indents of the list levels open above this line, the outermost first.
+  let levels: number[] = [];
+  text.split(/\r\n|\r|\n/).forEach((source, line) => {
+    const item = ITEM.exec(source);
+    if (item) {
+      const indent = widthOf(item[1]);
+      while (levels.length && indent < levels[levels.length - 1]) levels.pop();
+      if (!levels.length || indent > levels[levels.length - 1]) levels.push(indent);
+      const { marker, rest } = markerOf(item[2], item[3] ?? "");
+      blocks.push({ kind: "item", line, depth: levels.length - 1, marker, spans: parseInline(rest) });
+      return;
+    }
+    levels = [];
+    const heading = HEADING.exec(source);
+    if (heading) blocks.push({ kind: "heading", line, level: heading[1].length, spans: parseInline(heading[2] ?? "") });
+    else blocks.push({ kind: "paragraph", line, spans: parseInline(source) });
+  });
+  return { blocks };
+}
+
+/** The width of leading white space, a tab taking four. */
+function widthOf(indent: string): number {
+  let width = 0;
+  for (const c of indent) width += c === "\t" ? 4 : 1;
+  return width;
+}
+
+function markerOf(mark: string, rest: string): { marker: Marker; rest: string } {
+  const check = CHECK.exec(rest);
+  if (check) return { marker: { kind: "check", checked: check[1] !== " " }, rest: check[2] ?? "" };
+  if (/\d/.test(mark[0])) return { marker: { kind: "number", label: mark }, rest };
+  return { marker: { kind: "bullet" }, rest };
+}
+
+/** The spans of one line: bold, italic, strikethrough and inline code, with backslash escapes.
+ * A mark without its partner stays as typed. */
+export function parseInline(text: string): Span[] {
+  const out: Span[] = [];
+  found = new Map();
+  inline(text, 0, text.length, {}, out);
+  return merged(out);
+}
+
+/** How deep emphasis inside emphasis is looked for while a closer is looked for; deeper marks
+ * count as typed there. It keeps the search short on long lines of marks that never close. */
+const MAX_DEPTH = 4;
+
+/** The emphasis found at each place of the line being read, by start and end: looking for a
+ * closer looks at the emphasis inside, which is then not looked for again. */
+let found = new Map<string, Emphasis | null>();
+
+/** Adds the spans of `text` from `start` to `end`, in `style`, to `out`. */
+function inline(text: string, start: number, end: number, style: SpanStyle, out: Span[]): void {
+  let plain = "";
+  const flush = () => {
+    if (plain) out.push({ ...style, text: plain });
+    plain = "";
+  };
+  let i = start;
+  while (i < end) {
+    const c = text[i];
+    if (c === "\\" && i + 1 < end && ESCAPABLE.test(text[i + 1])) {
+      plain += text[i + 1];
+      i += 2;
+      continue;
+    }
+    if (c === "`") {
+      const code = codeAt(text, i, end);
+      if (code) {
+        flush();
+        if (code.text) out.push({ ...style, code: true, text: code.text });
+        i = code.end;
+      } else {
+        const run = runLength(text, i, end);
+        plain += text.slice(i, i + run);
+        i += run;
+      }
+      continue;
+    }
+    if (c === "*" || c === "_" || c === "~") {
+      const match = emphasisAt(text, i, end);
+      if (match) {
+        flush();
+        inline(text, match.from, match.to, { ...style, ...match.style }, out);
+        i = match.end;
+        continue;
+      }
+    }
+    plain += c;
+    i++;
+  }
+  flush();
+}
+
+/** How many times the character at `i` repeats from there. */
+function runLength(text: string, i: number, end: number): number {
+  let j = i;
+  while (j < end && text[j] === text[i]) j++;
+  return j - i;
+}
+
+/** The code span whose backticks start at `i`: closed by a run of as many backticks. One space
+ * at each end is dropped when both are there, as in CommonMark. */
+function codeAt(text: string, i: number, end: number): { text: string; end: number } | null {
+  const run = runLength(text, i, end);
+  let j = i + run;
+  while (j < end) {
+    if (text[j] !== "`") {
+      j++;
+      continue;
+    }
+    const closing = runLength(text, j, end);
+    if (closing === run) {
+      let inner = text.slice(i + run, j);
+      if (inner.length > 2 && inner.startsWith(" ") && inner.endsWith(" ") && inner.trim()) inner = inner.slice(1, -1);
+      return { text: inner, end: j + closing };
+    }
+    j += closing;
+  }
+  return null;
+}
+
+/** The style each delimiter gives. */
+function styleOf(delimiter: string): SpanStyle | null {
+  if (delimiter === "~~") return { strike: true };
+  if (delimiter.length === 3) return { bold: true, italic: true };
+  return delimiter.length === 2 ? { bold: true } : { italic: true };
+}
+
+/** Whether a run of `*`, `_` or `~` from `i` to `j` can open emphasis: something other than
+ * white space follows, and an underscore does not stand inside a word. */
+function opens(text: string, i: number, j: number, end: number): boolean {
+  if (j >= end || SPACE.test(text[j])) return false;
+  return text[i] !== "_" || i === 0 || !WORD.test(text[i - 1]);
+}
+
+/** Whether the run from `i` to `j` can close emphasis: something other than white space comes
+ * before it, and an underscore does not stand inside a word. */
+function closes(text: string, i: number, j: number, start: number, end: number): boolean {
+  if (i <= start || SPACE.test(text[i - 1])) return false;
+  return text[i] !== "_" || j >= end || !WORD.test(text[j]);
+}
+
+interface Emphasis {
+  style: SpanStyle;
+  /** The text inside the delimiters. */
+  from: number;
+  to: number;
+  /** Where the text after the closing delimiter starts. */
+  end: number;
+}
+
+/** The emphasis whose opening delimiter starts at `i`, or null. A run of three tries bold and
+ * italic together, then italic around bold, then bold around italic. */
+function emphasisAt(text: string, i: number, end: number, depth = 0): Emphasis | null {
+  const key = `${i}:${end}:${depth}`;
+  let match = found.get(key);
+  if (match === undefined) {
+    match = findEmphasis(text, i, end, depth);
+    found.set(key, match);
+  }
+  return match;
+}
+
+function findEmphasis(text: string, i: number, end: number, depth: number): Emphasis | null {
+  const c = text[i];
+  const run = runLength(text, i, end);
+  if (c === "~") {
+    if (run !== 2) return null;
+    return spanOf(text, i, "~~", end, depth);
+  }
+  const tries = run >= 3 ? [3, 1, 2] : [run];
+  for (const length of tries) {
+    const match = spanOf(text, i, c.repeat(length), end, depth);
+    if (match) return match;
+  }
+  return null;
+}
+
+/** The emphasis that `delimiter` opens at `i`, with the closer found by closerOf. */
+function spanOf(text: string, i: number, delimiter: string, end: number, depth: number): Emphasis | null {
+  const from = i + delimiter.length;
+  if (!opens(text, i, from, end)) return null;
+  const to = closerOf(text, from, delimiter, end, depth);
+  const style = styleOf(delimiter);
+  return to === null || to === from || !style ? null : { style, from, to, end: to + delimiter.length };
+}
+
+/** Where the delimiter closing `delimiter` starts, looking from `from`: code spans and escapes
+ * are skipped, and so is emphasis that opens inside and closes before. A run longer than the
+ * delimiter closes it with its first characters, the rest belonging to emphasis outside. */
+function closerOf(text: string, from: number, delimiter: string, end: number, depth: number): number | null {
+  const c = delimiter[0];
+  let k = from;
+  while (k < end) {
+    const here = text[k];
+    if (here === "\\") {
+      k += 2;
+      continue;
+    }
+    if (here === "`") {
+      const code = codeAt(text, k, end);
+      k = code ? code.end : k + runLength(text, k, end);
+      continue;
+    }
+    if (here !== "*" && here !== "_" && here !== "~") {
+      k++;
+      continue;
+    }
+    const run = runLength(text, k, end);
+    const j = k + run;
+    if (here === c && run >= delimiter.length && closes(text, k, j, from, end)) return k;
+    // Emphasis that opens here and closes before ours is passed over whole, down to MAX_DEPTH.
+    const inner = depth < MAX_DEPTH ? emphasisAt(text, k, end, depth + 1) : null;
+    k = inner ? inner.end : j;
+  }
+  return null;
+}
+
+/** `spans` with neighbours of the same style joined. */
+function merged(spans: Span[]): Span[] {
+  const out: Span[] = [];
+  for (const span of spans) {
+    const last = out[out.length - 1];
+    if (last && sameStyle(last, span)) out[out.length - 1] = { ...last, text: last.text + span.text };
+    else out.push(span);
+  }
+  return out;
+}
+
+function sameStyle(a: SpanStyle, b: SpanStyle): boolean {
+  return !!a.bold === !!b.bold && !!a.italic === !!b.italic && !!a.strike === !!b.strike && !!a.code === !!b.code;
+}

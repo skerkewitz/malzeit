@@ -63,6 +63,15 @@ describe("serializeBoard and parseBoard", () => {
     expect(Object.keys(data.images)).toEqual([jpeg.name]);
   });
 
+  it("keep whether a note reads Markdown, and read notes of older files as plain", () => {
+    const md: BoardObject = { ...note, id: "m", markdown: true };
+    expect(parseBoard(serializeBoard([note, md]))).toEqual({ objects: [note, md], pictures: [] });
+    expect(parseBoard(JSON.stringify({ malzeit: 12, objects: [note] }))).toEqual({ objects: [note], pictures: [] });
+    // false is the same as leaving it out.
+    expect(parseBoard(JSON.stringify({ malzeit: FORMAT_VERSION, objects: [{ ...note, markdown: false }] }))).toEqual({ objects: [note], pictures: [] });
+    expect(parseBoard(JSON.stringify({ malzeit: FORMAT_VERSION, objects: [{ ...note, markdown: "yes" }] }))).toEqual({ error: "invalid" });
+  });
+
   it("read a version 1 file as before", () => {
     expect(parseBoard(JSON.stringify({ malzeit: 1, objects: [rect, note] }))).toEqual({ objects: [rect, note], pictures: [] });
   });

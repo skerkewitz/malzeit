@@ -654,6 +654,7 @@
           view: () => ({ ...view }),
           boardChanges: () => boardChanges,
           diagramState: (id: string) => created.diagramState(id),
+          noteLayout: (id: string) => created.noteLayout(id),
           room: () => session?.people() ?? null,
           area: () => created.visibleArea(),
           picture: (name: string) => {

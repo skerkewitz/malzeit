@@ -87,7 +87,8 @@ are also in the inspector, where a connector's eight heads stand in two rows of 
 the bar; each item of the More menu is also a key or a button on the bar. A shape's outline style, a connector's line style, text size and text fit are changed less
 often and are only in the inspector. The inspector's Corners row, below the outline, holds the
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
-only four steps.
+only four steps. The Markdown switch of notes, two buttons Markdown and Plain below the note
+colours, is changed seldom and is only in the inspector too.
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:

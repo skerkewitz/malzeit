@@ -4,7 +4,9 @@ The root `CLAUDE.md` comes first. This file holds what a session working in `web
 finds out again each time.
 
 - The browser tests in `e2e/` read the board through `window.malzeit`: its objects, the
-  selection, the view, the people in the room and the pictures. `src/ui/App.svelte` sets that
+  selection, the view, the people in the room, the pictures, and how a Markdown note's text is
+  laid out (`noteLayout`: lines, runs, fonts and markers, as the tests read no glyphs).
+  `src/ui/App.svelte` sets that
   hook only when the address has `?test` (look for `params.has("test")`). `e2e/fixtures.ts`
   wraps it as `Board`, and `e2e/room.ts` puts several people into one room. The tests compare
   no pictures; they read pixels only to ask whether something is drawn at a point

@@ -3,7 +3,7 @@
 import type { Box } from "./box";
 import type { DiagramState } from "./mermaid";
 import type { Seg } from "./path";
-import { LINE_HEIGHT } from "./text";
+import { LINE_HEIGHT, type FontStyle } from "./text";
 import type { ImageObject, MermaidObject } from "./types";
 
 /** Where the glyphs of a line start below the top of its line box, as in a textarea. */
@@ -36,6 +36,15 @@ export interface TextBlock {
   within?: Box;
 }
 
+/** A piece of text in one font: its left end, and the top of its line box. */
+export interface TextRun {
+  text: string;
+  x: number;
+  top: number;
+  size: number;
+  font: FontStyle;
+}
+
 export interface Painter {
   /** How many canvas units a screen pixel is, for what keeps its size at every zoom. */
   readonly pixel: number;
@@ -44,6 +53,8 @@ export interface Painter {
   /** A sheet of paper with a soft shadow. */
   paper(box: Box, color: string): void;
   text(block: TextBlock): void;
+  /** Pieces of text, each in its own font, in `color`; what sticks out of `within` is cut off. */
+  runs(runs: readonly TextRun[], color: string, within: Box): void;
   diagram(o: MermaidObject): void;
   image(o: ImageObject): void;
 }

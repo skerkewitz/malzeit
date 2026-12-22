@@ -32,6 +32,12 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
     expect(objectsStyle([note, pink]).color).toBeNull();
   });
 
+  it("shows whether the notes read Markdown, and nothing when they differ", () => {
+    expect(objectsStyle([note]).markdown).toBe(false);
+    expect(objectsStyle([{ ...note, markdown: true }]).markdown).toBe(true);
+    expect(objectsStyle([note, { ...pink, markdown: true }]).markdown).toBeNull();
+  });
+
   it("offers line colours beside a diagram or an image, which keep their look", () => {
     expect(objectsStyle([rect, diagram])).toMatchObject({ kind: "line", color: red, width: 3 });
     expect(objectsStyle([image, thick])).toMatchObject({ kind: "line", color: red, width: 6 });
@@ -47,7 +53,7 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
 });
 
 describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
-  const style = { color: red, width: 6, textSize: 36, noteColor: "#a5d8ff", fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" } } as const;
+  const style = { color: red, width: 6, textSize: 36, noteColor: "#a5d8ff", noteMarkdown: false, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" } } as const;
 
   it("gives a drawing tool its line colour and width", () => {
     expect(toolStyle({ tool: "pen", ...style })).toMatchObject({ kind: "line", color: red, width: 6 });
@@ -56,6 +62,11 @@ describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
 
   it("gives the note tool the note colour and no width", () => {
     expect(toolStyle({ tool: "note", ...style })).toMatchObject({ kind: "note", color: "#a5d8ff", width: null });
+  });
+
+  it("gives the note tool whether new notes read Markdown (sticky-notes spec, 'Markdown switch')", () => {
+    expect(toolStyle({ tool: "note", ...style }).markdown).toBe(false);
+    expect(toolStyle({ tool: "note", ...style, noteMarkdown: true }).markdown).toBe(true);
   });
 
   it("gives select, lasso and eraser nothing", () => {
@@ -75,7 +86,7 @@ describe("connectors in the quick bar and the inspector (quick-bar and inspector
   });
 
   it("shows the style of new connectors for the connector tool", () => {
-    const style = { color: red, width: 3, textSize: 24, noteColor: "#ffec99", fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "none", dash: "dashed", route: "elbow" } } as const;
+    const style = { color: red, width: 3, textSize: 24, noteColor: "#ffec99", noteMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "none", dash: "dashed", route: "elbow" } } as const;
     expect(toolStyle({ tool: "line", ...style })).toMatchObject({ onlyConnectors: true, connector: { endHead: "none", dash: "dashed", route: "elbow" } });
     expect(toolStyle({ tool: "pen", ...style }).connector).toBeNull();
   });

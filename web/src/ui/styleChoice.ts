@@ -45,6 +45,8 @@ export interface ShapeChoice {
 export interface StyleChoice {
   kind: "line" | "note" | null;
   color: string | null;
+  /** For notes: whether they read their text as Markdown, null when they differ. */
+  markdown: boolean | null;
   /** Whether a width is offered: something it is for has one. */
   widths: boolean;
   width: number | null;
@@ -58,7 +60,7 @@ export interface StyleChoice {
   onlyShapes: boolean;
 }
 
-const NOTHING: StyleChoice = { kind: null, color: null, widths: false, width: null, texts: null, shape: null, onlyShapes: false, connector: null, onlyConnectors: false };
+const NOTHING: StyleChoice = { kind: null, color: null, markdown: null, widths: false, width: null, texts: null, shape: null, onlyShapes: false, connector: null, onlyConnectors: false };
 
 /** The value every item has, or null. */
 function shared<T>(values: T[]): T | null {
@@ -85,7 +87,8 @@ function shapesChoice(shapes: ShapeObject[]): ShapeChoice | null {
 export function objectsStyle(objects: BoardObject[]): StyleChoice {
   if (objects.length === 0) return NOTHING;
   if (objects.every((o) => o.type === "note")) {
-    return { ...NOTHING, kind: "note", color: shared(objects.map((o) => (o.type === "note" ? o.color : null))) };
+    const notes = objects.filter((o) => o.type === "note");
+    return { ...NOTHING, kind: "note", color: shared(notes.map((o) => o.color)), markdown: shared(notes.map((o) => !!o.markdown)) };
   }
   const styled = objects.filter((o) => definitionOf(o).look === "line");
   if (styled.length === 0 || objects.some((o) => definitionOf(o).look === "paper")) return NOTHING;
@@ -94,6 +97,7 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
   const wide = styled.flatMap((o) => ("width" in o ? [o.width] : []));
   const texts = objects.flatMap((o) => (o.type === "text" ? [o.size] : []));
   return {
+    ...NOTHING,
     connector: connectorsChoice(lines),
     onlyConnectors: lines.length === objects.length,
     kind: "line",
@@ -109,8 +113,8 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
 /** For new objects of the active tool: its line colour and width, the note colour for the note
  * tool, nothing for the tools that draw no styled objects; for the shape tool also its kind,
  * fill and outline. */
-export function toolStyle(state: Pick<EngineState, "tool" | "color" | "width" | "textSize" | "noteColor" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
-  if (state.tool === "note") return { ...NOTHING, kind: "note", color: state.noteColor };
+export function toolStyle(state: Pick<EngineState, "tool" | "color" | "width" | "textSize" | "noteColor" | "noteMarkdown" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
+  if (state.tool === "note") return { ...NOTHING, kind: "note", color: state.noteColor, markdown: state.noteMarkdown };
   if (!STYLED_TOOLS.has(state.tool)) return NOTHING;
   const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline: state.outline, text: null, corners: null, onlyRects: false } : null;
   const connector = state.tool === "line" || state.tool === "arrow" ? { ...state.connector } : null;

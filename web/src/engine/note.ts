@@ -1,5 +1,7 @@
 // How a sticky note's text is laid out: wrapped to the note and as large as fits
 // (sticky-notes spec, design of add-sticky-notes), with the layout shapes use too.
+import { parseMarkdown } from "./markdown";
+import { layoutRich, type RichLayout } from "./richText";
 import { LINE_HEIGHT, type Measure } from "./text";
 import { layoutText, type TextLayout } from "./textLayout";
 import type { NoteObject } from "./types";
@@ -27,6 +29,19 @@ export function noteLayout(note: NoteObject, measure: Measure): NoteLayout {
   if (!layout) {
     layout = fitNote(note.text, note.w, note.h, measure);
     cache.set(note, layout);
+  }
+  return layout;
+}
+
+const richCache = new WeakMap<NoteObject, RichLayout>();
+
+/** The formatted layout of a Markdown note (ADR-6HVXRQRS): as large as fits inside the padding,
+ * up to NOTE_MAX_FONT for body text, kept per object like noteLayout. */
+export function noteRichLayout(note: NoteObject, measure: Measure): RichLayout {
+  let layout = richCache.get(note);
+  if (!layout) {
+    layout = layoutRich(parseMarkdown(note.text), note.w - 2 * NOTE_PADDING, note.h - 2 * NOTE_PADDING, NOTE_MAX_FONT, "shrink", measure);
+    richCache.set(note, layout);
   }
   return layout;
 }

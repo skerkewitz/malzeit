@@ -368,6 +368,27 @@ test("a PNG shows a diagram's drawing inside its area", { tag: "@regression" }, 
   expect(regions[0].white).toBeGreaterThan(regions[0].dark);
 });
 
+test("A Markdown note in an SVG: the bold word is bold text, without the stars", async ({ board, page }) => {
+  await board.press("n");
+  await board.click(400, 400);
+  await page.keyboard.type("ship **today**");
+  await board.press("Escape");
+  const svg = await exportSvg(board);
+  expect(svg).not.toContain("**");
+  const texts = await inEmptyPage(board, (text) => {
+    const host = document.createElement("div");
+    host.innerHTML = text;
+    document.body.append(host);
+    const found = [...host.querySelectorAll("text")].map((t) => ({ text: t.textContent, weight: getComputedStyle(t).fontWeight }));
+    host.remove();
+    return found;
+  }, svg);
+  expect(texts).toEqual([
+    { text: "ship ", weight: "400" },
+    { text: "today", weight: "700" },
+  ]);
+});
+
 test("Text stays text: an SVG text keeps its spaces and is as wide as on the board", async ({ board }) => {
   await openBoard(board, "spaces.malzeit", [{ id: "t", type: "text", x: 0, y: 0, text: "a    b", size: 24, color: "#1e1e1e" }]);
   const svg = await exportSvg(board);

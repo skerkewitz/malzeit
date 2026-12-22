@@ -62,7 +62,7 @@ selection.
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
 | `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
-| `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note |
+| `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note. New notes read Markdown |
 | `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline |
 
 The switch at the end of the toolbar, also in the pen's row, turns shape recognition on and off; the browser remembers it. While
@@ -139,7 +139,11 @@ width is a track of ten stops from 1 to 24, with the exact width beside it: clic
 stop, hold Shift for any width in steps of 0.1, or turn the wheel over it, or type a width from 0.5
 to 50. One drag is one change. Text has a size of its own, small, medium or large. While the note tool is active,
 or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
-green); picking one while a note is open recolours that note. Diagrams and images keep their
+green); picking one while a note is open recolours that note. Below them, Markdown and Plain
+say whether a note reads its text as Markdown: bold, italic, strikethrough, inline code,
+headings, bullet and numbered lists, and checklists (`- [ ]` and `- [x]`), aligned left. New
+notes have Markdown on; Plain shows the text as typed, centred, as notes of older boards do. An
+open note shows its source. Diagrams and images keep their
 look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
 (Command on macOS), as do the buttons at the bottom left. One eraser drag is one change, and so
 is one move or resize.

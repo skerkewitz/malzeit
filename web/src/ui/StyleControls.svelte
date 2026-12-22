@@ -33,6 +33,7 @@
     ontextsize = () => {},
     onfit = () => {},
     onconnector = () => {},
+    onmarkdown = () => {},
   }: {
     choice: StyleChoice;
     layout: "bar" | "panel";
@@ -50,6 +51,8 @@
     ontextsize?: (value: number) => void;
     onfit?: (value: TextFit) => void;
     onconnector?: (value: Partial<ConnectorStyle>) => void;
+    /** Markdown on or off for notes; the inspector only offers it (sticky-notes spec). */
+    onmarkdown?: (on: boolean) => void;
   } = $props();
 
   let connector = $derived(choice.connector);
@@ -223,6 +226,19 @@
     <span class="ui-key">{choice.kind === "note" ? "Fill" : "Colour"}</span>
     {@render swatches()}
   </div>
+  {#if choice.kind === "note"}
+    <div class="ui-row style-row">
+      <span class="ui-key">Text</span>
+      <div class="ui-segments" role="group" aria-label="Note text">
+        <button type="button" use:tooltip={{ label: "Markdown", detail: "Bold, lists and checkboxes, aligned left" }} aria-label="Markdown" aria-pressed={choice.markdown === true} onmousedown={keepFocus} onclick={() => onmarkdown(true)}>
+          <span class="label">Markdown</span>
+        </button>
+        <button type="button" use:tooltip={{ label: "Plain", detail: "The text as typed, centred" }} aria-label="Plain" aria-pressed={choice.markdown === false} onmousedown={keepFocus} onclick={() => onmarkdown(false)}>
+          <span class="label">Plain</span>
+        </button>
+      </div>
+    </div>
+  {/if}
   {#if choice.kind === "line" && choice.widths}
     <div class="ui-row style-row">
       <span class="ui-key">Width</span>

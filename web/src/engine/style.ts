@@ -93,6 +93,8 @@ export interface Style {
   color: string;
   width: number;
   noteColor: string;
+  /** Whether new notes read their text as Markdown (sticky-notes spec). */
+  noteMarkdown: boolean;
   /** The fill of new shapes, null for none. */
   fill: string | null;
   outline: OutlineStyle;
@@ -104,7 +106,7 @@ export interface Style {
   textSize: number;
 }
 
-export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
 /** `object` in `color`: a note colour recolours notes, a line colour every other object but
  * diagrams and images, which keep their look; anything else is left as it is (drawing-style
@@ -113,6 +115,16 @@ export function recoloured(object: BoardObject, color: string): BoardObject {
   if (NOTE_COLORS.some((c) => c.value === color)) return object.type === "note" ? { ...object, color } : object;
   if (!COLORS.some((c) => c.value === color)) return object;
   return definitionOf(object).look === "line" ? ({ ...object, color } as BoardObject) : object;
+}
+
+/** A note with Markdown on or off; anything else is left as it is (sticky-notes spec, "Markdown
+ * switch"). */
+export function remarked(object: BoardObject, on: boolean): BoardObject {
+  if (object.type !== "note" || !!object.markdown === on) return object;
+  const next = { ...object };
+  if (on) next.markdown = true;
+  else delete next.markdown;
+  return next;
 }
 
 /** `object` at `width`: lines and shapes take the width; texts, notes, diagrams and images are
