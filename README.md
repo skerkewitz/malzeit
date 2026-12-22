@@ -198,6 +198,11 @@ click Edit mind map in its quick bar. Its keys are also shown at the bottom whil
 | `Alt+Up`, `Alt+Down` | Moves the node before or after its sibling |
 | `Escape` | While naming, brings the old name back; otherwise closes the editor |
 
+In a name, `**bold**`, `*italic*` and `` `code` `` show formatted. The marks count at the edge of a
+word, so `2*3*4` stays as it is; a backslash before a mark (`\*`) keeps it as a plain sign. Every
+other sign shows as typed, also those of links, lists and strike-through, and so does code with
+brackets, quotes, `<` or `>` in it.
+
 Drag a node onto another to move it there. The quick bar holds the seven shapes a node can have.
 Mermaid still draws the map and decides where the nodes go, so a main branch can change sides when
 the map grows; the root stays where it is. What you do changes only the lines of the source it is

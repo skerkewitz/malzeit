@@ -1,6 +1,6 @@
 // mindmap-editor, and the mind map scenarios of selection, quick-bar, page-layout,
 // mermaid-diagrams and undo-history. The colours in the inspector are in mindmap-colours.spec.ts.
-import { test as base, expect } from "./fixtures";
+import { test as base, expect, type Board } from "./fixtures";
 import { openFile } from "./files";
 import { BY_DEPTH, front, MindmapPage, TRIP } from "./mindmaps";
 
@@ -206,28 +206,89 @@ test("Brackets in a name: a name with brackets shows exactly that text in the sh
   await map.selected("Food (all) [new]");
   await expect(board.quickBar().getByRole("button", { name: "Box", exact: true })).toHaveAttribute("aria-pressed", "true");
   await map.pick("Travel");
-  await page.keyboard.type("*a* _b_ `c` <i>d</i>");
+  await page.keyboard.type("~~a~~ [b](c) <i>d</i>");
   await board.press("Enter");
-  await map.selected("*a* _b_ `c` <i>d</i>");
+  await map.selected("~~a~~ [b](c) <i>d</i>");
   await board.press("Escape");
   // What Mermaid drew, as an exported SVG holds it.
-  expect(await map.drawnTexts()).toEqual(expect.arrayContaining(["Food (all) [new]", "*a* _b_ `c` <i>d</i>"]));
+  expect(await map.drawnTexts()).toEqual(expect.arrayContaining(["Food (all) [new]", "~~a~~ [b](c) <i>d</i>"]));
 });
 
-test("names with Markdown, backslashes and other signs show as they were typed", { tag: "@regression" }, async ({ board, map, page }) => {
-  await map.open("mindmap\n  root((T))");
-  const names = ["1. one", "- dash", "* star", "+ plus", "# head", "~~x~~", "snake_case_x", "2*3*4", "back\\*slash\\", "http://x.y/z_a_", "%% x", ":::x", "&amp; &#40;", "ünï 😀", "a: b; c"];
+/** Adds a sub-node of the root for each name, with the root selected before and after. */
+async function addNames(board: Board, map: MindmapPage, names: string[]): Promise<void> {
   for (const name of names) {
     await board.press("Tab");
-    await page.keyboard.insertText(name);
+    await board.page.keyboard.insertText(name);
     await board.press("Enter");
     await map.selected(name);
     await board.press("Escape");
-    await map.board.quickBar().getByRole("button", { name: "Edit mind map" }).click();
+    await board.quickBar().getByRole("button", { name: "Edit mind map" }).click();
     await map.selected("T");
   }
+}
+
+/** Opens the selected node's name with F2, which shows `opened`, and writes `more` after it. */
+async function writeOn(board: Board, map: MindmapPage, opened: string, more: string): Promise<void> {
+  await board.press("F2");
+  await expect(map.field()).toHaveValue(opened);
+  await board.press("End");
+  await board.page.keyboard.type(more);
+  await board.press("Enter");
+  await map.selected(opened + more);
+}
+
+test("Names that only look like Markdown: they and other signs show as they were typed", async ({ board, map }) => {
+  await map.open("mindmap\n  root((T))");
+  const names = ["2*3*4", "snake_case_x", "- dash", "1. one", "* star", "+ plus", "# head", "~~x~~", "a**b**c", "C:\\temp\\", "http://x.y/z_a_", "%% x", ":::x", "&amp; &#40;", "ünï 😀", "a: b; c", "-- x --"];
+  await addNames(board, map, names);
   await board.press("Escape");
-  expect((await map.drawnTexts()).slice(1).sort()).toEqual([...names].sort());
+  const drawn = (await map.drawnRuns()).slice(1);
+  expect(drawn.map((runs) => runs.map((r) => r.text).join("").replace(/\s+/g, " ").trim()).sort()).toEqual([...names].sort());
+  expect(drawn.flat().every((r) => r.style === "")).toBe(true);
+});
+
+test("Bold and italic in a name: the node shows them, and the source keeps the marks", async ({ board, map }) => {
+  await map.open("mindmap\n  root((T))");
+  await addNames(board, map, ["**Food** and _drink_"]);
+  await map.expectSource("mindmap\n  root((T))\n    **Food** and _drink_");
+  await board.press("Escape");
+  expect((await map.drawnRuns())[1]).toEqual([{ text: "Food", style: "bold" }, { text: " and ", style: "" }, { text: "drink", style: "italic" }]);
+});
+
+test("Code in a name: it shows as code, and with its backticks when it has brackets", async ({ board, map }) => {
+  await map.open("mindmap\n  root((T))");
+  await addNames(board, map, ["`npm ci`", "`f(x)`"]);
+  await board.press("Escape");
+  const drawn = await map.drawnRuns();
+  expect(drawn).toContainEqual([{ text: "npm ci", style: "code" }]);
+  expect(drawn).toContainEqual([{ text: "`f(x)`", style: "" }]);
+});
+
+test("A star that stays a star: a backslash before it keeps it plain", async ({ board, map }) => {
+  await map.open("mindmap\n  root((T))");
+  await addNames(board, map, ["\\*new\\*"]);
+  await board.press("Escape");
+  expect((await map.drawnRuns())[1]).toEqual([{ text: "*new*", style: "" }]);
+});
+
+test("Open a bold name: F2 and a double-click show its marks, and the bold stays", async ({ board, map }) => {
+  await map.open("mindmap\n  root((T))\n    **Food**");
+  await map.pick("**Food**");
+  await writeOn(board, map, "**Food**", " now");
+  await map.expectSource("mindmap\n  root((T))\n    **Food** now");
+  await map.node("**Food** now").dblclick();
+  await expect(map.field()).toHaveValue("**Food** now");
+  await board.press("Enter");
+  await board.press("Escape");
+  expect((await map.drawnRuns())[1]).toEqual([{ text: "Food", style: "bold" }, { text: " now", style: "" }]);
+});
+
+test("A name saved with stars: it opens with backslashes and goes on showing its stars", async ({ board, map }) => {
+  await map.open("mindmap\n  #42;#42;d#42;#42;");
+  await writeOn(board, map, "\\*\\*d\\*\\*", "!");
+  await map.expectSource("mindmap\n  #42;#42;d#42;#42;!");
+  await board.press("Escape");
+  expect(await map.drawnRuns()).toEqual([[{ text: "**d**!", style: "" }]]);
 });
 
 test("keys pressed without waiting for the drawing all count, and closing at once loses nothing", { tag: "@regression" }, async ({ map, page }) => {

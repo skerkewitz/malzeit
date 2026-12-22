@@ -71,3 +71,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HX080GS | [A tick on a checklist box is a Ctrl+click and changes one line, not the whole text](adr/6HX080GS-a-tick-on-a-checklist-box-is-a-ctrl-click-and.md) | Accepted; amends ADR-6HM0645P, ADR-6HVTBDXA; amended by ADR-6HXAY505 | 2026-12-22 |
 | ADR-6HX1JT4X | [A UI editor for a Mermaid diagram is a layer over its drawing that edits the source](adr/6HX1JT4X-a-ui-editor-for-a-mermaid-diagram-is-a-layer-over.md) | Accepted; amends ADR-6HKVVHXA | 2026-12-22 |
 | ADR-6HXAY505 | [Boxes in shapes and text objects are ticked as in notes, by one search under the pointer](adr/6HXAY505-boxes-in-shapes-and-text-objects-are-ticked-as-in.md) | Accepted; amends ADR-6HX080GS | 2026-12-22 |
+| ADR-6HXCGJQ8 | [A mind map name is typed in Markdown, and only bold, italic and code format it](adr/6HXCGJQ8-a-mind-map-name-is-typed-in-markdown-and-only-bold.md) | Accepted | 2026-12-22 |
