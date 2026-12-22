@@ -59,3 +59,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HV0BV6Y | [Each type of object is described once, in a file of its own](adr/6HV0BV6Y-each-type-of-object-is-described-once-in-a-file-of.md) | Accepted | 2026-12-21 |
 | ADR-6HV1C5HJ | [A frame lies below everything else and holds what is put down in it](adr/6HV1C5HJ-a-frame-lies-below-everything-else-and-holds-what.md) | Accepted | 2026-12-21 |
 | ADR-6HVQ4379 | [Images store their mode and a crop relative to the box (format 12)](adr/6HVQ4379-images-store-their-mode-and-a-crop-relative-to-the.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-22 |
+| ADR-6HVT2XQS | [Standard icons come from Lucide, malzeit draws only its own](adr/6HVT2XQS-standard-icons-come-from-lucide-malzeit-draws-only.md) | Accepted | 2026-12-22 |
