@@ -383,9 +383,10 @@ test("A Markdown note in an SVG: the bold word is bold text, without the stars",
     host.remove();
     return found;
   }, svg);
-  expect(texts).toEqual([
-    { text: "ship ", weight: "400" },
-    { text: "today", weight: "700" },
+  // Where the line breaks depends on the browser's font: "ship" may end a line of its own.
+  expect(texts.map((t) => [t.text!.trim(), t.weight])).toEqual([
+    ["ship", "400"],
+    ["today", "700"],
   ]);
 });
 

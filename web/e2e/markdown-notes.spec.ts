@@ -63,11 +63,12 @@ test("A checklist: an empty and a ticked box before the items, without brackets"
 
 test("Bold and a heading: the heading larger and bold, the bold word bold, no marks", async ({ board }) => {
   const id = await note(board, 400, 400, "# Plan\nship **today**");
-  const [heading, body] = (await layoutOf(board, id))!.lines;
+  const [heading, ...body] = (await layoutOf(board, id))!.lines;
   expect(heading.runs).toEqual([expect.objectContaining({ text: "Plan", font: { bold: true } })]);
-  expect(heading.size).toBeGreaterThan(body.size);
-  expect(body.runs.map((r) => [r.text, r.font])).toEqual([
-    ["ship ", {}],
+  expect(heading.size).toBeGreaterThan(body[0].size);
+  // "ship" and "today" share a line or not, depending on the browser's font.
+  expect(body.flatMap((l) => l.runs).map((r) => [r.text.trim(), r.font])).toEqual([
+    ["ship", {}],
     ["today", { bold: true }],
   ]);
 });
@@ -80,7 +81,9 @@ test("A star on its own: it shows as typed", async ({ board }) => {
 test("A Markdown note is aligned left: both lines start at the note's padding", async ({ board }) => {
   const id = await note(board, 400, 400, "a\nlonger line");
   const layout = (await layoutOf(board, id))!;
-  expect(layout.lines.map((l) => l.runs[0].x)).toEqual([0, 0]);
+  // "longer line" may wrap, depending on the browser's font; every line starts at the padding.
+  expect(layout.lines.length).toBeGreaterThanOrEqual(2);
+  for (const line of layout.lines) expect(line.runs[0].x).toBe(0);
   const [short, long] = layout.lines;
   const top = textTop(layout);
   expect(await board.darkPixels(TEXT_LEFT + 8, top + short.top + short.height / 2, 8)).toBeGreaterThan(5);
