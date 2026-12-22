@@ -9,7 +9,7 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { isMindmap, type Area, type ArrangeCommand, type BoardObject, type ConnectorStyle, type Engine, type EngineState, type RadiusChange, type ShapeEntry } from "../engine";
+  import { isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import { ARROW_RULE, ARROW_WORDS } from "./arrowWords";
   import ChoiceMenu, { type Choice } from "./ChoiceMenu.svelte";
@@ -97,8 +97,7 @@
 
   let objects: BoardObject[] = $derived.by(() => {
     void es;
-    const wanted = new Set(ids);
-    return engine.getObjects().filter((o) => wanted.has(o.id));
+    return engine.objectsOf(ids);
   });
   let info = $derived.by(() => {
     void es;
@@ -106,42 +105,9 @@
   });
   let style = $derived(objectsStyle(objects));
 
-  // The live bar acts as the inspector does, so that new objects take the style too; a pinned
-  // bar changes only its own objects.
-  function setColor(value: string): void {
-    if (live) engine.setColor(value);
-    else engine.restyleObjects(ids, { color: value });
-  }
-
-  function setWidth(value: number): void {
-    if (live) engine.setWidth(value);
-    else engine.restyleObjects(ids, { width: value });
-  }
-
-  function setTextSize(value: number): void {
-    if (live) engine.setTextSize(value);
-    else engine.restyleObjects(ids, { textSize: value });
-  }
-
-  function setKind(value: ShapeEntry): void {
-    if (live) engine.setShapeKind(value);
-    else engine.restyleObjects(ids, { shapeKind: value });
-  }
-
-  function setRadius(value: RadiusChange): void {
-    if (live) engine.setRadius(value);
-    else engine.restyleObjects(ids, { radius: value });
-  }
-
-  function setFill(value: string | null): void {
-    if (live) engine.setFill(value);
-    else engine.restyleObjects(ids, { fill: value });
-  }
-
-  function setConnector(value: Partial<ConnectorStyle>): void {
-    if (live) engine.setConnector(value);
-    else engine.restyleObjects(ids, { connector: value });
-  }
+  /** The live bar acts as the inspector does, so that new objects take the style too; a pinned
+   * bar changes only its own objects. */
+  const restyle = (changes: StyleChanges) => (live ? engine.applyStyle(changes) : engine.applyStyle(changes, ids));
 
   // --- the words for connectors (quick-bar spec, "Connectors in the quick bar") ----------------
 
@@ -309,7 +275,7 @@
         <Icon name="unlock" size={14} />Unlock
       </button>
     {:else}
-      <StyleControls choice={style} layout="bar" colorMenu oncolor={setColor} onwidth={setWidth} onpreview={(w) => engine.previewWidth(w, ids)} ontextsize={setTextSize} onkind={setKind} onfill={setFill} onradius={setRadius} onconnector={setConnector} />
+      <StyleControls choice={style} layout="bar" colorMenu onchange={restyle} onpreview={(w) => engine.previewWidth(w, ids)} />
       {#if style.onlyConnectors}
         <ChoiceMenu label="Word" tip={{ label: "Word on the line", detail: ARROW_RULE }} items={words} selected={word} onpick={pickWord} triggerClass="ui-text-btn">
           {#snippet trigger()}Word<Icon name="chevronDown" size={10} />{/snippet}

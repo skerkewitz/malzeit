@@ -44,7 +44,7 @@
   import PeopleRow from "./PeopleRow.svelte";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import StyleControls from "./StyleControls.svelte";
-  import { objectsStyle, toolStyle, type StyleChoice } from "./styleChoice";
+  import { objectsStyle, toolStyle } from "./styleChoice";
 
   let {
     engine,
@@ -107,25 +107,17 @@
   // The selection's colours and widths come from the selected objects; with nothing selected,
   // the active tool's style for new objects (inspector spec, "Style in the inspector"). The
   // engine sends a new state after every change to the board, so `es` stands for the objects.
-  let selectionStyle = $derived.by(() => {
+  let selected = $derived.by(() => {
     void es;
-    const selected = new Set(engine.getSelection());
-    return objectsStyle(engine.getObjects().filter((o) => selected.has(o.id)));
+    return engine.objectsOf(engine.getSelection());
   });
+  let selectionStyle = $derived(objectsStyle(selected));
   let newStyle = $derived(toolStyle(es));
-
-  /** Markdown on or off for what `choice` is for: notes, or shapes and texts. */
-  function setMarkdown(choice: StyleChoice, on: boolean): void {
-    if (choice.kind === "note") engine.setNoteMarkdown(on);
-    else engine.setTextMarkdown(on);
-  }
 
   // Keep proportions of the selected shapes, images and notes: null when there are none
   // (inspector spec, "Keep proportions in the inspector").
   let kept = $derived.by(() => {
-    void es;
-    const selected = new Set(engine.getSelection());
-    const takers = engine.getObjects().filter((o) => selected.has(o.id) && (o.type === "shape" || o.type === "image" || o.type === "note"));
+    const takers = selected.filter((o) => o.type === "shape" || o.type === "image" || o.type === "note");
     if (takers.length === 0) return null;
     const on = takers.filter((o) => "keepRatio" in o && o.keepRatio === true).length;
     return { all: on === takers.length, mixed: on > 0 && on < takers.length };
@@ -238,18 +230,8 @@
             <StyleControls
               choice={selectionStyle}
               layout="panel"
-              oncolor={(c) => engine.setColor(c)}
-              onwidth={(w) => engine.setWidth(w)}
+              onchange={(changes) => engine.applyStyle(changes)}
               onpreview={(w) => engine.previewWidth(w)}
-              onkind={(k) => engine.setShapeKind(k)}
-              onfill={(f) => engine.setFill(f)}
-              onradius={(r) => engine.setRadius(r)}
-              onoutline={(o) => engine.setOutline(o)}
-              ontextsize={(s) => engine.setTextSize(s)}
-              onfit={(f) => engine.setTextFit(f)}
-              onconnector={(c) => engine.setConnector(c)}
-              onalign={(a) => engine.setTextAlign(a)}
-              onmarkdown={(on) => setMarkdown(selectionStyle, on)}
             />
           </section>
         {/if}
@@ -257,7 +239,7 @@
           <section>
             <h3 class="ui-title">Size</h3>
             <label class="check-row" use:tooltip={{ label: "Keep proportions", detail: "Width and height keep their ratio when resized" }}>
-              <input type="checkbox" checked={kept.all} indeterminate={kept.mixed} onchange={(e) => engine.setKeepRatio(e.currentTarget.checked)} />
+              <input type="checkbox" checked={kept.all} indeterminate={kept.mixed} onchange={(e) => engine.applyStyle({ keepRatio: e.currentTarget.checked })} />
               Keep proportions
             </label>
           </section>
@@ -346,19 +328,7 @@
               <h3 class="ui-title">{TOOL_LABELS[es.tool]}</h3>
               <span class="muted">New objects</span>
             </div>
-            <StyleControls
-              choice={newStyle}
-              layout="panel"
-              oncolor={(c) => engine.setColor(c)}
-              onwidth={(w) => engine.setWidth(w)}
-              ontextsize={(s) => engine.setTextSize(s)}
-              onkind={(k) => engine.setShapeKind(k)}
-              onfill={(f) => engine.setFill(f)}
-              onradius={(r) => engine.setRadius(r)}
-              onoutline={(o) => engine.setOutline(o)}
-              onconnector={(c) => engine.setConnector(c)}
-              onmarkdown={(on) => setMarkdown(newStyle, on)}
-            />
+            <StyleControls choice={newStyle} layout="panel" onchange={(changes) => engine.applyStyle(changes)} />
           </section>
         {/if}
         {#if inRoom}

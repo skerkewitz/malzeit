@@ -147,7 +147,7 @@ describe("parseMarkdown", () => {
   });
 });
 
-describe("links (sticky-notes spec, \"Links in a note\" and \"Allowed addresses\")", () => {
+describe("links (formatted-text spec, \"Links in formatted text\" and \"Allowed addresses\")", () => {
   const link = "https://example.com/plan";
 
   it("reads [text](address) as a link with its own formatting", () => {

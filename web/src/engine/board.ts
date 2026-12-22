@@ -134,7 +134,7 @@ export class Board {
   }
 
   /** Ticks or unticks the box on line `line` of the text of the object `id`, as a change that can be
-   * undone (sticky-notes spec, "Ticking a box"); returns its patches, empty when there is no box. */
+   * undone (formatted-text spec, "Ticking a box"); returns its patches, empty when there is no box. */
   tick(id: string, line: number): Patch[] {
     const o = this.sharedObject(id);
     const text = o && "text" in o ? (o.text ?? "") : "";

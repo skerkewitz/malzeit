@@ -31,7 +31,7 @@ export class NoteTool extends WritingTool {
 
   styleChanged(): void {
     // Picking a note colour recolours the open note (spec: "Recolour the open note"), and the
-    // Markdown switch turns Markdown on or off for it (spec: "Markdown switch").
+    // Markdown switch turns Markdown on or off for it (formatted-text spec, "Markdown switch").
     const note = this.current();
     if (!note) return;
     const { noteColor: color, noteMarkdown } = this.ctx.style();

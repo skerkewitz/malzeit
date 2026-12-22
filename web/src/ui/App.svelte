@@ -31,12 +31,11 @@
   import NameDialog from "./NameDialog.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
   import OutdatedDialog from "./OutdatedDialog.svelte";
-  import { createRoom, CreateError, loadName, NO_FREE_ROOM, roomIdFromPath, roomLinks, roomPath, roomShortLink, saveName } from "./room";
-  import { BoardKeeper, keepRoom, keptPictures, restoreBoard, roomKey } from "./storage";
+  import { BoardKeeper, forgetRoom, keepRoom, keptPictures, restoreBoard, roomKey } from "./storage";
   import { PictureStore } from "./pictureStore";
-  import { newClientId, RoomSession, type Person } from "../room/session";
-  import { SseTransport, SendError, type TransportState } from "../room/transport";
-  import { HttpRoomPictures, pictureBytes, ROOM_PICTURES } from "../room/pictures";
+  import { RoomController, type RoomState } from "../room/controller";
+  import { loadName, roomIdFromPath, saveName } from "../room/requests";
+  import { SseTransport } from "../room/transport";
   import { loadPenSettings } from "./penSettings";
   import { loadPictureSettings } from "./pictureSettings";
   import { loadKeepFirst, loadSnapToObjects, saveKeepFirst, saveSnapToObjects } from "./snapping";
@@ -70,7 +69,7 @@
     const cy = board.clientHeight / 2;
     engine.setView({ zoom: next, x: view.x + cx / view.zoom - cx / next, y: view.y + cy / view.zoom - cy / next });
     // A view the user chose ends following someone, as the wheel and Reset do.
-    if (following) session?.follow(null);
+    if (room.following) rooms.follow(null);
   }
   let engineState: EngineState = $state({
     tool: "pen",
@@ -186,32 +185,16 @@
     const names = objects.flatMap((o) => (o.type === "image" ? [o.picture] : []));
     for (const picture of engine.pictures.pick(names)) void pictureStore.put(picture, became);
   };
-  /** Keeps the user's own board; in a room, another keeper keeps the room's board. */
-  const ownKeeper = new BoardKeeper(currentBoard, onRefused, undefined, keepPictures);
-  let keeper = ownKeeper;
 
   // --- rooms (rooms, shared-board and presence specs) ------------------------------------
 
-  /** The room the page is in, from its address /r/<uuid>, or null. */
-  let roomId: string | null = $state(roomIdFromPath(location.pathname));
-  let session: RoomSession | null = null;
-  let people: Person[] = $state([]);
-  let you: Person | null = $state(null);
-  let following: string | null = $state(null);
-  let roomState: TransportState | null = $state(null);
   /** The question for a screen name, while it is asked. */
   let naming: { purpose: "share" | "join"; answer: (name: string | null) => void } | null = $state(null);
   /** The links to send, while the link dialog is open. */
   let links: string[] | null = $state(null);
-  /** The room's links, for the inspector while in a room. */
-  let roomLinkList: string[] = $state([]);
-  /** The room's short link, once the server gave one (rooms spec, "The short link to send"). */
-  let shortLink: string | null = $state(null);
-  /** Whether the room's server gives short links. */
-  let shortLinks = false;
-  /** The question before a new board or a new room, while it is asked. */
   /** A text the user finished that would replace someone else's: the question which to keep. */
   let conflict: TextConflict | null = $state(null);
+  /** The question before a new board or a new room, while it is asked. */
   let confirming: { title: string; text: string; confirm: string; answer: (yes: boolean) => void } | null = $state(null);
 
   /** The name the next save would use, for the empty name field; it takes the time again
@@ -231,11 +214,6 @@
       };
     });
   }
-  /** Shown when the room of the link is gone: whether a copy of its board is kept. */
-  let gone: { id: string; hasCopy: boolean } | null = $state(null);
-  /** Set when the room uses a newer malzeit than this page (rooms spec, "A room that uses a
-   * newer malzeit"). */
-  let outdated = $state(false);
 
   function askName(purpose: "share" | "join"): Promise<string | null> {
     return new Promise((resolve) => {
@@ -250,173 +228,50 @@
     });
   }
 
-  const ROOM_FULL = "This room has no space for more pictures.";
-  /** Rooms spec, "A server without a free room". */
-  const NO_ROOM = "The server has no free room: every room it can hold is in use. The board was not shared.";
-
-  /** Where pictures this page lacks come from: the browser's storage, and in a room then the
-   * room's server. */
-  function pictureSource(room: HttpRoomPictures | null): void {
-    engine?.pictures.setSource(room ? async (name) => (await pictureStore.get(name)) ?? room.get(name) : (name) => pictureStore.get(name));
-  }
-
-  /** Joins room `id` as `screenName`; `fit` shows all of its board once it arrives. */
-  function enterRoom(id: string, screenName: string, fit: boolean, pictures = new HttpRoomPictures(id, engine!.pictures)): void {
-    keeper.flush();
-    pictureSource(pictures);
-    keeper = new BoardKeeper(currentBoard, onRefused, roomKey(id), keepPictures);
-    keepRoom(id);
-    roomId = id;
-    roomLinkList = [];
-    shortLink = null;
-    shortLinks = false;
-    void roomLinks(id, location).then((list) => {
-      if (roomId === id) roomLinkList = list;
-    });
-    const client = newClientId();
-    session = new RoomSession(
-      engine!,
-      new SseTransport(id, client, screenName, FORMAT_VERSION),
-      {
-        people: (list, me) => {
-          people = list;
-          you = me;
-        },
-        state: (state) => {
-          roomState = state;
-          if (state === "gone") roomGone(id);
-          else if (state === "outdated") roomOutdated();
-        },
-        welcomed: (first, short) => {
-          if (first && fit) engine?.showAll();
-          shortLinks = short;
-          void askShortLink();
-          keeper.changed();
-        },
-        following: (client) => (following = client),
-        // Shared-board spec, "A change the room refuses".
-        refused: (status) =>
-          (message =
-            status === 413 ? "The board in this room is full, so your last change was taken back." : "The server did not take your last change, so it was taken back."),
-        refusedPicture: (status) =>
-          (message = status === 413 ? `${ROOM_FULL} The image was taken back.` : "The server did not take the picture, so the image was taken back."),
+  /** Sharing, joining and leaving; the page shows what its state says. */
+  const rooms = new RoomController({
+    engine: () => engine!,
+    boards: {
+      own: new BoardKeeper(currentBoard, onRefused, undefined, keepPictures),
+      forRoom: (id) => {
+        keepRoom(id);
+        return new BoardKeeper(currentBoard, onRefused, roomKey(id), keepPictures);
       },
-      client,
-      pictures,
-    );
-  }
-
-  function leaveRoomState(): void {
-    pictureSource(null);
-    roomLinkList = [];
-    session = null;
-    roomId = null;
-    people = [];
-    you = null;
-    following = null;
-    roomState = null;
-  }
-
-  /** Shows the user's own board, as it was before sharing or joining. */
-  function showOwnBoard(): void {
-    keeper.flush();
-    keeper = ownKeeper;
-    history.pushState(null, "", "/" + location.search);
-    const kept = restoreBoard();
-    engine!.load(kept?.objects ?? newBoard());
-    engine!.setView(kept?.view ?? { x: 0, y: 0, zoom: 1 });
-    name = kept?.name ?? null;
-    unsaved = kept?.unsaved ?? false;
-    ownKeeper.claim();
-  }
-
-  /** Turns the board into a room and shows the link to send (rooms spec, "Share the board"). */
-  async function share(): Promise<void> {
-    if (!engine || engine.busy() || roomId || naming) return;
-    engine.finishWriting();
-    const screenName = loadName() || (await askName("share"));
-    if (!screenName) return;
-    await startRoom(engine.getEntries(), screenName, false);
-  }
-
-  async function startRoom(objects: BoardEntry[], screenName: string, fit: boolean): Promise<void> {
-    // The pictures go with the board: all of them must fit into the room (images spec, "A
-    // room without space for a picture").
-    const pictures = engine!.pictures;
-    const names = [...new Set(objects.flatMap((o) => (o.type === "image" ? [o.picture] : [])))];
-    await Promise.all(names.map((n) => pictures.whenSettled(n)));
-    if (pictureBytes(pictures.pick(names)) > ROOM_PICTURES) {
-      message = `${ROOM_FULL} The board was not shared.`;
-      return;
-    }
-    let id: string;
-    let room: HttpRoomPictures;
-    try {
-      id = await createRoom(objects);
-      room = new HttpRoomPictures(id, pictures);
-      // Before the link is shown, so that whoever opens it finds the pictures there.
-      await Promise.all(pictures.pick(names).map((p) => room.upload(p.name)));
-    } catch (error) {
-      if (error instanceof CreateError && error.status === NO_FREE_ROOM) message = NO_ROOM;
-      // Rooms spec, "A board too large to share".
-      else if (error instanceof CreateError && error.status === 413) message = "The board is too large to share.";
-      else message = error instanceof SendError && error.status === 413 ? `${ROOM_FULL} The board was not shared.` : "The server could not start a room.";
-      return;
-    }
-    ownKeeper.flush();
-    history.pushState(null, "", roomPath(id) + location.search);
-    enterRoom(id, screenName, fit, room);
-    links = await roomLinks(id, location);
-  }
-
-  /** Asks for the room's short link when the server gives them and the page has none yet. */
-  async function askShortLink(): Promise<void> {
-    const id = roomId;
-    if (!id || !shortLinks || shortLink) return;
-    const link = await roomShortLink(id, location);
-    if (roomId === id && link) shortLink = link;
-  }
-
-  async function showLinks(): Promise<void> {
-    void askShortLink();
-    if (roomId) links = await roomLinks(roomId, location);
-  }
-
-  /** Leaves the room and goes back to the own board (rooms spec, "Leave a room"). */
-  function leave(): void {
-    if (!engine || !session) return;
-    session.leave();
-    leaveRoomState();
-    showOwnBoard();
-  }
+      restoreOwn: () => restoreBoard(),
+      restoreRoom: (id) => restoreBoard(roomKey(id)),
+      forgetRoom,
+      picture: (name) => pictureStore.get(name),
+    },
+    location,
+    go: (path) => history.pushState(null, "", path),
+    connect: (id, client, screenName) => new SseTransport(id, client, screenName, FORMAT_VERSION),
+    askName,
+    confirm: confirmFirst,
+    say: (text) => (message = text),
+    showLinks: (list) => (links = list),
+    named: (next, saved) => {
+      name = next;
+      if (saved !== undefined) unsaved = saved;
+    },
+    changed: (next) => (room = next),
+  });
+  let room: RoomState = $state.raw(rooms.state);
 
   /** The inspector's New button: a new board, or in a room a new room (board-files spec,
    * "Start a new board"; rooms spec, "Start a new room"). */
   async function startNew(): Promise<void> {
     if (!engine || engine.busy() || asking || exporting || confirming || naming) return;
     engine.finishWriting();
-    if (roomId) return newRoom();
-    const empty = engine.getObjects().length === 0;
+    if (room.id) return rooms.startNew();
+    const empty = engine.getObjectIds().length === 0;
     if (!empty && !(await confirmFirst("Start a new board?", "Everything on the board that is not saved to a file is lost.", "New board"))) return;
-    if (!engine || engine.busy() || roomId) return;
+    if (!engine || engine.busy() || room.id) return;
     engine.load(newBoard());
     engine.setView({ x: 0, y: 0, zoom: 1 });
     name = null;
     unsaved = false;
-    keeper.changed();
-    keeper.claim();
-  }
-
-  async function newRoom(): Promise<void> {
-    const text = "You leave this room. Its board stays for the others, and this browser keeps a copy.";
-    if (!(await confirmFirst("Start a new room?", text, "New room")) || !engine || !session) return;
-    const screenName = you?.name ?? loadName();
-    session.leave();
-    leaveRoomState();
-    name = null;
-    await startRoom(newBoard(), screenName, false);
-    // Without a new room, the own board, as after leaving.
-    if (!roomId) showOwnBoard();
+    rooms.keeper.changed();
+    rooms.keeper.claim();
   }
 
   /** The name field at the top left: the board's name, or none when it is emptied (page-layout
@@ -424,51 +279,7 @@
   function rename(text: string): void {
     const trimmed = text.trim();
     name = trimmed === "" ? null : trimmed;
-    keeper.changed();
-  }
-
-  function roomGone(id: string): void {
-    keeper.flush();
-    pictureSource(null);
-    session = null;
-    people = [];
-    you = null;
-    following = null;
-    gone = { id, hasCopy: restoreBoard(roomKey(id)) !== null };
-  }
-
-  /** The room took this page out, or did not take it: the room's copy stays as it is, and
-   * the dialog asks for a reload, which brings the newer malzeit from the server. */
-  function roomOutdated(): void {
-    engine?.finishWriting();
-    keeper.flush();
-    session = null;
-    people = [];
-    you = null;
-    following = null;
-    outdated = true;
-  }
-
-  async function answerGone(answer: "share" | "own"): Promise<void> {
-    const old = gone;
-    gone = null;
-    leaveRoomState();
-    if (answer === "share" && old) {
-      const copy = restoreBoard(roomKey(old.id));
-      const screenName = loadName() || (await askName("share"));
-      if (copy && screenName) {
-        await startRoom(copy.objects, screenName, true);
-        if (roomId) {
-          try {
-            localStorage.removeItem(roomKey(old.id));
-          } catch {
-            // It goes with the oldest rooms.
-          }
-          return;
-        }
-      }
-    }
-    showOwnBoard();
+    rooms.keeper.changed();
   }
 
   // Fires on reload and on closing the tab: the board is written at once, with a text or note
@@ -476,9 +287,7 @@
   // the user leave at once.
   function onPageHide(): void {
     engine?.finishWriting();
-    keeper.flush();
-    session?.leave();
-    session = null;
+    rooms.pageHidden();
   }
 
   // A page restored from the browser's cache, or moved through its history, joins again.
@@ -487,7 +296,7 @@
   }
 
   function onPopState(): void {
-    if (roomIdFromPath(location.pathname) !== roomId) location.reload();
+    if (roomIdFromPath(location.pathname) !== room.id) location.reload();
   }
 
   function askToReplace(fileName: string, forEveryone = false): Promise<boolean> {
@@ -517,7 +326,7 @@
     download(name + EXTENSION, boardBlob(JSON.stringify(data)));
     if (missing) message = "Some pictures could not be loaded, so their images are not in the file.";
     unsaved = missing > 0;
-    keeper.changed();
+    rooms.keeper.changed();
   }
 
   let fileInput: HTMLInputElement | undefined = $state();
@@ -544,33 +353,33 @@
       message = REFUSED[result.error];
       return;
     }
-    if (roomId) {
+    if (room.id) {
       // In a room the file replaces everyone's board, always after asking, as one change the
       // user can undo (board-files spec, "Open a file in a room").
-      if (!(await askToReplace(file.name, true)) || engine.busy() || !roomId) return;
+      if (!(await askToReplace(file.name, true)) || engine.busy() || !room.id) return;
       for (const picture of result.pictures) engine.pictures.add(picture);
       engine.replaceBoard(result.objects);
       engine.showAll();
       name = boardName(file.name);
-      keeper.changed();
+      rooms.keeper.changed();
       return;
     }
     // An empty board has nothing to lose.
-    if (unsaved && engine.getObjects().length > 0 && !(await askToReplace(file.name))) return;
+    if (unsaved && engine.getObjectIds().length > 0 && !(await askToReplace(file.name))) return;
     if (engine.busy()) return;
     for (const picture of result.pictures) engine.pictures.add(picture);
     engine.load(result.objects);
     engine.showAll();
     name = boardName(file.name);
     unsaved = false;
-    keeper.changed();
+    rooms.keeper.changed();
   }
 
   /** Opens the export dialog, or says that there is nothing to export (board-export spec). */
   function openExport(): void {
     if (!engine || engine.busy() || asking || exporting) return;
     engine.finishWriting();
-    if (engine.getObjects().length === 0) {
+    if (engine.getObjectIds().length === 0) {
       message = "The board is empty, so there is nothing to export.";
       return;
     }
@@ -632,7 +441,7 @@
     if (e.shiftKey ? key !== "e" : key !== "s" && key !== "o") return;
     e.preventDefault();
     // A dialog waits for its answer first.
-    if (asking || exporting || editorFor || naming || links || gone || outdated || confirming) return;
+    if (asking || exporting || editorFor || naming || links || room.phase === "gone" || room.phase === "outdated" || confirming) return;
     if (key === "e") openExport();
     else if (key === "s") void save();
     else chooseFile();
@@ -650,16 +459,9 @@
     created.pictures.onAdded((picture) => void pictureStore.put(picture));
     created.pictures.setSource((name) => pictureStore.get(name));
     engine = created;
-    const joining = roomId;
-    if (joining) {
+    if (room.phase === "joining") {
       // A room link: the room's board comes from the server once the user has a name.
-      void askName("join").then((screenName) => {
-        if (screenName && roomId === joining) enterRoom(joining, screenName, true);
-        else if (roomId === joining) {
-          leaveRoomState();
-          showOwnBoard();
-        }
-      });
+      void rooms.join();
     } else {
       const kept = restoreBoard();
       if (kept) {
@@ -667,7 +469,7 @@
         created.setView(kept.view);
         name = kept.name;
         unsaved = kept.unsaved;
-        keeper.claim();
+        rooms.keeper.claim();
       } else {
         // The first board in this browser (layout spec, "The grid").
         created.load(newBoard());
@@ -677,7 +479,7 @@
     void pictureStore.keepOnly(keptPictures());
     const stopView = created.onViewChange((view) => {
       zoom = view.zoom;
-      keeper.viewChanged();
+      rooms.keeper.viewChanged();
     });
     const stopState = created.onStateChange((next) => {
       // The bar and the inspector both switch it in the engine.
@@ -695,7 +497,7 @@
     const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {
       unsaved = true;
-      keeper.changed();
+      rooms.keeper.changed();
     });
     // For the browser tests in e2e/: the board's objects and the view, without reading pixels.
     if (params.has("test")) {
@@ -714,7 +516,7 @@
           noteLayout: (id: string) => created.formattedText(id)?.layout ?? null,
           formattedText: (id: string) => created.formattedText(id),
           connectorLabels: (id: string) => created.connectorLabels(id),
-          room: () => session?.people() ?? null,
+          room: () => rooms.people(),
           area: () => created.visibleArea(),
           picture: (name: string) => {
             const p = created.pictures.get(name);
@@ -724,7 +526,7 @@
       });
     }
     return () => {
-      session?.stop();
+      rooms.stop();
       stopView();
       stopState();
       stopBoard();
@@ -779,7 +581,7 @@
     <MainMenu
       {name}
       {placeholder}
-      inRoom={roomId !== null}
+      inRoom={room.id !== null}
       onopen={chooseFile}
       onsave={save}
       onexport={openExport}
@@ -811,7 +613,7 @@
       }}
     />
   {/if}
-  {#if roomId && you && roomState === "lost"}
+  {#if room.phase === "lost" && room.you}
     <span class="lost" role="status">Connection lost. Keep drawing: your changes are sent when it is back.</span>
   {/if}
 </div>
@@ -819,19 +621,21 @@
   <Inspector
     {engine}
     state={engineState}
-    links={roomLinkList}
-    {shortLink}
+    links={room.links}
+    shortLink={room.shortLink}
     onnew={() => void startNew()}
     bind:collapsed
     oneditor={openEditor}
-    inRoom={roomId !== null && you !== null}
-    {people}
-    {you}
-    {following}
-    onfollow={(client) => session?.follow(client)}
-    onshare={share}
-    onlink={showLinks}
-    onleave={leave}
+    inRoom={room.id !== null && room.you !== null}
+    people={room.people}
+    you={room.you}
+    following={room.following}
+    onfollow={(client) => rooms.follow(client)}
+    onshare={() => {
+      if (!naming) void rooms.share();
+    }}
+    onlink={() => void rooms.showLinks()}
+    onleave={() => rooms.leave()}
   />
 {/if}
 {#if engine && editorFor}
@@ -863,13 +667,13 @@
   <NameDialog purpose={naming.purpose} initial={loadName()} onanswer={naming.answer} />
 {/if}
 {#if links}
-  <LinkDialog {links} {shortLink} onclose={() => (links = null)} />
+  <LinkDialog {links} shortLink={room.shortLink} onclose={() => (links = null)} />
 {/if}
-{#if outdated}
+{#if room.phase === "outdated"}
   <OutdatedDialog onreload={() => location.reload()} />
 {/if}
-{#if gone}
-  <RoomGoneDialog hasCopy={gone.hasCopy} onanswer={answerGone} />
+{#if room.phase === "gone"}
+  <RoomGoneDialog hasCopy={room.hasCopy} onanswer={(answer) => void rooms.answerGone(answer)} />
 {/if}
 {#if exporting}
   <ExportDialog selected={engineState.selection.count} bind:background canCopy={canCopyImage} onanswer={exportAs} />

@@ -1,4 +1,4 @@
-// Markdown in sticky notes (sticky-notes spec), the switch in the inspector (inspector spec) and
+// Markdown in sticky notes (formatted-text spec), the switch in the inspector (inspector spec) and
 // its place in files (board-files spec). The board's hook gives the layout of a note's formatted
 // text, since the tests read no glyphs (web/CLAUDE.md).
 import { Board, expect, test, toolbar } from "./fixtures";

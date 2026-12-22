@@ -1,9 +1,9 @@
-// The Markdown of notes, shapes and texts, read into the parsed form of richText.ts (sticky-notes spec,
+// The Markdown of notes, shapes and texts, read into the parsed form of richText.ts (formatted-text spec,
 // "Marks inside a line" and "Headings and lists"; ADR-6HVXRQRS). Written here rather than taken from a library: it reads
 // only the marks a note shows, and nothing is loaded from outside (ADR-6HK9Y204). Each typed
 // line stays a line of its own, as in the note's plain text: a note is too small for Markdown's
 // paragraphs that join lines. Links are read too, and only to addresses that allowedLink lets
-// through (sticky-notes spec, "Links in a note" and "Allowed addresses").
+// through (formatted-text spec, "Links in formatted text" and "Allowed addresses").
 import { splitLines } from "./text";
 import type { Block, Marker, RichText, Span, SpanStyle } from "./richText";
 
