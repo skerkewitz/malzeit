@@ -38,7 +38,7 @@ describe("adding nodes", () => {
 
 describe("naming", () => {
   it("takes any text and keeps the shape", () => {
-    const texts = ["a (b) [c] {d}", 'say "hi"', "C#", "#40; raw", "&amp; raw", "&#40; raw", "100%% sure", ":::x", "::icon(x)", "mindmap", "ünï 😀", "a: b; c", "`x`", "<b>x</b>", "---", "%% no", "*a* **b**", "_a_ b_c", "- a", "a\\*b"];
+    const texts = ["a (b) [c] {d}", 'say "hi"', "C#", "#40; raw", "&amp; raw", "&#40; raw", "100%% sure", ":::x", "::icon(x)", "mindmap", "ünï 😀", "a: b; c", "`x`", "<b>x</b>", "---", "%% no", "*a* **b**", "_a_ b_c", "- a", "C:\\temp", "\\\\server\\x", "~~x~~", "[t](https://x.yz)", "2*3*4", "**a** 2*3*4"];
     for (const text of texts)
       for (const i of [0, 1, 4]) {
         const next = rename(MAP, i, text);
@@ -49,7 +49,47 @@ describe("naming", () => {
 
   it("escapes only what Mermaid would not show as it is", () => {
     expect(rename("mindmap\n  r", 0, "snake_case C# 100% a-b :) Q&A 1. x")).toBe("mindmap\n  snake_case C# 100% a-b :#41; Q&A 1. x");
-    expect(rename("mindmap\n  r", 0, "_a_ *b*")).toBe("mindmap\n  #95;a#95; #42;b#42;");
+    expect(rename("mindmap\n  r", 0, "_a_ *b*")).toBe("mindmap\n  _a_ *b*");
+    expect(rename("mindmap\n  r", 0, "2*3*4 *x ä_ö_ü")).toBe("mindmap\n  2#42;3#42;4 #42;x ä#95;ö#95;ü");
+  });
+
+  // As typed, as written into the source, and as the source opens again when that differs.
+  const MARKED: [string, string, string?][] = [
+    ["**d**", "**d**"],
+    ["__d__ and _e_", "__d__ and _e_"],
+    ["***d*** `npm ci`.", "***d*** `npm ci`."],
+    ["*a **b** c*", "*a **b** c*"],
+    ["***a** b*", "***a** b*"],
+    ["**a (b) c**", "**a #40;b#41; c**"],
+    ["\\*new\\*", "#42;new#42;"],
+    ["\\*new*", "#42;new#42;", "\\*new\\*"],
+    ["a \\* b", "a #42; b", "a * b"],
+    ["\\\\*d*", "#92;*d*"],
+    ["\\`c\\`", "#96;c#96;"],
+    ["`f(x)` *y*", "#96;f#40;x#41;#96; *y*"],
+    ["`f(*x*)`", "#96;f#40;#42;x#42;#41;#96;"],
+    ["`a*b*c\\`", "`a*b*c\\`"],
+    ["`C:\\new`", "#96;C:#92;new#96;"],
+    ["a**b**c", "a#42;#42;b#42;#42;c"],
+    ["**d", "#42;#42;d"],
+    ["***a**", "#42;#42;#42;a#42;#42;"],
+    ["*a *b*", "#42;a *b*"],
+    ["___a___", "#95;#95;#95;a#95;#95;#95;"],
+    ["** a **", "#42;#42; a #42;#42;"],
+  ];
+  it("keeps the marks that format and writes the others as entities", () => {
+    for (const [text, source, again] of MARKED) {
+      expect(rename("mindmap\n  r", 0, text)).toBe(`mindmap\n  ${source}`);
+      const label = mindmapNodes(`mindmap\n  ${source}`)[0].label;
+      expect(label).toBe(again ?? text);
+      expect(rename("mindmap\n  r", 0, label)).toBe(`mindmap\n  ${source}`);
+    }
+  });
+
+  it("opens a name saved with stars so that it keeps them", () => {
+    expect(tree("mindmap\n  #42;#42;d#42;#42;")).toEqual(["-1:\\*\\*d\\*\\*"]);
+    expect(tree("mindmap\n  2#42;3#42;4 #45; #42;x#42;")).toEqual(["-1:2*3*4 - \\*x\\*"]);
+    expect(tree("mindmap\n  a\\-b \\*c\\*")).toEqual(["-1:a-b \\*c\\*"]);
   });
 
   it("changes nothing but the name, an id before the brackets included", () => {

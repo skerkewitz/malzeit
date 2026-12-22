@@ -4,7 +4,7 @@ import { applyOp, Board, touchedIds, type Change, type Op } from "./board";
 import { align, alignable, fixedUnit, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
 import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
-import { add, reframe, remove, replaceAll, restyle, type FrameChanges, type StyleChanges } from "./commands";
+import { add, type FrameChanges, label, reframe, remove, replaceAll, restyle, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel, type Writing } from "./connectorText";
 import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
 import { EditSession } from "./editSession";
@@ -100,6 +100,9 @@ export interface EngineState {
   image: ImageInfo | null;
   /** What encoding the last pasted or dropped picture found, for the tuning panel. */
   lastPicture: EncodeReport | null;
+  /** The arrow drawn last while words are offered for it, or null (connector-text spec, "Words for a
+   * new arrow"). */
+  offeredArrow: string | null;
 }
 
 /** What Ctrl+click acts on under the pointer, a link or a box of a checklist, and where it is in
@@ -249,6 +252,10 @@ export interface Engine {
   writeText(id: string, place?: TextPlace): void;
   /** Selects the objects `ids` that are on the board, alone, with the Select tool. */
   select(ids: string[]): void;
+  /** Puts `text` on the line of the connectors `ids`, as one change. */
+  labelConnectors(ids: string[], text: string): void;
+  /** Opens the arrow words are offered for to write one's own; its tool stays active. */
+  writeOffered(): void;
   /** Whether a text or note is open for writing. */
   writing(): boolean;
   /** The id of the object whose text or name is open for writing, or null; the others in a
@@ -484,6 +491,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   // --- tools --------------------------------------------------------------------------
 
+  /** See EngineState. */
+  let offeredArrow: string | null = null;
+
+  function endOffer(): void {
+    if (offeredArrow === null) return;
+    offeredArrow = null;
+    emitState();
+  }
+
   const context: ToolContext = {
     board,
     view: () => view,
@@ -528,6 +544,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     openConnectorText(id, place) {
       connectorWriter.open(id, place);
       return connectorWriter;
+    },
+    offerWords(id) {
+      offeredArrow = id;
+      emitState();
     },
     openFrameName(id) {
       frameNamer.open(id);
@@ -598,6 +618,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool.finish?.();
     context.targetHovered(null);
     toolName = name;
+    offeredArrow = null;
     tool = tools[name];
     // Line and Arrow are one connector tool; the choice sets the heads of new connectors and
     // is kept, as the shape tool keeps its kind.
@@ -640,6 +661,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       canRedo: board.canRedo,
       ...summary(board.objects.filter((o) => selection.has(o.id))),
       lastPicture,
+      offeredArrow,
     };
   }
 
@@ -735,6 +757,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (others.some((o) => o.editing !== null)) liveDirty = true;
     const present = new Set(board.objects.map((o) => o.id));
     for (const id of selection) if (!present.has(id)) selection.delete(id);
+    // The arrow that words are offered for is gone, or someone locked it.
+    if (offeredArrow !== null && (!present.has(offeredArrow) || new Groups(board.objects).locked(offeredArrow))) offeredArrow = null;
     // Someone locked a part of the selection: the rest stays selected.
     const free = new Groups(board.objects).free(selection);
     if (free.size > 0) for (const id of selection) if (!free.has(id)) selection.delete(id);
@@ -1371,6 +1395,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       updateCursor();
       return;
     }
+    endOffer();
     gesture = { kind: "tool", pointerId: e.pointerId };
     tool.down(canvasPoint(e), e);
   }
@@ -1563,6 +1588,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const plainKeys: Record<string, KeyCommand> = {
     escape: () => {
       if (endCrop()) return;
+      endOffer();
       selectOutwards();
       return false;
     },
@@ -1572,7 +1598,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     g: () => setGrid({ on: !board.grid().on }),
     pageup: (e) => arrangeObjects(e.shiftKey ? "forward" : "front"),
     pagedown: (e) => arrangeObjects(e.shiftKey ? "backward" : "back"),
-    enter: (e) => (e.shiftKey ? false : endCrop() ? undefined : writeSelected()),
+    enter: (e) => (e.shiftKey ? false : endCrop() ? undefined : offeredArrow !== null ? writeOffered(e) : writeSelected()),
     // The shape tool with the ellipse (tool-selection spec, "A key for each tool").
     o: () => {
       chooseShape("ellipse");
@@ -1605,6 +1631,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const selected = selectedObjects();
     if (!(tool instanceof SelectTool) || selected.length !== 1 || !holdsText(selected[0]) || selected[0].locked) return false;
     tool.writeText(selected[0].id);
+  }
+
+  /** Opens the arrow that words are offered for; false for Enter on a button, such as one of the
+   * words, which presses it. */
+  function writeOffered(e?: KeyboardEvent): false | void {
+    const id = offeredArrow;
+    if (id === null || !(tool instanceof ShapeTool) || gesture.kind !== "none") return false;
+    if (e?.target instanceof HTMLButtonElement) return false;
+    endOffer();
+    tool.write(id);
   }
 
   function onKeyDown(e: KeyboardEvent): void {
@@ -1904,6 +1940,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (gesture.kind !== "none" || !target || !holdsText(target) || new Groups(board.objects).locked(id)) return;
       setTool("select");
       if (tool instanceof SelectTool) tool.writeText(id, place);
+    },
+    labelConnectors(ids, text) {
+      run(label(board.objects, new Set(ids), text));
+      if (offeredArrow !== null && ids.includes(offeredArrow)) endOffer();
+    },
+    writeOffered() {
+      writeOffered();
     },
     select(ids) {
       if (gesture.kind !== "none") return;

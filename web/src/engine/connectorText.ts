@@ -364,6 +364,12 @@ export function withConnectorText(o: ConnectorObject, place: TextPlace, text: st
   return next;
 }
 
+/** Whether words are offered for `o` once it is drawn: an arrow between two objects. A line without
+ * a head only says that two things belong together (ADR-6HXDHHVG). */
+export function takesWords(o: ConnectorObject): boolean {
+  return Boolean((o.startHead || o.endHead) && o.start && o.end);
+}
+
 /** The texts of `o` for the connector turned round: each stays where it is on the board. */
 export function reversedTexts(o: ConnectorObject): Pick<ConnectorObject, "startText" | "endText" | "textAt"> {
   return {

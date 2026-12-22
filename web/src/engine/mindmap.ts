@@ -3,6 +3,7 @@
 // was. Mermaid's own parser says where the nodes are; it is large, so only what edits a mind
 // map imports this file, and index.ts does not.
 import { parseMindmap } from "@mermaid-js/diagram-mindmap/language";
+import { shown, written } from "./mindmapNames";
 
 /** Mermaid's node shapes, with what is written around the text. */
 const BRACKETS = { default: ["", ""], rect: ["[", "]"], rounded: ["(", ")"], circle: ["((", "))"], hexagon: ["{{", "}}"], cloud: [")", "("], bang: ["))", "(("] } as const;
@@ -12,6 +13,8 @@ export interface MindmapNode {
   /** The id Mermaid also writes into the drawing (`data-ast`). It changes with the name, so a
    * node is known by its index in the list. */
   id: string;
+  /** The name as one would type it, with its marks (mindmap-editor spec, "Open a name with its
+   * marks"). */
   label: string;
   shape: MindmapShape;
   /** The index of the parent, or -1 for the root. */
@@ -34,28 +37,6 @@ interface Placed extends MindmapNode {
 export interface Edit {
   source: string;
   select: number;
-}
-
-const NAMED: Record<string, string> = { quot: '"', amp: "&", lt: "<", gt: ">" };
-
-/** The text a node shows for `label` as written: entities as characters, a break as a blank. */
-function shown(label: string): string {
-  return label
-    .replace(/\s*(?:<br\s*\/?>|\n)\s*/g, " ")
-    .replace(/&(?:#(\d+)|(\w+));/g, (all, code, name) => (code ? String.fromCodePoint(Number(code)) : (NAMED[name] ?? all)));
-}
-
-/** What Mermaid would not show as it is: brackets, quotes and tags, entities, comments, classes,
- * and the Markdown it reads in every name: emphasis, backslashes and a list's dash. The
- * underscores inside a name such as snake_case are safe. */
-const SPECIAL = /[()[\]{}"`<>*\\]|(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])|[#&](?=#?\w+;)|%(?=%)|^:|^-(?=\s)/gu;
-
-/** `text` with what means something to Mermaid written as entities, the one form that works in
- * every shape. A name still empty is written as "…", since a node needs one. */
-function written(text: string): string {
-  const clean = text.replace(/\s+/g, " ").trim() || "…";
-  const escaped = clean.replace(SPECIAL, (c) => `#${c.codePointAt(0)};`);
-  return /^mindmap\b/.test(escaped) ? `#109;${escaped.slice(1)}` : escaped;
 }
 
 const isRemark = (line: string) => /^\s*(?:%%.*)?$/.test(line);

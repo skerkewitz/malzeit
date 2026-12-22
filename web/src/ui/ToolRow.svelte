@@ -1,9 +1,10 @@
 <script lang="ts">
   // The row of choices hanging below the toolbar while the pen, the shape tool or the connector
   // tool is active (tool-selection spec, "A row of choices for the active tool"): the six shapes;
-  // Line, Arrow and the routes of new connectors; the pen's colours, widths (as in the quick bar) and
+  // Line, Arrow, the routes of new connectors and the words for the arrow drawn last; the pen's colours, widths (as in the quick bar) and
   // the recognition switch. The Mermaid button opens a row of diagram types in its place. Its buttons call the same engine methods as the inspector, so both show one state.
   import { DIAGRAM_TYPES, ROUTES, SHAPE_KINDS, type Engine, type EngineState, type ToolName } from "../engine";
+  import { ARROW_RULE, ARROW_WORDS } from "./arrowWords";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
   import { KEYS } from "./keys";
@@ -39,6 +40,15 @@
   ];
   const routeIcon = (route: string) => `route${route[0].toUpperCase()}${route.slice(1)}` as IconName;
 
+  /** The arrow drawn last while it can take a word. Without one the words are grey, but keep their
+   * place and their tooltips. */
+  let offered = $derived(state.offeredArrow);
+  let wordDetail = $derived(offered ? ARROW_RULE : "First draw an arrow from one object to another");
+
+  function pickWord(word: string): void {
+    if (offered) engine.labelConnectors([offered], word);
+  }
+
   // Keeps the focus where it is, so a click on the row does not end the text being written.
   const keepFocus = (e: MouseEvent) => e.preventDefault();
 </script>
@@ -69,6 +79,13 @@
           <Icon name={routeIcon(r.value)} size={18} />
         </button>
       {/each}
+      <span class="divider"></span>
+      <span class="words" role="group" aria-label="Words for the new arrow">
+        {#each ARROW_WORDS as word (word)}
+          <button type="button" class="ui-text-btn" use:tooltip={{ label: `Write "${word}" on the arrow`, detail: wordDetail }} aria-disabled={!offered} onmousedown={keepFocus} onclick={() => pickWord(word)}>{word}</button>
+        {/each}
+        <button type="button" class="ui-text-btn" use:tooltip={{ label: "Write your own word", key: "Enter", detail: wordDetail }} aria-disabled={!offered} onmousedown={keepFocus} onclick={() => engine.writeOffered()}>Own…</button>
+      </span>
     {:else}
       <StyleControls choice={toolStyle(state)} layout="bar" oncolor={(c) => engine.setColor(c)} onwidth={(w) => engine.setWidth(w)} onpreview={(w) => engine.previewWidth(w)} />
       <span class="divider"></span>
@@ -85,6 +102,7 @@
     left: 50%;
     transform: translateX(-50%);
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     width: max-content;
     max-width: calc(100% - 24px);
@@ -112,6 +130,18 @@
   .choice[aria-pressed="true"] {
     background: var(--ui-accent-soft);
     color: var(--ui-accent);
+  }
+
+  .words {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .words [aria-disabled="true"] {
+    background: transparent;
+    color: var(--ui-text-3);
+    cursor: default;
   }
 
   .divider {

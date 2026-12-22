@@ -55,6 +55,9 @@ export interface ToolContext {
   /** Opens the text of the connector `id` at `place` for writing, while the active tool stays
    * (connector-text spec). */
   openConnectorText(id: string, place: TextPlace): Tool;
+  /** The arrow `id` was just drawn between two objects: the UI offers words for it (connector-text
+   * spec, "Words for a new arrow"). */
+  offerWords(id: string): void;
   /** Opens the name of the frame `id` for writing, while the active tool stays (frames spec). */
   openFrameName(id: string): Tool;
   /** A text the user finished would replace someone else's: the UI asks which to keep
