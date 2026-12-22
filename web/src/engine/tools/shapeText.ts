@@ -117,9 +117,7 @@ export class ShapeWriter implements Tool {
     if (final.text !== original.text || final.h !== original.h || final.w !== original.w) {
       this.ctx.record({ kind: "update", items: [{ before: original, after: final }] });
     } else {
-      // The shared board's own object again: another one would count as work in progress, which
-      // undo and changes from the room leave as it is on screen.
-      this.replace((this.ctx.board.sharedObject(shape.id) as ShapeObject | null) ?? final);
+      this.ctx.board.showShared(shape.id);
     }
     this.ctx.sceneChanged();
     if (conflict) this.ctx.textConflict(conflict);
