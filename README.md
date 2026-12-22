@@ -175,7 +175,9 @@ mind map, sequence, state, class and entity relationship. The source editor open
 diagram, or in the middle when there is no room beside it, and dims the page; move it by its title bar, resize it at its bottom right corner, and close it with
 Close or Escape. The board redraws the diagram shortly after you stop typing. While the source
 has an error, the board keeps the last drawing and the editor shows Mermaid's message with the
-line. Every diagram type Mermaid offers works, drawn in black and white in the board's font; a
+line. The editor numbers the lines, marks the one with the cursor and, in red, the one Mermaid's
+message names, and colours keywords, names, texts, arrows and brackets, also in a diagram inside
+another one. Every diagram type Mermaid offers works, drawn in black and white in the board's font; a
 mind map can have colours.
 The inspector shows the source of the one selected diagram, to edit in place, with a button
 that opens the editor. The button in the inspector's header collapses it to a small bar at the
@@ -517,11 +519,13 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `.claude/` | Claude Code's part: `settings.json` (commands allowed without a question, a hook that checks the checkout when a session starts) and `skills/`, which holds links to `.agents/skills/` and what `./apmw install` adds |
 | `.agents/` | The OpenSpec skills, where OpenSpec installs them |
 | `apm.yml`, `apm.lock.yaml`, `apmw`, `apmw.cmd`, `apm/` | The agent skills this project uses, installed with `./apmw install`: `apm.yml` names the package by commit, with its version tag in a comment, and `apm.lock.yaml` records what was installed |
-| `LICENSE`, `LICENSE-lucide` | malzeit's licence, and that of the Lucide icons it copies |
+| `LICENSE`, `LICENSE-lucide`, `LICENSE-mermaid` | malzeit's licence, that of the Lucide icons it copies, and that of Mermaid with what Mermaid itself takes from others |
 | `ruff.toml`, `.editorconfig` | The lint rules for the Python code; indentation and line ends for editors |
 
 ## License
 
 MIT, see `LICENSE`. The standard icons in `web/src/ui/icons.ts` are copied from
 [Lucide](https://lucide.dev), under the ISC licence and, for those Lucide took from Feather, the
-MIT licence; both are in `LICENSE-lucide`, which the release zip holds as well.
+MIT licence; both are in `LICENSE-lucide`. The built app holds [Mermaid](https://mermaid.js.org)
+and its language package, under the MIT licence in `LICENSE-mermaid`. The release zip holds both
+files as well.

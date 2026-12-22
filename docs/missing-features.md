@@ -100,7 +100,7 @@ Nothing is left: everything planned for the second version is built.
 | Feature | Notes |
 |---|---|
 | Shape recognition | Works for lines, arrows, lines with corners, rectangles and ellipses, but not yet for the newer shapes (diamond, cylinder, cloud, rounded box). It can learn them later (issue #94). |
-| Mermaid | All diagram types work and the source stays editable, but diagrams other than mind maps cannot be styled. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; a flowchart is next in line for such an editor (issue #194), and #95 lists the later ones. It would also help to convert a diagram into shapes, now that malzeit has the shapes for it. |
+| Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours but without suggestions (issue #193), but diagrams other than mind maps cannot be styled. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; a flowchart is next in line for such an editor (issue #194), and #95 lists the later ones. It would also help to convert a diagram into shapes, now that malzeit has the shapes for it. |
 
 ### Unclear
 
