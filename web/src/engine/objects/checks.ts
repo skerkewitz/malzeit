@@ -41,6 +41,13 @@ export function boxIn(raw: Raw, flat = false): Box | null {
   return flat ? (w >= 0 && h >= 0 ? { x, y, w, h } : null) : w > 0 && h > 0 ? { x, y, w, h } : null;
 }
 
+/** Whether the text of `raw` is Markdown: `{ markdown: true }` when on, `{}` when off, or null for
+ * a value it cannot have (ADR-6HVXRQRS). */
+export function markdownIn(raw: Raw): { markdown?: true } | null {
+  if (raw.markdown !== undefined && typeof raw.markdown !== "boolean") return null;
+  return raw.markdown ? { markdown: true } : {};
+}
+
 /** Keep proportions as `raw` holds it: `{ keepRatio: true }` when on, `{}` when off, or null for
  * a value it cannot have (move-and-resize spec, "Keep proportions"; ADR-6HVWHX3F). */
 export function keptIn(raw: Raw): { keepRatio?: true } | null {

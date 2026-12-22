@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, recoloured, refilled, refitted, remarked, reoutlined, reradiused, reshaped, retextSized, rewidened, WIDTH_STOPS, widthOf } from "../src/engine/style";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, realigned, recoloured, refilled, refitted, remarked, reoutlined, reradiused, reshaped, retextSized, rewidened, WIDTH_STOPS, widthOf } from "../src/engine/style";
 import type { BoardObject } from "../src/engine/types";
 
 describe("style", () => {
@@ -21,7 +21,7 @@ describe("style", () => {
   });
 
   it("starts with black, medium and a yellow note that reads Markdown", () => {
-    expect(DEFAULT_STYLE).toEqual({ textSize: 24, color: "#1e1e1e", width: 3, noteColor: "#ffec99", noteMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
+    expect(DEFAULT_STYLE).toEqual({ textSize: 24, color: "#1e1e1e", width: 3, noteColor: "#ffec99", noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
   });
 
 });
@@ -35,9 +35,29 @@ describe("remarked (sticky-notes spec, 'Markdown switch')", () => {
     expect(remarked(note, false)).toBe(note);
   });
 
-  it("leaves everything else as it is", () => {
+  it("turns it on and off for texts and shapes too, and leaves everything else as it is", () => {
     const text: BoardObject = { id: "t", type: "text", x: 0, y: 0, text: "a", size: 24, color: "#1e1e1e" };
-    expect(remarked(text, true)).toBe(text);
+    const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 10, h: 10, width: 3, color: "#1e1e1e" };
+    for (const o of [text, rect]) {
+      expect(remarked(o, true)).toEqual({ ...o, markdown: true });
+      expect(remarked({ ...o, markdown: true } as BoardObject, false)).toEqual(o);
+    }
+    const diagram: BoardObject = { id: "m", type: "mermaid", x: 0, y: 0, w: 10, h: 10, source: "a" };
+    expect(remarked(diagram, true)).toBe(diagram);
+  });
+});
+
+describe("realigned (shape-text spec, 'Text alignment')", () => {
+  const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 10, h: 10, width: 3, color: "#1e1e1e" };
+
+  it("aligns the text of shapes, leaving the property out when centred", () => {
+    expect(realigned(rect, "left")).toEqual({ ...rect, textAlign: "left" });
+    expect(realigned({ ...rect, textAlign: "left" } as BoardObject, "center")).toEqual(rect);
+  });
+
+  it("leaves texts as they are", () => {
+    const text: BoardObject = { id: "t", type: "text", x: 0, y: 0, text: "a", size: 24, color: "#1e1e1e" };
+    expect(realigned(text, "left")).toBe(text);
   });
 });
 

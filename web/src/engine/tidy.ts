@@ -7,12 +7,13 @@ import { headEnd, recognize, type RecognitionSettings, type Recognized } from ".
 import type { Arranged, BoardObject, ConnectorObject, ShapeObject, Stroke } from "./types";
 
 /** The object a recognized shape becomes, in a stroke's colour and width; a rectangle or
- * ellipse without fill, with a solid outline (shape-recognition spec, "Strokes become shapes"). */
-export function shapeObject(shape: Recognized, id: string, color: string, width: number): ConnectorObject | ShapeObject {
+ * ellipse without fill, with a solid outline (shape-recognition spec, "Strokes become shapes"),
+ * and with `markdown` as for any new shape. */
+export function shapeObject(shape: Recognized, id: string, color: string, width: number, markdown: boolean): ConnectorObject | ShapeObject {
   if (shape.type === "corners") return cornerLine(shape.points, id, color, width);
   return "x1" in shape
     ? { id, type: "connector", x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2, color, width, ...(shape.type === "arrow" ? { endHead: "arrow" as const } : {}) }
-    : { id, type: "shape", shape: shape.type, x: shape.x, y: shape.y, w: shape.w, h: shape.h, color, width };
+    : { id, type: "shape", shape: shape.type, x: shape.x, y: shape.y, w: shape.w, h: shape.h, color, width, ...(markdown && { markdown: true }) };
 }
 
 /** The groups and the place in the drawing order of `o`, for what takes its place. */
@@ -61,13 +62,15 @@ export interface Tidied {
 
 /** Tidies up the selected objects of `objects`: strokes that look like shapes become those
  * shapes, and a head stroke at an end of a selected line, drawn or recognized, makes it an
- * arrow. `stick` binds the ends of a new line or arrow to what they are on. */
+ * arrow. `stick` binds the ends of a new line or arrow to what they are on; new
+ * shapes read Markdown with `markdown`. */
 export function tidy(
   objects: readonly BoardObject[],
   selected: ReadonlySet<string>,
   zoom: number,
   settings: RecognitionSettings,
   stick: (line: ConnectorObject) => ConnectorObject,
+  markdown = false,
 ): Tidied {
   /** What each changed index of `objects` becomes: an object, or nothing for a head stroke. */
   const result = new Map<number, BoardObject | null>();
@@ -81,7 +84,7 @@ export function tidy(
     // A stroke that is no shape, or a V that is a line with one corner, may be a head.
     if (!shape || (shape.type === "corners" && shape.points.length === 3)) heads.push({ index, stroke: o });
     if (!shape) return;
-    let made = { ...shapeObject(shape, newId(), o.color, o.width), ...placeOf(o) };
+    let made = { ...shapeObject(shape, newId(), o.color, o.width, markdown), ...placeOf(o) };
     if (made.type === "connector") made = stick(made);
     result.set(index, made);
     if (isPlainLine(made)) lines.push({ index, line: made });

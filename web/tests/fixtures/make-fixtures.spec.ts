@@ -125,6 +125,11 @@ test("make the fixtures of this version", async ({ page }) => {
   await expect(page.getByRole("toolbar", { name: "Drawing tools" })).toBeVisible();
   await frame(page);
 
+  // From 0.7.0 a new board has the grid on, which would move what is drawn; the step for format 9
+  // switches it on again.
+  const grid = page.getByRole("button", { name: "Grid", exact: true });
+  if ((await grid.isVisible()) && (await grid.getAttribute("aria-pressed")) === "true") await grid.click();
+
   // A freehand stroke, too wavy to be taken for a shape.
   await page.keyboard.press("p");
   await drag(page, [[180, 180], [220, 230], [260, 180], [300, 230], [340, 180]]);
@@ -279,6 +284,24 @@ test("make the fixtures of this version", async ({ page }) => {
     await page.keyboard.press("Escape");
     await frame(page);
   }
+
+  // From format 14: a rectangle with a bold word whose text is aligned left, and a text with a
+  // heading, both read as Markdown.
+  await page.keyboard.press("r");
+  if (await inspector.getByRole("button", { name: "Markdown", exact: true }).isVisible()) {
+    await page.getByRole("button", { name: "Rectangle", exact: true }).first().click();
+    await drag(page, [[640, 715], [830, 785]]);
+    await page.keyboard.press("v");
+    await page.mouse.dblclick(735, 750);
+    await page.keyboard.type("**Plan** the next day");
+    await page.keyboard.press("Escape");
+    await page.mouse.click(640, 750);
+    await press(page, "Text left");
+    await page.keyboard.press("Escape");
+    await write(page, "t", 540, 720, "# Hi");
+  }
+  await page.keyboard.press("v");
+  await frame(page);
 
   const held = await objects(page);
   const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);

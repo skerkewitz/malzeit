@@ -160,6 +160,22 @@ describe("toSvg", () => {
     expect(out.match(/<a /g)).toHaveLength(1);
   });
 
+  it("writes a Markdown shape's text formatted, centred and not cut, and a text's from its left (board-export spec)", () => {
+    const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 200, h: 100, color: "#e03131", width: 3, text: "**API**", markdown: true };
+    const text: BoardObject = { id: "t", type: "text", x: 300, y: 0, text: "**a** b", size: 24, color: "#1e1e1e", markdown: true };
+    const out = svg([rect, text]);
+    expect(out).toMatch(/<text x="100" y="[\d.]+" font-size="24" text-anchor="middle" font-weight="bold"[^>]*>API<\/text>/);
+    expect(out).toMatch(/<text x="300" y="[\d.]+" font-size="24" font-weight="bold"[^>]*>a<\/text>/);
+    expect(out).not.toContain("clip-path");
+    expect(out).not.toContain("*");
+  });
+
+  it("writes a shape and a text without marks the same with Markdown on or off", () => {
+    const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 120, h: 60, color: "#1e1e1e", width: 3, text: "one two three\nfour_five * six" };
+    const text: BoardObject = { id: "t", type: "text", x: 300, y: 0, text: "  a b\nc", size: 24, color: "#1e1e1e" };
+    expect(svg([{ ...rect, markdown: true }, { ...text, markdown: true }])).toBe(svg([rect, text]));
+  });
+
   it("keeps a plain note's marks as typed in an export", () => {
     const note: BoardObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "**a**", color: "#ffec99" };
     expect(svg([note])).toContain(">**a**</text>");

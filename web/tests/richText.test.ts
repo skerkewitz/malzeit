@@ -48,6 +48,24 @@ describe("layoutRich", () => {
     expect(deep.runs[0].x).toBe(24);
   });
 
+  it("centres paragraphs and headings line by line, and items that follow each other as one block", () => {
+    const l = layoutRich(parseMarkdown("# Hi\nab\n- a\n- [x] long\n\n- b"), 100, 1000, 10, "grow", measure, "center");
+    const [heading, body, a, long, , b] = l.lines;
+    // Bold "Hi" is 19.2 wide at 16, "ab" 10 wide.
+    expect(heading.runs[0].x).toBeCloseTo(40.4);
+    expect(body.runs[0].x).toBe(45);
+    // The widest item is 12 + 20 wide: both start at the left end of a block of 32.
+    expect([a.marker!.x, long.marker!.x, a.runs[0].x, long.runs[0].x]).toEqual([34, 34, 46, 46]);
+    // The empty line ends the block: "b" is 12 + 5 wide.
+    expect(b.marker!.x).toBe(41.5);
+    expect([heading.centred, body.centred, a.centred]).toEqual([true, true, undefined]);
+  });
+
+  it("gives the right end of the widest line, a marker without text included", () => {
+    expect(layoutRich(parseMarkdown("abcd\n- a"), Infinity, Infinity, 10, "overflow", measure).width).toBe(20);
+    expect(layoutRich(parseMarkdown("- "), Infinity, Infinity, 10, "overflow", measure).width).toBe(12);
+  });
+
   it("makes room for a long number", () => {
     const l = layout("100. a", 200);
     expect(l.lines[0].marker).toEqual({ kind: "number", x: 0, label: "100." });
@@ -82,9 +100,9 @@ describe("links", () => {
     const run = l.lines[0].runs.find((r) => r.link)!;
     expect(run).toMatchObject({ text: "plan", link: "https://example.com/plan" });
     const within = { x: 0, y: 0, w: 200, h: 1000 };
-    expect(linkAt(l, 0, 0, within, run.x + 1, 5)).toEqual({ href: "https://example.com/plan", box: { x: run.x, y: 0, w: run.width, h: l.lines[0].height } });
-    expect(linkAt(l, 0, 0, within, 1, 5)).toBeNull();
+    expect(linkAt({ layout: l, x: 0, top: 0, within }, run.x + 1, 5)).toEqual({ href: "https://example.com/plan", box: { x: run.x, y: 0, w: run.width, h: l.lines[0].height } });
+    expect(linkAt({ layout: l, x: 0, top: 0, within }, 1, 5)).toBeNull();
     // A line cut off at the bottom shows no link.
-    expect(linkAt(l, 0, 0, { x: 0, y: 0, w: 200, h: 5 }, run.x + 1, 5)).toBeNull();
+    expect(linkAt({ layout: l, x: 0, top: 0, within: { x: 0, y: 0, w: 200, h: 5 } }, run.x + 1, 5)).toBeNull();
   });
 });

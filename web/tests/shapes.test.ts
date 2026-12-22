@@ -196,6 +196,13 @@ describe("grownHeight (shape-text spec, 'Shape text and resizing')", () => {
     expect(grownHeight(shape("diamond", { fit: "grow", text }), measure)).toBeGreaterThan(grownHeight(shape("rect", { fit: "grow", text }), measure));
   });
 
+  it("goes by the formatted text of a Markdown shape, and by the source while it is written", () => {
+    const s = shape("rect", { fit: "grow", markdown: true, text: `[plan](https://example.com/${"long".repeat(60)})` });
+    expect(grownHeight(s, measure)).toBe(100);
+    expect(grownHeight(s, measure, s.text)).toBeGreaterThan(200);
+    expect(grownHeight(shape("rect", { fit: "grow", markdown: true, text: "# a\n# b\n# c" }), measure)).toBeGreaterThan(3 * 1.6 * 24 * LINE_HEIGHT);
+  });
+
   it("never makes a shape shorter, and leaves shapes that do not grow alone", () => {
     expect(grownHeight(shape("rect", { fit: "grow", text: "API" }), measure)).toBe(100);
     expect(grownHeight(shape("rect", { text: long }), measure)).toBe(100);

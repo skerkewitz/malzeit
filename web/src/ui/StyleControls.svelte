@@ -10,7 +10,7 @@
   // quick bar").
   import { DASH_STYLES, HEAD_SHAPES, MAX_RADIUS, RADII, ROUTES, type ConnectorStyle, type RadiusChange } from "../engine";
   import type { IconName } from "./icons";
-  import { COLORS, FILL_COLORS, NOTE_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES, type OutlineStyle, type ShapeEntry, type TextFit } from "../engine";
+  import { COLORS, FILL_COLORS, NOTE_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES, type OutlineStyle, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
   import ChoiceMenu, { type Choice } from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
   import { KEYS } from "./keys";
@@ -32,6 +32,7 @@
     onradius = () => {},
     ontextsize = () => {},
     onfit = () => {},
+    onalign = () => {},
     onconnector = () => {},
     onmarkdown = () => {},
   }: {
@@ -50,8 +51,10 @@
     onradius?: (value: RadiusChange) => void;
     ontextsize?: (value: number) => void;
     onfit?: (value: TextFit) => void;
+    onalign?: (value: TextAlign) => void;
     onconnector?: (value: Partial<ConnectorStyle>) => void;
-    /** Markdown on or off for notes; the inspector only offers it (sticky-notes spec). */
+    /** Markdown on or off for notes, or for shapes and texts; only the inspector offers it
+     * (inspector spec). */
     onmarkdown?: (on: boolean) => void;
   } = $props();
 
@@ -66,6 +69,10 @@
   const routeChoices: Choice[] = ROUTES.map((r) => ({ value: r.value, name: r.name, icon: routeIcon(r.value) }));
   const sizeChoices: Choice[] = TEXT_SIZES.map((t) => ({ value: String(t.value), name: t.name }));
 
+
+  /** The tooltips of the Markdown switch for shapes and texts. */
+  const FORMATTED = "Bold, headings, lists, checkboxes and links";
+  const AS_TYPED = "The text as typed";
 
   let colors = $derived(choice.kind === "note" ? NOTE_COLORS : COLORS);
   let shape = $derived(choice.shape);
@@ -160,6 +167,20 @@
   </div>
 {/snippet}
 
+{#snippet markdownSwitch(name: string, on: boolean | null, formatted: string, typed: string)}
+  <div class="ui-row style-row">
+    <span class="ui-key">Text</span>
+    <div class="ui-segments" role="group" aria-label={name}>
+      <button type="button" use:tooltip={{ label: "Markdown", detail: formatted }} aria-label="Markdown" aria-pressed={on === true} onmousedown={keepFocus} onclick={() => onmarkdown(true)}>
+        <span class="label">Markdown</span>
+      </button>
+      <button type="button" use:tooltip={{ label: "Plain", detail: typed }} aria-label="Plain" aria-pressed={on === false} onmousedown={keepFocus} onclick={() => onmarkdown(false)}>
+        <span class="label">Plain</span>
+      </button>
+    </div>
+  </div>
+{/snippet}
+
 {#snippet fillSwatch(fill: string | null)}
   <span class="fill" class:none={fill === "none"} class:mixed={fill === null} style:background={fill && fill !== "none" ? fill : undefined}></span>
 {/snippet}
@@ -226,18 +247,8 @@
     <span class="ui-key">{choice.kind === "note" ? "Fill" : "Colour"}</span>
     {@render swatches()}
   </div>
-  {#if choice.kind === "note"}
-    <div class="ui-row style-row">
-      <span class="ui-key">Text</span>
-      <div class="ui-segments" role="group" aria-label="Note text">
-        <button type="button" use:tooltip={{ label: "Markdown", detail: "Bold, lists and checkboxes, aligned left" }} aria-label="Markdown" aria-pressed={choice.markdown === true} onmousedown={keepFocus} onclick={() => onmarkdown(true)}>
-          <span class="label">Markdown</span>
-        </button>
-        <button type="button" use:tooltip={{ label: "Plain", detail: "The text as typed, centred" }} aria-label="Plain" aria-pressed={choice.markdown === false} onmousedown={keepFocus} onclick={() => onmarkdown(false)}>
-          <span class="label">Plain</span>
-        </button>
-      </div>
-    </div>
+  {#if choice.kind === "note" && choice.markdown}
+    {@render markdownSwitch("Note text", choice.markdown.on, "Bold, lists and checkboxes, aligned left", "The text as typed, centred")}
   {/if}
   {#if choice.kind === "line" && choice.widths}
     <div class="ui-row style-row">
@@ -247,6 +258,9 @@
   {/if}
   {#if choice.texts && !shape?.text}
     {@render textSizes(choice.texts.size)}
+  {/if}
+  {#if choice.kind === "line" && choice.markdown && !shape}
+    {@render markdownSwitch("Text", choice.markdown.on, FORMATTED, AS_TYPED)}
   {/if}
   {#if connector}
     {@const c = connector}
@@ -357,9 +371,22 @@
         {/each}
       </div>
     </div>
+    {#if choice.markdown}
+      {@render markdownSwitch("Text", choice.markdown.on, FORMATTED, AS_TYPED)}
+    {/if}
     {#if shape.text}
       {@const text = shape.text}
       {@render textSizes(text.size)}
+      <div class="ui-row style-row">
+        <span class="ui-key">Text align</span>
+        <div class="ui-segments" role="group" aria-label="Text alignment">
+          {#each TEXT_ALIGNS as a (a.value)}
+            <button type="button" use:tooltip={{ label: a.name }} aria-label="Text {a.name.toLowerCase()}" aria-pressed={text.align === a.value} onmousedown={keepFocus} onclick={() => onalign(a.value)}>
+              <Icon name={a.value === "left" ? "textLeft" : "textCenter"} size={15} />
+            </button>
+          {/each}
+        </div>
+      </div>
       <div class="ui-row style-row">
         <span class="ui-key">Text fit</span>
         <div class="ui-segments" role="group" aria-label="Text fit">

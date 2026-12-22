@@ -44,7 +44,7 @@
   import PeopleRow from "./PeopleRow.svelte";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import StyleControls from "./StyleControls.svelte";
-  import { objectsStyle, toolStyle } from "./styleChoice";
+  import { objectsStyle, toolStyle, type StyleChoice } from "./styleChoice";
 
   let {
     engine,
@@ -110,6 +110,12 @@
     return objectsStyle(engine.getObjects().filter((o) => selected.has(o.id)));
   });
   let newStyle = $derived(toolStyle(es));
+
+  /** Markdown on or off for what `choice` is for: notes, or shapes and texts. */
+  function setMarkdown(choice: StyleChoice, on: boolean): void {
+    if (choice.kind === "note") engine.setNoteMarkdown(on);
+    else engine.setTextMarkdown(on);
+  }
 
   // Keep proportions of the selected shapes, images and notes: null when there are none
   // (inspector spec, "Keep proportions in the inspector").
@@ -239,7 +245,8 @@
               ontextsize={(s) => engine.setTextSize(s)}
               onfit={(f) => engine.setTextFit(f)}
               onconnector={(c) => engine.setConnector(c)}
-              onmarkdown={(on) => engine.setNoteMarkdown(on)}
+              onalign={(a) => engine.setTextAlign(a)}
+              onmarkdown={(on) => setMarkdown(selectionStyle, on)}
             />
           </section>
         {/if}
@@ -337,7 +344,7 @@
               onradius={(r) => engine.setRadius(r)}
               onoutline={(o) => engine.setOutline(o)}
               onconnector={(c) => engine.setConnector(c)}
-              onmarkdown={(on) => engine.setNoteMarkdown(on)}
+              onmarkdown={(on) => setMarkdown(newStyle, on)}
             />
           </section>
         {/if}

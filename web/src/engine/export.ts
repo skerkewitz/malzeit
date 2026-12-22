@@ -136,14 +136,14 @@ class SvgPainter implements Painter {
   }
 
   /** One `text` element per run, each with its own font, in a group that carries the colour. */
-  runs(runs: readonly TextRun[], color: string, within: Box): void {
+  runs(runs: readonly TextRun[], color: string, within?: Box): void {
     const shown = runs.filter((r) => r.text !== "");
     if (shown.length === 0) return;
     this.body.push(
-      `<g fill="${attr(color)}"${this.clip(within)} font-family="${attr(FONT_FAMILY)}">`,
+      `<g fill="${attr(color)}"${within ? this.clip(within) : ""} font-family="${attr(FONT_FAMILY)}">`,
       ...shown.map((r) => {
         const font = `${r.font.bold ? ' font-weight="bold"' : ""}${r.font.italic ? ' font-style="italic"' : ""}${r.font.mono ? ` font-family="${attr(MONO_FAMILY)}"` : ""}`;
-        const element = `<text x="${n(r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size))}" font-size="${n(r.size)}"${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
+        const element = `<text x="${n(r.middle ?? r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size))}" font-size="${n(r.size)}"${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
         return r.link ? `<a href="${attr(r.link)}" target="_blank" rel="noopener noreferrer">${element}</a>` : element;
       }),
       "</g>",

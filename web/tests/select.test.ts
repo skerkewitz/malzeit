@@ -410,6 +410,18 @@ describe("SelectTool: links in notes (sticky-notes spec, \"Opening a link\")", (
     expect(ctx.opened).toEqual([]);
   });
 
+  it("opens a link in a shape without fill, where a plain click picks nothing, and in a text", () => {
+    const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 300, h: 100, color: "#1e1e1e", width: 3, text: source, markdown: true, textAlign: "left" };
+    const text: BoardObject = { id: "t", type: "text", x: 0, y: 200, text: source, size: 24, color: "#1e1e1e", markdown: true };
+    const ctx = fakeToolContext([rect, text]);
+    const tool = new SelectTool(ctx, false);
+    drag(tool, [onLink], { ctrlKey: true });
+    drag(tool, [{ x: 5, y: 215 }], { ctrlKey: true });
+    expect(ctx.opened).toEqual(["link https://example.com/plan", "link https://example.com/plan"]);
+    drag(tool, [onLink]);
+    expect(selected(ctx)).toEqual([]);
+  });
+
   it("opens nothing on a Ctrl+drag from a link, nor on Ctrl+click beside it, nor in a plain note", () => {
     const plain: BoardObject = { id: "p", type: "note", x: 0, y: 200, w: 300, h: 100, text: source, color: "#ffec99" };
     const ctx = fakeToolContext([linked, plain]);

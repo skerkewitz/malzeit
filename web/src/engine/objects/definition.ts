@@ -2,6 +2,7 @@
 // one, so a new type is one file, its line in index.ts and its interface in types.ts.
 import type { Box, Transform } from "../box";
 import type { Painter } from "../painter";
+import type { PlacedText } from "../richText";
 import type { Measure } from "../text";
 import type { Arranged, BoardObject } from "../types";
 import type { Raw } from "./checks";
@@ -21,6 +22,9 @@ export interface ObjectDefinition<T extends BoardObject> {
   transform(o: T, t: Transform): T;
   /** Draws it; `withoutText` leaves out the text while that is being written in a field. */
   draw(painter: Painter, o: T, measure: Measure, withoutText: boolean): void;
+  /** Its text as formatted Markdown shows it, or null while it shows as typed; left out for types
+   * whose text is never Markdown. */
+  formatted?(o: T, measure: Measure): PlacedText | null;
   /** What its colours are: those of lines, with a width; those of paper; or its own, which
    * restyling leaves alone (drawing-style spec, "Style applies to the selection"). */
   look: "line" | "paper" | "own";

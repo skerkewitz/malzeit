@@ -45,6 +45,9 @@ export interface TextRun {
   font: FontStyle;
   /** The checked address the run links to; the SVG makes it a link (ADR-6HWPPGJK). */
   link?: string;
+  /** The middle of a run that is a centred line by itself. The SVG centres the text there, so it
+   * stays in the middle in a program whose font is wider or narrower. */
+  middle?: number;
 }
 
 export interface Painter {
@@ -55,8 +58,9 @@ export interface Painter {
   /** A sheet of paper with a soft shadow. */
   paper(box: Box, color: string): void;
   text(block: TextBlock): void;
-  /** Pieces of text, each in its own font, in `color`; what sticks out of `within` is cut off. */
-  runs(runs: readonly TextRun[], color: string, within: Box): void;
+  /** Pieces of text, each in its own font, in `color`; what sticks out of `within`, if given, is
+   * cut off. */
+  runs(runs: readonly TextRun[], color: string, within?: Box): void;
   diagram(o: MermaidObject): void;
   image(o: ImageObject): void;
 }

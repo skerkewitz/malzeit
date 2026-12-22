@@ -1,9 +1,10 @@
 // A shape of any kind, with its fill and text, and a rectangle's corners (shapes.ts holds the
 // kinds).
 import { distanceToPolyline, placed, pointInLoop } from "../box";
-import { checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, FILL_PATTERN, isFilled, isShapeKind, shapePaths, shapePolygon, shapeTextLayout } from "../shapes";
+import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, FILL_PATTERN, isFilled, isShapeKind, shapeFormatted, shapePaths, shapePolygon, shapeTextLayout } from "../shapes";
+import { drawRich } from "../richText";
 import type { ShapeObject } from "../types";
-import { boxIn, isNumber, keptIn, lineOf } from "./checks";
+import { boxIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 export const shape: ObjectDefinition<ShapeObject> = {
@@ -18,9 +19,10 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const line = lineOf(raw);
     const box = boxIn(raw, true);
     const kept = keptIn(raw);
-    if (!line || !box || !kept || !isShapeKind(kind)) return null;
-    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept };
-    const { fill, outline, text, textSize, fit } = raw;
+    const marked = markdownIn(raw);
+    if (!line || !box || !kept || !marked || !isShapeKind(kind)) return null;
+    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked };
+    const { fill, outline, text, textSize, fit, textAlign } = raw;
     const radius = old && raw.radius === undefined ? cornerRadius(box.w, box.h) : checkedCorners(raw.radius);
     if (radius === null) return null;
     if (radius !== undefined) shape.radius = radius;
@@ -44,6 +46,10 @@ export const shape: ObjectDefinition<ShapeObject> = {
       if (fit !== "grow" && fit !== "overflow") return null;
       shape.fit = fit;
     }
+    if (textAlign !== undefined && textAlign !== "center") {
+      if (textAlign !== "left") return null;
+      shape.textAlign = textAlign;
+    }
     return shape;
   },
   bounds: ({ x, y, w, h }) => ({ x, y, w, h }),
@@ -66,9 +72,16 @@ export const shape: ObjectDefinition<ShapeObject> = {
     painter.path(paths.outline, { ...(o.fill && { fill: o.fill }), line, ...(((o.shape === "rect" && !cornersOf(o).some((r) => r > 0)) || o.shape === "ellipse") && { as: { kind: o.shape, box: { x, y, w, h } } }) });
     if (paths.detail.length) painter.path(paths.detail, { line });
     if (withoutText || !o.text) return;
+    const formatted = shapeFormatted(o, measure);
+    if (formatted) {
+      drawRich(painter, formatted, o.color);
+      return;
+    }
     const { size, lines, top, area } = shapeTextLayout(o, measure);
-    painter.text({ lines, x: area.x + area.w / 2, top, size, color: o.color, centred: true });
+    if (alignOf(o) === "left") painter.text({ lines, x: area.x, top, size, color: o.color });
+    else painter.text({ lines, x: area.x + area.w / 2, top, size, color: o.color, centred: true });
   },
+  formatted: shapeFormatted,
   look: "line",
   holdsEnds: true,
   keepsRatio: false,

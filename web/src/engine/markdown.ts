@@ -1,9 +1,10 @@
-// The Markdown of sticky notes, read into the parsed form of richText.ts (sticky-notes spec,
+// The Markdown of notes, shapes and texts, read into the parsed form of richText.ts (sticky-notes spec,
 // "Markdown in a note"; ADR-6HVXRQRS). Written here rather than taken from a library: it reads
 // only the marks a note shows, and nothing is loaded from outside (ADR-6HK9Y204). Each typed
 // line stays a line of its own, as in the note's plain text: a note is too small for Markdown's
 // paragraphs that join lines. Links are read too, and only to addresses that allowedLink lets
 // through (sticky-notes spec, "Links in a note" and "Allowed addresses").
+import { splitLines } from "./text";
 import type { Block, Marker, RichText, Span, SpanStyle } from "./richText";
 
 const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
@@ -22,6 +23,15 @@ const TRAILING = /[.,:;!?'"*_~]$/;
 /** The only schemes a link may have: boards come from files and from other people, so nothing
  * that runs code or reaches local files ever opens (ADR-6HWPPGJK). */
 const SCHEMES = new Set(["http:", "https:", "mailto:"]);
+
+/** `text` read as Markdown, or null when it shows the same as typed: it has no mark, list or link.
+ * Shapes and texts then keep their plain layout, so a label looks the same with Markdown on or
+ * off (ADR-6HWXVPPZ). */
+export function formattedText(text: string): RichText | null {
+  const rich = parseMarkdown(text);
+  const plain = rich.blocks.every((b) => b.kind === "paragraph" && b.spans.every((s) => Object.keys(s).length === 1));
+  return plain && rich.blocks.map((b) => b.spans.map((s) => s.text).join("")).join("\n") === splitLines(text).join("\n") ? null : rich;
+}
 
 /** The address `address` as it is opened, when it is a web or mail address; otherwise null. */
 export function allowedLink(address: string): string | null {

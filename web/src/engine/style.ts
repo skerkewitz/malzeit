@@ -4,7 +4,7 @@ import { cornersOf, DEFAULT_TEXT_SIZE, FILL_PATTERN, isEven, isRadius, isShapeEn
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { definitionOf } from "./objects";
 import { COLORS, isHeadShape, NOTE_COLORS } from "./palette";
-import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeEntry, TextFit } from "./types";
+import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeEntry, TextAlign, TextFit } from "./types";
 
 /** The widths to pick from (drawing-style spec, "Line widths"): each step looks as large as the
  * last, since widths are seen in ratios, and the three widths of before are among them. */
@@ -95,6 +95,8 @@ export interface Style {
   noteColor: string;
   /** Whether new notes read their text as Markdown (sticky-notes spec). */
   noteMarkdown: boolean;
+  /** Whether new shapes and texts read their text as Markdown (shape-text and text-tool specs). */
+  textMarkdown: boolean;
   /** The fill of new shapes, null for none. */
   fill: string | null;
   outline: OutlineStyle;
@@ -106,7 +108,7 @@ export interface Style {
   textSize: number;
 }
 
-export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
 /** `object` in `color`: a note colour recolours notes, a line colour every other object but
  * diagrams and images, which keep their look; anything else is left as it is (drawing-style
@@ -117,10 +119,10 @@ export function recoloured(object: BoardObject, color: string): BoardObject {
   return definitionOf(object).look === "line" ? ({ ...object, color } as BoardObject) : object;
 }
 
-/** A note with Markdown on or off; anything else is left as it is (sticky-notes spec, "Markdown
- * switch"). */
+/** A note, shape or text with Markdown on or off; anything else is left as it is (sticky-notes,
+ * shape-text and text-tool specs, "Markdown switch"). */
 export function remarked(object: BoardObject, on: boolean): BoardObject {
-  if (object.type !== "note" || !!object.markdown === on) return object;
+  if ((object.type !== "note" && object.type !== "shape" && object.type !== "text") || !!object.markdown === on) return object;
   const next = { ...object };
   if (on) next.markdown = true;
   else delete next.markdown;
@@ -210,6 +212,15 @@ export function retextSized(object: BoardObject, size: number): BoardObject {
   const next = { ...object };
   if (size === DEFAULT_TEXT_SIZE) delete next.textSize;
   else next.textSize = size;
+  return next;
+}
+
+/** A shape whose text is centred or aligned left; anything else is left as it is. */
+export function realigned(object: BoardObject, align: TextAlign): BoardObject {
+  if (object.type !== "shape" || !["center", "left"].includes(align)) return object;
+  const next = { ...object };
+  if (align === "center") delete next.textAlign;
+  else next.textAlign = align;
   return next;
 }
 

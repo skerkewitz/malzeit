@@ -237,3 +237,26 @@ test("An old note: a 0.6.0 note with marks shows them as typed, centred, and the
   await board.press("Escape");
   expect(await board.darkPixels(...(await onPage(board, box.x + box.w / 2, box.y + box.h / 2)), 6)).toBeGreaterThan(3);
 });
+
+test("An old shape and an old text: in a 0.7.0 file with marks both show them as typed, and the inspector shows Plain", async ({ board }) => {
+  // The diamond and the text of the 0.7.0 file, given marks; the text out of its group with the note.
+  const file = JSON.parse(fixture("0.7.0.malzeit")) as { objects: BoardObject[] };
+  const old = file.objects.filter((o) => o.text !== undefined && o.type !== "note");
+  expect(old.map((o) => o.type)).toEqual(["text", "shape"]);
+  for (const o of old) {
+    o.text = "**API**";
+    delete o.groups;
+  }
+  await openFile(board, "0.7.0.malzeit", JSON.stringify(file));
+  for (const o of old) {
+    const opened = (await board.objects()).find((n) => n.id === o.id)! as BoardObject & Record<string, number>;
+    expect(opened).toEqual(o);
+    expect(await board.page.evaluate((id) => (window as unknown as { malzeit: { formattedText(id: string): unknown } }).malzeit.formattedText(id), o.id)).toBeNull();
+    await board.press("v");
+    // The diamond is filled, and the text is hit in its box.
+    await board.click(...(await onPage(board, opened.x + (o.type === "text" ? 10 : opened.w / 2), opened.y + (o.type === "text" ? 15 : opened.h / 2))));
+    expect(await board.selection()).toEqual([o.id]);
+    await expect(board.style("Plain")).toHaveAttribute("aria-pressed", "true");
+    await board.press("Escape");
+  }
+});

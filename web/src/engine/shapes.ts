@@ -3,10 +3,12 @@
 // specs, design of add-shapes, "One outline per kind"); and the corners of rectangles
 // (ADR-6HVT8MTV).
 import { boxOf, type Box } from "./box";
+import { formattedText } from "./markdown";
 import { polySegs, sample, type Seg } from "./path";
+import { layoutRich, type PlacedText } from "./richText";
 import { LINE_HEIGHT, type Measure } from "./text";
 import { blockHeight, layoutText, type TextLayout } from "./textLayout";
-import type { Corners, ShapeEntry, ShapeKind, ShapeObject, TextFit } from "./types";
+import type { Corners, ShapeEntry, ShapeKind, ShapeObject, TextAlign, TextFit } from "./types";
 
 /** The entries of the chooser in the order it shows them; the rounded box and Square are
  * rectangles, Circle an ellipse (shape-tools spec, "Square and Circle"). */
@@ -142,6 +144,12 @@ export const TEXT_FITS = [
   { value: "overflow", name: "Overflow" },
 ] as const;
 
+/** How a shape's text can lie from left to right (shape-text spec, "Text alignment"). */
+export const TEXT_ALIGNS = [
+  { value: "left", name: "Left" },
+  { value: "center", name: "Centre" },
+] as const;
+
 /** Room between a shape's text area and its text, in board units. */
 export const TEXT_MARGIN = 8;
 
@@ -151,6 +159,10 @@ export function textSizeOf(o: ShapeObject): number {
 
 export function fitOf(o: ShapeObject): TextFit {
   return o.fit ?? "shrink";
+}
+
+export function alignOf(o: ShapeObject): TextAlign {
+  return o.textAlign ?? "center";
 }
 
 /** Whether a shape is hit and erased anywhere inside it, as a note is. */
@@ -401,6 +413,23 @@ export function layoutShapeText(o: ShapeObject, text: string, measure: Measure):
   return { ...layout, area, top: area.y + (area.h - blockHeight(layout.lines.length, layout.size)) / 2 };
 }
 
+const formatted = new WeakMap<ShapeObject, PlacedText | null>();
+
+/** The formatted text of `o` in its place, centred in its area from top to bottom, or null when it
+ * shows as typed; kept per object. Like plain text it is not cut to the shape. */
+export function shapeFormatted(o: ShapeObject, measure: Measure): PlacedText | null {
+  if (!o.markdown || !o.text) return null;
+  let placed = formatted.get(o);
+  if (placed === undefined) {
+    const rich = formattedText(o.text);
+    const area = textArea(o);
+    const layout = rich && layoutRich(rich, area.w, area.h, textSizeOf(o), fitOf(o), measure, alignOf(o));
+    placed = layout && { layout, x: area.x, top: area.y + (area.h - layout.height) / 2 };
+    formatted.set(o, placed);
+  }
+  return placed;
+}
+
 const layouts = new WeakMap<ShapeObject, ShapeTextLayout>();
 
 /** layoutShapeText for a shape on the board and its own text, kept per object. */
@@ -413,16 +442,20 @@ export function shapeTextLayout(o: ShapeObject, measure: Measure): ShapeTextLayo
   return layout;
 }
 
-/** The height a growing shape needs for `text` (its own by default): its height, or more when
- * the text needs more room; never less (shape-text spec, "Shape text and resizing"). A shape
- * that keeps its proportions grows in width with it ("Growing with kept proportions"). */
-export function grownHeight(o: ShapeObject, measure: Measure, text = o.text ?? ""): number {
+/** The height a growing shape needs for its text as it shows, or for `source`, the text being
+ * written, as typed: its height, or more when the text needs more room; never less (shape-text
+ * spec, "Shape text and resizing"). A shape that keeps its proportions grows in width with it
+ * ("Growing with kept proportions"). */
+export function grownHeight(o: ShapeObject, measure: Measure, source?: string): number {
+  const text = source ?? o.text ?? "";
   if (fitOf(o) !== "grow" || text.trim() === "") return o.h;
   const size = textSizeOf(o);
+  const rich = source === undefined && o.markdown ? formattedText(text) : null;
+  const heightIn = (area: Box) => (rich ? layoutRich(rich, area.w, area.h, size, "grow", measure).height : blockHeight(layoutText(text, area.w, area.h, size, "grow", measure).lines.length, size));
   const widthAt = widthFor(o);
   const fits = (h: number): boolean => {
     const area = textArea({ ...o, h, w: widthAt(h) });
-    return area.h >= blockHeight(layoutText(text, area.w, area.h, size, "grow", measure).lines.length, size) - 1e-6;
+    return area.h >= heightIn(area) - 1e-6;
   };
   if (fits(o.h)) return o.h;
   let low = o.h;
