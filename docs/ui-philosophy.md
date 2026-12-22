@@ -22,6 +22,15 @@ about 95% of the time.
 
 ## Principles
 
+**Show what will happen before it happens.** Where one action can have several outcomes, people see
+which one it will be before they press, drop or confirm, and need not try it and undo. Pointing at a dot
+beside a shape shows the copy a click would add; the object an arrow's end would stick to is
+highlighted, and so is the frame a dragged object would go into. The hint stands where the action is:
+in the mouse pointer, on the handle, or as a faint picture of the result on the board. A tooltip
+explains more, but is not enough alone, since it comes late. Where the outcome is
+clear anyway, there is no hint, so that the board stays quiet. The mouse pointer does not keep to
+this everywhere yet (issue #266).
+
 **Place a control by how often it is used.** What is used all the time is closest to the work:
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
 sits at the edge: zoom and undo at the bottom left, the inspector on the right. What is used a
@@ -195,6 +204,10 @@ Ask, in this order:
    changed the one being written, is a modal dialog in the middle, and Escape gives the answer
    that loses nothing. A remark about a field being written in, such as "Anna changed this
    text", goes in a line just above the field.
+
+Then ask whether it can do more than one thing, depending on where it is used, what is selected or
+which keys are held. If so, decide how people see which one it will be before they use it (see "Show
+what will happen before it happens").
 
 Build it from the shared components in `web/src/ui/`, so that it behaves like the others:
 
