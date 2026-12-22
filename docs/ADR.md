@@ -37,7 +37,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HM066BZ | [A room's board lives in the server's memory while the server runs](adr/6HM066BZ-a-room-s-board-lives-in-the-server-s-memory-while.md) | Accepted; amends ADR-6HKP79KV; amended by ADR-6HPJB6KJ | 2026-12-19 |
 | ADR-6HNT3ZTP | [Images are bitmap objects whose pictures are stored once by their hash](adr/6HNT3ZTP-images-are-bitmap-objects-whose-pictures-are.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-19 |
 | ADR-6HP8KHFY | [The controls sit around the board by how often they are used, with a quick bar at the selection](adr/6HP8KHFY-the-controls-sit-around-the-board-by-how-often.md) | Accepted; amends ADR-6HKVVH0Q | 2026-12-19 |
-| ADR-6HPC35GD | [Shapes are one object type with a kind, saved in the oldest format that holds the board](adr/6HPC35GD-shapes-are-one-object-type-with-a-kind-saved-in.md) | Accepted; amends ADR-6HK9Y5RS; amended by ADR-6HRH9KN6 | 2026-12-19 |
+| ADR-6HPC35GD | [Shapes are one object type with a kind, saved in the oldest format that holds the board](adr/6HPC35GD-shapes-are-one-object-type-with-a-kind-saved-in.md) | Accepted; amends ADR-6HK9Y5RS; amended by ADR-6HRH9KN6, ADR-6HVT8MTV | 2026-12-19 |
 | ADR-6HPH4VR6 | [Live updates stay on Server-Sent Events and POST until they are measured to be a problem](adr/6HPH4VR6-live-updates-stay-on-server-sent-events-and-post.md) | Accepted; supersedes ADR-6HK9Y7A7 | 2026-12-20 |
 | ADR-6HPH4WQX | [A general rule is specified once, in its own spec, for every object type](adr/6HPH4WQX-a-general-rule-is-specified-once-in-its-own-spec.md) | Accepted; amends ADR-6HK9Y0TY | 2026-12-20 |
 | ADR-6HPH4XF4 | [malzeit is for sketches, and a board is built to hold nine full 4K screens](adr/6HPH4XF4-malzeit-is-for-sketches-and-a-board-is-built-to.md) | Accepted | 2026-12-20 |
@@ -60,3 +60,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HV1C5HJ | [A frame lies below everything else and holds what is put down in it](adr/6HV1C5HJ-a-frame-lies-below-everything-else-and-holds-what.md) | Accepted | 2026-12-21 |
 | ADR-6HVQ4379 | [Images store their mode and a crop relative to the box (format 12)](adr/6HVQ4379-images-store-their-mode-and-a-crop-relative-to-the.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-22 |
 | ADR-6HVT2XQS | [Standard icons come from Lucide, malzeit draws only its own](adr/6HVT2XQS-standard-icons-come-from-lucide-malzeit-draws-only.md) | Accepted | 2026-12-22 |
+| ADR-6HVT8MTV | [Rounded boxes are rectangles with a corner radius](adr/6HVT8MTV-rounded-boxes-are-rectangles-with-a-corner-radius.md) | Accepted; amends ADR-6HPC35GD | 2026-12-22 |

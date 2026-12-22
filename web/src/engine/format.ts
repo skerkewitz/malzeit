@@ -11,9 +11,10 @@ import { isRecord, type Raw } from "./objects/checks";
 import { decodePoints, encodePoints } from "./strokes";
 import type { Arranged, BoardEntry, BoardObject } from "./types";
 
-/** The format version malzeit writes, always (ADR-6HRH9KN6): with how each image's picture sits in
- * its box (objects/image.ts). Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 12;
+/** The format version malzeit writes, always (ADR-6HRH9KN6): with the corners of rectangles and
+ * without rounded boxes of their own (ADR-6HVT8MTV). Files with a higher one come from a newer
+ * malzeit. */
+export const FORMAT_VERSION = 13;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
@@ -132,7 +133,8 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // Each older version comes up to this one on the way in: version 1 and 2 rectangles and
   // ellipses become shapes (checkedObject, ADR-6HPC35GD), the points of strokes before version 4
   // move to the tenth (checkedObject), from version 4 they are read from their text, and lines
-  // and arrows before version 5 become connectors (checkedObject, ADR-6HRP3AY2).
+  // and arrows before version 5 become connectors (checkedObject, ADR-6HRP3AY2), and rounded
+  // boxes before version 13 become rectangles with a radius (checkedObject, ADR-6HVT8MTV).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);

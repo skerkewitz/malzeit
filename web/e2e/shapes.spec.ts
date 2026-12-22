@@ -157,7 +157,7 @@ test.describe("Six shapes", () => {
   });
 
   test("Rounded box and cloud stay in their box", { tag: "@regression" }, async ({ board }) => {
-    expect(await shape(board, "Rounded box", 200, 200, 400, 300)).toMatchObject({ shape: "roundrect" });
+    expect(await shape(board, "Rounded box", 200, 200, 400, 300)).toMatchObject({ shape: "rect", radius: 16 });
     expect(await board.ink(300, 200)).toBeGreaterThan(100);
     expect(await board.ink(201, 201, 1)).toBe(0);
     expect(await shape(board, "Cloud", 500, 200, 700, 320)).toMatchObject({ shape: "cloud" });

@@ -5,7 +5,7 @@
   // connector tool have a small arrow that picks the tool; their choices are in the row below
   // (ToolRow.svelte). Colours and widths are also in the quick bar and the inspector; files in
   // the menu at the top left, zoom, undo and redo at the bottom left.
-  import { COLORS, NOTE_COLORS, SHAPE_KINDS, TEXT_SIZES, TOOL_KEYS, type Engine, type EngineState, type ShapeKind, type ToolName } from "../engine";
+  import { COLORS, NOTE_COLORS, SHAPE_KINDS, TEXT_SIZES, TOOL_KEYS, type Engine, type EngineState, type ShapeEntry, type ToolName } from "../engine";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
@@ -62,7 +62,7 @@
   }
 
   /** The icon of a tool's button: the shape tool shows the kind it draws. */
-  const iconOf = (name: ToolName, kind: ShapeKind): IconName => (name === "shape" ? kind : name === "arrow" ? state.connectorKind : name);
+  const iconOf = (name: ToolName, kind: ShapeEntry): IconName => (name === "shape" ? kind : name === "arrow" ? state.connectorKind : name);
   /** The tool a button stands for: the connector button for the kind last chosen. */
   const toolOf = (name: ToolName): ToolName => (name === "arrow" ? state.connectorKind : name);
   const isActive = (name: ToolName) => state.tool === name || (name === "arrow" && state.tool === "line");

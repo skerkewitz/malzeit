@@ -9,9 +9,9 @@ import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { grown } from "./shapes";
-import { reconnected, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, type ConnectorStyle } from "./style";
+import { reconnected, recoloured, refilled, refitted, reoutlined, reradiused, reshaped, retextSized, rewidened, type ConnectorStyle, type RadiusChange } from "./style";
 import type { Measure } from "./text";
-import type { BoardEntry, BoardObject, OutlineStyle, ShapeKind, TextFit } from "./types";
+import type { BoardEntry, BoardObject, OutlineStyle, ShapeEntry, TextFit } from "./types";
 
 /** What a change of style sets; what is left out stays. Values an object cannot take leave it
  * as it is. */
@@ -21,19 +21,22 @@ export interface StyleChanges {
   /** null for no fill. */
   fill?: string | null;
   outline?: OutlineStyle;
-  shapeKind?: ShapeKind;
+  shapeKind?: ShapeEntry;
+  /** The corners of rectangles. */
+  radius?: RadiusChange;
   connector?: Partial<ConnectorStyle>;
   textSize?: number;
   textFit?: TextFit;
 }
 
 function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
-  const { color, width, fill, outline, shapeKind, connector, textSize, textFit } = changes;
+  const { color, width, fill, outline, shapeKind, radius, connector, textSize, textFit } = changes;
   let out = color === undefined ? o : recoloured(o, color);
   if (width !== undefined) out = rewidened(out, width);
   if (fill !== undefined) out = refilled(out, fill);
   if (outline !== undefined) out = reoutlined(out, outline);
   if (shapeKind !== undefined) out = reshaped(out, shapeKind);
+  if (radius !== undefined) out = reradiused(out, radius);
   if (connector !== undefined) out = reconnected(out, connector);
   if (textSize !== undefined) out = retextSized(out, textSize);
   if (textFit !== undefined) out = refitted(out, textFit);
