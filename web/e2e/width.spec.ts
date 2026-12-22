@@ -91,6 +91,25 @@ test("Type a width: 5 lies between the stops 4 and 6, and 80 is kept at 50", asy
   await expect(board.widthField()).toHaveValue("50");
 });
 
+test("The exact width shows in full, in the side panel and in the quick bar's menu @regression", async ({ board, page }) => {
+  await rect(board);
+  await board.quickBar().getByRole("button", { name: "Width" }).click();
+  const popup = page.getByRole("dialog", { name: "Line width" });
+  for (const place of [board.inspector(), popup]) {
+    const field = place.getByRole("spinbutton", { name: "Exact width" });
+    // 49.9 is the largest width with a decimal.
+    for (const width of ["1.5", "12.5", "49.9", "50"]) {
+      await field.fill(width);
+      await field.press("Enter");
+      await expect(field).toHaveValue(width);
+      // The scroll width counts the text and the room the browser keeps for the number arrows.
+      const { text, room } = await field.evaluate((e) => ({ text: e.scrollWidth, room: e.clientWidth }));
+      expect(text, `${width} in ${room} pixels`).toBeLessThanOrEqual(room);
+    }
+    expect((await track(board, place).boundingBox())!.width).toBeGreaterThan(100);
+  }
+});
+
 test("One drag, one step: the rectangle shows the stops on the way, and Ctrl+Z takes back the drag", async ({ board, page }) => {
   const id = await rect(board);
   // The left side's line, 12 wide, reaches 5 pixels inside the rectangle; 3 wide it does not.
