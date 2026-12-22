@@ -2,6 +2,7 @@ export { connectorTextSize } from "./connectorText";
 export { DIAGRAM_TYPES } from "./diagramTypes";
 export { MIN_TO_ALIGN, MIN_TO_DISTRIBUTE, type AlignCommand } from "./align";
 export type { ArrangeCommand } from "./arrange";
+export type { StyleChanges } from "./commands";
 export {
   createEngine,
   PICTURE_FILE_TYPES,
@@ -32,7 +33,7 @@ export { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type RecognitionSettings } fro
 export { DEFAULT_PEN, PEN_LIMITS, type PenSettings } from "./smoothing";
 export { GRID_STEPS, isObject, newBoard, type Grid } from "./grid";
 export { cornersOf, DEFAULT_TEXT_SIZE, entryOf, FILL_COLORS, MAX_RADIUS, OUTLINE_STYLES, RADII, SHAPE_KINDS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES } from "./shapes";
-export { COLORS, DASH_STYLES, DEFAULT_STYLE, HEAD_SHAPES, NOTE_COLORS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS, type ConnectorStyle, type RadiusChange } from "./style";
+export { COLORS, DASH_STYLES, DEFAULT_STYLE, HEAD_SHAPES, NOTE_COLORS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS, type ConnectorStyle } from "./style";
 export type { TextConflict } from "./tools/textWatch";
 export type { ToolName } from "./tools/tool";
 export type { Drawing } from "./mermaid";
