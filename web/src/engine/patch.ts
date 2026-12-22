@@ -22,6 +22,8 @@ const FIXED = new Set(["id", "type"]);
  * move or resize lands whole and two moves never mix into a place neither chose
  * (shared-board spec, "Both drag the same note"). */
 const GEOMETRY = ["x", "y", "w", "h", "x1", "y1", "x2", "y2", "start", "end", "size", "points"];
+/** What a new place brings along: the frame the object was put into with it. */
+const PLACED = [...GEOMETRY, "frame"];
 
 function same(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -236,7 +238,7 @@ export function patchesOf(op: Op, base: readonly BoardEntry[]): Patch[] {
           if (GEOMETRY.some((key) => key in props)) {
             const a = after as unknown as Props;
             const c = current as unknown as Props;
-            for (const key of GEOMETRY) {
+            for (const key of PLACED) {
               if (key in a) props[key] = a[key];
               else if (key in c) props[key] = null;
             }

@@ -2,8 +2,9 @@
   // The bottom left of the board: zoom out, the zoom that goes back to 100% on a click, zoom in
   // (navigation spec), undo and redo beside it (undo-history spec), the board's grid with its
   // size, and the switch for snapping to objects (layout spec).
-  import { GRID_STEPS, type Grid } from "../engine";
+  import type { Grid } from "../engine";
   import ChoiceMenu from "./ChoiceMenu.svelte";
+  import { GRID_SIZES } from "./gridSizes";
   import Icon from "./Icon.svelte";
   import { KEYS, keyLabel } from "./keys";
   import { tooltip } from "./tooltip";
@@ -33,9 +34,6 @@
     snapToObjects: boolean;
     onsnaptoobjects: (on: boolean) => void;
   } = $props();
-
-  const SIZE_NAMES = ["Small", "Medium", "Large"];
-  const SIZES = GRID_STEPS.map((step, i) => ({ value: String(step), name: SIZE_NAMES[i], key: String(step) }));
 
   // Keeps the focus where it is, so a click here does not end the text being written.
   const keepFocus = (e: MouseEvent) => e.preventDefault();
@@ -74,7 +72,7 @@
     <ChoiceMenu
       label="Grid size"
       tip={{ label: "Grid size", detail: `${grid.step} units, for everyone on this board` }}
-      items={SIZES}
+      items={GRID_SIZES}
       selected={String(grid.step)}
       onpick={(value) => ongrid({ on: true, step: Number(value) })}
       triggerClass="ui-icon-btn size"

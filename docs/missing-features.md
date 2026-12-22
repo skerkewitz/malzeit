@@ -18,7 +18,7 @@ certain.
 |---|---|---|---|---|
 | Pen ready at once, smoothed | Pen, behind a tool | Marker | Yes | **Yes, pen ready on load** |
 | Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow |
-| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Six light fills, dashed and dotted outlines and connectors, 6 colours, 3 widths; no opacity control |
+| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Six light fills, dashed and dotted outlines and connectors, 6 colours, widths from 0.5 to 50 with ten stops; no opacity control |
 | Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
 | Arrows that stick to shapes | Yes | Yes | Yes | Yes |
 | Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with eight heads; straight and curved run through control points added by dragging a segment's handle, elbows go round things by dragging their segments |
@@ -26,14 +26,14 @@ certain.
 | Eraser | Yes | Yes | Yes | Yes, whole objects |
 | Mermaid | Through apps or AI | Through plugins | One-way conversion into shapes | **Live block, source stays editable** |
 | Sticky notes | Yes | Yes | No real notes | Yes |
-| Pasted pictures | Yes | Yes | Yes | Yes |
+| Pasted pictures | Yes | Yes | Yes | Yes: Fill, Fit and Crop, cropped on the board |
 | Embeds (video, web pages, PDF) | Yes | Some | Some | No |
 
 ### Organising the board
 
 | Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
 |---|---|---|---|---|
-| Frames or sections | Yes | Yes | Yes | No |
+| Frames or sections | Yes | Yes | Yes | Yes: hold what is put in them, each with its own layout grids of squares, columns and rows, as in Figma; no frames in frames, no constraints |
 | Group, lock, bring to front or back | Yes | Yes | Yes | Yes: groups within groups, locks, front, back and one step past what overlaps |
 | Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, and to a grid in three sizes that belongs to the board; not yet to equal gaps |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
@@ -79,9 +79,7 @@ it would work before it can be planned. **Good for now** works, could be better,
 
 ### Next
 
-| Feature | Notes |
-|---|---|
-| Frames | Every comparable tool has them, and they structure a large board. |
+Nothing is left: everything planned for the second version is built.
 
 ### Later
 
@@ -94,7 +92,7 @@ it would work before it can be planned. **Good for now** works, could be better,
 | Voting, timer, stamps | Nice to have. |
 | Phone and touch | Works, but awkward. Owners of a tablet or a touchscreen notebook will rate it higher. |
 | Overview map | A small map of the whole board in a corner, showing where the view is, to jump across a large board. Came up while trying the interface prototypes. |
-| Presentation mode | Came up again while trying the interface prototypes: step through parts of the board full screen. Probably built on frames, so after the second version. |
+| Presentation mode | Came up again while trying the interface prototypes: step through parts of the board full screen. Probably built on frames, which are there now. |
 | Customisable toolbar | Choosing which tools the toolbar shows and in what order. Came up while trying the interface prototypes; `docs/ui-philosophy.md` says where controls go meanwhile. |
 
 ### Good for now
@@ -129,7 +127,7 @@ The second version builds on itself, so the order matters:
    and the file format with it. All three are built.
 2. Group, lock, bring to front or back. Built.
 3. Align, distribute, snap and grid. Built.
-4. Frames, which hold other objects.
+4. Frames, which hold other objects. Built.
 
 Libraries come after that, because a library piece is a group of shapes.
 

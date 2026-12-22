@@ -25,7 +25,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HK9Y204 | [malzeit makes no requests to external services at run time](adr/6HK9Y204-malzeit-makes-no-requests-to-external-services-at.md) | Accepted; amended by ADR-6HTEJJTC | 2026-12-18 |
 | ADR-6HK9Y3J5 | [Rooms are joined through an unguessable link and a screen name, without accounts](adr/6HK9Y3J5-rooms-are-joined-through-an-unguessable-link-and-a.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y421 | [One person at a time drives the board, and control is handed over](adr/6HK9Y421-one-person-at-a-time-drives-the-board-and-control.md) | Superseded; superseded by ADR-6HM0645P | 2026-12-18 |
-| ADR-6HK9Y5RS | [The board is made of vector objects and saved as a JSON file](adr/6HK9Y5RS-the-board-is-made-of-vector-objects-and-saved-as-a.md) | Accepted; amended by ADR-6HNT3ZTP, ADR-6HPC35GD, ADR-6HRH9JCS, ADR-6HRP3AY2, ADR-6HTF8BQ9 | 2026-12-18 |
+| ADR-6HK9Y5RS | [The board is made of vector objects and saved as a JSON file](adr/6HK9Y5RS-the-board-is-made-of-vector-objects-and-saved-as-a.md) | Accepted; amended by ADR-6HNT3ZTP, ADR-6HPC35GD, ADR-6HRH9JCS, ADR-6HRP3AY2, ADR-6HTF8BQ9, ADR-6HVQ4379 | 2026-12-18 |
 | ADR-6HK9Y68F | [The browser app is TypeScript built with Vite, with Svelte for the UI and plain TypeScript for the canvas](adr/6HK9Y68F-the-browser-app-is-typescript-built-with-vite-with.md) | Accepted | 2026-12-18 |
 | ADR-6HK9Y7A7 | [Live updates start with Server-Sent Events and POST behind a transport interface](adr/6HK9Y7A7-live-updates-start-with-server-sent-events-and.md) | Superseded; superseded by ADR-6HPH4VR6 | 2026-12-18 |
 | ADR-6HKAXG55 | [Feature branches are squash-merged into main until the first release, then into develop](adr/6HKAXG55-feature-branches-are-squash-merged-into-main-until.md) | Accepted | 2026-12-18 |
@@ -56,3 +56,6 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HTEJJTC | [Short links from is.gd are the one request to an outside service, and only when the server is started for it](adr/6HTEJJTC-short-links-from-is-gd-are-the-one-request-to-an.md) | Accepted; amends ADR-6HK9Y204 | 2026-12-21 |
 | ADR-6HTF8BQ9 | [Groups are lists of ids on their members, the drawing order is an optional key, and a lock is a guard of the browser](adr/6HTF8BQ9-groups-are-lists-of-ids-on-their-members-the.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-21 |
 | ADR-6HTW09ZS | [A board has one grid for everybody](adr/6HTW09ZS-a-board-has-one-grid-for-everybody.md) | Accepted | 2026-12-21 |
+| ADR-6HV0BV6Y | [Each type of object is described once, in a file of its own](adr/6HV0BV6Y-each-type-of-object-is-described-once-in-a-file-of.md) | Accepted | 2026-12-21 |
+| ADR-6HV1C5HJ | [A frame lies below everything else and holds what is put down in it](adr/6HV1C5HJ-a-frame-lies-below-everything-else-and-holds-what.md) | Accepted | 2026-12-21 |
+| ADR-6HVQ4379 | [Images store their mode and a crop relative to the box (format 12)](adr/6HVQ4379-images-store-their-mode-and-a-crop-relative-to-the.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-22 |

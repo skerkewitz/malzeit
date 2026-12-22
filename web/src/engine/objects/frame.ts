@@ -1,0 +1,71 @@
+// A frame: a named area that holds objects (frames.ts says which). Its title stands above it and
+// is as large on the screen at every zoom.
+import { distanceToPolyline } from "../box";
+import type { Painter, TextBlock } from "../painter";
+import { checkedGrids } from "../layoutGrid";
+import { polySegs } from "../path";
+import { LINE_HEIGHT, type Measure } from "../text";
+import type { FrameObject } from "../types";
+import { boxed } from "./boxed";
+import { boxIn } from "./checks";
+import type { ObjectDefinition } from "./definition";
+
+/** The longest name of a frame. */
+export const MAX_FRAME_NAME = 200;
+export const FRAME_TEXT_COLOR = "#495057";
+const LINE = "#adb5bd";
+
+/** In screen pixels: the title's font size, and the room between it and the frame. */
+export const TITLE_SIZE = 13;
+export const TITLE_GAP = 4;
+/** What a title takes above its frame, in screen pixels. */
+export const TITLE_HEIGHT = TITLE_SIZE * LINE_HEIGHT + TITLE_GAP;
+
+/** The title of `o`, cut to the frame's width, where a screen pixel is `pixel` canvas units. */
+function titleOf(o: FrameObject, measure: Measure, pixel: number): TextBlock {
+  const size = TITLE_SIZE * pixel;
+  const width = (s: string) => measure(s, TITLE_SIZE) * pixel;
+  let text = o.name || "Frame";
+  if (width(text) > o.w) {
+    // The most characters that fit with the dots after them.
+    let [low, high] = [0, text.length];
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (width(`${text.slice(0, mid)}…`) <= o.w) low = mid;
+      else high = mid - 1;
+    }
+    text = low ? `${text.slice(0, low)}…` : "";
+  }
+  return { lines: [text], x: o.x, top: o.y - TITLE_HEIGHT * pixel, size, color: FRAME_TEXT_COLOR };
+}
+
+/** Whether (x, y) is on the title of `o`. */
+export function onTitle(o: FrameObject, x: number, y: number, measure: Measure, zoom: number): boolean {
+  const { top, lines } = titleOf(o, measure, 1 / zoom);
+  return y >= top && y <= o.y && x >= o.x && x <= o.x + measure(lines[0], TITLE_SIZE) / zoom;
+}
+
+const edge = ({ x, y, w, h }: FrameObject) => [x, y, x + w, y, x + w, y + h, x, y + h];
+
+export const frame: ObjectDefinition<FrameObject> = {
+  ...boxed,
+  check(raw) {
+    const { id, name } = raw;
+    const box = boxIn(raw);
+    const grids = checkedGrids(raw);
+    if (!box || typeof name !== "string" || name.length > MAX_FRAME_NAME || !grids) return null;
+    return { id, type: "frame", ...box, name, ...(grids.length > 0 && { grids }) };
+  },
+  // Only its edge: inside it, presses are for what it holds, as on the board.
+  distance: (o, px, py) => distanceToPolyline(px, py, [...edge(o), o.x, o.y]),
+  draw(painter: Painter, o, measure, withoutText) {
+    const { x, y, w, h } = o;
+    painter.path(polySegs(edge(o), true), { fill: "#ffffff", line: { color: LINE, width: painter.pixel }, as: { kind: "rect", box: { x, y, w, h } } });
+    if (!withoutText) painter.text(titleOf(o, measure, painter.pixel));
+  },
+  look: "own",
+  holdsEnds: false,
+  keepsRatio: false,
+  opens: true,
+  words: (o) => o.name,
+};

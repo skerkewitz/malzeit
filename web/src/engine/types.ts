@@ -1,5 +1,6 @@
 // The objects on the board, in canvas units (ADR-6HK9Y5RS). The .malzeit file format and live
 // collaboration build on these shapes later.
+import type { LayoutGrid } from "./layoutGrid";
 
 /** What every object can have besides its own properties (arranging spec); each is left out at
  * its default. */
@@ -10,6 +11,8 @@ export interface Arranged {
   locked?: true;
   /** The object's place in the drawing order; without it, its place in the list (order.ts). */
   order?: string;
+  /** The id of the frame the object is in (frames.ts); one that is not there counts as none. */
+  frame?: string;
 }
 
 export interface Stroke extends Arranged {
@@ -157,9 +160,29 @@ export interface ImageObject extends Arranged {
   picture: string;
   name?: string;
   description?: string;
+  /** How the picture sits in the box; Fill when left out. */
+  fit?: "fit" | "crop";
+  /** With Crop, where the picture is, relative to the box's top left corner, in canvas units (ADR-6HVQ4379). */
+  crop?: { x: number; y: number; w: number; h: number };
 }
 
-export type BoardObject = Stroke | ConnectorObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject;
+/** How an image's picture sits in its box (images spec). */
+export type ImageFit = "fill" | "fit" | "crop";
+
+/** A frame (frames spec): a named area that holds the objects whose `frame` is its id. */
+export interface FrameObject extends Arranged {
+  id: string;
+  type: "frame";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  name: string;
+  /** Its layout grids (layoutGrid.ts), in the order they are drawn; without them, it has none. */
+  grids?: LayoutGrid[];
+}
+
+export type BoardObject = Stroke | ConnectorObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject | FrameObject;
 
 /** The board's grid (grid.ts): the one entry of a board that is no object on the canvas. Its id
  * is always "grid", so a board has one. */

@@ -99,8 +99,14 @@ function placeOf(o: BoardObject): string {
 }
 
 /** `objects`, a list as patches build it, in drawing order. Objects with the same key, given by
- * two people at once, go by their ids. */
+ * two people at once, go by their ids. Frames lie below everything else (frames spec). */
 export function inOrder(objects: readonly BoardObject[]): BoardObject[] {
+  const all = byKeys(objects);
+  if (!all.some((o) => o.type === "frame")) return all;
+  return [...all.filter((o) => o.type === "frame"), ...all.filter((o) => o.type !== "frame")];
+}
+
+function byKeys(objects: readonly BoardObject[]): BoardObject[] {
   if (!objects.some((o) => o.order !== undefined)) return [...objects];
   return [...objects].sort((a, b) => {
     const [p, q] = [placeOf(a), placeOf(b)];

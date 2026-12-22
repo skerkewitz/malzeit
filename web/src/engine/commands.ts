@@ -3,8 +3,11 @@
 // step (`run` in engine.ts), so a new command is a function here and a key or a method there.
 // Locked objects are left as they are (arranging spec, "Locked objects stay as they are").
 import { placesOf, type Change, type Op } from "./board";
+import { isFrame, withContents } from "./frames";
 import { gridOf, isObject } from "./grid";
+import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
+import { MAX_FRAME_NAME } from "./objects/frame";
 import { grown } from "./shapes";
 import { reconnected, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, type ConnectorStyle } from "./style";
 import type { Measure } from "./text";
@@ -59,10 +62,33 @@ export function restyle(objects: readonly BoardObject[], ids: ReadonlySet<string
   });
 }
 
-/** Takes the objects `ids` off the board. */
+/** Takes the objects `ids` off the board, frames with everything in them that is not locked. */
 export function remove(objects: readonly BoardObject[], ids: ReadonlySet<string>): Op | null {
-  const items = placesOf(objects, new Groups(objects).free(ids));
+  const groups = new Groups(objects);
+  const items = placesOf(objects, groups.free(withContents(objects, groups.free(ids))));
   return items.length ? { kind: "remove", items } : null;
+}
+
+/** What a frame can be given: a name, or its whole list of grids. */
+export interface FrameChanges {
+  name?: string;
+  grids?: readonly LayoutGrid[];
+}
+
+/** Gives the frames `ids` a name or a grid (frames spec). An empty name is none. */
+export function reframe(objects: readonly BoardObject[], ids: ReadonlySet<string>, { name, grids }: FrameChanges): Op | null {
+  const text = name?.trim().slice(0, MAX_FRAME_NAME);
+  return updated(objects, ids, (before) => {
+    if (!isFrame(before)) return before;
+    const after = { ...before };
+    if (text) after.name = text;
+    if (grids) {
+      const checked = checkedGrids({ grids });
+      if (checked?.length) after.grids = checked;
+      else if (checked) delete after.grids;
+    }
+    return after;
+  });
 }
 
 /** Adds `added` on top of the board. */

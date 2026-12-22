@@ -7,7 +7,8 @@ import type { BoardObject } from "../src/engine/types";
 import { box, drag, fakeToolContext, measure, segment } from "./fakeToolContext";
 
 const target = { x: 100, y: 100, w: 50, h: 50 };
-const near = { boxes: [target], step: null };
+const lines = (step: number | null) => () => ({ squares: step ? { step, x: 0, y: 0 } : null, lines: { x: [], y: [] }, reach: 0 });
+const near = { boxes: [target], grid: lines(null) };
 const stroke = (id: string, x1: number, y1: number, x2: number, y2: number) => ({ id, type: "stroke", points: [x1, y1, x2, y2], color: "#000", width: 2 }) as BoardObject;
 const AREA = { x: 0, y: 0, w: 1000, h: 800 };
 
@@ -25,7 +26,7 @@ describe("snapBox", () => {
   });
 
   it("goes to the grid where no object is near", () => {
-    expect(snapBox({ x: 77, y: 308, w: 20, h: 20 }, { boxes: [target], step: 20 }, 6)).toEqual({ x: 3, y: -8 });
+    expect(snapBox({ x: 77, y: 308, w: 20, h: 20 }, { boxes: [target], grid: lines(20) }, 6)).toEqual({ x: 3, y: -8 });
   });
 });
 
@@ -70,7 +71,7 @@ describe("snapBoxes", () => {
 describe("tools", () => {
   const withTargets = (objects: BoardObject[], step: number | null, zoom = 1) => {
     const ctx = fakeToolContext(objects, { x: 0, y: 0, zoom });
-    ctx.snapTargets = (moving) => ({ boxes: step ? [] : snapBoxes(objects, moving, AREA, 40, measure), step });
+    ctx.snapTargets = (moving) => ({ boxes: step ? [] : snapBoxes(objects, moving, AREA, 40, measure), grid: lines(step) });
     return ctx;
   };
 

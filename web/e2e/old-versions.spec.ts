@@ -20,6 +20,22 @@ async function settled(board: Board, objects: BoardObject[]): Promise<void> {
   await board.frame();
 }
 
+/** Whether a pixel within 2 CSS pixels of (x, y) has `color`, also on the white of a frame. */
+async function shows(board: Board, [x, y]: [number, number], color: string): Promise<boolean> {
+  return board.page.evaluate(
+    ([x, y, color]) => {
+      const want = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+      for (const c of document.querySelectorAll("canvas")) {
+        const dpr = c.width / c.clientWidth;
+        const d = c.getContext("2d")!.getImageData(Math.round((x - 2) * dpr), Math.round((y - 2) * dpr), 4 * dpr, 4 * dpr).data;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && want.every((v, k) => Math.abs(d[i + k] - v) < 30)) return true;
+      }
+      return false;
+    },
+    [x, y, color] as const,
+  );
+}
+
 /** Checks that each object is drawn: ink, or its colour, at a point that only it covers on
  * the boards of the fixtures (make-fixtures.spec.ts lays them out apart). */
 async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
@@ -41,7 +57,7 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         if (via || leg) {
           const px = via ? n.x1 + via.t * (n.x2 - n.x1) + via.dx : (n.x1 + n.x1 + next.t * (n.x2 - n.x1) + next.d) / 2;
           const py = via ? n.y1 + via.t * (n.y2 - n.y1) + via.dy : n.y1 + leg.t * (n.y2 - n.y1) + leg.d;
-          expect(await board.colorAt(...(await at(px, py))), `${o.type} ${o.id}`).toBe(o.color);
+          expect(await shows(board, await at(px, py), String(o.color)), `${o.type} ${o.id}`).toBe(true);
           break;
         }
         // The middle of the line, which a curve's bend moves aside along the normal (ADR-6HRP3AY2);
@@ -50,12 +66,12 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         const bend = o.route === "curve" ? Number(o.bend ?? 0) : 0;
         const x = (n.x1 + n.x2) / 2 - (bend * (n.y2 - n.y1)) / length;
         const y = (n.y1 + n.y2) / 2 + (bend * (n.x2 - n.x1)) / length;
-        expect(await board.colorAt(...(await at(x, y))), `${o.type} ${o.id}`).toBe(o.color);
+        expect(await shows(board, await at(x, y), String(o.color)), `${o.type} ${o.id}`).toBe(true);
         break;
       }
       case "shape":
         // The left end of the middle line is on the outline of every kind the fixtures have.
-        expect(await board.ink(...(await at(n.x, n.y + n.h / 2)), 2), `${o.shape} ${o.id}`).toBeGreaterThan(100);
+        expect(await shows(board, await at(n.x, n.y + n.h / 2), String(o.color)), `${o.shape} ${o.id}`).toBe(true);
         if (o.fill) expect(await board.colorAt(...(await at(n.x + n.w / 4 + 4, n.y + n.h / 2)), 0), `fill of ${o.id}`).toBe(o.fill);
         if (o.text) expect(await board.ink(...(await at(n.x + n.w / 2, n.y + n.h / 2)), 12), `text of ${o.id}`).toBeGreaterThan(100);
         break;
@@ -68,9 +84,18 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
       case "mermaid":
         expect(await board.ink(...(await at(n.x + n.w / 2, n.y + n.h / 2)), Math.min(n.w, n.h) / 2), `diagram ${o.id}`).toBeGreaterThan(100);
         break;
-      case "image":
-        // The picture of the fixtures: green in its lower right part.
-        await expect.poll(async () => board.colorAt(...(await at(n.x + 0.75 * n.w, n.y + 0.75 * n.h)), 0), `image ${o.id}`).toBe("#2f9e44");
+      case "image": {
+        // The picture of the fixtures: green in its lower right part. A cropped image's picture
+        // is where its crop puts it, from format 12; that point is inside the box on the fixtures.
+        const crop = o.crop as { x: number; y: number; w: number; h: number } | undefined;
+        const p = crop ? { x: n.x + crop.x, y: n.y + crop.y, w: crop.w, h: crop.h } : n;
+        await expect.poll(async () => board.colorAt(...(await at(p.x + 0.75 * p.w, p.y + 0.75 * p.h)), 0), `image ${o.id}`).toBe("#2f9e44");
+        break;
+      }
+      case "frame":
+        // White a little inside its corner, off its grid, where only the frame is; its edge is grey.
+        expect(await board.colorAt(...(await at(n.x + 5, n.y + 5)), 0), `frame ${o.id}`).toBe("#ffffff");
+        expect(await board.ink(...(await at(n.x, n.y + 15)), 2), `edge of ${o.id}`).toBeGreaterThan(100);
         break;
       default:
         throw new Error(`no check for ${o.type}`);

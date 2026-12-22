@@ -1,16 +1,17 @@
 // Images of the board, drawn from its objects (board-export spec, ADR-6HK9Y5RS): a PNG through
 // the board's own drawing code, and an SVG written from the same geometry, with each Mermaid
 // diagram as the SVG Mermaid drew.
-import { curveSegments, isDot } from "./curve";
-import { connectorDash, geometryOf, polylineData } from "./connectorPath";
-import { noteLayout } from "./note";
+import type { Box } from "./box";
 import { fitInto, withRootAttributes } from "./mermaid";
+import { definitionOf } from "./objects";
+import { pictureBox } from "./objects/image";
+import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, PLACEHOLDER, type DiagramLook, type Paint, type Painter, type TextBlock } from "./painter";
+import { svgPath, type Seg } from "./path";
 import { dataUrl, type Picture } from "./picture";
-import { dashPattern, shapePaths, shapeTextLayout, svgPath } from "./shapes";
-import { DIAGRAM_ERROR, DIAGRAM_PLACEHOLDER, drawObject, HALF_LEADING, NOTE_TEXT_COLOR, noteTextTop, type DiagramLook, type PictureLook } from "./render";
-import { FONT_FAMILY, LINE_HEIGHT, splitLines, type Measure } from "./text";
-import { boundsOf, type Box } from "./transform";
-import type { BoardObject, ImageObject, MermaidObject, ShapeObject } from "./types";
+import { drawObject, type PictureLook } from "./render";
+import { FONT_FAMILY, type Measure } from "./text";
+import { boundsOf } from "./transform";
+import type { BoardObject, ImageObject, MermaidObject } from "./types";
 
 /** The room around the objects, in board units: it holds half the thickest line, the ends of
  * an arrow head's lines and a note's shadow, which lie outside the box along the centres. */
@@ -74,30 +75,10 @@ export function toSvg(
 ): string | null {
   const area = exportArea(objects, measure);
   if (!area) return null;
-  const defs: string[] = [];
-  const body: string[] = [];
-  if (background === "white") body.push(`<rect x="${n(area.x)}" y="${n(area.y)}" width="${n(area.w)}" height="${n(area.h)}" fill="#ffffff"/>`);
-  let notes = 0;
-  for (const o of objects) {
-    if (o.type === "note") {
-      if (notes === 0) {
-        defs.push(
-          '<filter id="note-shadow" x="-20%" y="-20%" width="140%" height="140%">' +
-            '<feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.18"/></filter>',
-        );
-      }
-      notes++;
-      body.push(...noteSvg(o, notes, measure, ascent, defs));
-    } else if (o.type === "mermaid") {
-      body.push(...diagramSvg(o, look));
-    } else if (o.type === "image") {
-      body.push(imageSvg(o, pictureOf?.(o.picture)));
-    } else if (o.type === "shape") {
-      body.push(...shapeSvg(o, measure, ascent));
-    } else {
-      body.push(...objectSvg(o, ascent));
-    }
-  }
+  const painter = new SvgPainter(ascent, look, pictureOf);
+  for (const o of objects) definitionOf(o).draw(painter, o, measure, false);
+  const { defs } = painter;
+  const body = [...(background === "white" ? [`<rect ${boxAttributes(area)} fill="#ffffff"/>`] : []), ...painter.body];
   return [
     `<svg xmlns="http://www.w3.org/2000/svg"${objects.some((o) => o.type === "image") ? ' xmlns:xlink="http://www.w3.org/1999/xlink"' : ""} width="${n(area.w)}" height="${n(area.h)}" viewBox="${n(area.x)} ${n(area.y)} ${n(area.w)} ${n(area.h)}">`,
     ...(defs.length ? ["<defs>", ...defs, "</defs>"] : []),
@@ -107,89 +88,93 @@ export function toSvg(
   ].join("\n");
 }
 
-/** Mermaid's own SVG, nested and fitted into the diagram's box, so its labels stay text. */
-function diagramSvg(o: MermaidObject, look: DiagramLook | undefined): string[] {
-  const state = look ? look(o) : ({ kind: "pending" } as const);
-  if (state.kind === "drawn") {
-    const fit = fitInto(o, state.drawing.width, state.drawing.height);
-    return [withRootAttributes(state.drawing.svg, { x: n(fit.x), y: n(fit.y), width: n(fit.w), height: n(fit.h) })];
-  }
-  const out = [`<rect x="${n(o.x)}" y="${n(o.y)}" width="${n(o.w)}" height="${n(o.h)}" fill="${DIAGRAM_PLACEHOLDER}"/>`];
-  if (state.kind === "failed") {
-    out.push(
-      `<text x="${n(o.x + o.w / 2)}" y="${n(o.y + o.h / 2)}" font-family="${attr(FONT_FAMILY)}" font-size="${n(Math.min(16, o.h / 3))}" text-anchor="middle" dominant-baseline="middle" fill="#868e96">${DIAGRAM_ERROR}</text>`,
-    );
-  }
-  return out;
-}
+/** Writes what the board draws as SVG elements. */
+class SvgPainter implements Painter {
+  readonly pixel = 1;
+  readonly defs: string[] = [];
+  readonly body: string[] = [];
+  private papers = 0;
 
-/** An image's picture, held in the file as a data URL (board-export spec, "Images in an SVG").
- * `xlink:href` rather than SVG 2's `href`, because viewers that know only SVG 1.1 read it too. */
-function imageSvg(o: ImageObject, picture: Picture | undefined): string {
-  const box = `x="${n(o.x)}" y="${n(o.y)}" width="${n(o.w)}" height="${n(o.h)}"`;
-  if (!picture) return `<rect ${box} fill="${DIAGRAM_PLACEHOLDER}"/>`;
-  return `<image ${box} preserveAspectRatio="none" xlink:href="${dataUrl(picture)}"/>`;
-}
+  constructor(
+    private readonly ascent: Ascent,
+    private readonly look?: DiagramLook,
+    private readonly pictureOf?: (name: string) => Picture | undefined,
+  ) {}
 
-/** A shape as paths with the same curves as on the board, and its text as SVG text. */
-function shapeSvg(o: ShapeObject, measure: Measure, ascent: Ascent): string[] {
-  const paths = shapePaths(o);
-  const dash = dashPattern(o);
-  const line = `stroke="${attr(o.color)}" stroke-width="${n(o.width)}" stroke-linecap="round" stroke-linejoin="round"${dash.length ? ` stroke-dasharray="${dash.map(n).join(" ")}"` : ""}`;
-  const fill = `fill="${o.fill ? attr(o.fill) : "none"}"`;
-  // Rectangles and ellipses stay SVG rectangles and ellipses, which other programs edit as such.
-  const outline =
-    o.shape === "rect"
-      ? `<rect x="${n(o.x)}" y="${n(o.y)}" width="${n(o.w)}" height="${n(o.h)}" ${fill} ${line}/>`
-      : o.shape === "ellipse"
-        ? `<ellipse cx="${n(o.x + o.w / 2)}" cy="${n(o.y + o.h / 2)}" rx="${n(o.w / 2)}" ry="${n(o.h / 2)}" ${fill} ${line}/>`
-        : `<path d="${svgPath(paths.outline, n)}" ${fill} ${line}/>`;
-  const out = [outline];
-  if (paths.detail.length) out.push(`<path d="${svgPath(paths.detail, n)}" fill="none" ${line}/>`);
-  if (!o.text) return out;
-  const { size, lines, top, area } = shapeTextLayout(o, measure);
-  const placed = lines.map((t, i) => ({ text: t, x: area.x + area.w / 2, y: top + (i * LINE_HEIGHT + HALF_LEADING) * size + ascent(size) }));
-  return [...out, ...textGroup(`fill="${attr(o.color)}" text-anchor="middle"`, size, placed)];
-}
-
-function objectSvg(o: Exclude<BoardObject, { type: "note" | "mermaid" | "image" | "shape" }>, ascent: Ascent): string[] {
-  if (o.type === "text") {
-    const lines = splitLines(o.text).map((t, i) => ({ text: t, x: o.x, y: o.y + (i * LINE_HEIGHT + HALF_LEADING) * o.size + ascent(o.size) }));
-    return textGroup(`fill="${attr(o.color)}"`, o.size, lines);
+  /** Rectangles and ellipses stay SVG rectangles and ellipses, which other programs edit as
+   * such. */
+  path(segs: readonly Seg[], { fill, line, as }: Paint): void {
+    const dash = line?.dash?.length ? ` stroke-dasharray="${line.dash.map(n).join(" ")}"` : "";
+    const stroke = line ? ` stroke="${attr(line.color)}" stroke-width="${n(line.width)}" stroke-linecap="round" stroke-linejoin="round"${dash}` : "";
+    const paint = `fill="${fill ? attr(fill) : "none"}"${stroke}`;
+    if (as?.kind === "rect") this.body.push(`<rect ${boxAttributes(as.box)} ${paint}/>`);
+    else if (as?.kind === "ellipse") {
+      const { x, y, w, h } = as.box;
+      this.body.push(`<ellipse cx="${n(x + w / 2)}" cy="${n(y + h / 2)}" rx="${n(w / 2)}" ry="${n(h / 2)}" ${paint}/>`);
+    } else this.body.push(`<path d="${svgPath(segs, n)}" ${paint}/>`);
   }
-  const line = `fill="none" stroke="${attr(o.color)}" stroke-width="${n(o.width)}" stroke-linecap="round" stroke-linejoin="round"`;
-  switch (o.type) {
-    case "stroke": {
-      if (o.points.length < 2) return [];
-      if (isDot(o.points)) return [`<circle cx="${n(o.points[0])}" cy="${n(o.points[1])}" r="${n(o.width / 2)}" fill="${attr(o.color)}"/>`];
-      const d = curveSegments(o.points)
-        .map((s) => (s.kind === "move" ? `M${n(s.x)} ${n(s.y)}` : s.kind === "line" ? `L${n(s.x)} ${n(s.y)}` : `Q${n(s.cx)} ${n(s.cy)} ${n(s.x)} ${n(s.y)}`))
-        .join(" ");
-      return [`<path d="${d}" ${line}/>`];
+
+  dot(x: number, y: number, radius: number, color: string): void {
+    this.body.push(`<circle cx="${n(x)}" cy="${n(y)}" r="${n(radius)}" fill="${attr(color)}"/>`);
+  }
+
+  paper(box: Box, color: string): void {
+    if (this.papers++ === 0) {
+      this.defs.push(
+        '<filter id="note-shadow" x="-20%" y="-20%" width="140%" height="140%">' +
+          '<feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.18"/></filter>',
+      );
     }
-    case "connector": {
-      const dash = connectorDash(o);
-      const dashed = dash.length ? ` stroke-dasharray="${dash.map(n).join(" ")}"` : "";
-      const geometry = geometryOf(o);
-      const out = [`<path d="${polylineData(geometry.line, n)}" ${line}${dashed}/>`];
-      for (const h of geometry.heads) {
-        out.push(`<path d="${polylineData(h.points, n, h.closed)}" ${h.filled ? line.replace('fill="none"', `fill="${attr(o.color)}"`) : line}/>`);
-      }
-      return out;
+    this.body.push(`<rect ${boxAttributes(box)} fill="${attr(color)}" filter="url(#note-shadow)"/>`);
+  }
+
+  text(block: TextBlock): void {
+    const { lines, x, size, color, centred, within } = block;
+    let clip = "";
+    if (within) {
+      const id = `note-clip-${this.papers}`;
+      this.defs.push(`<clipPath id="${id}"><rect ${boxAttributes(within)}/></clipPath>`);
+      clip = ` clip-path="url(#${id})"`;
+    }
+    const placed = lines.map((t, i) => ({ text: t, x, y: glyphTop(block, i) + this.ascent(size) }));
+    this.body.push(...textGroup(`fill="${attr(color)}"${centred ? ' text-anchor="middle"' : ""}${clip}`, size, placed));
+  }
+
+  /** Mermaid's own SVG, nested and fitted into the diagram's box, so its labels stay text. */
+  diagram(o: MermaidObject): void {
+    const state = this.look?.(o);
+    if (state?.kind === "drawn") {
+      const fit = fitInto(o, state.drawing.width, state.drawing.height);
+      this.body.push(withRootAttributes(state.drawing.svg, { x: n(fit.x), y: n(fit.y), width: n(fit.w), height: n(fit.h) }));
+      return;
+    }
+    this.body.push(`<rect ${boxAttributes(o)} fill="${PLACEHOLDER}"/>`);
+    if (state?.kind === "failed") {
+      this.body.push(
+        `<text x="${n(o.x + o.w / 2)}" y="${n(o.y + o.h / 2)}" font-family="${attr(FONT_FAMILY)}" font-size="${n(Math.min(16, o.h / 3))}" text-anchor="middle" dominant-baseline="middle" fill="${DIAGRAM_ERROR_TEXT}">${DIAGRAM_ERROR}</text>`,
+      );
     }
   }
+
+  /** An image's picture, held in the file as a data URL (board-export spec, "Images in an
+   * SVG"). `xlink:href` rather than SVG 2's `href`, because viewers that know only SVG 1.1 read
+   * it too. */
+  image(o: ImageObject): void {
+    const picture = this.pictureOf?.(o.picture);
+    if (!picture) {
+      this.body.push(`<rect ${boxAttributes(o)} fill="${PLACEHOLDER}"/>`);
+      return;
+    }
+    // An inner svg is a window onto the picture: what lies outside the box is cut off, without a
+    // clip path that needs an id.
+    const at = pictureBox(o, picture.width, picture.height);
+    const inner = boxAttributes({ x: at.x - o.x, y: at.y - o.y, w: at.w, h: at.h });
+    this.body.push(`<svg ${boxAttributes(o)} overflow="hidden"><image ${inner} preserveAspectRatio="none" xlink:href="${dataUrl(picture)}"/></svg>`);
+  }
 }
 
-function noteSvg(note: Extract<BoardObject, { type: "note" }>, index: number, measure: Measure, ascent: Ascent, defs: string[]): string[] {
-  const box = `x="${n(note.x)}" y="${n(note.y)}" width="${n(note.w)}" height="${n(note.h)}"`;
-  const out = [`<rect ${box} fill="${attr(note.color)}" filter="url(#note-shadow)"/>`];
-  if (note.text === "") return out;
-  const { size, lines } = noteLayout(note, measure);
-  const top = noteTextTop(note, size, lines.length);
-  const id = `note-clip-${index}`;
-  defs.push(`<clipPath id="${id}"><rect ${box}/></clipPath>`);
-  const placed = lines.map((t, i) => ({ text: t, x: note.x + note.w / 2, y: top + (i * LINE_HEIGHT + HALF_LEADING) * size + ascent(size) }));
-  return [...out, ...textGroup(`fill="${NOTE_TEXT_COLOR}" text-anchor="middle" clip-path="url(#${id})"`, size, placed)];
+function boxAttributes({ x, y, w, h }: Box): string {
+  return `x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}"`;
 }
 
 /** One `text` element per line in a group that carries the font. Each line keeps its spaces as

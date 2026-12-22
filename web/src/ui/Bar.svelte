@@ -12,7 +12,7 @@
   import type { Area, ArrangeCommand, BoardObject, ConnectorStyle, Engine, EngineState, ShapeKind } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import Icon from "./Icon.svelte";
-  import ImageDetails from "./ImageDetails.svelte";
+  import DetailsPopover, { subjectOf } from "./DetailsPopover.svelte";
   import { KEYS, keyLabel } from "./keys";
   import LinkLine from "./LinkLine.svelte";
   import MoreMenu, { type MoreItem } from "./MoreMenu.svelte";
@@ -30,7 +30,7 @@
     at,
     area,
     hidden = false,
-    pinnedImages,
+    pinnedPopovers,
     onmove,
     onpin,
     onpinpopover,
@@ -50,14 +50,14 @@
     area: Size;
     /** Whether to leave the bar out, as for a selection that has a pinned bar already. */
     hidden?: boolean;
-    /** The images that have a pinned Details popover. */
-    pinnedImages: Set<string>;
+    /** The images and frames that have a pinned Details or Grids popover. */
+    pinnedPopovers: Set<string>;
     onmove: (at: Point) => void;
     /** Pins the bar at `at`, or unpins it with null. */
     onpin: (at: Point | null) => void;
-    /** Pins the Details popover of image `id` at `at`. */
+    /** Pins the popover of image or frame `id` at `at`. */
     onpinpopover: (id: string, at: Point) => void;
-    /** Brings the pinned Details popover of image `id` to the front. */
+    /** Brings the pinned popover of image or frame `id` to the front. */
     onshowpinned: (id: string) => void;
     oneditor: (id: string) => void;
     /** Opens the export dialog for the selection, as Ctrl+Shift+E does. */
@@ -115,6 +115,11 @@
     else engine.restyleObjects(ids, { width: value });
   }
 
+  function setTextSize(value: number): void {
+    if (live) engine.setTextSize(value);
+    else engine.restyleObjects(ids, { textSize: value });
+  }
+
   function setKind(value: ShapeKind): void {
     if (live) engine.setShapeKind(value);
     else engine.restyleObjects(ids, { shapeKind: value });
@@ -144,6 +149,7 @@
   let more: MoreItem[] = $derived.by(() => {
     const only = objects.length === 1 ? objects[0] : null;
     const writable = only && (only.type === "shape" || only.type === "note" || only.type === "text") ? only.id : null;
+    const { frame } = info;
     const diagram = info.diagram;
     const copy: MoreItem = { label: "Copy", icon: "copy", keys: keyLabel("Ctrl+C"), group: 0, run: () => engine.copyObjects(ids, false) };
     const duplicate: MoreItem = { label: "Duplicate", icon: "duplicate", keys: keyLabel("Ctrl+D"), group: 0, run: () => engine.duplicate(ids) };
@@ -152,8 +158,10 @@
     const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate];
     if (writable) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(writable) });
     if (diagram) items.push({ label: "Edit source", icon: "code", keys: "", group: 1, run: () => oneditor(diagram.id) });
+    if (frame) items.push({ label: "Rename", icon: "edit", keys: KEYS.rename, group: 1, run: () => engine.writeText(frame.id) });
     if (info.selection.groupable) items.push({ label: "Group", icon: "group", keys: KEYS.group, group: 2, run: arrange("group") });
     if (info.selection.grouped) items.push({ label: "Ungroup", icon: "ungroup", keys: KEYS.ungroup, group: 2, run: arrange("ungroup") });
+    if (info.selection.onlyFrames) items.push({ label: objects.length > 1 ? "Remove frames" : "Remove frame", icon: "ungroup", keys: KEYS.ungroup, group: 2, run: arrange("ungroup") });
     items.push(
       { label: "Bring to front", icon: "front", keys: KEYS.front, group: 2, run: arrange("front") },
       { label: "Bring forward", icon: "forward", keys: KEYS.forward, group: 2, run: arrange("forward") },
@@ -193,14 +201,16 @@
     return auto ? { x: auto.x, y: auto.y, w: barW, h: barH } : null;
   });
 
-  // --- the Details popover, while not pinned ----------------------------------------------
+  // --- the Details or Grids popover, while not pinned ---------------------------------------
 
   let image = $derived(info.image);
+  let subject = $derived(subjectOf(info));
+  let subjectId = $derived(subject && (subject.kind === "image" ? subject.image.id : subject.frame.id));
   let details = $state(false);
   let popAt: Point | null = $state(null);
   let popH = $state(0);
-  let popPinnedHere = $derived(image !== null && pinnedImages.has(image.id));
-  let popShown = $derived(details && !locked && shown && image !== null && !popPinnedHere);
+  let popPinnedHere = $derived(subjectId !== null && pinnedPopovers.has(subjectId));
+  let popShown = $derived(details && !locked && shown && subject !== null && !popPinnedHere);
   let pop: Rect | null = $derived.by(() => {
     const size = { w: POPOVER_WIDTH, h: popH };
     if (popAt) return { ...keepInside(popAt, size, area), ...size };
@@ -225,8 +235,8 @@
   });
 
   function pinPopover(): void {
-    if (!image || !pop) return;
-    onpinpopover(image.id, { x: pop.x, y: pop.y });
+    if (!subjectId || !pop) return;
+    onpinpopover(subjectId, { x: pop.x, y: pop.y });
     closeDetails();
   }
 
@@ -266,7 +276,7 @@
         <Icon name="unlock" size={14} />Unlock
       </button>
     {:else}
-      <StyleControls choice={style} layout="bar" oncolor={setColor} onwidth={setWidth} onkind={setKind} onfill={setFill} onconnector={setConnector} />
+      <StyleControls choice={style} layout="bar" oncolor={setColor} onwidth={setWidth} onpreview={(w) => engine.previewWidth(w, ids)} ontextsize={setTextSize} onkind={setKind} onfill={setFill} onconnector={setConnector} />
       {#if info.diagram}
         {@const diagram = info.diagram}
         <button type="button" class="ui-text-btn" use:tooltip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>
@@ -284,8 +294,35 @@
         >
           <Icon name="info" size={14} />Details
         </button>
+        {#if image.cropping}
+          <button type="button" class="ui-text-btn" use:tooltip={{ label: "Reset", detail: "Fits the whole picture into the box again" }} onmousedown={keepFocus} onclick={() => engine.resetCrop()}>
+            <Icon name="undo" size={14} />Reset
+          </button>
+        {:else}
+          <button
+            type="button"
+            class="ui-text-btn"
+            use:tooltip={{ label: "Crop", detail: "Move and scale the picture inside the box; Enter or a click outside ends it" }}
+            onmousedown={keepFocus}
+            onclick={() => engine.cropImage(image.id)}
+          >
+            <Icon name="crop" size={14} />Crop
+          </button>
+        {/if}
+      {:else if info.frame}
+        {@const frame = info.frame}
+        <button
+          type="button"
+          class="ui-text-btn"
+          use:tooltip={{ label: "Grids", detail: popPinnedHere ? "Pinned for this frame" : "The layout grids inside this frame, for everyone" }}
+          aria-expanded={details || popPinnedHere}
+          onmousedown={keepFocus}
+          onclick={() => (popPinnedHere ? onshowpinned(frame.id) : details ? closeDetails() : (details = true))}
+        >
+          <Icon name="grid" size={14} />Grids
+        </button>
       {/if}
-      {#if style.kind || info.diagram || image}<span class="ui-divider"></span>{/if}
+      {#if style.kind || info.diagram || image || info.frame}<span class="ui-divider"></span>{/if}
       {#if aligning.length}<MoreMenu items={aligning} option={{ label: KEEP_FIRST.label, on: es.keepFirst, set: (on) => engine.setKeepFirst(on) }} label="Align" icon="align" tip={{ label: "Align", detail: "Lines the objects up or spaces them evenly" }} />{/if}
       <button type="button" class="ui-icon-btn ui-small" use:tooltip={{ label: "Delete", key: KEYS.delete }} aria-label="Delete" onmousedown={keepFocus} onclick={() => engine.deleteObjects(ids)}>
         <Icon name="trash" size={15} />
@@ -306,10 +343,10 @@
   </div>
 {/if}
 
-{#if popShown && pop && image}
-  <ImageDetails
+{#if popShown && pop && subject}
+  <DetailsPopover
     {engine}
-    {image}
+    {subject}
     x={pop.x}
     y={pop.y}
     width={POPOVER_WIDTH}

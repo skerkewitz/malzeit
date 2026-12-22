@@ -27,19 +27,21 @@ drags, draws, pans or writes a text or note.
 - **THEN** the quick bar is hidden during the drag and shows above the rectangle's new place after it
 
 ### Requirement: What the quick bar holds
-The quick bar SHALL hold the line colours and widths when the selection holds a stroke, line,
-arrow, rectangle, ellipse or text and otherwise only such objects, diagrams and images; the note
-colours when only notes are selected; Details when the selection is one image; Edit source when
-it is one Mermaid diagram; and Delete and More always. The colour and width that the styled
-objects all share SHALL look selected; diagrams and images keep their look (see `drawing-style`).
+The quick bar SHALL hold the line colours and the width when the selection holds a stroke,
+connector or shape and otherwise only texts, diagrams and images; the line colours and the text
+size for texts alone; the note colours for notes alone; Details and Crop (Reset while
+cropping) for one image; Edit
+source for one Mermaid diagram; and Delete and More always. Width and Text size SHALL be buttons
+that open the width control or the sizes (see `drawing-style`). What they share SHALL look
+selected.
 
 #### Scenario: Shapes and a text
 - **WHEN** a red rectangle and a red text are selected
-- **THEN** the quick bar shows the line colours with red selected, the widths, Align, Delete and More
+- **THEN** the quick bar shows the line colours with red selected, the width, Align, Delete and More
 
 #### Scenario: A rectangle and an image
 - **WHEN** a red rectangle and an image are selected
-- **THEN** the quick bar shows the line colours with red selected, the widths, Align, Delete and More
+- **THEN** the quick bar shows the line colours with red selected, the width, Align, Delete and More
 
 #### Scenario: A note and a rectangle
 - **WHEN** a note and a rectangle are selected
@@ -47,7 +49,15 @@ objects all share SHALL look selected; diagrams and images keep their look (see 
 
 #### Scenario: An image
 - **WHEN** one image is selected
-- **THEN** the quick bar shows Details, Delete and More
+- **THEN** the quick bar shows Details, Crop, Delete and More
+
+#### Scenario: A text alone
+- **WHEN** one red text is selected
+- **THEN** the quick bar shows the line colours with red selected, Text size, Delete and More, and no width
+
+#### Scenario: The width from the bar
+- **WHEN** a rectangle 3 wide is selected and the user opens Width in its quick bar and clicks the stop 6
+- **THEN** the rectangle is 6 wide, and the control stays open until Escape
 
 ### Requirement: Changes from the quick bar
 A colour or width picked in the quick bar SHALL change the selected objects as described in
@@ -160,10 +170,10 @@ choices in a small menu below the button, which closes after a pick (see "Connec
 
 ### Requirement: The More menu
 More SHALL open a menu of actions on the bar's objects, each with its key (Command for Ctrl on
-macOS): Copy (Ctrl+C), Cut (Ctrl+X) and Duplicate (Ctrl+D); Edit text (Enter) when the objects
-are one shape, note or text, and Edit source for one Mermaid diagram; the arranging
-items; Export… (Ctrl+Shift+E); and Delete (Delete) last. An item SHALL do what its key does, to the bar's objects also on a pinned
-bar, and close the menu. Escape or a click elsewhere SHALL close it without doing anything.
+macOS): Copy (Ctrl+C), Cut (Ctrl+X), Duplicate (Ctrl+D); Edit text (Enter) for one shape, note or
+text, Edit source for one Mermaid diagram, Rename for one frame; the arranging items; Export…
+(Ctrl+Shift+E); and Delete (Delete) last. An item SHALL do what its key does, to the bar's objects
+also on a pinned bar, and close the menu. Escape or a click elsewhere SHALL only close it.
 
 #### Scenario: The items and their keys
 - **WHEN** one rectangle is selected and the user opens More in its quick bar
@@ -201,6 +211,10 @@ bar, and close the menu. Escape or a click elsewhere SHALL close it without doin
 - **WHEN** one note is selected and the user opens More and chooses Edit text and types "s"
 - **THEN** the note is open for writing and its text ends in "s"
 
+#### Scenario: The items of a frame
+- **WHEN** one frame is selected and the user opens More
+- **THEN** the menu shows Rename Enter and Remove frame Ctrl+Shift+G, and neither Edit text nor Group
+
 ### Requirement: Arranging in the More menu
 Between editing and Export…, More SHALL hold Group (Ctrl+G) when the bar's objects are more than one
 object or group, Ungroup (Ctrl+Shift+G) when they hold a group, Bring to front (PgUp), Bring forward
@@ -232,3 +246,28 @@ end the menu SHALL hold the switch Keep first in place, which leaves it open.
 #### Scenario: Align from the quick bar
 - **WHEN** two notes at different heights are selected and the user chooses Align top in the bar's Align menu
 - **THEN** their tops are level, and the menu offered no Distribute
+
+### Requirement: Grids in the quick bar
+When the selection is one frame, the quick bar SHALL hold Grids, Delete and More.
+
+#### Scenario: A frame
+- **WHEN** one frame is selected
+- **THEN** the quick bar shows Grids, Delete and More
+
+### Requirement: Grids popover
+Grids SHALL open a popover with the frame's list of grids (see `frames`): for each grid its kind,
+a button to hide or show it, its colour and opacity, a button to remove it, and the values of its
+kind; below the list, Add grid. The popover SHALL open beside the selection as Details does, and
+can be moved and pinned as every popover can.
+
+#### Scenario: Open the grids
+- **WHEN** a frame in the middle of the board with one grid of squares is selected and the user clicks Grids
+- **THEN** a popover opens to the right of the frame with one grid, of squares, its size, colour and opacity, and Add grid
+
+#### Scenario: The values of columns
+- **WHEN** the Grids popover of a frame is open and the user adds a grid
+- **THEN** the new grid shows Columns, its count 12, Stretch, its gutter 20 and its margin 20, and no width or offset
+
+#### Scenario: Columns on the left
+- **WHEN** the user sets a grid of columns in the Grids popover to Left
+- **THEN** the grid shows its count, gutter, width and offset, and no margin

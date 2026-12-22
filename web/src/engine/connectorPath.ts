@@ -454,36 +454,6 @@ export function geometryOf(o: ConnectorObject): ConnectorGeometry {
   return geometry;
 }
 
-/** Adds the connector's line, without heads, to the context's path. */
-export function traceConnector(ctx: CanvasRenderingContext2D, o: ConnectorObject): void {
-  const p = geometryOf(o).line;
-  ctx.moveTo(p[0], p[1]);
-  for (let i = 2; i + 1 < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
-}
-
-/** SVG path data of a polyline, closed with `close`. */
-export function polylineData(points: number[], n: (v: number) => string, close = false): string {
-  let d = "";
-  for (let i = 0; i + 1 < points.length; i += 2) d += `${i ? "L" : "M"}${n(points[i])} ${n(points[i + 1])}`;
-  return close ? `${d}Z` : d;
-}
-
-/** Draws the heads in the current stroke style, solid whatever the line's dash. */
-export function drawHeads(ctx: CanvasRenderingContext2D, o: ConnectorObject): void {
-  ctx.setLineDash([]);
-  for (const h of geometryOf(o).heads) {
-    ctx.beginPath();
-    ctx.moveTo(h.points[0], h.points[1]);
-    for (let i = 2; i + 1 < h.points.length; i += 2) ctx.lineTo(h.points[i], h.points[i + 1]);
-    if (h.closed) ctx.closePath();
-    if (h.filled) {
-      ctx.fillStyle = o.color;
-      ctx.fill();
-    }
-    ctx.stroke();
-  }
-}
-
 function lengthOf(points: number[]): number {
   let length = 0;
   for (let i = 0; i + 3 < points.length; i += 2) length += Math.hypot(points[i + 2] - points[i], points[i + 3] - points[i + 1]);

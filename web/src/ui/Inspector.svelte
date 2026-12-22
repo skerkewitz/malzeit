@@ -39,6 +39,7 @@
   import Icon from "./Icon.svelte";
   import { KEYS } from "./keys";
   import { tooltip } from "./tooltip";
+  import FrameFields from "./FrameFields.svelte";
   import ImageFields from "./ImageFields.svelte";
   import PeopleRow from "./PeopleRow.svelte";
   import { editSource, type SourceEditing } from "./sourceEditing";
@@ -83,6 +84,7 @@
 
   let diagram = $derived(es.diagram);
   let image = $derived(es.image);
+  let frame = $derived(es.frame);
   let strokes = $derived(es.selection.strokes);
   let count = $derived(es.selection.count);
 
@@ -95,6 +97,7 @@
     arrow: "Connector",
     text: "Text",
     note: "Note",
+    frame: "Frame",
     eraser: "Eraser",
   };
 
@@ -217,6 +220,7 @@
               layout="panel"
               oncolor={(c) => engine.setColor(c)}
               onwidth={(w) => engine.setWidth(w)}
+              onpreview={(w) => engine.previewWidth(w)}
               onkind={(k) => engine.setShapeKind(k)}
               onfill={(f) => engine.setFill(f)}
               onoutline={(o) => engine.setOutline(o)}
@@ -224,6 +228,12 @@
               onfit={(f) => engine.setTextFit(f)}
               onconnector={(c) => engine.setConnector(c)}
             />
+          </section>
+        {/if}
+        {#if frame}
+          <section>
+            <h3 class="ui-title">Frame</h3>
+            <FrameFields {engine} {frame} />
           </section>
         {/if}
         {#if es.selection.alignable >= MIN_TO_ALIGN}
@@ -281,7 +291,7 @@
               <p class="ui-hint" role="status">No shape found.</p>
             {/if}
           </section>
-        {:else if !selectionStyle.kind && es.selection.alignable < MIN_TO_ALIGN}
+        {:else if !frame && !selectionStyle.kind && es.selection.alignable < MIN_TO_ALIGN}
           <p class="ui-hint footnote">
             Select a Mermaid diagram to see and edit its source here, an image to see its details and name it, or pen strokes to tidy them up
             into shapes.
@@ -297,9 +307,9 @@
             <StyleControls
               choice={newStyle}
               layout="panel"
-              widthLabel={es.tool === "text" ? "Size" : "Width"}
               oncolor={(c) => engine.setColor(c)}
               onwidth={(w) => engine.setWidth(w)}
+              ontextsize={(s) => engine.setTextSize(s)}
               onkind={(k) => engine.setShapeKind(k)}
               onfill={(f) => engine.setFill(f)}
               onoutline={(o) => engine.setOutline(o)}

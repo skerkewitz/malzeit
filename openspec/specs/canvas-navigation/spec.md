@@ -2,23 +2,27 @@
 
 ## Purpose
 
-The canvas is the endless white surface everything in malzeit is drawn on. This capability
+The canvas is the endless grey surface everything in malzeit is drawn on. This capability
 covers how it fills the page and how a user moves around it with a mouse.
 
 ## Requirements
 
-### Requirement: Endless white canvas
-The canvas SHALL fill the browser window beside the inspector, have a plain white background
-unless the grid is on (see `layout`),
+### Requirement: Endless grey canvas
+The canvas SHALL fill the browser window beside the inspector, have a plain light grey background,
+`#ececec`, unless the grid is on (see `layout`),
 and have no edges: it can be moved in every direction without limit.
 
 #### Scenario: Open the app
 - **WHEN** the app's page has loaded
-- **THEN** a white canvas fills the window beside the inspector, with no scroll bars
+- **THEN** a light grey canvas fills the window beside the inspector, with no scroll bars
 
 #### Scenario: Window resized
 - **WHEN** the user resizes the browser window
 - **THEN** the canvas fills the new size beside the inspector, and what was drawn keeps its position relative to the top left corner of the canvas
+
+#### Scenario: A frame on the grey board
+- **WHEN** the user draws a frame and a rectangle with the light grey fill beside it
+- **THEN** the frame's inside is white, the board around it grey, and the rectangle's fill differs from the board
 
 ### Requirement: Pan with the mouse
 The user SHALL move the view by dragging with the middle mouse button, or with the left button

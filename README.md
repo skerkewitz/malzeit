@@ -46,7 +46,7 @@ below is for a server that stays up and that a team shares.
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
 drag with the left mouse button. A tool stays active until you pick another. While the pen, the
 shape tool or the connector tool is active, a row below the toolbar shows its choices: the six
-colours, three widths and the recognition switch for the pen, the six shapes, and Line, Arrow
+colours, the width and the recognition switch for the pen, the six shapes, and Line, Arrow
 and the three routes for connectors. The menu at the
 top left opens, saves and exports boards, starts a new one and shows malzeit's version, next to the board's name; zoom
 undo and the switches for grid and snapping are at the bottom left, and the inspector on the right shows everything about the
@@ -120,9 +120,20 @@ Alt+W, V and S for top, middle and bottom. With three or more, Alt+Shift+H and A
 gaps between them equal. With "Keep first in place" switched on there, the object you clicked first
 stays where it is, marked by a thicker frame, and the ones you add with Shift+click come to it. Arrows that stick to something follow.
 
-With a drawing tool active, the inspector shows six colours and three widths (thin, medium,
-thick) for what you draw next. With objects selected it shows theirs, and picking one changes
-them and what you draw next. Text takes its size from the width. While the note tool is active,
+`F` draws a frame: a named area below everything else that takes in what lies in it. What is put down
+with its middle in a frame belongs to it and goes along when the frame is moved, copied, exported or
+deleted. Pick a frame by its title or its edge; inside it you work as on the empty board. A
+double-click on the title or Enter renames it. Remove frame in More, or Ctrl+Shift+G, takes away the
+frame and leaves what was in it. Each frame has layout grids of its own, as in Figma: squares,
+columns and rows, each with its own colour, which can be hidden. Grids in the frame's quick bar, or
+the inspector, adds and changes them. Inside the frame they replace the board's grid, and what is
+moved, resized or drawn there snaps to the edges of the columns and rows.
+
+With a drawing tool active, the inspector shows six colours and the width for what you draw next.
+With objects selected it shows theirs, and picking one changes them and what you draw next. The
+width is a track of ten stops from 1 to 24, with the exact width beside it: click or drag to a
+stop, hold Shift for any width in steps of 0.1, or turn the wheel over it, or type a width from 0.5
+to 50. One drag is one change. Text has a size of its own, small, medium or large. While the note tool is active,
 or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
 green); picking one while a note is open recolours that note. Diagrams and images keep their
 look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
@@ -130,9 +141,9 @@ look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z
 is one move or resize.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
-colours and widths or the note colours, Details for an image, Edit source for a diagram,
+colours and the width (a text size for texts) or the note colours, Details and Crop for an image, Edit source for a diagram,
 Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
-Duplicate, Edit text for a shape, note or text or Edit source for a diagram, Group or Ungroup, the four steps in the
+Duplicate, Edit text for a shape, note or text, Edit source for a diagram or Rename for a frame, Group, Ungroup or Remove frame, the four steps in the
 drawing order, Lock, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
 keep it open for its own objects while you select others. A dashed line shows what it belongs
@@ -160,8 +171,13 @@ malzeit stores each picture once, however many images show it: scaled to at most
 pixels, as a PNG, or as a JPEG when the PNG is over 1 MB and the JPEG is smaller, and refused
 above 4 MB. A pasted picture that says it has more than 100 million pixels is refused before
 it is read, and a picture from a file, a room or the clipboard with more than 16 million is not
-shown, since decoding one that large can crash the browser. An image moves, resizes with its proportions kept and erases like a note; arrows
-stick to it. The inspector shows its size, format and file size, and takes a name and a
+shown, since decoding one that large can crash the browser. An image moves and erases like a
+note, and resizes to any proportions (Shift keeps them); arrows stick to it. Its mode says how
+the picture sits in the box: Fill (new images) covers the box and cuts off what sticks out, Fit
+shows all of the picture, and Crop keeps the picture where it was put, the box a window onto it.
+Crop in the quick bar or a double-click opens cropping: the whole picture shows, dimmed outside
+the box; drag it to move it, drag its corners to scale it, Reset in the quick bar fits it into the box again, and press Enter or click elsewhere to
+end. The inspector and Details show the mode, its size, format and file size, and take a name and a
 description. A picture given only as a web address is not loaded.
 
 Ctrl+S or Save in the menu downloads the board as a `.malzeit` file

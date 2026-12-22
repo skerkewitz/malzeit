@@ -3,12 +3,12 @@
 import { readFileSync } from "node:fs";
 
 /** Every version with fixtures, the oldest first. */
-export const VERSIONS = ["0.1.0", "0.2.0", "develop-09d7d29", "develop", "develop-77", "0.3.1", "develop-119", "develop-70", "develop-79"];
+export const VERSIONS = ["0.1.0", "0.2.0", "develop-09d7d29", "develop", "develop-77", "0.3.1", "develop-119", "develop-70", "develop-79", "develop-80", "develop-161"];
 
 /** The grid of a version's board (layout spec), as its entry in the board's list; none before
  * format 9. */
 export function expectedGrid(version: string): Record<string, unknown>[] {
-  return version === "develop-79" ? [{ id: "grid", type: "grid", on: true, step: 40 }] : [];
+  return ["develop-79", "develop-80", "develop-161"].includes(version) ? [{ id: "grid", type: "grid", on: true, step: 40 }] : [];
 }
 
 /** The text of fixture `name`. */
@@ -38,6 +38,12 @@ export function expectedObjects(version: string): Record<string, unknown>[] {
     // arrow with an open arrow at its end (ADR-6HRP3AY2).
     if (o.type === "line") return { ...o, type: "connector" };
     if (o.type === "arrow") return { ...o, type: "connector", endHead: "arrow" };
+    // Before format 11 a frame had one grid of squares; now it has a list of layout grids, and
+    // that grid is the first, black at 10% (frames spec).
+    if (o.type === "frame" && typeof o.grid === "number") {
+      const { grid, ...rest } = o;
+      return { ...rest, grids: [{ kind: "squares", step: grid, color: "#1e1e1e", opacity: 0.1 }] };
+    }
     return o;
   });
 }

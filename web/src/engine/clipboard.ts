@@ -5,6 +5,7 @@ import { boardData, readBoard, type PictureLookup } from "./format";
 import { newId } from "./ids";
 import { isObject } from "./grid";
 import type { Measure } from "./text";
+import { definitionOf } from "./objects";
 import type { Picture } from "./picture";
 import { boundsOf, transform, translation } from "./transform";
 import type { BoardObject } from "./types";
@@ -18,7 +19,7 @@ export interface ClipboardContent {
 /** The clipboard content of `objects`; the payload has the shape of a file, with the pictures
  * of the images (design of add-images, "File format 2"). */
 export function toClipboard(objects: BoardObject[], pictureOf?: PictureLookup): ClipboardContent {
-  const lines = objects.flatMap((o) => ((o.type === "text" || o.type === "note" || o.type === "shape") && o.text ? [o.text] : o.type === "mermaid" ? [o.source] : []));
+  const lines = objects.map((o) => definitionOf(o).words(o)).filter((words) => words !== "");
   const payload = encodeURIComponent(JSON.stringify(boardData(objects, pictureOf).data));
   const shown = lines.map(escapeHtml).join("<br>").replace(/\n/g, "<br>");
   return { text: lines.join("\n"), html: `<div data-malzeit="${payload}">${shown}</div>` };
@@ -42,8 +43,8 @@ export function fromHtml(html: string): { objects: BoardObject[]; pictures: Pict
 }
 
 /**
- * Copies of `objects` to add to the board: new ids, also for their groups, bindings kept only
- * between the copies, unlocked, on top, and moved so that the centre of their bounds is at
+ * Copies of `objects` to add to the board: new ids, also for their groups, bindings and frames
+ * kept only between the copies, unlocked, on top, and moved so that the centre of their bounds is at
  * (cx, cy).
  */
 export function copiesAt(objects: BoardObject[], cx: number, cy: number, measure: Measure): BoardObject[] {
@@ -55,6 +56,9 @@ export function copiesAt(objects: BoardObject[], cx: number, cy: number, measure
     const copy = { ...transform(o, t), id: ids.get(o.id)! };
     delete copy.locked;
     delete copy.order;
+    const frame = copy.frame && ids.get(copy.frame);
+    if (frame) copy.frame = frame;
+    else delete copy.frame;
     if (copy.groups) copy.groups = copy.groups.map((g) => groupIds.get(g) ?? groupIds.set(g, newId()).get(g)!);
     if (copy.type !== "connector") return copy;
     for (const which of ["start", "end"] as const) {

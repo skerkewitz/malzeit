@@ -1,17 +1,20 @@
-// Line, arrow and the shape tool: drag from one point to another (shape-tools spec). The shape
-// tool draws the kind, fill and outline of the style.
+// Line, arrow, the shape tool and the frame tool: drag from one point to another (shape-tools and
+// frames specs). The shape tool draws the kind, fill and outline of the style.
+import type { Op } from "../board";
 import { bindTo, STICK_REACH, targetAt, type Target } from "../connectors";
+import { adopted, nextFrameName } from "../frames";
 import { constrainBox, constrainLine, normaliseBox } from "../geometry";
 import { reconnected } from "../style";
 import { newId } from "../ids";
+import { squaresGrid } from "../layoutGrid";
 import { drawObject } from "../render";
 import { drawGuides, guidesOf, SNAP_REACH, snapCorner, type SnapTargets } from "../snap";
 import type { Style } from "../style";
-import type { ConnectorObject, ShapeObject } from "../types";
-import { drawHighlight } from "./handles";
+import type { ConnectorObject, FrameObject, ShapeObject } from "../types";
+import { drawHighlight, SELECTION_COLOR } from "./handles";
 import { placesFreely, type Point, type Tool, type ToolContext } from "./tool";
 
-export type DragKind = "line" | "arrow" | "shape";
+export type DragKind = "line" | "arrow" | "shape" | "frame";
 
 /** Drags shorter than this many screen pixels add no shape. */
 export const MIN_DRAG_PIXELS = 3;
@@ -50,11 +53,15 @@ export class ShapeTool implements Tool {
     readonly kind: DragKind,
   ) {}
 
+  private get isLine(): boolean {
+    return this.kind === "line" || this.kind === "arrow";
+  }
+
   down(p: Point, e: PointerEvent): void {
     const startTarget = this.targetAt(p.x, p.y);
-    const targets = this.ctx.snapTargets(new Set());
+    const targets = this.ctx.snapTargets(new Set(), this.kind === "frame");
     // A line's ends stick to objects instead of lining up with them (connectors spec).
-    if (this.kind !== "shape") targets.boxes = [];
+    if (this.isLine) targets.boxes = [];
     const freely = placesFreely(e);
     const start = startTarget || freely ? p : this.snapped(p, targets);
     this.drag = { id: newId(), pressed: p, start, end: p, shift: e.shiftKey, freely, targets, style: this.ctx.style(), startTarget };
@@ -82,9 +89,21 @@ export class ShapeTool implements Tool {
       shape = stuck(this.ctx, shape, startTarget, this.targetAt(shape.x2, shape.y2));
     }
     if (shape && Math.hypot(end.x - pressed.x, end.y - pressed.y) * this.ctx.view().zoom >= MIN_DRAG_PIXELS) {
-      this.ctx.commit({ kind: "add", items: [{ object: shape, index: this.ctx.board.objects.length }] });
+      if (shape.type === "frame") this.addFrame(shape);
+      else this.ctx.commit({ kind: "add", items: [{ object: shape, index: this.ctx.board.objects.length }] });
     }
     this.ctx.previewChanged();
+  }
+
+  /** Adds `frame` with what it was drawn around in it, and selects it. */
+  private addFrame(frame: FrameObject): void {
+    // An area without a width or a height holds nothing.
+    if (frame.w <= 0 || frame.h <= 0) return;
+    const { board, measure } = this.ctx;
+    const items = adopted(frame, board.objects, measure);
+    const add: Op = { kind: "add", items: [{ object: frame, index: board.objects.length }] };
+    this.ctx.commit(items.length ? { kind: "batch", ops: [add, { kind: "update", items }] } : add);
+    this.ctx.selectNew(frame.id);
   }
 
   cancel(): void {
@@ -101,21 +120,28 @@ export class ShapeTool implements Tool {
   preview(c: CanvasRenderingContext2D): void {
     const shape = this.shape();
     if (!shape) return;
-    drawObject(c, shape, this.ctx.measure);
+    if (shape.type === "frame") {
+      // Only its edge: it will lie below what is there.
+      c.save();
+      c.strokeStyle = SELECTION_COLOR;
+      c.lineWidth = 1 / this.ctx.view().zoom;
+      c.strokeRect(shape.x, shape.y, shape.w, shape.h);
+      c.restore();
+    } else drawObject(c, shape, this.ctx.measure);
     if (shape.type === "connector") {
       const target = this.targetAt(shape.x2, shape.y2);
       if (target) drawHighlight(c, target, this.ctx.measure, this.ctx.view().zoom);
     } else if (this.drag && !this.drag.freely) drawGuides(c, guidesOf(shape, this.drag.targets.boxes), this.ctx.view().zoom);
   }
 
-  previewObjects(): (ConnectorObject | ShapeObject)[] {
+  previewObjects(): (ConnectorObject | ShapeObject | FrameObject)[] {
     const shape = this.shape();
     return shape ? [shape] : [];
   }
 
   /** The object a line's end at (x, y) sticks to; boxes and ellipses have none. */
   private targetAt(x: number, y: number): Target | null {
-    if (this.kind !== "line" && this.kind !== "arrow") return null;
+    if (!this.isLine) return null;
     return stickTarget(this.ctx, x, y);
   }
 
@@ -132,26 +158,32 @@ export class ShapeTool implements Tool {
   private endPoint(): Point {
     const { start, end, freely, shift, targets } = this.drag!;
     if (freely) return end;
-    if (this.kind !== "shape") return shift || this.targetAt(end.x, end.y) ? end : this.snapped(end, targets);
+    if (this.isLine) return shift || this.targetAt(end.x, end.y) ? end : this.snapped(end, targets);
     const to = this.snapped(end, targets);
     return { x: to.x === start.x ? end.x : to.x, y: to.y === start.y ? end.y : to.y };
   }
 
   /** The shape the current drag would make. */
-  private shape(): ConnectorObject | ShapeObject | null {
+  private shape(): ConnectorObject | ShapeObject | FrameObject | null {
     if (!this.drag) return null;
     const { id, start, shift, style } = this.drag;
     const end = this.endPoint();
     const { color, width } = style;
     let dx = end.x - start.x;
     let dy = end.y - start.y;
-    if (this.kind === "line" || this.kind === "arrow") {
+    if (this.isLine) {
       if (shift) [dx, dy] = constrainLine(dx, dy);
       const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width };
       return reconnected(line, style.connector) as ConnectorObject;
     }
     if (shift) [dx, dy] = constrainBox(dx, dy);
-    const shape: ShapeObject = { id, type: "shape", shape: style.shapeKind, ...normaliseBox(start.x, start.y, dx, dy), color, width };
+    const box = normaliseBox(start.x, start.y, dx, dy);
+    if (this.kind === "frame") {
+      // It begins with the board's grid, so that nothing changes where it is drawn (frames spec).
+      const grid = this.ctx.board.grid();
+      return { id, type: "frame", ...box, name: nextFrameName(this.ctx.board.objects), ...(grid.on && { grids: [squaresGrid(grid.step)] }) };
+    }
+    const shape: ShapeObject = { id, type: "shape", shape: style.shapeKind, ...box, color, width };
     if (style.fill !== null) shape.fill = style.fill;
     if (style.outline !== "solid") shape.outline = style.outline;
     return shape;

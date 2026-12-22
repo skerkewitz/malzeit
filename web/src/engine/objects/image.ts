@@ -1,0 +1,82 @@
+// An image: the box its picture is drawn into (picture.ts holds the pictures), and how the picture
+// sits in it: Fill, Fit or Crop (images spec, "How a picture sits in its box").
+import type { Box, Transform } from "../box";
+import { isPictureName } from "../picture";
+import type { ImageFit, ImageObject } from "../types";
+import { boxed } from "./boxed";
+import { boxIn, isRecord, numbers } from "./checks";
+import type { ObjectDefinition } from "./definition";
+
+/** The longest name and description of an image (images spec, "Name and description"). */
+export const MAX_IMAGE_NAME = 200;
+export const MAX_IMAGE_DESCRIPTION = 5000;
+
+export const IMAGE_FITS: { value: ImageFit; name: string }[] = [
+  { value: "fill", name: "Fill" },
+  { value: "fit", name: "Fit" },
+  { value: "crop", name: "Crop" },
+];
+
+export function fitOf(o: ImageObject): ImageFit {
+  return o.fit ?? "fill";
+}
+
+/** Where the picture of `o`, `pw` by `ph` pixels, is drawn, in canvas units: covering the box
+ * (Fill) or inside it (Fit), centred and with its proportions, or where it was put (Crop). What
+ * lies outside the box is not seen. */
+export function pictureBox(o: ImageObject, pw: number, ph: number): Box {
+  if (o.fit === "crop" && o.crop) return { x: o.x + o.crop.x, y: o.y + o.crop.y, w: o.crop.w, h: o.crop.h };
+  if (!(pw > 0 && ph > 0)) return { x: o.x, y: o.y, w: o.w, h: o.h };
+  const scale = (o.fit === "fit" ? Math.min : Math.max)(o.w / pw, o.h / ph);
+  const [w, h] = [pw * scale, ph * scale];
+  return { x: o.x + (o.w - w) / 2, y: o.y + (o.h - h) / 2, w, h };
+}
+
+/** `o` with its picture at `picture`, a box in canvas units. */
+export function croppedTo(o: ImageObject, picture: Box): ImageObject {
+  return { ...o, fit: "crop", crop: { x: picture.x - o.x, y: picture.y - o.y, w: picture.w, h: picture.h } };
+}
+
+/** `o` with the box `box` and the picture where it was (images spec, Crop: the box is a window). */
+export function windowed(o: ImageObject, box: Box): ImageObject {
+  if (o.fit !== "crop" || !o.crop) return { ...o, ...box };
+  return croppedTo({ ...o, ...box }, { x: o.x + o.crop.x, y: o.y + o.crop.y, w: o.crop.w, h: o.crop.h });
+}
+
+export const image: ObjectDefinition<ImageObject> = {
+  ...boxed,
+  check(raw) {
+    const { id, picture, name, description, fit, crop } = raw;
+    const box = boxIn(raw);
+    if (!box || !isPictureName(picture)) return null;
+    if (name !== undefined && (typeof name !== "string" || name.length > MAX_IMAGE_NAME)) return null;
+    if (description !== undefined && (typeof description !== "string" || description.length > MAX_IMAGE_DESCRIPTION)) return null;
+    if (fit !== undefined && fit !== "fit" && fit !== "crop") return null;
+    if (fit === "crop" && !(isRecord(crop) && numbers(crop, ["x", "y", "w", "h"]) && crop.w > 0 && crop.h > 0)) return null;
+    return {
+      id,
+      type: "image",
+      ...box,
+      picture,
+      ...(name !== undefined && { name }),
+      ...(description !== undefined && { description }),
+      ...(fit !== undefined && { fit }),
+      ...(fit === "crop" && isRecord(crop) && numbers(crop, ["x", "y", "w", "h"]) && { crop: { x: crop.x, y: crop.y, w: crop.w, h: crop.h } }),
+    };
+  },
+  /** The box and the picture scale together; the picture keeps its proportions, at the middle of
+   * where it would go. */
+  transform(o: ImageObject, t: Transform): ImageObject {
+    const next = boxed.transform(o, t);
+    if (!o.crop) return next;
+    const s = Math.sqrt(Math.abs(t.sx * t.sy));
+    const [cx, cy] = [(o.crop.x + o.crop.w / 2) * t.sx, (o.crop.y + o.crop.h / 2) * t.sy];
+    const [w, h] = [o.crop.w * s, o.crop.h * s];
+    return { ...next, crop: { x: cx - w / 2, y: cy - h / 2, w, h } };
+  },
+  draw: (painter, o) => painter.image(o),
+  look: "own",
+  keepsRatio: false,
+  opens: false,
+  words: () => "",
+};

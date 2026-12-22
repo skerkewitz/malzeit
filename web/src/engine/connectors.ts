@@ -4,6 +4,7 @@
 import type { Change } from "./board";
 import { connectorGeometry, keepGeometry, type Outlines } from "./connectorPath";
 import { hits } from "./hit";
+import { definitionOf } from "./objects";
 import type { Measure } from "./text";
 import { bounds, outlinePoints, pointInLoop } from "./transform";
 import type { Binding, BoardObject, ImageObject, ConnectorObject, MermaidObject, NoteObject, ShapeObject, TextObject } from "./types";
@@ -14,7 +15,7 @@ export const STICK_REACH = 6;
 export type Target = ShapeObject | NoteObject | TextObject | MermaidObject | ImageObject;
 
 export function isTarget(o: BoardObject): o is Target {
-  return o.type === "shape" || o.type === "note" || o.type === "text" || o.type === "mermaid" || o.type === "image";
+  return definitionOf(o).holdsEnds;
 }
 
 /** Whether (x, y) is inside `o` or within `reach` canvas units of its outline. */
@@ -55,6 +56,16 @@ export function withBinding(line: ConnectorObject, which: "start" | "end", bindi
   const next: ConnectorObject = { ...line };
   if (binding) next[which] = binding;
   else delete next[which];
+  return next;
+}
+
+/** `after`, a connector that went along with its frame as `before`, with the ends that stick to
+ * something not in `moving` where they were: it is stretched, not torn off (frames spec). */
+export function heldOutside(before: BoardObject, after: BoardObject, moving: ReadonlySet<string>): BoardObject {
+  if (before.type !== "connector" || after.type !== "connector") return after;
+  const next = { ...after };
+  if (before.start && !moving.has(before.start.id)) [next.x1, next.y1] = [before.x1, before.y1];
+  if (before.end && !moving.has(before.end.id)) [next.x2, next.y2] = [before.x2, before.y2];
   return next;
 }
 

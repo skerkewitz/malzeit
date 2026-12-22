@@ -74,9 +74,10 @@
     grid: { on: false, step: 20 },
     canUndo: false,
     canRedo: false,
-    selection: { count: 0, onlyNotes: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0 },
+    selection: { count: 0, onlyNotes: false, onlyFrames: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0 },
     diagram: null,
     image: null,
+    frame: null,
     lastPicture: null,
   });
   const params = new URLSearchParams(location.search);

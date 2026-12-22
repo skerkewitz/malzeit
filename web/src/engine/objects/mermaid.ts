@@ -1,0 +1,20 @@
+// A Mermaid diagram: its source, and the box its drawing is fitted into.
+import { MAX_SOURCE } from "../mermaid";
+import type { MermaidObject } from "../types";
+import { boxed } from "./boxed";
+import { boxIn } from "./checks";
+import type { ObjectDefinition } from "./definition";
+
+export const mermaid: ObjectDefinition<MermaidObject> = {
+  ...boxed,
+  check(raw) {
+    const { id, source } = raw;
+    const box = boxIn(raw);
+    return box && typeof source === "string" && source.length <= MAX_SOURCE ? { id, type: "mermaid", ...box, source } : null;
+  },
+  draw: (painter, o) => painter.diagram(o),
+  look: "own",
+  keepsRatio: true,
+  opens: true,
+  words: (o) => o.source,
+};

@@ -6,9 +6,9 @@ import type { PenSettings } from "../smoothing";
 import type { SnapTargets } from "../snap";
 import type { Style } from "../style";
 import type { Measure } from "../text";
-import type { BoardObject, View } from "../types";
+import type { BoardObject, ImageObject, View } from "../types";
 
-export type ToolName = "select" | "lasso" | "pen" | "line" | "shape" | "arrow" | "text" | "note" | "eraser";
+export type ToolName = "select" | "lasso" | "pen" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser";
 
 export interface Recognition {
   /** Live recognition is switched on: the pen turns a stroke into a shape when the button
@@ -23,8 +23,9 @@ export interface ToolContext {
   style(): Style;
   pen(): PenSettings;
   recognition(): Recognition;
-  /** What the objects `moving`, or a new object for none, snap to now (layout spec). */
-  snapTargets(moving: ReadonlySet<string>): SnapTargets;
+  /** What the objects `moving`, or a new object for none, snap to now (layout spec). `frame`: it is
+   * a new frame, which goes by the board's grid. */
+  snapTargets(moving: ReadonlySet<string>, frame?: boolean): SnapTargets;
   /** Counts the user's own changes to the board, undo and redo included, not others'. */
   changeCount(): number;
   /** Applies a new change to the board and records it for undo. */
@@ -49,8 +50,14 @@ export interface ToolContext {
   /** Opens the text of the shape `id` for writing, while the active tool stays; returns the
    * tool that owns the open field (shape-text spec). */
   openShapeText(id: string): Tool;
+  /** Opens the name of the frame `id` for writing, while the active tool stays (frames spec). */
+  openFrameName(id: string): Tool;
+  /** Picks the Select tool with only the object `id` selected. */
+  selectNew(id: string): void;
   /** Asks the UI to open the source editor of the diagram `id` (mermaid-diagrams spec). */
   openSourceEditor(id: string): void;
+  /** The decoded picture of the image `o`, or null while there is none. */
+  pictureOf(o: ImageObject): CanvasImageSource | null;
 }
 
 export interface Point {

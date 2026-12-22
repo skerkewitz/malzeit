@@ -33,7 +33,7 @@ test("A control that cannot be used: Undo with nothing to undo shows its key", a
 
 test("The setting in the second line: the pen in red says so", async ({ board }) => {
   await board.style("Red").click();
-  expect(await board.tip(board.button("Pen"))).toBe("Pen [P] Red, medium");
+  expect(await board.tip(board.button("Pen"))).toBe("Pen [P] Red, width 3");
 });
 
 test("No native tooltips: no control has a title of the browser's", async ({ board, page }) => {
@@ -54,7 +54,7 @@ test("With the keyboard: Tab to a control shows its tooltip, tied to it, and Tab
   await expect(tooltip(page)).toHaveText(/^Note/);
   await expect(board.button("Note")).toHaveAccessibleDescription("N Yellow");
   await page.keyboard.press("Tab");
-  await expect(tooltip(page)).toHaveText(/^Eraser/);
+  await expect(tooltip(page)).toHaveText(/^Frame/);
   await expect(board.button("Note")).toHaveAccessibleDescription("");
 });
 

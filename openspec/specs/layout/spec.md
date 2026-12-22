@@ -98,15 +98,15 @@ alone SHALL not snap to objects. A thin line SHALL show each edge and middle in 
 - **THEN** it goes exactly as far as the pointer
 
 ### Requirement: The grid
-The grid SHALL be off until it is switched on, with G or its button. While on, thin grey lines SHALL
+The grid SHALL be off until it is switched on, with G or its button. While on, thin darker lines SHALL
 show the grid's size apart, twice as far each time they would be less than 10 screen pixels apart.
-What is moved SHALL have its top left corner on the lines, and so SHALL a new note; corners being
-drawn or resized, and ends of connectors that stick to nothing, SHALL lie on them. Drawing with the
-pen SHALL ignore the grid. An object within reach SHALL win over the grid.
+What is moved and a new note SHALL have their top left corner on the lines; corners being drawn or
+resized, and loose ends of connectors, SHALL lie on them. The pen SHALL ignore the grid. In a frame,
+the frame's own grid SHALL hold (see `frames`). An object within reach SHALL win over the grid.
 
 #### Scenario: Switch the grid on
 - **WHEN** the user presses G on a new board
-- **THEN** the board is plain white before and shows the grid after, and G again hides it
+- **THEN** the board is plain grey before and shows the grid after, and G again hides it
 
 #### Scenario: Draw on the grid
 - **WHEN** the grid is on and the user draws a rectangle from (103, 98) to (215, 164)

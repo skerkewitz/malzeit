@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { curveSegments, isDot, type Segment } from "../src/engine/curve";
+import { curveSegments, isDot } from "../src/engine/curve";
 import { DEFAULT_PEN, StrokeBuilder, type PenSettings } from "../src/engine/smoothing";
 
 const settings: PenSettings = { smoothing: 0.5, minDistance: 2 };
@@ -14,8 +14,8 @@ describe("curve", () => {
   const segments = curveSegments(points);
 
   it("starts at the first point and ends at the last", () => {
-    expect(segments[0]).toEqual({ kind: "move", x: 0, y: 0 });
-    expect(segments.at(-1)).toEqual({ kind: "line", x: 40, y: 0 });
+    expect(segments[0]).toEqual({ op: "M", p: [0, 0] });
+    expect(segments.at(-1)).toEqual({ op: "L", p: [40, 0] });
   });
 
   it("joins segments at midpoints with the same tangent direction", () => {
@@ -23,25 +23,27 @@ describe("curve", () => {
     // tangent of the next: no corners.
     let prevEnd: [number, number] = [0, 0];
     let prevEndTangent: [number, number] | null = null;
-    for (const s of segments as Segment[]) {
-      if (s.kind === "move") {
-        prevEnd = [s.x, s.y];
+    for (const s of segments) {
+      if (s.op === "M") {
+        prevEnd = s.p;
         continue;
       }
-      const control: [number, number] = s.kind === "quad" ? [s.cx, s.cy] : prevEnd;
-      const startTangent = s.kind === "quad" ? direction(...prevEnd, ...control) : direction(...prevEnd, s.x, s.y);
-      const endTangent = s.kind === "quad" ? direction(...control, s.x, s.y) : startTangent;
+      if (s.op !== "L" && s.op !== "Q") throw new Error(`a pen stroke has no ${s.op}`);
+      const end: [number, number] = s.op === "Q" ? [s.p[2], s.p[3]] : s.p;
+      const control: [number, number] = s.op === "Q" ? [s.p[0], s.p[1]] : prevEnd;
+      const startTangent = s.op === "Q" ? direction(...prevEnd, ...control) : direction(...prevEnd, ...end);
+      const endTangent = s.op === "Q" ? direction(...control, ...end) : startTangent;
       if (prevEndTangent) {
         expect(startTangent[0]).toBeCloseTo(prevEndTangent[0]);
         expect(startTangent[1]).toBeCloseTo(prevEndTangent[1]);
       }
-      prevEnd = [s.x, s.y];
+      prevEnd = end;
       prevEndTangent = endTangent;
     }
   });
 
   it("draws two points as a line and one point as a dot", () => {
-    expect(curveSegments([0, 0, 5, 5]).map((s) => s.kind)).toEqual(["move", "line"]);
+    expect(curveSegments([0, 0, 5, 5]).map((s) => s.op)).toEqual(["M", "L"]);
     expect(isDot([3, 4])).toBe(true);
     expect(isDot([3, 4, 3, 4])).toBe(true);
     expect(isDot([3, 4, 3, 5])).toBe(false);

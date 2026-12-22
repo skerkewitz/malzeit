@@ -35,7 +35,7 @@ A sketching tool first, with whiteboard objects and collaboration on top. Miro i
 where drawing is an afterthought; malzeit turns that round. Drawing comes first: the pen is
 ready when the page opens, lines are smoothed, and there are proper tools for the things
 sketches are made of: lines, rectangles, ellipses, arrows and text. Sticky notes and Mermaid
-diagrams (flowcharts, mind maps) are there when you need them. The canvas is plain white.
+diagrams (flowcharts, mind maps) are there when you need them. The canvas is plain light grey.
 
 Everything on the board is a vector object, so it stays editable (ADR-6HK9Y5RS). Shape
 recognition can turn rough strokes into clean shapes: live while drawing if you switch it on,
@@ -76,7 +76,7 @@ The scope discussed at the kickoff. It is done: version 0.2.0 has all of it, spe
 | Editing | Select, lasso, move, delete, undo and redo, copy and paste |
 | Whiteboard | Sticky notes, Mermaid blocks whose source can be edited again |
 | Recognition | Live recognition that can be switched on and off, and "tidy up" on a selection |
-| Canvas | Endless, pan and zoom, plain white |
+| Canvas | Endless, pan and zoom, plain; light grey from 0.6.0 |
 | Collaboration | Room link with a UUID, screen name, everyone drawing at once, pointers, following a person's view |
 | Files | Save and open `.malzeit` files, export as PNG and SVG |
 | Delivery | Zip from GitHub, start script, Python 3.9 or later with its standard library only, nothing loaded from outside |
@@ -93,7 +93,7 @@ change, in this order, because each builds on the ones before:
 | Connectors | Line and arrow become one connector: an optional head at either end in eight shapes, solid, dashed or dotted, straight, as an elbow or curved. Built; in 0.3.1 straight and curved connectors run through any number of control points, and dragging a stuck connector reshapes it instead of tearing it off; from 0.3.2 every segment of an elbow can be moved, so that it goes round things |
 | Arranging | Group, lock, bring to front or back. Built |
 | Layout | Align, distribute, snap, grid. Built |
-| Frames | Frames that hold the objects inside them |
+| Frames | Named areas that hold the objects inside them, each with layout grids of its own: squares, columns and rows. Built |
 
 After it come shape libraries, one mechanism for wireframe pieces, BPMN and architecture shapes;
 formatted text with Markdown and links; and search. UI design means sketching screens with

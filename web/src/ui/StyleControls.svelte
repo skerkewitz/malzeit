@@ -6,19 +6,21 @@
   // selected (quick-bar spec, "Shapes in the quick bar").
   import { DASH_STYLES, HEAD_SHAPES, ROUTES, type ConnectorStyle } from "../engine";
   import type { IconName } from "./icons";
-  import { COLORS, FILL_COLORS, NOTE_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES, WIDTHS, type OutlineStyle, type ShapeKind, type TextFit } from "../engine";
+  import { COLORS, FILL_COLORS, NOTE_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES, type OutlineStyle, type ShapeKind, type TextFit } from "../engine";
   import ChoiceMenu, { type Choice } from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
   import { KEYS } from "./keys";
   import type { StyleChoice } from "./styleChoice";
   import { tooltip } from "./tooltip";
+  import WidthControl from "./WidthControl.svelte";
+  import WidthMenu from "./WidthMenu.svelte";
 
   let {
     choice,
     layout,
-    widthLabel = "Width",
     oncolor,
     onwidth,
+    onpreview = () => {},
     onkind = () => {},
     onfill = () => {},
     onoutline = () => {},
@@ -28,9 +30,10 @@
   }: {
     choice: StyleChoice;
     layout: "bar" | "panel";
-    widthLabel?: string;
     oncolor: (value: string) => void;
     onwidth: (value: number) => void;
+    /** Shows a width on the objects while the width control is dragged; null ends it. */
+    onpreview?: (value: number | null) => void;
     onkind?: (value: ShapeKind) => void;
     /** A fill colour, or null for none. */
     onfill?: (value: string | null) => void;
@@ -49,6 +52,7 @@
   const startChoices: Choice[] = HEAD_SHAPES.map((h) => ({ value: h.value, name: h.name, icon: headIcon("start", h.value) }));
   const endChoices: Choice[] = HEAD_SHAPES.map((h) => ({ value: h.value, name: h.name, icon: headIcon("end", h.value) }));
   const routeChoices: Choice[] = ROUTES.map((r) => ({ value: r.value, name: r.name, icon: routeIcon(r.value) }));
+  const sizeChoices: Choice[] = TEXT_SIZES.map((t) => ({ value: String(t.value), name: t.name }));
 
 
   let colors = $derived(choice.kind === "note" ? NOTE_COLORS : COLORS);
@@ -85,20 +89,16 @@
   </div>
 {/snippet}
 
-{#snippet widths()}
-  <div class="ui-segments" role="group" aria-label="Width">
-    {#each WIDTHS as w (w.value)}
-      <button
-        type="button"
-        use:tooltip={{ label: w.name }}
-        aria-label={w.name}
-        aria-pressed={choice.width === w.value}
-        onmousedown={keepFocus}
-        onclick={() => onwidth(w.value)}
-      >
-        <span class="ui-stroke" style:height="{Math.max(1, w.value * 0.75)}px"></span>
-      </button>
-    {/each}
+{#snippet textSizes(size: number | null)}
+  <div class="ui-row style-row">
+    <span class="ui-key">Text size</span>
+    <div class="ui-segments" role="group" aria-label="Text size">
+      {#each TEXT_SIZES as t (t.value)}
+        <button type="button" use:tooltip={{ label: t.name }} aria-label="{t.name} text" aria-pressed={size === t.value} onmousedown={keepFocus} onclick={() => ontextsize(t.value)}>
+          <span class="size" style:font-size="{t.value / 2.4}px">A</span>
+        </button>
+      {/each}
+    </div>
   </div>
 {/snippet}
 
@@ -129,9 +129,15 @@
     <span class="ui-divider"></span>
   {/if}
   {@render swatches()}
-  {#if choice.kind === "line"}
+  {#if choice.kind === "line" && choice.widths}
     <span class="ui-divider"></span>
-    {@render widths()}
+    <WidthMenu value={choice.width} {onwidth} {onpreview} />
+  {:else if choice.kind === "line" && choice.texts}
+    {@const size = choice.texts.size}
+    <span class="ui-divider"></span>
+    <ChoiceMenu label="Text size" tip={{ label: "Text size", detail: sizeChoices.find((c) => c.value === String(size))?.name ?? "Mixed" }} items={sizeChoices} selected={size === null ? null : String(size)} onpick={(v) => ontextsize(Number(v))} triggerClass="ui-icon-btn ui-small menu-btn">
+      {#snippet trigger()}<span class="size" style:font-size="{(size ?? 24) / 2.4}px">A</span><Icon name="chevronDown" size={10} />{/snippet}
+    </ChoiceMenu>
   {/if}
 {:else if choice.kind}
   {#if shape}
@@ -150,11 +156,14 @@
     <span class="ui-key">{choice.kind === "note" ? "Fill" : "Colour"}</span>
     {@render swatches()}
   </div>
-  {#if choice.kind === "line"}
+  {#if choice.kind === "line" && choice.widths}
     <div class="ui-row style-row">
-      <span class="ui-key">{widthLabel}</span>
-      {@render widths()}
+      <span class="ui-key">Width</span>
+      <WidthControl value={choice.width} {onwidth} {onpreview} />
     </div>
+  {/if}
+  {#if choice.texts && !shape?.text}
+    {@render textSizes(choice.texts.size)}
   {/if}
   {#if connector}
     {@const c = connector}
@@ -222,16 +231,7 @@
     </div>
     {#if shape.text}
       {@const text = shape.text}
-      <div class="ui-row style-row">
-        <span class="ui-key">Text size</span>
-        <div class="ui-segments" role="group" aria-label="Text size">
-          {#each TEXT_SIZES as t (t.value)}
-            <button type="button" use:tooltip={{ label: t.name }} aria-label="{t.name} text" aria-pressed={text.size === t.value} onmousedown={keepFocus} onclick={() => ontextsize(t.value)}>
-              <span class="size" style:font-size="{t.value / 2.4}px">A</span>
-            </button>
-          {/each}
-        </div>
-      </div>
+      {@render textSizes(text.size)}
       <div class="ui-row style-row">
         <span class="ui-key">Text fit</span>
         <div class="ui-segments" role="group" aria-label="Text fit">

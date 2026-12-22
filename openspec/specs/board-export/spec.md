@@ -35,7 +35,8 @@ too.
 - **THEN** the rectangle is still on the board and selected, and the tool has not changed
 
 ### Requirement: What is exported
-When objects are selected, an export SHALL hold only the selected objects; otherwise it SHALL
+When objects are selected, an export SHALL hold only the selected objects, and
+with a frame everything in it; otherwise it SHALL
 hold the whole board. Objects SHALL appear in their drawing order. Selection outlines,
 handles, the pointer and the lasso SHALL NOT appear in the image.
 
@@ -46,6 +47,10 @@ handles, the pointer and the lasso SHALL NOT appear in the image.
 #### Scenario: Nothing selected
 - **WHEN** the board has a red rectangle and a blue ellipse, nothing is selected, and the user downloads a PNG
 - **THEN** the image shows both
+
+#### Scenario: Export one frame
+- **WHEN** the board has a frame with a note and a rectangle outside, and the user selects the frame and downloads an SVG
+- **THEN** the image holds the frame with its name and the note, and not the rectangle
 
 ### Requirement: An empty board
 When the board has no objects, export SHALL show a message that there is nothing to export and
@@ -165,16 +170,25 @@ SHALL NOT change whether the board has unsaved changes.
 - **THEN** the title shows no unsaved mark
 
 ### Requirement: Images in an SVG
-In an SVG, an image SHALL be its picture, held inside the SVG file, scaled to the image's box,
-so that the file shows it without malzeit and without network access.
+In an SVG, an image SHALL be its picture, held inside the SVG file, placed as the image's mode
+places it and cut off at the image's box, so that the file shows it as the board does, without
+malzeit and without network access.
 
 #### Scenario: An image in an SVG
 - **WHEN** the user exports a board with a pasted screenshot as SVG and opens the file without network access
 - **THEN** the SVG shows the screenshot in the image's place
 
+#### Scenario: A cropped image in an SVG
+- **WHEN** the user exports a board with an image whose picture was moved left while cropping as SVG
+- **THEN** the SVG shows the part of the picture that the board shows, and nothing outside the image's box
+
 ### Requirement: The grid is not exported
-An exported image SHALL NOT show the grid.
+An exported image SHALL NOT show the grid, nor the grids of frames.
 
 #### Scenario: Export with the grid on
 - **WHEN** the grid is on and the user exports a board with one rectangle as SVG
 - **THEN** the image shows the rectangle alone
+
+#### Scenario: Export a frame with columns
+- **WHEN** the user exports a board with a frame that has a grid of red columns as SVG
+- **THEN** the image shows the frame with its name, and no columns

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkedObject, FORMAT_VERSION, MAX_SOURCE, parseBoard, readStored, serializeBoard, storedForm } from "../src/engine/format";
+import { checkedObject, FORMAT_VERSION, parseBoard, readStored, serializeBoard, storedForm } from "../src/engine/format";
+import { MAX_SOURCE } from "../src/engine/mermaid";
 import { encodePoints } from "../src/engine/strokes";
 import { pictureFrom, toBase64, type Picture } from "../src/engine/picture";
 import type { BoardObject, ImageObject, ConnectorObject, ShapeObject } from "../src/engine/types";
@@ -102,7 +103,7 @@ describe("serializeBoard and parseBoard", () => {
 
   it("refuse a newer version", () => {
     expect(parseBoard(JSON.stringify({ malzeit: FORMAT_VERSION + 1, objects: [rect] }))).toEqual({ error: "newer" });
-    expect(FORMAT_VERSION).toBe(9);
+    expect(FORMAT_VERSION).toBe(12);
   });
 
   it("refuse an object malzeit cannot draw, and two objects with one id", () => {

@@ -5,7 +5,7 @@ import { FONT_FAMILY, LINE_HEIGHT } from "../text";
 export interface FieldOwner {
   /** Puts the field in place; called when its text changes. */
   place(): void;
-  /** Ends writing: on Escape, and when the focus moves to another part of the page. */
+  /** Ends writing: on Escape, on Enter in a field of one line, and when the focus moves to another part of the page. */
   finish(): void;
 }
 
@@ -14,6 +14,8 @@ export interface FieldOptions {
   label: string;
   /** Whether lines wrap at the field's width (a note) or only at typed breaks (a text). */
   wrap: boolean;
+  /** Whether Enter ends writing instead of starting a line. */
+  oneLine?: boolean;
 }
 
 export class EditField {
@@ -45,7 +47,7 @@ export class EditField {
     });
     field.addEventListener("input", () => owner.place());
     field.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" || (options.oneLine && e.key === "Enter" && !e.isComposing)) {
         e.preventDefault();
         owner.finish();
       }

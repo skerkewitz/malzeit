@@ -1,6 +1,8 @@
 // The six kinds of shape, described once for a box: the outline to draw, the polygon to hit
 // test and stick to, the SVG path, and the area their text is laid out in (shape-tools and
 // shape-text specs, design of add-shapes, "One outline per kind").
+import { boxOf, type Box } from "./box";
+import { polySegs, sample, type Seg } from "./path";
 import { LINE_HEIGHT, type Measure } from "./text";
 import { blockHeight, layoutText, type TextLayout } from "./textLayout";
 import type { ShapeKind, ShapeObject, TextFit } from "./types";
@@ -76,21 +78,11 @@ export function dashPattern(o: ShapeObject): number[] {
   return [];
 }
 
-/** One step of a path: move, line, cubic curve or close. */
-export type Seg = { op: "M" | "L"; p: [number, number] } | { op: "C"; p: [number, number, number, number, number, number] } | { op: "Z" };
-
 export interface ShapePaths {
   /** The closed outline, which is filled and stroked. */
   outline: Seg[];
   /** Lines drawn over the fill only, such as the front of a cylinder's top. */
   detail: Seg[];
-}
-
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
 }
 
 type ShapeBox = Pick<ShapeObject, "shape" | "x" | "y" | "w" | "h">;
@@ -117,13 +109,6 @@ function arc(out: Seg[], cx: number, cy: number, rx: number, ry: number, a0: num
       ],
     });
   }
-}
-
-function polygonSegs(points: number[]): Seg[] {
-  const out: Seg[] = [];
-  for (let i = 0; i + 1 < points.length; i += 2) out.push({ op: i === 0 ? "M" : "L", p: [points[i], points[i + 1]] });
-  out.push({ op: "Z" });
-  return out;
 }
 
 /** The corner radius of a rounded box. */
@@ -190,7 +175,7 @@ function cloudFor(aspect: number): Cloud {
     arc(raw, mx, my, r, r, a0, outward ? a0 + Math.PI : a0 - Math.PI, k === 0);
   }
   raw.push({ op: "Z" });
-  const box = boxOfPoints(sample(raw));
+  const box = boxOf(sample(raw));
   const sx = 1 / (box.w || 1);
   const sy = 1 / (box.h || 1);
   const map = (x: number, y: number): [number, number] => [(x - box.x) * sx, (y - box.y) * sy];
@@ -204,6 +189,7 @@ function mapSegs(segs: Seg[], map: (x: number, y: number) => [number, number]): 
   return segs.map((s): Seg => {
     if (s.op === "Z") return s;
     if (s.op === "C") return { op: "C", p: [...map(s.p[0], s.p[1]), ...map(s.p[2], s.p[3]), ...map(s.p[4], s.p[5])] };
+    if (s.op === "Q") return { op: "Q", p: [...map(s.p[0], s.p[1]), ...map(s.p[2], s.p[3])] };
     return { op: s.op, p: map(s.p[0], s.p[1]) };
   });
 }
@@ -215,9 +201,9 @@ export function shapePaths(o: ShapeBox): ShapePaths {
   const cy = y + h / 2;
   switch (o.shape) {
     case "rect":
-      return { outline: polygonSegs([x, y, x + w, y, x + w, y + h, x, y + h]), detail: [] };
+      return { outline: polySegs([x, y, x + w, y, x + w, y + h, x, y + h], true), detail: [] };
     case "diamond":
-      return { outline: polygonSegs([cx, y, x + w, cy, cx, y + h, x, cy]), detail: [] };
+      return { outline: polySegs([cx, y, x + w, cy, cx, y + h, x, cy], true), detail: [] };
     case "ellipse": {
       const out: Seg[] = [];
       arc(out, cx, cy, w / 2, h / 2, 0, Math.PI * 2, true);
@@ -249,52 +235,11 @@ export function shapePaths(o: ShapeBox): ShapePaths {
       return { outline: out, detail };
     }
     case "cloud": {
-      if (w <= 0 || h <= 0) return { outline: polygonSegs([x, y, x + w, y, x + w, y + h, x, y + h]), detail: [] };
+      if (w <= 0 || h <= 0) return { outline: polySegs([x, y, x + w, y, x + w, y + h, x, y + h], true), detail: [] };
       const cloud = cloudFor(w / h);
       return { outline: mapSegs(cloud.outline, (u, v) => [x + u * w, y + v * h]), detail: [] };
     }
   }
-}
-
-/** Steps per cubic curve when a path is cut into a polygon. */
-const CURVE_STEPS = 12;
-
-/** The points along `segs` as a flat list x0, y0, x1, y1, ..., curves cut into short lines;
- * closing steps add no point. */
-export function sample(segs: Seg[]): number[] {
-  const out: number[] = [];
-  let px = 0;
-  let py = 0;
-  for (const s of segs) {
-    if (s.op === "M" || s.op === "L") {
-      [px, py] = s.p;
-      out.push(px, py);
-    } else if (s.op === "C") {
-      const [x1, y1, x2, y2, x3, y3] = s.p;
-      for (let i = 1; i <= CURVE_STEPS; i++) {
-        const t = i / CURVE_STEPS;
-        const u = 1 - t;
-        out.push(u * u * u * px + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3, u * u * u * py + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3);
-      }
-      px = x3;
-      py = y3;
-    }
-  }
-  return out;
-}
-
-export function boxOfPoints(points: number[]): Box {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (let i = 0; i + 1 < points.length; i += 2) {
-    minX = Math.min(minX, points[i]);
-    maxX = Math.max(maxX, points[i]);
-    minY = Math.min(minY, points[i + 1]);
-    maxY = Math.max(maxY, points[i + 1]);
-  }
-  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
 }
 
 const polygons = new WeakMap<object, { outline: number[]; detail: number[] }>();
@@ -309,21 +254,6 @@ export function shapePolygon(o: ShapeObject): { outline: number[]; detail: numbe
     polygons.set(o, known);
   }
   return known;
-}
-
-/** Draws `segs` as the current path of a canvas context (or a Path2D). */
-export function tracePath(ctx: CanvasPath, segs: Seg[]): void {
-  for (const s of segs) {
-    if (s.op === "M") ctx.moveTo(...s.p);
-    else if (s.op === "L") ctx.lineTo(...s.p);
-    else if (s.op === "C") ctx.bezierCurveTo(...s.p);
-    else ctx.closePath();
-  }
-}
-
-/** `segs` as the `d` of an SVG path, each number written by `n`. */
-export function svgPath(segs: Seg[], n: (v: number) => string): string {
-  return segs.map((s) => (s.op === "Z" ? "Z" : `${s.op}${s.p.map(n).join(" ")}`)).join(" ");
 }
 
 /** The area a shape's text is laid out in: the part of the box inside its outline, less

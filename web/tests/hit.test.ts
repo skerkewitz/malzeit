@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { distanceToSegment, hits, insideShape } from "../src/engine/hit";
+import { distanceToSegment } from "../src/engine/box";
+import { hits, insideShape } from "../src/engine/hit";
 import type { Measure } from "../src/engine/text";
 import type { BoardObject } from "../src/engine/types";
 

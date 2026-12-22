@@ -1,6 +1,6 @@
 <script lang="ts">
   // The quick bars and their popovers (see Bar.svelte): the selection's bar, and the bars and
-  // Details popovers pinned for their own objects. A pinned panel goes away when it is
+  // Details and Grids popovers pinned for their own objects. A pinned panel goes away when it is
   // unpinned (a bar takes the popovers pinned from it along), when a tool other than Select
   // and Lasso is picked, and when its objects are gone, whoever removed them. Pins and places
   // last for the page visit only.
@@ -37,7 +37,7 @@
     key: number;
     /** The pinned bar it was opened from, or null for the selection's bar. */
     parent: number | null;
-    /** The image it shows. */
+    /** The image or frame it shows. */
     id: string;
     at: Point;
   }
@@ -81,7 +81,7 @@
 
   /** The selection already has a pinned bar: no second one for it. */
   let selectionPinned = $derived(bars.some((b) => sameSet(b.ids, selection)));
-  let pinnedImages = $derived(new Set(popovers.map((p) => p.id)));
+  let pinnedPopovers = $derived(new Set(popovers.map((p) => p.id)));
 
   function pinLive(at: Point | null): void {
     if (!at || !selection.length) return;
@@ -101,7 +101,7 @@
   let flashing: number | null = $state(null);
   let flashTimer = 0;
 
-  /** Brings the pinned popover of image `id` to the front, drawn last, with a short highlight. */
+  /** Brings the pinned popover of image or frame `id` to the front, drawn last, with a short highlight. */
   function showPinned(id: string): void {
     const found = popovers.find((p) => p.id === id);
     if (!found) return;
@@ -126,7 +126,7 @@
     pinned={true}
     at={b.at}
     {area}
-    {pinnedImages}
+    {pinnedPopovers}
     onmove={(at) => (b.at = at)}
     onpin={() => unpin(b.key)}
     onpinpopover={(id, at) => pinPopover(b.key, id, at)}
@@ -157,7 +157,7 @@
   at={liveAt}
   {area}
   hidden={selectionPinned}
-  {pinnedImages}
+  {pinnedPopovers}
   onmove={(at) => (liveAt = at)}
   onpin={pinLive}
   onpinpopover={(id, at) => pinPopover(null, id, at)}
