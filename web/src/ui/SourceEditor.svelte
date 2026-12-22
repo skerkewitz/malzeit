@@ -7,6 +7,7 @@
   import type { Area, Engine } from "../engine";
   import { popoverPlace } from "./placement";
   import { editSource, type SourceEditing } from "./sourceEditing";
+  import SourceField from "./SourceField.svelte";
 
   let {
     engine,
@@ -24,13 +25,16 @@
   } = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
-  let area: HTMLTextAreaElement | undefined = $state();
-  let text = $state("");
+  let field: SourceField | undefined = $state();
+  let text = $state(sourceOf());
   let editing: SourceEditing | null = null;
 
-  onMount(() => {
+  function sourceOf(): string {
     const diagram = engine.getObjects().find((o) => o.id === id);
-    text = diagram?.type === "mermaid" ? diagram.source : "";
+    return diagram?.type === "mermaid" ? diagram.source : "";
+  }
+
+  onMount(() => {
     editing = editSource(engine, id);
     dialog?.showModal();
     if (dialog && near) {
@@ -41,8 +45,8 @@
       const covers = at.x < near.x + near.w && at.x + rect.width > near.x && at.y < near.y + near.h && at.y + rect.height > near.y;
       if (!covers) Object.assign(dialog.style, { margin: "0", left: `${at.x}px`, top: `${at.y}px` });
     }
-    area?.focus();
-    area?.setSelectionRange(text.length, text.length);
+    // Last: showing the dialog puts the focus on its first button.
+    field?.focusEnd();
   });
 
   function close(): void {
@@ -83,7 +87,7 @@
     <h2 id="source-title">Mermaid source</h2>
     <button type="button" onclick={close}>Close</button>
   </header>
-  <textarea bind:this={area} aria-label="Mermaid source" spellcheck="false" bind:value={text} oninput={() => editing?.input(text)}></textarea>
+  <SourceField bind:this={field} bind:value={text} {error} oninput={() => editing?.input(text)} />
   {#if error}
     <pre class="error" role="status">{error}</pre>
   {/if}
@@ -140,16 +144,6 @@
     background: var(--ui-surface);
     font: inherit;
     cursor: pointer;
-  }
-
-  textarea {
-    flex: 1;
-    min-height: 0;
-    padding: 8px;
-    border: 1px solid var(--ui-edge-strong);
-    border-radius: 6px;
-    font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    resize: none;
   }
 
   .error {

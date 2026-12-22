@@ -8,6 +8,7 @@ import { gridOf, isObject } from "./grid";
 import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
+import { withConnectorText } from "./connectorText";
 import { grown } from "./shapes";
 import { realigned, reconnected, recoloured, refilled, refitted, rekept, remarked, reoutlined, reradiused, reshaped, retextSized, rewidened, type ConnectorStyle, type RadiusChange } from "./style";
 import type { Measure } from "./text";
@@ -28,7 +29,7 @@ export interface StyleChanges {
   textSize?: number;
   textFit?: TextFit;
   textAlign?: TextAlign;
-  /** Whether notes, shapes and texts read their text as Markdown. */
+  /** Whether notes, shapes, connectors and texts read their text as Markdown. */
   markdown?: boolean;
   /** Keep proportions, for shapes, images and notes. */
   keepRatio?: boolean;
@@ -71,6 +72,12 @@ export function restyle(objects: readonly BoardObject[], ids: ReadonlySet<string
     // A shape that grows stays as tall as its text needs, also in another kind or size.
     return after.type === "shape" && after !== before ? grown(after, measure) : after;
   });
+}
+
+/** Puts `text` on the line of the connectors `ids`, in place of the one there (connector-text spec,
+ * "Words for a new arrow"). */
+export function label(objects: readonly BoardObject[], ids: ReadonlySet<string>, text: string): Op | null {
+  return updated(objects, ids, (o) => (o.type === "connector" ? withConnectorText(o, "text", text) : o));
 }
 
 /** Takes the objects `ids` off the board, frames with everything in them that is not locked. */

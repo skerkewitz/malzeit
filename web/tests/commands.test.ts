@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyOp, Board, type Op } from "../src/engine/board";
-import { add, remove, replaceAll, restyle } from "../src/engine/commands";
+import { add, label, remove, replaceAll, restyle } from "../src/engine/commands";
 import { TEXT_SIZES } from "../src/engine/shapes";
 import { COLORS, NOTE_COLORS } from "../src/engine/style";
 import type { BoardObject } from "../src/engine/types";
@@ -14,6 +14,18 @@ function after(objects: BoardObject[], op: Op | null): BoardObject[] {
   if (op) applyOp(out, op);
   return out;
 }
+
+describe("label", () => {
+  it("puts the text on the line of the connectors that are not locked, as one operation", () => {
+    const objects = [segment("a", 0, 0, 100, 0), { ...segment("b", 0, 9, 100, 9), text: "no", startText: "1", textAt: 0.3 } as BoardObject, { ...segment("c", 0, 0, 9, 9), locked: true } as BoardObject, box("d", 0, 0)];
+    const op = label(objects, new Set(["a", "b", "c", "d"]), "reads");
+    expect(op).toMatchObject({ kind: "update", items: [{ after: { id: "a", text: "reads" } }, { after: { id: "b", text: "reads", startText: "1", textAt: 0.3 } }] });
+  });
+
+  it("gives nothing for the text that is there", () => {
+    expect(label([{ ...segment("a", 0, 0, 100, 0), text: "no" } as BoardObject], new Set(["a"]), "no")).toBeNull();
+  });
+});
 
 describe("restyle", () => {
   it("changes only the given objects, and only those that take the style", () => {

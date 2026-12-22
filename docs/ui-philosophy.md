@@ -35,14 +35,21 @@ The toolbar stays short, and a sketch that needs many boxes of one kind needs on
 
 **The active tool's choices in a row below the toolbar.** While the pen, the shape tool or the
 connector tool is active, a second row hangs centred below the toolbar, in the look of a
-floating panel, with that tool's choices all visible: the six shapes, Square and Circle; Line, Arrow and the three
-routes for new connectors; the pen's six colours, its width and the recognition switch. One
+floating panel, with that tool's choices all visible: the six shapes, Square and Circle; Line, Arrow, the three
+routes for new connectors and the words for arrows; the pen's six colours, its width and the recognition switch. One
 click picks, the chosen ones look pressed, and the row goes away with another tool. The small
 arrow beside the pen, shape and connector buttons picks the tool and so opens its row; it
 opens no menu. The row is a shortcut to the inspector's tool section, which stays the full
 view: both show the same style, and fills, outlines and heads are only in the inspector. The
 recognition switch is one switch shown in two places, at the end of the toolbar and in the
 pen's row.
+
+The words in the connector tool's row are the one part that is about an object already drawn: a click
+puts a word on the arrow drawn last. They are grey while there is none, so that nothing moves when they
+can be used, and grey words still have a tooltip, which says what to do first. They stand there and
+not beside the arrow, where they would lie over the drawing and in the way of the next arrow
+(ADR-6HXDHHVG). They are not in the inspector's tool section. An offer that follows an action goes into a
+fixed place like this one, and never takes a press or a letter key from the next action.
 
 The Mermaid button is no tool, but it has a row too: the six diagram types to start from. It takes
 the place of the active tool's row until a type is picked or the row is closed, and leaves the tool
@@ -80,27 +87,28 @@ grey and flat, in one look shared through the custom properties in `web/src/ui/g
 the dialogs share its `.ui-dialog` class as well, and a floating panel `.ui-panel`.
 Nothing is coloured to draw attention: Share is a plain button in the inspector's header, not
 a call to action. Colour on the controls means a state, such as the active tool or a pinned
-panel.
+panel. The text in the Mermaid source editor is the exception: its colours tell keywords, names
+and arrows apart (ADR-6HXBGJKS).
 
 **Two views of the same object: the inspector is the full one, the quick bar the short one.**
 The inspector shows everything about the selection, or about the next object of the active tool
 when nothing is selected. The quick bar holds what is changed most often, the line colour and the width (the text size for texts) or
-the note colours, for shapes also their kind and fill (and the corners when all are rectangles), for connectors their heads and route, and leads to the rest through Details or Edit
+the note colours, for shapes also their kind and fill (and the corners when all are rectangles), for connectors their heads, route and word, and leads to the rest through Details or Edit
 source. The quick bar's colours, width, text size, shape kinds, fills, corners, image details and diagram source
 are also in the inspector, where a connector's eight heads stand in two rows of four, and Delete is also the Delete key, so nothing is reachable only from
-the bar; each item of the More menu is also a key or a button on the bar. A shape's outline style, a connector's line style, text size and text fit are changed less
+the bar; each item of the More menu is also a key, a button on the bar or a double-click on the object. A shape's outline style, a connector's line style, the text size of both and a shape's text fit are changed less
 often and are only in the inspector. The inspector's Corners row, below the outline, holds the
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
 only four steps. The inspector's shapes stand in two rows of four, as a connector's heads do.
 Keep proportions is a checkbox in a Size section of its own, below the style, since it is shared
 by shapes, images and notes and set seldom; it is not in the quick bar. The Markdown switch,
 two buttons Markdown and Plain, is changed seldom and is only in the inspector too: for notes below
-the note colours, for shapes and texts with their other text settings. There a shape's text
+the note colours, for shapes, connectors and texts with their other text settings. There a shape's text
 alignment, left or centre, stands between the text size and the text fit.
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
-clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, Edit mind map, Edit source, Rename), then
+clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Rename), then
 arranging (Group, Ungroup or Remove frame, the drawing order, Lock), then export, and Delete last. A new action
 on a selection, such as copying a style,
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
@@ -178,7 +186,7 @@ Every control gets a tooltip (`use:tooltip` in `web/src/ui/tooltip.ts`), never a
 Something on the board that does more than its object, such as a link in a note, gets the same
 tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link
 (ADR-6HWPPGJK) and ticks a box of a checklist (ADR-6HX080GS), so that a plain click still picks
-the note.
+the object.
 
 Its icon comes from [Lucide](https://lucide.dev), the set the other standard icons come from
 (ADR-6HVT2XQS): `python3 dev/lucide_icon.py name=lucide-name.svg` turns the icon's SVG from the

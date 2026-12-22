@@ -21,6 +21,7 @@ certain.
 | Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Six light fills, dashed and dotted outlines and connectors, 6 colours, widths from 0.5 to 50 with ten stops; no opacity control |
 | Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
 | Arrows that stick to shapes | Yes | Yes | Yes | Yes |
+| Text on connectors | Yes | Yes | Yes | Yes: one on the line, which can be dragged along it, and one at each end; with Markdown. Seven words are offered for a new arrow (ADR-6HXDHHVG) |
 | Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with eight heads; straight and curved run through control points added by dragging a segment's handle, elbows go round things by dragging their segments |
 | Shape recognition | Yes | Not known | No | **Yes: live, and tidy-up afterwards** |
 | Eraser | Yes | Yes | Yes | Yes, whole objects |
@@ -86,7 +87,7 @@ Nothing is left: everything planned for the second version is built.
 | Feature | Notes |
 |---|---|
 | Libraries | Shape libraries with wireframe pieces (window, button, input), BPMN and architecture shapes. Could be a killer feature. One mechanism covers all of them, so BPMN does not go into the core. It needs the shapes and grouping of the second version, which are built. |
-| Formatted text | Markdown in sticky notes, shapes and texts is built, with a switch per object between Markdown and plain text, on a text layout of its own (ADR-6HVXRQRS), with Ctrl+B, Ctrl+I and Enter in lists to help while writing (ADR-6HVZZK1N). Links open on Ctrl+click, for `http`, `https` and `mailto` addresses only (ADR-6HWPPGJK). A shape's text is centred or aligned left (ADR-6HWXVPPZ). Ctrl+click also ticks a box of a checklist in a note, and two people can tick different boxes at once (ADR-6HX080GS); boxes in shapes and texts are not ticked yet. Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. |
+| Formatted text | Markdown in sticky notes, shapes, texts and on connectors is built, with a switch per object between Markdown and plain text, on a text layout of its own (ADR-6HVXRQRS), with Ctrl+B, Ctrl+I and Enter in lists to help while writing (ADR-6HVZZK1N). Links open on Ctrl+click, for `http`, `https` and `mailto` addresses only (ADR-6HWPPGJK). A shape's text is centred or aligned left (ADR-6HWXVPPZ). Ctrl+click also ticks a box of a checklist, in notes, shapes and texts alike (ADR-6HXAY505), and two people can tick different boxes at once (ADR-6HX080GS); boxes on connectors are not ticked (ADR-6HXBF8E1). Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. |
 | Search | Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one. |
 | Comments | Would be nice. People in a call can talk, and a sticky note does much of the job, so it is not urgent. How it should work is open. |
 | Voting, timer, stamps | Nice to have. |
@@ -100,7 +101,7 @@ Nothing is left: everything planned for the second version is built.
 | Feature | Notes |
 |---|---|
 | Shape recognition | Works for lines, arrows, lines with corners, rectangles and ellipses, but not yet for the newer shapes (diamond, cylinder, cloud, rounded box). It can learn them later (issue #94). |
-| Mermaid | All diagram types work and the source stays editable, but diagrams other than mind maps cannot be styled. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; a flowchart is next in line for such an editor (issue #194), and #95 lists the later ones. It would also help to convert a diagram into shapes, now that malzeit has the shapes for it. |
+| Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours but without suggestions (issue #193), but diagrams other than mind maps cannot be styled. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; #95 lists those that may get such an editor later. A flowchart gets none: it is to be converted into shapes and connectors (issue #96), edited like everything else on the board, and converted back into Mermaid source when wanted (#211) (ADR-6HX9EB3K). The labels of its arrows become the text on a connector's line, which is built (ADR-6HXBF8E1). |
 
 ### Unclear
 

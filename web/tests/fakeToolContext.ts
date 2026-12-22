@@ -86,6 +86,13 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
       opened.push(`shape text ${id}`);
       return writer;
     },
+    openConnectorText(id, place) {
+      opened.push(`${place} of ${id}`);
+      return writer;
+    },
+    offerWords(id) {
+      opened.push(`words for ${id}`);
+    },
     openFrameName(id) {
       opened.push(`frame name ${id}`);
       return writer;

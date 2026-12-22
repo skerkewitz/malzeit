@@ -104,4 +104,12 @@ describe("arrowFrom", () => {
     expect(arrowFrom(line, "start", "a")).toMatchObject({ x1: 200, x2: 0, endHead: "arrow", via: [{ t: 0.75, dx: 0, dy: 40 }] });
     expect(arrowFrom(line, "end", "a").via).toEqual(line.via);
   });
+
+  it("keeps each text of a line it turns round where it is on the board (connector-text spec, 'Texts follow the connector')", () => {
+    const line: ConnectorObject = { id: "l", type: "connector", x1: 0, y1: 0, x2: 200, y2: 0, color: "#1e1e1e", width: 3, startText: "1", text: "reads", textAt: 0.75, markdown: true };
+    const turned = arrowFrom(line, "start", "a");
+    expect(turned).toMatchObject({ endText: "1", text: "reads", textAt: 0.25, markdown: true });
+    expect(turned).not.toHaveProperty("startText");
+    expect(arrowFrom(line, "end", "a")).toMatchObject({ startText: "1", text: "reads", textAt: 0.75 });
+  });
 });

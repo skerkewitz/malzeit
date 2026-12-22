@@ -1,6 +1,7 @@
 // Markdown in shapes and texts (shape-text and text-tool specs), the alignment of a shape's text,
 // their controls in the inspector and their place in files. The board's hook gives the formatted
 // text in its place, since the tests read no glyphs (web/CLAUDE.md).
+import { FORMAT_VERSION } from "../src/engine/format";
 import { Board, expect, test, toolbar } from "./fixtures";
 import { openFile, save } from "./files";
 
@@ -295,7 +296,7 @@ test("Shape text comes back: a left-aligned Markdown rectangle and a plain text 
   const plain = await text(board, "**off**", 300, 500);
   const objects = await board.objects();
   const { name, data } = await save(board);
-  expect(data.malzeit).toBe(14);
+  expect(data.malzeit).toBe(FORMAT_VERSION);
   const context = await browser.newContext({ baseURL: baseURL! });
   const other = new Board(await context.newPage());
   await other.page.goto("/?test");

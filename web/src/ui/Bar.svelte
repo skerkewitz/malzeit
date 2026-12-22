@@ -11,6 +11,8 @@
   import { untrack } from "svelte";
   import { isMindmap, type Area, type ArrangeCommand, type BoardObject, type ConnectorStyle, type Engine, type EngineState, type RadiusChange, type ShapeEntry } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
+  import { ARROW_RULE, ARROW_WORDS } from "./arrowWords";
+  import ChoiceMenu, { type Choice } from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
   import DetailsPopover, { subjectOf } from "./DetailsPopover.svelte";
   import { KEYS, keyLabel } from "./keys";
@@ -141,6 +143,22 @@
     else engine.restyleObjects(ids, { connector: value });
   }
 
+  // --- the words for connectors (quick-bar spec, "Connectors in the quick bar") ----------------
+
+  /** Writing one's own word opens the text of a connector, so it is offered for one alone. */
+  const OWN = "own word";
+  let words: Choice[] = $derived([...ARROW_WORDS.map((word) => ({ value: word, name: word })), ...(ids.length === 1 ? [{ value: OWN, name: "Own…", key: "Enter" }] : [])]);
+  /** The text on the line that all the connectors share. */
+  let word = $derived.by(() => {
+    const texts = new Set(objects.map((o) => (o.type === "connector" ? o.text : undefined)));
+    return texts.size === 1 ? ([...texts][0] ?? null) : null;
+  });
+
+  function pickWord(value: string): void {
+    if (value === OWN) engine.writeText(ids[0]);
+    else engine.labelConnectors(ids, value);
+  }
+
   // --- the More menu (quick-bar spec, "The More menu") ---------------------------------------
   // Clipboard actions first, then editing, then arranging, then export, and Delete last; actions
   // to come on a selection join the group they belong to (ui-philosophy). Locked objects have
@@ -163,6 +181,14 @@
     if (locked) return [copy, duplicate, { label: "Unlock", icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, toFile];
     const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate];
     if (writable) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(writable) });
+    if (only?.type === "connector") {
+      const { id } = only;
+      items.push(
+        { label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(id) },
+        { label: "Edit text at start", icon: "edit", keys: "", group: 1, run: () => engine.writeText(id, "startText") },
+        { label: "Edit text at end", icon: "edit", keys: "", group: 1, run: () => engine.writeText(id, "endText") },
+      );
+    }
     if (diagram && isMindmap(diagram.source)) items.push({ label: "Edit mind map", icon: "mermaid", keys: "", group: 1, run: () => onmindmap(diagram.id) });
     if (diagram) items.push({ label: "Edit source", icon: "code", keys: "", group: 1, run: () => oneditor(diagram.id) });
     if (frame) items.push({ label: "Rename", icon: "edit", keys: KEYS.rename, group: 1, run: () => engine.writeText(frame.id) });
@@ -284,6 +310,11 @@
       </button>
     {:else}
       <StyleControls choice={style} layout="bar" colorMenu oncolor={setColor} onwidth={setWidth} onpreview={(w) => engine.previewWidth(w, ids)} ontextsize={setTextSize} onkind={setKind} onfill={setFill} onradius={setRadius} onconnector={setConnector} />
+      {#if style.onlyConnectors}
+        <ChoiceMenu label="Word" tip={{ label: "Word on the line", detail: ARROW_RULE }} items={words} selected={word} onpick={pickWord} triggerClass="ui-text-btn">
+          {#snippet trigger()}Word<Icon name="chevronDown" size={10} />{/snippet}
+        </ChoiceMenu>
+      {/if}
       {#if info.diagram}
         {@const diagram = info.diagram}
         {#if isMindmap(diagram.source)}

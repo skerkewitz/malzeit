@@ -2,6 +2,7 @@
 // shapes (drawing-style and shape-tools specs).
 import { cornersOf, DEFAULT_TEXT_SIZE, FILL_PATTERN, isEven, isRadius, isShapeEntry, kindOf, ROUNDED_RADIUS, storedCorners, TEXT_SIZES } from "./shapes";
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
+import { CONNECTOR_TEXT_SIZE } from "./connectorText";
 import { definitionOf } from "./objects";
 import { COLORS, isHeadShape, NOTE_COLORS } from "./palette";
 import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeEntry, TextAlign, TextFit } from "./types";
@@ -95,7 +96,8 @@ export interface Style {
   noteColor: string;
   /** Whether new notes read their text as Markdown (sticky-notes spec). */
   noteMarkdown: boolean;
-  /** Whether new shapes and texts read their text as Markdown (shape-text and text-tool specs). */
+  /** Whether new shapes, connectors and texts read their text as Markdown (shape-text, connector-text and
+   * text-tool specs). */
   textMarkdown: boolean;
   /** The fill of new shapes, null for none. */
   fill: string | null;
@@ -119,10 +121,10 @@ export function recoloured(object: BoardObject, color: string): BoardObject {
   return definitionOf(object).look === "line" ? ({ ...object, color } as BoardObject) : object;
 }
 
-/** A note, shape or text with Markdown on or off; anything else is left as it is (sticky-notes,
- * shape-text and text-tool specs, "Markdown switch"). */
+/** A note, shape, connector or text with Markdown on or off; anything else is left as it is
+ * (sticky-notes, shape-text, connector-text and text-tool specs, "Markdown switch"). */
 export function remarked(object: BoardObject, on: boolean): BoardObject {
-  if ((object.type !== "note" && object.type !== "shape" && object.type !== "text") || !!object.markdown === on) return object;
+  if ((object.type !== "note" && object.type !== "shape" && object.type !== "connector" && object.type !== "text") || !!object.markdown === on) return object;
   const next = { ...object };
   if (on) next.markdown = true;
   else delete next.markdown;
@@ -203,14 +205,14 @@ export function reoutlined(object: BoardObject, outline: OutlineStyle): BoardObj
   return next;
 }
 
-/** A text or a shape whose text has the size `size`, one of TEXT_SIZES; anything else is left as
+/** A text, or a shape or connector whose text has the size `size`, one of TEXT_SIZES; anything else is left as
  * it is. */
 export function retextSized(object: BoardObject, size: number): BoardObject {
   if (!TEXT_SIZES.some((s) => s.value === size)) return object;
   if (object.type === "text") return { ...object, size };
-  if (object.type !== "shape") return object;
+  if (object.type !== "shape" && object.type !== "connector") return object;
   const next = { ...object };
-  if (size === DEFAULT_TEXT_SIZE) delete next.textSize;
+  if (size === (object.type === "shape" ? DEFAULT_TEXT_SIZE : CONNECTOR_TEXT_SIZE)) delete next.textSize;
   else next.textSize = size;
   return next;
 }

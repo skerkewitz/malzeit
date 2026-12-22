@@ -219,6 +219,13 @@ export class Board {
     this.objects.splice(0, this.objects.length, ...inOrder(this.sharedList()));
   }
 
+  /** Shows the shared board's own object `id` again, after a change on screen that came to nothing,
+   * such as a field closed without a change. Another object, even an equal one, would count as work
+   * in progress, which undo and changes from the room leave as it is on screen. */
+  showShared(id: string): void {
+    this.settle(new Set([id]));
+  }
+
   /** The object `id` of the shared board, or null when it has none. */
   sharedObject(id: string): BoardObject | null {
     return this.sharedList().find((o) => o.id === id) ?? null;
@@ -244,7 +251,7 @@ export class Board {
   }
 
   /** Makes the objects on screen with the ids in `ids` the shared board's objects again, after
-   * a recorded change: the same values, without what others changed in between lost. */
+   * a recorded change or one that came to nothing: what others changed in between shows. */
   private settle(ids: Set<string>): void {
     const shared = this.sharedList();
     const byId = new Map(shared.map((o) => [o.id, o] as [string, BoardObject]));

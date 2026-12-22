@@ -124,7 +124,7 @@ describe("serializeBoard and parseBoard", () => {
 
   it("refuse a newer version", () => {
     expect(parseBoard(JSON.stringify({ malzeit: FORMAT_VERSION + 1, objects: [rect] }))).toEqual({ error: "newer" });
-    expect(FORMAT_VERSION).toBe(14);
+    expect(FORMAT_VERSION).toBe(15);
   });
 
   it("refuse an object malzeit cannot draw, and two objects with one id", () => {
@@ -293,5 +293,28 @@ describe("connectors in files (board-files spec, ADR-6HRP3AY2)", () => {
     const raw = { id: "a", type: "arrow", x1: 0, y1: 0, x2: 10, y2: 0, ...c, endHead: "none" };
     expect(checkedObject(raw)).toEqual({ id: "a", type: "connector", x1: 0, y1: 0, x2: 10, y2: 0, ...c });
     expect(checkedObject({ ...raw, endHead: "bar" })).toMatchObject({ endHead: "bar" });
+  });
+});
+
+describe("connector texts in files (board-files spec, 'Connector texts in a file')", () => {
+  const plain = { id: "k", type: "connector", x1: 0, y1: 0, x2: 300, y2: 0, ...c };
+
+  it("round-trip the texts with their place, size and Markdown", () => {
+    const full = { ...plain, text: "reads", startText: "1", endText: "n", textAt: 0.7, textSize: 36, markdown: true } as ConnectorObject;
+    expect(parseBoard(serializeBoard([full]))).toEqual({ objects: [full], pictures: [] });
+  });
+
+  it("leave out empty texts and defaults", () => {
+    expect(checkedObject({ ...plain, text: "", startText: "", endText: "", textAt: 0.5, textSize: 16, markdown: false })).toEqual(plain);
+  });
+
+  it("refuse texts that are none, and a place off the line", () => {
+    for (const bad of [{ text: 1 }, { startText: {} }, { endText: [] }, { textAt: 1.5 }, { textAt: -0.1 }, { textAt: "0.5" }, { textSize: 0 }, { markdown: "yes" }]) {
+      expect(checkedObject({ ...plain, ...bad }), JSON.stringify(bad)).toBeNull();
+    }
+  });
+
+  it("read a connector of format 14 without texts and with Markdown off", () => {
+    expect(parseBoard(JSON.stringify({ malzeit: 14, objects: [plain] }))).toEqual({ objects: [plain], pictures: [] });
   });
 });

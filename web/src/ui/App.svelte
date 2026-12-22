@@ -85,6 +85,7 @@
     image: null,
     frame: null,
     lastPicture: null,
+    offeredArrow: null,
   });
   const params = new URLSearchParams(location.search);
   /** The board's name: the last file opened or saved, without the extension. */
@@ -712,6 +713,7 @@
           diagramState: (id: string) => created.diagramState(id),
           noteLayout: (id: string) => created.formattedText(id)?.layout ?? null,
           formattedText: (id: string) => created.formattedText(id),
+          connectorLabels: (id: string) => created.connectorLabels(id),
           room: () => session?.people() ?? null,
           area: () => created.visibleArea(),
           picture: (name: string) => {

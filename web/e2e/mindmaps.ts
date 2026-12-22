@@ -139,13 +139,27 @@ export class MindmapPage {
 
   /** The text of each node Mermaid drew, from an exported SVG. */
   async drawnTexts(): Promise<string[]> {
+    return (await this.drawnRuns()).map((runs) => runs.map((r) => r.text).join("").replace(/\s+/g, " ").trim());
+  }
+
+  /** The text of each node as Mermaid drew it, in pieces with "bold", "italic" and "code". */
+  async drawnRuns(): Promise<{ text: string; style: string }[][]> {
     await this.page.keyboard.press("Control+Shift+E");
     const dialog = this.page.getByRole("dialog", { name: "Export" });
     const [file] = await Promise.all([this.page.waitForEvent("download"), dialog.getByRole("button", { name: "Download SVG" }).click()]);
     const svg = await readFile((await file.path())!, "utf8");
     return this.page.evaluate((svg) => {
       const parsed = new DOMParser().parseFromString(svg.replace(/<style[\s\S]*?<\/style>/g, "").replace(/\sstyle="[^"]*"/g, ""), "image/svg+xml");
-      return [...parsed.querySelectorAll("[data-ast]")].map((n) => n.textContent!.replace(/\s+/g, " ").trim());
+      return [...parsed.querySelectorAll("[data-ast]")].map((node) => {
+        const runs: { text: string; style: string }[] = [];
+        const texts = parsed.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) {
+          const has = (name: string, value: string) => texts.currentNode.parentElement!.closest(`[${name}="${value}"]`) !== null;
+          const style = [has("font-weight", "bold") && "bold", has("font-style", "italic") && "italic", has("font-family", "monospace") && "code"];
+          runs.push({ text: texts.currentNode.textContent!, style: style.filter(Boolean).join(" ") });
+        }
+        return runs;
+      });
     }, svg);
   }
 }

@@ -2,12 +2,12 @@
 // (selection and move-and-resize specs, design of add-selection).
 import type { Change } from "../board";
 import { elbowSegmentAt, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
+import { labelAt, placeToWrite, withTextAt } from "../connectorText";
 import { bindTo, followUps, heldOutside, outlinesIn, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
 import { isFrame, joins, withContents } from "../frames";
 import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
-import { noteFormatted } from "../note";
 import { definitionOf, keepsRatio } from "../objects";
 import { onTitle } from "../objects/frame";
 import { croppedTo, pictureBox, windowed } from "../objects/image";
@@ -17,7 +17,7 @@ import { grown } from "../shapes";
 import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
 import { placed } from "../box";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
-import type { BoardObject, ConnectorObject, FrameObject, ImageObject } from "../types";
+import type { BoardObject, ConnectorObject, FrameObject, ImageObject, TextPlace } from "../types";
 import { ERASER_REACH } from "./eraser";
 import { connectorHandles, cornersOf, drawHighlight, FRAME_GAP, HANDLE_REACH, selectedObjects, singleLine, widen } from "./handles";
 import { placesFreely, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
@@ -26,6 +26,8 @@ import { placesFreely, type Point, type TextTarget, type Tool, type ToolContext 
 export const CLICK_DISTANCE = 3;
 /** Within this many screen pixels a moved segment of an elbow lines up with a parallel one. */
 const LINE_UP = 6;
+/** Within this many screen pixels of the middle of its line, a dragged text goes there. */
+const MIDDLE_REACH = 6;
 /** The smallest side a resized selection keeps, in screen pixels. */
 export const MIN_SIZE = 8;
 
@@ -45,6 +47,9 @@ type Drag =
   /** A control point of `shaped`, which is `original` or `original` with the point just added;
    * nothing changes until the pointer has `moved` past a click. */
   | { kind: "point"; start: Point; original: ConnectorObject; shaped: ConnectorObject; index: number; grab: Point; moved: boolean }
+  /** The text on a connector's line, slid along it; `at` is where its middle was (connector-text
+   * spec, "Slide the text along the line"). */
+  | { kind: "label"; start: Point; original: ConnectorObject; at: Point }
   /** The picture of the image being cropped, moved (no `corner`) or scaled by a corner about
    * the opposite one, `anchor` (images spec, "Cropping"). */
   | { kind: "picture"; start: Point; original: ImageObject; at: Box; corner: Point | null; anchor: Point }
@@ -146,6 +151,12 @@ export class SelectTool implements Tool {
     switch (drag.kind) {
       case "pressed": {
         if (this.distance(drag.start, p) < CLICK_DISTANCE) return;
+        const label = this.labelDrag(drag.start, drag.id);
+        if (label) {
+          this.drag = label;
+          this.move(points, e);
+          return;
+        }
         // A connector stuck at an end is reshaped, not torn off (move-and-resize spec,
         // "Reshape a stuck connector by dragging it").
         const reshape = this.reshapeDrag(drag.start, drag.id);
@@ -184,6 +195,9 @@ export class SelectTool implements Tool {
         if (!drag.moved && this.distance(drag.start, p) < CLICK_DISTANCE) return;
         drag.moved = true;
         this.put([withPointMoved(drag.shaped, drag.index, { x: drag.grab.x + p.x - drag.start.x, y: drag.grab.y + p.y - drag.start.y })], false);
+        return;
+      case "label":
+        this.put([withTextAt(drag.original, { x: drag.at.x + p.x - drag.start.x, y: drag.at.y + p.y - drag.start.y }, this.freely ? 0 : MIDDLE_REACH / this.ctx.view().zoom)], false);
         return;
       case "picture":
         this.pictureTo(drag, p);
@@ -236,6 +250,7 @@ export class SelectTool implements Tool {
         return;
       case "end":
       case "point":
+      case "label":
         this.recordChanges([drag.original]);
         return;
       case "box":
@@ -273,7 +288,7 @@ export class SelectTool implements Tool {
     this.guides = [];
     this.entered = [];
     if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
-    else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "picture") this.restore([drag.original]);
+    else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "label" || drag.kind === "picture") this.restore([drag.original]);
     this.ctx.previewChanged();
   }
 
@@ -358,14 +373,20 @@ export class SelectTool implements Tool {
   }
 
   doubleClick(p: Point): void {
-    // Two quick ticks are two ticks and do not open the note.
+    // Two quick ticks are two ticks and do not open the object.
     if (this.ticked) return;
-    // A double-click on a control point removes it (move-and-resize spec).
+    // A double-click on a control point removes it (move-and-resize spec), but its handle is never
+    // under a text (handles.ts).
     if (this.removePointAt(p)) return;
+    // A text of a connector on top opens, also over a note or a shape (connector-text spec).
+    const top = this.objectAt(p);
+    const onText = top?.type === "connector" && labelAt(top, p, this.ctx.measure) ? top : null;
     // A text, note, diagram or shape under a line, such as one with a connector's end on it,
     // still opens; a shape also inside its outline when it has no fill (selection spec).
     const target =
+      onText ??
       this.objectAt(p, (o) => definitionOf(o).opens) ??
+      this.objectAt(p, (o) => o.type === "connector") ??
       this.shapeAround(p) ??
       this.objectAt(p);
     if (!target) return;
@@ -377,6 +398,10 @@ export class SelectTool implements Tool {
     }
     if (target.type === "shape") {
       this.writeShape(target.id);
+      return;
+    }
+    if (target.type === "connector") {
+      this.writeText(target.id, placeToWrite(target, p, this.ctx.measure, this.ctx.view().zoom));
       return;
     }
     if (target.type === "image") {
@@ -393,11 +418,19 @@ export class SelectTool implements Tool {
   }
 
   /** Opens the shape, note, text or frame's name `id` for writing, with nothing selected, as a double-click
-   * on it does (selection spec, "Double-click to write" and "Enter to write"). */
-  writeText(id: string): void {
+   * on it does (selection spec, "Double-click to write" and "Enter to write"); of a connector the
+   * text at `place`. */
+  writeText(id: string, place: TextPlace = "text"): void {
     const target = this.ctx.board.objects.find((o) => o.id === id);
     if (target?.type === "shape") {
       this.writeShape(id);
+      return;
+    }
+    if (target?.type === "connector") {
+      this.finish();
+      this.ctx.selection.clear();
+      this.ctx.selectionChanged();
+      this.writing = this.ctx.openConnectorText(id, place);
       return;
     }
     if (target?.type !== "text" && target?.type !== "note" && target?.type !== "frame") return;
@@ -510,26 +543,24 @@ export class SelectTool implements Tool {
     return null;
   }
 
-  /** The link or the box of a checklist under `p`. Boxes count in notes that are not locked. */
+  /** The link or the box of a checklist under `p` in the topmost object there. Links count in
+   * locked objects too, boxes do not. */
   private targetIn(p: Point): TextTarget | null {
-    const link = this.linkAt(p);
-    if (link) return { kind: "link", ...link };
-    const note = this.objectAt(p, () => true, true);
-    if (note?.type !== "note" || new Groups(this.ctx.board.objects).locked(note.id)) return null;
-    const formatted = noteFormatted(note, this.ctx.measure);
-    const check = formatted && checkAt(formatted, p.x, p.y);
-    return check && { kind: "check", id: note.id, ...check };
-  }
-
-  /** The link under `p` in the topmost object there, locked or not, with its run's box. */
-  private linkAt(p: Point): { href: string; box: Box } | null {
-    const linkIn = (o: BoardObject) => {
-      const formatted = definitionOf(o).formatted?.(o, this.ctx.measure);
-      return formatted ? linkAt(formatted, p.x, p.y) : null;
+    const inText = (o: BoardObject): TextTarget | null => {
+      for (const formatted of definitionOf(o).formatted?.(o, this.ctx.measure) ?? []) {
+        const link = linkAt(formatted, p.x, p.y);
+        if (link) return { kind: "link", ...link };
+        // A tick is a line of the property `text`, and a connector has three texts (ADR-6HXBF8E1).
+        const check = o.type === "connector" ? null : checkAt(formatted, p.x, p.y);
+        if (check) return { kind: "check", id: o.id, ...check };
+      }
+      return null;
     };
-    // A shape without fill is not hit inside, but a link in it is.
-    const target = this.objectAt(p, () => true, true, (o) => linkIn(o) !== null);
-    return target && linkIn(target);
+    // A shape without fill is not hit inside, but a link or a box in it is.
+    const object = this.objectAt(p, () => true, true, (o) => inText(o) !== null);
+    const target = object && inText(object);
+    if (target?.kind === "check" && new Groups(this.ctx.board.objects).locked(target.id)) return null;
+    return target;
   }
 
   /** The topmost shape that is not locked whose outline `p` is inside. */
@@ -555,15 +586,15 @@ export class SelectTool implements Tool {
         if (near(end)) return { kind: "end", start: p, original: line, which, shift, last: p, target: null };
       }
       const handles = connectorHandles(line, board.objects, measure, zoom);
-      const index = handles.points.findIndex(near);
-      if (index >= 0) return { kind: "point", start: p, original: line, shaped: line, index, grab: handles.points[index], moved: false };
-      const segment = handles.segments.find(near);
+      const index = handles.points.findIndex((h) => near(h.shown));
+      if (index >= 0) return { kind: "point", start: p, original: line, shaped: line, index, grab: { x: handles.points[index].x, y: handles.points[index].y }, moved: false };
+      const segment = handles.segments.find((h) => near(h.shown));
       if (segment) {
         // The point is added only once the handle is dragged.
         const added = withPointAdded(line, segment.segment, 0.5, segment);
         return { kind: "point", start: p, original: line, shaped: added.connector, index: added.index, grab: { x: segment.x, y: segment.y }, moved: false };
       }
-      const elbow = handles.elbow.find(near);
+      const elbow = handles.elbow.find((h) => near(h.shown));
       return elbow ? { kind: "elbow", start: p, original: line, handle: elbow, moved: false } : null;
     }
     const groups = new Groups(board.objects);
@@ -590,6 +621,16 @@ export class SelectTool implements Tool {
       };
     }
     return null;
+  }
+
+  /** The drag that slides the text on the line of the connector `id` pressed at `start`, when that
+   * is the only selected object; null when `start` is not on the text. */
+  private labelDrag(start: Point, id: string): Drag | null {
+    const line = singleLine(this.ctx.board.objects, this.ctx.selection);
+    const label = line?.id === id ? labelAt(line, start, this.ctx.measure) : null;
+    if (!line || label?.place !== "text") return null;
+    const { x, y, w, h } = label.box;
+    return { kind: "label", start, original: line, at: { x: x + w / 2, y: y + h / 2 } };
   }
 
   /** The drag that reshapes the connector `id` pressed at `start`, when it is the only selected
@@ -627,7 +668,7 @@ export class SelectTool implements Tool {
     const { board, selection, measure } = this.ctx;
     const line = singleLine(board.objects, selection);
     if (!line) return false;
-    const index = connectorHandles(line, board.objects, measure, this.ctx.view().zoom).points.findIndex((q) => this.distance(p, q) <= HANDLE_REACH);
+    const index = connectorHandles(line, board.objects, measure, this.ctx.view().zoom).points.findIndex((q) => this.distance(p, q.shown) <= HANDLE_REACH);
     if (index < 0) return false;
     this.put([withPointRemoved(line, index)], false);
     this.recordChanges([line]);

@@ -159,7 +159,7 @@ choices in a small menu below the button, which closes after a pick (see "Connec
 
 #### Scenario: Two arrows
 - **WHEN** a straight arrow and a curved arrow are selected
-- **THEN** the quick bar shows the start head none, the route with none selected, the end head an open arrow, the line colour, the widths, and Delete
+- **THEN** the quick bar shows the start head none, the route with none selected, the end head an open arrow, the line colour, the widths, Word, and Delete
 
 #### Scenario: End head from the quick bar
 - **WHEN** a line is selected and the user picks the filled triangle from the quick bar's end head
@@ -169,12 +169,30 @@ choices in a small menu below the button, which closes after a pick (see "Connec
 - **WHEN** an arrow and a rectangle are selected
 - **THEN** the quick bar shows the line colour, the widths and Delete, and no heads or route
 
+### Requirement: Word in the quick bar
+When the selection holds only connectors, the quick bar SHALL also hold Word, which opens a menu with the
+words of "Words for a new arrow" (`connector-text`), the one the connectors share marked, and for one
+connector Own… (Enter), which opens the text on its line. A word SHALL replace the text on the line of
+every connector of the bar.
+
+#### Scenario: Change the word of an arrow
+- **WHEN** an arrow with the text "reads" is selected and the user picks "writes" from Word in its quick bar
+- **THEN** the arrow shows "writes", and Word marks "writes"
+
+#### Scenario: One word for several connectors
+- **WHEN** a loose arrow and a line are selected and the user picks "depends on" from Word
+- **THEN** both show "depends on", the menu had no Own…, and one Ctrl+Z takes both words away
+
+#### Scenario: Own word from the quick bar
+- **WHEN** one arrow is selected and the user picks Own… from Word and types "asks"
+- **THEN** the arrow shows "asks"
+
 ### Requirement: The More menu
 More SHALL open a menu of actions on the bar's objects, each with its key (Command for Ctrl on
-macOS): Copy (Ctrl+C), Cut (Ctrl+X), Duplicate (Ctrl+D); Edit text (Enter) for one shape, note or
-text, Edit source for one Mermaid diagram, Rename for one frame; the arranging items; Export…
-(Ctrl+Shift+E); and Delete (Delete) last. An item SHALL do what its key does, to the bar's objects
-also on a pinned bar, and close the menu. Escape or a click elsewhere SHALL only close it.
+macOS): Copy (Ctrl+C), Cut (Ctrl+X), Duplicate (Ctrl+D); Edit text (Enter) for one shape, note, text
+or connector, and Edit text at start and at end for a connector, Edit source for one Mermaid diagram,
+Rename for one frame; the arranging items; Export… (Ctrl+Shift+E); and Delete (Delete) last. An item
+SHALL act on the bar's objects, also a pinned bar's. Escape or a click elsewhere SHALL only close it.
 
 #### Scenario: The items and their keys
 - **WHEN** one rectangle is selected and the user opens More in its quick bar
@@ -215,6 +233,10 @@ also on a pinned bar, and close the menu. Escape or a click elsewhere SHALL only
 #### Scenario: The items of a frame
 - **WHEN** one frame is selected and the user opens More
 - **THEN** the menu shows Rename Enter and Remove frame Ctrl+Shift+G, and neither Edit text nor Group
+
+#### Scenario: Edit the texts of an arrow from the menu
+- **WHEN** one arrow is selected, and the user chooses Edit text at start in More and types "1"
+- **THEN** the arrow shows "1" at its start, and More also has Edit text Enter and Edit text at end
 
 ### Requirement: Arranging in the More menu
 Between editing and Export…, More SHALL hold Group (Ctrl+G) when the bar's objects are more than one

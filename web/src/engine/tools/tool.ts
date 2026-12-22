@@ -7,7 +7,7 @@ import type { SnapTargets } from "../snap";
 import type { Style } from "../style";
 import type { Box } from "../box";
 import type { Measure } from "../text";
-import type { BoardObject, ImageObject, View } from "../types";
+import type { BoardObject, ImageObject, TextPlace, View } from "../types";
 import type { TextConflict } from "./textWatch";
 
 export type ToolName = "select" | "lasso" | "pen" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser";
@@ -52,6 +52,12 @@ export interface ToolContext {
   /** Opens the text of the shape `id` for writing, while the active tool stays; returns the
    * tool that owns the open field (shape-text spec). */
   openShapeText(id: string): Tool;
+  /** Opens the text of the connector `id` at `place` for writing, while the active tool stays
+   * (connector-text spec). */
+  openConnectorText(id: string, place: TextPlace): Tool;
+  /** The arrow `id` was just drawn between two objects: the UI offers words for it (connector-text
+   * spec, "Words for a new arrow"). */
+  offerWords(id: string): void;
   /** Opens the name of the frame `id` for writing, while the active tool stays (frames spec). */
   openFrameName(id: string): Tool;
   /** A text the user finished would replace someone else's: the UI asks which to keep
@@ -59,7 +65,7 @@ export interface ToolContext {
   textConflict(conflict: TextConflict): void;
   /** Opens the checked address `href` in a new tab that cannot reach this page (ADR-6HWPPGJK). */
   openLink(href: string): void;
-  /** Ticks or unticks the box on line `line` of the text of the note `id`, as one change. */
+  /** Ticks or unticks the box on line `line` of the text of the object `id`, as one change. */
   tick(id: string, line: number): void;
   /** The pointer rests on `target` in a formatted text, or on nothing that Ctrl+click acts on. */
   targetHovered(target: TextTarget | null): void;
