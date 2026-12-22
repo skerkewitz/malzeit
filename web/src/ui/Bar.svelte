@@ -23,7 +23,7 @@
   import StyleControls from "./StyleControls.svelte";
   import { objectsStyle } from "./styleChoice";
   import { tooltip } from "./tooltip.svelte";
-  import { BANDS, barPlace, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
+  import { BANDS, barPlace, DOTS_GAP, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
 
   let {
     engine,
@@ -195,8 +195,9 @@
 
   let barW = $state(0);
   let barH = $state(0);
-  let shown = $derived(!hidden && objects.length > 0 && (pinned ? !dragged : box !== null && onScreen(box, area) && !busy));
-  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, BANDS) : null);
+  let shown = $derived(!hidden && objects.length > 0 && (pinned ? !dragged : box !== null && onScreen(box, area) && !busy && !es.connecting));
+  let dotted = $derived(live && !locked && objects.length === 1 && (objects[0].type === "shape" || objects[0].type === "note"));
+  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, BANDS, dotted ? DOTS_GAP : undefined) : null);
   let bar: Rect | null = $derived.by(() => {
     if (at) return { ...keepInside(at, { w: barW, h: barH }, area), w: barW, h: barH };
     return auto ? { x: auto.x, y: auto.y, w: barW, h: barH } : null;

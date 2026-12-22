@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barPlace, GAP, keepInside, linkLine, MARGIN, popoverPlace, tipPlace } from "../src/ui/placement";
+import { barPlace, DOTS_GAP, GAP, keepInside, linkLine, MARGIN, popoverPlace, tipPlace } from "../src/ui/placement";
 
 const area = { w: 960, h: 800 };
 const bands = { top: 60, bottom: 60 };
@@ -14,6 +14,11 @@ describe("barPlace (quick-bar spec, 'The quick bar at the selection')", () => {
   it("puts it below when there is no room above", () => {
     const at = barPlace({ x: 400, y: 70, w: 100, h: 80 }, bar, area, bands);
     expect(at).toEqual({ x: 350, y: 70 + 80 + GAP, below: true });
+  });
+
+  it("leaves room for the dots around a shape, above and below", () => {
+    expect(barPlace({ x: 400, y: 300, w: 100, h: 80 }, bar, area, bands, DOTS_GAP).y).toBe(300 - DOTS_GAP - 36);
+    expect(barPlace({ x: 400, y: 70, w: 100, h: 80 }, bar, area, bands, DOTS_GAP).y).toBe(150 + DOTS_GAP);
   });
 
   it("keeps it inside the board at the sides and at the bottom", () => {

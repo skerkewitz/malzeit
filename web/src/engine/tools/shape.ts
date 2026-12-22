@@ -13,6 +13,7 @@ import { drawObject } from "../render";
 import { drawGuides, guidesOf, SNAP_REACH, snapCorner, type SnapTargets } from "../snap";
 import type { Style } from "../style";
 import type { ConnectorObject, FrameObject, ShapeObject } from "../types";
+import { drawPoints, stickAt } from "./dots";
 import { drawHighlight, SELECTION_COLOR } from "./handles";
 import { placesFreely, type Point, type Tool, type ToolContext } from "./tool";
 
@@ -79,6 +80,8 @@ export class ShapeTool implements Tool {
 
   down(p: Point, e: PointerEvent): void {
     this.finish();
+    // An end close to a connection point goes onto it (connectors spec).
+    if (this.isLine) p = stickAt(this.ctx, p, placesFreely(e) || e.shiftKey).point;
     const startTarget = this.targetAt(p.x, p.y);
     const targets = this.ctx.snapTargets(new Set(), this.kind === "frame");
     // A line's ends stick to objects instead of lining up with them (connectors spec).
@@ -153,6 +156,7 @@ export class ShapeTool implements Tool {
     if (shape.type === "connector") {
       const target = this.targetAt(shape.x2, shape.y2);
       if (target) drawHighlight(c, target, this.ctx.measure, this.ctx.view().zoom);
+      if (this.drag && !this.drag.shift) drawPoints(c, stickAt(this.ctx, this.drag.end, this.drag.freely), this.ctx.measure, this.ctx.view().zoom);
     } else if (this.drag && !this.drag.freely) drawGuides(c, guidesOf(shape, this.drag.targets.boxes), this.ctx.view().zoom);
   }
 
@@ -180,6 +184,10 @@ export class ShapeTool implements Tool {
   private endPoint(): Point {
     const { start, end, freely, shift, targets } = this.drag!;
     if (freely) return end;
+    if (this.isLine && !shift) {
+      const stick = stickAt(this.ctx, end, freely);
+      if (stick.side) return stick.point;
+    }
     if (this.isLine) return shift || this.targetAt(end.x, end.y) ? end : this.snapped(end, targets);
     const to = this.snapped(end, targets);
     return { x: to.x === start.x ? end.x : to.x, y: to.y === start.y ? end.y : to.y };
