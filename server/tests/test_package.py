@@ -62,6 +62,7 @@ class ReleaseZipTest(unittest.TestCase):
             "malzeit.cmd",
             "README.md",
             "LICENSE",
+            "LICENSE-lucide",
             "server/run.py",
             "server/malzeit_server/__init__.py",
             "server/malzeit_server/rooms.py",

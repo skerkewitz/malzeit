@@ -36,8 +36,16 @@ export class FakeEngine {
     this.gesture = null;
     this.board.replace(objects);
   }
+  /** The object open for writing (engine.ts, `writingObject`). */
+  writingId: string | null = null;
+  writingObject() {
+    return this.writingId;
+  }
+  /** Who changed which object, as the last board from the room said. */
+  changedBy: ReadonlyMap<string, string> = new Map();
   /** A board from the room (engine.ts, `receive`): a drag whose object someone deleted ends. */
-  receive(objects: BoardObject[]) {
+  receive(objects: BoardObject[], changedBy: ReadonlyMap<string, string> = new Map()) {
+    this.changedBy = changedBy;
     const { lost } = this.board.receive(objects);
     if (lost.length && this.gesture) this.cancel();
     if (lost.length) this.settle();

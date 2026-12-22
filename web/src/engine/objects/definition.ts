@@ -26,7 +26,8 @@ export interface ObjectDefinition<T extends BoardObject> {
   look: "line" | "paper" | "own";
   /** Whether ends of connectors stick to it (connectors spec). */
   holdsEnds: boolean;
-  /** Whether it is resized only with its proportions kept (move-and-resize spec). */
+  /** Whether every object of the type is resized only with its proportions kept (move-and-resize
+   * spec); shapes, images and notes can keep them each (keepsRatio in index.ts). */
   keepsRatio: boolean;
   /** Whether a double-click opens it for writing, a diagram's source included (selection spec). */
   opens: boolean;

@@ -1,22 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { boxOf } from "../src/engine/box";
 import { sample, svgPath } from "../src/engine/path";
-import { grownHeight, layoutShapeText, SHAPE_KINDS, shapePaths, shapePolygon, textArea, TEXT_MARGIN } from "../src/engine/shapes";
+import { checkedCorners, cornersOf, drawnCorners, entryOf, grownHeight, kindOf, layoutShapeText, SHAPE_KINDS, shapePaths, shapePolygon, textArea, TEXT_MARGIN } from "../src/engine/shapes";
+import { shape as shapeType } from "../src/engine/objects/shape";
+import { pointInLoop } from "../src/engine/box";
 import { LINE_HEIGHT, type Measure } from "../src/engine/text";
-import type { ShapeKind, ShapeObject } from "../src/engine/types";
+import type { ShapeEntry, ShapeObject } from "../src/engine/types";
 
 // Every character is half as wide as the font size.
 const measure: Measure = (line, size) => line.length * size * 0.5;
 
-function shape(kind: ShapeKind, extra: Partial<ShapeObject> = {}): ShapeObject {
-  return { id: kind, type: "shape", shape: kind, x: 100, y: 100, w: 200, h: 100, color: "#1e1e1e", width: 3, ...extra };
+/** A shape of the chooser's entry `kind` in the box (100, 100, 200, 100); a rounded box is a
+ * rectangle with a radius of 16, Square and Circle a rectangle and an ellipse. */
+function shape(kind: ShapeEntry, extra: Partial<ShapeObject> = {}): ShapeObject {
+  const held = kind === "roundrect" ? { shape: "rect" as const, radius: 16 } : { shape: kindOf(kind) };
+  return { id: kind, type: "shape", ...held, x: 100, y: 100, w: 200, h: 100, color: "#1e1e1e", width: 3, ...extra };
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
 
 describe("shapePaths (shape-tools spec, 'Six shapes')", () => {
-  it("knows six kinds", () => {
-    expect(SHAPE_KINDS.map((k) => k.kind)).toEqual(["rect", "ellipse", "diamond", "roundrect", "cylinder", "cloud"]);
+  it("knows six shapes and two presets", () => {
+    expect(SHAPE_KINDS.map((k) => k.kind)).toEqual(["rect", "square", "ellipse", "circle", "diamond", "roundrect", "cylinder", "cloud"]);
   });
 
   it("fills the box with every kind", () => {
@@ -49,6 +54,70 @@ describe("shapePaths (shape-tools spec, 'Six shapes')", () => {
   });
 });
 
+describe("corners (shape-tools spec, 'Corner radius', 'Too large a radius')", () => {
+  it("holds one radius as a number, four that differ as a list, and none for sharp corners", () => {
+    expect(checkedCorners(undefined)).toBeUndefined();
+    expect(checkedCorners(12)).toBe(12);
+    expect(checkedCorners(0)).toBeUndefined();
+    expect(checkedCorners([5, 5, 5, 5])).toBe(5);
+    expect(checkedCorners([0, 0, 0, 0])).toBeUndefined();
+    expect(checkedCorners([0, 30, 0, 30])).toEqual([0, 30, 0, 30]);
+    for (const wrong of [-1, 10000, NaN, "8", [1, 2, 3], [1, 2, 3, -4], null]) expect(checkedCorners(wrong), String(wrong)).toBeNull();
+    expect(cornersOf({ radius: 7 })).toEqual([7, 7, 7, 7]);
+    expect(cornersOf({})).toEqual([0, 0, 0, 0]);
+  });
+
+  it("draws quarter circles of the radius at the corners: One radius", () => {
+    const o = shape("rect", { radius: 20 });
+    const { outline } = shapePolygon(o);
+    expect(boxOf(outline)).toEqual({ x: 100, y: 100, w: 200, h: 100 });
+    // The corner of the box is outside, a point just inside the arc is inside.
+    expect(pointInLoop(101, 101, outline)).toBe(false);
+    expect(pointInLoop(100 + 20 - 20 * Math.SQRT1_2 + 1, 100 + 20 - 20 * Math.SQRT1_2 + 1, outline)).toBe(true);
+    expect(svgPath(shapePaths(o).outline, String)).toMatch(/^M120 100 L280 100 C/);
+  });
+
+  it("rounds only the corners that have a radius: Each corner", () => {
+    const { outline } = shapePolygon(shape("rect", { radius: [0, 30, 0, 30] }));
+    expect(pointInLoop(100.5, 100.5, outline)).toBe(true);
+    expect(pointInLoop(299, 101, outline)).toBe(false);
+    expect(pointInLoop(299.5, 199.5, outline)).toBe(true);
+    expect(pointInLoop(101, 199, outline)).toBe(false);
+  });
+
+  it("makes all four smaller by one factor where they do not fit, and keeps the values: A pill", () => {
+    const pill = shape("rect", { w: 200, h: 60, radius: 9999 });
+    expect(drawnCorners(pill).map((r) => Math.round(r * 1000) / 1000)).toEqual([30, 30, 30, 30]);
+    expect(pill.radius).toBe(9999);
+    expect(drawnCorners(shape("rect", { w: 40, h: 40, radius: 30 }))).toEqual([20, 20, 20, 20]);
+    expect(drawnCorners(shape("rect", { w: 200, h: 200, radius: 30 }))).toEqual([30, 30, 30, 30]);
+    expect(drawnCorners(shape("rect", { w: 100, h: 100, radius: [80, 20, 0, 0] }))).toEqual([80, 20, 0, 0]);
+    expect(drawnCorners(shape("rect", { w: 100, h: 100, radius: [100, 100, 0, 0] }))).toEqual([50, 50, 0, 0]);
+  });
+
+  it("shows a rectangle with a radius as the rounded box", () => {
+    expect(entryOf(shape("rect"))).toBe("rect");
+    expect(entryOf(shape("rect", { radius: [0, 0, 4, 0] }))).toBe("roundrect");
+    expect(entryOf(shape("ellipse"))).toBe("ellipse");
+  });
+});
+
+describe("reading shapes (board-files spec, 'Rounded boxes of older malzeit')", () => {
+  const raw = { id: "a", type: "shape", x: 0, y: 0, w: 160, h: 100, color: "#1e1e1e", width: 3 };
+
+  it("turns an old rounded box into a rectangle with the radius it was drawn with", () => {
+    expect(shapeType.check({ ...raw, shape: "roundrect" })).toEqual({ ...raw, shape: "rect", radius: 100 / 6 });
+    expect(shapeType.check({ ...raw, shape: "roundrect", w: 400, h: 300 })).toMatchObject({ shape: "rect", radius: 24 });
+  });
+
+  it("keeps a radius, and refuses one that is none", () => {
+    expect(shapeType.check({ ...raw, shape: "rect", radius: [1, 2, 3, 4] })).toMatchObject({ radius: [1, 2, 3, 4] });
+    expect(shapeType.check({ ...raw, shape: "rect", radius: 0 })).not.toHaveProperty("radius");
+    expect(shapeType.check({ ...raw, shape: "ellipse", radius: 8 })).toMatchObject({ radius: 8 });
+    expect(shapeType.check({ ...raw, shape: "rect", radius: -2 })).toBeNull();
+  });
+});
+
 describe("textArea (shape-text spec, 'Text sits in the middle of the shape')", () => {
   it("is the box less the margin for a rectangle", () => {
     expect(textArea(shape("rect"))).toEqual({ x: 108, y: 108, w: 184, h: 84 });
@@ -59,6 +128,18 @@ describe("textArea (shape-text spec, 'Text sits in the middle of the shape')", (
     const e = textArea(shape("ellipse"));
     expect(e.w).toBeCloseTo(200 / Math.SQRT2 - 2 * TEXT_MARGIN);
     expect(e.x + e.w / 2).toBeCloseTo(200);
+  });
+
+  it("keeps clear of round corners only where the margin is not enough: Text in a pill", () => {
+    expect(textArea(shape("rect", { radius: 24 }))).toEqual(textArea(shape("rect")));
+    const pill = shape("rect", { w: 200, h: 60, radius: 9999 });
+    const a = textArea(pill);
+    const inset = 30 * (1 - Math.SQRT1_2);
+    expect(a.x).toBeCloseTo(100 + inset);
+    expect(a.w).toBeCloseTo(200 - 2 * inset);
+    // The area's corners lie on or inside the outline.
+    const { outline } = shapePolygon(pill);
+    for (const [x, y] of [[a.x + 0.5, a.y + 0.5], [a.x + a.w - 0.5, a.y + a.h - 0.5]]) expect(pointInLoop(x, y, outline)).toBe(true);
   });
 
   it("lies inside the outline for every kind", () => {

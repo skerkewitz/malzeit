@@ -68,8 +68,9 @@ A drag that moves the pointer less than 3 screen pixels SHALL NOT add a shape.
 ### Requirement: Six shapes
 The shape tool SHALL draw one of six shapes, each filling the box spanned by the drag: a
 rectangle; an ellipse touching the box's four sides; a diamond with its corners at the middles of
-the box's sides; a rounded box, a rectangle with rounded corners; a cylinder, upright, with an
-elliptic top and bottom; and a cloud, a closed outline of bulges.
+the box's sides; a rounded box, a rectangle whose corners start with a radius of 16 canvas units
+whatever its size; a cylinder, upright, with an elliptic top and bottom; and a cloud, a closed
+outline of bulges. A rounded box SHALL be a rectangle like any other.
 
 #### Scenario: Diamond
 - **WHEN** the shape tool with the diamond is active and the user drags from (100, 100) to (300, 200)
@@ -79,12 +80,16 @@ elliptic top and bottom; and a cloud, a closed outline of bulges.
 - **WHEN** the shape tool with the cylinder is active and the user drags a box
 - **THEN** an upright cylinder that fills the box is on the board
 
+#### Scenario: A rounded box is a rectangle
+- **WHEN** the shape tool with the rounded box is active and the user drags a box 300 wide and 60 high
+- **THEN** a rectangle with a radius of 16 on all four corners is on the board
+
 ### Requirement: Choose the shape
 The shape tool's button SHALL show the chosen shape. While the shape tool is active, its row
 below the toolbar (see "A row of choices for the active tool" in `tool-selection`) SHALL show the
-six shapes with the chosen one pressed; picking one SHALL keep the shape tool active with that
-shape. The chosen shape SHALL be kept for the page visit; it starts as the rectangle. The
-inspector SHALL show the six shapes as well.
+six shapes and the two presets Square and Circle, with the chosen one pressed; picking one SHALL
+keep the shape tool active with that shape. The chosen shape SHALL be kept for the page visit; it
+starts as the rectangle. The inspector SHALL show the same choices as well.
 
 #### Scenario: Pick the cloud
 - **WHEN** the user picks the shape tool and clicks the cloud in its row
@@ -97,11 +102,17 @@ inspector SHALL show the six shapes as well.
 ### Requirement: Change a shape's kind
 Picking another shape in the quick bar or the inspector while shapes are selected SHALL turn them
 into that shape, keeping their box, colours, outline, text and the line ends stuck to them. The
-picked shape SHALL become the shape tool's chosen shape.
+picked shape SHALL become the shape tool's chosen shape. Picking the rounded box SHALL give them
+a radius of 16 on all corners, unless they are rectangles that already have a radius; picking any
+other shape SHALL take the radius away.
 
 #### Scenario: Rectangle to diamond
 - **WHEN** a rectangle with the text "ok?" and an arrow stuck to it is selected and the user picks the diamond in the quick bar
 - **THEN** a diamond in the rectangle's box shows "ok?", and the arrow still sticks to it
+
+#### Scenario: Ellipse to rounded box
+- **WHEN** an ellipse filled light blue is selected and the user picks the rounded box in the inspector
+- **THEN** it is a rectangle filled light blue with a radius of 16 on all corners, and picking the rectangle makes its corners sharp
 
 ### Requirement: Choose Line or Arrow
 The connector tool's button SHALL show Line or Arrow, whichever was chosen last. While the
@@ -125,3 +136,77 @@ pick in the inspector does, and the chosen route SHALL look pressed in both.
 #### Scenario: An elbow from the row
 - **WHEN** the connector tool is active and the user clicks Elbow in its row and draws a connector
 - **THEN** the connector is an elbow, and the inspector shows Elbow as the route
+
+### Requirement: The shape a rectangle shows
+In the quick bar and the inspector, a selected rectangle with a radius on any corner SHALL show
+as a rounded box, one without as a rectangle.
+
+#### Scenario: A rectangle with a radius shows as a rounded box
+- **WHEN** a rectangle is selected and the user gives it a radius of 4 in the inspector
+- **THEN** the inspector's shapes show the rounded box as chosen
+
+### Requirement: Corner radius
+A rectangle SHALL have a corner radius in canvas units: none (sharp corners), one value for all
+four corners, or one value per corner. Each value SHALL be at least 0 and at most 9999. The
+outline of the rectangle SHALL be drawn, filled, hit and stuck to with its rounded corners.
+
+#### Scenario: One radius
+- **WHEN** a rectangle 200 wide and 100 high is given a radius of 20
+- **THEN** all four of its corners are drawn as quarter circles of radius 20
+
+#### Scenario: Each corner
+- **WHEN** a rectangle is given the radii 0, 30, 0 and 30, top left first and clockwise
+- **THEN** its top right and bottom left corners are round and the other two sharp
+
+### Requirement: The radius when resizing
+Resizing a rectangle SHALL NOT change its radius.
+
+#### Scenario: Resize a rounded box
+- **WHEN** a rectangle 200 by 100 with a radius of 16 is resized to 400 by 200
+- **THEN** its radius is still 16
+
+### Requirement: Too large a radius
+Where the radii of two corners on one side are together longer than that side, all four corners
+SHALL be drawn smaller by the same factor, until they fit. The values the rectangle holds SHALL
+stay as they are.
+
+#### Scenario: A pill
+- **WHEN** a rectangle 200 wide and 60 high has a radius of 9999
+- **THEN** its left and right ends are drawn as half circles of radius 30
+
+#### Scenario: Room again
+- **WHEN** a rectangle 40 by 40 with a radius of 30 is resized to 200 by 200
+- **THEN** its corners are drawn with a radius of 30
+
+### Requirement: Square and Circle
+Square SHALL draw a rectangle and Circle an ellipse, each in a box whose sides are the larger of
+the two dragged distances, without Shift, and each with Keep proportions on (see
+`move-and-resize`). Every other entry of the chooser SHALL draw a shape with Keep proportions off.
+
+#### Scenario: Draw a circle
+- **WHEN** the shape tool with Circle is active and the user drags 120 pixels right and 80 pixels down
+- **THEN** an ellipse 120 by 120 that keeps its proportions is on the board, and a resize to the right alone keeps it a circle
+
+#### Scenario: Draw a square
+- **WHEN** the shape tool with Square is active and the user drags 80 pixels right and 120 pixels down
+- **THEN** a rectangle 120 by 120 with sharp corners that keeps its proportions is on the board
+
+### Requirement: Square or Circle for a selected shape
+Picking Square or Circle in the quick bar or the inspector while shapes are selected SHALL turn
+them into a rectangle or an ellipse whose sides are as long as their shorter side, about their
+centre, with Keep proportions on (see `move-and-resize`). Picking the rectangle, the rounded box
+or the ellipse SHALL switch Keep proportions off; the diamond, the cylinder and the cloud SHALL
+leave it as it is.
+
+#### Scenario: Rectangle to square
+- **WHEN** a rectangle 200 wide and 100 high with its top left corner at (0, 0) and the text "ok?" is selected and the user picks Square in the inspector
+- **THEN** it is a rectangle 100 by 100 with its top left corner at (50, 0) that shows "ok?" and keeps its proportions, and picking the rectangle switches Keep proportions off and leaves it 100 by 100
+
+### Requirement: The shape a square or circle shows
+In the quick bar and the inspector, a selected rectangle without a radius and a selected ellipse
+SHALL show as Square or Circle when they keep their proportions and their sides are equal, and as
+the rectangle or the ellipse otherwise.
+
+#### Scenario: A circle shows as a circle
+- **WHEN** an ellipse 100 by 100 that keeps its proportions is selected
+- **THEN** the inspector's shapes show Circle as chosen, and after Keep proportions is switched off they show the ellipse

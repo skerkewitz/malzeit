@@ -1,5 +1,6 @@
 // The field a text or a note is written in: a plain <textarea> over the canvas
 // (ADR-6HK9Y68F). Its owner decides where it sits and how large its font is.
+import { applyEdit, keyEdit, writingKey } from "../markdownKeys";
 import { FONT_FAMILY, LINE_HEIGHT } from "../text";
 
 export interface FieldOwner {
@@ -16,10 +17,15 @@ export interface FieldOptions {
   wrap: boolean;
   /** Whether Enter ends writing instead of starting a line. */
   oneLine?: boolean;
+  /** Whether Ctrl+B, Ctrl+I and Enter help with Markdown now (sticky-notes spec, "Formatting
+   * keys while writing"); asked on each key, so the Markdown switch takes effect at once. */
+  markdownKeys?: () => boolean;
 }
 
 export class EditField {
   readonly element: HTMLTextAreaElement;
+  /** The line above the field that says someone else changed the text, once there is one. */
+  private warning: HTMLElement | null = null;
 
   constructor(
     container: HTMLElement,
@@ -50,7 +56,9 @@ export class EditField {
       if (e.key === "Escape" || (options.oneLine && e.key === "Enter" && !e.isComposing)) {
         e.preventDefault();
         owner.finish();
+        return;
       }
+      if (options.markdownKeys?.()) this.markdownKey(e);
     });
     field.addEventListener("blur", this.onBlur);
     container.append(field);
@@ -69,9 +77,55 @@ export class EditField {
     this.element.setSelectionRange(text.length, text.length);
   }
 
+  /** Formats or continues a list for a writing key (markdownKeys.ts). */
+  private markdownKey(e: KeyboardEvent): void {
+    const key = writingKey(e);
+    if (!key) return;
+    const field = this.element;
+    const edit = keyEdit(field.value, field.selectionStart, field.selectionEnd, key);
+    // Ctrl+B and Ctrl+I mean nothing else in a Markdown note, also where they change nothing,
+    // such as on a selection of spaces; the browser would open its bookmarks or page info.
+    if (edit || key !== "enter") e.preventDefault();
+    if (edit) applyEdit(field, edit, document);
+  }
+
   close(): void {
     this.element.removeEventListener("blur", this.onBlur);
     this.element.remove();
+    this.warning?.remove();
+  }
+
+  /** Shows `message` in a line just above the field, such as "Anna changed this text"
+   * (shared-board spec, "A text changed while it is open"). */
+  warn(message: string): void {
+    if (!this.warning) {
+      const line = document.createElement("div");
+      line.setAttribute("role", "status");
+      line.className = "field-warning";
+      Object.assign(line.style, {
+        position: "absolute",
+        padding: "2px 6px",
+        borderRadius: "4px",
+        background: "#fff4e6",
+        border: "1px solid #f08c00",
+        color: "#1e1e1e",
+        font: "12px system-ui, sans-serif",
+        whiteSpace: "nowrap",
+        pointerEvents: "none",
+      });
+      this.element.after(line);
+      this.warning = line;
+    }
+    this.warning.textContent = message;
+    this.placed();
+  }
+
+  /** Puts the warning line above the field again; the owner calls it after placing the field. */
+  placed(): void {
+    if (!this.warning) return;
+    const { left, top } = this.element.style;
+    this.warning.style.left = left;
+    this.warning.style.top = `calc(${top || "0px"} - 24px)`;
   }
 
   /** Leaving the field for another element of the page finishes writing; switching to

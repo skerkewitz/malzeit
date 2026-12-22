@@ -114,12 +114,16 @@ test("Two tabs: the board of the tab changed last is kept", async ({ board, page
 });
 
 test("a kept board that cannot be read is ignored", { tag: "@regression" }, async ({ board, page }) => {
+  // A write still waiting would put the board back as the page goes.
+  await board.writesDone();
   await page.evaluate(() => localStorage.setItem("malzeit.board", "{broken"));
   await page.reload();
   await expect(toolbar(page)).toBeVisible();
   expect(await board.objects()).toEqual([]);
+  // In its place comes a new board, with the grid on.
+  await expect.poll(() => board.page.evaluate(() => (window as unknown as { malzeit: { grid(): unknown } }).malzeit.grid())).toEqual({ on: true, step: 20 });
   await board.drag([[200, 400], [500, 400]]);
-  await keptIds(board, await board.ids());
+  await keptIds(board, ["grid", ...(await board.ids())]);
 });
 
 test("Storage full: malzeit says so once and goes on", async ({ board, page }) => {

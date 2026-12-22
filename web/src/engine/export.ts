@@ -5,11 +5,11 @@ import type { Box } from "./box";
 import { fitInto, withRootAttributes } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
-import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, PLACEHOLDER, type DiagramLook, type Paint, type Painter, type TextBlock } from "./painter";
+import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { svgPath, type Seg } from "./path";
 import { dataUrl, type Picture } from "./picture";
 import { drawObject, type PictureLook } from "./render";
-import { FONT_FAMILY, type Measure } from "./text";
+import { FONT_FAMILY, MONO_FAMILY, type Measure } from "./text";
 import { boundsOf } from "./transform";
 import type { BoardObject, ImageObject, MermaidObject } from "./types";
 
@@ -130,14 +130,31 @@ class SvgPainter implements Painter {
 
   text(block: TextBlock): void {
     const { lines, x, size, color, centred, within } = block;
-    let clip = "";
-    if (within) {
-      const id = `note-clip-${this.papers}`;
-      this.defs.push(`<clipPath id="${id}"><rect ${boxAttributes(within)}/></clipPath>`);
-      clip = ` clip-path="url(#${id})"`;
-    }
+    const clip = within ? this.clip(within) : "";
     const placed = lines.map((t, i) => ({ text: t, x, y: glyphTop(block, i) + this.ascent(size) }));
     this.body.push(...textGroup(`fill="${attr(color)}"${centred ? ' text-anchor="middle"' : ""}${clip}`, size, placed));
+  }
+
+  /** One `text` element per run, each with its own font, in a group that carries the colour. */
+  runs(runs: readonly TextRun[], color: string, within: Box): void {
+    const shown = runs.filter((r) => r.text !== "");
+    if (shown.length === 0) return;
+    this.body.push(
+      `<g fill="${attr(color)}"${this.clip(within)} font-family="${attr(FONT_FAMILY)}">`,
+      ...shown.map((r) => {
+        const font = `${r.font.bold ? ' font-weight="bold"' : ""}${r.font.italic ? ' font-style="italic"' : ""}${r.font.mono ? ` font-family="${attr(MONO_FAMILY)}"` : ""}`;
+        const element = `<text x="${n(r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size))}" font-size="${n(r.size)}"${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
+        return r.link ? `<a href="${attr(r.link)}" target="_blank" rel="noopener noreferrer">${element}</a>` : element;
+      }),
+      "</g>",
+    );
+  }
+
+  /** The attribute that cuts what is drawn to `within`, the clip path made for the last note. */
+  private clip(within: Box): string {
+    const id = `note-clip-${this.papers}`;
+    this.defs.push(`<clipPath id="${id}"><rect ${boxAttributes(within)}/></clipPath>`);
+    return ` clip-path="url(#${id})"`;
   }
 
   /** Mermaid's own SVG, nested and fitted into the diagram's box, so its labels stay text. */

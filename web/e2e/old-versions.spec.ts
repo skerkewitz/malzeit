@@ -103,6 +103,9 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
   }
 }
 
+// What an old version left in the browser takes the place of the board this browser kept.
+const update = test.extend({ freshBrowser: true });
+
 for (const version of VERSIONS) {
   test(`An old file: the board saved by malzeit ${version} opens and is drawn`, async ({ board }) => {
     await openFile(board, `${version}.malzeit`, fixture(`${version}.malzeit`));
@@ -113,7 +116,7 @@ for (const version of VERSIONS) {
     await expect(board.page.getByRole("button", { name: "Grid", exact: true })).toHaveAttribute("aria-pressed", String(expectedGrid(version).length > 0));
   });
 
-  test(`After an update: the board kept in the browser by malzeit ${version} comes back and is drawn`, async ({ board, page }) => {
+  update(`After an update: the board kept in the browser by malzeit ${version} comes back and is drawn`, async ({ board, page }) => {
     const kept: Kept = JSON.parse(fixture(`${version}.storage.json`));
     // Put back what that version left in the browser: localStorage, and the pictures in
     // IndexedDB as pictureStore.ts keeps them.
@@ -189,4 +192,48 @@ test("An old curve: a curve of format 5 runs through the middle of its bend, sho
   const moved = (await board.objects()).find((o) => o.id === curve.id)!;
   expect(moved).not.toHaveProperty("bend");
   expect(moved).toMatchObject({ via: [{ t: 0.5, dx: expect.closeTo(-70, 0), dy: expect.closeTo(0, 0) }] });
+});
+
+test("An old rounded box: a 0.6.0 rounded box opens as a rectangle with the radius it was drawn with", async ({ board }) => {
+  await openFile(board, "0.6.0.malzeit", fixture("0.6.0.malzeit"));
+  const box = (await board.objects()).find((o) => o.type === "shape" && o.x === 300 && o.y === 430)!;
+  expect(box).toMatchObject({ shape: "rect", w: 160, h: 100, radius: expect.closeTo(16.67, 2) });
+  await board.press("v");
+  await board.click(...(await onPage(board, 300, 480)));
+  expect(await board.selection()).toEqual([box.id]);
+  await expect(board.style("Rounded box")).toHaveAttribute("aria-pressed", "true");
+  // The corner of its box is left out, as before.
+  await board.press("Escape");
+  expect(await board.ink(...(await onPage(board, 301, 431)), 1)).toBe(0);
+});
+
+test("An old image takes any proportions: a 0.6.0 image opens without Keep proportions", async ({ board }) => {
+  await openFile(board, "0.6.0.malzeit", fixture("0.6.0.malzeit"));
+  const image = (await board.objects()).find((o) => o.type === "image")!;
+  expect(image).not.toHaveProperty("keepRatio");
+  await board.press("v");
+  await board.click(...(await onPage(board, (image.x as number) + (image.w as number) / 2, (image.y as number) + (image.h as number) / 2)));
+  expect(await board.selection()).toEqual([image.id]);
+  await expect(board.keepProportions()).not.toBeChecked();
+});
+
+test("An old note: a 0.6.0 note with marks shows them as typed, centred, and the inspector shows Plain", async ({ board }) => {
+  // The note of the 0.6.0 file, given marks and taken out of its group with the text, so that a
+  // click selects it alone.
+  const file = JSON.parse(fixture("0.6.0.malzeit")) as { objects: BoardObject[] };
+  const old = file.objects.find((o) => o.type === "note")!;
+  old.text = "**API**";
+  delete old.groups;
+  await openFile(board, "0.6.0.malzeit", JSON.stringify(file));
+  const opened = (await board.objects()).find((o) => o.id === old.id)!;
+  expect(opened).toMatchObject({ text: "**API**" });
+  expect(opened).not.toHaveProperty("markdown");
+  const box = opened as unknown as { x: number; y: number; w: number; h: number };
+  await board.press("v");
+  await board.click(...(await onPage(board, box.x + 4, box.y + 4)));
+  expect(await board.selection()).toEqual([old.id]);
+  await expect(board.style("Plain")).toHaveAttribute("aria-pressed", "true");
+  // Centred, as before: the text crosses the note's middle.
+  await board.press("Escape");
+  expect(await board.darkPixels(...(await onPage(board, box.x + box.w / 2, box.y + box.h / 2)), 6)).toBeGreaterThan(3);
 });

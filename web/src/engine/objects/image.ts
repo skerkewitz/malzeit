@@ -4,7 +4,7 @@ import type { Box, Transform } from "../box";
 import { isPictureName } from "../picture";
 import type { ImageFit, ImageObject } from "../types";
 import { boxed } from "./boxed";
-import { boxIn, isRecord, numbers } from "./checks";
+import { boxIn, isRecord, keptIn, numbers } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 /** The longest name and description of an image (images spec, "Name and description"). */
@@ -48,7 +48,8 @@ export const image: ObjectDefinition<ImageObject> = {
   check(raw) {
     const { id, picture, name, description, fit, crop } = raw;
     const box = boxIn(raw);
-    if (!box || !isPictureName(picture)) return null;
+    const kept = keptIn(raw);
+    if (!box || !kept || !isPictureName(picture)) return null;
     if (name !== undefined && (typeof name !== "string" || name.length > MAX_IMAGE_NAME)) return null;
     if (description !== undefined && (typeof description !== "string" || description.length > MAX_IMAGE_DESCRIPTION)) return null;
     if (fit !== undefined && fit !== "fit" && fit !== "crop") return null;
@@ -62,6 +63,7 @@ export const image: ObjectDefinition<ImageObject> = {
       ...(description !== undefined && { description }),
       ...(fit !== undefined && { fit }),
       ...(fit === "crop" && isRecord(crop) && numbers(crop, ["x", "y", "w", "h"]) && { crop: { x: crop.x, y: crop.y, w: crop.w, h: crop.h } }),
+      ...kept,
     };
   },
   /** The box and the picture scale together; the picture keeps its proportions, at the middle of

@@ -12,7 +12,7 @@ import type { Grid } from "./grid";
 import { Groups } from "./groups";
 import { newId } from "./ids";
 import { keyOnTop } from "./order";
-import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
+import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
 import { croppedTo, fitOf, MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, pictureBox } from "./objects/image";
 import { Diagrams, MAX_SOURCE, STARTER_SOURCE, worthAsking, type Drawing } from "./mermaid";
@@ -25,8 +25,8 @@ import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { Selection } from "./selection";
 import { drawGrid, gridStep, MIN_STROKE_TARGET, SNAP_REACH, snapBoxes, type GridLines, type GridsAt, type SnapTargets } from "./snap";
 import { bands, shown, type LayoutGrid } from "./layoutGrid";
-import { FILL_PATTERN, isShapeKind, TEXT_SIZES } from "./shapes";
-import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, rewidened, widthOf, type ConnectorStyle, type Style } from "./style";
+import { FILL_PATTERN, isShapeEntry, TEXT_SIZES } from "./shapes";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, rewidened, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
@@ -37,12 +37,15 @@ import { SelectTool } from "./tools/select";
 import { ShapeTool } from "./tools/shape";
 import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
-import { boundsOf, type Box } from "./transform";
+import { bounds, boundsOf, type Box } from "./transform";
+import { resolvedText, type TextConflict } from "./tools/textWatch";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
-import { drawPointer, POINTER_GLIDE, progressChanged } from "./presence";
+import { noteRichLayout } from "./note";
+import type { RichLayout } from "./richText";
+import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
+import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextFit, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -57,10 +60,12 @@ export interface EngineState {
   textSize: number;
   /** The colour of new notes, and of the note that is open. */
   noteColor: string;
+  /** Whether new notes, and the note that is open, read their text as Markdown. */
+  noteMarkdown: boolean;
   /** The fill of new shapes, null for none; their outline style; the kind the shape tool draws. */
   fill: string | null;
   outline: OutlineStyle;
-  shapeKind: ShapeKind;
+  shapeKind: ShapeEntry;
   /** The heads, dash and route of new connectors. */
   connector: ConnectorStyle;
   /** Whether the connector tool was last chosen as Line or as Arrow. */
@@ -91,6 +96,12 @@ export interface EngineState {
   image: ImageInfo | null;
   /** What encoding the last pasted or dropped picture found, for the tuning panel. */
   lastPicture: EncodeReport | null;
+}
+
+/** A link under the pointer: its address and where its text is in the page. */
+export interface LinkHover {
+  href: string;
+  rect: Box;
 }
 
 export interface ImageInfo {
@@ -126,6 +137,8 @@ export interface Other {
   pointer: { x: number; y: number } | null;
   /** Keep the same object while it does not change: a new one draws the board again. */
   progress: Progress;
+  /** The object they are writing in, or null (presence spec, "Who is writing"). */
+  editing: string | null;
 }
 
 /** A part of the board, in canvas units. */
@@ -171,7 +184,13 @@ export interface Engine {
   /** The outline style of the selected shapes and of new ones. */
   setOutline(outline: OutlineStyle): void;
   /** The kind of the selected shapes, and the kind the shape tool draws (shape-tools spec). */
-  setShapeKind(kind: ShapeKind): void;
+  setShapeKind(kind: ShapeEntry): void;
+  /** The corners of the selected rectangles; new shapes keep theirs (shape-tools spec, "Corner
+   * radius"). */
+  setRadius(radius: RadiusChange): void;
+  /** Keep proportions for the selected shapes, images and notes, as one change (inspector spec,
+   * "Keep proportions in the inspector"). */
+  setKeepRatio(on: boolean): void;
   /** The heads, dash or route of the selected connectors and of new ones (prototype, #77). */
   setConnector(changes: Partial<ConnectorStyle>): void;
   /** The text size of the selected texts and shapes and of new texts, one of the values of
@@ -179,6 +198,8 @@ export interface Engine {
   setTextSize(size: number): void;
   /** How the text of the selected shapes fits. */
   setTextFit(fit: TextFit): void;
+  /** Markdown on or off for the selected notes, the open note and new notes (sticky-notes spec). */
+  setNoteMarkdown(on: boolean): void;
   undo(): void;
   redo(): void;
   /** Sets the zoom back to 100% around the centre of the window. */
@@ -188,6 +209,10 @@ export interface Engine {
   boxOf(ids: string[]): Area | null;
   /** What the objects `ids` are, as EngineState says it of the selection. */
   describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image" | "frame">;
+  /** How the formatted text of the note `id` is laid out, in canvas units from its padding's
+   * left edge and its text's top; null for no note or a note with Markdown off. For the
+   * browser tests, which read no glyphs. */
+  noteLayout(id: string): RichLayout | null;
   /** Gives the objects `ids` a colour, width, fill, outline style or kind as one change, as the
    * setters do for the selection, without changing the style of new objects. */
   restyleObjects(ids: string[], changes: StyleChanges): void;
@@ -212,6 +237,17 @@ export interface Engine {
   select(ids: string[]): void;
   /** Whether a text or note is open for writing. */
   writing(): boolean;
+  /** The id of the object whose text or name is open for writing, or null; the others in a
+   * room see it outlined (presence spec, "Who is writing"). */
+  writingObject(): string | null;
+  /** Calls `listener` when a text the user finished would replace a text someone else wrote
+   * meanwhile; the text stays theirs until resolveText. Returns a function to stop
+   * (shared-board spec, "Asked before a text is replaced"). */
+  onTextConflict(listener: (conflict: TextConflict) => void): () => void;
+  /** Keeps the user's text of `conflict`, the other text, or both, the user's text then in a
+   * copy of the object next to it; one step in the history ("What keeping both and keeping one
+   * leave"). */
+  resolveText(conflict: TextConflict, keep: "mine" | "theirs" | "both"): void;
   /** Calls `listener` now and whenever the view changes. Returns a function to stop. */
   onViewChange(listener: (view: View) => void): () => void;
   /** Calls `listener` now and whenever the tool, the style or what can be undone changes. */
@@ -256,8 +292,10 @@ export interface Engine {
   /** Puts the shared board of a room in place: what everyone agreed on plus the user's own
    * changes on their way. A drag keeps going; a drag on an object that is gone ends, and a
    * field or source edit of an object that is gone closes (shared-board spec). The history
-   * stays. The engine keeps the objects: the caller must not change them afterwards. */
-  receive(objects: BoardEntry[]): void;
+   * stays. The engine keeps the objects: the caller must not change them afterwards.
+   * `changedBy` names, by object id, the people whose changes in it touched the object; an
+   * open field whose text someone changed says who. */
+  receive(objects: BoardEntry[], changedBy?: ReadonlyMap<string, string>): void;
   /** What the user shows in place of the shared board right now: the object being drawn,
    * dragged or written in a diagram's source, and the objects being erased. Texts and notes
    * being written are left out until they are finished. */
@@ -276,6 +314,10 @@ export interface Engine {
   /** Calls `listener` with a diagram's id when its source editor should open: after inserting
    * and on a double-click. Returns a function to stop. */
   onOpenSourceEditor(listener: (id: string) => void): () => void;
+  /** Tells the link the pointer rests on in a note, with the box of its text in the page's
+   * coordinates, or null when it leaves it, for the tooltip (sticky-notes spec, "Opening a
+   * link"). */
+  onLinkHover(listener: (link: LinkHover | null) => void): () => void;
   /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. */
   editSource(id: string): void;
   /** Sets the source of the diagram being edited; the board shows it once Mermaid drew it. */
@@ -356,6 +398,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const boardListeners = new Set<() => void>();
   const drawnListeners = new Set<() => void>();
   const editorListeners = new Set<(id: string) => void>();
+  const linkListeners = new Set<(link: LinkHover | null) => void>();
+  /** The address and box of the link last told to linkListeners, "" for none. */
+  let hoveredLink = "";
+  const conflictListeners = new Set<(conflict: TextConflict) => void>();
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
   let others: Other[] = [];
@@ -386,8 +432,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   // One context for measuring text, shared by hit testing and the text field.
   const measureCtx = document.createElement("canvas").getContext("2d")!;
-  const measure: Measure = (line, size) => {
-    const font = fontFor(size);
+  const measure: Measure = (line, size, style) => {
+    const font = fontFor(size, style);
     if (measureCtx.font !== font) measureCtx.font = font;
     return measureCtx.measureText(line).width;
   };
@@ -458,6 +504,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       frameNamer.open(id);
       return frameNamer;
     },
+    textConflict(conflict) {
+      for (const listener of conflictListeners) listener(conflict);
+    },
     selectNew(id) {
       setTool("select");
       selection.clear();
@@ -466,6 +515,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     openSourceEditor(id) {
       for (const listener of editorListeners) listener(id);
+    },
+    openLink(href) {
+      window.open(href, "_blank", "noopener,noreferrer");
+    },
+    linkHovered(link) {
+      const key = link ? `${link.href} ${link.box.x} ${link.box.y} ${link.box.w} ${link.box.h}` : "";
+      if (key === hoveredLink) return;
+      hoveredLink = key;
+      let hover: LinkHover | null = null;
+      if (link) {
+        const [sx, sy] = toScreen(view, link.box.x, link.box.y);
+        hover = { href: link.href, rect: { x: sx + left, y: sy + top, w: link.box.w * view.zoom, h: link.box.h * view.zoom } };
+      }
+      for (const listener of linkListeners) listener(hover);
     },
     pictureOf(o) {
       return pictureLook(o);
@@ -494,6 +557,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (!(name in tools) || name === toolName) return;
     if (gesture.kind === "tool") return;
     tool.finish?.();
+    context.linkHovered(null);
     toolName = name;
     tool = tools[name];
     // Line and Arrow are one connector tool; the choice sets the heads of new connectors and
@@ -516,7 +580,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, noteColor, fill, outline, shapeKind, connector, connectorKind, textSize } = style;
+    const { color, width, noteColor, noteMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize } = style;
     return {
       textSize,
       connectorKind,
@@ -525,6 +589,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       color,
       width,
       noteColor,
+      noteMarkdown,
       fill,
       outline,
       shapeKind,
@@ -626,6 +691,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** After a change to the board: drop selected ids that are gone, redraw, report. */
   function boardChanged(): void {
+    // The outline of someone writing follows the object (presence spec, "Who is writing").
+    if (others.some((o) => o.editing !== null)) liveDirty = true;
     const present = new Set(board.objects.map((o) => o.id));
     for (const id of selection) if (!present.has(id)) selection.delete(id);
     // Someone locked a part of the selection: the rest stays selected.
@@ -751,7 +818,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   /** Makes `kind` the kind the shape tool draws. */
-  function chooseShape(kind: ShapeKind): void {
+  function chooseShape(kind: ShapeEntry): void {
     if (kind === style.shapeKind) return;
     style = { ...style, shapeKind: kind };
     emitState();
@@ -996,7 +1063,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // One picture centred on the point; several in a row from it, centred on it vertically.
     let x = made.length === 1 ? cx - made[0].w / 2 : cx;
     const added: ImageObject[] = made.map((m) => {
-      const image: ImageObject = { id: newId(), type: "image", x, y: cy - m.h / 2, w: m.w, h: m.h, picture: m.name };
+      // A new image keeps its proportions (images spec, "New images keep their proportions").
+      const image: ImageObject = { id: newId(), type: "image", x, y: cy - m.h / 2, w: m.w, h: m.h, picture: m.name, keepRatio: true };
       x += m.w + PICTURE_GAP;
       return image;
     });
@@ -1173,6 +1241,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     let moving = false;
     liveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (const other of others) {
+      const o = other.editing === null ? undefined : objectById(other.editing);
+      if (!o) continue;
+      const box = bounds(o, measure);
+      drawWriting(liveCtx, { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom, w: box.w * view.zoom, h: box.h * view.zoom }, other.name, other.color);
+    }
+    for (const other of others) {
       if (!other.pointer) {
         glide.delete(other.id);
         continue;
@@ -1221,6 +1295,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function onPointerDown(e: PointerEvent): void {
     if (gesture.kind !== "none") return;
+    context.linkHovered(null);
     const pan = e.button === 1 || (e.button === 0 && spaceDown);
     if (!pan && e.button !== 0) return;
     e.preventDefault();
@@ -1278,6 +1353,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function onWheel(e: WheelEvent): void {
     // Also stops Ctrl+wheel from zooming the page; the listener is not passive for this.
     e.preventDefault();
+    // The link moves away from under its tooltip; the next move finds it again.
+    context.linkHovered(null);
     const pixels = wheelPixels(e.deltaY, e.deltaMode, height);
     if (pixels === 0) return;
     setView(zoomAt(view, ...screenPoint(e), wheelZoomFactor(pixels)), true);
@@ -1540,6 +1617,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   live.addEventListener("dblclick", onDoubleClick);
   const onPointerLeave = () => {
     pointer = null;
+    context.linkHovered(null);
   };
   live.addEventListener("pointerleave", onPointerLeave);
   document.addEventListener("copy", onCopy);
@@ -1613,9 +1691,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       emitState();
     },
     setShapeKind(kind) {
-      if (!isShapeKind(kind)) return;
+      if (!isShapeEntry(kind)) return;
       restyleSelection({ shapeKind: kind });
       chooseShape(kind);
+    },
+    setRadius(radius) {
+      restyleSelection({ radius });
+    },
+    setKeepRatio(on) {
+      restyleSelection({ keepRatio: on });
     },
     setConnector(changes) {
       restyleSelection({ connector: changes });
@@ -1634,6 +1718,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     setTextFit(fit) {
       restyleSelection({ textFit: fit });
+    },
+    setNoteMarkdown(on) {
+      restyleSelection({ markdown: on });
+      // Also when new notes have it already: the open note may be an older one without it.
+      style = { ...style, noteMarkdown: on };
+      tool.styleChanged?.();
+      emitState();
     },
     undo,
     redo,
@@ -1714,6 +1805,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const wanted = new Set(ids);
       return summary(board.objects.filter((o) => wanted.has(o.id)));
     },
+    noteLayout(id) {
+      const note = board.objects.find((o) => o.id === id);
+      return note?.type === "note" && note.markdown ? noteRichLayout(note, measure) : null;
+    },
     restyleObjects(ids, changes) {
       if (changes.width !== undefined) previewWidth(null);
       run(restyle(board.objects, new Set(ids), changes, measure));
@@ -1740,6 +1835,18 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     writing() {
       return editing.size > 0;
+    },
+    writingObject() {
+      return editing.values().next().value ?? null;
+    },
+    onTextConflict(listener) {
+      conflictListeners.add(listener);
+      return () => conflictListeners.delete(listener);
+    },
+    resolveText(conflict, keep) {
+      if (keep === "theirs" || gesture.kind !== "none") return;
+      tool.finish?.();
+      run(resolvedText(board.objects, conflict, keep, measure));
     },
     onBoardChange(listener) {
       boardListeners.add(listener);
@@ -1780,7 +1887,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       changeListeners.add(listener);
       return () => changeListeners.delete(listener);
     },
-    receive(objects) {
+    receive(objects, changedBy = new Map()) {
       const { lost } = board.receive(objects);
       const present = new Set(board.objects.map((o) => o.id));
       // Someone deleted what the user is dragging: the drag ends (shared-board spec).
@@ -1790,6 +1897,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         updateCursor();
       }
       if ([...editing].some((id) => !present.has(id))) tool.finish?.();
+      for (const writer of [noteTool, shapeWriter, textTool]) writer.received(changedBy);
       if (edit.id !== null && !present.has(edit.id)) endEdit();
       if (lost.length) settle();
       boardChanged();
@@ -1828,6 +1936,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     onOpenSourceEditor(listener) {
       editorListeners.add(listener);
       return () => editorListeners.delete(listener);
+    },
+    onLinkHover(listener) {
+      linkListeners.add(listener);
+      return () => linkListeners.delete(listener);
     },
     editSource: (id) => beginEdit(id, "mermaid"),
     setSource,
@@ -1871,6 +1983,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       stateListeners.clear();
       boardListeners.clear();
       editorListeners.clear();
+      linkListeners.clear();
       changeListeners.clear();
       userViewListeners.clear();
       messageListeners.clear();

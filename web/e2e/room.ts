@@ -1,7 +1,7 @@
 // Helpers for browser tests with several people in one room: each person is a page of their
 // own browser context, checked like the single page of fixtures.ts.
 import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
-import { Board, type BoardObject, toolbar, watchPolicy } from "./fixtures";
+import { Board, type BoardObject, type FreshBrowser, startBoard, toolbar, watchPolicy } from "./fixtures";
 
 export interface RoomInfo {
   people: { client: string; name: string; colour: string }[];
@@ -80,8 +80,9 @@ export interface People {
   join(name: string, link: string, viewport?: { width: number; height: number }, script?: () => void): Promise<Person>;
 }
 
-export const test = base.extend<{ people: People }>({
-  people: async ({ browser, baseURL }, use) => {
+export const test = base.extend<{ people: People } & FreshBrowser>({
+  freshBrowser: [false, { option: true }],
+  people: async ({ browser, baseURL, freshBrowser }, use) => {
     const origin = new URL(baseURL!).origin;
     const opened: { context: BrowserContext; errors: string[]; foreign: string[] }[] = [];
     const open = async (name: string | null, path = "/?test", viewport = { width: 1200, height: 800 }, script?: () => void): Promise<Person> => {
@@ -93,6 +94,7 @@ export const test = base.extend<{ people: People }>({
       });
       if (name !== null) await context.addInitScript((n) => localStorage.setItem("malzeit.name", n), name);
       await context.addInitScript(watchPolicy);
+      await startBoard(context, freshBrowser);
       if (script) await context.addInitScript(script);
       const page = await context.newPage();
       const errors: string[] = [];

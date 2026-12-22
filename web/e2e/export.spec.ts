@@ -368,6 +368,45 @@ test("a PNG shows a diagram's drawing inside its area", { tag: "@regression" }, 
   expect(regions[0].white).toBeGreaterThan(regions[0].dark);
 });
 
+test("A Markdown note in an SVG: the bold word is bold text, without the stars", async ({ board, page }) => {
+  await board.press("n");
+  await board.click(400, 400);
+  await page.keyboard.type("ship **today**");
+  await board.press("Escape");
+  const svg = await exportSvg(board);
+  expect(svg).not.toContain("**");
+  const texts = await inEmptyPage(board, (text) => {
+    const host = document.createElement("div");
+    host.innerHTML = text;
+    document.body.append(host);
+    const found = [...host.querySelectorAll("text")].map((t) => ({ text: t.textContent, weight: getComputedStyle(t).fontWeight }));
+    host.remove();
+    return found;
+  }, svg);
+  // Where the line breaks depends on the browser's font: "ship" may end a line of its own.
+  expect(texts.map((t) => [t.text!.trim(), t.weight])).toEqual([
+    ["ship", "400"],
+    ["today", "700"],
+  ]);
+});
+
+test("A link in an SVG: the link text sits inside a link to its address", async ({ board, page }) => {
+  await board.press("n");
+  await board.click(400, 400);
+  await page.keyboard.type("[plan](https://example.com/plan)");
+  await board.press("Escape");
+  const svg = await exportSvg(board);
+  const links = await inEmptyPage(board, (text) => {
+    const host = document.createElement("div");
+    host.innerHTML = text;
+    document.body.append(host);
+    const found = [...host.querySelectorAll("a")].map((a) => ({ href: a.getAttribute("href"), target: a.getAttribute("target"), text: a.textContent }));
+    host.remove();
+    return found;
+  }, svg);
+  expect(links).toEqual([{ href: "https://example.com/plan", target: "_blank", text: "plan" }]);
+});
+
 test("Text stays text: an SVG text keeps its spaces and is as wide as on the board", async ({ board }) => {
   await openBoard(board, "spaces.malzeit", [{ id: "t", type: "text", x: 0, y: 0, text: "a    b", size: 24, color: "#1e1e1e" }]);
   const svg = await exportSvg(board);
@@ -614,4 +653,18 @@ test("A filled dashed diamond with text: an SVG draws it with its text", async (
   expect(Number(text![1])).toBe(300);
   expect(Number(text![2])).toBeGreaterThan(250);
   expect(Number(text![2])).toBeLessThan(270);
+});
+
+test("Rounded corners in an SVG: a filled rectangle with a radius of 30 is a path with round corners", async ({ board }) => {
+  await board.press("r");
+  await board.style("Light red").click();
+  await board.drag([[200, 200], [400, 300]]);
+  await board.press("v");
+  await board.click(300, 200);
+  const field = board.inspector().getByRole("spinbutton", { name: "Corner radius" });
+  await field.fill("30");
+  await field.press("Enter");
+  const svg = await exportSvg(board);
+  expect(svg).not.toMatch(/<rect [^>]*fill="#ffe3e3"/);
+  expect(svg).toMatch(/<path d="M230 200 L370 200 C[^"]*" fill="#ffe3e3" stroke="#1e1e1e"/);
 });

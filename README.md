@@ -7,8 +7,8 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 [short links](#short-links-for-a-demo).
 
 **State:** prototype. You can draw with a pen, lines, arrows, text and six shapes (rectangle,
-ellipse, diamond, rounded box, cylinder, cloud) with a fill, a dashed or dotted outline and text
-inside,
+ellipse, diamond, rounded box, cylinder, cloud), squares and circles that keep their proportions,
+with a fill, a dashed or dotted outline, rounded corners of any radius on rectangles, and text inside,
 let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, and bend them through as many control points as needed, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
@@ -46,7 +46,7 @@ below is for a server that stays up and that a team shares.
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
 drag with the left mouse button. A tool stays active until you pick another. While the pen, the
 shape tool or the connector tool is active, a row below the toolbar shows its choices: the six
-colours, the width and the recognition switch for the pen, the six shapes, and Line, Arrow
+colours, the width and the recognition switch for the pen, the six shapes with Square and Circle, and Line, Arrow
 and the three routes for connectors. The menu at the
 top left opens, saves and exports boards, starts a new one and shows malzeit's version, next to the board's name; zoom
 undo and the switches for grid and snapping are at the bottom left, and the inspector on the right shows everything about the
@@ -58,11 +58,11 @@ selection.
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
 | `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar |
-| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses one of six shapes; `R` keeps the last one |
+| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses one of six shapes, or Square or Circle, which draw equal sides without Shift; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
 | `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
-| `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note |
+| `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note. New notes read Markdown: while writing, Ctrl+B and Ctrl+I mark the selection bold or italic, and Enter in a list starts the next item |
 | `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline |
 
 The switch at the end of the toolbar, also in the pen's row, turns shape recognition on and off; the browser remembers it. While
@@ -80,11 +80,16 @@ To write in a shape, double-click it with Select, or select it and press Enter. 
 in the middle of the shape in its outline colour. In the inspector it can shrink to fit (the
 default), make the shape grow downwards, or run out of the shape. The inspector and the quick
 bar also change a selected shape's kind and fill; the inspector its outline style and text size.
+A rounded box is a rectangle that starts with a corner radius of 16. The radius of selected
+rectangles is in the quick bar as None, Small, Large and Pill, and in the inspector as one number
+for all corners, with a button that opens a field for each corner; it stays the same when the
+rectangle is resized.
 A board saved with only plain rectangles and ellipses opens in older versions of malzeit.
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
-proportions; a text or diagram always keeps them), or the handle at an end of a single selected line or
+proportions; a text or diagram always keeps them, and so does a shape, image or note with Keep
+proportions ticked in the inspector), or the handle at an end of a single selected line or
 arrow to move that end. Dragging the small handle in the middle of a segment of a selected line or
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
 segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
@@ -112,8 +117,8 @@ it with the same key or with Unlock. In a room everyone can unlock.
 What you move, resize or draw as a shape snaps to the edges and middles of the objects in view, and
 thin lines show what is in line. A pen stroke counts as the box around it, and small ones, such as
 handwriting, attract nothing. Hold Ctrl to place it freely, or switch snapping off at the bottom
-left; the browser remembers that switch. `G` or the grid button shows a grid to snap to, and the menu
-beside it has small, medium and large squares. The grid belongs to the board: it is the same for
+left; the browser remembers that switch. A new board shows a grid to snap to; `G` or the grid button
+switches it off and on, and the menu beside it has small, medium and large squares. The grid belongs to the board: it is the same for
 everyone in a room and is saved in the file. With several objects or groups selected,
 Align in the quick bar and in the inspector lines them up: Alt+A, H and D for left, centre and right,
 Alt+W, V and S for top, middle and bottom. With three or more, Alt+Shift+H and Alt+Shift+V make the
@@ -135,7 +140,16 @@ width is a track of ten stops from 1 to 24, with the exact width beside it: clic
 stop, hold Shift for any width in steps of 0.1, or turn the wheel over it, or type a width from 0.5
 to 50. One drag is one change. Text has a size of its own, small, medium or large. While the note tool is active,
 or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
-green); picking one while a note is open recolours that note. Diagrams and images keep their
+green); picking one while a note is open recolours that note. Below them, Markdown and Plain
+say whether a note reads its text as Markdown: bold, italic, strikethrough, inline code,
+headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`) and links, aligned left.
+A link is `[text](address)` or a web address written out (`https://…` or `www.…`); only `http`,
+`https` and `mailto` addresses become links, underlined, and Ctrl+click (Command+click on macOS)
+opens one in a new tab. An SVG export keeps them clickable. New
+notes have Markdown on; Plain shows the text as typed, centred, as notes of older boards do. An
+open note shows its source; in a Markdown note Ctrl+B and Ctrl+I put the marks for bold and
+italic around the selection or take them away, and Enter in a list item starts the next one (an
+empty item ends the list), each one step of the field's Ctrl+Z. Diagrams and images keep their
 look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
 (Command on macOS), as do the buttons at the bottom left. One eraser drag is one change, and so
 is one move or resize.
@@ -172,7 +186,8 @@ pixels, as a PNG, or as a JPEG when the PNG is over 1 MB and the JPEG is smaller
 above 4 MB. A pasted picture that says it has more than 100 million pixels is refused before
 it is read, and a picture from a file, a room or the clipboard with more than 16 million is not
 shown, since decoding one that large can crash the browser. An image moves and erases like a
-note, and resizes to any proportions (Shift keeps them); arrows stick to it. Its mode says how
+note; a new image keeps its proportions when resized, and Keep proportions in the inspector lets
+its box take any; arrows stick to it. Its mode says how
 the picture sits in the box: Fill (new images) covers the box and cuts off what sticks out, Fit
 shows all of the picture, and Crop keeps the picture where it was put, the box a window onto it.
 Crop in the quick bar or a double-click opens cropping: the whole picture shows, dimmed outside
@@ -219,7 +234,11 @@ shows on the others' boards as a dot in their colour with their name. The inspec
 header shows everyone in the room by the first letter of their name, also when it is collapsed;
 click someone to follow that person, so that your view shows
 what theirs shows, and click it again, or pan or zoom yourself, to stop. Undo and redo take
-back only your own changes, also when you erased or moved what a colleague drew. Opening a
+back only your own changes, also when you erased or moved what a colleague drew. While
+someone writes in a note, a shape or a text, the others see it outlined in that person's
+colour with their name. If a colleague changes a text while you have it open, your field says
+so, and when you finish, malzeit asks whether to keep your text, theirs, or both, yours then
+in a copy next to it. Opening a
 file in a room asks first, because it replaces the board for everyone. In a room the same
 button shows the link again, and so does the inspector when nothing is selected, with Copy,
 New room and Leave. Leave goes back to your own board, which a room never changes. New room,
@@ -466,14 +485,17 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
-| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `package.py` |
+| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `package.py`, `lucide_icon.py` (turns a Lucide icon into a line of `web/src/ui/icons.ts`) |
 | `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week. The workflows use actions by commit, with the version in a comment; Dependabot moves both |
 | `CLAUDE.md`, `web/CLAUDE.md` | Instructions for the AI agents that write most of the code: the constraints, the layout, how work is done |
 | `.claude/` | Claude Code's part: `settings.json` (commands allowed without a question, a hook that checks the checkout when a session starts) and `skills/`, which holds links to `.agents/skills/` and what `./apmw install` adds |
 | `.agents/` | The OpenSpec skills, where OpenSpec installs them |
 | `apm.yml`, `apm.lock.yaml`, `apmw`, `apmw.cmd`, `apm/` | The agent skills this project uses, installed with `./apmw install`: `apm.yml` names the package by commit, with its version tag in a comment, and `apm.lock.yaml` records what was installed |
+| `LICENSE`, `LICENSE-lucide` | malzeit's licence, and that of the Lucide icons it copies |
 | `ruff.toml`, `.editorconfig` | The lint rules for the Python code; indentation and line ends for editors |
 
 ## License
 
-MIT, see `LICENSE`.
+MIT, see `LICENSE`. The standard icons in `web/src/ui/icons.ts` are copied from
+[Lucide](https://lucide.dev), under the ISC licence and, for those Lucide took from Feather, the
+MIT licence; both are in `LICENSE-lucide`, which the release zip holds as well.

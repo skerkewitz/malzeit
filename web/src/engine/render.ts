@@ -3,7 +3,7 @@ import type { Box } from "./box";
 import { fitInto } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
-import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, PLACEHOLDER, type DiagramLook, type Paint, type Painter, type TextBlock } from "./painter";
+import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { tracePath, type Seg } from "./path";
 import { fontFor, type Measure } from "./text";
 import type { BoardObject, ImageObject, MermaidObject } from "./types";
@@ -86,19 +86,36 @@ class CanvasPainter implements Painter {
 
   text(block: TextBlock): void {
     const { ctx } = this;
-    const { within } = block;
-    ctx.save();
-    if (within) {
-      ctx.beginPath();
-      ctx.rect(within.x, within.y, within.w, within.h);
-      ctx.clip();
-    }
+    this.clipped(block.within);
     ctx.font = fontFor(block.size);
     if (block.centred) ctx.textAlign = "center";
     ctx.textBaseline = "top";
     ctx.fillStyle = block.color;
     block.lines.forEach((line, i) => ctx.fillText(line, block.x, glyphTop(block, i)));
     ctx.restore();
+  }
+
+  runs(runs: readonly TextRun[], color: string, within: Box): void {
+    const { ctx } = this;
+    this.clipped(within);
+    ctx.textBaseline = "top";
+    ctx.fillStyle = color;
+    for (const run of runs) {
+      const font = fontFor(run.size, run.font);
+      if (ctx.font !== font) ctx.font = font;
+      ctx.fillText(run.text, run.x, run.top + HALF_LEADING * run.size);
+    }
+    ctx.restore();
+  }
+
+  /** Saves the context and cuts off what is drawn outside `within`, when there is one. */
+  private clipped(within: Box | undefined): void {
+    const { ctx } = this;
+    ctx.save();
+    if (!within) return;
+    ctx.beginPath();
+    ctx.rect(within.x, within.y, within.w, within.h);
+    ctx.clip();
   }
 
   image(o: ImageObject): void {

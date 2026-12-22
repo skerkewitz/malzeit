@@ -386,3 +386,46 @@ describe("SelectTool: double-click", () => {
     expect(ctx.opened).toEqual([]);
   });
 });
+
+describe("SelectTool: links in notes (sticky-notes spec, \"Opening a link\")", () => {
+  // One line of text, centred in the note: the link starts at the padding.
+  const source = "[plan](https://example.com/plan) later";
+  const linked: BoardObject = { id: "k", type: "note", x: 0, y: 0, w: 300, h: 100, text: source, color: "#ffec99", markdown: true };
+  const onLink = { x: 20, y: 50 };
+
+  it("opens a link on Ctrl+click or Cmd+click and leaves the selection alone", () => {
+    const ctx = fakeToolContext([linked]);
+    const tool = new SelectTool(ctx, false);
+    drag(tool, [onLink], { ctrlKey: true });
+    drag(tool, [onLink], { metaKey: true });
+    expect(ctx.opened).toEqual(["link https://example.com/plan", "link https://example.com/plan"]);
+    expect(selected(ctx)).toEqual([]);
+    expect(ctx.ops).toEqual([]);
+  });
+
+  it("selects on a plain click on a link and opens nothing", () => {
+    const ctx = fakeToolContext([linked]);
+    drag(new SelectTool(ctx, false), [onLink]);
+    expect(selected(ctx)).toEqual(["k"]);
+    expect(ctx.opened).toEqual([]);
+  });
+
+  it("opens nothing on a Ctrl+drag from a link, nor on Ctrl+click beside it, nor in a plain note", () => {
+    const plain: BoardObject = { id: "p", type: "note", x: 0, y: 200, w: 300, h: 100, text: source, color: "#ffec99" };
+    const ctx = fakeToolContext([linked, plain]);
+    const tool = new SelectTool(ctx, false);
+    drag(tool, [onLink, { x: 80, y: 50 }], { ctrlKey: true });
+    drag(tool, [{ x: 250, y: 50 }], { ctrlKey: true });
+    drag(tool, [{ x: 20, y: 250 }], { ctrlKey: true });
+    expect(ctx.opened).toEqual([]);
+  });
+
+  it("shows a hand over a link", () => {
+    const ctx = fakeToolContext([linked]);
+    const tool = new SelectTool(ctx, false);
+    tool.hover(onLink);
+    expect(tool.cursor).toBe("pointer");
+    tool.hover({ x: 250, y: 50 });
+    expect(tool.cursor).toBe("move");
+  });
+});

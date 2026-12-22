@@ -1,5 +1,6 @@
 // The page under test, opened with ?test, and helpers that read the canvas and the board.
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
+import { FORMAT_VERSION } from "../src/engine/format";
 import { WRITE_DELAY } from "../src/ui/storage";
 
 export interface BoardObject {
@@ -135,15 +136,16 @@ export class Board {
 
   /** Waits until the browser has kept the board with the objects it shows now and with
    * `fields`, such as `{ name: "retro" }`: the own board, or under `key` the copy of a room's
-   * board (Person.roomKept). The browser writes the board WRITE_DELAY ms after a change. */
+   * board (Person.roomKept). The browser writes the board WRITE_DELAY ms after a change. The
+   * board's grid entry is not one of its objects. */
   async kept(fields: Record<string, unknown> = {}, key = "malzeit.board"): Promise<void> {
     const objects = await this.ids();
     await expect
       .poll(() =>
         this.page.evaluate((key) => {
           try {
-            const kept = JSON.parse(localStorage.getItem(key) ?? "null") as Record<string, unknown> & { objects: { id: string }[] };
-            return { ...kept, objects: kept.objects.map((o) => o.id) };
+            const kept = JSON.parse(localStorage.getItem(key) ?? "null") as Record<string, unknown> & { objects: { id: string; type: string }[] };
+            return { ...kept, objects: kept.objects.filter((o) => o.type !== "grid").map((o) => o.id) };
           } catch {
             return null;
           }
@@ -242,6 +244,12 @@ export class Board {
     return this.page.getByRole("complementary", { name: "Inspector" });
   }
 
+  /** The inspector's Keep proportions checkbox for the selection (inspector spec, "Keep
+   * proportions in the inspector"). */
+  keepProportions() {
+    return this.inspector().getByRole("checkbox", { name: "Keep proportions" });
+  }
+
   /** A colour or width in the inspector: of the selection, or for new objects of the active
    * tool (inspector spec, "Style in the inspector"). */
   style(name: string) {
@@ -270,6 +278,13 @@ export class Board {
   /** The selection's quick bar (quick-bar spec). */
   quickBar() {
     return this.page.getByRole("toolbar", { name: "Quick bar", exact: true });
+  }
+
+  /** Opens Line colour in a quick bar, the selection's by default, and picks `name`, such as
+   * "Blue" (quick-bar spec, "The line colour menu"). */
+  async lineColour(name: string, bar: Locator = this.quickBar()): Promise<void> {
+    await bar.getByRole("button", { name: "Line colour", exact: true }).click();
+    await this.page.getByRole("menu", { name: "Line colour" }).getByRole("menuitemradio", { name, exact: true }).click();
   }
 
   /** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
@@ -330,10 +345,32 @@ export function watchPolicy(): void {
   });
 }
 
+/** Runs in the page before its scripts: the browser keeps an empty board without a grid, as a
+ * browser that used malzeit 0.6.0 does, so that a test draws without the grid a new board
+ * starts with (layout spec, "A new board has the grid"). Once per tab, and only when nothing is
+ * kept: a reload or a test's own kept board stays as it is. */
+export function keptWithoutGrid(version: number): void {
+  if (sessionStorage.getItem("malzeit.test.kept")) return;
+  sessionStorage.setItem("malzeit.test.kept", "1");
+  if (!localStorage.getItem("malzeit.board")) localStorage.setItem("malzeit.board", JSON.stringify({ malzeit: version, objects: [] }));
+}
+
+/** The option that starts a test in a fresh browser, whose first board is a new one with the
+ * grid on. Without it, a test starts on a kept board without a grid (`keptWithoutGrid`). */
+export interface FreshBrowser {
+  freshBrowser: boolean;
+}
+
+/** Prepares `target`, a page or a browser context, for the option `fresh`. */
+export async function startBoard(target: { addInitScript: Page["addInitScript"] }, fresh: boolean): Promise<void> {
+  if (!fresh) await target.addInitScript(keptWithoutGrid, FORMAT_VERSION);
+}
+
 /** Every test checks at its end that the page logged no error, which includes a breach of the
  * Content Security Policy, and asked no other host. */
-export const test = base.extend<{ board: Board }>({
-  board: async ({ page, baseURL }, use) => {
+export const test = base.extend<{ board: Board } & FreshBrowser>({
+  freshBrowser: [false, { option: true }],
+  board: async ({ page, baseURL, freshBrowser }, use) => {
     const errors: string[] = [];
     const foreign: string[] = [];
     const origin = new URL(baseURL!).origin;
@@ -342,6 +379,7 @@ export const test = base.extend<{ board: Board }>({
       if (m.type() === "error") errors.push(m.text());
     });
     await page.addInitScript(watchPolicy);
+    await startBoard(page, freshBrowser);
     page.on("request", (r) => {
       const url = r.url();
       if (!url.startsWith(origin) && !url.startsWith("data:")) foreign.push(url);

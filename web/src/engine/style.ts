@@ -1,10 +1,10 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
-import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isShapeKind, TEXT_SIZES } from "./shapes";
+import { cornersOf, DEFAULT_TEXT_SIZE, FILL_PATTERN, isEven, isRadius, isShapeEntry, kindOf, ROUNDED_RADIUS, storedCorners, TEXT_SIZES } from "./shapes";
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { definitionOf } from "./objects";
 import { COLORS, isHeadShape, NOTE_COLORS } from "./palette";
-import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeKind, TextFit } from "./types";
+import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeEntry, TextFit } from "./types";
 
 /** The widths to pick from (drawing-style spec, "Line widths"): each step looks as large as the
  * last, since widths are seen in ratios, and the three widths of before are among them. */
@@ -93,18 +93,20 @@ export interface Style {
   color: string;
   width: number;
   noteColor: string;
+  /** Whether new notes read their text as Markdown (sticky-notes spec). */
+  noteMarkdown: boolean;
   /** The fill of new shapes, null for none. */
   fill: string | null;
   outline: OutlineStyle;
-  /** The kind the shape tool draws. */
-  shapeKind: ShapeKind;
+  /** The entry of the chooser the shape tool draws. */
+  shapeKind: ShapeEntry;
   connector: ConnectorStyle;
   connectorKind: "line" | "arrow";
   /** The size of new texts, one of TEXT_SIZES. */
   textSize: number;
 }
 
-export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
 /** `object` in `color`: a note colour recolours notes, a line colour every other object but
  * diagrams and images, which keep their look; anything else is left as it is (drawing-style
@@ -115,6 +117,16 @@ export function recoloured(object: BoardObject, color: string): BoardObject {
   return definitionOf(object).look === "line" ? ({ ...object, color } as BoardObject) : object;
 }
 
+/** A note with Markdown on or off; anything else is left as it is (sticky-notes spec, "Markdown
+ * switch"). */
+export function remarked(object: BoardObject, on: boolean): BoardObject {
+  if (object.type !== "note" || !!object.markdown === on) return object;
+  const next = { ...object };
+  if (on) next.markdown = true;
+  else delete next.markdown;
+  return next;
+}
+
 /** `object` at `width`: lines and shapes take the width; texts, notes, diagrams and images are
  * left as they are, and so is everything for what is no width. */
 export function rewidened(object: BoardObject, width: number): BoardObject {
@@ -123,10 +135,52 @@ export function rewidened(object: BoardObject, width: number): BoardObject {
   return { ...object, width: next } as BoardObject;
 }
 
-/** A shape turned into `kind`, keeping its box, colours, outline and text; anything else is
- * left as it is (shape-tools spec, "Change a shape's kind"). */
-export function reshaped(object: BoardObject, kind: ShapeKind): BoardObject {
-  return object.type === "shape" && isShapeKind(kind) ? { ...object, shape: kind } : object;
+/** A shape turned into the chooser's entry `kind`, keeping its box, colours, outline and text;
+ * anything else is left as it is (shape-tools spec, "Change a shape's kind"). The rounded box is
+ * a rectangle with ROUNDED_RADIUS, unless it is a rectangle with round corners already; every
+ * other entry has sharp corners (ADR-6HVT8MTV). Square and Circle make both sides the shorter
+ * one, about the centre, and keep the proportions; the rectangle, the rounded box and the ellipse
+ * do not keep them; the other kinds leave that as it is ("Square or Circle for a selected
+ * shape"). */
+export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
+  if (object.type !== "shape" || !isShapeEntry(kind)) return object;
+  const next = { ...object, shape: kindOf(kind) };
+  if (kind === "roundrect") {
+    if (!(object.shape === "rect" && object.radius !== undefined)) next.radius = ROUNDED_RADIUS;
+  } else delete next.radius;
+  if (isEven(kind)) {
+    const side = Math.min(object.w, object.h);
+    Object.assign(next, { x: object.x + (object.w - side) / 2, y: object.y + (object.h - side) / 2, w: side, h: side, keepRatio: true });
+  } else if (kind === "rect" || kind === "roundrect" || kind === "ellipse") delete next.keepRatio;
+  return next;
+}
+
+/** A shape, image or note that keeps its proportions when `on`, without changing its size;
+ * anything else is left as it is (move-and-resize spec, "Keep proportions"). */
+export function rekept(object: BoardObject, on: boolean): BoardObject {
+  if (object.type !== "shape" && object.type !== "image" && object.type !== "note") return object;
+  const next = { ...object };
+  if (on) next.keepRatio = true;
+  else delete next.keepRatio;
+  return next;
+}
+
+/** A change of a rectangle's corners: one radius for all, or one per corner, top left first and
+ * clockwise, with null for a corner that stays as it is. */
+export type RadiusChange = number | readonly (number | null)[];
+
+/** A rectangle with the corners of `change`; anything else is left as it is, and so is
+ * everything for a change that holds what is no radius (shape-tools spec, "Corner radius"). */
+export function reradiused(object: BoardObject, change: RadiusChange): BoardObject {
+  if (object.type !== "shape" || object.shape !== "rect") return object;
+  const wanted = typeof change === "number" ? [change, change, change, change] : change;
+  if (wanted.length !== 4 || !wanted.every((r) => r === null || isRadius(r))) return object;
+  const now = cornersOf(object);
+  const radius = storedCorners(now.map((r, i) => wanted[i] ?? r) as [number, number, number, number]);
+  const next = { ...object };
+  if (radius === undefined) delete next.radius;
+  else next.radius = radius;
+  return next;
 }
 
 /** A shape with the fill `fill`, or none for null; anything else is left as it is. */

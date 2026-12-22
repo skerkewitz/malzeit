@@ -202,6 +202,11 @@ export class Board {
     this.objects.splice(0, this.objects.length, ...inOrder(this.sharedList()));
   }
 
+  /** The object `id` of the shared board, or null when it has none. */
+  sharedObject(id: string): BoardObject | null {
+    return this.sharedList().find((o) => o.id === id) ?? null;
+  }
+
   /** The shared board, in drawing order. */
   sharedObjects(): readonly BoardObject[] {
     return inOrder(this.sharedList());

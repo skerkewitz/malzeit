@@ -86,8 +86,15 @@ export interface ConnectorObject extends Arranged {
   bend?: number;
 }
 
-/** The kinds of shape the shape tool draws (shape-tools spec, "Six shapes"). */
-export type ShapeKind = "rect" | "ellipse" | "diamond" | "roundrect" | "cylinder" | "cloud";
+/** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV). */
+export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud";
+/** What the shape chooser offers (shape-tools spec, "Six shapes", "Square and Circle"): the
+ * kinds; the rounded box, a rectangle that starts with round corners; Square and Circle, a
+ * rectangle and an ellipse that start with equal sides and keep their proportions. */
+export type ShapeEntry = ShapeKind | "roundrect" | "square" | "circle";
+/** A rectangle's corner radius in canvas units: one for all four corners, or one per corner,
+ * top left, top right, bottom right, bottom left (shape-tools spec, "Corner radius"). */
+export type Corners = number | [number, number, number, number];
 export type OutlineStyle = "solid" | "dashed" | "dotted";
 /** How a shape's text fits (shape-text spec, "How the text fits"). */
 export type TextFit = "shrink" | "grow" | "overflow";
@@ -111,6 +118,10 @@ export interface ShapeObject extends Arranged {
   text?: string;
   textSize?: number;
   fit?: "grow" | "overflow";
+  /** Drawn on rectangles only; none for sharp corners. A number when the four corners are equal. */
+  radius?: Corners;
+  /** Keep proportions: every resize keeps w / h (move-and-resize spec); left out when off. */
+  keepRatio?: true;
 }
 
 /** (x, y) is the top left corner of the first line; `size` is the font size. */
@@ -124,7 +135,9 @@ export interface TextObject extends Arranged {
   color: string;
 }
 
-/** A sticky note: (x, y) is its top left corner. Its font size follows from text and size. */
+/** A sticky note: (x, y) is its top left corner. Its font size follows from text and size. With
+ * `markdown` its text is read as Markdown and aligned left; without it, the text shows as typed,
+ * centred (sticky-notes spec, ADR-6HVXRQRS). */
 export interface NoteObject extends Arranged {
   id: string;
   type: "note";
@@ -134,6 +147,9 @@ export interface NoteObject extends Arranged {
   h: number;
   text: string;
   color: string;
+  markdown?: true;
+  /** Keep proportions, as on shapes. */
+  keepRatio?: true;
 }
 
 /** A Mermaid diagram (mermaid-diagrams spec): its source, and the box on the board its drawing
@@ -164,6 +180,8 @@ export interface ImageObject extends Arranged {
   fit?: "fit" | "crop";
   /** With Crop, where the picture is, relative to the box's top left corner, in canvas units (ADR-6HVQ4379). */
   crop?: { x: number; y: number; w: number; h: number };
+  /** Keep proportions, as on shapes; new images have it (images spec). */
+  keepRatio?: true;
 }
 
 /** How an image's picture sits in its box (images spec). */

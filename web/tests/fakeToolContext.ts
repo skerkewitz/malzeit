@@ -7,6 +7,7 @@ import { DEFAULT_RECOGNITION } from "../src/engine/recognize";
 import { DEFAULT_PEN } from "../src/engine/smoothing";
 import { DEFAULT_STYLE, type Style } from "../src/engine/style";
 import type { Measure } from "../src/engine/text";
+import type { TextConflict } from "../src/engine/tools/textWatch";
 import type { Point, Recognition, Tool, ToolContext } from "../src/engine/tools/tool";
 import type { BoardObject, View } from "../src/engine/types";
 
@@ -23,6 +24,8 @@ export interface FakeToolContext extends ToolContext {
   readonly calls: { scene: number; preview: number; selection: number };
   /** What the tool asked the engine to open, in order. */
   readonly opened: string[];
+  /** The text conflicts the tool handed over, in order. */
+  readonly conflicts: TextConflict[];
   /** The ids of the board's objects, in order. */
   ids(): string[];
   at(id: string): BoardObject | undefined;
@@ -37,6 +40,7 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
   const ops: FakeToolContext["ops"] = [];
   const calls = { scene: 0, preview: 0, selection: 0 };
   const opened: string[] = [];
+  const conflicts: TextConflict[] = [];
   const writer: Tool = {
     cursor: "text",
     down() {},
@@ -72,6 +76,8 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
     container: {} as HTMLElement,
     selection: new Selection(),
     selectionChanged: () => void calls.selection++,
+    textConflict: (conflict) => void conflicts.push(conflict),
+    conflicts,
     openForWriting(type, p: Point) {
       opened.push(`${type} at ${p.x},${p.y}`);
       return writer;
@@ -87,6 +93,10 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
     selectNew(id) {
       opened.push(`selected ${id}`);
     },
+    openLink(href) {
+      opened.push(`link ${href}`);
+    },
+    linkHovered: () => undefined,
     openSourceEditor(id) {
       opened.push(`source ${id}`);
     },
@@ -100,13 +110,13 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
 }
 
 /** The pointer event a tool gets; only the modifier keys are read. */
-export function pointer(keys: { shiftKey?: boolean; altKey?: boolean } = {}): PointerEvent {
+export function pointer(keys: { shiftKey?: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {}): PointerEvent {
   return { shiftKey: false, altKey: false, ...keys } as PointerEvent;
 }
 
 /** A drag with `tool` through `points`: pressed at the first, a move to each of the others,
  * and released at the last, as the browser reports it. */
-export function drag(tool: Tool, points: Point[], keys: { shiftKey?: boolean; altKey?: boolean } = {}): void {
+export function drag(tool: Tool, points: Point[], keys: { shiftKey?: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {}): void {
   const e = pointer(keys);
   tool.down(points[0]!, e);
   for (const p of points.slice(1)) tool.move([p], e);

@@ -454,3 +454,119 @@ test("Pasting into a full board: a refused change is taken back and a message sa
   await stefan.drag([[300, 500], [500, 550]]);
   await expect.poll(async () => (await anna.objects()).map(kindOf)).toEqual(["line"]);
 });
+
+test.describe("two people writing in one text", () => {
+  type Box = { x: number; y: number; w: number; h: number };
+
+  /** Stefan's note "API" at (400, 300), open for writing on Stefan's board with " Tuesday" typed,
+   * and changed to "API Monday" by Anna meanwhile. */
+  async function bothWrite(people: People): Promise<{ stefan: Person; anna: Person }> {
+    const { stefan, anna } = await pair(people);
+    await placeNote(stefan, 400, 300, "API");
+    await expect.poll(() => types(anna)).toEqual(["note"]);
+    await stefan.press("n");
+    await stefan.click(400, 300);
+    await stefan.page.keyboard.type(" Tuesday");
+    await placeNote(anna, 400, 300, " Monday");
+    await expect.poll(async () => (await stefan.objects())[0]?.text).toBe("API Monday");
+    return { stefan, anna };
+  }
+
+  const texts = async (person: Person) => (await person.objects()).map((o) => o.text);
+
+  test("Anna sees Stefan writing; Stefan finishes: the note is outlined in his colour with his name until he is done", async ({ people }) => {
+    const { stefan, anna } = await pair(people);
+    await placeNote(stefan, 400, 300, "API");
+    await expect.poll(() => types(anna)).toEqual(["note"]);
+    const colour = (await stefan.room())!.you!.colour;
+    await stefan.press("n");
+    await stefan.click(400, 300);
+    await stefan.page.keyboard.type(" v2");
+    const note = (await anna.objects())[0] as unknown as Box;
+    const view = await anna.view();
+    const left = (note.x - view.x) * view.zoom - 4;
+    const top = (note.y - view.y) * view.zoom - 4;
+    // The outline at the note's left edge, and the label with the name above its corner.
+    await expect.poll(() => anna.seenAt(left, top + 50, 1)).toBe(colour);
+    expect(await anna.seenAt(left + 4, top - 9, 1)).toBe(colour);
+    expect(await stefan.seenAt(left, top + 50, 1)).not.toBe(colour);
+    await stefan.press("Escape");
+    await expect.poll(async () => (await anna.objects())[0]?.text).toBe("API v2");
+    await expect.poll(() => anna.seenAt(left, top + 50, 1)).not.toBe(colour);
+  });
+
+  test("Anna changes the note Stefan writes in: his field says so and keeps what he typed", async ({ people }) => {
+    const { stefan } = await bothWrite(people);
+    await expect(stefan.page.getByRole("status").filter({ hasText: "Anna changed this text" })).toBeVisible();
+    await expect(stefan.noteField()).toHaveValue("API Tuesday");
+  });
+
+  test("Both write in the same note: Stefan is asked, and the note keeps Anna's text until he answers", async ({ people }) => {
+    const { stefan, anna } = await bothWrite(people);
+    await stefan.press("Escape");
+    const dialog = stefan.page.getByRole("dialog", { name: "Anna changed this text" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Keep Anna's" })).toBeVisible();
+    expect(await texts(stefan)).toEqual(["API Monday"]);
+    expect(await texts(anna)).toEqual(["API Monday"]);
+  });
+
+  test("Keep both: Escape leaves Anna's text in the note and Stefan's in a copy to its right", async ({ people }) => {
+    const { stefan, anna } = await bothWrite(people);
+    await stefan.press("Escape");
+    await expect(stefan.page.getByRole("dialog")).toBeVisible();
+    await stefan.page.keyboard.press("Escape");
+    await expect(stefan.page.getByRole("dialog")).toHaveCount(0);
+    await expect.poll(() => texts(anna)).toEqual(["API Monday", "API Tuesday"]);
+    const [note, copy] = (await stefan.objects()) as unknown as Box[];
+    expect(copy!.x).toBeGreaterThan(note!.x + note!.w);
+    expect(copy!.y).toBe(note!.y);
+    expect(await texts(stefan)).toEqual(["API Monday", "API Tuesday"]);
+  });
+
+  test("Keep mine: Stefan's text replaces Anna's, without a copy", async ({ people }) => {
+    const { stefan, anna } = await bothWrite(people);
+    await stefan.press("Escape");
+    await stefan.page.getByRole("button", { name: "Keep mine" }).click();
+    await expect.poll(() => texts(anna)).toEqual(["API Tuesday"]);
+    expect(await texts(stefan)).toEqual(["API Tuesday"]);
+  });
+
+  test("Only looked: Stefan closes the note without typing, and Anna's text stays without a question", async ({ people }) => {
+    const { stefan, anna } = await pair(people);
+    await placeNote(stefan, 400, 300, "API");
+    await expect.poll(() => types(anna)).toEqual(["note"]);
+    await stefan.press("n");
+    await stefan.click(400, 300);
+    await placeNote(anna, 400, 300, " Monday");
+    await expect.poll(async () => (await stefan.objects())[0]?.text).toBe("API Monday");
+    await stefan.press("Escape");
+    await expect(stefan.noteField()).toHaveCount(0);
+    // A change of Stefan's after it reaches Anna: had he sent his old text, it would have come first.
+    await placeNote(stefan, 700, 300, "later");
+    await expect.poll(() => texts(anna)).toEqual(["API Monday", "later"]);
+    await expect(stefan.page.getByRole("dialog")).toHaveCount(0);
+    expect(await texts(stefan)).toEqual(["API Monday", "later"]);
+  });
+
+  test("the text of a shape: Keep both leaves a copy of the shape with Stefan's text", { tag: "@regression" }, async ({ people }) => {
+    const { stefan, anna } = await pair(people);
+    const writeIn = async (person: Person, text: string, close: boolean) => {
+      await person.press("v");
+      await person.page.mouse.dblclick(400, 350);
+      await expect(person.page.getByRole("textbox", { name: "Shape text" })).toBeFocused();
+      await person.page.keyboard.type(text);
+      if (close) await person.press("Escape");
+    };
+    await stefan.press("r");
+    await stefan.drag([[300, 300], [500, 400]]);
+    await expect.poll(() => types(anna)).toEqual(["rect"]);
+    await writeIn(stefan, "Tuesday", false);
+    await writeIn(anna, "Monday", true);
+    await expect(stefan.page.getByRole("status").filter({ hasText: "Anna changed this text" })).toBeVisible();
+    await stefan.press("Escape");
+    await stefan.page.getByRole("button", { name: "Keep both" }).click();
+    await expect.poll(() => texts(anna)).toEqual(["Monday", "Tuesday"]);
+    expect(await types(anna)).toEqual(["rect", "rect"]);
+  });
+});

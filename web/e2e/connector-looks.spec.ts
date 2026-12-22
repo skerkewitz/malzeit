@@ -217,7 +217,7 @@ test("The connector tool active: with Line, the inspector shows the style for ne
   }
 });
 
-test("Two arrows: the quick bar shows both heads, a route menu with none selected, colours, widths and Delete", async ({ board }) => {
+test("Two arrows: the quick bar shows both heads, a route menu with none selected, the line colour, widths and Delete", async ({ board }) => {
   await connector(board, 200, 300, 500, 300);
   await board.style("Curved").click();
   await connector(board, 200, 500, 500, 500);
@@ -225,7 +225,7 @@ test("Two arrows: the quick bar shows both heads, a route menu with none selecte
   await board.press("Control+a");
   const names = await buttons(board.quickBar());
   expect(names.slice(0, 3)).toEqual(["Start", "Route", "End"]);
-  expect(names).toEqual(expect.arrayContaining(["Black", "Width", "Delete"]));
+  expect(names).toEqual(expect.arrayContaining(["Line colour", "Width", "Delete"]));
   await board.quickBar().getByRole("button", { name: "Route", exact: true }).click();
   await expect(board.page.getByRole("menuitemradio", { checked: true })).toHaveCount(0);
   await board.press("Escape");
@@ -249,7 +249,7 @@ test("A connector and a rectangle: the quick bar has no heads or route", async (
   await board.press("v");
   await board.press("Control+a");
   const names = await buttons(board.quickBar());
-  expect(names).toEqual(expect.arrayContaining(["Black", "Width", "Delete"]));
+  expect(names).toEqual(expect.arrayContaining(["Line colour", "Width", "Delete"]));
   for (const name of ["Start", "Route", "End"]) expect(names).not.toContain(name);
 });
 

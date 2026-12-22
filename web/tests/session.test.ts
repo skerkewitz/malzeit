@@ -319,6 +319,32 @@ describe("a room session", () => {
     expect(engine.others.find((o) => o.id === "stefan")!.progress).not.toBe(drawing);
   });
 
+  it("sends the object the user writes in with the pointer, and hands the engine what the others write in", async () => {
+    const { engine, transport } = await join();
+    engine.writingId = "n";
+    engine.make({ kind: "add", items: [{ object: stroke("mine"), index: 1 }] });
+    await settle();
+    expect(transport.batches.flat().filter((m) => m.type === "presence").pop()).toMatchObject({ editing: "n" });
+    transport.deliver({ type: "presence", from: "stefan", pointer: null, view: null, editing: "n" });
+    frame();
+    expect(engine.others.find((o) => o.id === "stefan")?.editing).toBe("n");
+    transport.deliver({ type: "presence", from: "stefan", pointer: null, view: null });
+    frame();
+    expect(engine.others.find((o) => o.id === "stefan")?.editing).toBeNull();
+  });
+
+  it("tells the engine who changed which object, with the board, once", async () => {
+    const { engine, transport } = await join();
+    transport.deliver(fromStefan([{ set: "n", props: { text: "Monday" } }]));
+    frame();
+    expect([...engine.changedBy]).toEqual([["n", "Stefan"]]);
+    engine.make({ kind: "add", items: [{ object: stroke("mine"), index: 1 }] });
+    await settle();
+    transport.deliver(echo(transport, 0));
+    frame();
+    expect([...engine.changedBy]).toEqual([]);
+  });
+
   it("follows a person's view, and stops when they leave", async () => {
     const { engine, transport, session } = await join();
     session.follow("stefan");
@@ -423,6 +449,22 @@ describe("drawablePatches", () => {
       { add: stroke("a") },
       { add: { ...stroke("b"), points: [1, 2, 3, 4] } },
       { set: "s", props: { points: [5, 5, 15.3, 15] } },
+    ]);
+  });
+
+  it("makes the rounded boxes of a browser of format 12 rectangles with the radius they were drawn with (board-files spec, 'Rounded boxes of older malzeit')", () => {
+    const box = { id: "e", type: "shape", shape: "ellipse", x: 0, y: 0, w: 120, h: 60, color: "#1e1e1e", width: 3 } as const;
+    expect(
+      drawablePatches(
+        [box],
+        [
+          { set: "e", props: { shape: "roundrect" } },
+          { add: { ...box, id: "r", shape: "roundrect", w: 300, h: 300 } },
+        ],
+      ),
+    ).toEqual([
+      { set: "e", props: { shape: "rect", radius: 10 } },
+      { add: { ...box, id: "r", shape: "rect", w: 300, h: 300, radius: 24 } },
     ]);
   });
 });

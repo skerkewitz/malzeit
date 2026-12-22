@@ -4,7 +4,8 @@ import type { Op } from "../board";
 import { bindTo, STICK_REACH, targetAt, type Target } from "../connectors";
 import { adopted, nextFrameName } from "../frames";
 import { constrainBox, constrainLine, normaliseBox } from "../geometry";
-import { reconnected } from "../style";
+import { isEven } from "../shapes";
+import { reconnected, reshaped } from "../style";
 import { newId } from "../ids";
 import { squaresGrid } from "../layoutGrid";
 import { drawObject } from "../render";
@@ -176,14 +177,16 @@ export class ShapeTool implements Tool {
       const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width };
       return reconnected(line, style.connector) as ConnectorObject;
     }
-    if (shift) [dx, dy] = constrainBox(dx, dy);
+    // Square and Circle draw equal sides without Shift (shape-tools spec, "Square and Circle").
+    if (shift || (this.kind !== "frame" && isEven(style.shapeKind))) [dx, dy] = constrainBox(dx, dy);
     const box = normaliseBox(start.x, start.y, dx, dy);
     if (this.kind === "frame") {
       // It begins with the board's grid, so that nothing changes where it is drawn (frames spec).
       const grid = this.ctx.board.grid();
       return { id, type: "frame", ...box, name: nextFrameName(this.ctx.board.objects), ...(grid.on && { grids: [squaresGrid(grid.step)] }) };
     }
-    const shape: ShapeObject = { id, type: "shape", shape: style.shapeKind, ...box, color, width };
+    // The rounded box is a rectangle with round corners (ADR-6HVT8MTV).
+    const shape = reshaped({ id, type: "shape", shape: "rect", ...box, color, width }, style.shapeKind) as ShapeObject;
     if (style.fill !== null) shape.fill = style.fill;
     if (style.outline !== "solid") shape.outline = style.outline;
     return shape;

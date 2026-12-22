@@ -34,9 +34,10 @@ test("Two lines: Enter starts a new line in a note", async ({ board, page }) => 
   await page.keyboard.type("two");
   await board.press("Escape");
   expect((await board.objects())[0]).toMatchObject({ text: "one\ntwo" });
-  // Two lines of 32 centred on the middle: one above it, one below.
-  expect(await board.darkPixels(400, 380, 12)).toBeGreaterThan(10);
-  expect(await board.darkPixels(400, 420, 12)).toBeGreaterThan(10);
+  // Two lines of 32, aligned left in a new note, which reads Markdown: one above the middle,
+  // one below.
+  expect(await board.darkPixels(335, 380, 12)).toBeGreaterThan(10);
+  expect(await board.darkPixels(335, 420, 12)).toBeGreaterThan(10);
 });
 
 test("Click outside: the note is finished and no new one placed", async ({ board, page }) => {

@@ -3,10 +3,11 @@
 // one operation is recorded when it closes, so undo sees one step (design of add-shapes,
 // "Writing").
 import { toScreen } from "../camera";
-import { grownHeight, layoutShapeText } from "../shapes";
+import { grownHeight, layoutShapeText, widthFor } from "../shapes";
 import { blockHeight } from "../textLayout";
 import type { ShapeObject } from "../types";
 import { EditField } from "./field";
+import { textOf, TextWatch } from "./textWatch";
 import type { Tool, ToolContext } from "./tool";
 
 interface Editing {
@@ -14,6 +15,8 @@ interface Editing {
   id: string;
   /** The shape as it was when it opened. */
   original: ShapeObject;
+  /** Whether someone else changes its text meanwhile. */
+  watch: TextWatch;
 }
 
 export class ShapeWriter implements Tool {
@@ -42,10 +45,15 @@ export class ShapeWriter implements Tool {
     const original = this.current(id);
     if (!original) return;
     const field = new EditField(this.ctx.container, this, { label: "Shape text", wrap: true });
-    this.editing = { field, id, original };
+    this.editing = { field, id, original, watch: new TextWatch(id, textOf(original), field, this.ctx) };
     this.ctx.editing.add(id);
     this.ctx.sceneChanged();
     field.focus(original.text ?? "");
+  }
+
+  /** A board from the room arrived (TextWatch.received). */
+  received(changedBy: ReadonlyMap<string, string>): void {
+    this.editing?.watch.received(changedBy);
   }
 
   /** Grows the shape with its text if it grows, and puts the field over its text area, in the
@@ -57,7 +65,7 @@ export class ShapeWriter implements Tool {
     const text = editing.field.value;
     const h = grownHeight(shape, this.ctx.measure, text);
     if (h !== shape.h) {
-      shape = { ...shape, h };
+      shape = { ...shape, h, w: widthFor(shape)(h) };
       this.replace(shape);
       this.ctx.sceneChanged();
     }
@@ -72,6 +80,7 @@ export class ShapeWriter implements Tool {
       fontSize: `${size * view.zoom}px`,
       color: shape.color,
     });
+    editing.field.placed();
   }
 
   finish(): void {
@@ -83,17 +92,23 @@ export class ShapeWriter implements Tool {
     const shape = this.current(editing.id);
     if (!shape) return;
     // Text of only spaces and line breaks is not kept (shape-text spec).
-    const text = editing.field.value;
+    const typed = editing.field.value;
+    const mine = typed.trim() === "" ? "" : typed;
+    const { original, watch } = editing;
+    const conflict = watch.conflict(mine);
+    // Until the user chooses, and when they did not change it, the text stays the one the room has.
+    const text = conflict || mine === textOf(original) ? (watch.theirs() ?? mine) : mine;
     const final: ShapeObject = { ...shape };
     if (text.trim() === "") delete final.text;
     else final.text = text;
     final.h = grownHeight(final, this.ctx.measure);
+    final.w = widthFor(shape)(final.h);
     this.replace(final);
-    const { original } = editing;
-    if (final.text !== original.text || final.h !== original.h) {
+    if (final.text !== original.text || final.h !== original.h || final.w !== original.w) {
       this.ctx.record({ kind: "update", items: [{ before: original, after: final }] });
     }
     this.ctx.sceneChanged();
+    if (conflict) this.ctx.textConflict(conflict);
   }
 
   /** The open shape as it is on the board now. */

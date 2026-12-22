@@ -28,14 +28,14 @@ sits at the edge: zoom and undo at the bottom left, the inspector on the right. 
 few times a session goes into the menu at the top left: open, save, export, a new board or room.
 The version is the menu's last item, with the longer one on the server's page `/info`.
 
-**One button for a family of tools.** The six shapes share one toolbar button with one key,
+**One button for a family of tools.** The six shapes, with Square and Circle, share one toolbar button with one key,
 `R`: the button shows the shape last chosen. Line and arrow share the connector button the same
 way: `L` and `A` pick it with Line or Arrow, and it shows the one last chosen.
 The toolbar stays short, and a sketch that needs many boxes of one kind needs one choice.
 
 **The active tool's choices in a row below the toolbar.** While the pen, the shape tool or the
 connector tool is active, a second row hangs centred below the toolbar, in the look of a
-floating panel, with that tool's choices all visible: the six shapes; Line, Arrow and the three
+floating panel, with that tool's choices all visible: the six shapes, Square and Circle; Line, Arrow and the three
 routes for new connectors; the pen's six colours, its width and the recognition switch. One
 click picks, the chosen ones look pressed, and the row goes away with another tool. The small
 arrow beside the pen, shape and connector buttons picks the tool and so opens its row; it
@@ -44,8 +44,13 @@ view: both show the same style, and fills, outlines and heads are only in the in
 recognition switch is one switch shown in two places, at the end of the toolbar and in the
 pen's row.
 
-A choice of one value out of a few in the quick bar, such as the shape kind or the fill, is a
-button that opens a small menu below it and closes after the pick. The width is a button too, showing
+A choice of one value out of a few in the quick bar, such as the shape kind, the fill or the line
+colour, is a button that opens a small menu below it (above it when there is no room below) and
+closes after the pick. The line colour's button shows the colour as a ring and sits right after
+the fill, whose button shows a filled square, so the two are told apart at a glance. The pen's
+row keeps its six colours side by side, since it is there to show all choices at once, and a
+note's quick bar keeps the note colours side by side too: that bar is short, and a note's colour
+is what is changed most often. The width is a button too, showing
 the width as a line; it opens the width control, a track of ten stops with the exact width beside
 it, which stays open for several tries and closes on Escape or a press elsewhere. The inspector shows
 the same control in its Width row, so one control sets a width everywhere; a popover beside the
@@ -75,12 +80,18 @@ panel.
 
 **Two views of the same object: the inspector is the full one, the quick bar the short one.**
 The inspector shows everything about the selection, or about the next object of the active tool
-when nothing is selected. The quick bar holds what is changed most often, colours and the width (the text size for texts) or
-note colours, for shapes also their kind and fill, for connectors their heads and route, and leads to the rest through Details or Edit
-source. The quick bar's colours, width, text size, shape kinds, fills, image details and diagram source
+when nothing is selected. The quick bar holds what is changed most often, the line colour and the width (the text size for texts) or
+the note colours, for shapes also their kind and fill (and the corners when all are rectangles), for connectors their heads and route, and leads to the rest through Details or Edit
+source. The quick bar's colours, width, text size, shape kinds, fills, corners, image details and diagram source
 are also in the inspector, where a connector's eight heads stand in two rows of four, and Delete is also the Delete key, so nothing is reachable only from
 the bar; each item of the More menu is also a key or a button on the bar. A shape's outline style, a connector's line style, text size and text fit are changed less
-often and are only in the inspector.
+often and are only in the inspector. The inspector's Corners row, below the outline, holds the
+exact radius for all corners and a button that opens a field for each corner; the quick bar has
+only four steps. The inspector's shapes stand in two rows of four, as a connector's heads do.
+Keep proportions is a checkbox in a Size section of its own, below the style, since it is shared
+by shapes, images and notes and set seldom; it is not in the quick bar. The Markdown switch of
+notes, two buttons Markdown and Plain below the note colours, is changed seldom and is only in
+the inspector too.
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
@@ -145,8 +156,23 @@ Ask, in this order:
 4. **Does it act on the whole board or the room?** Then it goes into the menu if it is used a few
    times a session, or into the inspector's room section if it is about the people.
 5. **Does it open something larger, an editor or a dialog?** Then it opens beside the object it
-   belongs to, or in the middle of the board if it belongs to none.
+   belongs to, or in the middle of the board if it belongs to none. A question that must be
+   answered before anything else goes on, such as which of two texts to keep when a colleague
+   changed the one being written, is a modal dialog in the middle, and Escape gives the answer
+   that loses nothing. A remark about a field being written in, such as "Anna changed this
+   text", goes in a line just above the field.
 
 Every control gets a tooltip (`use:tooltip` in `web/src/ui/tooltip.ts`), never a `title`.
+Something on the board that does more than its object, such as a link in a note, gets the same
+tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link, so
+that a plain click still picks the note (ADR-6HWPPGJK).
+
+Its icon comes from [Lucide](https://lucide.dev), the set the other standard icons come from
+(ADR-6HVT2XQS): `python3 dev/lucide_icon.py name=lucide-name.svg` turns the icon's SVG from the
+lucide-static package of the version named at the top of `web/src/ui/icons.ts` into one line
+there. malzeit draws an icon of its own only when Lucide has none for the thing, or when
+Lucide's does not read at 16 pixels or looks unlike what people draw with it, as for the
+rectangle, the ellipse and the arrow. Its own are drawn to match: strokes 2 wide, large on the
+24 x 24 grid, with rounded corners.
 
 A control that fits none of these is a sign that the feature needs thought before a place.

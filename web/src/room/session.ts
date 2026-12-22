@@ -2,7 +2,7 @@
 // others with their work in progress and pointers (design of add-collaboration, "The room
 // module and the transport"). Plain TypeScript between the engine and the transport; the
 // engine knows nothing of rooms, the transport nothing of boards.
-import { applyPatches, checkedEntry, decodePoints, IndexedObjects, isObject, readStored, storedObject, storedPatch, type Area, type BoardEntry, type Engine, type Other, type Patch, type Progress } from "../engine";
+import { applyPatches, checkedEntry, decodePoints, IndexedObjects, isObject, patchedIds, readStored, storedObject, storedPatch, type Area, type BoardEntry, type Engine, type Other, type Patch, type Progress } from "../engine";
 import type { RoomPictures } from "./pictures";
 import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
 
@@ -144,9 +144,13 @@ export function drawablePatches(objects: readonly BoardEntry[], patches: unknown
     } else if ("remove" in p && typeof p.remove === "string") {
       patch = { remove: p.remove };
     } else if ("set" in p && typeof p.set === "string" && typeof p.props === "object" && p.props !== null && !Array.isArray(p.props)) {
-      const props = propsFromRoom(p.props as Record<string, unknown>);
+      let props = propsFromRoom(p.props as Record<string, unknown>);
       const changed = props && work.afterSet(p.set, props);
-      if (props && (!changed || checkedEntry(changed))) patch = { set: p.set, props };
+      const checked = changed && checkedEntry(changed);
+      // A browser of format 12 or older turns a shape into a rounded box; every newer one makes it
+      // a rectangle with the radius it would have been drawn with (ADR-6HVT8MTV).
+      if (props && props.shape === "roundrect" && checked && checked.type === "shape") props = { ...props, shape: checked.shape, radius: checked.radius ?? null };
+      if (props && (!changed || checked)) patch = { set: p.set, props };
     }
     if (!patch) continue;
     work.apply(patch);
@@ -168,7 +172,11 @@ export class RoomSession {
   private resendAt = 0;
   private you: Person | null = null;
   private limits: RoomLimits = DEFAULT_LIMITS;
-  private readonly others = new Map<string, Person & { pointer: Other["pointer"]; view: Area | null; progress: Progress }>();
+  private readonly others = new Map<string, Person & { pointer: Other["pointer"]; view: Area | null; progress: Progress; editing: string | null }>();
+  /** Who changed which object in the room's changes the engine has not had yet, by name: the
+   * field of a text someone changed says who did (shared-board spec, "A text changed while it is
+   * open"). */
+  private changedBy = new Map<string, string>();
   private followed: string | null = null;
   private counter = 0;
   private lastProgress = JSON.stringify(NO_PROGRESS);
@@ -326,7 +334,7 @@ export class RoomSession {
       messages.push({ type: "progress", ...(JSON.parse(progress) as object) });
       this.lastProgress = progress;
     }
-    const presence = JSON.stringify({ pointer: this.engine.pointerPosition(), view: this.engine.visibleArea() });
+    const presence = JSON.stringify({ pointer: this.engine.pointerPosition(), view: this.engine.visibleArea(), editing: this.engine.writingObject() });
     if (presence !== this.lastPresence) {
       messages.push({ type: "presence", ...(JSON.parse(presence) as object) });
       this.lastPresence = presence;
@@ -412,6 +420,7 @@ export class RoomSession {
         if (!other) return;
         other.pointer = isPoint(m.pointer) ? { x: m.pointer.x, y: m.pointer.y } : null;
         other.view = isArea(m.view) ? m.view : null;
+        other.editing = typeof m.editing === "string" ? m.editing : null;
         if (this.followed === other.client && other.view) this.engine.showArea(other.view);
         this.othersDirty = true;
         return this.schedule();
@@ -419,7 +428,7 @@ export class RoomSession {
       case "joined": {
         const person = asPerson(m);
         if (person && person.client !== this.client) {
-          this.others.set(person.client, { ...person, pointer: null, view: null, progress: NO_PROGRESS });
+          this.others.set(person.client, { ...person, pointer: null, view: null, progress: NO_PROGRESS, editing: null });
           this.peopleChanged();
         }
         return;
@@ -454,7 +463,7 @@ export class RoomSession {
       const person = asPerson(raw);
       if (person && person.client !== this.client) {
         const known = before.get(person.client);
-        this.others.set(person.client, known ? { ...known, ...person } : { ...person, pointer: null, view: null, progress: NO_PROGRESS });
+        this.others.set(person.client, known ? { ...known, ...person } : { ...person, pointer: null, view: null, progress: NO_PROGRESS, editing: null });
       }
     }
     if (this.followed && !this.others.has(this.followed)) this.follow(null);
@@ -481,6 +490,7 @@ export class RoomSession {
     } else {
       // Their change replaces what they showed while making it.
       const other = this.others.get(String(m.from));
+      if (other) for (const id of patchedIds(patches)) this.changedBy.set(id, other.name);
       if (other && (other.progress.objects.length || other.progress.hidden.length)) {
         other.progress = NO_PROGRESS;
         this.othersDirty = true;
@@ -507,12 +517,14 @@ export class RoomSession {
     this.frame = 0;
     if (this.boardDirty) {
       this.boardDirty = false;
-      this.engine.receive(this.board());
+      const changedBy = this.changedBy;
+      this.changedBy = new Map();
+      this.engine.receive(this.board(), changedBy);
     }
     if (this.othersDirty) {
       this.othersDirty = false;
       this.engine.setOthers(
-        [...this.others.values()].map((o) => ({ id: o.client, name: o.name, color: o.colour, pointer: o.pointer, progress: o.progress })),
+        [...this.others.values()].map((o) => ({ id: o.client, name: o.name, color: o.colour, pointer: o.pointer, progress: o.progress, editing: o.editing })),
       );
     }
   }

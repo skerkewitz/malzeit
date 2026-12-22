@@ -31,7 +31,7 @@ import type { Engine } from "../src/engine";
 import { checkedObject, FORMAT_VERSION, readStored } from "../src/engine/format";
 import { inOrder } from "../src/engine/order";
 import { applyPatches, type Patch, type Props } from "../src/engine/patch";
-import { DEFAULT_TEXT_SIZE, FILL_COLORS, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
+import { DEFAULT_TEXT_SIZE, FILL_COLORS, isShapeKind, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
 import { COLORS, NOTE_COLORS } from "../src/engine/style";
 import type { BoardObject, ShapeObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
@@ -971,7 +971,8 @@ const WIDE = [1.5, 3, 6];
 const SIZES = TEXT_SIZES.map((s) => s.value);
 const SAID = ["todo", "ask Anna", "two\nlines"];
 const WORDS = ["", ...SAID];
-const KINDS_OF_SHAPE = SHAPE_KINDS.map((k) => k.kind);
+const KINDS_OF_SHAPE = SHAPE_KINDS.map((k) => k.kind).filter(isShapeKind);
+const RADII_KEPT: (number | [number, number, number, number])[] = [8, 9999, [0, 30, 0, 30]];
 /** Fills as the page stores them: the ones it offers, and one with transparency. */
 const FILLS = [...FILL_COLORS.map((c) => c.value), "#d0ebff80"];
 /** The text sizes a shape stores; the default one is left out of the object. */
@@ -1141,6 +1142,7 @@ class Generator {
         if (r.chance(0.4)) shape.text = r.pick(SAID);
         if (r.chance(0.2)) shape.textSize = r.pick(TEXT_SIZES_KEPT);
         if (r.chance(0.2)) shape.fit = r.pick(FITS);
+        if (shape.shape === "rect" && r.chance(0.3)) shape.radius = r.pick(RADII_KEPT);
         return shape;
       }
       case "line": {
@@ -1208,6 +1210,7 @@ class Generator {
           { text: r.pick([...SAID, null]) },
           { textSize: r.pick([...TEXT_SIZES_KEPT, null]) },
           { fit: r.pick([...FITS, null]) },
+          { radius: r.pick([...RADII_KEPT, null]) },
         ]);
       case "mermaid":
         return r.chance(0.7) ? { source: r.pick(SOURCES) } : this.moved(o, others);
@@ -1422,6 +1425,23 @@ describe("a room, step by step", () => {
     ]);
     expect(end.problems).toEqual([]);
     expect(end.server).toEqual([note("n", { x: 90 })]);
+  });
+
+  it("ends two resizes of one circle with one person's size on every board (move-and-resize spec, 'Two resize one circle')", async () => {
+    const circle: BoardObject = { id: "c", type: "shape", shape: "ellipse", x: 0, y: 0, w: 200, h: 200, color: COLORS[0].value, width: 2, keepRatio: true };
+    const end = await played(together([circle]), [
+      // Each resizes before hearing of the other's resize.
+      { do: "change", who: "a", changes: [{ id: "c", props: { w: 100, h: 100 } }] },
+      { do: "change", who: "b", changes: [{ id: "c", props: { x: -50, y: -50, w: 300, h: 300 } }] },
+      { do: "post", who: "a" },
+      { do: "post", who: "b" },
+      { do: "event", who: "a" },
+      { do: "frame", who: "a" },
+      { do: "event", who: "b" },
+      { do: "frame", who: "b" },
+    ]);
+    expect(end.problems).toEqual([]);
+    expect(end.server).toEqual([{ ...circle, x: -50, y: -50, w: 300, h: 300 }]);
   });
 
   it("ends a drag whose object a colleague deleted, and keeps the delete", async () => {

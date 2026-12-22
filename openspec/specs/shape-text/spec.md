@@ -85,3 +85,19 @@ While a shape is open for writing, Enter SHALL start a new line in its text.
 #### Scenario: Two lines in a shape
 - **WHEN** the user writes "API" in a rectangle, presses Enter and types "r"
 - **THEN** the rectangle's text is "API" and "r" on two lines
+
+### Requirement: Text in round corners
+In a rectangle with rounded corners, the area for its text SHALL keep clear of the corners, so
+that the text does not cross the outline, also in a pill.
+
+#### Scenario: Text in a pill
+- **WHEN** a rectangle 200 wide and 60 high with a radius of 9999 holds a sentence that fills its width
+- **THEN** the sentence wraps inside the pill's straight part and does not cross its round ends
+
+### Requirement: Growing with kept proportions
+A shape whose text grows and that keeps its proportions SHALL grow in width as well as in height,
+in the same ratio, from its top left corner, until the text fits.
+
+#### Scenario: A growing circle
+- **WHEN** the user types a sentence of forty words into a circle 100 by 100 whose text grows
+- **THEN** the circle has grown until the sentence fits, and it is still as wide as it is high

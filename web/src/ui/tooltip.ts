@@ -2,6 +2,8 @@
 // in a second line (page-layout spec, "Tooltips"). `use:tooltip={{ label, key, detail }}` on the
 // control; there is one tooltip on the page, which shows for the control under the pointer or
 // with the keyboard focus. It is a manual popover, so it also shows over an open dialog.
+// `tipAt` shows it for a place on the board, such as a link in a note (sticky-notes spec,
+// "Opening a link").
 import type { Action } from "svelte/action";
 import { tipPlace } from "./placement";
 
@@ -22,7 +24,13 @@ const WARM = 300;
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "Tab"]);
 
 let box: HTMLElement | undefined;
-let current: HTMLElement | null = null;
+/** What the tooltip is for: a control, or a place on the page, `node` then being null. */
+interface Anchor {
+  node: HTMLElement | null;
+  rect(): { x: number; y: number; w: number; h: number };
+}
+
+let current: Anchor | null = null;
 let timer = 0;
 let shown = false;
 let goneAt = -Infinity;
@@ -39,28 +47,28 @@ function line(tag: string, name: string, text: string | undefined, id?: string):
 }
 
 /** Writes `tip` and ties its key and detail to `node`, whose name the reader has already. */
-function fill(node: HTMLElement, tip: Tip): void {
+function fill(node: HTMLElement | null, tip: Tip): void {
   const text = document.createElement("span");
   text.append(...line("span", "ui-tooltip-name", tip.label), ...line("kbd", "ui-tooltip-key", tip.key, "tooltip-key"));
   const arrow = document.createElement("span");
   arrow.className = "ui-tooltip-arrow";
   box!.replaceChildren(text, ...line("span", "ui-tooltip-detail", tip.detail, "tooltip-detail"), arrow);
   const ids = [tip.key && "tooltip-key", tip.detail && "tooltip-detail"].filter(Boolean).join(" ");
+  if (!node) return;
   if (ids) node.setAttribute("aria-describedby", ids);
   else node.removeAttribute("aria-describedby");
 }
 
-function show(node: HTMLElement): void {
-  if (current !== node || !box || !node.isConnected) return;
+function show(anchor: Anchor): void {
+  if (current !== anchor || !box || (anchor.node && !anchor.node.isConnected)) return;
   box.showPopover();
   shown = true;
-  place(node);
+  place(anchor);
 }
 
-function place(node: HTMLElement): void {
+function place(anchor: Anchor): void {
   if (!box) return;
-  const r = node.getBoundingClientRect();
-  const at = tipPlace({ x: r.left, y: r.top, w: r.width, h: r.height }, { w: box.offsetWidth, h: box.offsetHeight }, { w: innerWidth, h: innerHeight });
+  const at = tipPlace(anchor.rect(), { w: box.offsetWidth, h: box.offsetHeight }, { w: innerWidth, h: innerHeight });
   box.classList.toggle("ui-tooltip-below", at.below);
   box.style.left = `${at.x}px`;
   box.style.top = `${at.y}px`;
@@ -69,7 +77,7 @@ function place(node: HTMLElement): void {
 
 function hide(): void {
   clearTimeout(timer);
-  current?.removeAttribute("aria-describedby");
+  current?.node?.removeAttribute("aria-describedby");
   current = null;
   if (!shown) return;
   shown = false;
@@ -77,13 +85,37 @@ function hide(): void {
   box?.hidePopover();
 }
 
-function start(node: HTMLElement, tip: Tip): void {
+function start(anchor: Anchor, tip: Tip): void {
   hide();
   if (!box) make();
-  current = node;
-  fill(node, tip);
-  if (performance.now() - goneAt < WARM) show(node);
-  else timer = window.setTimeout(() => show(node), DELAY);
+  current = anchor;
+  fill(anchor.node, tip);
+  if (performance.now() - goneAt < WARM) show(anchor);
+  else timer = window.setTimeout(() => show(anchor), DELAY);
+}
+
+/** The anchor of `node`, made once, so that a control is its own anchor each time. */
+const anchors = new WeakMap<HTMLElement, Anchor>();
+function anchorOf(node: HTMLElement): Anchor {
+  let anchor = anchors.get(node);
+  if (!anchor) {
+    anchor = {
+      node,
+      rect() {
+        const r = node.getBoundingClientRect();
+        return { x: r.left, y: r.top, w: r.width, h: r.height };
+      },
+    };
+    anchors.set(node, anchor);
+  }
+  return anchor;
+}
+
+/** Shows `tip` for the place `rect` of the page, in client pixels, after the usual wait; `null`
+ * takes away a tooltip `tipAt` showed. */
+export function tipAt(rect: { x: number; y: number; w: number; h: number } | null, tip?: Tip): void {
+  if (current && current.node === null) hide();
+  if (rect && tip) start({ node: null, rect: () => rect }, tip);
 }
 
 /** Makes the tooltip and listens for what ends it anywhere on the page. Nothing is kept from
@@ -111,13 +143,13 @@ for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type,
 export const tooltip: Action<HTMLElement, Tip> = (node, first) => {
   let tip = first;
   const enter = (e: PointerEvent) => {
-    if (e.pointerType !== "touch" && e.buttons === 0) start(node, tip);
+    if (e.pointerType !== "touch" && e.buttons === 0) start(anchorOf(node), tip);
   };
   const focus = () => {
-    if (!pressing && node.matches(":focus-visible")) start(node, tip);
+    if (!pressing && node.matches(":focus-visible")) start(anchorOf(node), tip);
   };
   const leave = () => {
-    if (current === node) hide();
+    if (current?.node === node) hide();
   };
   node.addEventListener("pointerenter", enter);
   node.addEventListener("pointerleave", leave);
@@ -127,9 +159,9 @@ export const tooltip: Action<HTMLElement, Tip> = (node, first) => {
     update(next) {
       const same = next.label === tip.label && next.key === tip.key && next.detail === tip.detail;
       tip = next;
-      if (same || current !== node) return;
+      if (same || current?.node !== node) return;
       fill(node, tip);
-      if (shown) place(node);
+      if (shown) place(current);
     },
     destroy: leave,
   };

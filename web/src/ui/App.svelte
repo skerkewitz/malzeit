@@ -6,6 +6,7 @@
     PICTURE_FILE_TYPES,
     DEFAULT_STYLE,
     boardData,
+    newBoard,
     parseBoard,
     type Background,
     type BoardError,
@@ -13,6 +14,7 @@
     type Area,
     type BoardEntry,
     type EngineState,
+    type TextConflict,
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
   import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed } from "./Inspector.svelte";
@@ -23,6 +25,7 @@
   import { boardBlob, boardName, defaultName, download, EXTENSION } from "./files";
   import Notice from "./Notice.svelte";
   import ReplaceDialog from "./ReplaceDialog.svelte";
+  import TextConflictDialog from "./TextConflictDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
   import NameDialog from "./NameDialog.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
@@ -42,6 +45,8 @@
   import TuningPanel from "./TuningPanel.svelte";
   import MainMenu from "./MainMenu.svelte";
   import { nextZoom } from "./zoomSteps";
+  import { tipAt } from "./tooltip";
+  import { keyLabel } from "./keys";
 
   let board: HTMLDivElement | undefined = $state();
   let engine: Engine | undefined = $state();
@@ -156,6 +161,8 @@
   /** Whether the room's server gives short links. */
   let shortLinks = false;
   /** The question before a new board or a new room, while it is asked. */
+  /** A text the user finished that would replace someone else's: the question which to keep. */
+  let conflict: TextConflict | null = $state(null);
   let confirming: { title: string; text: string; confirm: string; answer: (yes: boolean) => void } | null = $state(null);
 
   /** The name the next save would use, for the empty name field; it takes the time again
@@ -267,7 +274,7 @@
     keeper = ownKeeper;
     history.pushState(null, "", "/" + location.search);
     const kept = restoreBoard();
-    engine!.load(kept?.objects ?? []);
+    engine!.load(kept?.objects ?? newBoard());
     engine!.setView(kept?.view ?? { x: 0, y: 0, zoom: 1 });
     name = kept?.name ?? null;
     unsaved = kept?.unsaved ?? false;
@@ -343,7 +350,7 @@
     const empty = engine.getObjects().length === 0;
     if (!empty && !(await confirmFirst("Start a new board?", "Everything on the board that is not saved to a file is lost.", "New board"))) return;
     if (!engine || engine.busy() || roomId) return;
-    engine.load([]);
+    engine.load(newBoard());
     engine.setView({ x: 0, y: 0, zoom: 1 });
     name = null;
     unsaved = false;
@@ -358,7 +365,7 @@
     session.leave();
     leaveRoomState();
     name = null;
-    await startRoom([], screenName, false);
+    await startRoom(newBoard(), screenName, false);
     // Without a new room, the own board, as after leaving.
     if (!roomId) showOwnBoard();
   }
@@ -612,6 +619,9 @@
         name = kept.name;
         unsaved = kept.unsaved;
         keeper.claim();
+      } else {
+        // The first board in this browser (layout spec, "The grid").
+        created.load(newBoard());
       }
     }
     // Pictures no kept board shows any more go (board-storage spec, "Pictures come back").
@@ -626,6 +636,8 @@
       engineState = next;
     });
     const stopEditor = created.onOpenSourceEditor(openEditor);
+    const stopLinks = created.onLinkHover((link) => tipAt(link?.rect ?? null, link ? { label: "Open link", key: keyLabel("Ctrl+click"), detail: link.href } : undefined));
+    const stopConflicts = created.onTextConflict((next) => (conflict = next));
     const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {
       unsaved = true;
@@ -645,6 +657,7 @@
           view: () => ({ ...view }),
           boardChanges: () => boardChanges,
           diagramState: (id: string) => created.diagramState(id),
+          noteLayout: (id: string) => created.noteLayout(id),
           room: () => session?.people() ?? null,
           area: () => created.visibleArea(),
           picture: (name: string) => {
@@ -660,6 +673,9 @@
       stopState();
       stopBoard();
       stopEditor();
+      stopLinks();
+      tipAt(null);
+      stopConflicts();
       stopMessages();
       created.destroy();
     };
@@ -743,6 +759,15 @@
 <input class="file" type="file" accept=".malzeit" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onFileChosen} />
 {#if confirming}
   <ConfirmDialog title={confirming.title} text={confirming.text} confirm={confirming.confirm} onanswer={confirming.answer} />
+{/if}
+{#if conflict}
+  <TextConflictDialog
+    {conflict}
+    onanswer={(keep) => {
+      if (conflict) engine?.resolveText(conflict, keep);
+      conflict = null;
+    }}
+  />
 {/if}
 {#if asking}
   <ReplaceDialog fileName={asking.fileName} forEveryone={asking.forEveryone} onanswer={asking.answer} />

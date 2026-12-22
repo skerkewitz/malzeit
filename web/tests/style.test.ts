@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, WIDTH_STOPS, widthOf } from "../src/engine/style";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, recoloured, refilled, refitted, remarked, reoutlined, reradiused, reshaped, retextSized, rewidened, WIDTH_STOPS, widthOf } from "../src/engine/style";
 import type { BoardObject } from "../src/engine/types";
 
 describe("style", () => {
@@ -20,10 +20,25 @@ describe("style", () => {
     expect(NOTE_COLORS.map((c) => c.value)).toEqual(["#ffec99", "#ffd8a8", "#fcc2d7", "#d0bfff", "#a5d8ff", "#b2f2bb"]);
   });
 
-  it("starts with black, medium and a yellow note", () => {
-    expect(DEFAULT_STYLE).toEqual({ textSize: 24, color: "#1e1e1e", width: 3, noteColor: "#ffec99", fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
+  it("starts with black, medium and a yellow note that reads Markdown", () => {
+    expect(DEFAULT_STYLE).toEqual({ textSize: 24, color: "#1e1e1e", width: 3, noteColor: "#ffec99", noteMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
   });
 
+});
+
+describe("remarked (sticky-notes spec, 'Markdown switch')", () => {
+  const note: BoardObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "**a**", color: "#ffec99" };
+
+  it("turns Markdown on and off for notes, leaving the property out when off", () => {
+    expect(remarked(note, true)).toEqual({ ...note, markdown: true });
+    expect(remarked({ ...note, markdown: true }, false)).toEqual(note);
+    expect(remarked(note, false)).toBe(note);
+  });
+
+  it("leaves everything else as it is", () => {
+    const text: BoardObject = { id: "t", type: "text", x: 0, y: 0, text: "a", size: 24, color: "#1e1e1e" };
+    expect(remarked(text, true)).toBe(text);
+  });
 });
 
 describe("recoloured and rewidened (drawing-style spec, 'Style applies to the selection')", () => {
@@ -68,6 +83,27 @@ describe("shape styles (drawing-style and shape-tools specs)", () => {
   it("turns a shape into another kind and keeps everything else", () => {
     expect(reshaped(rect, "diamond")).toEqual({ ...rect, shape: "diamond" });
     expect(reshaped(stroke, "diamond")).toBe(stroke);
+  });
+
+  it("makes a rounded box a rectangle with 16, keeps the radius it has, and takes it away for other kinds: Ellipse to rounded box", () => {
+    const ellipse: BoardObject = { ...rect, shape: "ellipse", fill: "#d0ebff" } as BoardObject;
+    const rounded = reshaped(ellipse, "roundrect");
+    expect(rounded).toEqual({ ...ellipse, shape: "rect", radius: 16 });
+    const own = { ...rect, radius: [0, 4, 0, 4] } as BoardObject;
+    expect(reshaped(own, "roundrect")).toEqual(own);
+    expect(reshaped(rounded, "rect")).toEqual({ ...ellipse, shape: "rect" });
+    expect(reshaped(rounded, "cloud")).not.toHaveProperty("radius");
+  });
+
+  it("gives rectangles corners, one or each, and nothing else", () => {
+    expect(reradiused(rect, 12)).toEqual({ ...rect, radius: 12 });
+    expect(reradiused({ ...rect, radius: 12 } as BoardObject, [0, null, null, null])).toEqual({ ...rect, radius: [0, 12, 12, 12] });
+    expect(reradiused({ ...rect, radius: [0, 12, 12, 12] } as BoardObject, [12, null, null, null])).toEqual({ ...rect, radius: 12 });
+    expect(reradiused({ ...rect, radius: 12 } as BoardObject, 0)).toEqual(rect);
+    expect(reradiused(rect, -1)).toBe(rect);
+    expect(reradiused(stroke, 8)).toBe(stroke);
+    const ellipse = { ...rect, shape: "ellipse" } as BoardObject;
+    expect(reradiused(ellipse, 8)).toBe(ellipse);
   });
 
   it("fills a shape, takes any colour with transparency, and takes the fill away with null", () => {

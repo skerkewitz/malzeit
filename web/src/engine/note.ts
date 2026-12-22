@@ -1,5 +1,8 @@
 // How a sticky note's text is laid out: wrapped to the note and as large as fits
 // (sticky-notes spec, design of add-sticky-notes), with the layout shapes use too.
+import { parseMarkdown } from "./markdown";
+import type { Box } from "./box";
+import { layoutRich, linkAt, type RichLayout } from "./richText";
 import { LINE_HEIGHT, type Measure } from "./text";
 import { layoutText, type TextLayout } from "./textLayout";
 import type { NoteObject } from "./types";
@@ -29,6 +32,31 @@ export function noteLayout(note: NoteObject, measure: Measure): NoteLayout {
     cache.set(note, layout);
   }
   return layout;
+}
+
+const richCache = new WeakMap<NoteObject, RichLayout>();
+
+/** The formatted layout of a Markdown note (ADR-6HVXRQRS): as large as fits inside the padding,
+ * up to NOTE_MAX_FONT for body text, kept per object like noteLayout. */
+export function noteRichLayout(note: NoteObject, measure: Measure): RichLayout {
+  let layout = richCache.get(note);
+  if (!layout) {
+    layout = layoutRich(parseMarkdown(note.text), note.w - 2 * NOTE_PADDING, note.h - 2 * NOTE_PADDING, NOTE_MAX_FONT, "shrink", measure);
+    richCache.set(note, layout);
+  }
+  return layout;
+}
+
+/** The link under (`px`, `py`) in a Markdown note, drawn as its definition draws it, or null. */
+export function noteLinkAt(note: NoteObject, px: number, py: number, measure: Measure): { href: string; box: Box } | null {
+  if (!note.markdown || note.text === "") return null;
+  const layout = noteRichLayout(note, measure);
+  return linkAt(layout, note.x + NOTE_PADDING, richTop(note, layout), note, px, py);
+}
+
+/** Where the first line of a Markdown note's layout starts: its lines are centred in the note. */
+export function richTop(note: NoteObject, layout: RichLayout): number {
+  return note.y + (note.h - layout.height) / 2;
 }
 
 /** Where a note's text starts: its lines are centred in the note. */

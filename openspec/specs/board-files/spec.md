@@ -232,3 +232,51 @@ proportions, so it SHALL look as it did.
 #### Scenario: An old image
 - **WHEN** the user opens a file of format version 10 with an image
 - **THEN** the image is in Fill and shows its whole picture, as before
+
+### Requirement: Corners in a file
+A file SHALL hold the corner radius of each rectangle that has one: one number for all corners, or
+four, top left first and clockwise, when they differ.
+
+#### Scenario: Corners come back
+- **WHEN** the user saves a board with a rectangle whose top right corner has a radius of 30 and the others none, and opens the file again
+- **THEN** the rectangle has the same corners
+
+### Requirement: Rounded boxes of older malzeit
+A rounded box saved before format version 13 SHALL open as a rectangle with the radius it was
+drawn with: a sixth of its shorter side, 24 at most, on all corners. It SHALL look as it did, and
+its radius SHALL stay when it is resized. The same SHALL hold for a rounded box on the clipboard,
+kept in the browser, or sent to a room by an older malzeit.
+
+#### Scenario: An old rounded box
+- **WHEN** the user opens a file saved by malzeit 0.6.0 with a rounded box 160 wide and 100 high
+- **THEN** it is a rectangle with a radius of 16.67 on all corners, drawn as before, and the inspector shows it as a rounded box
+
+### Requirement: Kept proportions in a file
+A file SHALL hold, for each shape, image and note that keeps its proportions, that it does; the
+ratio itself is the object's width and height. Objects that do not keep them SHALL hold nothing
+for it.
+
+#### Scenario: Kept proportions come back
+- **WHEN** the user saves a board with a circle, a pasted screenshot and a note that keeps its proportions, and opens the file again
+- **THEN** the three keep their proportions
+
+### Requirement: Kept proportions of older malzeit
+An image, shape or note saved without the setting, as by every malzeit before 0.7.0, SHALL open
+without Keep proportions, so that it resizes as it did.
+
+#### Scenario: An old image takes any proportions
+- **WHEN** the user opens a file saved by malzeit 0.6.0 with an image
+- **THEN** the image does not keep its proportions
+
+### Requirement: Markdown of notes in a file
+A file SHALL hold for each note whether it reads its text as Markdown. A note of a file saved
+before format version 13 SHALL open with Markdown off and look as it did. The same SHALL hold for
+a note on the clipboard, kept in the browser, or sent to a room by an older malzeit.
+
+#### Scenario: Markdown comes back
+- **WHEN** the user saves a board with a note with Markdown on and one with it off, and opens the file again
+- **THEN** the first note shows its text formatted and the second as typed
+
+#### Scenario: An old note
+- **WHEN** the user opens a file saved by malzeit 0.6.0 with a note whose text is "**API**"
+- **THEN** the note shows "**API**" centred, as before, and the inspector shows Plain pressed

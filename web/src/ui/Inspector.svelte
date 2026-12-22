@@ -111,6 +111,17 @@
   });
   let newStyle = $derived(toolStyle(es));
 
+  // Keep proportions of the selected shapes, images and notes: null when there are none
+  // (inspector spec, "Keep proportions in the inspector").
+  let kept = $derived.by(() => {
+    void es;
+    const selected = new Set(engine.getSelection());
+    const takers = engine.getObjects().filter((o) => selected.has(o.id) && (o.type === "shape" || o.type === "image" || o.type === "note"));
+    if (takers.length === 0) return null;
+    const on = takers.filter((o) => "keepRatio" in o && o.keepRatio === true).length;
+    return { all: on === takers.length, mixed: on > 0 && on < takers.length };
+  });
+
   let copied: string | null = $state(null);
 
   async function copy(link: string, field: HTMLInputElement): Promise<void> {
@@ -223,11 +234,22 @@
               onpreview={(w) => engine.previewWidth(w)}
               onkind={(k) => engine.setShapeKind(k)}
               onfill={(f) => engine.setFill(f)}
+              onradius={(r) => engine.setRadius(r)}
               onoutline={(o) => engine.setOutline(o)}
               ontextsize={(s) => engine.setTextSize(s)}
               onfit={(f) => engine.setTextFit(f)}
               onconnector={(c) => engine.setConnector(c)}
+              onmarkdown={(on) => engine.setNoteMarkdown(on)}
             />
+          </section>
+        {/if}
+        {#if kept}
+          <section>
+            <h3 class="ui-title">Size</h3>
+            <label class="check-row" use:tooltip={{ label: "Keep proportions", detail: "Width and height keep their ratio when resized" }}>
+              <input type="checkbox" checked={kept.all} indeterminate={kept.mixed} onchange={(e) => engine.setKeepRatio(e.currentTarget.checked)} />
+              Keep proportions
+            </label>
           </section>
         {/if}
         {#if frame}
@@ -253,7 +275,7 @@
                 </button>
               {/each}
             </div>
-            <label class="keep-first" use:tooltip={{ label: KEEP_FIRST.label, detail: KEEP_FIRST.detail }}>
+            <label class="check-row" use:tooltip={{ label: KEEP_FIRST.label, detail: KEEP_FIRST.detail }}>
               <input type="checkbox" checked={es.keepFirst} onchange={(e) => engine.setKeepFirst(e.currentTarget.checked)} />
               {KEEP_FIRST.label}
             </label>
@@ -312,8 +334,10 @@
               ontextsize={(s) => engine.setTextSize(s)}
               onkind={(k) => engine.setShapeKind(k)}
               onfill={(f) => engine.setFill(f)}
+              onradius={(r) => engine.setRadius(r)}
               onoutline={(o) => engine.setOutline(o)}
               onconnector={(c) => engine.setConnector(c)}
+              onmarkdown={(on) => engine.setNoteMarkdown(on)}
             />
           </section>
         {/if}
@@ -348,7 +372,7 @@
     justify-content: space-between;
   }
 
-  .keep-first {
+  .check-row {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -356,7 +380,7 @@
     cursor: pointer;
   }
 
-  .keep-first input {
+  .check-row input {
     margin: 0;
     accent-color: var(--ui-accent);
   }

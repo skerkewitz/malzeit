@@ -19,7 +19,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ["malzeit.sh", "malzeit.cmd", "README.md", "LICENSE", "server/run.py"]
+FILES = ["malzeit.sh", "malzeit.cmd", "README.md", "LICENSE", "LICENSE-lucide", "server/run.py"]
 SKIP_DIRS = {"__pycache__", "tests"}
 
 

@@ -1,6 +1,6 @@
 // Which colours, widths and shape controls the quick bar and the inspector offer, and which of
 // them look selected (drawing-style, sticky-notes, shape-tools, shape-text and quick-bar specs).
-import { DEFAULT_TEXT_SIZE, definitionOf, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeKind, type ShapeObject, type TextFit } from "../engine";
+import { cornersOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeEntry, type ShapeObject, type TextFit } from "../engine";
 
 /** What the connector controls show; null for a value the connectors do not share. */
 export interface ConnectorChoice {
@@ -27,12 +27,17 @@ const STYLED_TOOLS = new Set<EngineState["tool"]>(["pen", "line", "shape", "arro
 
 /** What the shape controls show; null for a value the shapes do not share. */
 export interface ShapeChoice {
-  kind: ShapeKind | null;
+  kind: ShapeEntry | null;
   /** The fill: a colour, "none", or null when the shapes differ. */
   fill: string | null;
   outline: OutlineStyle | null;
   /** Text size and fit, for shapes on the board only; new shapes always start at the defaults. */
   text: { size: number | null; fit: TextFit | null } | null;
+  /** The rectangles' corners, top left first and clockwise, each null where they differ; for
+   * rectangles on the board only. */
+  corners: (number | null)[] | null;
+  /** Whether every shape is a rectangle, which the quick bar's corners need. */
+  onlyRects: boolean;
 }
 
 /** What to offer: line colours with widths, note colours, or nothing; the colour and width that
@@ -40,6 +45,8 @@ export interface ShapeChoice {
 export interface StyleChoice {
   kind: "line" | "note" | null;
   color: string | null;
+  /** For notes: whether they read their text as Markdown, null when they differ. */
+  markdown: boolean | null;
   /** Whether a width is offered: something it is for has one. */
   widths: boolean;
   width: number | null;
@@ -53,7 +60,7 @@ export interface StyleChoice {
   onlyShapes: boolean;
 }
 
-const NOTHING: StyleChoice = { kind: null, color: null, widths: false, width: null, texts: null, shape: null, onlyShapes: false, connector: null, onlyConnectors: false };
+const NOTHING: StyleChoice = { kind: null, color: null, markdown: null, widths: false, width: null, texts: null, shape: null, onlyShapes: false, connector: null, onlyConnectors: false };
 
 /** The value every item has, or null. */
 function shared<T>(values: T[]): T | null {
@@ -63,11 +70,14 @@ function shared<T>(values: T[]): T | null {
 
 function shapesChoice(shapes: ShapeObject[]): ShapeChoice | null {
   if (shapes.length === 0) return null;
+  const rects = shapes.filter((s) => s.shape === "rect");
   return {
-    kind: shared(shapes.map((s) => s.shape)),
+    kind: shared(shapes.map(entryOf)),
     fill: shared(shapes.map((s) => s.fill ?? "none")),
     outline: shared(shapes.map((s) => s.outline ?? "solid")),
     text: { size: shared(shapes.map((s) => s.textSize ?? DEFAULT_TEXT_SIZE)), fit: shared(shapes.map((s) => s.fit ?? "shrink")) },
+    corners: rects.length ? [0, 1, 2, 3].map((i) => shared(rects.map((r) => cornersOf(r)[i]))) : null,
+    onlyRects: rects.length === shapes.length,
   };
 }
 
@@ -77,7 +87,8 @@ function shapesChoice(shapes: ShapeObject[]): ShapeChoice | null {
 export function objectsStyle(objects: BoardObject[]): StyleChoice {
   if (objects.length === 0) return NOTHING;
   if (objects.every((o) => o.type === "note")) {
-    return { ...NOTHING, kind: "note", color: shared(objects.map((o) => (o.type === "note" ? o.color : null))) };
+    const notes = objects.filter((o) => o.type === "note");
+    return { ...NOTHING, kind: "note", color: shared(notes.map((o) => o.color)), markdown: shared(notes.map((o) => !!o.markdown)) };
   }
   const styled = objects.filter((o) => definitionOf(o).look === "line");
   if (styled.length === 0 || objects.some((o) => definitionOf(o).look === "paper")) return NOTHING;
@@ -86,6 +97,7 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
   const wide = styled.flatMap((o) => ("width" in o ? [o.width] : []));
   const texts = objects.flatMap((o) => (o.type === "text" ? [o.size] : []));
   return {
+    ...NOTHING,
     connector: connectorsChoice(lines),
     onlyConnectors: lines.length === objects.length,
     kind: "line",
@@ -101,10 +113,10 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
 /** For new objects of the active tool: its line colour and width, the note colour for the note
  * tool, nothing for the tools that draw no styled objects; for the shape tool also its kind,
  * fill and outline. */
-export function toolStyle(state: Pick<EngineState, "tool" | "color" | "width" | "textSize" | "noteColor" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
-  if (state.tool === "note") return { ...NOTHING, kind: "note", color: state.noteColor };
+export function toolStyle(state: Pick<EngineState, "tool" | "color" | "width" | "textSize" | "noteColor" | "noteMarkdown" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
+  if (state.tool === "note") return { ...NOTHING, kind: "note", color: state.noteColor, markdown: state.noteMarkdown };
   if (!STYLED_TOOLS.has(state.tool)) return NOTHING;
-  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline: state.outline, text: null } : null;
+  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline: state.outline, text: null, corners: null, onlyRects: false } : null;
   const connector = state.tool === "line" || state.tool === "arrow" ? { ...state.connector } : null;
   const text = state.tool === "text";
   return { ...NOTHING, kind: "line", color: state.color, widths: !text, width: text ? null : state.width, texts: text ? { size: state.textSize } : null, shape, onlyShapes: shape !== null, connector, onlyConnectors: connector !== null };
