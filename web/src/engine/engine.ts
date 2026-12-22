@@ -3,22 +3,22 @@
 import { applyOp, Board, touchedIds, type Change, type Op } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
-import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
 import { add, type FrameChanges, label, reframe, remove, replaceAll, restyle, styleAfter, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
+import { createBoardClipboard } from "./boardClipboard";
 import { createBoardDiagrams } from "./boardDiagrams";
+import { notForBoard } from "./boardEvents";
 import { createBoardImages } from "./boardImages";
 import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
 import { EditSession } from "./editSession";
-import { isFrame, joins, withContents } from "./frames";
+import { isFrame, joins } from "./frames";
 import type { Grid } from "./grid";
 import { Groups } from "./groups";
-import { newId } from "./ids";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
-import { worthAsking, type Drawing, type DrawingShift } from "./mermaid";
+import { type Drawing, type DrawingShift } from "./mermaid";
 import { Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
@@ -44,7 +44,7 @@ import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { Point, Recognition, TextTarget, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ConnectorObject, OutlineStyle, ShapeEntry, TextObject, TextPlace, View } from "./types";
+import type { BoardEntry, BoardObject, ImageFit, ConnectorObject, OutlineStyle, ShapeEntry, TextPlace, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -119,9 +119,6 @@ export interface ImageInfo {
   cropping: boolean;
   picture: { width: number; height: number; type: string; bytes: number } | null;
 }
-
-/** The kinds of picture file malzeit takes (images spec, "Drop a picture"). */
-export const PICTURE_FILE_TYPES: readonly string[] = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"];
 
 /** What a person shows on screen in place of the shared board while they draw, drag or erase:
  * objects new or changed, and the ids of objects taken away (shared-board spec). */
@@ -714,6 +711,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     emitState();
   }
 
+  function selectedObjects(): BoardObject[] {
+    return board.objects.filter((o) => selection.has(o.id));
+  }
+
   function clearSelection(): void {
     if (selection.size === 0) return;
     selection.clear();
@@ -923,6 +924,21 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.selectionChanged();
   }
 
+  const clipboard = createBoardClipboard({
+    board,
+    selection,
+    pictures: images.pictures,
+    diagrams,
+    measure,
+    style: () => style,
+    dragging: () => gesture.kind !== "none",
+    finishWriting: () => tool.finish?.(),
+    placeFor,
+    addSelected,
+    addFiles: images.addFiles,
+    remove: (ids) => run(remove(board.objects, ids)),
+  });
+
   /** Where new things go: at the page point `at`, else under the pointer when it is over the
    * board, else in the middle. */
   function placeFor(at?: { clientX: number; clientY: number }): [number, number] {
@@ -945,16 +961,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (gesture.kind !== "none") return;
     addSelected([diagram]);
     context.openDiagramEditor(diagram.id);
-  }
-
-  /** A text object with `text` in the style of new texts. */
-  function newText(text: string, x: number, y: number): TextObject {
-    return { id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color, ...(style.textMarkdown && { markdown: true }) };
-  }
-
-  /** Pasted text becomes a diagram when Mermaid reads it as one, else a text (clipboard spec). */
-  async function pasteText(text: string, x: number, y: number): Promise<void> {
-    addSelected([(await diagrams.isDiagram(text)) ? await diagrams.create(x, y, text) : newText(text, x, y)]);
   }
 
   // --- how an image's picture sits (images spec) --------------------------------------------
@@ -1065,106 +1071,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setView(zoomAt(view, ...screenPoint(e), wheelZoomFactor(pixels)), true);
   }
 
-  /** Whether a key or clipboard event belongs to something other than the board: a text field,
-   * or a dialog, where Escape, Delete or a letter must not change the board (board-export
-   * spec, "Keys in the dialog"). */
-  function notForBoard(target: EventTarget | null): boolean {
-    if (!(target instanceof HTMLElement)) return false;
-    if (target.closest("dialog")) return true;
-    if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
-    return target instanceof HTMLInputElement && !["range", "checkbox", "radio", "button"].includes(target.type);
-  }
-
-  // --- clipboard (clipboard spec) ---------------------------------------------------------
-  // The document's copy, cut and paste events work without a secure context, unlike
-  // navigator.clipboard, and a paste from the Windows clipboard history arrives as one too.
-
-  function selectedObjects(): BoardObject[] {
-    return board.objects.filter((o) => selection.has(o.id));
-  }
-
-  /** The objects `ids` and what the frames among them hold, in drawing order. */
-  function wholeObjects(ids: Iterable<string>): BoardObject[] {
-    const all = withContents(board.objects, ids);
-    return board.objects.filter((o) => all.has(o.id));
-  }
-
-  /** The objects copyObjects asks the copy event to write in place of the selection, until it
-   * has written them. */
-  let copying: Set<string> | null = null;
-
-  /** Writes the selection, or the objects of copyObjects, to the clipboard of `e`; false when
-   * there is nothing to copy. */
-  function copy(e: ClipboardEvent): boolean {
-    const wanted = copying;
-    copying = null;
-    if ((!wanted && notForBoard(e.target)) || !e.clipboardData || gesture.kind !== "none") return false;
-    const objects = wholeObjects(wanted ?? selection);
-    if (objects.length === 0) return false;
-    const { text, html } = toClipboard(new Groups(board.objects).forCopy(objects), (name) => images.pictures.get(name));
-    e.clipboardData.setData("text/plain", text);
-    e.clipboardData.setData("text/html", html);
-    e.preventDefault();
-    return true;
-  }
-
-  function onCopy(e: ClipboardEvent): void {
-    copy(e);
-  }
-
-  function onCut(e: ClipboardEvent): void {
-    if (copy(e)) deleteSelection();
-  }
-
-  /** Copies the objects `ids` from a click: the copy command fires the copy event, which works
-   * without a secure context, unlike navigator.clipboard. A cut command is not used, since
-   * browsers fire no cut event without text to cut; removing the objects does that part. */
-  function copyObjects(ids: string[], cut: boolean): void {
-    if (gesture.kind !== "none") return;
-    const wanted = new Set(ids);
-    copying = wanted;
-    document.execCommand("copy");
-    const copied = copying === null;
-    copying = null;
-    if (copied && cut) run(remove(board.objects, wanted));
-  }
-
-  /** Copies of the objects `ids` to the right of them, selected (clipboard spec, "Duplicate").
-   * An image's copy uses the same picture, which the picture store and the room have already. */
-  function duplicate(ids: string[]): void {
-    if (gesture.kind !== "none") return;
-    tool.finish?.();
-    const copies = duplicatesOf(new Groups(board.objects).forCopy(wholeObjects(ids)), measure);
-    if (copies.length) addSelected(copies);
-  }
-
-  function onPaste(e: ClipboardEvent): void {
-    // A field takes the paste itself (spec: "Paste while writing").
-    if (notForBoard(e.target) || !e.clipboardData || gesture.kind !== "none") return;
-    const [x, y] = placeFor();
-    const content = fromHtml(e.clipboardData.getData("text/html"));
-    if (content) {
-      e.preventDefault();
-      for (const picture of content.pictures) images.pictures.add(picture);
-      addSelected(copiesAt(content.objects, x, y, measure));
-      return;
-    }
-    // A picture wins over text; a picture given only as an address in HTML is not loaded
-    // (images spec, "Paste a picture"; ADR-6HK9Y204).
-    const files = [...e.clipboardData.files].filter((f) => PICTURE_FILE_TYPES.includes(f.type));
-    if (files.length) {
-      e.preventDefault();
-      void images.addFiles(files);
-      return;
-    }
-    const text = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n").replace(/\s+$/, "");
-    if (!text.trim()) return;
-    e.preventDefault();
-    // Only text of more than one word goes to Mermaid, which takes a moment; a word is added at once.
-    if (worthAsking(text)) void pasteText(text, x, y);
-    else addSelected([newText(text, x, y)]);
-  }
-
   function setAlt(alt: boolean): void {
     if (alt === altDown) return;
     altDown = alt;
@@ -1181,7 +1087,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     "shift+z": redo,
     y: redo,
     a: () => (gesture.kind === "none" ? selectAll() : false),
-    d: () => duplicate([...selection]),
+    d: () => clipboard.duplicate([...selection]),
     // Taken as Ctrl+D is, so the browser's bookmark dialog never opens over the board
     // (clipboard spec, "Duplicate").
     "shift+d": () => {},
@@ -1336,9 +1242,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.targetHovered(null);
   };
   canvas.addEventListener("pointerleave", onPointerLeave);
-  document.addEventListener("copy", onCopy);
-  document.addEventListener("cut", onCut);
-  document.addEventListener("paste", onPaste);
   // On the container, so the wheel also zooms over the text field.
   container.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("keydown", onKeyDown);
@@ -1463,8 +1366,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     arrange: arrangeObjects,
     align: alignObjects,
-    duplicate,
-    copyObjects,
+    duplicate: clipboard.duplicate,
+    copyObjects: clipboard.copyObjects,
     writeText(id, place) {
       const target = objectById(id);
       if (gesture.kind !== "none" || !target || !holdsText(target) || new Groups(board.objects).locked(id)) return;
@@ -1508,7 +1411,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     exportImage(format, background) {
       if (gesture.kind === "none") tool.finish?.();
       endEdit();
-      const objects = selection.size ? wholeObjects(selection) : [...board.objects];
+      const objects = selection.size ? clipboard.wholeObjects(selection) : [...board.objects];
       if (objects.length === 0) return null;
       // Every diagram is drawn, or has failed, and every picture is there or missing, before
       // the image is made.
@@ -1615,9 +1518,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
-      document.removeEventListener("copy", onCopy);
-      document.removeEventListener("cut", onCut);
-      document.removeEventListener("paste", onPaste);
+      clipboard.destroy();
       layers.destroy();
       viewListeners.clear();
       stateListeners.clear();
