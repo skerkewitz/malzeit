@@ -9,7 +9,7 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 **State:** prototype. You can draw with a pen, lines, arrows, text and six shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud), squares and circles that keep their proportions,
 with a fill, a dashed or dotted outline, rounded corners of any radius on rectangles, and text inside,
-let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, and bend them through as many control points as needed, select, move, resize, copy
+let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, bend them through as many control points as needed and write on them, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
 contains and what the second will add, `docs/ui-philosophy.md` how its controls are arranged.
@@ -85,6 +85,14 @@ A rounded box is a rectangle that starts with a corner radius of 16. The radius 
 rectangles is in the quick bar as None, Small, Large and Pill, and in the inspector as one number
 for all corners, with a button that opens a field for each corner; it stays the same when the
 rectangle is resized.
+
+A line or arrow carries up to three texts: one on the line and one at each end, such as "1" and "n"
+in a data model. With Select, double-click it in the middle or near an end, or double-click a text
+to change it; Enter opens the text on the line, and More (⋮) has an entry for each. The text on the
+line sits in a gap of the line, or beside a line too short for one, and can be dragged along it;
+near the middle it snaps there unless Ctrl is held. The texts at the ends place themselves beside
+the line. All three share the line's colour, a text size and the Markdown switch in the inspector.
+
 A board saved with only plain rectangles and ellipses opens in older versions of malzeit.
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
@@ -96,7 +104,7 @@ arrow adds a control point there; drag a point to move it, double-click it to re
 segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
 so that an elbow can go round something, and lining a segment up with the next parallel one joins
 them. Ctrl+A selects everything that is not locked, Escape selects nothing, and Delete or
-Backspace removes the selection. A double-click opens a text or note for writing, or the
+Backspace removes the selection. A double-click opens a text, a note or a text of a line or arrow for writing, or the
 source editor of a diagram; on a mind map it opens the mind map editor. Ctrl+C,
 Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and
 from the Windows clipboard history (Windows+V); a paste lands under the pointer, and text
@@ -152,7 +160,7 @@ ticked another one since. New
 notes have Markdown on; Plain shows the text as typed, centred, as notes of older boards do. An
 open note shows its source; in a Markdown note Ctrl+B and Ctrl+I put the marks for bold and
 italic around the selection or take them away, and Enter in a list item starts the next one (an
-empty item ends the list), each one step of the field's Ctrl+Z. Shapes and texts read Markdown in
+empty item ends the list), each one step of the field's Ctrl+Z. Shapes, texts, lines and arrows read Markdown in
 the same way, with a switch of their own: new ones have it on, those of older boards show their text
 as typed, and a heading in a text is larger than the text's size. Diagrams and images keep their
 look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
@@ -162,7 +170,7 @@ is one move or resize.
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and the width (a text size for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
 Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
-Duplicate, Edit text for a shape, note or text, Edit source for a diagram or Rename for a frame, Group, Ungroup or Remove frame, the four steps in the
+Duplicate, Edit text for a shape, note or text (and for each of the three texts of a line or arrow), Edit source for a diagram or Rename for a frame, Group, Ungroup or Remove frame, the four steps in the
 drawing order, Lock, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
 keep it open for its own objects while you select others. A dashed line shows what it belongs

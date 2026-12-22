@@ -26,6 +26,11 @@ describe("toClipboard", () => {
     expect(toClipboard([rect]).text).toBe("");
   });
 
+  it("writes the texts of a connector from its start to its end (clipboard spec, 'Copy a labelled arrow into a chat')", () => {
+    expect(toClipboard([{ ...arrow, text: "reads", startText: "1", endText: "n" }]).text).toBe("1\nreads\nn");
+    expect(toClipboard([{ ...arrow, endText: "n" }, arrow]).text).toBe("n");
+  });
+
   it("writes the texts of shapes as plain text, and nothing for a shape without text (clipboard spec, 'Copy labelled shapes into a chat')", () => {
     const api: BoardObject = { ...(rect as ShapeObject), id: "a1", text: "API" };
     const ok: BoardObject = { ...(rect as ShapeObject), id: "d", shape: "diamond", text: "ok?" };

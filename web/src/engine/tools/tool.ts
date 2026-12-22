@@ -7,7 +7,7 @@ import type { SnapTargets } from "../snap";
 import type { Style } from "../style";
 import type { Box } from "../box";
 import type { Measure } from "../text";
-import type { BoardObject, ImageObject, View } from "../types";
+import type { BoardObject, ImageObject, TextPlace, View } from "../types";
 import type { TextConflict } from "./textWatch";
 
 export type ToolName = "select" | "lasso" | "pen" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser";
@@ -52,6 +52,9 @@ export interface ToolContext {
   /** Opens the text of the shape `id` for writing, while the active tool stays; returns the
    * tool that owns the open field (shape-text spec). */
   openShapeText(id: string): Tool;
+  /** Opens the text of the connector `id` at `place` for writing, while the active tool stays
+   * (connector-text spec). */
+  openConnectorText(id: string, place: TextPlace): Tool;
   /** Opens the name of the frame `id` for writing, while the active tool stays (frames spec). */
   openFrameName(id: string): Tool;
   /** A text the user finished would replace someone else's: the UI asks which to keep

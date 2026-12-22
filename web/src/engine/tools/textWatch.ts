@@ -4,9 +4,10 @@
 // Whole texts are compared, so formatted text can use this as it is (ADR-6HVTBDXA).
 import type { Op } from "../board";
 import { duplicatesOf } from "../clipboard";
+import { withConnectorText } from "../connectorText";
 import { grownHeight } from "../shapes";
 import type { Measure } from "../text";
-import type { BoardObject } from "../types";
+import type { BoardObject, TextPlace } from "../types";
 import type { EditField } from "./field";
 import type { ToolContext } from "./tool";
 
@@ -15,6 +16,8 @@ import type { ToolContext } from "./tool";
 export interface TextConflict {
   /** The object written in. */
   id: string;
+  /** Which of its texts, for one that can have several. */
+  place?: TextPlace;
   /** The user's text. */
   mine: string;
   /** The text the object has now. */
@@ -25,8 +28,10 @@ export interface TextConflict {
   object: BoardObject;
 }
 
-/** The text of an object that has one; an object without, such as a shape with no text, has "". */
-export function textOf(o: BoardObject): string {
+/** The text of an object that has one, for a connector the one at `place`; an object without, such
+ * as a shape with no text, has "". */
+export function textOf(o: BoardObject, place: TextPlace = "text"): string {
+  if (o.type === "connector") return o[place] ?? "";
   return "text" in o && typeof o.text === "string" ? o.text : "";
 }
 
@@ -34,12 +39,13 @@ export class TextWatch {
   private by: string | null = null;
   private warned = false;
 
-  /** `base`: the object's text when the field opened. */
+  /** `base`: the object's text when the field opened, the one at `place`. */
   constructor(
     readonly id: string,
     private readonly base: string,
     private readonly field: EditField,
     private readonly ctx: ToolContext,
+    private readonly place?: TextPlace,
   ) {}
 
   /** After a board from the room: notes who changed the object, and when its text is no longer
@@ -56,21 +62,22 @@ export class TextWatch {
   /** Whether writing `mine` would replace a text someone else wrote since the field opened. */
   conflict(mine: string): TextConflict | null {
     const object = this.ctx.board.sharedObject(this.id);
-    const theirs = object && textOf(object);
+    const theirs = object && textOf(object, this.place);
     if (!object || theirs === null || theirs === this.base || mine === this.base || mine === theirs) return null;
-    return { id: this.id, mine, theirs, by: this.by, object };
+    return { id: this.id, ...(this.place && { place: this.place }), mine, theirs, by: this.by, object };
   }
 
   /** The text of the object on the shared board, or null when it is gone. */
   theirs(): string | null {
     const o = this.ctx.board.sharedObject(this.id);
-    return o ? textOf(o) : null;
+    return o ? textOf(o, this.place) : null;
   }
 }
 
 /** `o` with the text `text`, as writing it leaves it: a shape grows with it and keeps no empty
  * text; null for a text object left empty, which is not kept (text-tool and shape-text specs). */
-function withText(o: BoardObject, text: string, measure: Measure): BoardObject | null {
+function withText(o: BoardObject, { mine: text, place }: TextConflict, measure: Measure): BoardObject | null {
+  if (o.type === "connector") return withConnectorText(o, place ?? "text", text);
   if (o.type === "note") return { ...o, text };
   if (o.type === "text") return text.trim() === "" ? null : { ...o, text };
   if (o.type !== "shape") return null;
@@ -90,10 +97,10 @@ export function resolvedText(objects: readonly BoardObject[], conflict: TextConf
   const now = index >= 0 ? objects[index] : null;
   if (keep === "mine") {
     if (!now) return null;
-    const after = withText(now, conflict.mine, measure);
+    const after = withText(now, conflict, measure);
     return after ? { kind: "update", items: [{ before: now, after }] } : { kind: "remove", items: [{ object: now, index }] };
   }
-  const mine = withText(now ?? conflict.object, conflict.mine, measure);
+  const mine = withText(now ?? conflict.object, conflict, measure);
   if (!mine) return null;
   const [copy] = duplicatesOf([mine], measure);
   return copy ? { kind: "add", items: [{ object: copy, index: objects.length }] } : null;

@@ -28,7 +28,7 @@ export interface StyleChanges {
   textSize?: number;
   textFit?: TextFit;
   textAlign?: TextAlign;
-  /** Whether notes, shapes and texts read their text as Markdown. */
+  /** Whether notes, shapes, connectors and texts read their text as Markdown. */
   markdown?: boolean;
   /** Keep proportions, for shapes, images and notes. */
   keepRatio?: boolean;

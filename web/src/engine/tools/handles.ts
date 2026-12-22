@@ -1,5 +1,6 @@
 // How the selection shows and where its handles are (selection spec). Sizes are in screen
 // pixels, starting values for the owner's test (design of add-selection).
+import { connectorTexts, inBox } from "../connectorText";
 import { controlPoints, elbowHandles, segmentHandles, type ElbowHandle, type SegmentHandle } from "../connectorPath";
 import { outlinesIn } from "../connectors";
 import { Groups } from "../groups";
@@ -18,21 +19,31 @@ export const HANDLE_REACH = 6;
  * spec, "Where a connector's handles sit"). */
 export const MIN_SEGMENT_HANDLE = 32;
 
+/** A handle, and where it shows: at its place, or just below the text that covers that
+ * (move-and-resize spec, "Where a connector's handles sit"). */
+type Shown<T> = T & { shown: Point };
+
 /** The handles of a single selected connector besides its ends: its control points, the
  * segment handles long enough to show, and those of an elbow's segments. */
 export interface ConnectorHandles {
-  points: Point[];
-  segments: SegmentHandle[];
-  elbow: ElbowHandle[];
+  points: Shown<Point>[];
+  segments: Shown<SegmentHandle>[];
+  elbow: Shown<ElbowHandle>[];
 }
 
 export function connectorHandles(line: ConnectorObject, objects: BoardObject[], measure: Measure, zoom: number): ConnectorHandles {
   const outlines = outlinesIn(line, objects, measure);
+  const { labels } = connectorTexts(line, measure);
+  const clear = <T extends Point>(h: T): Shown<T> => {
+    const over = labels.find((l) => inBox(widen(l.box, HANDLE_REACH, zoom), h));
+    // Two pixels off the text, so that a press on the text is never one on the handle.
+    return { ...h, shown: over ? { x: h.x, y: over.box.y + over.box.h + (HANDLE_REACH + 2) / zoom } : { x: h.x, y: h.y } };
+  };
   return {
-    points: controlPoints(line),
-    segments: segmentHandles(line, outlines).filter((h) => h.length * zoom >= MIN_SEGMENT_HANDLE),
+    points: controlPoints(line).map(clear),
+    segments: segmentHandles(line, outlines).filter((h) => h.length * zoom >= MIN_SEGMENT_HANDLE).map(clear),
     // An inner segment of an elbow keeps its handle however short it is: it has no other.
-    elbow: elbowHandles(line, outlines).filter((h) => !h.adds || h.length * zoom >= MIN_SEGMENT_HANDLE),
+    elbow: elbowHandles(line, outlines).filter((h) => !h.adds || h.length * zoom >= MIN_SEGMENT_HANDLE).map(clear),
   };
 }
 
@@ -106,7 +117,7 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
     // Handles that add a point or segments: small and light, so they do not look like the ends
     // or the points.
     ctx.fillStyle = "#d0ebff";
-    for (const h of [...handles.segments, ...handles.elbow.filter((e) => e.adds)]) {
+    for (const { shown: h } of [...handles.segments, ...handles.elbow.filter((e) => e.adds)]) {
       ctx.beginPath();
       ctx.arc(h.x, h.y, (HANDLE_SIZE / 2 - 1) * px, 0, Math.PI * 2);
       ctx.fill();
@@ -114,7 +125,7 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
     }
     // Control points and an elbow's inner segments, which only move: small diamonds.
     ctx.fillStyle = "#fff";
-    for (const mid of [...handles.points, ...handles.elbow.filter((e) => !e.adds)]) {
+    for (const { shown: mid } of [...handles.points, ...handles.elbow.filter((e) => !e.adds)]) {
       const r = (HANDLE_SIZE / 2 + 1) * px;
       ctx.beginPath();
       ctx.moveTo(mid.x, mid.y - r);

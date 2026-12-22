@@ -1,6 +1,6 @@
 // Which colours, widths and shape controls the quick bar and the inspector offer, and which of
 // them look selected (drawing-style, sticky-notes, shape-tools, shape-text and quick-bar specs).
-import { cornersOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit } from "../engine";
+import { connectorTextSize, cornersOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit } from "../engine";
 
 /** What the connector controls show; null for a value the connectors do not share. */
 export interface ConnectorChoice {
@@ -45,13 +45,14 @@ export interface ShapeChoice {
 export interface StyleChoice {
   kind: "line" | "note" | null;
   color: string | null;
-  /** Whether the notes, or the shapes and texts, read their text as Markdown, null when they
+  /** Whether the notes, or the shapes, connectors and texts, read their text as Markdown, null when they
    * differ; no entry without any. */
   markdown: { on: boolean | null } | null;
   /** Whether a width is offered: something it is for has one. */
   widths: boolean;
   width: number | null;
-  /** The size the texts share, null when they differ; no entry without texts. */
+  /** The size the texts and the texts of connectors share, null when they differ; no entry without
+   * either. */
   texts: { size: number | null } | null;
   shape: ShapeChoice | null;
   connector: ConnectorChoice | null;
@@ -96,8 +97,8 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
   const shapes = objects.filter((o): o is ShapeObject => o.type === "shape");
   const lines = objects.filter((o): o is Lineish => o.type === "connector");
   const wide = styled.flatMap((o) => ("width" in o ? [o.width] : []));
-  const texts = objects.flatMap((o) => (o.type === "text" ? [o.size] : []));
-  const marked = objects.flatMap((o) => (o.type === "text" || o.type === "shape" ? [!!o.markdown] : []));
+  const texts = objects.flatMap((o) => (o.type === "text" ? [o.size] : o.type === "connector" ? [connectorTextSize(o)] : []));
+  const marked = objects.flatMap((o) => (o.type === "text" || o.type === "shape" || o.type === "connector" ? [!!o.markdown] : []));
   return {
     ...NOTHING,
     connector: connectorsChoice(lines),
@@ -122,5 +123,5 @@ export function toolStyle(state: Pick<EngineState, "tool" | "color" | "width" | 
   const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline: state.outline, text: null, corners: null, onlyRects: false } : null;
   const connector = state.tool === "line" || state.tool === "arrow" ? { ...state.connector } : null;
   const text = state.tool === "text";
-  return { ...NOTHING, kind: "line", color: state.color, widths: !text, width: text ? null : state.width, texts: text ? { size: state.textSize } : null, markdown: text || shape ? { on: state.textMarkdown } : null, shape, onlyShapes: shape !== null, connector, onlyConnectors: connector !== null };
+  return { ...NOTHING, kind: "line", color: state.color, widths: !text, width: text ? null : state.width, texts: text ? { size: state.textSize } : null, markdown: text || shape || connector ? { on: state.textMarkdown } : null, shape, onlyShapes: shape !== null, connector, onlyConnectors: connector !== null };
 }

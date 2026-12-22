@@ -1,5 +1,6 @@
 // Draws board objects on a 2D context whose transform maps canvas units (ADR-6HKC2RSF).
 import type { Box } from "./box";
+import type { Writing } from "./connectorText";
 import { fitInto } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
@@ -22,14 +23,13 @@ export function sizeOf(image: CanvasImageSource): [number, number] {
 }
 const SOLID: number[] = [];
 
-/** Draws `o`. `withoutText` leaves out a note's or shape's text while it is being written in
- * the field; `look` says what each diagram shows and `picture` what each image shows, a grey box
+/** Draws `o`. `withoutText` leaves out the text that is being written in the field; `look` says what each diagram shows and `picture` what each image shows, a grey box
  * without them. At `zoom`, a frame's title and line are as large on screen as at 100%. */
 export function drawObject(
   ctx: CanvasRenderingContext2D,
   o: BoardObject,
   measure: Measure,
-  withoutText = false,
+  withoutText: boolean | Writing = false,
   look?: DiagramLook,
   picture?: PictureLook,
   zoom = 1,

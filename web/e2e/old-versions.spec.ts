@@ -50,6 +50,16 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         break;
       }
       case "connector": {
+        // From format 15: its texts, in its colour where they lie.
+        for (const place of ["text", "startText", "endText"]) {
+          if (!o[place]) continue;
+          const { box } = (await board.connectorLabels(o.id)).find((l) => l.place === place)!;
+          expect(await board.ink(...(await at(box.x + box.w / 2, box.y + box.h / 2)), box.w / 2), `${place} of ${o.id}`).toBeGreaterThan(100);
+        }
+        if (o.text) {
+          expect(await shows(board, await at(n.x1 + (n.x2 - n.x1) / 4, n.y1 + (n.y2 - n.y1) / 4), String(o.color)), `${o.type} ${o.id}`).toBe(true);
+          break;
+        }
         // The first control point, or the middle of an elbow's first moved segment, from its start
         // to the next one (ADR-6HRZN130, ADR-6HS6GHSY).
         const [via] = (o.via ?? []) as { t: number; dx: number; dy: number }[];
