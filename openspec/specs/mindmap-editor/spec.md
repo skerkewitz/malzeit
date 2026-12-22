@@ -81,8 +81,8 @@ new node away again; so SHALL confirming an empty name.
 ### Requirement: Any text as a name
 Any text SHALL be possible, also characters
 that mean something in Mermaid's syntax, and renaming SHALL keep the node's shape and branch. Except
-for the marks of "Markdown in a name" and the backslashes of "Marks that stay plain signs", every sign SHALL show as typed, those of Markdown's headings,
-lists, links and strike-through included.
+for the marks of "Markdown in a name" and the backslashes of "Marks that stay plain signs", every
+sign SHALL show as typed, those of Markdown's headings, lists, links and strike-through included.
 
 #### Scenario: Brackets in a name
 - **WHEN** the user names a node `Food (all) [new]`
