@@ -122,7 +122,7 @@ export function recoloured(object: BoardObject, color: string): BoardObject {
 }
 
 /** A note, shape, connector or text with Markdown on or off; anything else is left as it is
- * (sticky-notes, shape-text, connector-text and text-tool specs, "Markdown switch"). */
+ * (sticky-notes spec, "Markdown switch"; shape-text, connector-text and text-tool specs). */
 export function remarked(object: BoardObject, on: boolean): BoardObject {
   if ((object.type !== "note" && object.type !== "shape" && object.type !== "connector" && object.type !== "text") || !!object.markdown === on) return object;
   const next = { ...object };

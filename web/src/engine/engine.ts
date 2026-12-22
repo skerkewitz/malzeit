@@ -375,7 +375,8 @@ export interface Engine {
   /** Sets the name or description of the image being edited, cut to their longest length. */
   setImageFields(fields: { name?: string; description?: string }): void;
   /** Sets how the pictures of the images `ids` sit in their boxes, as one change; Crop starts from
-   * what was seen, and with one image opens cropping (images spec, "Fill, Fit and Crop"). */
+   * what was seen, and with one image opens cropping (images spec, "How a picture
+   * sits in its box"). */
   setImageFit(fit: ImageFit, ids: string[]): void;
   /** Opens cropping of the image `id`, with it selected (images spec, "Cropping"). */
   cropImage(id: string): void;

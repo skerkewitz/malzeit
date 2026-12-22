@@ -121,7 +121,7 @@ The steps are the `sker-pr` skill. For this project:
   `./apmw install` and `cd web && npm ci` in it.
 - Verify: `python3 dev/verify.py`. It runs what CI runs (`.github/workflows/check.yml`), in
   CI's order, and stops at the first failure: the decision records, OpenSpec in CI's version,
-  ruff, the server tests, and in `web/` the types, dead code (knip), duplicate code (jscpd),
+  the requirements that comments cite (`dev/check_citations.py`), ruff, the server tests, and in `web/` the types, dead code (knip), duplicate code (jscpd),
   the scenarios without a browser test (`dev/check_scenarios.py`),
   the build, the licences of the packages in it (`dev/check_licences.py`), the unit tests, the
   release zip and the browser tests. It takes about a minute and a half, a minute of it the

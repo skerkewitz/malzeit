@@ -419,8 +419,8 @@
     if (!roomId) showOwnBoard();
   }
 
-  /** The name field at the top left: the board's name, or none when it is emptied (inspector
-   * spec, "Rename the board in the inspector"). */
+  /** The name field at the top left: the board's name, or none when it is emptied (page-layout
+   * spec, "Rename the board"). */
   function rename(text: string): void {
     const trimmed = text.trim();
     name = trimmed === "" ? null : trimmed;
