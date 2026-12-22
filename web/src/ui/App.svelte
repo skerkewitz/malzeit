@@ -396,7 +396,7 @@
     if (!engine || engine.busy() || asking || exporting || confirming || naming) return;
     engine.finishWriting();
     if (roomId) return newRoom();
-    const empty = engine.getObjects().length === 0;
+    const empty = engine.getObjectIds().length === 0;
     if (!empty && !(await confirmFirst("Start a new board?", "Everything on the board that is not saved to a file is lost.", "New board"))) return;
     if (!engine || engine.busy() || roomId) return;
     engine.load(newBoard());
@@ -556,7 +556,7 @@
       return;
     }
     // An empty board has nothing to lose.
-    if (unsaved && engine.getObjects().length > 0 && !(await askToReplace(file.name))) return;
+    if (unsaved && engine.getObjectIds().length > 0 && !(await askToReplace(file.name))) return;
     if (engine.busy()) return;
     for (const picture of result.pictures) engine.pictures.add(picture);
     engine.load(result.objects);
@@ -570,7 +570,7 @@
   function openExport(): void {
     if (!engine || engine.busy() || asking || exporting) return;
     engine.finishWriting();
-    if (engine.getObjects().length === 0) {
+    if (engine.getObjectIds().length === 0) {
       message = "The board is empty, so there is nothing to export.";
       return;
     }

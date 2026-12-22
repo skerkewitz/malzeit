@@ -30,7 +30,7 @@
   let editing: SourceEditing | null = null;
 
   function sourceOf(): string {
-    const diagram = engine.getObjects().find((o) => o.id === id);
+    const diagram = engine.objectsOf([id])[0];
     return diagram?.type === "mermaid" ? diagram.source : "";
   }
 

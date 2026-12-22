@@ -273,8 +273,13 @@ export interface Engine {
   onViewChange(listener: (view: View) => void): () => void;
   /** Calls `listener` now and whenever the tool, the style or what can be undone changes. */
   onStateChange(listener: (state: EngineState) => void): () => void;
-  /** A copy of the objects on the board, in drawing order. */
+  /** A copy of the objects on the board, in drawing order. It takes long on a large board: for
+   * some of the objects there is objectsOf, for which there are getObjectIds. */
   getObjects(): BoardObject[];
+  /** A copy of those of the objects `ids` that are on the board, in drawing order. */
+  objectsOf(ids: Iterable<string>): BoardObject[];
+  /** The ids of the objects on the board, in drawing order. */
+  getObjectIds(): string[];
   /** A copy of what a file or a new room holds of the board: its objects and its grid. */
   getEntries(): BoardEntry[];
   /** The ids of the selected objects, in drawing order. */
@@ -1855,6 +1860,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     getObjects() {
       return structuredClone(board.objects);
+    },
+    objectsOf(ids) {
+      const wanted = new Set(ids);
+      return structuredClone(board.objects.filter((o) => wanted.has(o.id)));
+    },
+    getObjectIds() {
+      return board.objects.map((o) => o.id);
     },
     getEntries() {
       return structuredClone(board.entries());
