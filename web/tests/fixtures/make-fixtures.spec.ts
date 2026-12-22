@@ -300,6 +300,25 @@ test("make the fixtures of this version", async ({ page }) => {
     await page.keyboard.press("Escape");
     await write(page, "t", 540, 720, "# Hi");
   }
+  // From format 15: a green arrow with a text at each end and a bold one on its line, in medium
+  // text, slid towards its end. On the corners of the grid, which is on by now.
+  await page.keyboard.press("a");
+  if (await inspector.getByRole("button", { name: "Markdown", exact: true }).isVisible()) {
+    await press(page, "Straight");
+    await press(page, "Green");
+    await drag(page, [[160, 80], [560, 80]]);
+    await page.keyboard.press("v");
+    for (const [x, text] of [[175, "1"], [360, "**reads**"], [545, "n"]] as const) {
+      await page.mouse.dblclick(x, 80);
+      await page.keyboard.type(text);
+      await page.keyboard.press("Escape");
+      await frame(page);
+    }
+    await page.mouse.click(240, 80);
+    await press(page, "Medium text");
+    await drag(page, [[360, 80], [440, 80]]);
+    await page.keyboard.press("Escape");
+  }
   await page.keyboard.press("v");
   await frame(page);
 

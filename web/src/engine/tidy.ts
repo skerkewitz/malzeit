@@ -1,6 +1,7 @@
 // Turning recognized strokes into board objects, for the pen and for Tidy up
 // (shape-recognition spec, "Tidy up a selection" and "What tidy up leaves").
 import type { Op } from "./board";
+import { reversedTexts } from "./connectorText";
 import { newId } from "./ids";
 import { isPlainLine, reversedVia } from "./connectorPath";
 import { headEnd, recognize, type RecognitionSettings, type Recognized } from "./recognize";
@@ -10,9 +11,9 @@ import type { Arranged, BoardObject, ConnectorObject, ShapeObject, Stroke } from
  * ellipse without fill, with a solid outline (shape-recognition spec, "Strokes become shapes"),
  * and with `markdown` as for any new shape. */
 export function shapeObject(shape: Recognized, id: string, color: string, width: number, markdown: boolean): ConnectorObject | ShapeObject {
-  if (shape.type === "corners") return cornerLine(shape.points, id, color, width);
+  if (shape.type === "corners") return { ...cornerLine(shape.points, id, color, width), ...(markdown && { markdown: true }) };
   return "x1" in shape
-    ? { id, type: "connector", x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2, color, width, ...(shape.type === "arrow" ? { endHead: "arrow" as const } : {}) }
+    ? { id, type: "connector", x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2, color, width, ...(shape.type === "arrow" ? { endHead: "arrow" as const } : {}), ...(markdown && { markdown: true }) }
     : { id, type: "shape", shape: shape.type, x: shape.x, y: shape.y, w: shape.w, h: shape.h, color, width, ...(markdown && { markdown: true }) };
 }
 
@@ -40,8 +41,10 @@ function cornerLine(points: [number, number][], id: string, color: string, width
 /** `line` as an arrow pointing at `end`: a connector with an open arrow there, keeping where
  * its ends stick. */
 export function arrowFrom(line: ConnectorObject, end: "start" | "end", id: string): ConnectorObject {
-  const { start, end: finish, ...rest } = line;
   const turned = end === "start";
+  const { start, end: finish, startText, endText, textAt, ...plain } = line;
+  const texts = { ...(startText !== undefined && { startText }), ...(endText !== undefined && { endText }), ...(textAt !== undefined && { textAt }) };
+  const rest = { ...plain, ...(turned ? reversedTexts(line) : texts) };
   const arrow: ConnectorObject = turned
     ? { ...rest, id, endHead: "arrow", x1: line.x2, y1: line.y2, x2: line.x1, y2: line.y1 }
     : { ...rest, id, endHead: "arrow" };
@@ -63,7 +66,7 @@ export interface Tidied {
 /** Tidies up the selected objects of `objects`: strokes that look like shapes become those
  * shapes, and a head stroke at an end of a selected line, drawn or recognized, makes it an
  * arrow. `stick` binds the ends of a new line or arrow to what they are on; new
- * shapes read Markdown with `markdown`. */
+ * shapes and connectors read Markdown with `markdown`. */
 export function tidy(
   objects: readonly BoardObject[],
   selected: ReadonlySet<string>,

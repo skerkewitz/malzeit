@@ -89,19 +89,19 @@ when nothing is selected. The quick bar holds what is changed most often, the li
 the note colours, for shapes also their kind and fill (and the corners when all are rectangles), for connectors their heads and route, and leads to the rest through Details or Edit
 source. The quick bar's colours, width, text size, shape kinds, fills, corners, image details and diagram source
 are also in the inspector, where a connector's eight heads stand in two rows of four, and Delete is also the Delete key, so nothing is reachable only from
-the bar; each item of the More menu is also a key or a button on the bar. A shape's outline style, a connector's line style, text size and text fit are changed less
+the bar; each item of the More menu is also a key, a button on the bar or a double-click on the object. A shape's outline style, a connector's line style, the text size of both and a shape's text fit are changed less
 often and are only in the inspector. The inspector's Corners row, below the outline, holds the
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
 only four steps. The inspector's shapes stand in two rows of four, as a connector's heads do.
 Keep proportions is a checkbox in a Size section of its own, below the style, since it is shared
 by shapes, images and notes and set seldom; it is not in the quick bar. The Markdown switch,
 two buttons Markdown and Plain, is changed seldom and is only in the inspector too: for notes below
-the note colours, for shapes and texts with their other text settings. There a shape's text
+the note colours, for shapes, connectors and texts with their other text settings. There a shape's text
 alignment, left or centre, stands between the text size and the text fit.
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
-clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, Edit mind map, Edit source, Rename), then
+clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Rename), then
 arranging (Group, Ungroup or Remove frame, the drawing order, Lock), then export, and Delete last. A new action
 on a selection, such as copying a style,
 joins the group it belongs to there; only one used very often also gets a button on the bar, as

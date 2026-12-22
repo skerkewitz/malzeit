@@ -28,7 +28,10 @@ export const note: ObjectDefinition<NoteObject> = {
     const { size, lines } = noteLayout(o, measure);
     painter.text({ lines, x: x + w / 2, top: noteTextTop(o, size, lines.length), size, color: NOTE_TEXT_COLOR, centred: true, within: { x, y, w, h } });
   },
-  formatted: noteFormatted,
+  formatted(o, measure) {
+    const formatted = noteFormatted(o, measure);
+    return formatted ? [formatted] : [];
+  },
   look: "paper",
   keepsRatio: false,
   opens: true,

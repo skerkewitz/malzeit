@@ -54,6 +54,10 @@ export interface ElbowLeg {
   d: number;
 }
 
+/** The texts a connector can carry, each a property of its own, so that two people can write at
+ * different places of one connector (connector-text spec): on the line, at its start, at its end. */
+export type TextPlace = "text" | "startText" | "endText";
+
 /** A connector: a line from (x1, y1) to (x2, y2), with or without heads, through its control
  * points (ADR-6HRP3AY2, ADR-6HRZN130). Properties at their default are left out: no heads,
  * solid, straight, no control points, no legs, no bend. A head set to
@@ -84,6 +88,16 @@ export interface ConnectorObject extends Arranged {
    * On a curve without `via`, as format 5 kept it: how far its middle lies off the straight way,
    * to the left of the way from start to end, read as one control point. */
   bend?: number;
+  text?: string;
+  startText?: string;
+  endText?: string;
+  /** The share of the way along the drawn line at which the middle of `text` lies; left out for
+   * the middle. */
+  textAt?: number;
+  /** The size of all its texts; left out for small (CONNECTOR_TEXT_SIZE). */
+  textSize?: number;
+  /** Its texts are read as Markdown; left out when off. */
+  markdown?: true;
 }
 
 /** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV). */

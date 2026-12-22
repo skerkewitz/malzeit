@@ -5,6 +5,7 @@ import { align, alignable, fixedUnit, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
 import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
 import { add, reframe, remove, replaceAll, restyle, type FrameChanges, type StyleChanges } from "./commands";
+import { connectorTexts, type ConnectorLabel, type Writing } from "./connectorText";
 import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
 import { EditSession } from "./editSession";
 import { frameAt, isFrame, joins, withContents } from "./frames";
@@ -35,6 +36,7 @@ import { NoteTool } from "./tools/note";
 import { PenTool } from "./tools/pen";
 import { SelectTool } from "./tools/select";
 import { ShapeTool } from "./tools/shape";
+import { ConnectorWriter } from "./tools/connectorText";
 import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
 import { bounds, boundsOf, type Box } from "./transform";
@@ -45,11 +47,11 @@ import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, TextTarget, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextObject, View } from "./types";
+import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextObject, TextPlace, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
-  return o.type === "shape" || o.type === "note" || o.type === "text" || o.type === "frame";
+  return o.type === "shape" || o.type === "note" || o.type === "text" || o.type === "frame" || o.type === "connector";
 }
 
 export interface EngineState {
@@ -62,7 +64,7 @@ export interface EngineState {
   noteColor: string;
   /** Whether new notes, and the note that is open, read their text as Markdown. */
   noteMarkdown: boolean;
-  /** Whether new shapes and texts read their text as Markdown. */
+  /** Whether new shapes, connectors and texts read their text as Markdown. */
   textMarkdown: boolean;
   /** The fill of new shapes, null for none; their outline style; the kind the shape tool draws. */
   fill: string | null;
@@ -198,14 +200,14 @@ export interface Engine {
   setKeepRatio(on: boolean): void;
   /** The heads, dash or route of the selected connectors and of new ones (prototype, #77). */
   setConnector(changes: Partial<ConnectorStyle>): void;
-  /** The text size of the selected texts and shapes and of new texts, one of the values of
+  /** The text size of the selected texts, shapes and connectors and of new texts, one of the values of
    * TEXT_SIZES. */
   setTextSize(size: number): void;
   /** How the text of the selected shapes fits. */
   setTextFit(fit: TextFit): void;
   /** Markdown on or off for the selected notes, the open note and new notes (sticky-notes spec). */
   setNoteMarkdown(on: boolean): void;
-  /** Markdown on or off for the selected shapes and texts and for new ones, a text being written
+  /** Markdown on or off for the selected shapes, connectors and texts and for new ones, a text being written
    * for the first time included (shape-text and text-tool specs). */
   setTextMarkdown(on: boolean): void;
   /** Whether the text of the selected shapes is centred or aligned left. */
@@ -222,6 +224,8 @@ export interface Engine {
   /** The formatted text of the object `id` in its place, in canvas units; null while its text
    * shows as typed or it has none. For the browser tests, which read no glyphs. */
   formattedText(id: string): PlacedText | null;
+  /** The texts of the connector `id` where they lie, in canvas units. */
+  connectorLabels(id: string): ConnectorLabel[];
   /** Gives the objects `ids` a colour, width, fill, outline style or kind as one change, as the
    * setters do for the selection, without changing the style of new objects. */
   restyleObjects(ids: string[], changes: StyleChanges): void;
@@ -240,8 +244,9 @@ export interface Engine {
    * and Ctrl+X do for the selection. Goes through the document's copy command, so it works only
    * inside a click or a key press (quick-bar spec, "The More menu"). */
   copyObjects(ids: string[], cut: boolean): void;
-  /** Opens the shape, note, text or frame's name `id` for writing, as Enter does (selection spec). */
-  writeText(id: string): void;
+  /** Opens the shape, note, text or frame's name `id` for writing, as Enter does (selection spec);
+   * of a connector the text at `place`, the one on the line without it. */
+  writeText(id: string, place?: TextPlace): void;
   /** Selects the objects `ids` that are on the board, alone, with the Select tool. */
   select(ids: string[]): void;
   /** Whether a text or note is open for writing. */
@@ -520,6 +525,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       shapeWriter.open(id);
       return shapeWriter;
     },
+    openConnectorText(id, place) {
+      connectorWriter.open(id, place);
+      return connectorWriter;
+    },
     openFrameName(id) {
       frameNamer.open(id);
       return frameNamer;
@@ -564,6 +573,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
   };
   const shapeWriter = new ShapeWriter(context);
+  const connectorWriter = new ConnectorWriter(context);
   const frameNamer = new FrameNamer(context);
   const textTool = new TextTool(context);
   const noteTool = new NoteTool(context);
@@ -1220,7 +1230,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         board.objects.map((o) => replaced.get(o.id) ?? o).concat([...replaced.values()].filter((o) => !board.objects.some((b) => b.id === o.id))),
         measure,
       );
-      const drawIt = (shown: BoardObject, withoutText = false) => {
+      const drawIt = (shown: BoardObject, withoutText: boolean | Writing = false) => {
         const o = widthShown && widthShown.ids.has(shown.id) ? rewidened(shown, widthShown.width) : shown;
         drawObject(sceneCtx, o, measure, withoutText, look, pictureLook, view.zoom);
         if (isFrame(o)) drawFrameGrid(o);
@@ -1232,7 +1242,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
           if (hidden.has(object.id)) continue;
           // An object being written in a field: a text is left out, the others drawn without theirs.
           if (!editing.has(object.id)) drawIt(theirs ?? object);
-          else if (object.type !== "text") drawIt(object, true);
+          else if (object.type !== "text") drawIt(object, connectorWriter.writing(object.id) ?? true);
         }
       };
       // The frames first, those the others are drawing included: they lie below everything.
@@ -1589,7 +1599,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return altKeys[e.shiftKey ? `shift+${key}` : key];
   }
 
-  /** Opens the one selected shape, note, text or frame's name for writing (selection spec, "Enter to write");
+  /** Opens the one selected shape, connector, note, text or frame's name for writing (selection spec, "Enter to write");
    * false when there is none. */
   function writeSelected(): false | void {
     const selected = selectedObjects();
@@ -1872,7 +1882,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     formattedText(id) {
       const o = objectById(id);
-      return (o && definitionOf(o).formatted?.(o, measure)) ?? null;
+      return (o && definitionOf(o).formatted?.(o, measure)[0]) ?? null;
+    },
+    connectorLabels(id) {
+      const o = objectById(id);
+      return o?.type === "connector" ? connectorTexts(o, measure).labels : [];
     },
     restyleObjects(ids, changes) {
       if (changes.width !== undefined) previewWidth(null);
@@ -1885,11 +1899,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     align: alignObjects,
     duplicate,
     copyObjects,
-    writeText(id) {
+    writeText(id, place) {
       const target = objectById(id);
       if (gesture.kind !== "none" || !target || !holdsText(target) || new Groups(board.objects).locked(id)) return;
       setTool("select");
-      if (tool instanceof SelectTool) tool.writeText(id);
+      if (tool instanceof SelectTool) tool.writeText(id, place);
     },
     select(ids) {
       if (gesture.kind !== "none") return;
@@ -1962,7 +1976,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         updateCursor();
       }
       if ([...editing].some((id) => !present.has(id))) tool.finish?.();
-      for (const writer of [noteTool, shapeWriter, textTool]) writer.received(changedBy);
+      for (const writer of [noteTool, shapeWriter, connectorWriter, textTool]) writer.received(changedBy);
       if (edit.id !== null && !present.has(edit.id)) endEdit();
       if (lost.length) settle();
       boardChanged();
