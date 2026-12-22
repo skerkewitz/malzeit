@@ -85,6 +85,9 @@ jobs:
         run: python3 ../dev/check_scenarios.py --check
       - name: Build
         run: npm run build
+      # Every package with code in the build needs its licence text in the release zip.
+      - name: Licences of the bundled packages
+        run: python3 ../dev/check_licences.py
       # After the build, so the test of the built files runs too.
       - name: Tests
         run: npm test
