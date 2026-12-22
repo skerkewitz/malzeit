@@ -7,6 +7,7 @@ import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
 import { add, type FrameChanges, label, reframe, remove, replaceAll, restyle, styleAfter, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardDiagrams } from "./boardDiagrams";
+import { createBoardImages } from "./boardImages";
 import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
 import { EditSession } from "./editSession";
 import { isFrame, joins, withContents } from "./frames";
@@ -17,10 +18,8 @@ import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
-import { croppedTo, fitOf, MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, pictureBox } from "./objects/image";
 import { worthAsking, type Drawing, type DrawingShift } from "./mermaid";
-import { DEFAULT_PICTURE_SETTINGS, encodePicture, MAX_PASTED_PIXELS, newImageSize, Pictures, type EncodeReport, type PictureSettings } from "./picture";
-import type { PictureLook } from "./render";
+import { Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
@@ -45,7 +44,7 @@ import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { Point, Recognition, TextTarget, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, OutlineStyle, ShapeEntry, TextObject, TextPlace, View } from "./types";
+import type { BoardEntry, BoardObject, ImageFit, ConnectorObject, OutlineStyle, ShapeEntry, TextObject, TextPlace, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -123,9 +122,6 @@ export interface ImageInfo {
 
 /** The kinds of picture file malzeit takes (images spec, "Drop a picture"). */
 export const PICTURE_FILE_TYPES: readonly string[] = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"];
-
-/** The gap between pictures dropped together, in board units. */
-const PICTURE_GAP = 24;
 
 /** What a person shows on screen in place of the shared board while they draw, drag or erase:
  * objects new or changed, and the ids of objects taken away (shared-board spec). */
@@ -429,7 +425,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     writing: (id) => connectorWriter.writing(id),
     keepFirst: () => keepFirst,
     diagram: (o) => diagrams.look(o),
-    picture: (o) => pictureLook(o),
+    picture: (o) => images.look(o),
   });
   const { canvas, size, visibleArea, sceneChanged, liveChanged } = layers;
 
@@ -543,7 +539,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       for (const listener of targetListeners) listener(hover);
     },
     pictureOf(o) {
-      return pictureLook(o);
+      return images.look(o);
     },
   };
   const shapeWriter = new ShapeWriter(context);
@@ -613,7 +609,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       canUndo: board.canUndo,
       canRedo: board.canRedo,
       ...summary(board.objects.filter((o) => selection.has(o.id))),
-      lastPicture,
+      lastPicture: images.lastPicture(),
       offeredArrow,
     };
   }
@@ -635,7 +631,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         alignable: alignable(board.objects, groups, new Set(selected.map((o) => o.id))).length,
       },
       diagram: only?.type === "mermaid" ? diagrams.info(only) : null,
-      image: only?.type === "image" ? imageInfo(only) : null,
+      image: only?.type === "image" ? images.info(only) : null,
       frame: only?.type === "frame" ? { id: only.id, name: only.name, grids: only.grids ?? [] } : null,
     };
   }
@@ -861,6 +857,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const edit = new EditSession(board.objects, measure);
 
   const diagrams = createBoardDiagrams({ board, edit, show: liveChange, sceneChanged, stateChanged: emitState });
+  const images = createBoardImages({
+    board,
+    edit,
+    size,
+    view: () => view,
+    startNew,
+    dragging: () => gesture.kind !== "none",
+    placeFor,
+    addSelected,
+    show: liveChange,
+    croppingId: () => (tool instanceof SelectTool ? tool.croppingId() : null),
+    sceneChanged,
+    stateChanged: emitState,
+  });
 
   function objectById(id: string): BoardObject | undefined {
     return board.objects.find((o) => o.id === id);
@@ -913,17 +923,24 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.selectionChanged();
   }
 
-  /** Where new things go: under the pointer when it is over the board, else the middle. */
-  function placeForNew(): [number, number] {
-    const [sx, sy] = pointer ?? [size.width / 2, size.height / 2];
+  /** Where new things go: at the page point `at`, else under the pointer when it is over the
+   * board, else in the middle. */
+  function placeFor(at?: { clientX: number; clientY: number }): [number, number] {
+    const [sx, sy] = at ? [at.clientX - size.left, at.clientY - size.top] : (pointer ?? [size.width / 2, size.height / 2]);
     return toCanvas(view, sx, sy);
   }
 
-  async function insertDiagram(source?: string): Promise<void> {
-    if (gesture.kind !== "none") return;
+  /** Ends what is open for writing, before something new is made; false during a drag. */
+  function startNew(): boolean {
+    if (gesture.kind !== "none") return false;
     tool.finish?.();
     endEdit();
-    const [x, y] = placeForNew();
+    return true;
+  }
+
+  async function insertDiagram(source?: string): Promise<void> {
+    if (!startNew()) return;
+    const [x, y] = placeFor();
     const diagram = await diagrams.create(x, y, source);
     if (gesture.kind !== "none") return;
     addSelected([diagram]);
@@ -940,94 +957,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     addSelected([(await diagrams.isDiagram(text)) ? await diagrams.create(x, y, text) : newText(text, x, y)]);
   }
 
-  // --- images (images spec) ---------------------------------------------------------------
-
-  const pictures = new Pictures(() => {
-    sceneChanged();
-    emitState();
-  });
-  let pictureSettings: PictureSettings = { ...DEFAULT_PICTURE_SETTINGS };
-  let lastPicture: EncodeReport | null = null;
-  const messageListeners = new Set<(message: string) => void>();
-
-  const pictureLook: PictureLook = (o) => {
-    const state = pictures.state(o.picture);
-    return state.kind === "ready" ? state.image : null;
-  };
-
-  function say(message: string): void {
-    for (const listener of messageListeners) listener(message);
-  }
-
-  function imageInfo(o: ImageObject): ImageInfo {
-    const picture = pictures.get(o.picture);
-    return {
-      id: o.id,
-      name: o.name ?? "",
-      description: o.description ?? "",
-      fit: fitOf(o),
-      cropping: tool instanceof SelectTool && tool.croppingId() === o.id,
-      picture: picture ? { width: picture.width, height: picture.height, type: picture.type, bytes: picture.bytes.length } : null,
-    };
-  }
-
-  async function addPictures(files: Blob[], at?: { clientX: number; clientY: number }): Promise<void> {
-    if (files.length === 0 || gesture.kind !== "none") return;
-    tool.finish?.();
-    endEdit();
-    const [cx, cy] = at ? toCanvas(view, at.clientX - size.left, at.clientY - size.top) : placeForNew();
-    const made: { name: string; w: number; h: number }[] = [];
-    let unreadable = 0;
-    let tooLarge = 0;
-    let tooManyPixels = 0;
-    for (const file of files) {
-      const result = await encodePicture(file, pictureSettings);
-      if (result.report) lastPicture = result.report;
-      if ("error" in result) {
-        if (result.error === "unreadable") unreadable++;
-        else if (result.error === "too-many-pixels") tooManyPixels++;
-        else tooLarge++;
-        continue;
-      }
-      pictures.add(result.picture);
-      const { original } = result.report!;
-      made.push({ name: result.picture.name, ...newImageSize(original.width, original.height, size.dpr, view.zoom, size.width, size.height) });
-    }
-    emitState();
-    if (unreadable) say(unreadable === 1 && files.length === 1 ? "The picture cannot be read." : "Some pictures cannot be read.");
-    if (tooManyPixels) say(`The picture has more than ${MAX_PASTED_PIXELS / 1_000_000} million pixels, so it was not added.`);
-    if (tooLarge) say(`The picture is larger than ${Math.floor(pictureSettings.maxBytes / 1048576)} MB, even made smaller, so it was not added.`);
-    if (made.length === 0 || gesture.kind !== "none") return;
-    // One picture centred on the point; several in a row from it, centred on it vertically.
-    let x = made.length === 1 ? cx - made[0].w / 2 : cx;
-    const added: ImageObject[] = made.map((m) => {
-      // A new image keeps its proportions (images spec, "New images keep their proportions").
-      const image: ImageObject = { id: newId(), type: "image", x, y: cy - m.h / 2, w: m.w, h: m.h, picture: m.name, keepRatio: true };
-      x += m.w + PICTURE_GAP;
-      return image;
-    });
-    addSelected(added);
-  }
-
-  /** Where the picture of `o` is seen now, for Crop to start from. */
-  function seenPicture(o: ImageObject): Box {
-    const picture = pictures.get(o.picture);
-    return pictureBox(o, picture?.width ?? 0, picture?.height ?? 0);
-  }
+  // --- how an image's picture sits (images spec) --------------------------------------------
 
   function setImageFit(fit: ImageFit, ids: string[]): void {
     endCrop();
-    const wanted = new Set(ids);
-    const groups = new Groups(board.objects);
-    const items = board.objects.flatMap((o) => {
-      if (o.type !== "image" || !wanted.has(o.id) || groups.locked(o.id) || fitOf(o) === fit) return [];
-      const after: ImageObject = fit === "crop" ? croppedTo(o, seenPicture(o)) : { ...o };
-      if (fit !== "crop") delete after.crop;
-      if (fit === "fit") after.fit = "fit";
-      else if (fit === "fill") delete after.fit;
-      return [{ before: o, after }];
-    });
-    if (items.length) run({ kind: "update", items });
+    run(images.refit(fit, ids));
     if (fit === "crop" && ids.length === 1) cropImage(ids[0]);
   }
 
@@ -1040,16 +974,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function resetCrop(): void {
     if (tool instanceof SelectTool) tool.resetCrop();
-  }
-
-  function setImageFields(fields: { name?: string; description?: string }): void {
-    const o = edit.object("image");
-    if (!o) return;
-    const next: ImageObject = { ...o };
-    if (fields.name !== undefined) next.name = fields.name.slice(0, MAX_IMAGE_NAME);
-    if (fields.description !== undefined) next.description = fields.description.slice(0, MAX_IMAGE_DESCRIPTION);
-    if (next.name === o.name && next.description === o.description) return;
-    liveChange(next);
   }
 
   // --- the view -----------------------------------------------------------------------
@@ -1177,7 +1101,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if ((!wanted && notForBoard(e.target)) || !e.clipboardData || gesture.kind !== "none") return false;
     const objects = wholeObjects(wanted ?? selection);
     if (objects.length === 0) return false;
-    const { text, html } = toClipboard(new Groups(board.objects).forCopy(objects), (name) => pictures.get(name));
+    const { text, html } = toClipboard(new Groups(board.objects).forCopy(objects), (name) => images.pictures.get(name));
     e.clipboardData.setData("text/plain", text);
     e.clipboardData.setData("text/html", html);
     e.preventDefault();
@@ -1217,11 +1141,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function onPaste(e: ClipboardEvent): void {
     // A field takes the paste itself (spec: "Paste while writing").
     if (notForBoard(e.target) || !e.clipboardData || gesture.kind !== "none") return;
-    const [x, y] = placeForNew();
+    const [x, y] = placeFor();
     const content = fromHtml(e.clipboardData.getData("text/html"));
     if (content) {
       e.preventDefault();
-      for (const picture of content.pictures) pictures.add(picture);
+      for (const picture of content.pictures) images.pictures.add(picture);
       addSelected(copiesAt(content.objects, x, y, measure));
       return;
     }
@@ -1230,7 +1154,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const files = [...e.clipboardData.files].filter((f) => PICTURE_FILE_TYPES.includes(f.type));
     if (files.length) {
       e.preventDefault();
-      void addPictures(files);
+      void images.addFiles(files);
       return;
     }
     const text = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n").replace(/\s+$/, "");
@@ -1589,12 +1513,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       // Every diagram is drawn, or has failed, and every picture is there or missing, before
       // the image is made.
       const drawn = Promise.all(
-        objects.flatMap((o): Promise<unknown>[] => (o.type === "mermaid" ? [diagrams.whenDone(o.source)] : o.type === "image" ? [pictures.whenSettled(o.picture)] : [])),
+        objects.flatMap((o): Promise<unknown>[] => (o.type === "mermaid" ? [diagrams.whenDone(o.source)] : o.type === "image" ? [images.pictures.whenSettled(o.picture)] : [])),
       );
       if (format === "svg")
-        return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => pictures.get(name))!], { type: "image/svg+xml" }));
+        return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => images.pictures.get(name))!], { type: "image/svg+xml" }));
       return drawn.then(() => {
-        const canvas = drawPng(objects, measure, background, diagrams.look, pictureLook)!;
+        const canvas = drawPng(objects, measure, background, diagrams.look, images.look)!;
         return new Promise<Blob>((resolve, reject) =>
           canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not draw the image."))), "image/png"),
         );
@@ -1675,23 +1599,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const o = objectById(id);
       return o?.type === "mermaid" ? diagrams.look(o).kind : null;
     },
-    pictures,
-    addPictures,
-    setPictureSettings(next) {
-      pictureSettings = { ...pictureSettings, ...next };
-    },
-    getPictureSettings() {
-      return { ...pictureSettings };
-    },
+    pictures: images.pictures,
+    addPictures: images.addFiles,
+    setPictureSettings: images.setSettings,
+    getPictureSettings: images.getSettings,
     editImage: (id) => beginEdit(id, "image"),
-    setImageFields,
+    setImageFields: images.setFields,
     setImageFit,
     cropImage,
     resetCrop,
-    onMessage(listener) {
-      messageListeners.add(listener);
-      return () => messageListeners.delete(listener);
-    },
+    onMessage: images.onMessage,
     destroy() {
       tool.finish?.();
       container.removeEventListener("wheel", onWheel);
@@ -1709,7 +1626,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       targetListeners.clear();
       changeListeners.clear();
       userViewListeners.clear();
-      messageListeners.clear();
+      images.destroy();
     },
   };
 }
