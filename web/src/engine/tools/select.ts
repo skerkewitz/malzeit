@@ -3,7 +3,7 @@
 import type { Change } from "../board";
 import { elbowSegmentAt, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
 import { labelAt, placeToWrite, withTextAt } from "../connectorText";
-import { bindTo, followUps, heldOutside, outlinesIn, STICK_REACH, targetAt, withBinding, type Target } from "../connectors";
+import { bindTo, followUps, heldOutside, outlinesIn, withBinding } from "../connectors";
 import { isFrame, joins, withContents } from "../frames";
 import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
@@ -18,6 +18,8 @@ import { placed } from "../box";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
 import type { BoardObject, ConnectorObject, FrameObject, TextPlace } from "../types";
 import { cornerCursor, Cropping, type PictureDrag } from "./crop";
+import { Connecting } from "./connecting";
+import { dotAt, dotSource, drawPoints, stickAt, type ConnectChoice, type Side, type Source, type Stick } from "./dots";
 import { ERASER_REACH } from "./eraser";
 import { connectorHandles, cornersOf, drawHighlight, FRAME_GAP, HANDLE_REACH, MIN_SIZE, selectedObjects, singleLine, widen } from "./handles";
 import { placesFreely, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
@@ -38,7 +40,9 @@ type Drag =
   | { kind: "pressed"; start: Point; id: string; unit: ReadonlySet<string>; wasSelected: boolean }
   | { kind: "move"; start: Point; originals: BoardObject[]; targets: SnapTargets }
   | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; targets: SnapTargets; keepRatio: boolean; shift: boolean; last: Point }
-  | { kind: "end"; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; target: Target | null }
+  | { kind: "end"; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; stick: Stick | null }
+  /** A press on a dot, which `connecting` follows (connect-from-dots spec). */
+  | { kind: "dot"; start: Point }
   /** A segment of an elbow, moved across; nothing changes until the pointer has `moved` past a
    * click. */
   | { kind: "elbow"; start: Point; original: ConnectorObject; handle: ElbowHandle; moved: boolean }
@@ -72,6 +76,9 @@ export class SelectTool implements Tool {
   /** Where what is dragged lines up now (layout spec). */
   private guides: Guide[] = [];
   private readonly cropping: Cropping;
+  private readonly connecting: Connecting;
+  /** The last press was on a dot, so a double-click there opens nothing. */
+  private onDot = false;
 
   /** `lasso`: every drag on empty space draws a loop (the Lasso tool). */
   constructor(
@@ -79,6 +86,10 @@ export class SelectTool implements Tool {
     private readonly lasso: boolean,
   ) {
     this.cropping = new Cropping(ctx);
+    this.connecting = new Connecting(ctx, {
+      selectOnly: (ids) => this.selectOnly(ids),
+      write: (o) => this.openNew(o),
+    });
   }
 
   get cursor(): string {
@@ -90,6 +101,19 @@ export class SelectTool implements Tool {
     this.ticked = false;
     // The field may have been closed by the field itself (Escape).
     if (this.writing && this.ctx.editing.size === 0) this.writing = null;
+    if (this.connecting.waitingAt()) {
+      // A press beside the menu leaves the connector's end loose.
+      this.connecting.choose(null);
+      this.drag = { kind: "swallowed" };
+      return;
+    }
+    const source = e.shiftKey ? null : this.dotted();
+    const dot = source && dotAt(source, p, this.ctx.view().zoom);
+    // A dot of what is being written in ends writing and goes on from there at once.
+    if (this.writing && source && dot) {
+      this.pressDot(source.id, dot.side, p);
+      return;
+    }
     if (this.writing) {
       // A press while writing only finishes the text or note.
       this.finish();
@@ -105,6 +129,7 @@ export class SelectTool implements Tool {
       // A press elsewhere ends cropping and does what it does.
       this.endCrop();
     }
+    this.onDot = false;
     const inText = (e.ctrlKey || e.metaKey) && !e.shiftKey ? this.targetIn(p) : null;
     if (inText) {
       this.drag = { kind: "target", start: p, target: inText };
@@ -113,6 +138,10 @@ export class SelectTool implements Tool {
     const handle = this.handleAt(p, e.shiftKey);
     if (handle) {
       this.drag = handle;
+      return;
+    }
+    if (source && dot) {
+      this.pressDot(source.id, dot.side, p);
       return;
     }
     const target = this.objectAt(p);
@@ -167,6 +196,10 @@ export class SelectTool implements Tool {
         this.moveTo(p);
         return;
       }
+      case "dot":
+        if (!this.connecting.drawing() && this.distance(drag.start, p) < CLICK_DISTANCE) return;
+        this.connecting.drawTo(p, e.shiftKey, this.freely);
+        return;
       case "move":
         this.moveTo(p);
         return;
@@ -222,6 +255,9 @@ export class SelectTool implements Tool {
       case "pressed":
         // A click on a selected object makes it, or its group, the only selected one.
         if (drag.wasSelected && selection.size > drag.unit.size) this.selectOnly(drag.unit);
+        return;
+      case "dot":
+        this.connecting.release(p);
         return;
       case "move":
       case "resize":
@@ -283,7 +319,8 @@ export class SelectTool implements Tool {
     this.drag = { kind: "none" };
     this.guides = [];
     this.entered = [];
-    if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
+    if (drag.kind === "dot") this.connecting.cancel();
+    else if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
     else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "label" || drag.kind === "picture") this.restore([drag.original]);
     this.ctx.previewChanged();
   }
@@ -304,7 +341,11 @@ export class SelectTool implements Tool {
     const drag = this.drag;
     const px = 1 / this.ctx.view().zoom;
     this.cropping.draw(c);
-    if (drag.kind === "end" && drag.target) drawHighlight(c, drag.target, this.ctx.measure, this.ctx.view().zoom);
+    this.connecting.draw(c, this.dotted());
+    if (drag.kind === "end" && drag.stick) {
+      if (drag.stick.target) drawHighlight(c, drag.stick.target, this.ctx.measure, this.ctx.view().zoom);
+      drawPoints(c, drag.stick, this.ctx.measure, this.ctx.view().zoom);
+    }
     for (const frame of this.entered) drawHighlight(c, frame, this.ctx.measure, this.ctx.view().zoom);
     drawGuides(c, this.guides, this.ctx.view().zoom);
     if (drag.kind !== "box" && drag.kind !== "lasso") return;
@@ -324,6 +365,11 @@ export class SelectTool implements Tool {
       c.stroke();
     }
     c.restore();
+  }
+
+  previewObjects(): BoardObject[] {
+    const line = this.connecting.line();
+    return line ? [line] : [];
   }
 
   busy(): boolean {
@@ -350,7 +396,8 @@ export class SelectTool implements Tool {
     const handle = this.handleAt(p, false);
     const target = handle ? null : this.targetIn(p);
     this.ctx.targetHovered(target);
-    if (target) {
+    const onDot = this.connecting.hover(handle ? null : this.dotted(), p);
+    if (target || onDot) {
       this.hovered = "pointer";
       return;
     }
@@ -365,9 +412,14 @@ export class SelectTool implements Tool {
     }
   }
 
+  leave(): void {
+    this.connecting.hover(null, null);
+  }
+
   doubleClick(p: Point): void {
-    // Two quick ticks are two ticks and do not open the object.
-    if (this.ticked) return;
+    // Two quick ticks are two ticks and do not open the object, and what a click on a dot added is
+    // open already.
+    if (this.ticked || this.onDot) return;
     // A double-click on a control point removes it (move-and-resize spec), but its handle is never
     // under a text (handles.ts).
     if (this.removePointAt(p)) return;
@@ -488,11 +540,54 @@ export class SelectTool implements Tool {
     return true;
   }
 
+  /** Where a connector drawn from a dot waits for what comes at its end, or null. */
+  connectingAt(): Point | null {
+    return this.connecting.waitingAt();
+  }
+
+  /** Puts `choice` at the end of the connector that waits; null leaves it loose. */
+  connect(choice: ConnectChoice | null): void {
+    this.connecting.choose(choice);
+  }
+
   finish(): void {
+    this.connecting.choose(null);
     this.endCrop();
     const writing = this.writing;
     this.writing = null;
     writing?.finish?.();
+  }
+
+  // --- the dots (connect-from-dots spec) ----------------------------------------------
+
+  /** The shape or note whose dots show now: the one being written in, or the selected one. */
+  private dotted(): Source | null {
+    const { board, selection, editing } = this.ctx;
+    if (this.connecting.waitingAt() || this.cropping.id !== null) return null;
+    if (this.drag.kind !== "none" && this.drag.kind !== "pressed") return null;
+    if (editing.size && !this.writing) return null;
+    return dotSource(board.objects, editing.size ? editing : selection, this.ctx.view().zoom);
+  }
+
+  /** Takes a press at `p` on the dot at `side` of the object `id`, which becomes the only selected
+   * one. An open text is closed first, which can change the object. */
+  private pressDot(id: string, side: Side, p: Point): void {
+    this.finish();
+    const source = this.ctx.board.objects.find((o) => o.id === id);
+    if (source?.type !== "shape" && source?.type !== "note") return;
+    this.selectOnly(new Set([id]));
+    this.onDot = true;
+    this.drag = { kind: "dot", start: p };
+    this.connecting.press(source, side);
+  }
+
+  /** Opens `o`, just added and selected, for writing. */
+  private openNew(o: BoardObject): void {
+    if (o.type === "shape") this.writing = this.ctx.openShapeText(o.id);
+    else if (o.type === "note" || o.type === "text") {
+      const b = bounds(o, this.ctx.measure);
+      this.writing = this.ctx.openForWriting(o.type, { x: b.x + b.w / 2, y: b.y + b.h / 2 });
+    }
   }
 
   // --- helpers ------------------------------------------------------------------------
@@ -571,7 +666,7 @@ export class SelectTool implements Tool {
     if (line) {
       for (const which of [2, 1] as const) {
         const end = which === 1 ? { x: line.x1, y: line.y1 } : { x: line.x2, y: line.y2 };
-        if (near(end)) return { kind: "end", start: p, original: line, which, shift, last: p, target: null };
+        if (near(end)) return { kind: "end", start: p, original: line, which, shift, last: p, stick: null };
       }
       const handles = connectorHandles(line, board.objects, measure, zoom);
       const index = handles.points.findIndex((h) => near(h.shown));
@@ -783,12 +878,14 @@ export class SelectTool implements Tool {
     let dy = ey + drag.last.y - drag.start.y - fy;
     if (drag.shift) [dx, dy] = constrainLine(dx, dy);
     let [x, y] = [fx + dx, fy + dy];
-    // The end sticks to what it is dropped on, or to nothing (connectors spec).
-    const zoom = this.ctx.view().zoom;
-    drag.target = targetAt(this.ctx.board.objects, x, y, STICK_REACH / zoom, this.ctx.measure, this.ctx.editing);
+    // The end sticks to what it is dropped on, at a connection point close by, or to nothing
+    // (connectors spec).
+    drag.stick = stickAt(this.ctx, { x, y }, this.freely || drag.shift);
+    const { target } = drag.stick;
+    ({ x, y } = drag.stick.point);
     // An end that sticks to nothing goes onto the grid (layout spec).
-    if (!drag.target && !drag.shift && !this.freely) ({ x, y } = snapCorner({ x, y }, { ...this.ctx.snapTargets(new Set()), boxes: [] }, 0));
-    const binding = drag.target && bindTo(drag.target, x, y, this.ctx.measure);
+    if (!target && !drag.shift && !this.freely) ({ x, y } = snapCorner({ x, y }, { ...this.ctx.snapTargets(new Set()), boxes: [] }, 0));
+    const binding = target && bindTo(target, x, y, this.ctx.measure);
     const moved = drag.which === 1 ? { ...o, x1: x, y1: y } : { ...o, x2: x, y2: y };
     this.put([withBinding(moved, drag.which === 1 ? "start" : "end", binding)]);
   }

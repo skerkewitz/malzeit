@@ -20,6 +20,7 @@
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
   import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed } from "./Inspector.svelte";
   import BottomBar from "./BottomBar.svelte";
+  import ConnectMenu from "./ConnectMenu.svelte";
   import QuickBar from "./QuickBar.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import SourceEditor from "./SourceEditor.svelte";
@@ -85,6 +86,7 @@
     frame: null,
     lastPicture: null,
     offeredArrow: null,
+    connecting: null,
   });
   const params = new URLSearchParams(location.search);
   /** The board's name: the last file opened or saved, without the extension. */
@@ -578,6 +580,7 @@
       {/await}
     {/if}
     <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={openEditor} onmindmap={openMindmap} onexport={openExport} />
+    {#if engineState.connecting}<ConnectMenu {engine} end={engineState.connecting} area={{ w: stageWidth, h: stageHeight }} />{/if}
     <MainMenu
       {name}
       {placeholder}

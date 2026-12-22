@@ -7,7 +7,7 @@ import type { SnapTargets } from "../snap";
 import type { Style } from "../style";
 import type { Box } from "../box";
 import type { Measure } from "../text";
-import type { BoardObject, ImageObject, TextPlace, View } from "../types";
+import type { BoardObject, ConnectorObject, ImageObject, TextPlace, View } from "../types";
 import type { TextConflict } from "./textWatch";
 
 export type ToolName = "select" | "lasso" | "pen" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser";
@@ -58,6 +58,9 @@ export interface ToolContext {
   /** The arrow `id` was just drawn between two objects: the UI offers words for it (connector-text
    * spec, "Words for a new arrow"). */
   offerWords(id: string): void;
+  /** The connector the user drew last on this page visit, as it looks now or last looked, or null
+   * (connect-from-dots spec). */
+  lastConnector(): ConnectorObject | null;
   /** Opens the name of the frame `id` for writing, while the active tool stays (frames spec). */
   openFrameName(id: string): Tool;
   /** A text the user finished would replace someone else's: the UI asks which to keep
@@ -114,6 +117,8 @@ export interface Tool {
   altChanged?(alt: boolean): void;
   /** The pointer moved over the canvas without a button pressed. */
   hover?(p: Point): void;
+  /** The pointer left the canvas. */
+  leave?(): void;
   /** A double-click on the canvas. */
   doubleClick?(p: Point): void;
   /** The view panned or zoomed. */
