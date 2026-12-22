@@ -1,5 +1,6 @@
 // The field a text or a note is written in: a plain <textarea> over the canvas
 // (ADR-6HK9Y68F). Its owner decides where it sits and how large its font is.
+import { applyEdit, keyEdit, writingKey } from "../markdownKeys";
 import { FONT_FAMILY, LINE_HEIGHT } from "../text";
 
 export interface FieldOwner {
@@ -16,6 +17,9 @@ export interface FieldOptions {
   wrap: boolean;
   /** Whether Enter ends writing instead of starting a line. */
   oneLine?: boolean;
+  /** Whether Ctrl+B, Ctrl+I and Enter help with Markdown now (sticky-notes spec, "Formatting
+   * keys while writing"); asked on each key, so the Markdown switch takes effect at once. */
+  markdownKeys?: () => boolean;
 }
 
 export class EditField {
@@ -52,7 +56,9 @@ export class EditField {
       if (e.key === "Escape" || (options.oneLine && e.key === "Enter" && !e.isComposing)) {
         e.preventDefault();
         owner.finish();
+        return;
       }
+      if (options.markdownKeys?.()) this.markdownKey(e);
     });
     field.addEventListener("blur", this.onBlur);
     container.append(field);
@@ -69,6 +75,18 @@ export class EditField {
     this.owner.place();
     this.element.focus();
     this.element.setSelectionRange(text.length, text.length);
+  }
+
+  /** Formats or continues a list for a writing key (markdownKeys.ts). */
+  private markdownKey(e: KeyboardEvent): void {
+    const key = writingKey(e);
+    if (!key) return;
+    const field = this.element;
+    const edit = keyEdit(field.value, field.selectionStart, field.selectionEnd, key);
+    // Ctrl+B and Ctrl+I mean nothing else in a Markdown note, also where they change nothing,
+    // such as on a selection of spaces; the browser would open its bookmarks or page info.
+    if (edit || key !== "enter") e.preventDefault();
+    if (edit) applyEdit(field, edit, document);
   }
 
   close(): void {

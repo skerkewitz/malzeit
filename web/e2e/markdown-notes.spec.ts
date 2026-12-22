@@ -26,11 +26,15 @@ interface Layout {
   lines: Line[];
 }
 
-/** Places a note centred on (x, y), writes `text` and finishes it; returns its id. */
+/** Places a note centred on (x, y), writes `text` and finishes it; returns its id. Lines are
+ * broken with Shift+Enter, as Enter in a list item would start the next item itself. */
 async function note(board: Board, x: number, y: number, text: string): Promise<string> {
   await board.press("n");
   await board.click(x, y);
-  await board.page.keyboard.type(text);
+  for (const [i, line] of text.split("\n").entries()) {
+    if (i) await board.page.keyboard.press("Shift+Enter");
+    await board.page.keyboard.type(line);
+  }
   await board.press("Escape");
   const objects = await board.objects();
   return objects[objects.length - 1].id;
