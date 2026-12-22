@@ -69,6 +69,18 @@ describe("mended", () => {
     expect(mended([note("- [ ] b")], [{ patches: [change(before, 0)], sent: true }], "n")).toMatchObject([{ props: { text: "- [ ] b" } }]);
   });
 
+  it("takes the text of a shape away again when the colleague deleted it", () => {
+    const shape = (text?: string): BoardObject => ({ id: "n", type: "shape", shape: "rect", x: 0, y: 0, w: 100, h: 100, color: "#1e1e1e", width: 3, markdown: true, ...(text !== undefined && { text }) });
+    const changes = [{ patches: [change(before, 0)], sent: true as const }];
+    const more = mended([shape()], changes, "n");
+    expect(more).toMatchObject([{ set: "n", props: { text: null } }]);
+    expect(mended([shape()], [...changes, { patches: more, sent: true as const }], "n")).toEqual([]);
+    // Not sent yet, it is dropped, and there is nothing to mend.
+    const waiting = [{ patches: [change(before, 0)] }];
+    expect(mended([shape()], waiting, "n")).toEqual([]);
+    expect(waiting[0].patches).toEqual([]);
+  });
+
   it("leaves a written text and a deleted note alone", () => {
     expect(mended([note(theirs)], [{ patches: [{ set: "n", props: { text: "mine" } }], sent: true }], "n")).toEqual([]);
     expect(mended([], [{ patches: [change(before, 0)], sent: true }], "n")).toEqual([]);
