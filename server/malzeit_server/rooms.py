@@ -28,7 +28,7 @@ COLOURS = ["#e03131", "#1971c2", "#2f9e44", "#e8590c", "#9c36b5", "#0c8599", "#c
 MAX_REQUEST = 4 * 1024 * 1024
 """The largest request body, in bytes: far above a batch of a drawn board's changes."""
 MAX_PICTURE = MAX_REQUEST
-"""The largest picture of an image, in bytes (images spec, "Limits on room pictures")."""
+"""The largest picture of an image, in bytes (server spec, "Limits on room pictures")."""
 MAX_PICTURE_PIXELS = 16_000_000
 """The most pixels a picture may declare in its header (server spec, "Limits on room
 pictures"): a browser that decodes a larger one can crash, and malzeit stores none larger."""

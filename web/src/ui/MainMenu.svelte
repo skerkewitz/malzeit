@@ -1,7 +1,7 @@
 <script lang="ts">
   // The menu at the top left of the board: open, save, export and a new board or room
   // (board-files, board-export, rooms specs), with the board's name beside it, renamed in place
-  // (inspector spec, "Rename the board"). Its last item shows the version and leads to /info.
+  // (page-layout spec, "Rename the board"). Its last item shows the version and leads to /info.
   import { BUILD, infoUrl } from "./build";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";

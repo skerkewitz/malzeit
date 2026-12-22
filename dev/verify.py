@@ -151,6 +151,7 @@ def e2e() -> int:
 STEPS = [
     ("records", "the decision records: dev/check_adr.py", records),
     ("openspec", "the specifications: openspec validate --all --strict, in CI's version", openspec),
+    ("citations", "the code's comments cite requirements that exist: dev/check_citations.py", lambda: run([sys.executable, "dev/check_citations.py"])),
     ("ruff", "Python lint: ruff check server dev, in CI's version", ruff),
     ("server", "the server tests: unittest discover in server/tests", server),
     ("packages", "npm ci in web/, when node_modules is missing or older than package-lock.json", packages),
