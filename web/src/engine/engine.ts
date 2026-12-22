@@ -208,7 +208,7 @@ export interface Engine {
   setTextSize(size: number): void;
   /** How the text of the selected shapes fits. */
   setTextFit(fit: TextFit): void;
-  /** Markdown on or off for the selected notes, the open note and new notes (formatted-text spec). */
+  /** Markdown on or off for the selected notes, the open note and new notes (sticky-notes spec). */
   setNoteMarkdown(on: boolean): void;
   /** Markdown on or off for the selected shapes, connectors and texts and for new ones, a text being written
    * for the first time included (shape-text and text-tool specs). */
