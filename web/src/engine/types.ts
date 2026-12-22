@@ -162,7 +162,7 @@ export interface ImageObject extends Arranged {
   description?: string;
   /** How the picture sits in the box; Fill when left out. */
   fit?: "fit" | "crop";
-  /** With Crop, where the picture is, relative to the box's top left corner, in canvas units. */
+  /** With Crop, where the picture is, relative to the box's top left corner, in canvas units (ADR-6HVQ4379). */
   crop?: { x: number; y: number; w: number; h: number };
 }
 
