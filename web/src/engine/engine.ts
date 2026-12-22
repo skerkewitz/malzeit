@@ -6,6 +6,7 @@ import { arrange, type ArrangeCommand } from "./arrange";
 import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
 import { add, type FrameChanges, label, reframe, remove, replaceAll, restyle, styleAfter, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
+import { createBoardDiagrams } from "./boardDiagrams";
 import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
 import { EditSession } from "./editSession";
 import { isFrame, joins, withContents } from "./frames";
@@ -17,9 +18,8 @@ import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
 import { croppedTo, fitOf, MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, pictureBox } from "./objects/image";
-import { Diagrams, fitInto, MAX_SOURCE, redrawn, STARTER_SOURCE, worthAsking, type Drawing, type DrawingShift } from "./mermaid";
+import { worthAsking, type Drawing, type DrawingShift } from "./mermaid";
 import { DEFAULT_PICTURE_SETTINGS, encodePicture, MAX_PASTED_PIXELS, newImageSize, Pictures, type EncodeReport, type PictureSettings } from "./picture";
-import type { DiagramLook } from "./painter";
 import type { PictureLook } from "./render";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
@@ -45,7 +45,7 @@ import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { Point, Recognition, TextTarget, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextObject, TextPlace, View } from "./types";
+import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, OutlineStyle, ShapeEntry, TextObject, TextPlace, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -428,7 +428,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool: () => tool,
     writing: (id) => connectorWriter.writing(id),
     keepFirst: () => keepFirst,
-    diagram: (o) => look(o),
+    diagram: (o) => diagrams.look(o),
     picture: (o) => pictureLook(o),
   });
   const { canvas, size, visibleArea, sceneChanged, liveChanged } = layers;
@@ -634,7 +634,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         grouped: units.some((u) => u.size > 1),
         alignable: alignable(board.objects, groups, new Set(selected.map((o) => o.id))).length,
       },
-      diagram: only?.type === "mermaid" ? diagramInfo(only) : null,
+      diagram: only?.type === "mermaid" ? diagrams.info(only) : null,
       image: only?.type === "image" ? imageInfo(only) : null,
       frame: only?.type === "frame" ? { id: only.id, name: only.name, grids: only.grids ?? [] } : null,
     };
@@ -855,36 +855,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     }
   }
 
-  // --- Mermaid diagrams (mermaid-diagrams spec) ----------------------------------------
+  // --- the edit of an object's fields, and new objects ------------------------------------
 
-  const diagrams = new Diagrams(diagramDrawn);
-  /** The drawing each diagram showed last: it stays while the source has an error, or while
-   * a new source is being drawn (spec "Sources with errors"). */
-  const lastDrawn = new Map<string, Drawing>();
   /** The edit of a diagram's source or an image's name and description. */
   const edit = new EditSession(board.objects, measure);
 
-  const look: DiagramLook = (o) => {
-    const state = diagrams.state(o.source);
-    if (state.kind === "drawn") {
-      lastDrawn.set(o.id, state.drawing);
-      return state;
-    }
-    const last = lastDrawn.get(o.id);
-    return last ? { kind: "drawn", drawing: last } : state;
-  };
-
-  function diagramInfo(o: MermaidObject): EngineState["diagram"] {
-    const state = diagrams.state(o.source);
-    return { id: o.id, source: o.source, error: state.kind === "failed" ? state.error : null };
-  }
-
-  function diagramDrawn(source: string): void {
-    sceneChanged();
-    const o = edit.object("mermaid");
-    if (o?.source === source) sizeToDrawing(o);
-    emitState();
-  }
+  const diagrams = createBoardDiagrams({ board, edit, show: liveChange, sceneChanged, stateChanged: emitState });
 
   function objectById(id: string): BoardObject | undefined {
     return board.objects.find((o) => o.id === id);
@@ -898,20 +874,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     emitState();
   }
 
-  /** Gives a diagram whose new source is drawn the size of the new drawing at the scale it
-   * was shown at, keeping its top left corner (spec "Size follows the source"). */
-  function sizeToDrawing(o: MermaidObject): void {
-    const state = diagrams.state(o.source);
-    const shown = lastDrawn.get(o.id);
-    if (state.kind !== "drawn" || !shown || shown === state.drawing) return;
-    const scale = Math.min(o.w / shown.width, o.h / shown.height);
-    lastDrawn.set(o.id, state.drawing);
-    const w = state.drawing.width * scale;
-    const h = state.drawing.height * scale;
-    if (w !== o.w || h !== o.h) liveChange({ ...o, w, h });
-    else sceneChanged();
-  }
-
   /** Starts editing the fields of the object `id`, when it is of type `type`. */
   function beginEdit(id: string, type: BoardObject["type"]): void {
     if (edit.id === id) return;
@@ -919,26 +881,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (objectById(id)?.type !== type || new Groups(board.objects).locked(id)) return;
     tool.finish?.();
     edit.begin(id);
-  }
-
-  function setSource(source: string): void {
-    const o = edit.object("mermaid");
-    if (!o || o.source === source || source.length > MAX_SOURCE) return;
-    const next = { ...o, source };
-    liveChange(next);
-    sizeToDrawing(next);
-  }
-
-  async function drawSource(source: string, shift: DrawingShift): Promise<boolean> {
-    const { id } = edit;
-    if (id === null || source.length > MAX_SOURCE) return false;
-    const state = await diagrams.whenDone(source);
-    const o = edit.object("mermaid");
-    const shown = o?.id === id ? lastDrawn.get(id) : undefined;
-    if (!o || !shown || o.source === source || state.kind !== "drawn") return false;
-    lastDrawn.set(id, state.drawing);
-    liveChange(redrawn(o, source, shown, state.drawing, shift));
-    return true;
   }
 
   function revertEdit(): void {
@@ -952,7 +894,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function endEdit(): void {
     if (edit.id === null) return;
     const op = edit.end();
-    diagrams.keepOnly(new Set(board.objects.flatMap((o) => (o.type === "mermaid" ? [o.source] : []))));
+    diagrams.dropUnused();
     if (!op) {
       settle();
       return;
@@ -971,25 +913,18 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.selectionChanged();
   }
 
-  /** A diagram of `source` centred at (cx, cy), at the size Mermaid draws it. */
-  async function diagramAt(source: string, cx: number, cy: number): Promise<MermaidObject> {
-    const state = await diagrams.whenDone(source);
-    const { width, height } = state.kind === "drawn" ? state.drawing : { width: 240, height: 120 };
-    return { id: newId(), type: "mermaid", x: cx - width / 2, y: cy - height / 2, w: width, h: height, source };
-  }
-
   /** Where new things go: under the pointer when it is over the board, else the middle. */
   function placeForNew(): [number, number] {
     const [sx, sy] = pointer ?? [size.width / 2, size.height / 2];
     return toCanvas(view, sx, sy);
   }
 
-  async function insertDiagram(source = STARTER_SOURCE): Promise<void> {
+  async function insertDiagram(source?: string): Promise<void> {
     if (gesture.kind !== "none") return;
     tool.finish?.();
     endEdit();
     const [x, y] = placeForNew();
-    const diagram = await diagramAt(source, x, y);
+    const diagram = await diagrams.create(x, y, source);
     if (gesture.kind !== "none") return;
     addSelected([diagram]);
     context.openDiagramEditor(diagram.id);
@@ -1002,10 +937,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** Pasted text becomes a diagram when Mermaid reads it as one, else a text (clipboard spec). */
   async function pasteText(text: string, x: number, y: number): Promise<void> {
-    const isDiagram = text.length <= MAX_SOURCE && (await diagrams.isDiagram(text));
-    addSelected([
-      isDiagram ? await diagramAt(text, x, y) : newText(text, x, y),
-    ]);
+    addSelected([(await diagrams.isDiagram(text)) ? await diagrams.create(x, y, text) : newText(text, x, y)]);
   }
 
   // --- images (images spec) ---------------------------------------------------------------
@@ -1542,7 +1474,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     load(objects) {
       tool.finish?.();
       endEdit();
-      lastDrawn.clear();
+      diagrams.forget();
       board.replace(structuredClone(objects));
       selection.clear();
       boardChanged();
@@ -1660,9 +1592,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         objects.flatMap((o): Promise<unknown>[] => (o.type === "mermaid" ? [diagrams.whenDone(o.source)] : o.type === "image" ? [pictures.whenSettled(o.picture)] : [])),
       );
       if (format === "svg")
-        return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, look, (name) => pictures.get(name))!], { type: "image/svg+xml" }));
+        return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => pictures.get(name))!], { type: "image/svg+xml" }));
       return drawn.then(() => {
-        const canvas = drawPng(objects, measure, background, look, pictureLook)!;
+        const canvas = drawPng(objects, measure, background, diagrams.look, pictureLook)!;
         return new Promise<Blob>((resolve, reject) =>
           canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not draw the image."))), "image/png"),
         );
@@ -1728,21 +1660,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return () => targetListeners.delete(listener);
     },
     editSource: (id) => beginEdit(id, "mermaid"),
-    setSource,
-    drawSource,
+    setSource: diagrams.setSource,
+    drawSource: diagrams.drawSource,
     revertEdit,
     drawingOf(id) {
       const o = objectById(id);
-      const shown = o?.type === "mermaid" ? look(o) : null;
-      if (o?.type !== "mermaid" || shown?.kind !== "drawn") return null;
-      const at = fitInto(o, shown.drawing.width, shown.drawing.height);
-      const [x, y] = toScreen(view, at.x, at.y);
-      return { drawing: shown.drawing, box: { x, y, w: at.w * view.zoom, h: at.h * view.zoom } };
+      const shown = o?.type === "mermaid" ? diagrams.drawingOf(o) : null;
+      if (!shown) return null;
+      const [x, y] = toScreen(view, shown.box.x, shown.box.y);
+      return { drawing: shown.drawing, box: { x, y, w: shown.box.w * view.zoom, h: shown.box.h * view.zoom } };
     },
     endEdit,
     diagramState(id) {
       const o = objectById(id);
-      return o?.type === "mermaid" ? look(o).kind : null;
+      return o?.type === "mermaid" ? diagrams.look(o).kind : null;
     },
     pictures,
     addPictures,
