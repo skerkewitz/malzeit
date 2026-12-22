@@ -6,6 +6,7 @@
   // show the width (`onpreview`); the drag, a burst of the wheel or keys, or a typed width is one
   // change (`onwidth`).
   import { MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS } from "../engine";
+  import { keepFocus } from "./keepFocus";
   import { tooltip } from "./tooltip";
 
   let {
@@ -137,8 +138,6 @@
   $effect(() => () => {
     if (burst !== undefined || dragging) commit();
   });
-
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
 </script>
 
 <div class="width">

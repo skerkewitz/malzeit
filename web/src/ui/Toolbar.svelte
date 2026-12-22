@@ -7,10 +7,9 @@
   // also in the quick bar and the inspector; files in the menu at the top left, zoom, undo and
   // redo at the bottom left.
   import { COLORS, NOTE_COLORS, SHAPE_KINDS, TEXT_SIZES, TOOL_KEYS, type Engine, type EngineState, type ShapeEntry, type ToolName } from "../engine";
-  import Icon from "./Icon.svelte";
+  import Button from "./Button.svelte";
   import type { IconName } from "./icons";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
-  import { tooltip } from "./tooltip";
 
   let {
     engine,
@@ -78,44 +77,34 @@
     onpick();
   }
   const isActive = (name: ToolName) => state.tool === name || (name === "arrow" && state.tool === "line");
-  // Keeps the focus where it is, so a click on the toolbar does not end the text being written
-  // through a lost focus, and Space does not press the button again.
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
 </script>
 
 <div class="toolbar ui-panel" role="toolbar" aria-label="Drawing tools">
   {#each groups as group, i (i)}
     {#if i > 0}<span class="divider"></span>{/if}
     {#each group as tool (tool.name)}
-      <button
-        type="button"
+      <Button
         class="tool"
-        use:tooltip={{ label: tool.label, key: keyOf[toolOf(tool.name)], detail: settingOf(tool.name) }}
-        aria-label={tool.label}
+        tip={{ label: tool.label, key: keyOf[toolOf(tool.name)], detail: settingOf(tool.name) }}
+        icon={iconOf(tool.name, state.shapeKind)}
+        iconSize={18}
         aria-pressed={isActive(tool.name)}
-        onmousedown={keepFocus}
         onclick={() => pick(tool.name)}
       >
-        <Icon name={iconOf(tool.name, state.shapeKind)} size={18} />
         <span class="key" aria-hidden="true">{keyOf[toolOf(tool.name)]}</span>
-      </button>
+      </Button>
       {#if chooserOf[tool.name]}
         <!-- Picks the tool, whose row below then shows its choices (tool-selection spec). -->
-        <button type="button" class="chooser" use:tooltip={{ label: chooserOf[tool.name] ?? "" }} aria-label={chooserOf[tool.name]} onmousedown={keepFocus} onclick={() => pick(tool.name)}>
-          <Icon name="chevronDown" size={10} />
-        </button>
+        <Button class="chooser" tip={{ label: chooserOf[tool.name] ?? "" }} icon="chevronDown" iconSize={10} onclick={() => pick(tool.name)} />
       {/if}
     {/each}
   {/each}
   <span class="divider"></span>
   <!-- Not a tool: it opens the row of diagram types (tool-selection spec). -->
-  <button type="button" class="tool" use:tooltip={{ label: "Mermaid diagram", key: "M", detail: "The key adds a flowchart" }} aria-label="Mermaid diagram" aria-pressed={types} onmousedown={keepFocus} onclick={ontypes}>
-    <Icon name="mermaid" size={18} />
+  <Button class="tool" tip={{ label: "Mermaid diagram", key: "M", detail: "The key adds a flowchart" }} icon="mermaid" iconSize={18} aria-pressed={types} onclick={ontypes}>
     <span class="key" aria-hidden="true">M</span>
-  </button>
-  <button type="button" class="chooser" use:tooltip={{ label: "Choose the diagram type" }} aria-label="Choose the diagram type" aria-expanded={types} onmousedown={keepFocus} onclick={ontypes}>
-    <Icon name="chevronDown" size={10} />
-  </button>
+  </Button>
+  <Button class="chooser" tip={{ label: "Choose the diagram type" }} icon="chevronDown" iconSize={10} aria-expanded={types} onclick={ontypes} />
   <span class="divider"></span>
   <!-- Not a tool: it switches live shape recognition for the pen (shape-recognition spec). -->
   <RecognitionSwitch {recognizing} {onrecognize} />
@@ -135,7 +124,7 @@
     padding: 4px;
   }
 
-  button {
+  .toolbar :global(:is(.tool, .chooser)) {
     position: relative;
     display: grid;
     place-items: center;
@@ -148,22 +137,22 @@
     cursor: pointer;
   }
 
-  .tool {
+  .toolbar :global(.tool) {
     width: 32px;
   }
 
   /* The small arrow beside the pen, the shape tool and the connector tool. */
-  .chooser {
+  .toolbar :global(.chooser) {
     width: 12px;
     margin-left: -1px;
     color: var(--ui-text-2);
   }
 
-  button:hover {
+  .toolbar :global(:is(.tool, .chooser):hover) {
     background: var(--ui-hover);
   }
 
-  .tool[aria-pressed="true"] {
+  .toolbar :global(.tool[aria-pressed="true"]) {
     background: var(--ui-accent-soft);
     color: var(--ui-accent);
   }
@@ -177,7 +166,7 @@
     font: var(--ui-key-font);
   }
 
-  .tool[aria-pressed="true"] .key {
+  :global(.tool[aria-pressed="true"]) .key {
     color: var(--ui-accent);
   }
 

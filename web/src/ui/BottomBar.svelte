@@ -3,11 +3,11 @@
   // (navigation spec), undo and redo beside it (undo-history spec), the board's grid with its
   // size, and the switch for snapping to objects (layout spec).
   import type { Grid } from "../engine";
+  import Button from "./Button.svelte";
   import ChoiceMenu from "./ChoiceMenu.svelte";
   import { GRID_SIZES } from "./gridSizes";
   import Icon from "./Icon.svelte";
   import { KEYS, keyLabel } from "./keys";
-  import { tooltip } from "./tooltip";
 
   let {
     zoom,
@@ -34,63 +34,44 @@
     snapToObjects: boolean;
     onsnaptoobjects: (on: boolean) => void;
   } = $props();
-
-  // Keeps the focus where it is, so a click here does not end the text being written.
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
 </script>
 
 <div class="corner">
   <div class="group ui-panel zoom" role="group" aria-label="Zoom">
-    <button type="button" class="ui-icon-btn" use:tooltip={{ label: "Zoom out" }} aria-label="Zoom out" onmousedown={keepFocus} onclick={() => onstep(-1)}>
-      <Icon name="minus" size={14} />
-    </button>
-    <button type="button" class="value" use:tooltip={{ label: "Reset to 100%" }} onmousedown={keepFocus} onclick={onreset}>{Math.round(zoom * 100)}%</button>
-    <button type="button" class="ui-icon-btn" use:tooltip={{ label: "Zoom in" }} aria-label="Zoom in" onmousedown={keepFocus} onclick={() => onstep(1)}>
-      <Icon name="plus" size={14} />
-    </button>
+    <Button class="ui-icon-btn" tip={{ label: "Zoom out" }} icon="minus" iconSize={14} onclick={() => onstep(-1)} />
+    <Button class="value" tip={{ label: "Reset to 100%" }} text="{Math.round(zoom * 100)}%" onclick={onreset} />
+    <Button class="ui-icon-btn" tip={{ label: "Zoom in" }} icon="plus" iconSize={14} onclick={() => onstep(1)} />
   </div>
   <div class="group ui-panel" role="group" aria-label="History">
-    <button type="button" class="ui-icon-btn" use:tooltip={{ label: "Undo", key: KEYS.undo }} aria-label="Undo" disabled={!canUndo} onmousedown={keepFocus} onclick={onundo}>
-      <Icon name="undo" />
-    </button>
-    <button type="button" class="ui-icon-btn" use:tooltip={{ label: "Redo", key: KEYS.redo }} aria-label="Redo" disabled={!canRedo} onmousedown={keepFocus} onclick={onredo}>
-      <Icon name="redo" />
-    </button>
+    <Button class="ui-icon-btn" tip={{ label: "Undo", key: KEYS.undo }} icon="undo" disabled={!canUndo} onclick={onundo} />
+    <Button class="ui-icon-btn" tip={{ label: "Redo", key: KEYS.redo }} icon="redo" disabled={!canRedo} onclick={onredo} />
   </div>
   <div class="group ui-panel" role="group" aria-label="Snapping">
-    <button
-      type="button"
+    <Button
       class="ui-icon-btn"
-      use:tooltip={{ label: "Grid", key: KEYS.grid, detail: grid.on ? "On, for everyone on this board" : "Off" }}
-      aria-label="Grid"
+      tip={{ label: "Grid", key: KEYS.grid, detail: grid.on ? "On, for everyone on this board" : "Off" }}
+      icon="grid"
       aria-pressed={grid.on}
-      onmousedown={keepFocus}
       onclick={() => ongrid({ on: !grid.on })}
-    >
-      <Icon name="grid" />
-    </button>
+    />
     <ChoiceMenu
       label="Grid size"
       tip={{ label: "Grid size", detail: `${grid.step} units, for everyone on this board` }}
       items={GRID_SIZES}
-      selected={String(grid.step)}
-      onpick={(value) => ongrid({ on: true, step: Number(value) })}
+      selected={grid.step}
+      onpick={(step) => ongrid({ on: true, step })}
       triggerClass="ui-icon-btn size"
       above
     >
       {#snippet trigger()}<Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
-    <button
-      type="button"
+    <Button
       class="ui-icon-btn"
-      use:tooltip={{ label: "Snap to objects", detail: snapToObjects ? `On; hold ${keyLabel("Ctrl+").replace("+", "")} to place freely` : "Off" }}
-      aria-label="Snap to objects"
+      tip={{ label: "Snap to objects", detail: snapToObjects ? `On; hold ${keyLabel("Ctrl+").replace("+", "")} to place freely` : "Off" }}
+      icon="snap"
       aria-pressed={snapToObjects}
-      onmousedown={keepFocus}
       onclick={() => onsnaptoobjects(!snapToObjects)}
-    >
-      <Icon name="snap" />
-    </button>
+    />
   </div>
 </div>
 
@@ -110,16 +91,16 @@
     padding: 3px;
   }
 
-  .zoom .ui-icon-btn {
+  .zoom :global(.ui-icon-btn) {
     color: var(--ui-text-2);
   }
 
-  .ui-icon-btn[aria-pressed="true"] {
+  .group :global(.ui-icon-btn[aria-pressed="true"]) {
     background: var(--ui-accent-soft);
     color: var(--ui-accent);
   }
 
-  .value {
+  .zoom :global(.value) {
     min-width: 46px;
     height: var(--ui-control);
     padding: 0 4px;
@@ -132,7 +113,7 @@
     cursor: pointer;
   }
 
-  .value:hover {
+  .zoom :global(.value:hover) {
     background: var(--ui-hover);
   }
 </style>

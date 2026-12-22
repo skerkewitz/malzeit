@@ -180,11 +180,22 @@ body {
   background: var(--ui-hover);
 }
 
-.ui-swatch span {
+/* A colour, on a swatch, in a menu or on a menu's button. */
+.ui-color {
   width: 16px;
   height: 16px;
   border-radius: 4px;
   box-shadow: var(--ui-edge);
+}
+
+/* No fill: a white swatch crossed out. */
+.ui-color.ui-none {
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--ui-error) calc(50% - 1px), var(--ui-error) calc(50% + 1px), transparent calc(50% + 1px)), #fff;
+}
+
+/* Colours that differ: half white, half grey. */
+.ui-color.ui-mixed {
+  background: linear-gradient(to top right, #fff 50%, var(--ui-line) 50%);
 }
 
 .ui-swatch[aria-pressed="true"] {
@@ -215,6 +226,24 @@ body {
 .ui-segments button[aria-pressed="true"] {
   background: var(--ui-surface);
   box-shadow: var(--ui-raise);
+}
+
+/* Eight choices do not fit beside their label in one row: two rows of four. */
+.ui-segments.ui-fours {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  row-gap: 2px;
+}
+
+.ui-label {
+  font: var(--ui-font);
+  font-size: var(--ui-small);
+  white-space: nowrap;
+}
+
+/* Buttons that stand in the row around them. */
+.ui-loose {
+  display: contents;
 }
 
 .ui-stroke {

@@ -1,23 +1,15 @@
 <script lang="ts">
   // The room's link to send, with a button that copies it (rooms spec, "The link to send"),
   // and its short link when there is one ("The short link to send").
-  import { onMount } from "svelte";
+  import Dialog from "./Dialog.svelte";
   import { copyText } from "./copy";
 
   let { links, shortLink, onclose }: { links: string[]; shortLink: string | null; onclose: () => void } = $props();
-  let dialog: HTMLDialogElement | undefined = $state();
   let copied: string | null = $state(null);
-
-  onMount(() => dialog?.showModal());
 
   async function copy(link: string, field: HTMLInputElement): Promise<void> {
     await copyText(link, field);
     copied = link;
-  }
-
-  function close(): void {
-    dialog?.close();
-    onclose();
   }
 </script>
 
@@ -28,23 +20,24 @@
   </div>
 {/snippet}
 
-<dialog class="ui-dialog" bind:this={dialog} aria-labelledby="link-title" oncancel={(e) => { e.preventDefault(); close(); }}>
-  <h2 id="link-title">Invite colleagues</h2>
-  <p>Send them this link. Everyone who opens it draws on this board with you.</p>
-  {#each links as link, i (link)}
-    {@render row(`link-${i}`, link, "Room link")}
-  {/each}
-  {#if shortLink}
-    <p class="short">Or this short one, to read out or type:</p>
-    {@render row("short-link", shortLink, "Short link")}
-  {/if}
-  <div class="buttons">
-    <button type="button" class="primary" onclick={close}>Done</button>
-  </div>
-</dialog>
+<Dialog title="Invite colleagues" class="ui-dialog invite" onescape={null} onanswer={onclose}>
+  {#snippet children(answer)}
+    <p>Send them this link. Everyone who opens it draws on this board with you.</p>
+    {#each links as link, i (link)}
+      {@render row(`link-${i}`, link, "Room link")}
+    {/each}
+    {#if shortLink}
+      <p class="short">Or this short one, to read out or type:</p>
+      {@render row("short-link", shortLink, "Short link")}
+    {/if}
+    <div class="buttons">
+      <button type="button" class="primary" onclick={() => answer(null)}>Done</button>
+    </div>
+  {/snippet}
+</Dialog>
 
 <style>
-  dialog {
+  :global(.ui-dialog.invite) {
     max-width: 560px;
   }
 

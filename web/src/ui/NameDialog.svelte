@@ -3,43 +3,36 @@
   // browser remembers (rooms spec, "Join through the link").
   import { onMount } from "svelte";
   import { MAX_NAME, validName } from "../room/requests";
+  import Dialog from "./Dialog.svelte";
 
   let { purpose, initial, onanswer }: { purpose: "share" | "join"; initial: string; onanswer: (name: string | null) => void } = $props();
-  let dialog: HTMLDialogElement | undefined = $state();
   let input: HTMLInputElement | undefined = $state();
   let name = $state("");
 
   onMount(() => {
     name = initial;
-    dialog?.showModal();
     input?.select();
   });
-
-  function submit(e: SubmitEvent): void {
-    e.preventDefault();
-    if (!validName(name)) return;
-    dialog?.close();
-    onanswer(name);
-  }
-
-  function cancel(): void {
-    dialog?.close();
-    onanswer(null);
-  }
 </script>
 
-<dialog class="ui-dialog" bind:this={dialog} aria-labelledby="name-title" oncancel={(e) => { e.preventDefault(); cancel(); }}>
-  <form onsubmit={submit}>
-    <h2 id="name-title">{purpose === "share" ? "Share the board" : "Join the board"}</h2>
-    <p>The others in the room see this name next to your pointer.</p>
-    <label for="screen-name">Your name</label>
-    <input id="screen-name" bind:this={input} bind:value={name} maxlength={MAX_NAME} autocomplete="nickname" spellcheck="false" />
-    <div class="buttons">
-      <button type="button" onclick={cancel}>Cancel</button>
-      <button type="submit" class="primary" disabled={!validName(name)}>{purpose === "share" ? "Share" : "Join"}</button>
-    </div>
-  </form>
-</dialog>
+<Dialog title={purpose === "share" ? "Share the board" : "Join the board"} onescape={null} {onanswer}>
+  {#snippet children(answer)}
+    <form
+      onsubmit={(e) => {
+        e.preventDefault();
+        if (validName(name)) answer(name);
+      }}
+    >
+      <p>The others in the room see this name next to your pointer.</p>
+      <label for="screen-name">Your name</label>
+      <input id="screen-name" bind:this={input} bind:value={name} maxlength={MAX_NAME} autocomplete="nickname" spellcheck="false" />
+      <div class="buttons">
+        <button type="button" onclick={() => answer(null)}>Cancel</button>
+        <button type="submit" class="primary" disabled={!validName(name)}>{purpose === "share" ? "Share" : "Join"}</button>
+      </div>
+    </form>
+  {/snippet}
+</Dialog>
 
 <style>
   label {

@@ -5,6 +5,7 @@
   // opens beside the diagram when there is room, so that the diagram stays in sight.
   import { onMount } from "svelte";
   import type { Area, Engine } from "../engine";
+  import Dialog from "./Dialog.svelte";
   import { popoverPlace } from "./placement";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import SourceField from "./SourceField.svelte";
@@ -36,7 +37,6 @@
 
   onMount(() => {
     editing = editSource(engine, id);
-    dialog?.showModal();
     if (dialog && near) {
       const rect = dialog.getBoundingClientRect();
       const room = { w: window.innerWidth, h: window.innerHeight };
@@ -45,14 +45,13 @@
       const covers = at.x < near.x + near.w && at.x + rect.width > near.x && at.y < near.y + near.h && at.y + rect.height > near.y;
       if (!covers) Object.assign(dialog.style, { margin: "0", left: `${at.x}px`, top: `${at.y}px` });
     }
-    // Last: showing the dialog puts the focus on its first button.
+    // Last: the dialog, open by now, puts the focus on its first button.
     field?.focusEnd();
   });
 
   function close(): void {
     editing?.end(text);
     editing = null;
-    dialog?.close();
     onclose();
   }
 
@@ -80,21 +79,23 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="source-title" oncancel={(e) => { e.preventDefault(); close(); }}>
-  <!-- The title bar moves the dialog by pointer only; the keyboard needs no moving. -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <header onpointerdown={startDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}>
-    <h2 id="source-title">Mermaid source</h2>
-    <button type="button" onclick={close}>Close</button>
-  </header>
+<Dialog title="Mermaid source" class="source-editor" bind:element={dialog} onescape={null} onanswer={close}>
+  {#snippet header(title, answer)}
+    <!-- The title bar moves the dialog by pointer only; the keyboard needs no moving. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <header onpointerdown={startDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}>
+      {@render title()}
+      <button type="button" onclick={() => answer(null)}>Close</button>
+    </header>
+  {/snippet}
   <SourceField bind:this={field} bind:value={text} {error} oninput={() => editing?.input(text)} />
   {#if error}
     <pre class="error" role="status">{error}</pre>
   {/if}
-</dialog>
+</Dialog>
 
 <style>
-  dialog {
+  :global(.source-editor) {
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -114,11 +115,11 @@
     overflow: hidden;
   }
 
-  dialog:not([open]) {
+  :global(.source-editor:not([open])) {
     display: none;
   }
 
-  dialog::backdrop {
+  :global(.source-editor::backdrop) {
     background: var(--ui-backdrop);
   }
 
@@ -132,7 +133,7 @@
     touch-action: none;
   }
 
-  h2 {
+  header :global(h2) {
     margin: 0;
     font-size: 16px;
   }

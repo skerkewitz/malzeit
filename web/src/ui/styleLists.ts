@@ -1,0 +1,37 @@
+// The values the style controls offer, each with its name and icon, for the quick bar's menus,
+// the inspector's rows and the toolbar's row: one list wherever a value can be chosen.
+import { COLORS, DASH_STYLES, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, OUTLINE_STYLES, RADII, ROUTES, SHAPE_KINDS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES, type HeadShape, type Route, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
+import type { Choice } from "./choice";
+import type { IconName } from "./icons";
+import { KEYS } from "./keys";
+
+/** "hollow-triangle": "HollowTriangle", as the icons are named. */
+const camel = (s: string) => s.split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join("");
+
+/** The icon of a head at one end; of no head when the connectors differ. */
+export const headIcon = (end: "start" | "end", head: HeadShape | null) => `${end}${camel(head ?? "none")}` as IconName;
+export const routeIcon = (route: Route | null) => `route${camel(route ?? "straight")}` as IconName;
+
+const heads = (end: "start" | "end"): Choice<HeadShape>[] => HEAD_SHAPES.map((h) => ({ ...h, icon: headIcon(end, h.value), spoken: `${camel(end)}: ${h.name}` }));
+export const STARTS = heads("start");
+export const ENDS = heads("end");
+export const ROUTE_CHOICES: Choice<Route>[] = ROUTES.map((r) => ({ ...r, icon: routeIcon(r.value) }));
+export const DASHES = DASH_STYLES.map((d) => ({ ...d, icon: d.value }));
+export const OUTLINES = OUTLINE_STYLES.map((o) => ({ ...o, icon: o.value }));
+
+export const KINDS: Choice<ShapeEntry>[] = SHAPE_KINDS.map((k) => ({ value: k.kind, name: k.name, icon: k.kind, ...(k.kind === "ellipse" ? { key: KEYS.ellipse } : {}) }));
+export const CORNERS = RADII.map((r) => ({ ...r, icon: `corners${r.name}` as IconName }));
+
+const swatches = (colors: readonly { name: string; value: string }[]): Choice[] => colors.map((c) => ({ ...c, swatch: c.value }));
+export const LINE_COLORS = swatches(COLORS);
+export const NOTE_FILLS = swatches(NOTE_COLORS);
+export const FILLS: Choice[] = [{ value: "none", name: "No fill", swatch: "none" }, ...swatches(FILL_COLORS)];
+
+export const SIZES: Choice<number>[] = TEXT_SIZES.map((t) => ({ ...t, spoken: `${t.name} text` }));
+export const ALIGNS: Choice<TextAlign>[] = TEXT_ALIGNS.map((a) => ({ ...a, icon: a.value === "left" ? "textLeft" : "textCenter", spoken: `Text ${a.name.toLowerCase()}` }));
+export const FITS: readonly Choice<TextFit>[] = TEXT_FITS;
+
+/** The name of the chosen value, for the tooltip of the button that opens a menu. */
+export function nameOf<T extends string | number>(choices: readonly Choice<T>[], value: T | null): string {
+  return choices.find((c) => c.value === value)?.name ?? "Mixed";
+}

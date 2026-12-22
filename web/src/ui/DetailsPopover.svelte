@@ -16,6 +16,7 @@
   // Details (images spec), its name and description, which can be edited, and its size, format,
   // file size and ID; or a frame's Grids (quick-bar spec, "Grids popover").
   import type { Engine } from "../engine";
+  import Button from "./Button.svelte";
   import FrameGrids from "./FrameGrids.svelte";
   import Icon from "./Icon.svelte";
   import { tooltip } from "./tooltip";
@@ -48,7 +49,6 @@
     onclose: () => void;
   } = $props();
 
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
   let isImage = $derived(subject.kind === "image");
   let what = $derived(isImage ? "image" : "frame");
 </script>
@@ -70,21 +70,17 @@
     <span class="ui-grip" use:tooltip={{ label: "Drag to move" }} onpointerdown={ongrab}><Icon name="grip" size={14} /></span>
     <h3 class="ui-title">{isImage ? "Image" : "Grids"}</h3>
     <span class="title">{subject.kind === "image" ? subject.image.name : subject.frame.name}</span>
-    <button
-      type="button"
+    <Button
       class="ui-icon-btn ui-small ui-pin"
-      use:tooltip={pinned ? { label: "Unpin and close" } : { label: "Pin here", detail: `Stays open for this ${what}` }}
-      aria-label={isImage ? "Pin the details" : "Pin the grids"}
+      tip={pinned ? { label: "Unpin and close" } : { label: "Pin here", detail: `Stays open for this ${what}` }}
+      name={isImage ? "Pin the details" : "Pin the grids"}
+      icon="pin"
+      iconSize={14}
       aria-pressed={pinned}
-      onmousedown={keepFocus}
       onclick={onpin}
-    >
-      <Icon name="pin" size={14} />
-    </button>
+    />
     {#if !pinned}
-      <button type="button" class="ui-icon-btn ui-small" use:tooltip={{ label: "Close" }} aria-label={isImage ? "Close the details" : "Close the grids"} onmousedown={keepFocus} onclick={onclose}>
-        <Icon name="close" size={14} />
-      </button>
+      <Button class="ui-icon-btn ui-small" tip={{ label: "Close" }} name={isImage ? "Close the details" : "Close the grids"} icon="close" iconSize={14} onclick={onclose} />
     {/if}
   </div>
   <div class="body">
