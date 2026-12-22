@@ -5,7 +5,7 @@ import { bindTo, boundPoint, withBinding } from "../connectors";
 import { constrainLine } from "../geometry";
 import { newId } from "../ids";
 import { drawObject } from "../render";
-import { snapCorner } from "../snap";
+import { drawGuides, guidesOfEnd, snapEnd, type Guide } from "../snap";
 import { bounds } from "../transform";
 import type { BoardObject, ConnectorObject } from "../types";
 import { addedAt, connectionPoint, connectorLike, copyBeside, dotAt, drawDots, drawLine, drawPoints, opposite, stickAt, type ConnectChoice, type Side, type Source, type Stick } from "./dots";
@@ -23,7 +23,7 @@ export class Connecting {
   /** The dot under the pointer. */
   private hovered: Side | null = null;
   /** A press on a dot; `line` once the pointer has moved past a click. */
-  private drag: { source: Source; side: Side; id: string; line: ConnectorObject | null; stick: Stick | null } | null = null;
+  private drag: { source: Source; side: Side; id: string; line: ConnectorObject | null; stick: Stick | null; guides: Guide[] } | null = null;
   /** A connector drawn to the empty board, until the user picks what comes at its end. It is not on
    * the board yet, so that it and what is picked are one change. */
   private waiting: { line: ConnectorObject; source: Source } | null = null;
@@ -45,7 +45,7 @@ export class Connecting {
 
   /** Takes a press on the dot of `source` at `side`. */
   press(source: Source, side: Side): void {
-    this.drag = { source, side, id: newId(), line: null, stick: null };
+    this.drag = { source, side, id: newId(), line: null, stick: null, guides: [] };
     this.ctx.previewChanged();
   }
 
@@ -67,8 +67,14 @@ export class Connecting {
     const stick = stickAt(ctx, to, shift || freely, new Set([drag.source.id]));
     to = stick.point;
     // An end that sticks to nothing goes onto the grid (layout spec).
-    if (!stick.target && !shift && !freely) to = snapCorner(to, { ...ctx.snapTargets(new Set()), boxes: [] }, 0);
+    let guides: Guide[] = [];
+    if (!stick.target && !shift && !freely) {
+      const targets = ctx.snapTargets(new Set());
+      to = snapEnd(to, targets);
+      guides = guidesOfEnd(to, targets);
+    }
     drag.stick = stick;
+    drag.guides = guides;
     drag.line = withBinding(this.lineFrom(drag.source, drag.side, to, drag.id), "end", stick.target && bindTo(stick.target, to.x, to.y, ctx.measure));
     ctx.previewChanged();
   }
@@ -137,6 +143,7 @@ export class Connecting {
       if (!stick) return;
       if (stick.target) drawHighlight(c, stick.target, measure, zoom);
       drawPoints(c, stick, measure, zoom);
+      drawGuides(c, this.drag!.guides, zoom);
       return;
     }
     const from = this.drag?.source ?? source;
