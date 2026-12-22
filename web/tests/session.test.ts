@@ -319,6 +319,32 @@ describe("a room session", () => {
     expect(engine.others.find((o) => o.id === "stefan")!.progress).not.toBe(drawing);
   });
 
+  it("sends the object the user writes in with the pointer, and hands the engine what the others write in", async () => {
+    const { engine, transport } = await join();
+    engine.writingId = "n";
+    engine.make({ kind: "add", items: [{ object: stroke("mine"), index: 1 }] });
+    await settle();
+    expect(transport.batches.flat().filter((m) => m.type === "presence").pop()).toMatchObject({ editing: "n" });
+    transport.deliver({ type: "presence", from: "stefan", pointer: null, view: null, editing: "n" });
+    frame();
+    expect(engine.others.find((o) => o.id === "stefan")?.editing).toBe("n");
+    transport.deliver({ type: "presence", from: "stefan", pointer: null, view: null });
+    frame();
+    expect(engine.others.find((o) => o.id === "stefan")?.editing).toBeNull();
+  });
+
+  it("tells the engine who changed which object, with the board, once", async () => {
+    const { engine, transport } = await join();
+    transport.deliver(fromStefan([{ set: "n", props: { text: "Monday" } }]));
+    frame();
+    expect([...engine.changedBy]).toEqual([["n", "Stefan"]]);
+    engine.make({ kind: "add", items: [{ object: stroke("mine"), index: 1 }] });
+    await settle();
+    transport.deliver(echo(transport, 0));
+    frame();
+    expect([...engine.changedBy]).toEqual([]);
+  });
+
   it("follows a person's view, and stops when they leave", async () => {
     const { engine, transport, session } = await join();
     session.follow("stefan");

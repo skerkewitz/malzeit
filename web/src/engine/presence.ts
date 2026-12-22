@@ -44,3 +44,26 @@ export function drawPointer(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.fillText(name, left + 6, top + 9.5);
   ctx.restore();
 }
+
+/** Draws the outline of an object someone else is writing in, with their name at its top left
+ * corner, on a context that maps CSS pixels; `box` is in screen pixels (presence spec, "Who is
+ * writing"). */
+export function drawWriting(ctx: CanvasRenderingContext2D, box: { x: number; y: number; w: number; h: number }, name: string, color: string): void {
+  const pad = 4;
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = color;
+  ctx.strokeRect(box.x - pad, box.y - pad, box.w + 2 * pad, box.h + 2 * pad);
+  ctx.font = FONT;
+  const width = ctx.measureText(name).width + 12;
+  const left = box.x - pad - 1;
+  const top = box.y - pad - 18;
+  ctx.beginPath();
+  ctx.roundRect(left, top, width, 18, [4, 4, 0, 0]);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.textBaseline = "middle";
+  ctx.fillText(name, left + 6, top + 9.5);
+  ctx.restore();
+}

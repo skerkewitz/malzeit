@@ -8,6 +8,7 @@ import { snapBox } from "../snap";
 import { LINE_HEIGHT } from "../text";
 import type { NoteObject } from "../types";
 import { EditField } from "./field";
+import { TextWatch } from "./textWatch";
 import type { Point } from "./tool";
 import { WritingTool } from "./writing";
 
@@ -16,6 +17,8 @@ interface Editing {
   id: string;
   /** The note as it was when it opened, or null for a new one. */
   original: NoteObject | null;
+  /** Whether someone else changes its text meanwhile; null for a new note, which nobody else has. */
+  watch: TextWatch | null;
 }
 
 export class NoteTool extends WritingTool {
@@ -34,6 +37,11 @@ export class NoteTool extends WritingTool {
     this.ctx.sceneChanged();
   }
 
+  /** A board from the room arrived (TextWatch.received). */
+  received(changedBy: ReadonlyMap<string, string>): void {
+    this.editing?.watch?.received(changedBy);
+  }
+
   finish(): void {
     const editing = this.editing;
     if (!editing) return;
@@ -42,15 +50,21 @@ export class NoteTool extends WritingTool {
     this.ctx.editing.delete(editing.id);
     const note = this.current(editing.id);
     if (!note) return;
-    const final: NoteObject = { ...note, text: editing.field.value };
+    const { original, watch } = editing;
+    const mine = editing.field.value;
+    const conflict = watch?.conflict(mine) ?? null;
+    // Until the user chooses, and when they did not change it, the text stays the one the room
+    // has; the patch then leaves the text out (patchesOf), and a new colour still goes.
+    const text = watch && (conflict || mine === original?.text) ? (watch.theirs() ?? mine) : mine;
+    const final: NoteObject = { ...note, text };
     const index = this.replace(final);
-    const { original } = editing;
     // An empty note stays: unlike an empty text, it can be seen.
     if (!original) this.ctx.record({ kind: "add", items: [{ object: final, index }] });
     else if (final.text !== original.text || final.color !== original.color) {
       this.ctx.record({ kind: "update", items: [{ before: original, after: final }] });
     }
     this.ctx.sceneChanged();
+    if (conflict) this.ctx.textConflict(conflict);
   }
 
   /** Puts the field over the note's inner area, with the font size the layout gives. */
@@ -70,6 +84,7 @@ export class NoteTool extends WritingTool {
       fontSize: `${size * view.zoom}px`,
       color: "#1e1e1e",
     });
+    editing.field.placed();
   }
 
   /** Opens the note at `p`, or a new one there. */
@@ -97,7 +112,7 @@ export class NoteTool extends WritingTool {
       id = note.id;
     }
     const field = new EditField(this.ctx.container, this, { label: "Note", wrap: true });
-    this.editing = { field, id, original };
+    this.editing = { field, id, original, watch: original ? new TextWatch(id, original.text, field, this.ctx) : null };
     this.ctx.editing.add(id);
     this.ctx.sceneChanged();
     field.focus(original?.text ?? "");

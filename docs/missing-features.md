@@ -44,7 +44,7 @@ certain.
 
 | Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
 |---|---|---|---|---|
-| Live editing together | Yes | Yes | Yes | Yes |
+| Live editing together | Yes | Yes | Yes | Yes; the others see who is writing in a text, and a second writer is asked before replacing it, without typing together in one text |
 | Pointers, following a person | Yes | Yes | Yes, plus a laser tool | Yes |
 | Joining | Account | Account | Link | Link and screen name |
 | Comments | Yes | Yes | Paid plan | No |

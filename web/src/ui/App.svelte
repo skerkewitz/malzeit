@@ -13,6 +13,7 @@
     type Area,
     type BoardEntry,
     type EngineState,
+    type TextConflict,
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
   import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed } from "./Inspector.svelte";
@@ -23,6 +24,7 @@
   import { boardBlob, boardName, defaultName, download, EXTENSION } from "./files";
   import Notice from "./Notice.svelte";
   import ReplaceDialog from "./ReplaceDialog.svelte";
+  import TextConflictDialog from "./TextConflictDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
   import NameDialog from "./NameDialog.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
@@ -156,6 +158,8 @@
   /** Whether the room's server gives short links. */
   let shortLinks = false;
   /** The question before a new board or a new room, while it is asked. */
+  /** A text the user finished that would replace someone else's: the question which to keep. */
+  let conflict: TextConflict | null = $state(null);
   let confirming: { title: string; text: string; confirm: string; answer: (yes: boolean) => void } | null = $state(null);
 
   /** The name the next save would use, for the empty name field; it takes the time again
@@ -626,6 +630,7 @@
       engineState = next;
     });
     const stopEditor = created.onOpenSourceEditor(openEditor);
+    const stopConflicts = created.onTextConflict((next) => (conflict = next));
     const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {
       unsaved = true;
@@ -660,6 +665,7 @@
       stopState();
       stopBoard();
       stopEditor();
+      stopConflicts();
       stopMessages();
       created.destroy();
     };
@@ -743,6 +749,15 @@
 <input class="file" type="file" accept=".malzeit" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onFileChosen} />
 {#if confirming}
   <ConfirmDialog title={confirming.title} text={confirming.text} confirm={confirming.confirm} onanswer={confirming.answer} />
+{/if}
+{#if conflict}
+  <TextConflictDialog
+    {conflict}
+    onanswer={(keep) => {
+      if (conflict) engine?.resolveText(conflict, keep);
+      conflict = null;
+    }}
+  />
 {/if}
 {#if asking}
   <ReplaceDialog fileName={asking.fileName} forEveryone={asking.forEveryone} onanswer={asking.answer} />

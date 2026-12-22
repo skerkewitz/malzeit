@@ -1290,8 +1290,9 @@ class RoomHttpTest(unittest.TestCase):
         for stream in (anna, stefan):
             change = stream.next("change")
             self.assertEqual((change["seq"], change["from"]), (1, "anna"))
-        self.send(room, "stefan", [{"type": "presence", "pointer": {"x": 3, "y": 4}, "view": None}])
-        self.assertEqual(anna.next("presence")["pointer"], {"x": 3, "y": 4})
+        self.send(room, "stefan", [{"type": "presence", "pointer": {"x": 3, "y": 4}, "view": None, "editing": "n"}])
+        presence = anna.next("presence")
+        self.assertEqual((presence["pointer"], presence["editing"]), ({"x": 3, "y": 4}, "n"))
 
     def test_a_closed_stream_leaves_the_room(self):
         room = self.create([])

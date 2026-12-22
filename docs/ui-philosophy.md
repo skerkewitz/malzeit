@@ -145,7 +145,11 @@ Ask, in this order:
 4. **Does it act on the whole board or the room?** Then it goes into the menu if it is used a few
    times a session, or into the inspector's room section if it is about the people.
 5. **Does it open something larger, an editor or a dialog?** Then it opens beside the object it
-   belongs to, or in the middle of the board if it belongs to none.
+   belongs to, or in the middle of the board if it belongs to none. A question that must be
+   answered before anything else goes on, such as which of two texts to keep when a colleague
+   changed the one being written, is a modal dialog in the middle, and Escape gives the answer
+   that loses nothing. A remark about a field being written in, such as "Anna changed this
+   text", goes in a line just above the field.
 
 Every control gets a tooltip (`use:tooltip` in `web/src/ui/tooltip.ts`), never a `title`.
 

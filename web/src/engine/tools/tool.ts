@@ -7,6 +7,7 @@ import type { SnapTargets } from "../snap";
 import type { Style } from "../style";
 import type { Measure } from "../text";
 import type { BoardObject, ImageObject, View } from "../types";
+import type { TextConflict } from "./textWatch";
 
 export type ToolName = "select" | "lasso" | "pen" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser";
 
@@ -52,6 +53,9 @@ export interface ToolContext {
   openShapeText(id: string): Tool;
   /** Opens the name of the frame `id` for writing, while the active tool stays (frames spec). */
   openFrameName(id: string): Tool;
+  /** A text the user finished would replace someone else's: the UI asks which to keep
+   * (shared-board spec, "Asked before a text is replaced"). */
+  textConflict(conflict: TextConflict): void;
   /** Picks the Select tool with only the object `id` selected. */
   selectNew(id: string): void;
   /** Asks the UI to open the source editor of the diagram `id` (mermaid-diagrams spec). */
