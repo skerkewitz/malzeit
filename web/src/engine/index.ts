@@ -5,8 +5,6 @@ export type { ArrangeCommand } from "./arrange";
 export type { StyleChanges } from "./commands";
 export {
   createEngine,
-  PICTURE_FILE_TYPES,
-  TOOL_KEYS,
   type Area,
   type Engine,
   type EngineState,
@@ -14,6 +12,8 @@ export {
   type Other,
   type Progress,
 } from "./engine";
+export { TOOL_KEYS } from "./keyboard";
+export { PICTURE_FILE_TYPES } from "./boardClipboard";
 export type { Background } from "./export";
 export { boardData, checkedEntry, FORMAT_VERSION, parseBoard, readStored, storedForm, storedObject, storedPatch, type BoardError } from "./format";
 export { applyPatches, IndexedObjects, patchedIds, type Patch } from "./patch";

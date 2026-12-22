@@ -3,24 +3,23 @@
 import { applyOp, Board, touchedIds, type Change, type Op } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
-import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
 import { add, type FrameChanges, label, reframe, remove, replaceAll, restyle, styleAfter, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
+import { createBoardClipboard } from "./boardClipboard";
 import { createBoardDiagrams } from "./boardDiagrams";
+import { createBoardImages } from "./boardImages";
 import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
 import { EditSession } from "./editSession";
-import { isFrame, joins, withContents } from "./frames";
+import { isFrame, joins } from "./frames";
 import type { Grid } from "./grid";
 import { Groups } from "./groups";
-import { newId } from "./ids";
+import { createKeyboard } from "./keyboard";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
-import { croppedTo, fitOf, MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, pictureBox } from "./objects/image";
-import { worthAsking, type Drawing, type DrawingShift } from "./mermaid";
-import { DEFAULT_PICTURE_SETTINGS, encodePicture, MAX_PASTED_PIXELS, newImageSize, Pictures, type EncodeReport, type PictureSettings } from "./picture";
-import type { PictureLook } from "./render";
+import { type Drawing, type DrawingShift } from "./mermaid";
+import { Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
@@ -45,7 +44,7 @@ import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { Point, Recognition, TextTarget, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, OutlineStyle, ShapeEntry, TextObject, TextPlace, View } from "./types";
+import type { BoardEntry, BoardObject, ImageFit, ConnectorObject, OutlineStyle, ShapeEntry, TextPlace, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -120,12 +119,6 @@ export interface ImageInfo {
   cropping: boolean;
   picture: { width: number; height: number; type: string; bytes: number } | null;
 }
-
-/** The kinds of picture file malzeit takes (images spec, "Drop a picture"). */
-export const PICTURE_FILE_TYPES: readonly string[] = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"];
-
-/** The gap between pictures dropped together, in board units. */
-const PICTURE_GAP = 24;
 
 /** What a person shows on screen in place of the shared board while they draw, drag or erase:
  * objects new or changed, and the ids of objects taken away (shared-board spec). */
@@ -363,20 +356,6 @@ export interface Engine {
 /** The space left around the objects by showAll(), in screen pixels. */
 export const SHOW_ALL_MARGIN = 40;
 
-/** The single-letter keys that pick a tool (tool-selection spec). */
-export const TOOL_KEYS: Record<string, ToolName> = {
-  v: "select",
-  s: "lasso",
-  p: "pen",
-  l: "line",
-  r: "shape",
-  a: "arrow",
-  t: "text",
-  n: "note",
-  f: "frame",
-  e: "eraser",
-};
-
 type Gesture =
   | { kind: "none" }
   | { kind: "tool"; pointerId: number }
@@ -409,10 +388,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
   let gesture: Gesture = { kind: "none" };
-  let spaceDown = false;
   /** Where the pointer is over the canvas, in screen pixels, or null when it is elsewhere. */
   let pointer: [number, number] | null = null;
-  let altDown = false;
   // One context for measuring text, shared by hit testing and the text field.
   const measureCtx = document.createElement("canvas").getContext("2d")!;
   const measure: Measure = (line, size, style) => {
@@ -430,7 +407,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     writing: (id) => connectorWriter.writing(id),
     keepFirst: () => keepFirst,
     diagram: (o) => diagrams.look(o),
-    picture: (o) => pictureLook(o),
+    picture: (o) => images.look(o),
   });
   const { canvas, size, visibleArea, sceneChanged, liveChanged } = layers;
 
@@ -544,7 +521,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       for (const listener of targetListeners) listener(hover);
     },
     pictureOf(o) {
-      return pictureLook(o);
+      return images.look(o);
     },
   };
   const shapeWriter = new ShapeWriter(context);
@@ -580,7 +557,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if ((name === "line" || name === "arrow") && name !== style.connectorKind) {
       style = { ...style, connectorKind: name, connector: { ...style.connector, ...headsFor(name) } };
     }
-    tool.altChanged?.(altDown);
+    tool.altChanged?.(keyboard.alt());
     if (name !== "select" && name !== "lasso") clearSelection();
     updateCursor();
     liveChanged();
@@ -589,7 +566,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function updateCursor(): void {
     if (gesture.kind === "pan") canvas.style.cursor = "grabbing";
-    else if (spaceDown && gesture.kind === "none") canvas.style.cursor = "grab";
+    else if (keyboard.space() && gesture.kind === "none") canvas.style.cursor = "grab";
     else canvas.style.cursor = tool.cursor;
   }
 
@@ -614,7 +591,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       canUndo: board.canUndo,
       canRedo: board.canRedo,
       ...summary(board.objects.filter((o) => selection.has(o.id))),
-      lastPicture,
+      lastPicture: images.lastPicture(),
       offeredArrow,
     };
   }
@@ -636,7 +613,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         alignable: alignable(board.objects, groups, new Set(selected.map((o) => o.id))).length,
       },
       diagram: only?.type === "mermaid" ? diagrams.info(only) : null,
-      image: only?.type === "image" ? imageInfo(only) : null,
+      image: only?.type === "image" ? images.info(only) : null,
       frame: only?.type === "frame" ? { id: only.id, name: only.name, grids: only.grids ?? [] } : null,
     };
   }
@@ -717,6 +694,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     sceneChanged();
     liveChanged();
     emitState();
+  }
+
+  function selectedObjects(): BoardObject[] {
+    return board.objects.filter((o) => selection.has(o.id));
   }
 
   function clearSelection(): void {
@@ -862,6 +843,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const edit = new EditSession(board.objects, measure);
 
   const diagrams = createBoardDiagrams({ board, edit, show: liveChange, sceneChanged, stateChanged: emitState });
+  const images = createBoardImages({
+    board,
+    edit,
+    size,
+    view: () => view,
+    startNew,
+    dragging: () => gesture.kind !== "none",
+    placeFor,
+    addSelected,
+    show: liveChange,
+    croppingId: () => (tool instanceof SelectTool ? tool.croppingId() : null),
+    sceneChanged,
+    stateChanged: emitState,
+  });
 
   function objectById(id: string): BoardObject | undefined {
     return board.objects.find((o) => o.id === id);
@@ -914,121 +909,50 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.selectionChanged();
   }
 
-  /** Where new things go: under the pointer when it is over the board, else the middle. */
-  function placeForNew(): [number, number] {
-    const [sx, sy] = pointer ?? [size.width / 2, size.height / 2];
+  const clipboard = createBoardClipboard({
+    board,
+    selection,
+    pictures: images.pictures,
+    diagrams,
+    measure,
+    style: () => style,
+    dragging: () => gesture.kind !== "none",
+    finishWriting: () => tool.finish?.(),
+    placeFor,
+    addSelected,
+    addFiles: images.addFiles,
+    remove: (ids) => run(remove(board.objects, ids)),
+  });
+
+  /** Where new things go: at the page point `at`, else under the pointer when it is over the
+   * board, else in the middle. */
+  function placeFor(at?: { clientX: number; clientY: number }): [number, number] {
+    const [sx, sy] = at ? [at.clientX - size.left, at.clientY - size.top] : (pointer ?? [size.width / 2, size.height / 2]);
     return toCanvas(view, sx, sy);
   }
 
-  async function insertDiagram(source?: string): Promise<void> {
-    if (gesture.kind !== "none") return;
+  /** Ends what is open for writing, before something new is made; false during a drag. */
+  function startNew(): boolean {
+    if (gesture.kind !== "none") return false;
     tool.finish?.();
     endEdit();
-    const [x, y] = placeForNew();
+    return true;
+  }
+
+  async function insertDiagram(source?: string): Promise<void> {
+    if (!startNew()) return;
+    const [x, y] = placeFor();
     const diagram = await diagrams.create(x, y, source);
     if (gesture.kind !== "none") return;
     addSelected([diagram]);
     context.openDiagramEditor(diagram.id);
   }
 
-  /** A text object with `text` in the style of new texts. */
-  function newText(text: string, x: number, y: number): TextObject {
-    return { id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color, ...(style.textMarkdown && { markdown: true }) };
-  }
-
-  /** Pasted text becomes a diagram when Mermaid reads it as one, else a text (clipboard spec). */
-  async function pasteText(text: string, x: number, y: number): Promise<void> {
-    addSelected([(await diagrams.isDiagram(text)) ? await diagrams.create(x, y, text) : newText(text, x, y)]);
-  }
-
-  // --- images (images spec) ---------------------------------------------------------------
-
-  const pictures = new Pictures(() => {
-    sceneChanged();
-    emitState();
-  });
-  let pictureSettings: PictureSettings = { ...DEFAULT_PICTURE_SETTINGS };
-  let lastPicture: EncodeReport | null = null;
-  const messageListeners = new Set<(message: string) => void>();
-
-  const pictureLook: PictureLook = (o) => {
-    const state = pictures.state(o.picture);
-    return state.kind === "ready" ? state.image : null;
-  };
-
-  function say(message: string): void {
-    for (const listener of messageListeners) listener(message);
-  }
-
-  function imageInfo(o: ImageObject): ImageInfo {
-    const picture = pictures.get(o.picture);
-    return {
-      id: o.id,
-      name: o.name ?? "",
-      description: o.description ?? "",
-      fit: fitOf(o),
-      cropping: tool instanceof SelectTool && tool.croppingId() === o.id,
-      picture: picture ? { width: picture.width, height: picture.height, type: picture.type, bytes: picture.bytes.length } : null,
-    };
-  }
-
-  async function addPictures(files: Blob[], at?: { clientX: number; clientY: number }): Promise<void> {
-    if (files.length === 0 || gesture.kind !== "none") return;
-    tool.finish?.();
-    endEdit();
-    const [cx, cy] = at ? toCanvas(view, at.clientX - size.left, at.clientY - size.top) : placeForNew();
-    const made: { name: string; w: number; h: number }[] = [];
-    let unreadable = 0;
-    let tooLarge = 0;
-    let tooManyPixels = 0;
-    for (const file of files) {
-      const result = await encodePicture(file, pictureSettings);
-      if (result.report) lastPicture = result.report;
-      if ("error" in result) {
-        if (result.error === "unreadable") unreadable++;
-        else if (result.error === "too-many-pixels") tooManyPixels++;
-        else tooLarge++;
-        continue;
-      }
-      pictures.add(result.picture);
-      const { original } = result.report!;
-      made.push({ name: result.picture.name, ...newImageSize(original.width, original.height, size.dpr, view.zoom, size.width, size.height) });
-    }
-    emitState();
-    if (unreadable) say(unreadable === 1 && files.length === 1 ? "The picture cannot be read." : "Some pictures cannot be read.");
-    if (tooManyPixels) say(`The picture has more than ${MAX_PASTED_PIXELS / 1_000_000} million pixels, so it was not added.`);
-    if (tooLarge) say(`The picture is larger than ${Math.floor(pictureSettings.maxBytes / 1048576)} MB, even made smaller, so it was not added.`);
-    if (made.length === 0 || gesture.kind !== "none") return;
-    // One picture centred on the point; several in a row from it, centred on it vertically.
-    let x = made.length === 1 ? cx - made[0].w / 2 : cx;
-    const added: ImageObject[] = made.map((m) => {
-      // A new image keeps its proportions (images spec, "New images keep their proportions").
-      const image: ImageObject = { id: newId(), type: "image", x, y: cy - m.h / 2, w: m.w, h: m.h, picture: m.name, keepRatio: true };
-      x += m.w + PICTURE_GAP;
-      return image;
-    });
-    addSelected(added);
-  }
-
-  /** Where the picture of `o` is seen now, for Crop to start from. */
-  function seenPicture(o: ImageObject): Box {
-    const picture = pictures.get(o.picture);
-    return pictureBox(o, picture?.width ?? 0, picture?.height ?? 0);
-  }
+  // --- how an image's picture sits (images spec) --------------------------------------------
 
   function setImageFit(fit: ImageFit, ids: string[]): void {
     endCrop();
-    const wanted = new Set(ids);
-    const groups = new Groups(board.objects);
-    const items = board.objects.flatMap((o) => {
-      if (o.type !== "image" || !wanted.has(o.id) || groups.locked(o.id) || fitOf(o) === fit) return [];
-      const after: ImageObject = fit === "crop" ? croppedTo(o, seenPicture(o)) : { ...o };
-      if (fit !== "crop") delete after.crop;
-      if (fit === "fit") after.fit = "fit";
-      else if (fit === "fill") delete after.fit;
-      return [{ before: o, after }];
-    });
-    if (items.length) run({ kind: "update", items });
+    run(images.refit(fit, ids));
     if (fit === "crop" && ids.length === 1) cropImage(ids[0]);
   }
 
@@ -1041,16 +965,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function resetCrop(): void {
     if (tool instanceof SelectTool) tool.resetCrop();
-  }
-
-  function setImageFields(fields: { name?: string; description?: string }): void {
-    const o = edit.object("image");
-    if (!o) return;
-    const next: ImageObject = { ...o };
-    if (fields.name !== undefined) next.name = fields.name.slice(0, MAX_IMAGE_NAME);
-    if (fields.description !== undefined) next.description = fields.description.slice(0, MAX_IMAGE_DESCRIPTION);
-    if (next.name === o.name && next.description === o.description) return;
-    liveChange(next);
   }
 
   // --- the view -----------------------------------------------------------------------
@@ -1078,7 +992,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function onPointerDown(e: PointerEvent): void {
     if (gesture.kind !== "none") return;
     context.targetHovered(null);
-    const pan = e.button === 1 || (e.button === 0 && spaceDown);
+    const pan = e.button === 1 || (e.button === 0 && keyboard.space());
     if (!pan && e.button !== 0) return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
@@ -1142,179 +1056,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setView(zoomAt(view, ...screenPoint(e), wheelZoomFactor(pixels)), true);
   }
 
-  /** Whether a key or clipboard event belongs to something other than the board: a text field,
-   * or a dialog, where Escape, Delete or a letter must not change the board (board-export
-   * spec, "Keys in the dialog"). */
-  function notForBoard(target: EventTarget | null): boolean {
-    if (!(target instanceof HTMLElement)) return false;
-    if (target.closest("dialog")) return true;
-    if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
-    return target instanceof HTMLInputElement && !["range", "checkbox", "radio", "button"].includes(target.type);
-  }
-
-  // --- clipboard (clipboard spec) ---------------------------------------------------------
-  // The document's copy, cut and paste events work without a secure context, unlike
-  // navigator.clipboard, and a paste from the Windows clipboard history arrives as one too.
-
-  function selectedObjects(): BoardObject[] {
-    return board.objects.filter((o) => selection.has(o.id));
-  }
-
-  /** The objects `ids` and what the frames among them hold, in drawing order. */
-  function wholeObjects(ids: Iterable<string>): BoardObject[] {
-    const all = withContents(board.objects, ids);
-    return board.objects.filter((o) => all.has(o.id));
-  }
-
-  /** The objects copyObjects asks the copy event to write in place of the selection, until it
-   * has written them. */
-  let copying: Set<string> | null = null;
-
-  /** Writes the selection, or the objects of copyObjects, to the clipboard of `e`; false when
-   * there is nothing to copy. */
-  function copy(e: ClipboardEvent): boolean {
-    const wanted = copying;
-    copying = null;
-    if ((!wanted && notForBoard(e.target)) || !e.clipboardData || gesture.kind !== "none") return false;
-    const objects = wholeObjects(wanted ?? selection);
-    if (objects.length === 0) return false;
-    const { text, html } = toClipboard(new Groups(board.objects).forCopy(objects), (name) => pictures.get(name));
-    e.clipboardData.setData("text/plain", text);
-    e.clipboardData.setData("text/html", html);
-    e.preventDefault();
-    return true;
-  }
-
-  function onCopy(e: ClipboardEvent): void {
-    copy(e);
-  }
-
-  function onCut(e: ClipboardEvent): void {
-    if (copy(e)) deleteSelection();
-  }
-
-  /** Copies the objects `ids` from a click: the copy command fires the copy event, which works
-   * without a secure context, unlike navigator.clipboard. A cut command is not used, since
-   * browsers fire no cut event without text to cut; removing the objects does that part. */
-  function copyObjects(ids: string[], cut: boolean): void {
-    if (gesture.kind !== "none") return;
-    const wanted = new Set(ids);
-    copying = wanted;
-    document.execCommand("copy");
-    const copied = copying === null;
-    copying = null;
-    if (copied && cut) run(remove(board.objects, wanted));
-  }
-
-  /** Copies of the objects `ids` to the right of them, selected (clipboard spec, "Duplicate").
-   * An image's copy uses the same picture, which the picture store and the room have already. */
-  function duplicate(ids: string[]): void {
-    if (gesture.kind !== "none") return;
-    tool.finish?.();
-    const copies = duplicatesOf(new Groups(board.objects).forCopy(wholeObjects(ids)), measure);
-    if (copies.length) addSelected(copies);
-  }
-
-  function onPaste(e: ClipboardEvent): void {
-    // A field takes the paste itself (spec: "Paste while writing").
-    if (notForBoard(e.target) || !e.clipboardData || gesture.kind !== "none") return;
-    const [x, y] = placeForNew();
-    const content = fromHtml(e.clipboardData.getData("text/html"));
-    if (content) {
-      e.preventDefault();
-      for (const picture of content.pictures) pictures.add(picture);
-      addSelected(copiesAt(content.objects, x, y, measure));
-      return;
-    }
-    // A picture wins over text; a picture given only as an address in HTML is not loaded
-    // (images spec, "Paste a picture"; ADR-6HK9Y204).
-    const files = [...e.clipboardData.files].filter((f) => PICTURE_FILE_TYPES.includes(f.type));
-    if (files.length) {
-      e.preventDefault();
-      void addPictures(files);
-      return;
-    }
-    const text = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n").replace(/\s+$/, "");
-    if (!text.trim()) return;
-    e.preventDefault();
-    // Only text of more than one word goes to Mermaid, which takes a moment; a word is added at once.
-    if (worthAsking(text)) void pasteText(text, x, y);
-    else addSelected([newText(text, x, y)]);
-  }
-
-  function setAlt(alt: boolean): void {
-    if (alt === altDown) return;
-    altDown = alt;
-    tool.altChanged?.(alt);
-    updateCursor();
-  }
-
-  /** What a key does; false leaves the key to the browser. */
-  type KeyCommand = (e: KeyboardEvent) => false | void;
-
-  /** The keys with Ctrl on Windows and Linux or Command on macOS, with "shift+" for Shift. */
-  const chordKeys: Record<string, KeyCommand> = {
-    z: undo,
-    "shift+z": redo,
-    y: redo,
-    a: () => (gesture.kind === "none" ? selectAll() : false),
-    d: () => duplicate([...selection]),
-    // Taken as Ctrl+D is, so the browser's bookmark dialog never opens over the board
-    // (clipboard spec, "Duplicate").
-    "shift+d": () => {},
-    g: () => arrangeObjects("group"),
-    "shift+g": () => arrangeObjects("ungroup"),
-    "shift+l": () => arrangeObjects(state().selection.locked ? "unlock" : "lock"),
-  };
-
   /** Ends cropping (images spec), and shows the shared board if it changed nothing; false when
    * nothing was being cropped. */
   function endCrop(): boolean {
     if (!(tool instanceof SelectTool && tool.endCrop())) return false;
     settle();
     return true;
-  }
-
-  /** The keys without Ctrl, besides those of the tools; Shift makes no difference but where the
-   * command reads it. */
-  const plainKeys: Record<string, KeyCommand> = {
-    escape: () => {
-      if (endCrop()) return;
-      endOffer();
-      selectOutwards();
-      return false;
-    },
-    delete: deleteSelection,
-    backspace: deleteSelection,
-    m: () => void insertDiagram(),
-    g: () => setGrid({ on: !board.grid().on }),
-    pageup: (e) => arrangeObjects(e.shiftKey ? "forward" : "front"),
-    pagedown: (e) => arrangeObjects(e.shiftKey ? "backward" : "back"),
-    enter: (e) => (e.shiftKey ? false : endCrop() ? undefined : offeredArrow !== null ? writeOffered(e) : writeSelected()),
-    // The shape tool with the ellipse (tool-selection spec, "A key for each tool").
-    o: () => {
-      chooseShape("ellipse");
-      setTool("shape");
-    },
-  };
-
-  /** The keys with Alt that align, and with Shift distribute, by the letter on the key; on macOS
-   * Option changes what the key types, so there its place on the keyboard counts. */
-  const altKeys: Record<string, AlignCommand> = {
-    a: "left",
-    h: "center",
-    d: "right",
-    w: "top",
-    v: "middle",
-    s: "bottom",
-    "shift+h": "across",
-    "shift+v": "down",
-  };
-
-  function altCommand(e: KeyboardEvent): AlignCommand | undefined {
-    const typed = e.key.toLowerCase();
-    const key = /^[a-z]$/.test(typed) ? typed : e.code.replace("Key", "").toLowerCase();
-    return altKeys[e.shiftKey ? `shift+${key}` : key];
   }
 
   /** Opens the one selected shape, connector, note, text or frame's name for writing (selection spec, "Enter to write");
@@ -1325,70 +1072,40 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool.writeText(selected[0].id);
   }
 
-  /** Opens the arrow that words are offered for; false for Enter on a button, such as one of the
-   * words, which presses it. */
-  function writeOffered(e?: KeyboardEvent): false | void {
+  /** Opens the arrow that words are offered for; false when there is none. */
+  function writeOffered(): false | void {
     const id = offeredArrow;
     if (id === null || !(tool instanceof ShapeTool) || gesture.kind !== "none") return false;
-    if (e?.target instanceof HTMLButtonElement) return false;
     endOffer();
     tool.write(id);
   }
 
-  function onKeyDown(e: KeyboardEvent): void {
-    if (notForBoard(e.target)) return;
-    if (e.key === "Shift") tool.shiftChanged?.(true);
-    if (e.key === "Alt") {
-      // Keeps Firefox from showing its menu bar when Alt is released.
-      e.preventDefault();
-      setAlt(true);
-      return;
-    }
-    if (e.code === "Space") {
-      e.preventDefault();
-      if (!spaceDown) {
-        spaceDown = true;
-        updateCursor();
-      }
-      return;
-    }
-    if (e.altKey && !e.ctrlKey && !e.metaKey && selection.size > 0) {
-      const command = altCommand(e);
-      if (command) {
-        // Also with nothing to align, so that the browser's own Alt keys stay out of it.
-        e.preventDefault();
-        alignObjects(command);
-        return;
-      }
-    }
-    const key = e.key.toLowerCase();
-    const chord = (e.ctrlKey || e.metaKey) && !e.altKey;
-    if (!chord && (e.altKey || e.ctrlKey || e.metaKey || gesture.kind !== "none")) return;
-    const command = chord ? chordKeys[e.shiftKey ? `shift+${key}` : key] : plainKeys[key];
-    if (command) {
-      if (command(e) !== false) e.preventDefault();
-      return;
-    }
-    if (!chord && TOOL_KEYS[key]) {
-      e.preventDefault();
-      setTool(TOOL_KEYS[key]);
-    }
-  }
-
-  function onKeyUp(e: KeyboardEvent): void {
-    if (e.key === "Shift") tool.shiftChanged?.(false);
-    if (e.key === "Alt") setAlt(false);
-    if (e.code !== "Space") return;
-    spaceDown = false;
-    updateCursor();
-  }
-
-  function onBlur(): void {
-    spaceDown = false;
-    tool.shiftChanged?.(false);
-    setAlt(false);
-    updateCursor();
-  }
+  const keyboard = createKeyboard({
+    tool: () => tool,
+    dragging: () => gesture.kind !== "none",
+    cursorChanged: updateCursor,
+    board: {
+      setTool,
+      chooseShape,
+      undo,
+      redo,
+      selected: () => selection.size > 0,
+      locked: () => state().selection.locked,
+      selectAll,
+      selectOutwards,
+      deleteSelection,
+      duplicate: () => clipboard.duplicate([...selection]),
+      arrange: arrangeObjects,
+      align: alignObjects,
+      insertDiagram: () => void insertDiagram(),
+      toggleGrid: () => setGrid({ on: !board.grid().on }),
+      writeSelected,
+      offering: () => offeredArrow !== null,
+      writeOffered,
+      endOffer,
+      endCrop,
+    },
+  });
 
   const preventDefault = (e: Event) => e.preventDefault();
   // A middle-button press would start the browser's autoscroll on Windows.
@@ -1413,14 +1130,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.targetHovered(null);
   };
   canvas.addEventListener("pointerleave", onPointerLeave);
-  document.addEventListener("copy", onCopy);
-  document.addEventListener("cut", onCut);
-  document.addEventListener("paste", onPaste);
   // On the container, so the wheel also zooms over the text field.
   container.addEventListener("wheel", onWheel, { passive: false });
-  window.addEventListener("keydown", onKeyDown);
-  window.addEventListener("keyup", onKeyUp);
-  window.addEventListener("blur", onBlur);
   updateCursor();
 
   return {
@@ -1540,8 +1251,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     arrange: arrangeObjects,
     align: alignObjects,
-    duplicate,
-    copyObjects,
+    duplicate: clipboard.duplicate,
+    copyObjects: clipboard.copyObjects,
     writeText(id, place) {
       const target = objectById(id);
       if (gesture.kind !== "none" || !target || !holdsText(target) || new Groups(board.objects).locked(id)) return;
@@ -1585,17 +1296,17 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     exportImage(format, background) {
       if (gesture.kind === "none") tool.finish?.();
       endEdit();
-      const objects = selection.size ? wholeObjects(selection) : [...board.objects];
+      const objects = selection.size ? clipboard.wholeObjects(selection) : [...board.objects];
       if (objects.length === 0) return null;
       // Every diagram is drawn, or has failed, and every picture is there or missing, before
       // the image is made.
       const drawn = Promise.all(
-        objects.flatMap((o): Promise<unknown>[] => (o.type === "mermaid" ? [diagrams.whenDone(o.source)] : o.type === "image" ? [pictures.whenSettled(o.picture)] : [])),
+        objects.flatMap((o): Promise<unknown>[] => (o.type === "mermaid" ? [diagrams.whenDone(o.source)] : o.type === "image" ? [images.pictures.whenSettled(o.picture)] : [])),
       );
       if (format === "svg")
-        return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => pictures.get(name))!], { type: "image/svg+xml" }));
+        return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => images.pictures.get(name))!], { type: "image/svg+xml" }));
       return drawn.then(() => {
-        const canvas = drawPng(objects, measure, background, diagrams.look, pictureLook)!;
+        const canvas = drawPng(objects, measure, background, diagrams.look, images.look)!;
         return new Promise<Blob>((resolve, reject) =>
           canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not draw the image."))), "image/png"),
         );
@@ -1676,32 +1387,21 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const o = objectById(id);
       return o?.type === "mermaid" ? diagrams.look(o).kind : null;
     },
-    pictures,
-    addPictures,
-    setPictureSettings(next) {
-      pictureSettings = { ...pictureSettings, ...next };
-    },
-    getPictureSettings() {
-      return { ...pictureSettings };
-    },
+    pictures: images.pictures,
+    addPictures: images.addFiles,
+    setPictureSettings: images.setSettings,
+    getPictureSettings: images.getSettings,
     editImage: (id) => beginEdit(id, "image"),
-    setImageFields,
+    setImageFields: images.setFields,
     setImageFit,
     cropImage,
     resetCrop,
-    onMessage(listener) {
-      messageListeners.add(listener);
-      return () => messageListeners.delete(listener);
-    },
+    onMessage: images.onMessage,
     destroy() {
       tool.finish?.();
       container.removeEventListener("wheel", onWheel);
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
-      window.removeEventListener("blur", onBlur);
-      document.removeEventListener("copy", onCopy);
-      document.removeEventListener("cut", onCut);
-      document.removeEventListener("paste", onPaste);
+      keyboard.destroy();
+      clipboard.destroy();
       layers.destroy();
       viewListeners.clear();
       stateListeners.clear();
@@ -1710,7 +1410,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       targetListeners.clear();
       changeListeners.clear();
       userViewListeners.clear();
-      messageListeners.clear();
+      images.destroy();
     },
   };
 }
