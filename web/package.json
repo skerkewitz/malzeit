@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@mermaid-js/diagram-mindmap": "13.0.0",
+    "@mermaid-js/language-service": "13.0.0",
     "@noble/hashes": "2.5.1",
     "mermaid": "13.0.0"
   }
