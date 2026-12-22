@@ -25,7 +25,8 @@ about 95% of the time.
 **Place a control by how often it is used.** What is used all the time is closest to the work:
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
 sits at the edge: zoom and undo at the bottom left, the inspector on the right. What is used a
-few times a session goes into the menu at the top left: open, save, export, a new board or room.
+few times a session goes into the menu at the top left: open, save, export, a legend, a new board or room, and
+the help on what shapes mean.
 The version is the menu's last item, with the longer one on the server's page `/info`.
 
 **One button for a family of tools.** All shapes share one toolbar button with one key,
@@ -47,7 +48,8 @@ pen's row.
 **Shapes by what they mean, then the plain ones.** Wherever a shape is chosen, the seven with a meaning
 come first, under "What happens" and "What exists", and the plain shapes below. The headings teach the
 difference while people pick. The tool's row and the quick bar's menu write the names out; the inspector and
-the menu at an arrow's end have icons with tooltips, because they have less room.
+the menu at an arrow's end have icons with tooltips, because they have less room. The tooltip of a shape with a meaning says in a sentence
+what it stands for, the same sentence as in the help and in a legend.
 
 The words in the connector tool's row are the one part that is about an object already drawn: a click
 puts a word on the arrow drawn last. They are grey while there is none, so that nothing moves when they

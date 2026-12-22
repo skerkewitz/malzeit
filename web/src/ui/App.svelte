@@ -29,6 +29,7 @@
   import ReplaceDialog from "./ReplaceDialog.svelte";
   import TextConflictDialog from "./TextConflictDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
+  import MeaningsDialog from "./MeaningsDialog.svelte";
   import NameDialog from "./NameDialog.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
   import OutdatedDialog from "./OutdatedDialog.svelte";
@@ -159,6 +160,8 @@
   let stageHeight = $state(0);
   /** Whether the export dialog is open. */
   let exporting = $state(false);
+  /** Whether the help on what shapes and words mean is open. */
+  let explaining = $state(false);
   /** The background of exported images, kept for the page visit (board-export spec). */
   let background: Background = $state("white");
   // Writing images to the clipboard needs a secure context, such as localhost (board-export
@@ -388,6 +391,20 @@
     exporting = true;
   }
 
+  /** Opens the help, or puts a legend onto the board (shape-meanings spec). */
+  function openMeanings(): void {
+    if (!engine || engine.busy()) return;
+    engine.finishWriting();
+    explaining = true;
+  }
+
+  function insertLegend(): void {
+    if (!engine || engine.busy()) return;
+    engine.finishWriting();
+    if (!engine.insertLegend()) message = "Nothing on this board has a meaning yet, so there is nothing for a legend to explain.";
+    else if (room.following) rooms.follow(null);
+  }
+
   function exportAs(action: ExportAction | null): void {
     exporting = false;
     const image = action && engine?.exportImage(action === "svg" ? "svg" : "png", background);
@@ -588,6 +605,8 @@
       onopen={chooseFile}
       onsave={save}
       onexport={openExport}
+      onlegend={insertLegend}
+      onmeanings={openMeanings}
       onnew={() => void startNew()}
       onrename={rename}
     />
@@ -677,6 +696,15 @@
 {/if}
 {#if room.phase === "gone"}
   <RoomGoneDialog hasCopy={room.hasCopy} onanswer={(answer) => void rooms.answerGone(answer)} />
+{/if}
+{#if explaining && engine}
+  <MeaningsDialog
+    {engine}
+    onanswer={(answer) => {
+      explaining = false;
+      if (answer === "legend") insertLegend();
+    }}
+  />
 {/if}
 {#if exporting}
   <ExportDialog selected={engineState.selection.count} bind:background canCopy={canCopyImage} onanswer={exportAs} />

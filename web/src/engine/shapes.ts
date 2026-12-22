@@ -23,23 +23,38 @@ export const SHAPE_KINDS: readonly { kind: ShapeEntry; name: string }[] = [
   { kind: "cloud", name: "Cloud" },
 ];
 
+/** A shape in the help, with the text in it. */
+export interface Example {
+  kind: ShapeEntry;
+  text: string;
+}
+
+export interface Meaning {
+  kind: ShapeEntry;
+  name: string;
+  /** What it stands for, in one sentence without its full stop. */
+  says: string;
+  /** The text of the example in the help. */
+  example: string;
+}
+
 /** The shapes with a meaning, under the headings the chooser shows them (shape-meanings spec). */
-export const SHAPE_MEANINGS: readonly { name: string; shapes: readonly { kind: ShapeEntry; name: string }[] }[] = [
+export const SHAPE_MEANINGS: readonly { name: string; shapes: readonly Meaning[] }[] = [
   {
     name: "What happens",
     shapes: [
-      { kind: "start", name: "Start / end" },
-      { kind: "step", name: "Step" },
-      { kind: "decision", name: "Decision" },
+      { kind: "start", name: "Start / end", says: "Where the flow begins or ends", example: "Order received" },
+      { kind: "step", name: "Step", says: "Something that is done", example: "Pack the order" },
+      { kind: "decision", name: "Decision", says: "A question; each arrow that leaves it is an answer", example: "In stock?" },
     ],
   },
   {
     name: "What exists",
     shapes: [
-      { kind: "person", name: "Person" },
-      { kind: "system", name: "System" },
-      { kind: "store", name: "Data store" },
-      { kind: "document", name: "Document" },
+      { kind: "person", name: "Person", says: "Someone who takes part", example: "Customer" },
+      { kind: "system", name: "System", says: "A program or service that does something", example: "Shop" },
+      { kind: "store", name: "Data store", says: "Where data is kept", example: "Orders" },
+      { kind: "document", name: "Document", says: "Something written that is read or passed on", example: "Invoice" },
     ],
   },
 ];

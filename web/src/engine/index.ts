@@ -1,3 +1,5 @@
+export { ARROW_RULE, ARROW_WORDS } from "./arrowWords";
+export { exampleOfShape, exampleOfWord } from "./legend";
 export { connectorTextSize } from "./connectorText";
 export { DIAGRAM_TYPES } from "./diagramTypes";
 export { MIN_TO_ALIGN, MIN_TO_DISTRIBUTE, type AlignCommand } from "./align";

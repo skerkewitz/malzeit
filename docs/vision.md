@@ -89,7 +89,7 @@ change, in this order, because each builds on the ones before:
 
 | Area | Second version |
 |---|---|
-| Shapes | More shapes (diamond, cylinder, cloud, rounded box), fill, dashed and dotted outlines, text inside shapes. Built; from 0.10.0 a shape can have a meaning, such as step, decision or system |
+| Shapes | More shapes (diamond, cylinder, cloud, rounded box), fill, dashed and dotted outlines, text inside shapes. Built; from 0.10.0 a shape can have a meaning, such as step, decision or system, with a help dialog and a legend for exported pictures |
 | Connectors | Line and arrow become one connector: an optional head at either end in eight shapes, solid, dashed or dotted, straight, as an elbow or curved. Built; in 0.3.1 straight and curved connectors run through any number of control points, and dragging a stuck connector reshapes it instead of tearing it off; from 0.3.2 every segment of an elbow can be moved, so that it goes round things; from 0.9.0 a connector carries a text on its line and one at each end, and seven words such as "calls" and "reads" are offered for a new arrow, so that it says what it means (ADR-6HXDHHVG); dots around the selected shape or note add the next one with its arrow in one click or drag, and ends snap to the middles of an object's sides (ADR-6HXW913W) |
 | Arranging | Group, lock, bring to front or back. Built |
 | Layout | Align, distribute, snap, grid. Built |

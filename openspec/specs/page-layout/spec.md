@@ -28,8 +28,8 @@ notices.
 - **THEN** the quick bar is gone and the pen's row shows
 
 ### Requirement: The menu
-A menu button at the top left SHALL open a menu with Open, Save, Export and New board, in a room
-New room instead of New board, and last About malzeit (see "The version in the menu"), each item
+A menu button at the top left SHALL open a menu with Open, Save, Export, Insert legend and New board,
+in a room New room instead of New board, What shapes mean (see `shape-meanings` for both), and last About malzeit (see "The version in the menu"), each item
 showing its key where it has one. Choosing an item
 SHALL do what its key does, where it has one (see `board-files`, `board-export`, `rooms`) and close the menu.
 Escape or a click elsewhere SHALL close the menu without doing anything.

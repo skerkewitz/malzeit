@@ -14,6 +14,7 @@ import { isFrame, joins } from "./frames";
 import type { Grid } from "./grid";
 import { Groups } from "./groups";
 import { createKeyboard } from "./keyboard";
+import { legendFor } from "./legend";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
@@ -280,6 +281,12 @@ export interface Engine {
    * middle of the board, selects it and asks for its editor (mermaid-diagrams spec, "Insert a
    * diagram"). */
   insertDiagram(source?: string): Promise<void>;
+  /** Adds a legend of the meanings on the board below everything on it, as one change, and brings it
+   * into view; false when nothing on the board has a meaning (shape-meanings spec, "Insert a legend"). */
+  insertLegend(): boolean;
+  /** A canvas with `objects`, which need not be on the board, drawn as the board draws them, at two
+   * pixels per board unit. */
+  draw(objects: BoardObject[]): HTMLCanvasElement | null;
   /** Calls `listener` with the patches of each change the user makes: every recorded change,
    * undo and redo, in the order made. Returns a function to stop. */
   onChange(listener: (patches: Patch[]) => void): () => void;
@@ -1352,6 +1359,17 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       });
     },
     insertDiagram,
+    insertLegend() {
+      const legend = legendFor(board.objects, measure);
+      if (!run(add(board.objects, legend))) return false;
+      const { x, y, w, h } = boundsOf(legend, measure)!;
+      // Within the margin that showAll leaves, where the controls are.
+      const [left, top] = toCanvas(view, SHOW_ALL_MARGIN, SHOW_ALL_MARGIN);
+      const [right, bottom] = toCanvas(view, size.width - SHOW_ALL_MARGIN, size.height - SHOW_ALL_MARGIN);
+      if (x < left || y < top || x + w > right || y + h > bottom) this.showAll();
+      return true;
+    },
+    draw: (objects) => drawPng(objects, measure, "transparent"),
     setSnapToObjects,
     setKeepFirst,
     setGrid,
