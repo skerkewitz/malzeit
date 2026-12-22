@@ -1,17 +1,18 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
 import { applyOp, Board, touchedIds, type Change, type Op } from "./board";
-import { align, alignable, fixedUnit, type AlignCommand } from "./align";
+import { align, alignable, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
 import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
 import { add, type FrameChanges, label, reframe, remove, replaceAll, restyle, styleAfter, type StyleChanges } from "./commands";
-import { connectorTexts, type ConnectorLabel, type Writing } from "./connectorText";
+import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
 import { EditSession } from "./editSession";
-import { frameAt, isFrame, joins, withContents } from "./frames";
+import { isFrame, joins, withContents } from "./frames";
 import type { Grid } from "./grid";
 import { Groups } from "./groups";
 import { newId } from "./ids";
+import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
@@ -19,18 +20,17 @@ import { croppedTo, fitOf, MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, pictureBox } f
 import { Diagrams, fitInto, MAX_SOURCE, redrawn, STARTER_SOURCE, worthAsking, type Drawing, type DrawingShift } from "./mermaid";
 import { DEFAULT_PICTURE_SETTINGS, encodePicture, MAX_PASTED_PIXELS, newImageSize, Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import type { DiagramLook } from "./painter";
-import { drawObject, type PictureLook } from "./render";
+import type { PictureLook } from "./render";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { Selection } from "./selection";
-import { drawGrid, gridStep, MIN_STROKE_TARGET, SNAP_REACH, snapBoxes, type GridLines, type GridsAt, type SnapTargets } from "./snap";
-import { bands, shown, type LayoutGrid } from "./layoutGrid";
-import { DEFAULT_STYLE, headsFor, rewidened, widthOf, type ConnectorStyle, type Style } from "./style";
+import { MIN_STROKE_TARGET, snapBoxes } from "./snap";
+import type { LayoutGrid } from "./layoutGrid";
+import { DEFAULT_STYLE, headsFor, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
-import { drawSelection } from "./tools/handles";
 import { NoteTool } from "./tools/note";
 import { PenTool } from "./tools/pen";
 import { SelectTool } from "./tools/select";
@@ -38,15 +38,14 @@ import { ShapeTool } from "./tools/shape";
 import { ConnectorWriter } from "./tools/connectorText";
 import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
-import { bounds, boundsOf, type Box } from "./transform";
+import { boundsOf, type Box } from "./transform";
 import { resolvedText, type TextConflict } from "./tools/textWatch";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
-import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, TextTarget, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextObject, TextPlace, View } from "./types";
+import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextObject, TextPlace, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -401,7 +400,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const viewListeners = new Set<(view: View) => void>();
   const stateListeners = new Set<(state: EngineState) => void>();
   const boardListeners = new Set<() => void>();
-  const drawnListeners = new Set<() => void>();
   const editorListeners = new Set<DiagramEditorListener>();
   const targetListeners = new Set<(hover: TargetHover | null) => void>();
   /** What was last told to targetListeners, as text, "" for nothing. */
@@ -409,32 +407,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const conflictListeners = new Set<(conflict: TextConflict) => void>();
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
-  let others: Other[] = [];
-  /** Where each other person's pointer is drawn: it glides towards where it is. */
-  const glide = new Map<string, { x: number; y: number }>();
-  let lastLiveFrame = 0;
   let gesture: Gesture = { kind: "none" };
   let spaceDown = false;
   /** Where the pointer is over the canvas, in screen pixels, or null when it is elsewhere. */
   let pointer: [number, number] | null = null;
   let altDown = false;
-  let width = 0;
-  let height = 0;
-  let dpr = 1;
-  let left = 0;
-  let top = 0;
-  let sceneDirty = true;
-  let liveDirty = true;
-  let frame = 0;
-
-  const scene = makeCanvas();
-  const live = makeCanvas();
-  live.style.touchAction = "none";
-  container.append(scene, live);
-  const sceneCtx = scene.getContext("2d")!;
-  // desynchronized lowers the delay between drawing and the screen where browsers support it.
-  const liveCtx = (live.getContext("2d", { desynchronized: true }) ?? live.getContext("2d"))!;
-
   // One context for measuring text, shared by hit testing and the text field.
   const measureCtx = document.createElement("canvas").getContext("2d")!;
   const measure: Measure = (line, size, style) => {
@@ -442,6 +419,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (measureCtx.font !== font) measureCtx.font = font;
     return measureCtx.measureText(line).width;
   };
+  const layers = createLayers(container, {
+    board,
+    selection,
+    editing,
+    measure,
+    view: () => view,
+    tool: () => tool,
+    writing: (id) => connectorWriter.writing(id),
+    keepFirst: () => keepFirst,
+    diagram: (o) => look(o),
+    picture: (o) => pictureLook(o),
+  });
+  const { canvas, size, visibleArea, sceneChanged, liveChanged } = layers;
+
   // How far the canvas puts the alphabetic baseline below the top it draws text from, so that
   // SVG text, which is placed by its baseline, lines up with the board.
   const ascent: Ascent = (size) => {
@@ -455,12 +446,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const offset = fromBaseline - fromTop;
     return Number.isFinite(offset) ? offset : 0.8 * size;
   };
-
-  function makeCanvas(): HTMLCanvasElement {
-    const canvas = document.createElement("canvas");
-    Object.assign(canvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", display: "block" });
-    return canvas;
-  }
 
   // --- tools --------------------------------------------------------------------------
 
@@ -481,7 +466,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     recognition: () => recognition,
     snapTargets: (moving, frame = false) => ({
       boxes: snapToObjects ? snapBoxes(board.objects, moving, visibleArea(), MIN_STROKE_TARGET / view.zoom, measure) : [],
-      grid: gridFor(frame || board.objects.some((o) => isFrame(o) && moving.has(o.id))),
+      grid: layers.gridFor(frame || board.objects.some((o) => isFrame(o) && moving.has(o.id))),
     }),
     changeCount: () => ownChanges,
     commit(op: Op) {
@@ -492,17 +477,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       recordWithFollowUps(op);
     },
     sceneChanged,
-    previewChanged() {
-      liveDirty = true;
-      schedule();
-    },
+    previewChanged: liveChanged,
     measure,
     editing,
     container,
     selection,
     selectionChanged() {
-      liveDirty = true;
-      schedule();
+      liveChanged();
       emitState();
     },
     openForWriting(type, p) {
@@ -557,7 +538,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (target) {
         const { x, y, w, h } = target.box;
         const [sx, sy] = toScreen(view, x, y);
-        hover = { target, rect: { x: sx + left, y: sy + top, w: w * view.zoom, h: h * view.zoom } };
+        hover = { target, rect: { x: sx + size.left, y: sy + size.top, w: w * view.zoom, h: h * view.zoom } };
       }
       for (const listener of targetListeners) listener(hover);
     },
@@ -601,15 +582,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool.altChanged?.(altDown);
     if (name !== "select" && name !== "lasso") clearSelection();
     updateCursor();
-    liveDirty = true;
-    schedule();
+    liveChanged();
     emitState();
   }
 
   function updateCursor(): void {
-    if (gesture.kind === "pan") live.style.cursor = "grabbing";
-    else if (spaceDown && gesture.kind === "none") live.style.cursor = "grab";
-    else live.style.cursor = tool.cursor;
+    if (gesture.kind === "pan") canvas.style.cursor = "grabbing";
+    else if (spaceDown && gesture.kind === "none") canvas.style.cursor = "grab";
+    else canvas.style.cursor = tool.cursor;
   }
 
   function state(): EngineState {
@@ -726,8 +706,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** After a change to the board: drop selected ids that are gone, redraw, report. */
   function boardChanged(): void {
-    // The outline of someone writing follows the object (presence spec, "Who is writing").
-    if (others.some((o) => o.editing !== null)) liveDirty = true;
     const present = new Set(board.objects.map((o) => o.id));
     for (const id of selection) if (!present.has(id)) selection.delete(id);
     // The arrow that words are offered for is gone, or someone locked it.
@@ -736,7 +714,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const free = new Groups(board.objects).free(selection);
     if (free.size > 0) for (const id of selection) if (!free.has(id)) selection.delete(id);
     sceneChanged();
-    liveDirty = true;
+    liveChanged();
     emitState();
   }
 
@@ -762,18 +740,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return true;
   }
 
-  /** The width the width control shows while it is dragged, and on what. */
-  let widthShown: { width: number; ids: Set<string> } | null = null;
-
-  function previewWidth(width: number | null, ids?: string[]): void {
-    const next = width === null ? null : widthOf(width);
-    if (next === null && widthShown === null) return;
-    widthShown = next === null ? null : { width: next, ids: new Set(ids ?? selection) };
-    sceneChanged();
-  }
-
   function applyStyle(changes: StyleChanges, ids?: string[]): void {
-    if (changes.width !== undefined) previewWidth(null);
+    if (changes.width !== undefined) layers.previewWidth(null, []);
     const forNotes = selection.size ? selectedObjects().every((o) => o.type === "note") : toolName === "note";
     run(restyle(board.objects, ids ? new Set(ids) : selection, changes, measure));
     if (ids) return;
@@ -813,40 +781,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function setGrid(changes: Partial<Grid>): void {
     run({ kind: "grid", changes });
-  }
-
-  /** The board's grid as it shows, or null while it is off. */
-  function boardGrid(): GridLines | null {
-    const grid = board.grid();
-    return grid.on ? { step: gridStep(grid.step, view.zoom), x: 0, y: 0 } : null;
-  }
-
-  /** The visible grids of `frame` to snap to: its finest squares, from its top left corner, and
-   * the edges of its columns and rows (frames spec). */
-  function frameGrids(frame: FrameObject): GridsAt {
-    const grids = shown(frame.grids);
-    const steps = grids.flatMap((g) => (g.kind === "squares" ? [g.step] : []));
-    const edges = (kind: "columns" | "rows") =>
-      grids.flatMap((g) => (g.kind === kind ? bands(g, kind === "columns" ? frame.x : frame.y, kind === "columns" ? frame.w : frame.h).flat() : []));
-    return {
-      squares: steps.length ? { step: gridStep(Math.min(...steps), view.zoom), x: frame.x, y: frame.y } : null,
-      lines: { x: edges("columns"), y: edges("rows") },
-      reach: SNAP_REACH / view.zoom,
-    };
-  }
-
-  /** The grids at a point: those of the frame there, or the board's, which is also that of
-   * frames themselves (`ofBoard`). */
-  function gridFor(ofBoard: boolean): SnapTargets["grid"] {
-    return (x, y) => {
-      const frame = ofBoard ? null : frameAt(board.objects, x, y);
-      return frame ? frameGrids(frame) : { squares: boardGrid(), lines: { x: [], y: [] }, reach: 0 };
-    };
-  }
-
-  /** The part of the board the canvas shows. */
-  function visibleArea(): Area {
-    return { x: view.x, y: view.y, w: width / view.zoom, h: height / view.zoom };
   }
 
   /** Escape: from inside a group back to the whole group, else nothing selected. */
@@ -960,7 +894,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function liveChange(after: BoardObject): void {
     if (!edit.change(after)) return;
     sceneChanged();
-    liveDirty = true;
+    liveChanged();
     emitState();
   }
 
@@ -1011,7 +945,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (edit.id === null) return;
     edit.revert();
     sceneChanged();
-    liveDirty = true;
+    liveChanged();
     emitState();
   }
 
@@ -1046,7 +980,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** Where new things go: under the pointer when it is over the board, else the middle. */
   function placeForNew(): [number, number] {
-    const [sx, sy] = pointer ?? [width / 2, height / 2];
+    const [sx, sy] = pointer ?? [size.width / 2, size.height / 2];
     return toCanvas(view, sx, sy);
   }
 
@@ -1109,7 +1043,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (files.length === 0 || gesture.kind !== "none") return;
     tool.finish?.();
     endEdit();
-    const [cx, cy] = at ? toCanvas(view, at.clientX - left, at.clientY - top) : placeForNew();
+    const [cx, cy] = at ? toCanvas(view, at.clientX - size.left, at.clientY - size.top) : placeForNew();
     const made: { name: string; w: number; h: number }[] = [];
     let unreadable = 0;
     let tooLarge = 0;
@@ -1125,7 +1059,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       }
       pictures.add(result.picture);
       const { original } = result.report!;
-      made.push({ name: result.picture.name, ...newImageSize(original.width, original.height, dpr, view.zoom, width, height) });
+      made.push({ name: result.picture.name, ...newImageSize(original.width, original.height, size.dpr, view.zoom, size.width, size.height) });
     }
     emitState();
     if (unreadable) say(unreadable === 1 && files.length === 1 ? "The picture cannot be read." : "Some pictures cannot be read.");
@@ -1186,169 +1120,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     liveChange(next);
   }
 
-  // --- size and drawing ---------------------------------------------------------------
-
-  function resize(): void {
-    const rect = container.getBoundingClientRect();
-    left = rect.left;
-    top = rect.top;
-    width = rect.width;
-    height = rect.height;
-    dpr = window.devicePixelRatio || 1;
-    for (const canvas of [scene, live]) {
-      canvas.width = Math.max(1, Math.round(width * dpr));
-      canvas.height = Math.max(1, Math.round(height * dpr));
-    }
-    sceneDirty = liveDirty = true;
-    schedule();
-  }
-
-  function schedule(): void {
-    if (!frame) frame = requestAnimationFrame(render);
-  }
-
-  function sceneChanged(): void {
-    sceneDirty = true;
-    schedule();
-  }
-
-  function render(): void {
-    frame = 0;
-    const drew = sceneDirty || liveDirty;
-    draw();
-    if (drew) for (const listener of drawnListeners) listener();
-  }
-
-  function draw(): void {
-    if (sceneDirty) {
-      sceneDirty = false;
-      prepare(sceneCtx);
-      const grid = boardGrid();
-      if (grid) drawGrid(sceneCtx, visibleArea(), grid, view.zoom, dpr);
-      // What the others are drawing, dragging or erasing shows in place (shared-board spec).
-      const replaced = new Map<string, BoardObject>();
-      const hidden = new Set<string>();
-      for (const other of others) {
-        for (const o of other.progress.objects) replaced.set(o.id, o);
-        for (const id of other.progress.hidden) hidden.add(id);
-      }
-      // How connectors are drawn follows from the objects as drawn, also while they are dragged.
-      deriveConnectors(
-        board.objects.map((o) => replaced.get(o.id) ?? o).concat([...replaced.values()].filter((o) => !board.objects.some((b) => b.id === o.id))),
-        measure,
-      );
-      const drawIt = (shown: BoardObject, withoutText: boolean | Writing = false) => {
-        const o = widthShown && widthShown.ids.has(shown.id) ? rewidened(shown, widthShown.width) : shown;
-        drawObject(sceneCtx, o, measure, withoutText, look, pictureLook, view.zoom);
-        if (isFrame(o)) drawFrameGrid(o);
-      };
-      const drawAll = (objects: readonly BoardObject[]) => {
-        for (const object of objects) {
-          const theirs = replaced.get(object.id);
-          replaced.delete(object.id);
-          if (hidden.has(object.id)) continue;
-          // An object being written in a field: a text is left out, the others drawn without theirs.
-          if (!editing.has(object.id)) drawIt(theirs ?? object);
-          else if (object.type !== "text") drawIt(object, connectorWriter.writing(object.id) ?? true);
-        }
-      };
-      // The frames first, those the others are drawing included: they lie below everything.
-      const above = board.objects.findIndex((o) => !isFrame(o));
-      const frames = above < 0 ? board.objects.length : above;
-      drawAll(board.objects.slice(0, frames));
-      for (const o of [...replaced.values()].filter(isFrame)) {
-        replaced.delete(o.id);
-        drawIt(o);
-      }
-      drawAll(board.objects.slice(frames));
-      for (const o of replaced.values()) drawIt(o);
-    }
-    if (liveDirty) {
-      liveDirty = false;
-      prepare(liveCtx);
-      tool.preview(liveCtx);
-      drawSelection(liveCtx, board.objects, selection, keepFirst ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom);
-      drawPointers();
-    }
-  }
-
-  /** Draws the visible grids of `o` in their order over what of it is in view, inside its edge:
-   * squares as lines, columns and rows as bands (frames spec, "How a frame's grids look"). */
-  function drawFrameGrid(o: FrameObject): void {
-    const grids = shown(o.grids);
-    if (!grids.length) return;
-    const area = visibleArea();
-    const inset = 1 / view.zoom;
-    const x = Math.max(area.x, o.x + inset);
-    const y = Math.max(area.y, o.y + inset);
-    const w = Math.min(area.x + area.w, o.x + o.w - inset) - x;
-    const h = Math.min(area.y + area.h, o.y + o.h - inset) - y;
-    if (w > 0 && h > 0) for (const grid of grids) drawLayoutGrid(o, grid, { x, y, w, h });
-  }
-
-  function drawLayoutGrid(o: FrameObject, grid: LayoutGrid, clip: Area): void {
-    if (grid.kind === "squares") {
-      drawGrid(sceneCtx, clip, { step: gridStep(grid.step, view.zoom), x: o.x, y: o.y }, view.zoom, dpr, grid.color, grid.opacity);
-      return;
-    }
-    const ctx = sceneCtx;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(clip.x, clip.y, clip.w, clip.h);
-    ctx.clip();
-    ctx.fillStyle = grid.color;
-    ctx.globalAlpha = grid.opacity;
-    if (grid.kind === "columns") for (const [a, b] of bands(grid, o.x, o.w)) ctx.fillRect(a, o.y, b - a, o.h);
-    else for (const [a, b] of bands(grid, o.y, o.h)) ctx.fillRect(o.x, a, o.w, b - a);
-    ctx.restore();
-  }
-
-  /** Draws the others' pointers in screen pixels, gliding each towards its latest place, and
-   * asks for another frame while one is still on its way. */
-  function drawPointers(): void {
-    const now = performance.now();
-    const dt = lastLiveFrame ? Math.min(100, now - lastLiveFrame) : 16;
-    lastLiveFrame = now;
-    const step = 1 - Math.exp(-dt / POINTER_GLIDE);
-    let moving = false;
-    liveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    for (const other of others) {
-      const o = other.editing === null ? undefined : objectById(other.editing);
-      if (!o) continue;
-      const box = bounds(o, measure);
-      drawWriting(liveCtx, { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom, w: box.w * view.zoom, h: box.h * view.zoom }, other.name, other.color);
-    }
-    for (const other of others) {
-      if (!other.pointer) {
-        glide.delete(other.id);
-        continue;
-      }
-      let at = glide.get(other.id);
-      if (!at) glide.set(other.id, (at = { ...other.pointer }));
-      at.x += (other.pointer.x - at.x) * step;
-      at.y += (other.pointer.y - at.y) * step;
-      if (Math.hypot(other.pointer.x - at.x, other.pointer.y - at.y) * view.zoom > 0.5) moving = true;
-      else Object.assign(at, other.pointer);
-      drawPointer(liveCtx, (at.x - view.x) * view.zoom, (at.y - view.y) * view.zoom, other.name, other.color);
-    }
-    if (moving) {
-      liveDirty = true;
-      schedule();
-    } else lastLiveFrame = 0;
-  }
-
-  /** Clears the context and maps canvas units to device pixels for the current view. */
-  function prepare(ctx: CanvasRenderingContext2D): void {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    const scale = dpr * view.zoom;
-    ctx.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
-  }
+  // --- the view -----------------------------------------------------------------------
 
   function setView(next: View, byUser = false): void {
     view = next;
-    sceneDirty = liveDirty = true;
-    schedule();
+    sceneChanged();
+    liveChanged();
     tool.viewChanged?.();
     for (const listener of viewListeners) listener(view);
     if (byUser) for (const listener of userViewListeners) listener();
@@ -1357,7 +1134,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   // --- input --------------------------------------------------------------------------
 
   function screenPoint(e: PointerEvent | WheelEvent): [number, number] {
-    return [e.clientX - left, e.clientY - top];
+    return [e.clientX - size.left, e.clientY - size.top];
   }
 
   function canvasPoint(e: PointerEvent): Point {
@@ -1371,7 +1148,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const pan = e.button === 1 || (e.button === 0 && spaceDown);
     if (!pan && e.button !== 0) return;
     e.preventDefault();
-    live.setPointerCapture(e.pointerId);
+    canvas.setPointerCapture(e.pointerId);
     if (pan) {
       const [sx, sy] = screenPoint(e);
       gesture = { kind: "pan", pointerId: e.pointerId, lastX: sx, lastY: sy };
@@ -1419,8 +1196,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     updateCursor();
     // A frame after every drag, also a pan that changed nothing at its end, so that controls
     // that step aside during a drag come back (onDrawn).
-    liveDirty = true;
-    schedule();
+    liveChanged();
   }
 
   function onWheel(e: WheelEvent): void {
@@ -1428,7 +1204,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     e.preventDefault();
     // The link moves away from under its tooltip; the next move finds it again.
     context.targetHovered(null);
-    const pixels = wheelPixels(e.deltaY, e.deltaMode, height);
+    const pixels = wheelPixels(e.deltaY, e.deltaMode, size.height);
     if (pixels === 0) return;
     setView(zoomAt(view, ...screenPoint(e), wheelZoomFactor(pixels)), true);
   }
@@ -1687,23 +1463,23 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (e.button === 1) e.preventDefault();
   };
 
-  live.addEventListener("pointerdown", onPointerDown);
-  live.addEventListener("pointermove", onPointerMove);
-  live.addEventListener("pointerup", onPointerUp);
-  live.addEventListener("pointercancel", onPointerUp);
-  live.addEventListener("contextmenu", preventDefault);
-  live.addEventListener("mousedown", onMouseDown);
-  live.addEventListener("auxclick", preventDefault);
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerUp);
+  canvas.addEventListener("contextmenu", preventDefault);
+  canvas.addEventListener("mousedown", onMouseDown);
+  canvas.addEventListener("auxclick", preventDefault);
   const onDoubleClick = (e: MouseEvent) => {
-    const [x, y] = toCanvas(view, e.clientX - left, e.clientY - top);
+    const [x, y] = toCanvas(view, e.clientX - size.left, e.clientY - size.top);
     tool.doubleClick?.({ x, y });
   };
-  live.addEventListener("dblclick", onDoubleClick);
+  canvas.addEventListener("dblclick", onDoubleClick);
   const onPointerLeave = () => {
     pointer = null;
     context.targetHovered(null);
   };
-  live.addEventListener("pointerleave", onPointerLeave);
+  canvas.addEventListener("pointerleave", onPointerLeave);
   document.addEventListener("copy", onCopy);
   document.addEventListener("cut", onCut);
   document.addEventListener("paste", onPaste);
@@ -1712,12 +1488,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
-  const observer = new ResizeObserver(resize);
-  observer.observe(container);
-  // The device pixel ratio changes with the browser's zoom and when the window moves to
-  // another screen; the container's size does not always change with it.
-  window.addEventListener("resize", resize);
-  resize();
   updateCursor();
 
   return {
@@ -1735,11 +1505,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     setTool,
     applyStyle,
-    previewWidth,
+    previewWidth(width, ids) {
+      layers.previewWidth(width, ids ?? selection);
+    },
     undo,
     redo,
     resetZoom() {
-      setView(zoomTo(view, width / 2, height / 2, 1), true);
+      setView(zoomTo(view, size.width / 2, size.height / 2, 1), true);
     },
     onViewChange(listener) {
       viewListeners.add(listener);
@@ -1792,8 +1564,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         return;
       }
       const fit = (room: number, size: number) => (size > 0 ? (room - 2 * SHOW_ALL_MARGIN) / size : Infinity);
-      const zoom = clampZoom(Math.min(1, fit(width, box.w), fit(height, box.h)));
-      setView({ x: box.x + box.w / 2 - width / 2 / zoom, y: box.y + box.h / 2 - height / 2 / zoom, zoom });
+      const zoom = clampZoom(Math.min(1, fit(size.width, box.w), fit(size.height, box.h)));
+      setView({ x: box.x + box.w / 2 - size.width / 2 / zoom, y: box.y + box.h / 2 - size.height / 2 / zoom, zoom });
     },
     getView() {
       return { ...view };
@@ -1876,10 +1648,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       boardListeners.add(listener);
       return () => boardListeners.delete(listener);
     },
-    onDrawn(listener) {
-      drawnListeners.add(listener);
-      return () => drawnListeners.delete(listener);
-    },
+    onDrawn: layers.onDrawn,
     exportImage(format, background) {
       if (gesture.kind === "none") tool.finish?.();
       endEdit();
@@ -1934,14 +1703,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         hidden: live.hidden,
       };
     },
-    setOthers(next) {
-      // A pointer that moved redraws only the live layer; the board waits for work in progress.
-      if (progressChanged(others, next)) sceneDirty = true;
-      others = next;
-      for (const id of glide.keys()) if (!others.some((o) => o.id === id)) glide.delete(id);
-      liveDirty = true;
-      schedule();
-    },
+    setOthers: layers.setOthers,
     pointerPosition() {
       if (!pointer) return null;
       const [x, y] = toCanvas(view, ...pointer);
@@ -1949,9 +1711,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     visibleArea,
     showArea(area) {
-      if (![area.x, area.y, area.w, area.h].every(Number.isFinite) || area.w <= 0 || area.h <= 0 || width <= 0 || height <= 0) return;
-      const zoom = clampZoom(Math.min(width / area.w, height / area.h));
-      setView({ x: area.x + area.w / 2 - width / 2 / zoom, y: area.y + area.h / 2 - height / 2 / zoom, zoom });
+      if (![area.x, area.y, area.w, area.h].every(Number.isFinite) || area.w <= 0 || area.h <= 0 || size.width <= 0 || size.height <= 0) return;
+      const zoom = clampZoom(Math.min(size.width / area.w, size.height / area.h));
+      setView({ x: area.x + area.w / 2 - size.width / 2 / zoom, y: area.y + area.h / 2 - size.height / 2 / zoom, zoom });
     },
     onUserView(listener) {
       userViewListeners.add(listener);
@@ -2001,18 +1763,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     destroy() {
       tool.finish?.();
-      cancelAnimationFrame(frame);
-      observer.disconnect();
       container.removeEventListener("wheel", onWheel);
-      window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("copy", onCopy);
       document.removeEventListener("cut", onCut);
       document.removeEventListener("paste", onPaste);
-      scene.remove();
-      live.remove();
+      layers.destroy();
       viewListeners.clear();
       stateListeners.clear();
       boardListeners.clear();
