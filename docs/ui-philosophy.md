@@ -28,14 +28,14 @@ sits at the edge: zoom and undo at the bottom left, the inspector on the right. 
 few times a session goes into the menu at the top left: open, save, export, a new board or room.
 The version is the menu's last item, with the longer one on the server's page `/info`.
 
-**One button for a family of tools.** The six shapes, with Square and Circle, share one toolbar button with one key,
+**One button for a family of tools.** All shapes share one toolbar button with one key,
 `R`: the button shows the shape last chosen. Line and arrow share the connector button the same
 way: `L` and `A` pick it with Line or Arrow, and it shows the one last chosen.
 The toolbar stays short, and a sketch that needs many boxes of one kind needs one choice.
 
 **The active tool's choices in a row below the toolbar.** While the pen, the shape tool or the
 connector tool is active, a second row hangs centred below the toolbar, in the look of a
-floating panel, with that tool's choices all visible: the six shapes, Square and Circle; Line, Arrow, the three
+floating panel, with that tool's choices all visible: the shapes; Line, Arrow, the three
 routes for new connectors and the words for arrows; the pen's six colours, its width and the recognition switch. One
 click picks, the chosen ones look pressed, and the row goes away with another tool. The small
 arrow beside the pen, shape and connector buttons picks the tool and so opens its row; it
@@ -43,6 +43,11 @@ opens no menu. The row is a shortcut to the inspector's tool section, which stay
 view: both show the same style, and fills, outlines and heads are only in the inspector. The
 recognition switch is one switch shown in two places, at the end of the toolbar and in the
 pen's row.
+
+**Shapes by what they mean, then the plain ones.** Wherever a shape is chosen, the seven with a meaning
+come first, under "What happens" and "What exists", and the plain shapes below. The headings teach the
+difference while people pick. The tool's row and the quick bar's menu write the names out; the inspector and
+the menu at an arrow's end have icons with tooltips, because they have less room.
 
 The words in the connector tool's row are the one part that is about an object already drawn: a click
 puts a word on the arrow drawn last. They are grey while there is none, so that nothing moves when they

@@ -15,7 +15,7 @@
   import ChoiceRow from "./ChoiceRow.svelte";
   import Icon from "./Icon.svelte";
   import type { StyleChoice } from "./styleChoice";
-  import { ALIGNS, CORNERS, DASHES, ENDS, FILLS, FITS, headIcon, KINDS, LINE_COLORS, nameOf, NOTE_FILLS, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS } from "./styleLists";
+  import { ALIGNS, CORNERS, DASHES, ENDS, FILLS, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, LINE_COLORS, nameOf, NOTE_FILLS, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -121,8 +121,8 @@
 
 {#if choice.kind && layout === "bar"}
   {#if shape && choice.onlyShapes}
-    <ChoiceMenu label="Shape" tip={{ label: "Shape", detail: nameOf(KINDS, shape.kind) }} items={KINDS} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} triggerClass="ui-icon-btn ui-small menu-btn">
-      {#snippet trigger()}<Icon name={shape?.kind ?? "shapes"} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
+    <ChoiceMenu label="Shape" tip={{ label: "Shape", detail: nameOf(KINDS, shape.kind) }} groups={KIND_GROUPS} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} triggerClass="ui-icon-btn ui-small menu-btn">
+      {#snippet trigger()}<Icon name={kindIcon(shape?.kind ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
     {const fill = $derived(shape.fill)}
     <ChoiceMenu label="Fill" tip={{ label: "Fill", detail: fillName(fill) }} items={FILLS} selected={fill} onpick={pickFill} triggerClass="ui-icon-btn ui-small menu-btn">
@@ -167,10 +167,12 @@
   {/if}
 {:else if choice.kind}
   {#if shape}
-    <div class="ui-row style-row">
-      <span class="ui-key">Shape</span>
-      <ChoiceRow label="Shape" look="fours" iconSize={15} items={KINDS} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} />
-    </div>
+    {#each KIND_GROUPS as group, i (group.name)}
+      <div class="ui-row style-row">
+        <span class="ui-key">{["Happens", "Exists", "Plain"][i]}</span>
+        <ChoiceRow label={group.name} look="fours" iconSize={15} items={group.items} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} />
+      </div>
+    {/each}
   {/if}
   <div class="ui-row style-row">
     <span class="ui-key">{choice.kind === "note" ? "Fill" : "Colour"}</span>

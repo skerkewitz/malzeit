@@ -14,3 +14,9 @@ export interface Choice<T extends string | number = string> {
   /** Its name for screen readers in a row, when `name` alone does not say enough. */
   spoken?: string;
 }
+
+/** Choices under a heading. */
+export interface ChoiceGroup<T extends string | number = string> {
+  name: string;
+  items: readonly Choice<T>[];
+}

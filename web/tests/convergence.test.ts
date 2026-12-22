@@ -979,7 +979,8 @@ const WIDE = [1.5, 3, 6];
 const SIZES = TEXT_SIZES.map((s) => s.value);
 const SAID = ["todo", "ask Anna", "two\nlines", "- [ ] a\n- [ ] b\n- [x] c", "- [ ] b\n- [ ] a"];
 const WORDS = ["", ...SAID];
-const KINDS_OF_SHAPE = SHAPE_KINDS.map((k) => k.kind).filter(isShapeKind);
+const KINDS_OF_SHAPE = [...SHAPE_KINDS.map((k) => k.kind).filter(isShapeKind), "person" as const, "document" as const];
+const MEANT = ["start", "step", "decision", "system", "store"] as const;
 const RADII_KEPT: (number | [number, number, number, number])[] = [8, 9999, [0, 30, 0, 30]];
 /** Fills as the page stores them: the ones it offers, and one with transparency. */
 const FILLS = [...FILL_COLORS.map((c) => c.value), "#d0ebff80"];
@@ -1156,6 +1157,7 @@ class Generator {
         if (r.chance(0.2)) shape.textSize = r.pick(TEXT_SIZES_KEPT);
         if (r.chance(0.2)) shape.fit = r.pick(FITS);
         if (shape.shape === "rect" && r.chance(0.3)) shape.radius = r.pick(RADII_KEPT);
+        if (r.chance(0.2)) shape.meaning = r.pick(MEANT);
         return shape;
       }
       case "line": {
@@ -1224,6 +1226,8 @@ class Generator {
           { textSize: r.pick([...TEXT_SIZES_KEPT, null]) },
           { fit: r.pick([...FITS, null]) },
           { radius: r.pick([...RADII_KEPT, null]) },
+          { meaning: r.pick([...MEANT, null]) },
+          { shape: "diamond", radius: null, meaning: "decision" },
         ]);
       case "mermaid":
         return r.chance(0.7) ? { source: r.pick(SOURCES) } : this.moved(o, others);

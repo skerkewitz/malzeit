@@ -240,7 +240,7 @@ test.describe("arrows from two strokes", () => {
 
   test("Something else in between: the line stays a line and the head stays a stroke", async ({ board }) => {
     await board.press("r");
-    await board.drag([[200, 100], [300, 200]]);
+    await board.drag([[200, 200], [300, 300]]);
     await board.press("p");
     await board.drag([[570, 380], [601, 401], [570, 422]], { steps: 6 });
     expect(await types(board)).toEqual(["line", "rect", "stroke"]);

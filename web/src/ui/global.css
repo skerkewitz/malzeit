@@ -439,6 +439,14 @@ textarea.ui-field {
   cursor: default;
 }
 
+/* The heading over some of the choices, as over the shapes with a meaning. */
+.ui-group-title {
+  display: block;
+  color: var(--ui-text-2);
+  font-size: var(--ui-small);
+  white-space: nowrap;
+}
+
 /* The tooltip of a control (tooltip.svelte.ts): a panel like the others, with an arrow at its control. */
 .ui-tooltip {
   position: fixed;
