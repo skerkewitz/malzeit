@@ -14,7 +14,8 @@
 
 <script lang="ts">
   // A button that opens a small menu of choices below or above it, such as the shapes on the tool bar's
-  // shape button and the kind and fill in the quick bar. Picking one closes the menu; so do
+  // shape button and the kind, fill and line colour in the quick bar. It opens below, or above
+  // when there is no room below and more above. Picking one closes the menu; so do
   // Escape, wherever the focus is, and a press outside it. The focus stays where it was, so a
   // text being written does not end.
   import type { Snippet } from "svelte";
@@ -46,6 +47,21 @@
   } = $props();
 
   let root: HTMLElement | undefined = $state();
+  /** Whether the menu opens above the button: asked for, or no room below. */
+  let up = $state(false);
+
+  /** The height of one item, and of the menu's padding with the gap to the button. */
+  const ITEM_HEIGHT = 30;
+  const PADDING = 14;
+
+  function toggle(e: MouseEvent): void {
+    if (!open) {
+      const button = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const below = window.innerHeight - button.bottom;
+      up = above || (below < items.length * ITEM_HEIGHT + PADDING && button.top > below);
+    }
+    open = !open;
+  }
 
   function pick(value: string): void {
     open = false;
@@ -77,12 +93,12 @@
     aria-haspopup="menu"
     aria-expanded={open}
     onmousedown={keepFocus}
-    onclick={() => (open = !open)}
+    onclick={toggle}
   >
     {@render trigger()}
   </button>
   {#if open}
-    <div class="menu ui-panel" class:above role="menu" aria-label={label}>
+    <div class="menu ui-panel" class:above={up} role="menu" aria-label={label}>
       {#each items as item (item.value)}
         <button type="button" role="menuitemradio" aria-checked={selected === item.value} aria-label={item.name} onmousedown={keepFocus} onclick={() => pick(item.value)}>
           {#if item.icon}<Icon name={item.icon} size={18} />{/if}
