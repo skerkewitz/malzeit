@@ -119,7 +119,11 @@ export class NoteTool extends WritingTool {
       objects.push(note);
       id = note.id;
     }
-    const field = new EditField(this.ctx.container, this, { label: "Note", wrap: true });
+    const field = new EditField(this.ctx.container, this, {
+      label: "Note",
+      wrap: true,
+      markdownKeys: () => this.current(id)?.markdown === true,
+    });
     this.editing = { field, id, original, watch: original ? new TextWatch(id, original.text, field, this.ctx) : null };
     this.ctx.editing.add(id);
     this.ctx.sceneChanged();
