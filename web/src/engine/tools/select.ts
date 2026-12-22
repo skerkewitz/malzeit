@@ -7,6 +7,7 @@ import { isFrame, joins, withContents } from "../frames";
 import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
+import { noteLinkAt } from "../note";
 import { definitionOf, keepsRatio } from "../objects";
 import { onTitle } from "../objects/frame";
 import { croppedTo, pictureBox, windowed } from "../objects/image";
@@ -46,6 +47,9 @@ type Drag =
   /** The picture of the image being cropped, moved (no `corner`) or scaled by a corner about
    * the opposite one, `anchor` (images spec, "Cropping"). */
   | { kind: "picture"; start: Point; original: ImageObject; at: Box; corner: Point | null; anchor: Point }
+  /** Ctrl or Cmd pressed on a link in a note: a release within a click opens it (sticky-notes
+   * spec, "Opening a link"; ADR-6HWPPGJK). */
+  | { kind: "link"; start: Point; href: string }
   | { kind: "box"; start: Point; end: Point; add: boolean }
   | { kind: "lasso"; points: number[]; add: boolean };
 
@@ -95,6 +99,11 @@ export class SelectTool implements Tool {
       }
       // A press elsewhere ends cropping and does what it does.
       this.endCrop();
+    }
+    const link = (e.ctrlKey || e.metaKey) && !e.shiftKey ? this.linkAt(p) : null;
+    if (link) {
+      this.drag = { kind: "link", start: p, href: link.href };
+      return;
     }
     const handle = this.handleAt(p, e.shiftKey);
     if (handle) {
@@ -179,6 +188,8 @@ export class SelectTool implements Tool {
         drag.end = p;
         this.ctx.previewChanged();
         return;
+      case "link":
+        return;
       case "lasso":
         for (const q of points) drag.points.push(q.x, q.y);
         this.ctx.previewChanged();
@@ -206,6 +217,9 @@ export class SelectTool implements Tool {
         return;
       case "picture":
         this.ctx.previewChanged();
+        return;
+      case "link":
+        if (this.distance(drag.start, p) < CLICK_DISTANCE) this.ctx.openLink(drag.href);
         return;
       case "elbow":
         if (drag.moved) this.finishElbow(drag.original);
@@ -314,6 +328,12 @@ export class SelectTool implements Tool {
 
   hover(p: Point): void {
     const handle = this.handleAt(p, false);
+    const link = handle ? null : this.linkAt(p);
+    this.ctx.linkHovered(link);
+    if (link) {
+      this.hovered = "pointer";
+      return;
+    }
     if (handle?.kind === "resize") {
       const { corner, anchor } = handle;
       this.hovered = (corner.x - anchor.x) * (corner.y - anchor.y) > 0 ? "nwse-resize" : "nesw-resize";
@@ -477,6 +497,12 @@ export class SelectTool implements Tool {
       if (wanted(o) && (locked || !groups.locked(o.id)) && !this.ctx.editing.has(o.id) && onIt(o)) return o;
     }
     return null;
+  }
+
+  /** The link under `p` in the topmost object there, locked or not, with its run's box. */
+  private linkAt(p: Point): { href: string; box: Box } | null {
+    const target = this.objectAt(p, () => true, true);
+    return target?.type === "note" ? noteLinkAt(target, p.x, p.y, this.ctx.measure) : null;
   }
 
   /** The topmost shape that is not locked whose outline `p` is inside. */

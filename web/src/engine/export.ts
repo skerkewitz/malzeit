@@ -143,7 +143,8 @@ class SvgPainter implements Painter {
       `<g fill="${attr(color)}"${this.clip(within)} font-family="${attr(FONT_FAMILY)}">`,
       ...shown.map((r) => {
         const font = `${r.font.bold ? ' font-weight="bold"' : ""}${r.font.italic ? ' font-style="italic"' : ""}${r.font.mono ? ` font-family="${attr(MONO_FAMILY)}"` : ""}`;
-        return `<text x="${n(r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size))}" font-size="${n(r.size)}"${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
+        const element = `<text x="${n(r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size))}" font-size="${n(r.size)}"${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
+        return r.link ? `<a href="${attr(r.link)}" target="_blank" rel="noopener noreferrer">${element}</a>` : element;
       }),
       "</g>",
     );

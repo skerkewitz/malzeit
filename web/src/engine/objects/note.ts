@@ -1,5 +1,5 @@
 // A sticky note.
-import { noteLayout, noteRichLayout, noteTextTop, NOTE_PADDING, NOTE_TEXT_COLOR } from "../note";
+import { noteLayout, noteRichLayout, noteTextTop, richTop, NOTE_PADDING, NOTE_TEXT_COLOR } from "../note";
 import { drawRich } from "../richText";
 import type { NoteObject } from "../types";
 import { boxed } from "./boxed";
@@ -23,7 +23,7 @@ export const note: ObjectDefinition<NoteObject> = {
     if (withoutText || o.text === "") return;
     if (o.markdown) {
       const layout = noteRichLayout(o, measure);
-      drawRich(painter, layout, x + NOTE_PADDING, y + (h - layout.height) / 2, NOTE_TEXT_COLOR, { x, y, w, h });
+      drawRich(painter, layout, x + NOTE_PADDING, richTop(o, layout), NOTE_TEXT_COLOR, { x, y, w, h });
       return;
     }
     const { size, lines } = noteLayout(o, measure);

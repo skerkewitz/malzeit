@@ -96,7 +96,7 @@ change, in this order, because each builds on the ones before:
 | Frames | Named areas that hold the objects inside them, each with layout grids of its own: squares, columns and rows. Built |
 
 After it come shape libraries, one mechanism for wireframe pieces, BPMN and architecture shapes;
-formatted text with Markdown and links, which has begun with Markdown in sticky notes; and
+formatted text with Markdown and links, which has begun with Markdown and links in sticky notes; and
 search. UI design means sketching screens with
 low-fidelity pieces from such a library. Designing them in full (components, auto layout,
 clickable prototypes, hand-off to developers) is left to tools such as Figma.
