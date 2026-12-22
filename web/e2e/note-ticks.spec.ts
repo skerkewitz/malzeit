@@ -3,14 +3,7 @@
 import { Board, expect as expectAlone, test as alone } from "./fixtures";
 import { MindmapPage, TRIP } from "./mindmaps";
 import { expect, test, type People, type Person } from "./room";
-
-interface Placed {
-  x: number;
-  top: number;
-  layout: { lines: { top: number; height: number; size: number; marker?: { kind: string; x: number; line?: number } }[] };
-}
-
-const LIST = "- [ ] slides\n- [ ] room";
+import { boxPoint, held, LIST, tick } from "./ticks";
 
 /** Places a note centred on (400, 400), writes `text` in it, picks Select and clears the
  * selection; returns the note's id. */
@@ -24,21 +17,6 @@ async function note(board: Board, text: string): Promise<string> {
   await board.press("Escape");
   await board.press("v");
   return (await board.objects())[0]!.id;
-}
-
-/** Where the box on line `line` of the note's text is on the page. */
-async function boxPoint(board: Board, id: string, line: number): Promise<[number, number]> {
-  const { x, top, layout } = (await board.page.evaluate((id) => (window as unknown as { malzeit: { formattedText(id: string): Placed | null } }).malzeit.formattedText(id), id))!;
-  const at = layout.lines.find((l) => l.marker?.kind === "check" && l.marker.line === line)!;
-  const view = await board.view();
-  return [(x + at.marker!.x + 0.45 * at.size - view.x) * view.zoom, (top + at.top + at.height / 2 - view.y) * view.zoom];
-}
-
-async function tick(board: Board, id: string, line: number): Promise<void> {
-  const at = await boxPoint(board, id, line);
-  await board.page.keyboard.down("Control");
-  await board.click(...at);
-  await board.page.keyboard.up("Control");
 }
 
 const textOf = async (board: Board) => (await board.objects())[0]?.text;
@@ -130,18 +108,6 @@ async function pair(people: People): Promise<{ stefan: Person; anna: Person; id:
   const anna = await people.join("Anna", link);
   await anna.press("v");
   return { stefan, anna, id };
-}
-
-/** Holds back what `person` sends until the returned function is called; what the room sends them
- * still arrives. */
-async function held(person: Person): Promise<() => void> {
-  let release = () => {};
-  const gate = new Promise<void>((resolve) => (release = resolve));
-  await person.page.route("**/api/rooms/**", async (route) => {
-    if (route.request().method() === "POST") await gate;
-    await route.continue();
-  });
-  return release;
 }
 
 test("Two people tick different boxes: both ticks stay when they cross", async ({ people }) => {
