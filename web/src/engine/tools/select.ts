@@ -384,9 +384,9 @@ export class SelectTool implements Tool {
       return;
     }
     if (target.type === "mermaid") {
-      // Its source editor opens, with the diagram selected (selection spec).
+      // Its editor opens, with the diagram selected (selection spec).
       this.selectOnly(unit);
-      this.ctx.openSourceEditor(target.id);
+      this.ctx.openDiagramEditor(target.id, p);
       return;
     }
     this.writeText(target.id);

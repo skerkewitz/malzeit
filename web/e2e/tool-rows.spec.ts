@@ -100,3 +100,36 @@ test("One switch in two places: the switch in the pen's row turns the toolbar's 
   await expect(board.button("Recognise shapes")).toHaveAttribute("aria-pressed", "true");
   expect(await board.tool()).toBe("Pen");
 });
+
+// --- the diagram types ----------------------------------------------------------------------
+
+test("Open the diagram types: the Mermaid button shows the six types in place of the pen's row, and the pen stays active", async ({ board }) => {
+  await expect(board.toolRow("Pen choices")).toBeVisible();
+  await board.button("Mermaid diagram").click();
+  const types = board.toolRow("Diagram types");
+  expect(await types.getByRole("button").allTextContents()).toEqual(["Flowchart", "Mind map", "Sequence", "State", "Class", "Entity relationship"]);
+  await expect(board.toolRow("Pen choices")).toHaveCount(0);
+  await expect(board.button("Pen")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.button("Mermaid diagram")).toHaveAttribute("aria-pressed", "true");
+  expect(await board.objects()).toEqual([]);
+});
+
+test("Close the diagram types with Escape: the pen's row is back and no diagram was added", async ({ board }) => {
+  await board.button("Choose the diagram type").click();
+  await expect(board.toolRow("Diagram types")).toBeVisible();
+  await board.press("Escape");
+  await expect(board.toolRow("Diagram types")).toHaveCount(0);
+  await expect(board.toolRow("Pen choices")).toBeVisible();
+  expect(await board.objects()).toEqual([]);
+});
+
+test("the diagram types close with a second click, a press on the board, a tool's button and a tool's key", { tag: "@regression" }, async ({ board }) => {
+  const types = board.toolRow("Diagram types");
+  for (const close of [() => board.button("Mermaid diagram").click(), () => board.click(300, 500), () => board.button("Pen").click(), () => board.press("v")]) {
+    await board.button("Mermaid diagram").click();
+    await expect(types).toBeVisible();
+    await close();
+    await expect(types).toHaveCount(0);
+  }
+  expect((await board.objects()).filter((o) => o.type === "mermaid")).toEqual([]);
+});

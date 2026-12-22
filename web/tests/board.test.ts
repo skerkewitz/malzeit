@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyOp, Board, placesOf, type Op } from "../src/engine/board";
+import { EditSession } from "../src/engine/editSession";
 import type { Patch } from "../src/engine/patch";
 import type { BoardObject } from "../src/engine/types";
 
@@ -242,5 +243,29 @@ describe("ticking a box (undo-history spec, \"Ticks in the history\")", () => {
     board.receive([list("a")]);
     expect(board.undo()).toEqual([]);
     expect(text(board)).toBe("a");
+  });
+
+  it("shares the history with an edit of a diagram, also when a box is ticked while that is open", () => {
+    const map = (source: string): BoardObject => ({ id: "m", type: "mermaid", x: 200, y: 0, w: 100, h: 100, source });
+    const board = new Board();
+    board.replace([list("- [ ] a\n- [ ] b"), map("one")]);
+    const edit = new EditSession(board.objects, (line, size) => line.length * size * 0.5);
+    const seen = () => [text(board), (board.objects[1] as { source: string }).source];
+    edit.begin("m");
+    edit.change(map("two"));
+    board.tick("n", 0);
+    // The edit still shows, and is a step of its own when it ends.
+    expect(seen()).toEqual(["- [x] a\n- [ ] b", "two"]);
+    board.record(edit.end()!);
+    board.tick("n", 1);
+    const steps = [["- [ ] a\n- [ ] b", "one"], ["- [x] a\n- [ ] b", "one"], ["- [x] a\n- [ ] b", "two"], ["- [x] a\n- [x] b", "two"]];
+    for (const step of [2, 1, 0]) {
+      board.undo();
+      expect(seen()).toEqual(steps[step]);
+    }
+    for (const step of [1, 2, 3]) {
+      board.redo();
+      expect(seen()).toEqual(steps[step]);
+    }
   });
 });

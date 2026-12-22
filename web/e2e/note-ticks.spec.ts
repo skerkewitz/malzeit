@@ -1,6 +1,7 @@
 // Ticking the boxes of a checklist in a Markdown note (sticky-notes spec, "Ticking a box";
 // ADR-6HX080GS), alone and with two people in a room.
 import { Board, expect as expectAlone, test as alone } from "./fixtures";
+import { MindmapPage, TRIP } from "./mindmaps";
 import { expect, test, type People, type Person } from "./room";
 
 interface Placed {
@@ -92,6 +93,33 @@ alone("The tooltip of a box: a hand, and what the click does", async ({ board, p
   await page.mouse.move(480, 480);
   await expectAlone(tip).toBeHidden();
   await expectAlone.poll(cursor).toBe("move");
+});
+
+alone("ticks and mind map edits are undone and redone in turn, also with the mind map editor open", { tag: "@regression" }, async ({ board }) => {
+  const id = await note(board, LIST);
+  const map = new MindmapPage(board);
+  await tick(board, id, 0);
+  await map.open(TRIP, 740, 560);
+  await map.pick("Food");
+  await board.press("Enter");
+  await board.page.keyboard.type("Hotel");
+  await board.press("Enter");
+  const more = TRIP.replace("      Lunch\n", "      Lunch\n    Hotel\n");
+  await map.expectSource(more);
+  await board.press("Escape");
+  await expectAlone(map.editor()).toHaveCount(0);
+  await tick(board, id, 1);
+  const seen = async () => [await textOf(board), await map.source()];
+  const one = "- [x] slides\n- [ ] room";
+  const both = "- [x] slides\n- [x] room";
+  expectAlone(await seen()).toEqual([both, more]);
+  await board.quickBar().getByRole("button", { name: "Edit mind map" }).click();
+  await expectAlone(map.editor()).toBeFocused();
+  for (const [key, want] of [["z", [one, more]], ["z", [one, TRIP]], ["y", [one, more]], ["y", [both, more]]] as const) {
+    await board.press(`Control+${key}`);
+    await expectAlone.poll(seen).toEqual(want);
+    await expectAlone(map.editor()).toBeVisible();
+  }
 });
 
 /** Stefan shares a board with the checklist and Anna joins; both have Select. */

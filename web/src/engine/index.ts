@@ -1,3 +1,4 @@
+export { DIAGRAM_TYPES } from "./diagramTypes";
 export { MIN_TO_ALIGN, MIN_TO_DISTRIBUTE, type AlignCommand } from "./align";
 export type { ArrangeCommand } from "./arrange";
 export {
@@ -33,6 +34,8 @@ export { cornersOf, DEFAULT_TEXT_SIZE, entryOf, FILL_COLORS, MAX_RADIUS, OUTLINE
 export { COLORS, DASH_STYLES, DEFAULT_STYLE, HEAD_SHAPES, NOTE_COLORS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS, type ConnectorStyle, type RadiusChange } from "./style";
 export type { TextConflict } from "./tools/textWatch";
 export type { ToolName } from "./tools/tool";
+export type { Drawing } from "./mermaid";
+export { canSetColors, isMindmap, mindmapColors, mindmapPalette, ownColors, setColors, setOwnColors, setPaletteColor, type MindmapColors } from "./mindmapSettings";
 export { MAX_FRAME_NAME } from "./objects/frame";
 export { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, withKind, type GridAlign, type GridKind, type LayoutGrid } from "./layoutGrid";
 export type { BoardEntry, BoardObject, DashStyle, HeadShape, Route, OutlineStyle, ShapeEntry, ShapeObject, TextAlign, TextFit, View } from "./types";

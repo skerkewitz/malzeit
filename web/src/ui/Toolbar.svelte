@@ -3,8 +3,9 @@
   // board, each with its key on the icon (tool-selection, mermaid-diagrams, shape-recognition
   // specs). The shape tool's button shows the kind it draws. The pen, the shape tool and the
   // connector tool have a small arrow that picks the tool; their choices are in the row below
-  // (ToolRow.svelte). Colours and widths are also in the quick bar and the inspector; files in
-  // the menu at the top left, zoom, undo and redo at the bottom left.
+  // (ToolRow.svelte), as are the diagram types the Mermaid button opens. Colours and widths are
+  // also in the quick bar and the inspector; files in the menu at the top left, zoom, undo and
+  // redo at the bottom left.
   import { COLORS, NOTE_COLORS, SHAPE_KINDS, TEXT_SIZES, TOOL_KEYS, type Engine, type EngineState, type ShapeEntry, type ToolName } from "../engine";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
@@ -14,13 +15,20 @@
   let {
     engine,
     state,
-    ondiagram,
+    types,
+    ontypes,
+    onpick,
     recognizing,
     onrecognize,
   }: {
     engine: Engine;
     state: EngineState;
-    ondiagram: () => void;
+    /** Whether the row of diagram types is open. */
+    types: boolean;
+    /** Opens or closes the row of diagram types. */
+    ontypes: () => void;
+    /** A tool was picked, the active one included. */
+    onpick: () => void;
     recognizing: boolean;
     onrecognize: () => void;
   } = $props();
@@ -65,6 +73,10 @@
   const iconOf = (name: ToolName, kind: ShapeEntry): IconName => (name === "shape" ? kind : name === "arrow" ? state.connectorKind : name);
   /** The tool a button stands for: the connector button for the kind last chosen. */
   const toolOf = (name: ToolName): ToolName => (name === "arrow" ? state.connectorKind : name);
+  function pick(name: ToolName): void {
+    engine.setTool(toolOf(name));
+    onpick();
+  }
   const isActive = (name: ToolName) => state.tool === name || (name === "arrow" && state.tool === "line");
   // Keeps the focus where it is, so a click on the toolbar does not end the text being written
   // through a lost focus, and Space does not press the button again.
@@ -82,24 +94,27 @@
         aria-label={tool.label}
         aria-pressed={isActive(tool.name)}
         onmousedown={keepFocus}
-        onclick={() => engine.setTool(toolOf(tool.name))}
+        onclick={() => pick(tool.name)}
       >
         <Icon name={iconOf(tool.name, state.shapeKind)} size={18} />
         <span class="key" aria-hidden="true">{keyOf[toolOf(tool.name)]}</span>
       </button>
       {#if chooserOf[tool.name]}
         <!-- Picks the tool, whose row below then shows its choices (tool-selection spec). -->
-        <button type="button" class="chooser" use:tooltip={{ label: chooserOf[tool.name] ?? "" }} aria-label={chooserOf[tool.name]} onmousedown={keepFocus} onclick={() => engine.setTool(toolOf(tool.name))}>
+        <button type="button" class="chooser" use:tooltip={{ label: chooserOf[tool.name] ?? "" }} aria-label={chooserOf[tool.name]} onmousedown={keepFocus} onclick={() => pick(tool.name)}>
           <Icon name="chevronDown" size={10} />
         </button>
       {/if}
     {/each}
   {/each}
   <span class="divider"></span>
-  <!-- Not a tool: it adds a diagram and opens its source (mermaid-diagrams spec). -->
-  <button type="button" class="tool" use:tooltip={{ label: "Mermaid diagram", key: "M" }} aria-label="Mermaid diagram" onmousedown={keepFocus} onclick={ondiagram}>
+  <!-- Not a tool: it opens the row of diagram types (tool-selection spec). -->
+  <button type="button" class="tool" use:tooltip={{ label: "Mermaid diagram", key: "M", detail: "The key adds a flowchart" }} aria-label="Mermaid diagram" aria-pressed={types} onmousedown={keepFocus} onclick={ontypes}>
     <Icon name="mermaid" size={18} />
     <span class="key" aria-hidden="true">M</span>
+  </button>
+  <button type="button" class="chooser" use:tooltip={{ label: "Choose the diagram type" }} aria-label="Choose the diagram type" aria-expanded={types} onmousedown={keepFocus} onclick={ontypes}>
+    <Icon name="chevronDown" size={10} />
   </button>
   <span class="divider"></span>
   <!-- Not a tool: it switches live shape recognition for the pen (shape-recognition spec). -->

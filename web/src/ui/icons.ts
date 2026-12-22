@@ -19,6 +19,9 @@ export const ICONS = {
   roundrect: "M7 6h10a5 5 0 0 1 5 5v2a5 5 0 0 1-5 5h-10a5 5 0 0 1-5-5v-2a5 5 0 0 1 5-5z",
   cylinder: "M3 5a9 3 0 1 0 18 0a9 3 0 1 0-18 0M3 5v14a9 3 0 0 0 18 0V5", // cylinder
   cloud: "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9", // cloud
+  shapeUnderlined: "M6 4v6a6 6 0 0 0 12 0V4M4 20L20 20", // underline
+  shapeHexagon: "M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16", // hexagon
+  shapeBang: "M12 2l2.5 4.5 5-1.5-1.5 5 4 2-4 2 1.5 5-5-1.5L12 22l-2.5-4.5-5 1.5 1.5-5-4-2 4-2-1.5-5 5 1.5z",
   cornersNone: "M2 6h20v12H2z",
   cornersSmall: "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z",
   cornersLarge: "M6 6h12a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4z",

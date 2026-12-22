@@ -6,6 +6,7 @@
     PICTURE_FILE_TYPES,
     DEFAULT_STYLE,
     boardData,
+    isMindmap,
     newBoard,
     parseBoard,
     type Background,
@@ -103,6 +104,53 @@
   function openEditor(id: string): void {
     editorNear = engine?.boxOf([id]) ?? null;
     editorFor = id;
+  }
+
+  /** The mind map edited on the board, and where the double-click was that opened it. */
+  let mindmap: { id: string; start: { x: number; y: number } | null } | null = $state.raw(null);
+  let mindmapEditor: { history(step: () => void): void } | undefined = $state();
+  /** The editor comes with Mermaid's parser, so it is loaded once a mind map is selected. */
+  const loadMindmapEditor = () => import("./MindmapEditor.svelte");
+  $effect(() => {
+    if (engineState.diagram && isMindmap(engineState.diagram.source)) void loadMindmapEditor();
+  });
+
+  /** Opens the mind map editor, or the source editor for a source that has an error. */
+  function openMindmap(id: string, start: { x: number; y: number } | null = null): void {
+    if (engineState.diagram?.id !== id) engine?.select([id]);
+    if (engineState.diagram?.id !== id || engineState.diagram.error) openEditor(id);
+    else mindmap = { id, start };
+  }
+
+  /** The editor of a diagram that was double-clicked or inserted. */
+  function openDiagram(id: string, start: { x: number; y: number } | null): void {
+    types = false;
+    if (engineState.diagram?.id === id && isMindmap(engineState.diagram.source)) openMindmap(id, start);
+    else openEditor(id);
+  }
+
+  /** Undo or redo from the page's buttons; the mind map editor finishes its own edits first. */
+  function inHistory(step: () => void): void {
+    if (mindmapEditor) mindmapEditor.history(step);
+    else step();
+  }
+
+  /** Whether the row of diagram types is open below the toolbar (tool-selection spec). */
+  let types = $state(false);
+  const tool = $derived(engineState.tool);
+  $effect(() => {
+    // A tool picked by its key closes it too.
+    void tool;
+    types = false;
+  });
+  function closeTypesOnKey(e: KeyboardEvent): void {
+    if (!types || e.key !== "Escape" || (e.target instanceof Element && e.target.closest("dialog"))) return;
+    e.preventDefault();
+    e.stopPropagation();
+    types = false;
+  }
+  function closeTypesOnPress(e: PointerEvent): void {
+    if (e.target instanceof Element && e.target.closest(".board, .mindmap")) types = false;
   }
   /** The size of the board's area, for the quick bar. */
   let stageWidth = $state(0);
@@ -635,7 +683,7 @@
       if (next.keepFirst !== engineState.keepFirst) saveKeepFirst(next.keepFirst);
       engineState = next;
     });
-    const stopEditor = created.onOpenSourceEditor(openEditor);
+    const stopEditor = created.onOpenDiagramEditor(openDiagram);
     const stopTargets = created.onTargetHover((hover) => {
       if (!hover) return tipAt(null);
       const key = keyLabel("Ctrl+click");
@@ -689,7 +737,11 @@
 </script>
 
 <svelte:window
-  onkeydowncapture={onKeyDown}
+  onkeydowncapture={(e) => {
+    closeTypesOnKey(e);
+    onKeyDown(e);
+  }}
+  onpointerdowncapture={closeTypesOnPress}
   ondragover={onDragOver}
   ondrop={onDrop}
   onpagehide={onPageHide}
@@ -700,7 +752,28 @@
 <div class="stage" style:right="{collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
   <div class="board" bind:this={board}></div>
   {#if engine}
-    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} oneditor={openEditor} onexport={openExport} />
+    {#if mindmap && board}
+      {@const { id, start } = mindmap}
+      {#await loadMindmapEditor() then { default: MindmapEditor }}
+        {#key id}
+          <MindmapEditor
+            bind:this={mindmapEditor}
+            {engine}
+            state={engineState}
+            {id}
+            {board}
+            area={{ w: stageWidth, h: stageHeight }}
+            {start}
+            onclose={() => (mindmap = null)}
+            onsource={() => {
+              openEditor(id);
+              mindmap = null;
+            }}
+          />
+        {/key}
+      {/await}
+    {/if}
+    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={openEditor} onmindmap={openMindmap} onexport={openExport} />
     <MainMenu
       {name}
       {placeholder}
@@ -711,16 +784,22 @@
       onnew={() => void startNew()}
       onrename={rename}
     />
-    <Toolbar {engine} state={engineState} ondiagram={() => engine?.insertDiagram()} {recognizing} onrecognize={toggleRecognition} />
-    <ToolRow {engine} state={engineState} {recognizing} onrecognize={toggleRecognition} />
+    <Toolbar {engine} state={engineState} {types} ontypes={() => (types = !types)} onpick={() => {
+      types = false;
+      mindmap = null;
+    }} {recognizing} onrecognize={toggleRecognition} />
+    <ToolRow {engine} state={engineState} {types} ontype={(source) => {
+      types = false;
+      void engine?.insertDiagram(source);
+    }} {recognizing} onrecognize={toggleRecognition} />
     <BottomBar
       {zoom}
       onreset={() => engine?.resetZoom()}
       onstep={zoomStep}
       canUndo={engineState.canUndo}
       canRedo={engineState.canRedo}
-      onundo={() => engine?.undo()}
-      onredo={() => engine?.redo()}
+      onundo={() => inHistory(() => engine?.undo())}
+      onredo={() => inHistory(() => engine?.redo())}
       grid={engineState.grid}
       ongrid={(changes) => engine?.setGrid(changes)}
       snapToObjects={engineState.snapToObjects}

@@ -15,7 +15,7 @@ import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
 import { croppedTo, fitOf, MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, pictureBox } from "./objects/image";
-import { Diagrams, MAX_SOURCE, STARTER_SOURCE, worthAsking, type Drawing } from "./mermaid";
+import { Diagrams, fitInto, MAX_SOURCE, redrawn, STARTER_SOURCE, worthAsking, type Drawing, type DrawingShift } from "./mermaid";
 import { DEFAULT_PICTURE_SETTINGS, encodePicture, MAX_PASTED_PIXELS, newImageSize, Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import type { DiagramLook } from "./painter";
 import { drawObject, type PictureLook } from "./render";
@@ -151,6 +151,8 @@ export interface Area {
   w: number;
   h: number;
 }
+
+type DiagramEditorListener = (id: string, at: Point | null) => void;
 
 export interface Engine {
   /** Changes the pen settings; they apply from the next stroke on. */
@@ -290,9 +292,10 @@ export interface Engine {
   /** An image of the selected objects, or of the whole board when nothing is selected, after
    * finishing an open text or note; null when there is nothing to export (board-export spec). */
   exportImage(format: "png" | "svg", background: Background): Promise<Blob> | null;
-  /** Adds a diagram with the starter source under the pointer, or in the middle of the board,
-   * selects it and asks for its source editor (mermaid-diagrams spec, "Insert a diagram"). */
-  insertDiagram(): Promise<void>;
+  /** Adds a diagram of `source`, by default the starter flowchart, under the pointer, or in the
+   * middle of the board, selects it and asks for its editor (mermaid-diagrams spec, "Insert a
+   * diagram"). */
+  insertDiagram(source?: string): Promise<void>;
   /** Calls `listener` with the patches of each change the user makes: every recorded change,
    * undo and redo, in the order made. Returns a function to stop. */
   onChange(listener: (patches: Patch[]) => void): () => void;
@@ -318,9 +321,10 @@ export interface Engine {
   /** Calls `listener` when the user pans or zooms; not for setView, showAll or showArea.
    * Returns a function to stop. */
   onUserView(listener: () => void): () => void;
-  /** Calls `listener` with a diagram's id when its source editor should open: after inserting
-   * and on a double-click. Returns a function to stop. */
-  onOpenSourceEditor(listener: (id: string) => void): () => void;
+  /** Calls `listener` with a diagram's id when its editor should open: after inserting, and on
+   * a double-click with the place of it, in pixels from the board's corner. Returns a function
+   * to stop. */
+  onOpenDiagramEditor(listener: DiagramEditorListener): () => void;
   /** Tells the link or the box of a checklist the pointer rests on, with its place in the page's
    * coordinates, or null when it leaves it, for the tooltip (sticky-notes spec, "Opening a
    * link" and "What the pointer shows on a box"). */
@@ -329,6 +333,15 @@ export interface Engine {
   editSource(id: string): void;
   /** Sets the source of the diagram being edited; the board shows it once Mermaid drew it. */
   setSource(source: string): void;
+  /** Sets the source of the diagram being edited once Mermaid drew it, together with its size
+   * and place, so that nothing jumps in between: `shift` says how far its corner moves, in the
+   * drawing's units, to keep a part of it in place. False when nothing changed, as for a source
+   * that cannot be drawn. */
+  drawSource(source: string, shift: DrawingShift): Promise<boolean>;
+  /** Puts back what the open edit changed; ending it then records nothing. */
+  revertEdit(): void;
+  /** The drawing the diagram `id` shows, and its box on the screen from the board's corner. */
+  drawingOf(id: string): { drawing: Drawing; box: Box } | null;
   /** Ends editing a source and records what changed as one step. */
   endEdit(): void;
   /** What the diagram `id` shows: its drawing, a grey box while it is drawn, or the error box;
@@ -404,7 +417,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const stateListeners = new Set<(state: EngineState) => void>();
   const boardListeners = new Set<() => void>();
   const drawnListeners = new Set<() => void>();
-  const editorListeners = new Set<(id: string) => void>();
+  const editorListeners = new Set<DiagramEditorListener>();
   const targetListeners = new Set<(hover: TargetHover | null) => void>();
   /** What was last told to targetListeners, as text, "" for nothing. */
   let hoveredTarget = "";
@@ -520,8 +533,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       selection.pick(new Set([id]));
       context.selectionChanged();
     },
-    openSourceEditor(id) {
-      for (const listener of editorListeners) listener(id);
+    openDiagramEditor(id, at) {
+      const [x, y] = at ? toScreen(view, at.x, at.y) : [0, 0];
+      for (const listener of editorListeners) listener(id, at ? { x, y } : null);
     },
     openLink(href) {
       window.open(href, "_blank", "noopener,noreferrer");
@@ -964,6 +978,26 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     sizeToDrawing(next);
   }
 
+  async function drawSource(source: string, shift: DrawingShift): Promise<boolean> {
+    const { id } = edit;
+    if (id === null || source.length > MAX_SOURCE) return false;
+    const state = await diagrams.whenDone(source);
+    const o = edit.object("mermaid");
+    const shown = o?.id === id ? lastDrawn.get(id) : undefined;
+    if (!o || !shown || o.source === source || state.kind !== "drawn") return false;
+    lastDrawn.set(id, state.drawing);
+    liveChange(redrawn(o, source, shown, state.drawing, shift));
+    return true;
+  }
+
+  function revertEdit(): void {
+    if (edit.id === null) return;
+    edit.revert();
+    sceneChanged();
+    liveDirty = true;
+    emitState();
+  }
+
   function endEdit(): void {
     if (edit.id === null) return;
     const op = edit.end();
@@ -999,15 +1033,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return toCanvas(view, sx, sy);
   }
 
-  async function insertDiagram(): Promise<void> {
+  async function insertDiagram(source = STARTER_SOURCE): Promise<void> {
     if (gesture.kind !== "none") return;
     tool.finish?.();
     endEdit();
     const [x, y] = placeForNew();
-    const diagram = await diagramAt(STARTER_SOURCE, x, y);
+    const diagram = await diagramAt(source, x, y);
     if (gesture.kind !== "none") return;
     addSelected([diagram]);
-    context.openSourceEditor(diagram.id);
+    context.openDiagramEditor(diagram.id);
   }
 
   /** A text object with `text` in the style of new texts. */
@@ -1964,7 +1998,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       userViewListeners.add(listener);
       return () => userViewListeners.delete(listener);
     },
-    onOpenSourceEditor(listener) {
+    onOpenDiagramEditor(listener) {
       editorListeners.add(listener);
       return () => editorListeners.delete(listener);
     },
@@ -1974,6 +2008,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     editSource: (id) => beginEdit(id, "mermaid"),
     setSource,
+    drawSource,
+    revertEdit,
+    drawingOf(id) {
+      const o = objectById(id);
+      const shown = o?.type === "mermaid" ? look(o) : null;
+      if (o?.type !== "mermaid" || shown?.kind !== "drawn") return null;
+      const at = fitInto(o, shown.drawing.width, shown.drawing.height);
+      const [x, y] = toScreen(view, at.x, at.y);
+      return { drawing: shown.drawing, box: { x, y, w: at.w * view.zoom, h: at.h * view.zoom } };
+    },
     endEdit,
     diagramState(id) {
       const o = objectById(id);

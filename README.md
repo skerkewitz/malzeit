@@ -97,7 +97,7 @@ segment of an elbow has a handle that moves it across; moving the first or last 
 so that an elbow can go round something, and lining a segment up with the next parallel one joins
 them. Ctrl+A selects everything that is not locked, Escape selects nothing, and Delete or
 Backspace removes the selection. A double-click opens a text or note for writing, or the
-source editor of a diagram. Ctrl+C,
+source editor of a diagram; on a mind map it opens the mind map editor. Ctrl+C,
 Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and
 from the Windows clipboard history (Windows+V); a paste lands under the pointer, and text
 from another program becomes a text, or a diagram if Mermaid reads it as one. Ctrl+D
@@ -160,7 +160,7 @@ look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z
 is one move or resize.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
-colours and the width (a text size for texts) or the note colours, Details and Crop for an image, Edit source for a diagram,
+colours and the width (a text size for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
 Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
 Duplicate, Edit text for a shape, note or text, Edit source for a diagram or Rename for a frame, Group, Ungroup or Remove frame, the four steps in the
 drawing order, Lock, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
@@ -169,12 +169,14 @@ keep it open for its own objects while you select others. A dashed line shows wh
 to. A pinned panel goes away when you unpin it (unpinning a bar closes its popovers too), pick a
 tool other than Select or Lasso, or its objects are deleted.
 
-`M` or the diagram button after the tools adds a Mermaid diagram under the pointer, a
-flowchart from "Start" to "End", and opens its source editor. The editor opens beside the
+`M` adds a Mermaid diagram under the pointer, a flowchart from "Start" to "End", and opens its
+source editor. The diagram button after the tools opens a row of types to start from: flowchart,
+mind map, sequence, state, class and entity relationship. The source editor opens beside the
 diagram, or in the middle when there is no room beside it, and dims the page; move it by its title bar, resize it at its bottom right corner, and close it with
 Close or Escape. The board redraws the diagram shortly after you stop typing. While the source
 has an error, the board keeps the last drawing and the editor shows Mermaid's message with the
-line. Every diagram type Mermaid offers works, drawn in black and white in the board's font.
+line. Every diagram type Mermaid offers works, drawn in black and white in the board's font; a
+mind map can have colours.
 The inspector shows the source of the one selected diagram, to edit in place, with a button
 that opens the editor. The button in the inspector's header collapses it to a small bar at the
 top right, and the browser remembers that. When a new source draws larger or smaller, the diagram keeps its top left
@@ -182,6 +184,25 @@ corner and the scale you resized it to. Inserting a diagram is one change, and s
 of its source, from opening the editor to closing it. A copied diagram pastes into other
 programs as its source. A diagram loads nothing from outside: an image in a label shows as
 text, and links do nothing.
+
+A mind map is edited on the board, node by node, without touching its source: double-click it, or
+click Edit mind map in its quick bar. Its keys are also shown at the bottom while it is open:
+
+| Key | In the mind map editor |
+|---|---|
+| Arrow keys | Select the nearest node in that direction |
+| `Tab` | Adds a sub-node, as the plus button at the node does |
+| `Enter` | Adds a sibling after the node; on the root a sub-node |
+| Typing, `F2` | Replaces the node's name, or opens it as it is; a double-click on the node does too |
+| `Delete` | Removes the node with all below it |
+| `Alt+Up`, `Alt+Down` | Moves the node before or after its sibling |
+| `Escape` | While naming, brings the old name back; otherwise closes the editor |
+
+Drag a node onto another to move it there. The quick bar holds the seven shapes a node can have.
+Mermaid still draws the map and decides where the nodes go, so a main branch can change sides when
+the map grows; the root stays where it is. What you do changes only the lines of the source it is
+about, and comments and settings stay. The inspector colours a mind map by depth or by main branch
+and lists the colours in use, to change one by one; they are kept in the diagram's source.
 
 Ctrl+V with a picture on the clipboard, such as a screenshot, puts it on the board as an
 image under the pointer, at the size it had on screen and at most four fifths of what the

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Diagrams, drawnSize, fitInto, MERMAID_CONFIG, worthAsking, withRootAttributes, type MermaidApi } from "../src/engine/mermaid";
+import { configFor, Diagrams, drawnSize, fitInto, MERMAID_CONFIG, redrawn, worthAsking, withRootAttributes, type MermaidApi } from "../src/engine/mermaid";
 
 // What Mermaid gives back: the root is as wide as its container, its size is the viewBox.
 const MERMAID_SVG =
@@ -55,6 +55,30 @@ describe("MERMAID_CONFIG", () => {
   it("loads nothing from outside and runs no scripts", () => {
     expect(MERMAID_CONFIG.securityLevel).toBe("stricter");
     expect(MERMAID_CONFIG.imageLabels).toBe(false);
+  });
+});
+
+describe("configFor", () => {
+  const variables = (source: string) => (configFor(source) as { themeVariables: Record<string, unknown> }).themeVariables;
+
+  it("leaves every other diagram the configuration it had", () => {
+    for (const source of ["flowchart LR\n  A --> B", "pie\n  \"mindmap\" : 1", "---\nconfig:\n  mindmap:\n    colorBy: depth\n---\npie"]) expect(configFor(source)).toBe(MERMAID_CONFIG);
+  });
+
+  it("rounds the boxes of a mind map more, and gives it colours only when it asks for them", () => {
+    expect(variables("mindmap\n  a")).toEqual({ ...MERMAID_CONFIG.themeVariables, radius: 16 });
+    for (const front of ["config:\n  mindmap:\n    colorBy: depth", "config:\n  mindmap: {colorBy: branch}"])
+      expect(variables(`---\n${front}\n---\nmindmap\n  a`)).toMatchObject({ radius: 16, git0: "#ffc078", cScale1: "#a5d8ff", cScaleLabel1: "#1e1e1e", lineColor: "#1e1e1e" });
+  });
+});
+
+describe("redrawn", () => {
+  it("changes source, size and place together, at the scale the diagram had", () => {
+    const drawing = (width: number, height: number) => ({ svg: "", width, height, image: null });
+    // Drawn at 100 x 50 and shown twice as large in a box that is too high for it.
+    const o = { id: "d", type: "mermaid", x: 10, y: 0, w: 200, h: 140, source: "a" } as const;
+    // The root was at (50, 25) and is now at (150, 25): the corner goes 100 to the left.
+    expect(redrawn(o, "b", drawing(100, 50), drawing(300, 60), () => ({ x: -100, y: 0 }))).toEqual({ ...o, source: "b", x: -190, y: 20, w: 600, h: 120 });
   });
 });
 

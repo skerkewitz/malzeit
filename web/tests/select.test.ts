@@ -363,13 +363,13 @@ describe("SelectTool: double-click", () => {
     expect(ctx.opened).toEqual(["note at 450,50"]);
   });
 
-  it("opens a text, the source editor of a diagram, and the text of a shape", () => {
+  it("opens a text, the editor of a diagram, and the text of a shape", () => {
     const ctx = fakeToolContext([text, diagram, box("s", 0, 0)]);
     const tool = new SelectTool(ctx, false);
     tool.doubleClick({ x: 410, y: 310 });
     expect(ctx.opened[0]).toMatch(/^text at /);
     tool.doubleClick({ x: 50, y: 350 });
-    expect(ctx.opened[1]).toBe("source m");
+    expect(ctx.opened[1]).toBe("diagram m");
     expect(selected(ctx)).toEqual(["m"]);
     // Inside a shape without fill, away from its outline.
     tool.doubleClick({ x: 50, y: 50 });

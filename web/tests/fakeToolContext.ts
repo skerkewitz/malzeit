@@ -101,8 +101,8 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
       board.tick(id, line);
     },
     targetHovered: () => undefined,
-    openSourceEditor(id) {
-      opened.push(`source ${id}`);
+    openDiagramEditor(id) {
+      opened.push(`diagram ${id}`);
     },
     pictureOf: () => null,
     ops,
