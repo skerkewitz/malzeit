@@ -4,7 +4,7 @@ import { applyOp, Board, touchedIds, type Change, type Op } from "./board";
 import { align, alignable, fixedUnit, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
 import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
-import { add, type FrameChanges, label, reframe, remove, replaceAll, restyle, type StyleChanges } from "./commands";
+import { add, type FrameChanges, label, reframe, remove, replaceAll, restyle, styleAfter, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel, type Writing } from "./connectorText";
 import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
 import { EditSession } from "./editSession";
@@ -26,8 +26,7 @@ import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { Selection } from "./selection";
 import { drawGrid, gridStep, MIN_STROKE_TARGET, SNAP_REACH, snapBoxes, type GridLines, type GridsAt, type SnapTargets } from "./snap";
 import { bands, shown, type LayoutGrid } from "./layoutGrid";
-import { FILL_PATTERN, isShapeEntry, TEXT_SIZES } from "./shapes";
-import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, rewidened, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
+import { DEFAULT_STYLE, headsFor, rewidened, widthOf, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
@@ -47,7 +46,7 @@ import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, TextTarget, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextObject, TextPlace, View } from "./types";
+import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextObject, TextPlace, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -180,41 +179,13 @@ export interface Engine {
   /** Gives the frames `ids` a name or a grid of their own as one change (frames spec). */
   setFrame(ids: string[], changes: FrameChanges): void;
   setTool(tool: ToolName): void;
-  /** One of the values of COLORS, or of NOTE_COLORS for notes; other values are ignored. */
-  setColor(color: string): void;
-  /** The width of the selected lines and shapes and of new ones, rounded to a tenth and kept
-   * between MIN_WIDTH and MAX_WIDTH (drawing-style spec, "Line widths"). */
-  setWidth(width: number): void;
+  /** Gives the selected objects the style of `changes` as one change, and new objects too, as
+   * far as they start with it (drawing-style spec, "Style applies to the selection"). With `ids`
+   * it changes only those objects, and new ones keep their style. */
+  applyStyle(changes: StyleChanges, ids?: string[]): void;
   /** Shows the selected lines and shapes, or the objects `ids`, at `width` without changing
    * them, as while the width control is dragged; null ends it. */
   previewWidth(width: number | null, ids?: string[]): void;
-  /** The fill of the selected shapes and of new ones: a colour "#rrggbb" or "#rrggbbaa", or
-   * null for none (drawing-style spec, "Fill colours"). */
-  setFill(fill: string | null): void;
-  /** The outline style of the selected shapes and of new ones. */
-  setOutline(outline: OutlineStyle): void;
-  /** The kind of the selected shapes, and the kind the shape tool draws (shape-tools spec). */
-  setShapeKind(kind: ShapeEntry): void;
-  /** The corners of the selected rectangles; new shapes keep theirs (shape-tools spec, "Corner
-   * radius"). */
-  setRadius(radius: RadiusChange): void;
-  /** Keep proportions for the selected shapes, images and notes, as one change (inspector spec,
-   * "Keep proportions in the inspector"). */
-  setKeepRatio(on: boolean): void;
-  /** The heads, dash or route of the selected connectors and of new ones (prototype, #77). */
-  setConnector(changes: Partial<ConnectorStyle>): void;
-  /** The text size of the selected texts, shapes and connectors and of new texts, one of the values of
-   * TEXT_SIZES. */
-  setTextSize(size: number): void;
-  /** How the text of the selected shapes fits. */
-  setTextFit(fit: TextFit): void;
-  /** Markdown on or off for the selected notes, the open note and new notes (sticky-notes spec). */
-  setNoteMarkdown(on: boolean): void;
-  /** Markdown on or off for the selected shapes, connectors and texts and for new ones, a text being written
-   * for the first time included (shape-text and text-tool specs). */
-  setTextMarkdown(on: boolean): void;
-  /** Whether the text of the selected shapes is centred or aligned left. */
-  setTextAlign(align: TextAlign): void;
   undo(): void;
   redo(): void;
   /** Sets the zoom back to 100% around the centre of the window. */
@@ -229,9 +200,6 @@ export interface Engine {
   formattedText(id: string): PlacedText | null;
   /** The texts of the connector `id` where they lie, in canvas units. */
   connectorLabels(id: string): ConnectorLabel[];
-  /** Gives the objects `ids` a colour, width, fill, outline style or kind as one change, as the
-   * setters do for the selection, without changing the style of new objects. */
-  restyleObjects(ids: string[], changes: StyleChanges): void;
   /** Removes the objects `ids` as one change, as the Delete key does for the selection. */
   deleteObjects(ids: string[]): void;
   /** Groups, orders or locks the objects `ids` as one change, or the selection without them
@@ -804,8 +772,18 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     sceneChanged();
   }
 
-  function restyleSelection(changes: StyleChanges): void {
-    run(restyle(board.objects, selection, changes, measure));
+  function applyStyle(changes: StyleChanges, ids?: string[]): void {
+    if (changes.width !== undefined) previewWidth(null);
+    const forNotes = selection.size ? selectedObjects().every((o) => o.type === "note") : toolName === "note";
+    run(restyle(board.objects, ids ? new Set(ids) : selection, changes, measure));
+    if (ids) return;
+    const next = styleAfter(style, changes, forNotes);
+    // The Markdown switch reaches the open note also when new notes have it already: the note may
+    // be an older one without it.
+    if (next === style && !(forNotes && changes.markdown !== undefined)) return;
+    style = next;
+    tool.styleChanged?.();
+    emitState();
   }
 
   function arrangeObjects(command: ArrangeCommand, ids?: string[]): void {
@@ -1756,92 +1734,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return { ...recognition, settings: { ...recognition.settings } };
     },
     setTool,
-    setColor(color) {
-      // The two lists share no value, so the colour says which one it is.
-      if (NOTE_COLORS.some((c) => c.value === color)) {
-        restyleSelection({ color });
-        if (color === style.noteColor) return;
-        style = { ...style, noteColor: color };
-      } else {
-        if (!COLORS.some((c) => c.value === color)) return;
-        restyleSelection({ color });
-        if (color === style.color) return;
-        style = { ...style, color };
-      }
-      tool.styleChanged?.();
-      emitState();
-    },
-    setWidth(value) {
-      const next = widthOf(value);
-      if (next === null) return;
-      previewWidth(null);
-      restyleSelection({ width: next });
-      if (next === style.width) return;
-      style = { ...style, width: next };
-      tool.styleChanged?.();
-      emitState();
-    },
-    setFill(fill) {
-      if (fill !== null && !FILL_PATTERN.test(fill)) return;
-      restyleSelection({ fill });
-      const next = fill === null ? null : fill.toLowerCase();
-      if (next === style.fill) return;
-      style = { ...style, fill: next };
-      emitState();
-    },
-    setOutline(outline) {
-      if (!["solid", "dashed", "dotted"].includes(outline)) return;
-      restyleSelection({ outline });
-      if (outline === style.outline) return;
-      style = { ...style, outline };
-      emitState();
-    },
-    setShapeKind(kind) {
-      if (!isShapeEntry(kind)) return;
-      restyleSelection({ shapeKind: kind });
-      chooseShape(kind);
-    },
-    setRadius(radius) {
-      restyleSelection({ radius });
-    },
-    setKeepRatio(on) {
-      restyleSelection({ keepRatio: on });
-    },
-    setConnector(changes) {
-      restyleSelection({ connector: changes });
-      style = { ...style, connector: { ...style.connector, ...changes } };
-      tool.styleChanged?.();
-      emitState();
-    },
+    applyStyle,
     previewWidth,
-    setTextSize(size) {
-      if (!TEXT_SIZES.some((s) => s.value === size)) return;
-      restyleSelection({ textSize: size });
-      if (size === style.textSize) return;
-      style = { ...style, textSize: size };
-      tool.styleChanged?.();
-      emitState();
-    },
-    setTextFit(fit) {
-      restyleSelection({ textFit: fit });
-    },
-    setTextAlign(align) {
-      restyleSelection({ textAlign: align });
-    },
-    setTextMarkdown(on) {
-      restyleSelection({ markdown: on });
-      if (on === style.textMarkdown) return;
-      style = { ...style, textMarkdown: on };
-      tool.styleChanged?.();
-      emitState();
-    },
-    setNoteMarkdown(on) {
-      restyleSelection({ markdown: on });
-      // Also when new notes have it already: the open note may be an older one without it.
-      style = { ...style, noteMarkdown: on };
-      tool.styleChanged?.();
-      emitState();
-    },
     undo,
     redo,
     resetZoom() {
@@ -1935,10 +1829,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     connectorLabels(id) {
       const o = objectById(id);
       return o?.type === "connector" ? connectorTexts(o, measure).labels : [];
-    },
-    restyleObjects(ids, changes) {
-      if (changes.width !== undefined) previewWidth(null);
-      run(restyle(board.objects, new Set(ids), changes, measure));
     },
     deleteObjects(ids) {
       run(remove(board.objects, new Set(ids)));

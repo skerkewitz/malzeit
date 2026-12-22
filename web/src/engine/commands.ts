@@ -9,8 +9,8 @@ import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { withConnectorText } from "./connectorText";
-import { grown } from "./shapes";
-import { realigned, reconnected, recoloured, refilled, refitted, rekept, remarked, reoutlined, reradiused, reshaped, retextSized, rewidened, type ConnectorStyle, type RadiusChange } from "./style";
+import { FILL_PATTERN, grown, isShapeEntry, OUTLINE_STYLES, TEXT_SIZES } from "./shapes";
+import { COLORS, NOTE_COLORS, realigned, reconnected, recoloured, refilled, refitted, rekept, remarked, reoutlined, reradiused, reshaped, retextSized, rewidened, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
 import type { BoardEntry, BoardObject, OutlineStyle, ShapeEntry, TextAlign, TextFit } from "./types";
 
@@ -50,6 +50,27 @@ function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
   if (markdown !== undefined) out = remarked(out, markdown);
   if (keepRatio !== undefined) out = rekept(out, keepRatio);
   return out;
+}
+
+/** The style of new objects after `changes`; `style` itself when it stays the same. Markdown is
+ * that of notes with `forNotes`, else that of shapes, connectors and texts. Corners, text fit, text
+ * alignment and Keep proportions belong to the objects they are set on, and no new object starts
+ * with them. */
+export function styleAfter(style: Style, changes: StyleChanges, forNotes: boolean): Style {
+  const { color, width, fill, outline, shapeKind, connector, textSize, markdown } = changes;
+  const next: Style = { ...style };
+  // The two lists share no value, so the colour says which one it is.
+  if (NOTE_COLORS.some((c) => c.value === color)) next.noteColor = color!;
+  else if (COLORS.some((c) => c.value === color)) next.color = color!;
+  if (width !== undefined) next.width = widthOf(width) ?? style.width;
+  if (fill === null) next.fill = null;
+  else if (fill !== undefined && FILL_PATTERN.test(fill)) next.fill = fill.toLowerCase();
+  if (OUTLINE_STYLES.some((o) => o.value === outline)) next.outline = outline!;
+  if (shapeKind !== undefined && isShapeEntry(shapeKind)) next.shapeKind = shapeKind;
+  if (connector !== undefined) next.connector = { ...style.connector, ...connector };
+  if (TEXT_SIZES.some((s) => s.value === textSize)) next.textSize = textSize!;
+  if (markdown !== undefined) next[forNotes ? "noteMarkdown" : "textMarkdown"] = markdown;
+  return JSON.stringify(next) === JSON.stringify(style) ? style : next;
 }
 
 /** Changes the objects `ids` with `change`, leaving out those it leaves as they are. */

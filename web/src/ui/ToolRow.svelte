@@ -63,7 +63,7 @@
   <div class="row ui-panel" role="toolbar" aria-label={names[row]}>
     {#if row === "shape"}
       {#each SHAPE_KINDS as k (k.kind)}
-        <button type="button" class="choice" use:tooltip={{ label: k.name, key: k.kind === "ellipse" ? KEYS.ellipse : undefined }} aria-label={k.name} aria-pressed={state.shapeKind === k.kind} onmousedown={keepFocus} onclick={() => engine.setShapeKind(k.kind)}>
+        <button type="button" class="choice" use:tooltip={{ label: k.name, key: k.kind === "ellipse" ? KEYS.ellipse : undefined }} aria-label={k.name} aria-pressed={state.shapeKind === k.kind} onmousedown={keepFocus} onclick={() => engine.applyStyle({ shapeKind: k.kind })}>
           <Icon name={k.kind} size={18} />
         </button>
       {/each}
@@ -75,7 +75,7 @@
       {/each}
       <span class="divider"></span>
       {#each ROUTES as r (r.value)}
-        <button type="button" class="choice" use:tooltip={{ label: r.name }} aria-label={r.name} aria-pressed={state.connector.route === r.value} onmousedown={keepFocus} onclick={() => engine.setConnector({ route: r.value })}>
+        <button type="button" class="choice" use:tooltip={{ label: r.name }} aria-label={r.name} aria-pressed={state.connector.route === r.value} onmousedown={keepFocus} onclick={() => engine.applyStyle({ connector: { route: r.value } })}>
           <Icon name={routeIcon(r.value)} size={18} />
         </button>
       {/each}
@@ -87,7 +87,7 @@
         <button type="button" class="ui-text-btn" use:tooltip={{ label: "Write your own word", key: "Enter", detail: wordDetail }} aria-disabled={!offered} onmousedown={keepFocus} onclick={() => engine.writeOffered()}>Own…</button>
       </span>
     {:else}
-      <StyleControls choice={toolStyle(state)} layout="bar" oncolor={(c) => engine.setColor(c)} onwidth={(w) => engine.setWidth(w)} onpreview={(w) => engine.previewWidth(w)} />
+      <StyleControls choice={toolStyle(state)} layout="bar" onchange={(changes) => engine.applyStyle(changes)} onpreview={(w) => engine.previewWidth(w)} />
       <span class="divider"></span>
       <RecognitionSwitch {recognizing} {onrecognize} />
     {/if}

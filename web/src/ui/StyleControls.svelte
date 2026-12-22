@@ -8,9 +8,9 @@
   // colours as one button with a menu (`colorMenu`), right after the fill; the pen's row, which
   // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
   // quick bar").
-  import { DASH_STYLES, HEAD_SHAPES, MAX_RADIUS, RADII, ROUTES, type ConnectorStyle, type RadiusChange } from "../engine";
+  import { DASH_STYLES, HEAD_SHAPES, MAX_RADIUS, RADII, ROUTES, type ConnectorStyle, type StyleChanges } from "../engine";
   import type { IconName } from "./icons";
-  import { COLORS, FILL_COLORS, NOTE_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES, type OutlineStyle, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
+  import { COLORS, FILL_COLORS, NOTE_COLORS, OUTLINE_STYLES, SHAPE_KINDS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES, type ShapeEntry } from "../engine";
   import ChoiceMenu, { type Choice } from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
   import { KEYS } from "./keys";
@@ -23,39 +23,17 @@
     choice,
     layout,
     colorMenu = false,
-    oncolor,
-    onwidth,
+    onchange,
     onpreview = () => {},
-    onkind = () => {},
-    onfill = () => {},
-    onoutline = () => {},
-    onradius = () => {},
-    ontextsize = () => {},
-    onfit = () => {},
-    onalign = () => {},
-    onconnector = () => {},
-    onmarkdown = () => {},
   }: {
     choice: StyleChoice;
     layout: "bar" | "panel";
     /** Line colours as one button with a menu, for the quick bar; note colours stay swatches. */
     colorMenu?: boolean;
-    oncolor: (value: string) => void;
-    onwidth: (value: number) => void;
+    /** What the user picked. */
+    onchange: (changes: StyleChanges) => void;
     /** Shows a width on the objects while the width control is dragged; null ends it. */
     onpreview?: (value: number | null) => void;
-    onkind?: (value: ShapeEntry) => void;
-    /** A fill colour, or null for none. */
-    onfill?: (value: string | null) => void;
-    onoutline?: (value: OutlineStyle) => void;
-    onradius?: (value: RadiusChange) => void;
-    ontextsize?: (value: number) => void;
-    onfit?: (value: TextFit) => void;
-    onalign?: (value: TextAlign) => void;
-    onconnector?: (value: Partial<ConnectorStyle>) => void;
-    /** Markdown on or off for notes, or for shapes and texts; only the inspector offers it
-     * (inspector spec). */
-    onmarkdown?: (on: boolean) => void;
   } = $props();
 
   let connector = $derived(choice.connector);
@@ -85,7 +63,7 @@
   /** The line colour follows the fill, in the shapes' group, when there is one. */
   let colorFirst = $derived(lineMenu && !!shape && choice.onlyShapes);
 
-  const pickFill = (value: string) => onfill(value === "none" ? null : value);
+  const pickFill = (value: string) => onchange({ fill: value === "none" ? null : value });
 
   const cornerIcon = (name: string) => `corners${name}` as IconName;
   const radiusChoices: Choice[] = RADII.map((r) => ({ value: String(r.value), name: r.name, icon: cornerIcon(r.name) }));
@@ -107,12 +85,12 @@
 
   function setAll(field: HTMLInputElement, shown: number | null): void {
     const value = typedRadius(field, shown);
-    if (value !== null) onradius(value);
+    if (value !== null) onchange({ radius: value });
   }
 
   function setCorner(i: number, field: HTMLInputElement, shown: number | null): void {
     const value = typedRadius(field, shown);
-    if (value !== null) onradius([0, 1, 2, 3].map((j) => (j === i ? value : null)));
+    if (value !== null) onchange({ radius: [0, 1, 2, 3].map((j) => (j === i ? value : null)) });
   }
 
   /** Keys typed into a number field are the field's; Enter takes the number and gives the keys
@@ -140,7 +118,7 @@
         aria-label={c.name}
         aria-pressed={choice.color === c.value}
         onmousedown={keepFocus}
-        onclick={() => oncolor(c.value)}
+        onclick={() => onchange({ color: c.value })}
       >
         <span style:background={c.value}></span>
       </button>
@@ -149,7 +127,7 @@
 {/snippet}
 
 {#snippet colorButton()}
-  <ChoiceMenu label="Line colour" tip={{ label: "Line colour", detail: nameOf(colorChoices, choice.color) }} items={colorChoices} selected={choice.color} onpick={oncolor} triggerClass="ui-icon-btn ui-small menu-btn">
+  <ChoiceMenu label="Line colour" tip={{ label: "Line colour", detail: nameOf(colorChoices, choice.color) }} items={colorChoices} selected={choice.color} onpick={(color) => onchange({ color })} triggerClass="ui-icon-btn ui-small menu-btn">
     {#snippet trigger()}<span class="ring" class:mixed={choice.color === null} style:border-color={choice.color ?? undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
   </ChoiceMenu>
 {/snippet}
@@ -159,7 +137,7 @@
     <span class="ui-key">Text size</span>
     <div class="ui-segments" role="group" aria-label="Text size">
       {#each TEXT_SIZES as t (t.value)}
-        <button type="button" use:tooltip={{ label: t.name }} aria-label="{t.name} text" aria-pressed={size === t.value} onmousedown={keepFocus} onclick={() => ontextsize(t.value)}>
+        <button type="button" use:tooltip={{ label: t.name }} aria-label="{t.name} text" aria-pressed={size === t.value} onmousedown={keepFocus} onclick={() => onchange({ textSize: t.value })}>
           <span class="size" style:font-size="{t.value / 2.4}px">A</span>
         </button>
       {/each}
@@ -171,10 +149,10 @@
   <div class="ui-row style-row">
     <span class="ui-key">Text</span>
     <div class="ui-segments" role="group" aria-label={name}>
-      <button type="button" use:tooltip={{ label: "Markdown", detail: formatted }} aria-label="Markdown" aria-pressed={on === true} onmousedown={keepFocus} onclick={() => onmarkdown(true)}>
+      <button type="button" use:tooltip={{ label: "Markdown", detail: formatted }} aria-label="Markdown" aria-pressed={on === true} onmousedown={keepFocus} onclick={() => onchange({ markdown: true })}>
         <span class="label">Markdown</span>
       </button>
-      <button type="button" use:tooltip={{ label: "Plain", detail: typed }} aria-label="Plain" aria-pressed={on === false} onmousedown={keepFocus} onclick={() => onmarkdown(false)}>
+      <button type="button" use:tooltip={{ label: "Plain", detail: typed }} aria-label="Plain" aria-pressed={on === false} onmousedown={keepFocus} onclick={() => onchange({ markdown: false })}>
         <span class="label">Plain</span>
       </button>
     </div>
@@ -187,7 +165,7 @@
 
 {#if choice.kind && layout === "bar"}
   {#if shape && choice.onlyShapes}
-    <ChoiceMenu label="Shape" tip={{ label: "Shape", detail: kindName(shape.kind) }} items={kindChoices} selected={shape.kind} onpick={(v) => onkind(v as ShapeEntry)} triggerClass="ui-icon-btn ui-small menu-btn">
+    <ChoiceMenu label="Shape" tip={{ label: "Shape", detail: kindName(shape.kind) }} items={kindChoices} selected={shape.kind} onpick={(v) => onchange({ shapeKind: v as ShapeEntry })} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<Icon name={shape?.kind ?? "shapes"} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
     <ChoiceMenu label="Fill" tip={{ label: "Fill", detail: fillName(shape.fill) }} items={fillChoices} selected={shape.fill} onpick={pickFill} triggerClass="ui-icon-btn ui-small menu-btn">
@@ -197,20 +175,20 @@
     {#if shape.corners && shape.onlyRects}
       {@const all = allCorners(shape.corners)}
       {@const preset = radiusChoices.find((c) => c.value === String(all))}
-      <ChoiceMenu label="Corners" tip={{ label: "Corners", detail: preset?.name ?? (all === null ? "Mixed" : String(all)) }} items={radiusChoices} selected={preset?.value ?? null} onpick={(v) => onradius(Number(v))} triggerClass="ui-icon-btn ui-small menu-btn">
+      <ChoiceMenu label="Corners" tip={{ label: "Corners", detail: preset?.name ?? (all === null ? "Mixed" : String(all)) }} items={radiusChoices} selected={preset?.value ?? null} onpick={(v) => onchange({ radius: Number(v) })} triggerClass="ui-icon-btn ui-small menu-btn">
         {#snippet trigger()}<Icon name={preset?.icon ?? "roundrect"} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
       </ChoiceMenu>
     {/if}
     {#if !colorFirst}<span class="ui-divider"></span>{/if}
   {/if}
   {#if connector && choice.onlyConnectors}
-    <ChoiceMenu label="Start" tip={{ label: "Start head", detail: nameOf(startChoices, connector.startHead) }} items={startChoices} selected={connector.startHead} onpick={(v) => onconnector({ startHead: v as ConnectorStyle["startHead"] })} triggerClass="ui-icon-btn ui-small menu-btn">
+    <ChoiceMenu label="Start" tip={{ label: "Start head", detail: nameOf(startChoices, connector.startHead) }} items={startChoices} selected={connector.startHead} onpick={(v) => onchange({ connector: { startHead: v as ConnectorStyle["startHead"] } })} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<Icon name={headIcon("start", connector?.startHead ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
-    <ChoiceMenu label="Route" tip={{ label: "Route", detail: nameOf(routeChoices, connector.route) }} items={routeChoices} selected={connector.route} onpick={(v) => onconnector({ route: v as ConnectorStyle["route"] })} triggerClass="ui-icon-btn ui-small menu-btn">
+    <ChoiceMenu label="Route" tip={{ label: "Route", detail: nameOf(routeChoices, connector.route) }} items={routeChoices} selected={connector.route} onpick={(v) => onchange({ connector: { route: v as ConnectorStyle["route"] } })} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<Icon name={routeIcon(connector?.route ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
-    <ChoiceMenu label="End" tip={{ label: "End head", detail: nameOf(endChoices, connector.endHead) }} items={endChoices} selected={connector.endHead} onpick={(v) => onconnector({ endHead: v as ConnectorStyle["endHead"] })} triggerClass="ui-icon-btn ui-small menu-btn">
+    <ChoiceMenu label="End" tip={{ label: "End head", detail: nameOf(endChoices, connector.endHead) }} items={endChoices} selected={connector.endHead} onpick={(v) => onchange({ connector: { endHead: v as ConnectorStyle["endHead"] } })} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<Icon name={headIcon("end", connector?.endHead ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
     <span class="ui-divider"></span>
@@ -222,11 +200,11 @@
   {/if}
   {#if choice.kind === "line" && choice.widths}
     <span class="ui-divider"></span>
-    <WidthMenu value={choice.width} {onwidth} {onpreview} />
+    <WidthMenu value={choice.width} onwidth={(width) => onchange({ width })} {onpreview} />
   {:else if choice.kind === "line" && choice.texts}
     {@const size = choice.texts.size}
     <span class="ui-divider"></span>
-    <ChoiceMenu label="Text size" tip={{ label: "Text size", detail: sizeChoices.find((c) => c.value === String(size))?.name ?? "Mixed" }} items={sizeChoices} selected={size === null ? null : String(size)} onpick={(v) => ontextsize(Number(v))} triggerClass="ui-icon-btn ui-small menu-btn">
+    <ChoiceMenu label="Text size" tip={{ label: "Text size", detail: sizeChoices.find((c) => c.value === String(size))?.name ?? "Mixed" }} items={sizeChoices} selected={size === null ? null : String(size)} onpick={(v) => onchange({ textSize: Number(v) })} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<span class="size" style:font-size="{(size ?? 24) / 2.4}px">A</span><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
   {/if}
@@ -236,7 +214,7 @@
       <span class="ui-key">Shape</span>
       <div class="ui-segments fours" role="group" aria-label="Shape">
         {#each SHAPE_KINDS as k (k.kind)}
-          <button type="button" use:tooltip={{ label: k.name, key: k.kind === "ellipse" ? KEYS.ellipse : undefined }} aria-label={k.name} aria-pressed={shape.kind === k.kind} onmousedown={keepFocus} onclick={() => onkind(k.kind)}>
+          <button type="button" use:tooltip={{ label: k.name, key: k.kind === "ellipse" ? KEYS.ellipse : undefined }} aria-label={k.name} aria-pressed={shape.kind === k.kind} onmousedown={keepFocus} onclick={() => onchange({ shapeKind: k.kind })}>
             <Icon name={k.kind} size={15} />
           </button>
         {/each}
@@ -253,7 +231,7 @@
   {#if choice.kind === "line" && choice.widths}
     <div class="ui-row style-row">
       <span class="ui-key">Width</span>
-      <WidthControl value={choice.width} {onwidth} {onpreview} />
+      <WidthControl value={choice.width} onwidth={(width) => onchange({ width })} {onpreview} />
     </div>
   {/if}
   {#if choice.texts && !shape?.text}
@@ -268,7 +246,7 @@
       <span class="ui-key">Start</span>
       <div class="ui-segments fours" role="group" aria-label="Start head">
         {#each startChoices as h (h.value)}
-          <button type="button" use:tooltip={{ label: h.name }} aria-label="Start: {h.name}" aria-pressed={c.startHead === h.value} onmousedown={keepFocus} onclick={() => onconnector({ startHead: h.value as ConnectorStyle["startHead"] })}>
+          <button type="button" use:tooltip={{ label: h.name }} aria-label="Start: {h.name}" aria-pressed={c.startHead === h.value} onmousedown={keepFocus} onclick={() => onchange({ connector: { startHead: h.value as ConnectorStyle["startHead"] } })}>
             <Icon name={h.icon ?? "endNone"} size={16} />
           </button>
         {/each}
@@ -278,7 +256,7 @@
       <span class="ui-key">End</span>
       <div class="ui-segments fours" role="group" aria-label="End head">
         {#each endChoices as h (h.value)}
-          <button type="button" use:tooltip={{ label: h.name }} aria-label="End: {h.name}" aria-pressed={c.endHead === h.value} onmousedown={keepFocus} onclick={() => onconnector({ endHead: h.value as ConnectorStyle["endHead"] })}>
+          <button type="button" use:tooltip={{ label: h.name }} aria-label="End: {h.name}" aria-pressed={c.endHead === h.value} onmousedown={keepFocus} onclick={() => onchange({ connector: { endHead: h.value as ConnectorStyle["endHead"] } })}>
             <Icon name={h.icon ?? "endNone"} size={16} />
           </button>
         {/each}
@@ -288,7 +266,7 @@
       <span class="ui-key">Line</span>
       <div class="ui-segments" role="group" aria-label="Line style">
         {#each DASH_STYLES as d (d.value)}
-          <button type="button" use:tooltip={{ label: d.name }} aria-label={d.name} aria-pressed={c.dash === d.value} onmousedown={keepFocus} onclick={() => onconnector({ dash: d.value })}>
+          <button type="button" use:tooltip={{ label: d.name }} aria-label={d.name} aria-pressed={c.dash === d.value} onmousedown={keepFocus} onclick={() => onchange({ connector: { dash: d.value } })}>
             <Icon name={d.value} size={16} />
           </button>
         {/each}
@@ -298,7 +276,7 @@
       <span class="ui-key">Route</span>
       <div class="ui-segments" role="group" aria-label="Route">
         {#each routeChoices as r (r.value)}
-          <button type="button" use:tooltip={{ label: r.name }} aria-label={r.name} aria-pressed={c.route === r.value} onmousedown={keepFocus} onclick={() => onconnector({ route: r.value as ConnectorStyle["route"] })}>
+          <button type="button" use:tooltip={{ label: r.name }} aria-label={r.name} aria-pressed={c.route === r.value} onmousedown={keepFocus} onclick={() => onchange({ connector: { route: r.value as ConnectorStyle["route"] } })}>
             <Icon name={r.icon ?? "routeStraight"} size={16} />
           </button>
         {/each}
@@ -310,7 +288,7 @@
       <span class="ui-key">Outline</span>
       <div class="ui-segments" role="group" aria-label="Outline style">
         {#each OUTLINE_STYLES as o (o.value)}
-          <button type="button" use:tooltip={{ label: o.name }} aria-label={o.name} aria-pressed={shape.outline === o.value} onmousedown={keepFocus} onclick={() => onoutline(o.value)}>
+          <button type="button" use:tooltip={{ label: o.name }} aria-label={o.name} aria-pressed={shape.outline === o.value} onmousedown={keepFocus} onclick={() => onchange({ outline: o.value })}>
             <Icon name={o.value} size={16} />
           </button>
         {/each}
@@ -381,7 +359,7 @@
         <span class="ui-key">Text align</span>
         <div class="ui-segments" role="group" aria-label="Text alignment">
           {#each TEXT_ALIGNS as a (a.value)}
-            <button type="button" use:tooltip={{ label: a.name }} aria-label="Text {a.name.toLowerCase()}" aria-pressed={text.align === a.value} onmousedown={keepFocus} onclick={() => onalign(a.value)}>
+            <button type="button" use:tooltip={{ label: a.name }} aria-label="Text {a.name.toLowerCase()}" aria-pressed={text.align === a.value} onmousedown={keepFocus} onclick={() => onchange({ textAlign: a.value })}>
               <Icon name={a.value === "left" ? "textLeft" : "textCenter"} size={15} />
             </button>
           {/each}
@@ -391,7 +369,7 @@
         <span class="ui-key">Text fit</span>
         <div class="ui-segments" role="group" aria-label="Text fit">
           {#each TEXT_FITS as f (f.value)}
-            <button type="button" use:tooltip={{ label: f.name }} aria-label={f.name} aria-pressed={text.fit === f.value} onmousedown={keepFocus} onclick={() => onfit(f.value)}>
+            <button type="button" use:tooltip={{ label: f.name }} aria-label={f.name} aria-pressed={text.fit === f.value} onmousedown={keepFocus} onclick={() => onchange({ textFit: f.value })}>
               <span class="label">{f.name}</span>
             </button>
           {/each}
