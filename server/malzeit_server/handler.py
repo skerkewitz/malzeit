@@ -138,6 +138,7 @@ class AppHandler(SimpleHTTPRequestHandler):
         if self.server.rooms.shortener is None:
             short_link = None
         if path != "/api/rooms" and not messages and not short_link:
+            self._refuse_and_close()
             return self.send_error(404)
         try:
             body = self._read_json()
@@ -166,10 +167,12 @@ class AppHandler(SimpleHTTPRequestHandler):
             return None
         picture = ROOM_PICTURE.match(urlsplit(self.path).path)
         if not picture:
+            self._refuse_and_close()
             return self.send_error(404)
         try:
-            room = self._room(picture.group(1))
-            room.put_picture(picture.group(2), self._read_body())
+            # Read before the room is looked up, so that no answer leaves the body unread.
+            data = self._read_body()
+            self._room(picture.group(1)).put_picture(picture.group(2), data)
             return self._empty(204)
         except MessageError as error:
             return self.send_error(error.status, str(error))

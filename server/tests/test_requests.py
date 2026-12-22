@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import select
 import socket
 import threading
 import time
@@ -63,6 +64,35 @@ class Serving(unittest.TestCase):
     def create_room(self, headers):
         """POST /api/rooms as a page sends it with sendBeacon's content type, text/plain."""
         return self.request("POST", "/api/rooms", {"Content-Type": "text/plain", **headers}, NEW_ROOM)
+
+
+class UnreadBodyTest(Serving):
+    """An answer sent before the body is read makes Windows reset the connection, and the
+    client may never see it. So the server reads the body first, on every system."""
+
+    def answer(self, method, path):
+        """What the server sends for a request, checked to come only after the whole body."""
+        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as conn:
+            head = "%s %s HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2\r\n\r\n{"
+            conn.sendall((head % (method, path)).encode())
+            early, _, _ = select.select([conn], [], [], 0.3)
+            self.assertEqual(early, [], "answered before the body was read")
+            conn.sendall(b"}")
+            return conn.recv(4096).split(b"\r\n")[0].decode()
+
+    def test_an_unknown_address_is_answered_after_the_body(self):
+        room = self.server.rooms.create([], V)
+        for method, path in (
+            ("POST", "/api/nothing"),
+            ("POST", "/api/rooms/%s/short-link" % room.id),
+            ("PUT", "/api/nothing"),
+        ):
+            with self.subTest(method=method, path=path):
+                self.assertIn(" 404 ", self.answer(method, path))
+
+    def test_a_picture_for_an_unknown_room_is_answered_after_the_body(self):
+        path = "/api/rooms/00000000-0000-4000-8000-000000000000/pictures/%s" % ("0" * 64)
+        self.assertIn(" 404 ", self.answer("PUT", path))
 
 
 class HostTest(Serving):
