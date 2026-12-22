@@ -182,7 +182,7 @@ class AppHandler(SimpleHTTPRequestHandler):
         if host is not None:
             name = _host_name(host)
             if name is None or not self.server.answers_to(name):
-                self.close_connection = True
+                self._refuse_and_close()
                 self.send_error(
                     403, "this server does not answer to the name %r; start it with "
                     "--allow-host to add a name" % host[:100]
@@ -190,10 +190,19 @@ class AppHandler(SimpleHTTPRequestHandler):
                 return True
         origin = self.headers.get("Origin")
         if changes and origin is not None and host is not None and not _same_host(origin, host):
-            self.close_connection = True
+            self._refuse_and_close()
             self.send_error(403, "a page of another origin cannot change anything here")
             return True
         return False
+
+    def _refuse_and_close(self) -> None:
+        """Reads the body a refused request announced, up to the size of a request the server
+        takes, and closes the connection after the answer. Closing a socket with unread data
+        makes Windows reset the connection, and the browser then sees no answer at all."""
+        self.close_connection = True
+        length = self.headers.get("Content-Length")
+        if length is not None and length.isdigit() and int(length) <= MAX_REQUEST:
+            self.rfile.read(int(length))
 
     def _picture(self, room_id: str, name: str) -> None:
         """The bytes of a picture of a room's images; they never change (server spec, "Room
