@@ -2,7 +2,8 @@
 // "Markdown in a note"; ADR-6HVXRQRS). Written here rather than taken from a library: it reads
 // only the marks a note shows, and nothing is loaded from outside (ADR-6HK9Y204). Each typed
 // line stays a line of its own, as in the note's plain text: a note is too small for Markdown's
-// paragraphs that join lines.
+// paragraphs that join lines. Links are read too, and only to addresses that allowedLink lets
+// through (sticky-notes spec, "Links in a note" and "Allowed addresses").
 import type { Block, Marker, RichText, Span, SpanStyle } from "./richText";
 
 const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
@@ -12,6 +13,28 @@ const CHECK = /^\[([ xX])\](?:[ \t]+(.*))?$/;
 const ESCAPABLE = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
 const SPACE = /\s/;
 const WORD = /[\p{L}\p{N}]/u;
+/** A web address written out, from its start up to the next space. */
+const WRITTEN_ADDRESS = /(?:https?:\/\/|www\.)[^\s<>]+/iy;
+/** What may stand right before a written-out address. */
+const BEFORE_ADDRESS = /[\s([{<"'*_~]/;
+/** Punctuation that ends a sentence rather than an address written out. */
+const TRAILING = /[.,:;!?'"*_~]$/;
+/** The only schemes a link may have: boards come from files and from other people, so nothing
+ * that runs code or reaches local files ever opens (ADR-6HWPPGJK). */
+const SCHEMES = new Set(["http:", "https:", "mailto:"]);
+
+/** The address `address` as it is opened, when it is a web or mail address; otherwise null. */
+export function allowedLink(address: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return null;
+  }
+  if (!SCHEMES.has(url.protocol)) return null;
+  if (url.protocol === "mailto:" ? url.pathname === "" : url.hostname === "") return null;
+  return url.href;
+}
 
 /** The blocks of `text`, one per typed line. */
 export function parseMarkdown(text: string): RichText {
@@ -95,6 +118,24 @@ function inline(text: string, start: number, end: number, style: SpanStyle, out:
       }
       continue;
     }
+    if (c === "[" && !style.link) {
+      const link = linkAt(text, i, end);
+      if (link) {
+        flush();
+        inline(text, link.from, link.to, { ...style, link: link.href }, out);
+        i = link.end;
+        continue;
+      }
+    }
+    if ((c === "h" || c === "H" || c === "w" || c === "W") && !style.link && (i === start || BEFORE_ADDRESS.test(text[i - 1]))) {
+      const written = writtenAt(text, i, end);
+      if (written) {
+        flush();
+        out.push({ ...style, link: written.href, text: text.slice(i, written.end) });
+        i = written.end;
+        continue;
+      }
+    }
     if (c === "*" || c === "_" || c === "~") {
       const match = emphasisAt(text, i, end);
       if (match) {
@@ -108,6 +149,57 @@ function inline(text: string, start: number, end: number, style: SpanStyle, out:
     i++;
   }
   flush();
+}
+
+/** The link `[text](address)` whose bracket opens at `i`, when its address is allowed. Brackets
+ * inside the text and parentheses inside the address are balanced; the address has no spaces. */
+function linkAt(text: string, i: number, end: number): { from: number; to: number; href: string; end: number } | null {
+  let depth = 0;
+  let j = i + 1;
+  for (; j < end; j++) {
+    const c = text[j];
+    if (c === "\\") j++;
+    else if (c === "`") {
+      const code = codeAt(text, j, end);
+      j = (code ? code.end : j + runLength(text, j, end)) - 1;
+    } else if (c === "[") depth++;
+    else if (c === "]" && depth-- === 0) break;
+  }
+  if (j >= end || j === i + 1 || text[j + 1] !== "(") return null;
+  let parens = 0;
+  let k = j + 2;
+  for (; k < end; k++) {
+    const c = text[k];
+    if (SPACE.test(c)) return null;
+    if (c === "\\") k++;
+    else if (c === "(") parens++;
+    else if (c === ")" && parens-- === 0) break;
+  }
+  if (k >= end) return null;
+  const href = allowedLink(text.slice(j + 2, k).replace(/\\(.)/g, "$1"));
+  return href ? { from: i + 1, to: j, href, end: k + 1 } : null;
+}
+
+/** The web address written out from `i`, without the punctuation that ends a sentence after it
+ * and without a closing parenthesis it does not open; `www.` addresses open with https. */
+function writtenAt(text: string, i: number, end: number): { href: string; end: number } | null {
+  WRITTEN_ADDRESS.lastIndex = i;
+  const match = WRITTEN_ADDRESS.exec(text.slice(0, end));
+  if (!match) return null;
+  let address = match[0];
+  for (;;) {
+    if (TRAILING.test(address)) address = address.slice(0, -1);
+    else if (address.endsWith(")") && count(address, "(") < count(address, ")")) address = address.slice(0, -1);
+    else break;
+  }
+  const www = /^www\./i.test(address);
+  if (address.length <= (www ? 4 : address.indexOf("//") + 2)) return null;
+  const href = allowedLink(www ? `https://${address}` : address);
+  return href ? { href, end: i + address.length } : null;
+}
+
+function count(text: string, c: string): number {
+  return text.split(c).length - 1;
 }
 
 /** How many times the character at `i` repeats from there. */
@@ -247,5 +339,5 @@ function merged(spans: Span[]): Span[] {
 }
 
 function sameStyle(a: SpanStyle, b: SpanStyle): boolean {
-  return !!a.bold === !!b.bold && !!a.italic === !!b.italic && !!a.strike === !!b.strike && !!a.code === !!b.code;
+  return !!a.bold === !!b.bold && !!a.italic === !!b.italic && !!a.strike === !!b.strike && !!a.code === !!b.code && a.link === b.link;
 }

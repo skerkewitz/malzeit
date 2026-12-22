@@ -209,3 +209,12 @@ bullets, boxes and strikethrough lines drawn as shapes. A PNG SHALL show it as t
 #### Scenario: A Markdown note in an SVG
 - **WHEN** the user exports a note with Markdown on and the text "ship **today**" as SVG
 - **THEN** the file holds "today" as bold text and "ship" as text, and no stars
+
+### Requirement: Links in an SVG
+A link in a note with Markdown on SHALL be a link in an SVG, to the same address and opening in a
+new tab, so that a browser showing the file opens it on a click. Only the addresses that are
+links on the board SHALL be written as links.
+
+#### Scenario: A link in an SVG
+- **WHEN** the user exports a note with Markdown on and the text "[plan](https://example.com/plan)" as SVG
+- **THEN** the file holds "plan" as text inside a link to "https://example.com/plan"

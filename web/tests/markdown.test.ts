@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseInline, parseMarkdown } from "../src/engine/markdown";
+import { allowedLink, parseInline, parseMarkdown } from "../src/engine/markdown";
 
 describe("parseInline", () => {
   it("reads bold, italic, strikethrough and code", () => {
@@ -144,5 +144,69 @@ describe("parseMarkdown", () => {
       { kind: "item", line: 0, depth: 0, marker: { kind: "check", checked: false }, spans: [{ text: "ship", bold: true }, { text: " it" }] },
       { kind: "heading", line: 1, level: 2, spans: [{ text: "soon", italic: true }] },
     ]);
+  });
+});
+
+describe("links (sticky-notes spec, \"Links in a note\" and \"Allowed addresses\")", () => {
+  const link = "https://example.com/plan";
+
+  it("reads [text](address) as a link with its own formatting", () => {
+    expect(parseInline(`see [the **plan**](${link}) now`)).toEqual([
+      { text: "see " },
+      { text: "the ", link },
+      { text: "plan", bold: true, link },
+      { text: " now" },
+    ]);
+  });
+
+  it("keeps two neighbouring links apart", () => {
+    expect(parseInline("[a](https://a.example)[b](https://b.example)")).toEqual([
+      { text: "a", link: "https://a.example/" },
+      { text: "b", link: "https://b.example/" },
+    ]);
+  });
+
+  it("balances brackets in the text and parentheses in the address", () => {
+    expect(parseInline("[a [b]](https://en.wikipedia.org/wiki/Foo_(bar))")).toEqual([{ text: "a [b]", link: "https://en.wikipedia.org/wiki/Foo_(bar)" }]);
+  });
+
+  it("links a mail address", () => {
+    expect(parseInline("[mail](mailto:team@example.com)")).toEqual([{ text: "mail", link: "mailto:team@example.com" }]);
+  });
+
+  it("leaves a link to any other address as typed", () => {
+    for (const address of ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x", "file:///etc/passwd", "vbscript:x", "ftp://example.com", "/relative", "https://", "mailto:"]) {
+      expect(parseInline(`[x](${address})`).some((s) => s.link), address).toBe(false);
+    }
+    expect(parseInline("[x](javascript:alert(1))")).toEqual([{ text: "[x](javascript:alert(1))" }]);
+  });
+
+  it("leaves a link with a space in its address, an empty text or no address as typed", () => {
+    // The address written out inside still counts as one.
+    expect(parseInline("[x](https://a.example b)")).toEqual([{ text: "[x](" }, { text: "https://a.example", link: "https://a.example/" }, { text: " b)" }]);
+    expect(parseInline("[](https://a.example)").some((s) => s.link && s.text !== "https://a.example")).toBe(false);
+    expect(parseInline("[x] and (y)")).toEqual([{ text: "[x] and (y)" }]);
+  });
+
+  it("finds web addresses written out, without the punctuation after them", () => {
+    expect(parseInline("see www.example.com.")).toEqual([{ text: "see " }, { text: "www.example.com", link: "https://www.example.com/" }, { text: "." }]);
+    expect(parseInline(`(${link}), then`)).toEqual([{ text: "(" }, { text: link, link }, { text: "), then" }]);
+    expect(parseInline("**https://example.com**")).toEqual([{ text: "https://example.com", bold: true, link: "https://example.com/" }]);
+  });
+
+  it("finds no address inside a word, in code or in a link's text", () => {
+    expect(parseInline("xhttps://example.com")).toEqual([{ text: "xhttps://example.com" }]);
+    expect(parseInline("`https://example.com`")).toEqual([{ text: "https://example.com", code: true }]);
+    expect(parseInline(`[www.example.com](${link})`)).toEqual([{ text: "www.example.com", link }]);
+    expect(parseInline("www. and https:// alone")).toEqual([{ text: "www. and https:// alone" }]);
+  });
+
+  it("lets through only web addresses with a host and mail addresses", () => {
+    expect(allowedLink("HTTPS://Example.com/a b")).toBe("https://example.com/a%20b");
+    expect(allowedLink("http://example.com")).toBe("http://example.com/");
+    expect(allowedLink("mailto:a@example.com")).toBe("mailto:a@example.com");
+    expect(allowedLink("java\tscript:alert(1)")).toBeNull();
+    expect(allowedLink("http:example.com")).toBe("http://example.com/");
+    expect(allowedLink("blob:https://example.com/x")).toBeNull();
   });
 });

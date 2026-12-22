@@ -86,7 +86,7 @@ Nothing is left: everything planned for the second version is built.
 | Feature | Notes |
 |---|---|
 | Libraries | Shape libraries with wireframe pieces (window, button, input), BPMN and architecture shapes. Could be a killer feature. One mechanism covers all of them, so BPMN does not go into the core. It needs the shapes and grouping of the second version, which are built. |
-| Formatted text | Markdown in sticky notes is built, with a switch per note between Markdown and plain text, on a text layout of its own (ADR-6HVXRQRS). Still to come: links that can be clicked (#150), shortcuts while writing (#151), Markdown in shapes and texts (#152) and ticking a checkbox by clicking it (#153). Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. |
+| Formatted text | Markdown in sticky notes is built, with a switch per note between Markdown and plain text, on a text layout of its own (ADR-6HVXRQRS). Links in Markdown notes open on Ctrl+click, for `http`, `https` and `mailto` addresses only (ADR-6HWPPGJK). Still to come: shortcuts while writing (#151), Markdown in shapes and texts (#152) and ticking a checkbox by clicking it (#153). Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. |
 | Search | Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one. |
 | Comments | Would be nice. People in a call can talk, and a sticky note does much of the job, so it is not urgent. How it should work is open. |
 | Voting, timer, stamps | Nice to have. |

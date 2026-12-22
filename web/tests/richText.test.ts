@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMarkdown } from "../src/engine/markdown";
-import { layoutRich, type RichLayout } from "../src/engine/richText";
+import { layoutRich, linkAt, type RichLayout } from "../src/engine/richText";
 import { LINE_HEIGHT, type Measure } from "../src/engine/text";
 
 // Every character is half as wide as the font size, bold ones a little wider.
@@ -73,5 +73,18 @@ describe("layoutRich", () => {
     expect(fitted.size).toBeLessThan(32);
     expect(fitted.height).toBeLessThanOrEqual(40);
     expect(layoutRich(text, 100, 40, 32, "grow", measure).size).toBe(32);
+  });
+});
+
+describe("links", () => {
+  it("carries a link to its runs and finds it under a point among the lines shown", () => {
+    const l = layout("go [plan](https://example.com/plan)", 200);
+    const run = l.lines[0].runs.find((r) => r.link)!;
+    expect(run).toMatchObject({ text: "plan", link: "https://example.com/plan" });
+    const within = { x: 0, y: 0, w: 200, h: 1000 };
+    expect(linkAt(l, 0, 0, within, run.x + 1, 5)).toEqual({ href: "https://example.com/plan", box: { x: run.x, y: 0, w: run.width, h: l.lines[0].height } });
+    expect(linkAt(l, 0, 0, within, 1, 5)).toBeNull();
+    // A line cut off at the bottom shows no link.
+    expect(linkAt(l, 0, 0, { x: 0, y: 0, w: 200, h: 5 }, run.x + 1, 5)).toBeNull();
   });
 });

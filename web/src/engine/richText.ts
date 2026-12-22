@@ -1,6 +1,6 @@
 // Formatted text: the parsed form a note's Markdown is read into (markdown.ts), and its layout in
 // lines of runs, each run in one font (ADR-6HVXRQRS). Notes use it now; shapes and texts can
-// take it over later (issue #152), and links can join the spans (issue #150).
+// take it over later (issue #152). Links are a span property, drawn underlined (ADR-6HWPPGJK).
 import type { Box } from "./box";
 import type { Painter, TextRun } from "./painter";
 import { polySegs } from "./path";
@@ -13,6 +13,8 @@ export interface SpanStyle {
   italic?: true;
   strike?: true;
   code?: true;
+  /** The address the span links to, already checked by allowedLink (markdown.ts). */
+  link?: string;
 }
 
 /** A piece of a line's text in one style. */
@@ -54,6 +56,7 @@ export interface LaidRun {
   font: FontStyle;
   strike?: true;
   code?: true;
+  link?: string;
 }
 
 /** One line on the screen: its top below the block's top, its height, its font size, its runs. */
@@ -170,6 +173,7 @@ function runsOf(pieces: readonly Piece[], x: number): LaidRun[] {
       const run: LaidRun = { text: p.text, x: at, width: p.width, font: p.font };
       if (p.span.strike) run.strike = true;
       if (p.span.code) run.code = true;
+      if (p.span.link) run.link = p.span.link;
       runs.push(run);
     }
     at += p.width;
@@ -249,18 +253,40 @@ export function drawRich(painter: Painter, layout: RichLayout, x: number, top: n
     if (shown && line.marker) drawMarker(painter, line.marker, x, y, size, color, runs);
     for (const run of line.runs) {
       if (run.code && shown) painter.path(polySegs(boxCorners(x + run.x - 0.15 * size, y + 0.1 * line.height, run.width + 0.3 * size, 0.8 * line.height), true), { fill: CODE_BACKGROUND });
-      if (run.text.trim() !== "") runs.push({ text: run.text, x: x + run.x, top: y, size, font: run.font });
-      if (run.strike && shown) {
-        const sy = y + (STRIKE_AT + (LINE_HEIGHT - 1) / 2) * size;
-        painter.path(polySegs([x + run.x, sy, x + run.x + run.width, sy]), { line: { color, width: Math.max(0.06 * size, 0.01) } });
-      }
+      if (run.text.trim() !== "") runs.push({ text: run.text, x: x + run.x, top: y, size, font: run.font, ...(run.link ? { link: run.link } : {}) });
+      if (run.strike && shown) underline(painter, x + run.x, y, run.width, size, STRIKE_AT, color);
+      if (run.link && shown) underline(painter, x + run.x, y, run.width, size, UNDERLINE_AT, color);
     }
   }
   painter.runs(runs, color, within);
 }
 
-/** Where a strikethrough line lies below the top of the glyphs, in font sizes. */
+/** Where a strikethrough line and a link's underline lie below the top of the glyphs, in font
+ * sizes. */
 const STRIKE_AT = 0.6;
+const UNDERLINE_AT = 1.02;
+
+/** A line under a run, or through it, `at` font sizes below the top of its glyphs. */
+function underline(painter: Painter, x: number, top: number, width: number, size: number, at: number, color: string): void {
+  const y = top + (at + (LINE_HEIGHT - 1) / 2) * size;
+  painter.path(polySegs([x, y, x + width, y]), { line: { color, width: Math.max(0.06 * size, 0.01) } });
+}
+
+/** The link under the point (`px`, `py`) in `layout` drawn as drawRich draws it, with its run's
+ * box, or null. Only lines that are shown count. */
+export function linkAt(layout: RichLayout, x: number, top: number, within: Box, px: number, py: number): { href: string; box: Box } | null {
+  const bottom = within.y + within.h;
+  for (const line of layout.lines) {
+    const y = top + line.top;
+    if (y + line.height > bottom + 1e-6) break;
+    if (py < y || py > y + line.height || py < within.y) continue;
+    for (const run of line.runs) {
+      const left = x + run.x;
+      if (run.link && px >= left && px <= left + run.width && px >= within.x && px <= within.x + within.w) return { href: run.link, box: { x: left, y, w: run.width, h: line.height } };
+    }
+  }
+  return null;
+}
 
 function boxCorners(x: number, y: number, w: number, h: number): number[] {
   return [x, y, x + w, y, x + w, y + h, x, y + h];

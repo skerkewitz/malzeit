@@ -43,6 +43,8 @@ export interface TextRun {
   top: number;
   size: number;
   font: FontStyle;
+  /** The checked address the run links to; the SVG makes it a link (ADR-6HWPPGJK). */
+  link?: string;
 }
 
 export interface Painter {
