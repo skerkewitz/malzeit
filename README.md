@@ -470,14 +470,17 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
-| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `package.py` |
+| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `package.py`, `lucide_icon.py` (turns a Lucide icon into a line of `web/src/ui/icons.ts`) |
 | `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week. The workflows use actions by commit, with the version in a comment; Dependabot moves both |
 | `CLAUDE.md`, `web/CLAUDE.md` | Instructions for the AI agents that write most of the code: the constraints, the layout, how work is done |
 | `.claude/` | Claude Code's part: `settings.json` (commands allowed without a question, a hook that checks the checkout when a session starts) and `skills/`, which holds links to `.agents/skills/` and what `./apmw install` adds |
 | `.agents/` | The OpenSpec skills, where OpenSpec installs them |
 | `apm.yml`, `apm.lock.yaml`, `apmw`, `apmw.cmd`, `apm/` | The agent skills this project uses, installed with `./apmw install`: `apm.yml` names the package by commit, with its version tag in a comment, and `apm.lock.yaml` records what was installed |
+| `LICENSE`, `LICENSE-lucide` | malzeit's licence, and that of the Lucide icons it copies |
 | `ruff.toml`, `.editorconfig` | The lint rules for the Python code; indentation and line ends for editors |
 
 ## License
 
-MIT, see `LICENSE`.
+MIT, see `LICENSE`. The standard icons in `web/src/ui/icons.ts` are copied from
+[Lucide](https://lucide.dev), under the ISC licence and, for those Lucide took from Feather, the
+MIT licence; both are in `LICENSE-lucide`, which the release zip holds as well.

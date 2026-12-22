@@ -1,80 +1,85 @@
-// The one set of inline icons, on a 24 x 24 grid and drawn as strokes in the current colour
-// (ADR-6HK9Y204: nothing is loaded from outside). Icon.svelte draws them.
+// The one set of inline icons, on a 24 x 24 grid and drawn as strokes 2 wide in the current
+// colour (ADR-6HK9Y204: nothing is loaded from outside). Icon.svelte draws them.
+//
+// The standard icons are copied from Lucide 1.94.0 (lucide.dev; its licence is LICENSE-lucide),
+// each with its Lucide name in a comment. `python3 dev/lucide_icon.py name=lucide-name.svg`
+// turns an SVG of the lucide-static package into its line here. The icons without a comment are
+// malzeit's own, drawn to match Lucide's: large on the grid, with rounded corners (ADR-6HVT2XQS).
 
 export const ICONS = {
-  select: "M6 3l12 9-5.5 1L16 20l-2.5 1-3.5-7L6 18z",
-  lasso: "M12 5c4.4 0 8 2 8 4.5S16.4 14 12 14 4 12 4 9.5 7.6 5 12 5zM7 13c-1 1.5-.5 3.5 1.5 4S10 19 9 21",
-  pen: "M4 19c3-1 4-6 7-9s5-4 7-3-1 4-4 7-6 4-7 7",
-  line: "M5 19 19 5",
-  rect: "M4 6h16v12H4z",
-  ellipse: "M12 6c4.4 0 8 2.7 8 6s-3.6 6-8 6-8-2.7-8-6 3.6-6 8-6z",
-  diamond: "M12 4l8 8-8 8-8-8z",
-  roundrect: "M7.5 6h9A3.5 3.5 0 0 1 20 9.5v5a3.5 3.5 0 0 1-3.5 3.5h-9A3.5 3.5 0 0 1 4 14.5v-5A3.5 3.5 0 0 1 7.5 6z",
-  cylinder: "M5 7c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3zM5 7v10c0 1.7 3.1 3 7 3s7-1.3 7-3V7",
-  cloud: "M7.5 18a3.5 3.5 0 0 1-.6-7A5 5 0 0 1 16.6 9a4.5 4.5 0 0 1 .9 9z",
-  cornersNone: "M4 6h16v12H4z",
-  cornersSmall: "M6 6h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z",
-  cornersLarge: "M8.5 6h7A4.5 4.5 0 0 1 20 10.5v3a4.5 4.5 0 0 1-4.5 4.5h-7A4.5 4.5 0 0 1 4 13.5v-3A4.5 4.5 0 0 1 8.5 6z",
-  cornersPill: "M10 6h4a6 6 0 0 1 0 12h-4a6 6 0 0 1 0-12z",
-  cornersEach: "M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3",
-  shapes: "M4 13h7v7H4zM16.5 4 21 11.5h-9z",
-  solid: "M4 12h16",
-  dashed: "M4 12h3.5M10.25 12h3.5M16.5 12H20",
-  dotted: "M4.5 12h.01M9.5 12h.01M14.5 12h.01M19.5 12h.01",
-  arrow: "M5 19 19 5M10 5h9v9",
-  text: "M5 6V4h14v2M12 4v16M9 20h6",
-  note: "M4 4h16v10l-6 6H4zM20 14h-6v6",
-  frame: "M7 3v18M17 3v18M3 7h18M3 17h18",
-  eraser: "m15 4 5 5-9 9H7l-3-3zM10 9l5 5M9 20h11",
-  recognise: "M3 4h9v9H3zM16.5 11a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM14 4.5c1.5-1 3-1 4 0s1 2.5 0 3.5",
-  mermaid: "M3 9h6v6H3zM15 4h6v6h-6zM15 14h6v6h-6zM9 12h3m0-5v10m0-10h3m-3 10h3",
-  open: "M4 19V6h6l2 2h8v11zM4 11h16",
-  save: "M12 4v11m-5-5 5 5 5-5M5 19h14",
-  export: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9h.01",
-  newBoard: "M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6",
-  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
-  leave: "M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10",
-  undo: "M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
-  redo: "m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3",
-  menu: "M4 7h16M4 12h16M4 17h16",
-  minus: "M6 12h12",
-  plus: "M12 6v12M6 12h12",
-  panel: "M4 5h16v14H4zM15 5v14",
-  copy: "M9 9h11v11H9zM5 15V4h11",
-  cut: "M6 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 15a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM8.5 7.5 20 18M8.5 16.5 20 6",
-  duplicate: "M4 4h10v10H4zM10 10h10v10H10z",
-  group: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h5v5H8zM11 13v3h5v-5h-3",
-  ungroup: "M4 4h8v8H4zM12 14v6h8v-8h-6",
-  front: "M12 20V9m-5 5 5-5 5 5M5 4h14",
-  forward: "M12 19V6m-5 5 5-5 5 5",
-  backward: "M12 5v13m-5-5 5 5 5-5",
-  back: "M12 4v11m-5-5 5 5 5-5M5 20h14",
-  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2",
-  unlock: "M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 6.8-1.2M12 14.5v2",
-  align: "M4 4v16M8 7h12v4H8zM8 14h7v4H8z",
-  alignLeft: "M4 4v16M8 7h12v4H8zM8 14h7v4H8z",
-  alignCenter: "M12 4v3M12 11v3M12 18v2M5 7h14v4H5zM8 14h8v4H8z",
-  alignRight: "M20 4v16M4 7h12v4H4zM9 14h7v4H9z",
-  alignTop: "M4 4h16M7 8h4v12H7zM14 8h4v7h-4z",
-  alignMiddle: "M4 12h3M11 12h3M18 12h2M7 5h4v14H7zM14 8h4v8h-4z",
-  alignBottom: "M4 20h16M7 4h4v12H7zM14 9h4v7h-4z",
-  distributeAcross: "M4 4v16M20 4v16M10 7h4v10h-4z",
-  distributeDown: "M4 4h16M4 20h16M7 10h10v4H7z",
-  grid: "M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16",
-  eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
-  eyeOff: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM4 4l16 16",
-  snap: "M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4",
-  more: "M12 4.5a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4zM12 10.8a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4zM12 17.1a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4z",
-  check: "m5 12 5 5 9-10",
-  chevronDown: "m7 10 5 5 5-5",
-  edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
-  grip: "M10 7v10M14 7v10",
-  pin: "M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8",
-  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
-  crop: "M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14",
-  info: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v5M12 8h.01",
-  code: "m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14",
-  close: "M7 7l10 10M17 7 7 17",
+  select: "M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z", // mouse-pointer-2
+  lasso: "M3.704 14.467a10 8 0 1 1 3.115 2.375M7 22a5 5 0 0 1-2-3.994M3 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0", // lasso
+  pen: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z", // pen
+  line: "M22 2 2 22", // slash
+  rect: "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-16a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z",
+  ellipse: "M2 12a10 7 0 1 0 20 0a10 7 0 1 0-20 0",
+  diamond: "M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41L13.7 2.71a2.41 2.41 0 0 0-3.41 0Z", // diamond
+  roundrect: "M7 6h10a5 5 0 0 1 5 5v2a5 5 0 0 1-5 5h-10a5 5 0 0 1-5-5v-2a5 5 0 0 1 5-5z",
+  cylinder: "M3 5a9 3 0 1 0 18 0a9 3 0 1 0-18 0M3 5v14a9 3 0 0 0 18 0V5", // cylinder
+  cloud: "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9", // cloud
+  cornersNone: "M2 6h20v12H2z",
+  cornersSmall: "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z",
+  cornersLarge: "M6 6h12a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4z",
+  cornersPill: "M8 6h8a6 6 0 0 1 0 12H8a6 6 0 0 1 0-12z",
+  cornersEach: "M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3",
+  shapes: "M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1ZM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM14 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0", // shapes
+  solid: "M3 12h18",
+  dashed: "M3 12h4M10 12h4M17 12h4",
+  dotted: "M4 12h.01M9.33 12h.01M14.67 12h.01M20 12h.01",
+  arrow: "M5 19 19 5M8 5h11v11",
+  text: "M12 4v16M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2M9 20h6", // type
+  note: "M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM15 3v5a1 1 0 0 0 1 1h5", // sticky-note
+  frame: "M22 6L2 6M22 18L2 18M6 2L6 22M18 2L18 22", // frame
+  eraser: "M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21M5.082 11.09l8.828 8.828", // eraser
+  recognise: "M4 2h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM12 17a5 5 0 1 0 10 0a5 5 0 1 0-10 0M15 4c1.7-1.2 3.6-1.2 4.8 0s1.2 3.1 0 4.3",
+  mermaid: "M3.5 9h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3a1.5 1.5 0 0 1-1.5-1.5v-3a1.5 1.5 0 0 1 1.5-1.5zM17.5 3h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3a1.5 1.5 0 0 1-1.5-1.5v-3a1.5 1.5 0 0 1 1.5-1.5zM17.5 15h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3a1.5 1.5 0 0 1-1.5-1.5v-3a1.5 1.5 0 0 1 1.5-1.5zM8 12h4M12 6v12M12 6h4M12 18h4",
+  open: "M6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2", // folder-open
+  save: "M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5", // download
+  export: "M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21M14 19l3 3v-5.5M17 22l3-3M7 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0", // image-down
+  newBoard: "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2zM14 2v5a1 1 0 0 0 1 1h5M9 15h6M12 18v-6", // file-plus
+  link: "M11 6l1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13M13 18l-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11M9 15l6-6", // link
+  leave: "M16 17l5-5-5-5M21 12H9M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", // log-out
+  undo: "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11", // undo-2
+  redo: "M15 14l5-5-5-5M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13", // redo-2
+  menu: "M4 5h16M4 12h16M4 19h16", // menu
+  minus: "M5 12h14", // minus
+  plus: "M5 12h14M12 5v14", // plus
+  panel: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-14a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2zM15 3v18", // panel-right
+  copy: "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2zM4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", // copy
+  cut: "M3 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0M8.12 8.12 12 12M20 4 8.12 15.88M3 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0M14.8 14.8 20 20", // scissors
+  duplicate: "M15 12L15 18M12 15L18 15M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2zM4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", // copy-plus
+  group: "M3 7V5c0-1.1.9-2 2-2h2M17 3h2c1.1 0 2 .9 2 2v2M21 17v2c0 1.1-.9 2-2 2h-2M7 21H5c-1.1 0-2-.9-2-2v-2M8 7h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1zM11 12h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z", // group
+  ungroup: "M13 14h6a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM5 3h6a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z", // ungroup
+  front: "M5 3h14M18 13l-6-6-6 6M12 7v14", // arrow-up-to-line
+  forward: "M5 12l7-7 7 7M12 19V5", // arrow-up
+  backward: "M12 5v14M19 12l-7 7-7-7", // arrow-down
+  back: "M12 17V3M6 11l6 6 6-6M19 21H5", // arrow-down-to-line
+  lock: "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-14a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4", // lock
+  unlock: "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-14a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 9.9-1", // lock-open
+  align: "M8 14h5a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2zM8 4h12a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2zM2 2v20", // align-start-vertical
+  alignLeft: "M8 14h5a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2zM8 4h12a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2zM2 2v20", // align-start-vertical
+  alignCenter: "M12 2v3M12 10v4M12 19v3M6 5h12a2 2 0 0 1 2 2v1a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2v-1a2 2 0 0 1 2-2zM9 14h6a2 2 0 0 1 2 2v1a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-1a2 2 0 0 1 2-2z",
+  alignRight: "M4 4h12a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2zM11 14h5a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2zM22 22V2", // align-end-vertical
+  alignTop: "M6 6h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2zM16 6h2a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zM22 2H2", // align-start-horizontal
+  alignMiddle: "M2 12h3M10 12h4M19 12h3M7 4h1a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2zM16 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z",
+  alignBottom: "M6 2h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2zM16 9h2a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zM22 22H2", // align-end-horizontal
+  distributeAcross: "M3 2v20M21 2v20M11 6h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z",
+  distributeDown: "M2 3h20M2 21h20M8 9h8a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2z",
+  grid: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-14a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2zM3 9h18M3 15h18M9 3v18M15 3v18", // grid-3x3
+  eye: "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0", // eye
+  eyeOff: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49M14.084 14.158a3 3 0 0 1-4.242-4.242M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143M2 2l20 20", // eye-off
+  snap: "M12 15l4 4M2.352 10.648a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l6.029-6.029a1 1 0 1 1 3 3l-6.029 6.029a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l6.365-6.367A1 1 0 0 0 8.716 4.282zM5 8l4 4", // magnet
+  more: "M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M11 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M11 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0", // ellipsis-vertical
+  check: "M20 6 9 17l-5-5", // check
+  chevronDown: "M6 9l6 6 6-6", // chevron-down
+  edit: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4", // pencil
+  grip: "M8 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M8 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M8 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0", // grip-vertical
+  pin: "M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z", // pin
+  trash: "M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2", // trash-2
+  crop: "M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2", // crop
+  info: "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M12 16v-4M12 8h.01", // info
+  code: "M16 18l6-6-6-6M8 6l-6 6 6 6", // code
+  close: "M18 6 6 18M6 6l12 12", // x
   endNone: "M3 12h18",
   endArrow: "M3 12h18M15 7l6 5-6 5",
   endTriangle: "M3 12h12M15 7l6 5-6 5z",
@@ -91,16 +96,15 @@ export const ICONS = {
   startHollowDiamond: "M12 12h9M3 12l4.5-4 4.5 4-4.5 4z",
   startCircle: "M10 12h11M6.5 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z",
   startBar: "M3 12h18M3 6v12",
-  routeStraight: "M4 19 20 5",
-  routeElbow: "M4 19h8V5h8",
-  routeCurve: "M4 19C4 9 20 15 20 5",
+  routeStraight: "M3 20 21 4",
+  routeElbow: "M3 20h9V4h9",
+  routeCurve: "M3 20C3 9 21 15 21 4",
 } as const;
 
 export type IconName = keyof typeof ICONS;
 
 /** Parts of icons that are filled as well as stroked: the filled connector heads. */
 export const FILLED: Partial<Record<IconName, string>> = {
-  more: ICONS.more,
   endTriangle: "M15 7l6 5-6 5z",
   endDiamond: "M12 12l4.5-4 4.5 4-4.5 4z",
   endCircle: "M17.5 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z",
