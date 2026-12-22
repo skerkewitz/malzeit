@@ -146,7 +146,9 @@ say whether a note reads its text as Markdown: bold, italic, strikethrough, inli
 headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`) and links, aligned left.
 A link is `[text](address)` or a web address written out (`https://…` or `www.…`); only `http`,
 `https` and `mailto` addresses become links, underlined, and Ctrl+click (Command+click on macOS)
-opens one in a new tab. An SVG export keeps them clickable. New
+opens one in a new tab. An SVG export keeps them clickable. The same click on a box of a
+note's checklist ticks or unticks it; Ctrl+Z takes back only that box, also when a colleague has
+ticked another one since. New
 notes have Markdown on; Plain shows the text as typed, centred, as notes of older boards do. An
 open note shows its source; in a Markdown note Ctrl+B and Ctrl+I put the marks for bold and
 italic around the selection or take them away, and Enter in a list item starts the next one (an

@@ -441,3 +441,58 @@ describe("SelectTool: links in notes (sticky-notes spec, \"Opening a link\")", (
     expect(tool.cursor).toBe("move");
   });
 });
+
+describe("SelectTool: boxes in notes (sticky-notes spec, \"Ticking a box\")", () => {
+  // Two lines in the largest size, 32, centred in the note: each 40 high or less, boxes at the padding.
+  const list: BoardObject = { id: "k", type: "note", x: 0, y: 0, w: 300, h: 200, text: "- [ ] a\n- [x] b", color: "#ffec99", markdown: true };
+  const first = { x: 30, y: 82 };
+  const second = { x: 30, y: 118 };
+  const text = (ctx: ReturnType<typeof fakeToolContext>) => (ctx.at("k") as { text: string }).text;
+
+  it("ticks and unticks on Ctrl+click or Cmd+click and leaves the selection alone", () => {
+    const ctx = fakeToolContext([list]);
+    const tool = new SelectTool(ctx, false);
+    drag(tool, [first], { ctrlKey: true });
+    drag(tool, [second], { metaKey: true });
+    expect(text(ctx)).toBe("- [x] a\n- [ ] b");
+    expect(selected(ctx)).toEqual([]);
+    // The browser reports two quick clicks as a double-click too: the note does not open.
+    tool.doubleClick(second);
+    expect(ctx.opened).toEqual(["tick k 0", "tick k 1"]);
+  });
+
+  it("does what it does elsewhere on a plain click, Shift+click, a drag and a double-click", () => {
+    const ctx = fakeToolContext([list]);
+    const tool = new SelectTool(ctx, false);
+    drag(tool, [first]);
+    expect(selected(ctx)).toEqual(["k"]);
+    drag(tool, [first], { shiftKey: true });
+    expect(selected(ctx)).toEqual([]);
+    drag(tool, [first, { x: 90, y: 82 }], { ctrlKey: true });
+    expect(text(ctx)).toBe("- [ ] a\n- [x] b");
+    tool.doubleClick(first);
+    expect(ctx.opened).toEqual(["note at 150,100"]);
+  });
+
+  it("does not tick in a locked note, nor in a shape, nor beside the box", () => {
+    const locked: BoardObject = { ...list, locked: true } as BoardObject;
+    const shape: BoardObject = { id: "s", type: "shape", shape: "rect", x: 0, y: 300, w: 300, h: 200, color: "#1e1e1e", width: 3, text: "- [ ] a", markdown: true, textAlign: "left" };
+    const ctx = fakeToolContext([locked, shape]);
+    const tool = new SelectTool(ctx, false);
+    tool.hover(first);
+    expect(tool.cursor).toBe("default");
+    drag(tool, [first], { ctrlKey: true });
+    for (let x = 5; x < 60; x += 5) drag(tool, [{ x, y: 400 }], { ctrlKey: true });
+    const free = fakeToolContext([list]);
+    drag(new SelectTool(free, false), [{ x: 70, y: 82 }], { ctrlKey: true });
+    expect([...ctx.opened, ...free.opened]).toEqual([]);
+  });
+
+  it("shows a hand over a box", () => {
+    const tool = new SelectTool(fakeToolContext([list]), false);
+    tool.hover(first);
+    expect(tool.cursor).toBe("pointer");
+    tool.hover({ x: 200, y: 82 });
+    expect(tool.cursor).toBe("move");
+  });
+});

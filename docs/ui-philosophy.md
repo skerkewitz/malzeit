@@ -165,8 +165,9 @@ Ask, in this order:
 
 Every control gets a tooltip (`use:tooltip` in `web/src/ui/tooltip.ts`), never a `title`.
 Something on the board that does more than its object, such as a link in a note, gets the same
-tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link, so
-that a plain click still picks the note (ADR-6HWPPGJK).
+tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link
+(ADR-6HWPPGJK) and ticks a box of a checklist (ADR-6HX080GS), so that a plain click still picks
+the note.
 
 Its icon comes from [Lucide](https://lucide.dev), the set the other standard icons come from
 (ADR-6HVT2XQS): `python3 dev/lucide_icon.py name=lucide-name.svg` turns the icon's SVG from the

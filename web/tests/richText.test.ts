@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMarkdown } from "../src/engine/markdown";
-import { layoutRich, linkAt, type RichLayout } from "../src/engine/richText";
+import { checkAt, layoutRich, linkAt, type RichLayout } from "../src/engine/richText";
 import { LINE_HEIGHT, type Measure } from "../src/engine/text";
 
 // Every character is half as wide as the font size, bold ones a little wider.
@@ -44,7 +44,7 @@ describe("layoutRich", () => {
     expect(l.lines[1].marker).toBeUndefined();
     expect(l.lines[1].runs[0].x).toBe(12);
     const deep = l.lines[l.lines.length - 1];
-    expect(deep.marker).toEqual({ kind: "check", x: 12, checked: true });
+    expect(deep.marker).toEqual({ kind: "check", x: 12, checked: true, line: 1 });
     expect(deep.runs[0].x).toBe(24);
   });
 
@@ -104,5 +104,17 @@ describe("links", () => {
     expect(linkAt({ layout: l, x: 0, top: 0, within }, 1, 5)).toBeNull();
     // A line cut off at the bottom shows no link.
     expect(linkAt({ layout: l, x: 0, top: 0, within: { x: 0, y: 0, w: 200, h: 5 } }, run.x + 1, 5)).toBeNull();
+  });
+});
+
+describe("checkAt", () => {
+  it("finds the box of a list item with its line of the text, and nothing in a line cut off", () => {
+    const l = layout("one two three\n- [x] done", 50);
+    const at = l.lines.findIndex((line) => line.marker?.kind === "check");
+    const y = l.lines[at].top + l.lines[at].height / 2;
+    expect(checkAt({ layout: l, x: 100, top: 0 }, 104, y)).toMatchObject({ line: 1, checked: true, box: { x: 101, w: 7 } });
+    expect(checkAt({ layout: l, x: 100, top: 0 }, 115, y)).toBeNull();
+    expect(checkAt({ layout: l, x: 100, top: 0 }, 104, 5)).toBeNull();
+    expect(checkAt({ layout: l, x: 100, top: 0, within: { x: 100, y: 0, w: 50, h: y } }, 104, y)).toBeNull();
   });
 });

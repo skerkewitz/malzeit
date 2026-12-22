@@ -15,6 +15,7 @@ export type { Background } from "./export";
 export { boardData, checkedEntry, FORMAT_VERSION, parseBoard, readStored, storedForm, storedObject, storedPatch, type BoardError } from "./format";
 export { applyPatches, IndexedObjects, patchedIds, type Patch } from "./patch";
 export { decodePoints } from "./strokes";
+export { mended } from "./ticks";
 export {
   DEFAULT_PICTURE_SETTINGS,
   PICTURE_LIMITS,

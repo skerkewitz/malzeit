@@ -4,6 +4,7 @@
 // both keep their change, and the last change of one property wins.
 import { DEFAULT_GRID, GRID_ID, gridEntry } from "./grid";
 import type { Op } from "./board";
+import type { Tick } from "./ticks";
 import type { BoardEntry } from "./types";
 
 /** Property values of an object; null removes the property (such as a line end's binding). */
@@ -13,7 +14,9 @@ export type Patch =
   /** A new object; at `index` in the drawing order, or on top without one. */
   | { add: BoardEntry; index?: number }
   | { remove: string }
-  | { set: string; props: Props };
+  /** `tick`: the box that was ticked to give the text in `props`; it stays in this browser
+   * (ticks.ts). */
+  | { set: string; props: Props; tick?: Tick };
 
 /** Properties a `set` never changes. */
 const FIXED = new Set(["id", "type"]);
@@ -126,7 +129,7 @@ export class IndexedObjects {
     const back: Props = {};
     for (const key of Object.keys(patch.props)) if (!FIXED.has(key)) back[key] = key in before ? before[key] : null;
     this.byId.set(patch.set, withProps(before as unknown as BoardEntry, patch.props));
-    return { set: patch.set, props: back };
+    return { set: patch.set, props: back, ...(patch.tick && { tick: { ...patch.tick, checked: !patch.tick.checked } }) };
   }
 
   /** Where the object at `index` among the objects stands in the list, which may hold the grid's

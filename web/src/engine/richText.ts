@@ -44,8 +44,9 @@ const MARKER_ROOM = 1.2;
 const MIN_FONT = 1;
 const ROUNDS = 10;
 
-/** What stands before the first line of a list item, at `x` from the area's left edge. */
-export type LineMarker = { kind: "bullet"; x: number; depth: number } | { kind: "number"; x: number; label: string } | { kind: "check"; x: number; checked: boolean };
+/** What stands before the first line of a list item, at `x` from the area's left edge; a box with
+ * its line of the text as typed. */
+export type LineMarker = { kind: "bullet"; x: number; depth: number } | { kind: "number"; x: number; label: string } | { kind: "check"; x: number; checked: boolean; line: number };
 
 /** A run of a laid line: its text in one font, `x` from the area's left edge. */
 export interface LaidRun {
@@ -235,7 +236,7 @@ function layoutAt(text: RichText, width: number, size: number, align: RichAlign,
         marker = { kind: "number", x: start, label: m.label };
         indent = start + room;
       } else {
-        marker = m.kind === "bullet" ? { kind: "bullet", x: start, depth: block.depth } : { kind: "check", x: start, checked: m.checked };
+        marker = m.kind === "bullet" ? { kind: "bullet", x: start, depth: block.depth } : { kind: "check", x: start, checked: m.checked, line: block.line };
         indent = start + MARKER_ROOM * size;
       }
     }
@@ -317,21 +318,46 @@ function underline(painter: Painter, x: number, top: number, width: number, size
   painter.path(polySegs([x, y, x + width, y]), { line: { color, width: Math.max(0.06 * size, 0.01) } });
 }
 
-/** The link under the point (`px`, `py`) in a placed text, with its run's box, or null. Only lines
- * that are shown count. */
-export function linkAt({ layout, x, top, within }: PlacedText, px: number, py: number): { href: string; box: Box } | null {
+/** The line at the point (`px`, `py`) of a placed text, with its top on the board, or null. Only
+ * lines that are shown count. */
+function lineAt({ layout, top, within }: PlacedText, px: number, py: number): { line: LaidLine; y: number } | null {
   const bottom = within ? within.y + within.h : Infinity;
   if (within && (px < within.x || px > within.x + within.w || py < within.y)) return null;
   for (const line of layout.lines) {
     const y = top + line.top;
     if (y + line.height > bottom + 1e-6) break;
-    if (py < y || py > y + line.height) continue;
-    for (const run of line.runs) {
-      const left = x + run.x;
-      if (run.link && px >= left && px <= left + run.width) return { href: run.link, box: { x: left, y, w: run.width, h: line.height } };
-    }
+    if (py >= y && py <= y + line.height) return { line, y };
   }
   return null;
+}
+
+/** The link under the point (`px`, `py`) in a placed text, with its run's box, or null. */
+export function linkAt(text: PlacedText, px: number, py: number): { href: string; box: Box } | null {
+  const at = lineAt(text, px, py);
+  for (const run of at?.line.runs ?? []) {
+    const left = text.x + run.x;
+    if (run.link && px >= left && px <= left + run.width) return { href: run.link, box: { x: left, y: at!.y, w: run.width, h: at!.line.height } };
+  }
+  return null;
+}
+
+/** The box of a checklist under the point (`px`, `py`) in a placed text: its line of the text as
+ * typed, its state and where it is drawn, or null. A little room around it counts as well. */
+export function checkAt(text: PlacedText, px: number, py: number): { line: number; checked: boolean; box: Box } | null {
+  const at = lineAt(text, px, py);
+  const marker = at?.line.marker;
+  if (!at || marker?.kind !== "check") return null;
+  const { size } = at.line;
+  const box = checkBox(text.x + marker.x, at.y, size);
+  const room = 0.1 * size;
+  if (px < box.x - room || px > box.x + box.w + room || py < box.y - room || py > box.y + box.h + room) return null;
+  return { line: marker.line, checked: marker.checked, box };
+}
+
+/** Where the box of a list item is drawn whose marker starts at `left`, on a line at `top`. */
+function checkBox(left: number, top: number, size: number): Box {
+  const side = 0.7 * size;
+  return { x: left + 0.1 * size, y: top + (LINE_HEIGHT * size - side) / 2, w: side, h: side };
 }
 
 function boxCorners(x: number, y: number, w: number, h: number): number[] {
@@ -349,9 +375,7 @@ function drawMarker(painter: Painter, marker: LineMarker, x: number, top: number
     painter.dot(left + 0.45 * size, middle, (marker.depth === 0 ? 0.16 : 0.12) * size, color);
     return;
   }
-  const side = 0.7 * size;
-  const bx = left + 0.1 * size;
-  const by = middle - side / 2;
+  const { x: bx, y: by, w: side } = checkBox(left, top, size);
   const line = { color, width: 0.08 * size };
   painter.path(polySegs(boxCorners(bx, by, side, side), true), { line });
   if (marker.checked) painter.path(polySegs([bx + 0.18 * side, by + 0.52 * side, bx + 0.42 * side, by + 0.76 * side, bx + 0.82 * side, by + 0.26 * side]), { line });

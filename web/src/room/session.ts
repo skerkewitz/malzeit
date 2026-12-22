@@ -2,7 +2,7 @@
 // others with their work in progress and pointers (design of add-collaboration, "The room
 // module and the transport"). Plain TypeScript between the engine and the transport; the
 // engine knows nothing of rooms, the transport nothing of boards.
-import { applyPatches, checkedEntry, decodePoints, IndexedObjects, isObject, patchedIds, readStored, storedObject, storedPatch, type Area, type BoardEntry, type Engine, type Other, type Patch, type Progress } from "../engine";
+import { applyPatches, checkedEntry, decodePoints, IndexedObjects, isObject, mended, patchedIds, readStored, storedObject, storedPatch, type Area, type BoardEntry, type Engine, type Other, type Patch, type Progress } from "../engine";
 import type { RoomPictures } from "./pictures";
 import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
 
@@ -70,6 +70,13 @@ interface Pending {
   patches: Patch[];
   /** Set once the change went to the server, after its pictures. */
   sent?: true;
+}
+
+/** The ids of the objects whose text in `now` is another than in `expected`. */
+function othersTexts(expected: readonly BoardEntry[], now: readonly BoardEntry[]): string[] {
+  const text = (o: BoardEntry | undefined) => (o && "text" in o ? o.text : undefined);
+  const before = new IndexedObjects(expected);
+  return now.filter((o) => text(o) !== text(before.get(o.id))).map((o) => o.id);
 }
 
 const NO_PROGRESS: Progress = { objects: [], hidden: [] };
@@ -451,9 +458,12 @@ export class RoomSession {
     if (!you) return;
     this.you = you;
     this.limits = limitsOf(m.limits);
+    // The board as it would be had nobody else changed it since the drop.
+    const expected = [...this.confirmed];
     this.confirmed = objects;
     // Changes that arrived before the drop are on the board already; the rest go again.
     const applied = new Set(Array.isArray(m.applied) ? m.applied : []);
+    for (const c of this.pending) if (applied.has(c.id)) applyPatches(expected, c.patches);
     this.pending = this.pending.filter((c) => !applied.has(c.id));
     this.outbox = [...this.pending];
     this.resendAt = 0;
@@ -467,6 +477,7 @@ export class RoomSession {
       }
     }
     if (this.followed && !this.others.has(this.followed)) this.follow(null);
+    this.mendTicks(othersTexts(expected, objects));
     const first = !this.joined;
     this.joined = true;
     this.lastPresence = this.lastProgress = "";
@@ -491,6 +502,7 @@ export class RoomSession {
       // Their change replaces what they showed while making it.
       const other = this.others.get(String(m.from));
       if (other) for (const id of patchedIds(patches)) this.changedBy.set(id, other.name);
+      this.mendTicks(patches.flatMap((p) => ("set" in p && "text" in p.props ? [p.set] : [])));
       if (other && (other.progress.objects.length || other.progress.hidden.length)) {
         other.progress = NO_PROGRESS;
         this.othersDirty = true;
@@ -498,6 +510,17 @@ export class RoomSession {
     }
     this.boardDirty = true;
     this.schedule();
+  }
+
+  /** Puts the user's ticks on their way on the texts someone else gave the objects `ids`, which the
+   * server put before them (shared-board spec, "Ticks that meet another change of the text"). */
+  private mendTicks(ids: readonly string[]): void {
+    // Few changes are on their way and fewer are ticks, while a welcome can bring thousands of texts.
+    const ticked = new Set(this.pending.flatMap((c) => c.patches.flatMap((p) => ("set" in p && p.tick ? [p.set] : []))));
+    for (const id of new Set(ids.filter((id) => ticked.has(id)))) {
+      const patches = mended(this.confirmed, this.pending, id);
+      if (patches.length) this.ownChange(patches);
+    }
   }
 
   /** The board on screen: the confirmed board with the user's pending changes on top. */

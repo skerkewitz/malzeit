@@ -216,3 +216,31 @@ describe("receiving a board during a gesture", () => {
     expect(board.live()).toEqual({ objects: [], hidden: [] });
   });
 });
+
+describe("ticking a box (undo-history spec, \"Ticks in the history\")", () => {
+  const list = (text: string): BoardObject => ({ id: "n", type: "note", x: 0, y: 0, w: 100, h: 100, text, color: "#ffec99", markdown: true });
+  const text = (board: Board) => (board.objects[0] as { text: string }).text;
+
+  it("is one change, and undo and redo change only that box in the text of the moment", () => {
+    const board = new Board();
+    board.replace([list("- [ ] a\n- [ ] b")]);
+    expect(board.tick("n", 0)).toMatchObject([{ set: "n", props: { text: "- [x] a\n- [ ] b" } }]);
+    board.receive([list("new\n- [x] a\n- [x] b")]);
+    board.undo();
+    expect(text(board)).toBe("new\n- [ ] a\n- [x] b");
+    board.redo();
+    expect(text(board)).toBe("new\n- [x] a\n- [x] b");
+  });
+
+  it("does nothing on a line without a box, and its undo nothing once the line is gone", () => {
+    const board = new Board();
+    board.replace([list("a\n- [ ] b")]);
+    expect(board.tick("n", 0)).toEqual([]);
+    expect(board.tick("gone", 0)).toEqual([]);
+    expect(board.canUndo).toBe(false);
+    board.tick("n", 1);
+    board.receive([list("a")]);
+    expect(board.undo()).toEqual([]);
+    expect(text(board)).toBe("a");
+  });
+});
