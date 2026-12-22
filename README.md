@@ -223,7 +223,11 @@ shows on the others' boards as a dot in their colour with their name. The inspec
 header shows everyone in the room by the first letter of their name, also when it is collapsed;
 click someone to follow that person, so that your view shows
 what theirs shows, and click it again, or pan or zoom yourself, to stop. Undo and redo take
-back only your own changes, also when you erased or moved what a colleague drew. Opening a
+back only your own changes, also when you erased or moved what a colleague drew. While
+someone writes in a note, a shape or a text, the others see it outlined in that person's
+colour with their name. If a colleague changes a text while you have it open, your field says
+so, and when you finish, malzeit asks whether to keep your text, theirs, or both, yours then
+in a copy next to it. Opening a
 file in a room asks first, because it replaces the board for everyone. In a room the same
 button shows the link again, and so does the inspector when nothing is selected, with Copy,
 New room and Leave. Leave goes back to your own board, which a room never changes. New room,

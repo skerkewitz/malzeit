@@ -37,10 +37,11 @@ import { SelectTool } from "./tools/select";
 import { ShapeTool } from "./tools/shape";
 import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
-import { boundsOf, type Box } from "./transform";
+import { bounds, boundsOf, type Box } from "./transform";
+import { resolvedText, type TextConflict } from "./tools/textWatch";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
-import { drawPointer, POINTER_GLIDE, progressChanged } from "./presence";
+import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
 import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextFit, View } from "./types";
 
@@ -126,6 +127,8 @@ export interface Other {
   pointer: { x: number; y: number } | null;
   /** Keep the same object while it does not change: a new one draws the board again. */
   progress: Progress;
+  /** The object they are writing in, or null (presence spec, "Who is writing"). */
+  editing: string | null;
 }
 
 /** A part of the board, in canvas units. */
@@ -215,6 +218,17 @@ export interface Engine {
   select(ids: string[]): void;
   /** Whether a text or note is open for writing. */
   writing(): boolean;
+  /** The id of the object whose text or name is open for writing, or null; the others in a
+   * room see it outlined (presence spec, "Who is writing"). */
+  writingObject(): string | null;
+  /** Calls `listener` when a text the user finished would replace a text someone else wrote
+   * meanwhile; the text stays theirs until resolveText. Returns a function to stop
+   * (shared-board spec, "Asked before a text is replaced"). */
+  onTextConflict(listener: (conflict: TextConflict) => void): () => void;
+  /** Keeps the user's text of `conflict`, the other text, or both, the user's text then in a
+   * copy of the object next to it; one step in the history ("What keeping both and keeping one
+   * leave"). */
+  resolveText(conflict: TextConflict, keep: "mine" | "theirs" | "both"): void;
   /** Calls `listener` now and whenever the view changes. Returns a function to stop. */
   onViewChange(listener: (view: View) => void): () => void;
   /** Calls `listener` now and whenever the tool, the style or what can be undone changes. */
@@ -259,8 +273,10 @@ export interface Engine {
   /** Puts the shared board of a room in place: what everyone agreed on plus the user's own
    * changes on their way. A drag keeps going; a drag on an object that is gone ends, and a
    * field or source edit of an object that is gone closes (shared-board spec). The history
-   * stays. The engine keeps the objects: the caller must not change them afterwards. */
-  receive(objects: BoardEntry[]): void;
+   * stays. The engine keeps the objects: the caller must not change them afterwards.
+   * `changedBy` names, by object id, the people whose changes in it touched the object; an
+   * open field whose text someone changed says who. */
+  receive(objects: BoardEntry[], changedBy?: ReadonlyMap<string, string>): void;
   /** What the user shows in place of the shared board right now: the object being drawn,
    * dragged or written in a diagram's source, and the objects being erased. Texts and notes
    * being written are left out until they are finished. */
@@ -359,6 +375,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const boardListeners = new Set<() => void>();
   const drawnListeners = new Set<() => void>();
   const editorListeners = new Set<(id: string) => void>();
+  const conflictListeners = new Set<(conflict: TextConflict) => void>();
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
   let others: Other[] = [];
@@ -460,6 +477,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     openFrameName(id) {
       frameNamer.open(id);
       return frameNamer;
+    },
+    textConflict(conflict) {
+      for (const listener of conflictListeners) listener(conflict);
     },
     selectNew(id) {
       setTool("select");
@@ -629,6 +649,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** After a change to the board: drop selected ids that are gone, redraw, report. */
   function boardChanged(): void {
+    // The outline of someone writing follows the object (presence spec, "Who is writing").
+    if (others.some((o) => o.editing !== null)) liveDirty = true;
     const present = new Set(board.objects.map((o) => o.id));
     for (const id of selection) if (!present.has(id)) selection.delete(id);
     // Someone locked a part of the selection: the rest stays selected.
@@ -1175,6 +1197,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const step = 1 - Math.exp(-dt / POINTER_GLIDE);
     let moving = false;
     liveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const other of others) {
+      const o = other.editing === null ? undefined : objectById(other.editing);
+      if (!o) continue;
+      const box = bounds(o, measure);
+      drawWriting(liveCtx, { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom, w: box.w * view.zoom, h: box.h * view.zoom }, other.name, other.color);
+    }
     for (const other of others) {
       if (!other.pointer) {
         glide.delete(other.id);
@@ -1747,6 +1775,18 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     writing() {
       return editing.size > 0;
     },
+    writingObject() {
+      return editing.values().next().value ?? null;
+    },
+    onTextConflict(listener) {
+      conflictListeners.add(listener);
+      return () => conflictListeners.delete(listener);
+    },
+    resolveText(conflict, keep) {
+      if (keep === "theirs" || gesture.kind !== "none") return;
+      tool.finish?.();
+      run(resolvedText(board.objects, conflict, keep, measure));
+    },
     onBoardChange(listener) {
       boardListeners.add(listener);
       return () => boardListeners.delete(listener);
@@ -1786,7 +1826,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       changeListeners.add(listener);
       return () => changeListeners.delete(listener);
     },
-    receive(objects) {
+    receive(objects, changedBy = new Map()) {
       const { lost } = board.receive(objects);
       const present = new Set(board.objects.map((o) => o.id));
       // Someone deleted what the user is dragging: the drag ends (shared-board spec).
@@ -1796,6 +1836,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         updateCursor();
       }
       if ([...editing].some((id) => !present.has(id))) tool.finish?.();
+      for (const writer of [noteTool, shapeWriter, textTool]) writer.received(changedBy);
       if (edit.id !== null && !present.has(edit.id)) endEdit();
       if (lost.length) settle();
       boardChanged();

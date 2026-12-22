@@ -20,6 +20,8 @@ export interface FieldOptions {
 
 export class EditField {
   readonly element: HTMLTextAreaElement;
+  /** The line above the field that says someone else changed the text, once there is one. */
+  private warning: HTMLElement | null = null;
 
   constructor(
     container: HTMLElement,
@@ -72,6 +74,40 @@ export class EditField {
   close(): void {
     this.element.removeEventListener("blur", this.onBlur);
     this.element.remove();
+    this.warning?.remove();
+  }
+
+  /** Shows `message` in a line just above the field, such as "Anna changed this text"
+   * (shared-board spec, "A text changed while it is open"). */
+  warn(message: string): void {
+    if (!this.warning) {
+      const line = document.createElement("div");
+      line.setAttribute("role", "status");
+      line.className = "field-warning";
+      Object.assign(line.style, {
+        position: "absolute",
+        padding: "2px 6px",
+        borderRadius: "4px",
+        background: "#fff4e6",
+        border: "1px solid #f08c00",
+        color: "#1e1e1e",
+        font: "12px system-ui, sans-serif",
+        whiteSpace: "nowrap",
+        pointerEvents: "none",
+      });
+      this.element.after(line);
+      this.warning = line;
+    }
+    this.warning.textContent = message;
+    this.placed();
+  }
+
+  /** Puts the warning line above the field again; the owner calls it after placing the field. */
+  placed(): void {
+    if (!this.warning) return;
+    const { left, top } = this.element.style;
+    this.warning.style.left = left;
+    this.warning.style.top = `calc(${top || "0px"} - 24px)`;
   }
 
   /** Leaving the field for another element of the page finishes writing; switching to

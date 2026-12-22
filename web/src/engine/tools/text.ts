@@ -6,6 +6,7 @@ import { LINE_HEIGHT, splitLines } from "../text";
 import type { TextObject } from "../types";
 import { ERASER_REACH } from "./eraser";
 import { EditField } from "./field";
+import { TextWatch } from "./textWatch";
 import type { Point } from "./tool";
 import { WritingTool } from "./writing";
 
@@ -13,6 +14,8 @@ interface Editing {
   field: EditField;
   /** The text as it is on the board, or null for a new one. */
   original: TextObject | null;
+  /** Whether someone else changes it meanwhile; null for a new text, which nobody else has. */
+  watch: TextWatch | null;
   x: number;
   y: number;
   size: number;
@@ -36,15 +39,26 @@ export class TextTool extends WritingTool {
     this.place();
   }
 
+  /** A board from the room arrived (TextWatch.received). */
+  received(changedBy: ReadonlyMap<string, string>): void {
+    this.editing?.watch?.received(changedBy);
+  }
+
   finish(): void {
     const editing = this.editing;
     if (!editing) return;
     this.editing = null;
-    const { field, original } = editing;
+    const { field, original, watch } = editing;
     field.close();
     const text = field.value;
     const empty = text.trim() === "";
-    if (original) {
+    const conflict = watch?.conflict(empty ? "" : text) ?? null;
+    if (original && (conflict || text === original.text)) {
+      // Until the user chooses, and when they did not change it, the text stays the one the room has.
+      this.ctx.editing.delete(original.id);
+      this.ctx.sceneChanged();
+      if (conflict) this.ctx.textConflict(conflict);
+    } else if (original) {
       this.ctx.editing.delete(original.id);
       if (empty) {
         const index = this.ctx.board.objects.findIndex((o) => o.id === original.id);
@@ -67,8 +81,8 @@ export class TextTool extends WritingTool {
     const { color, textSize } = this.ctx.style();
     const field = new EditField(this.ctx.container, this, { label: "Text", wrap: false });
     this.editing = original
-      ? { field, original, x: original.x, y: original.y, size: original.size, color: original.color }
-      : { field, original: null, x: p.x, y: p.y, size: textSize, color };
+      ? { field, original, watch: new TextWatch(original.id, original.text, field, this.ctx), x: original.x, y: original.y, size: original.size, color: original.color }
+      : { field, original: null, watch: null, x: p.x, y: p.y, size: textSize, color };
     if (original) {
       this.ctx.editing.add(original.id);
       this.ctx.sceneChanged();
@@ -95,5 +109,6 @@ export class TextTool extends WritingTool {
       width: `${Math.ceil(width)}px`,
       height: `${Math.ceil(lines.length * LINE_HEIGHT * fontSize)}px`,
     });
+    field.placed();
   }
 }

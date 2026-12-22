@@ -348,6 +348,9 @@ def check_message(msg: Any, max_patches: int = MAX_PATCHES) -> Dict[str, Any]:
             raise MessageError("a pointer has x and y")
         if area is not None and not (isinstance(area, dict) and all(_is_number(area.get(k)) for k in "xywh")):
             raise MessageError("a view has x, y, w and h")
+        editing = msg.get("editing")
+        if editing is not None and not _is_id(editing):
+            raise MessageError("editing is the id of an object")
     elif kind == "leave":
         pass
     else:
@@ -832,7 +835,10 @@ class Room:
                 elif kind == "progress":
                     self._broadcast({"type": "progress", "from": client, "objects": msg["objects"], "hidden": msg["hidden"]}, skip=client)
                 elif kind == "presence":
-                    self._broadcast({"type": "presence", "from": client, "pointer": msg.get("pointer"), "view": msg.get("view")}, skip=client)
+                    self._broadcast(
+                        {"type": "presence", "from": client, "pointer": msg.get("pointer"), "view": msg.get("view"), "editing": msg.get("editing")},
+                        skip=client,
+                    )
                 elif kind == "leave":
                     self._remove(person)
                     return
