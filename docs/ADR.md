@@ -74,4 +74,5 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HXAY505 | [Boxes in shapes and text objects are ticked as in notes, by one search under the pointer](adr/6HXAY505-boxes-in-shapes-and-text-objects-are-ticked-as-in.md) | Accepted; amends ADR-6HX080GS; amended by ADR-6HXBF8E1 | 2026-12-22 |
 | ADR-6HXBF8E1 | [Connectors carry three texts, each a property, placed from the line and in a gap of it](adr/6HXBF8E1-connectors-carry-three-texts-each-a-property.md) | Accepted; amends ADR-6HXAY505 | 2026-12-22 |
 | ADR-6HXBGJKS | [The source editor keeps the browser's text box and draws colours and line numbers behind it, with Mermaid's language package](adr/6HXBGJKS-the-source-editor-keeps-the-browser-s-text-box-and.md) | Accepted | 2026-12-22 |
+| ADR-6HXCGJQ8 | [A mind map name is typed in Markdown, and only bold, italic and code format it](adr/6HXCGJQ8-a-mind-map-name-is-typed-in-markdown-and-only-bold.md) | Accepted | 2026-12-22 |
 | ADR-6HXDHHVG | [Arrows get their meaning from seven words offered in the tool's row, not beside the arrow](adr/6HXDHHVG-arrows-get-their-meaning-from-seven-words-offered.md) | Accepted | 2026-12-22 |
