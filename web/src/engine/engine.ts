@@ -7,13 +7,13 @@ import { add, type FrameChanges, label, reframe, remove, replaceAll, restyle, st
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
 import { createBoardDiagrams } from "./boardDiagrams";
-import { notForBoard } from "./boardEvents";
 import { createBoardImages } from "./boardImages";
 import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
 import { EditSession } from "./editSession";
 import { isFrame, joins } from "./frames";
 import type { Grid } from "./grid";
 import { Groups } from "./groups";
+import { createKeyboard } from "./keyboard";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
@@ -355,20 +355,6 @@ export interface Engine {
 /** The space left around the objects by showAll(), in screen pixels. */
 export const SHOW_ALL_MARGIN = 40;
 
-/** The single-letter keys that pick a tool (tool-selection spec). */
-export const TOOL_KEYS: Record<string, ToolName> = {
-  v: "select",
-  s: "lasso",
-  p: "pen",
-  l: "line",
-  r: "shape",
-  a: "arrow",
-  t: "text",
-  n: "note",
-  f: "frame",
-  e: "eraser",
-};
-
 type Gesture =
   | { kind: "none" }
   | { kind: "tool"; pointerId: number }
@@ -401,10 +387,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
   let gesture: Gesture = { kind: "none" };
-  let spaceDown = false;
   /** Where the pointer is over the canvas, in screen pixels, or null when it is elsewhere. */
   let pointer: [number, number] | null = null;
-  let altDown = false;
   // One context for measuring text, shared by hit testing and the text field.
   const measureCtx = document.createElement("canvas").getContext("2d")!;
   const measure: Measure = (line, size, style) => {
@@ -572,7 +556,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if ((name === "line" || name === "arrow") && name !== style.connectorKind) {
       style = { ...style, connectorKind: name, connector: { ...style.connector, ...headsFor(name) } };
     }
-    tool.altChanged?.(altDown);
+    tool.altChanged?.(keyboard.alt());
     if (name !== "select" && name !== "lasso") clearSelection();
     updateCursor();
     liveChanged();
@@ -581,7 +565,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function updateCursor(): void {
     if (gesture.kind === "pan") canvas.style.cursor = "grabbing";
-    else if (spaceDown && gesture.kind === "none") canvas.style.cursor = "grab";
+    else if (keyboard.space() && gesture.kind === "none") canvas.style.cursor = "grab";
     else canvas.style.cursor = tool.cursor;
   }
 
@@ -1007,7 +991,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function onPointerDown(e: PointerEvent): void {
     if (gesture.kind !== "none") return;
     context.targetHovered(null);
-    const pan = e.button === 1 || (e.button === 0 && spaceDown);
+    const pan = e.button === 1 || (e.button === 0 && keyboard.space());
     if (!pan && e.button !== 0) return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
@@ -1071,79 +1055,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setView(zoomAt(view, ...screenPoint(e), wheelZoomFactor(pixels)), true);
   }
 
-  function setAlt(alt: boolean): void {
-    if (alt === altDown) return;
-    altDown = alt;
-    tool.altChanged?.(alt);
-    updateCursor();
-  }
-
-  /** What a key does; false leaves the key to the browser. */
-  type KeyCommand = (e: KeyboardEvent) => false | void;
-
-  /** The keys with Ctrl on Windows and Linux or Command on macOS, with "shift+" for Shift. */
-  const chordKeys: Record<string, KeyCommand> = {
-    z: undo,
-    "shift+z": redo,
-    y: redo,
-    a: () => (gesture.kind === "none" ? selectAll() : false),
-    d: () => clipboard.duplicate([...selection]),
-    // Taken as Ctrl+D is, so the browser's bookmark dialog never opens over the board
-    // (clipboard spec, "Duplicate").
-    "shift+d": () => {},
-    g: () => arrangeObjects("group"),
-    "shift+g": () => arrangeObjects("ungroup"),
-    "shift+l": () => arrangeObjects(state().selection.locked ? "unlock" : "lock"),
-  };
-
   /** Ends cropping (images spec), and shows the shared board if it changed nothing; false when
    * nothing was being cropped. */
   function endCrop(): boolean {
     if (!(tool instanceof SelectTool && tool.endCrop())) return false;
     settle();
     return true;
-  }
-
-  /** The keys without Ctrl, besides those of the tools; Shift makes no difference but where the
-   * command reads it. */
-  const plainKeys: Record<string, KeyCommand> = {
-    escape: () => {
-      if (endCrop()) return;
-      endOffer();
-      selectOutwards();
-      return false;
-    },
-    delete: deleteSelection,
-    backspace: deleteSelection,
-    m: () => void insertDiagram(),
-    g: () => setGrid({ on: !board.grid().on }),
-    pageup: (e) => arrangeObjects(e.shiftKey ? "forward" : "front"),
-    pagedown: (e) => arrangeObjects(e.shiftKey ? "backward" : "back"),
-    enter: (e) => (e.shiftKey ? false : endCrop() ? undefined : offeredArrow !== null ? writeOffered(e) : writeSelected()),
-    // The shape tool with the ellipse (tool-selection spec, "A key for each tool").
-    o: () => {
-      chooseShape("ellipse");
-      setTool("shape");
-    },
-  };
-
-  /** The keys with Alt that align, and with Shift distribute, by the letter on the key; on macOS
-   * Option changes what the key types, so there its place on the keyboard counts. */
-  const altKeys: Record<string, AlignCommand> = {
-    a: "left",
-    h: "center",
-    d: "right",
-    w: "top",
-    v: "middle",
-    s: "bottom",
-    "shift+h": "across",
-    "shift+v": "down",
-  };
-
-  function altCommand(e: KeyboardEvent): AlignCommand | undefined {
-    const typed = e.key.toLowerCase();
-    const key = /^[a-z]$/.test(typed) ? typed : e.code.replace("Key", "").toLowerCase();
-    return altKeys[e.shiftKey ? `shift+${key}` : key];
   }
 
   /** Opens the one selected shape, connector, note, text or frame's name for writing (selection spec, "Enter to write");
@@ -1154,70 +1071,40 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool.writeText(selected[0].id);
   }
 
-  /** Opens the arrow that words are offered for; false for Enter on a button, such as one of the
-   * words, which presses it. */
-  function writeOffered(e?: KeyboardEvent): false | void {
+  /** Opens the arrow that words are offered for; false when there is none. */
+  function writeOffered(): false | void {
     const id = offeredArrow;
     if (id === null || !(tool instanceof ShapeTool) || gesture.kind !== "none") return false;
-    if (e?.target instanceof HTMLButtonElement) return false;
     endOffer();
     tool.write(id);
   }
 
-  function onKeyDown(e: KeyboardEvent): void {
-    if (notForBoard(e.target)) return;
-    if (e.key === "Shift") tool.shiftChanged?.(true);
-    if (e.key === "Alt") {
-      // Keeps Firefox from showing its menu bar when Alt is released.
-      e.preventDefault();
-      setAlt(true);
-      return;
-    }
-    if (e.code === "Space") {
-      e.preventDefault();
-      if (!spaceDown) {
-        spaceDown = true;
-        updateCursor();
-      }
-      return;
-    }
-    if (e.altKey && !e.ctrlKey && !e.metaKey && selection.size > 0) {
-      const command = altCommand(e);
-      if (command) {
-        // Also with nothing to align, so that the browser's own Alt keys stay out of it.
-        e.preventDefault();
-        alignObjects(command);
-        return;
-      }
-    }
-    const key = e.key.toLowerCase();
-    const chord = (e.ctrlKey || e.metaKey) && !e.altKey;
-    if (!chord && (e.altKey || e.ctrlKey || e.metaKey || gesture.kind !== "none")) return;
-    const command = chord ? chordKeys[e.shiftKey ? `shift+${key}` : key] : plainKeys[key];
-    if (command) {
-      if (command(e) !== false) e.preventDefault();
-      return;
-    }
-    if (!chord && TOOL_KEYS[key]) {
-      e.preventDefault();
-      setTool(TOOL_KEYS[key]);
-    }
-  }
-
-  function onKeyUp(e: KeyboardEvent): void {
-    if (e.key === "Shift") tool.shiftChanged?.(false);
-    if (e.key === "Alt") setAlt(false);
-    if (e.code !== "Space") return;
-    spaceDown = false;
-    updateCursor();
-  }
-
-  function onBlur(): void {
-    spaceDown = false;
-    tool.shiftChanged?.(false);
-    setAlt(false);
-    updateCursor();
-  }
+  const keyboard = createKeyboard({
+    tool: () => tool,
+    dragging: () => gesture.kind !== "none",
+    cursorChanged: updateCursor,
+    board: {
+      setTool,
+      chooseShape,
+      undo,
+      redo,
+      selected: () => selection.size > 0,
+      locked: () => state().selection.locked,
+      selectAll,
+      selectOutwards,
+      deleteSelection,
+      duplicate: () => clipboard.duplicate([...selection]),
+      arrange: arrangeObjects,
+      align: alignObjects,
+      insertDiagram: () => void insertDiagram(),
+      toggleGrid: () => setGrid({ on: !board.grid().on }),
+      writeSelected,
+      offering: () => offeredArrow !== null,
+      writeOffered,
+      endOffer,
+      endCrop,
+    },
+  });
 
   const preventDefault = (e: Event) => e.preventDefault();
   // A middle-button press would start the browser's autoscroll on Windows.
@@ -1244,9 +1131,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   canvas.addEventListener("pointerleave", onPointerLeave);
   // On the container, so the wheel also zooms over the text field.
   container.addEventListener("wheel", onWheel, { passive: false });
-  window.addEventListener("keydown", onKeyDown);
-  window.addEventListener("keyup", onKeyUp);
-  window.addEventListener("blur", onBlur);
   updateCursor();
 
   return {
@@ -1515,9 +1399,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     destroy() {
       tool.finish?.();
       container.removeEventListener("wheel", onWheel);
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
-      window.removeEventListener("blur", onBlur);
+      keyboard.destroy();
       clipboard.destroy();
       layers.destroy();
       viewListeners.clear();
