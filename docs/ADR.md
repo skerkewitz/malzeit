@@ -79,3 +79,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HXKRWZZ | [The list of specs for a new object type is kept in openspec/config.yaml](adr/6HXKRWZZ-the-list-of-specs-for-a-new-object-type-is-kept-in.md) | Accepted; amends ADR-6HPH4WQX | 2026-12-22 |
 | ADR-6HXW913W | [Every object has four connection points computed from its outline, and ends of connectors snap to them](adr/6HXW913W-every-object-has-four-connection-points-computed.md) | Accepted | 2026-12-22 |
 | ADR-6HXYHFKM | [A shape keeps its meaning beside its form, and the meaning counts only while the form is its own](adr/6HXYHFKM-a-shape-keeps-its-meaning-beside-its-form-and-the.md) | Accepted; amends ADR-6HPC35GD | 2026-12-22 |
+| ADR-6HXZYKRE | [A legend is made once from the board and is then an ordinary group](adr/6HXZYKRE-a-legend-is-made-once-from-the-board-and-is-then.md) | Accepted | 2026-12-22 |

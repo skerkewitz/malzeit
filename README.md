@@ -49,7 +49,7 @@ drag with the left mouse button. A tool stays active until you pick another. Whi
 shape tool or the connector tool is active, a row below the toolbar shows its choices: the six
 colours, the width and the recognition switch for the pen, the shapes, with a meaning and plain, and Line, Arrow
 and the three routes for connectors, with seven words to put on the arrow just drawn. The menu at the
-top left opens, saves and exports boards, starts a new one and shows malzeit's version, next to the board's name; zoom
+top left opens, saves and exports boards, inserts a legend, explains what shapes mean, starts a new one and shows malzeit's version, next to the board's name; zoom
 undo and the switches for grid and snapping are at the bottom left, and the inspector on the right shows everything about the
 selection.
 
@@ -85,6 +85,9 @@ bar also change a selected shape's kind and fill; the inspector its outline styl
 Seven shapes have a meaning. Start / end, Step and Decision say what happens; Person, System, Data store and
 Document say what exists. The meaning is saved with the shape and shown when it is selected. Picking a
 plain shape, or other corners, takes it away. A shape needs no meaning: `R` starts with the plain rectangle.
+What shapes mean, in the menu at the top left, explains each of them and the words for arrows with an example.
+Insert legend puts a legend of those used on the board below the drawing, for whoever gets the exported
+picture. It is made once: after using another meaning, delete it and insert it again.
 
 A rounded box is a rectangle that starts with a corner radius of 16. The radius of selected
 rectangles is in the quick bar as None, Small, Large and Pill, and in the inspector as one number

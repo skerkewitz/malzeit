@@ -9,9 +9,8 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
+  import { ARROW_RULE, ARROW_WORDS, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
-  import { ARROW_RULE, ARROW_WORDS } from "./arrowWords";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
   import ChoiceMenu from "./ChoiceMenu.svelte";
@@ -115,7 +114,7 @@
 
   /** Writing one's own word opens the text of a connector, so it is offered for one alone. */
   const OWN = "own word";
-  let words: Choice[] = $derived([...ARROW_WORDS.map((word) => ({ value: word, name: word })), ...(ids.length === 1 ? [{ value: OWN, name: "Own…", key: "Enter" }] : [])]);
+  let words: Choice[] = $derived([...ARROW_WORDS.map(({ word }) => ({ value: word, name: word })), ...(ids.length === 1 ? [{ value: OWN, name: "Own…", key: "Enter" }] : [])]);
   /** The text on the line that all the connectors share. */
   let word = $derived.by(() => {
     const texts = new Set(objects.map((o) => (o.type === "connector" ? o.text : undefined)));

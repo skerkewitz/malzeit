@@ -4,7 +4,7 @@
   import type { ConnectChoice, Engine } from "../engine";
   import Button from "./Button.svelte";
   import type { ChoiceGroup } from "./choice";
-    import { followDrawn, keepInside, MARGIN, type Point, type Size } from "./placement";
+  import { followDrawn, keepInside, MARGIN, type Point, type Size } from "./placement";
   import { KIND_GROUPS } from "./styleLists";
 
   let { engine, end, area }: { engine: Engine; end: Point; area: Size } = $props();
@@ -44,7 +44,7 @@
       <span class="ui-group-title" aria-hidden="true">{group.name}</span>
       <div class="grid">
         {#each group.items as c (c.value)}
-          <Button class="ui-icon-btn" role="menuitem" tip={{ label: c.name }} icon={c.icon} iconSize={20} onclick={() => engine.connectWith(c.value)} />
+          <Button class="ui-icon-btn" role="menuitem" tip={{ label: c.name, detail: c.detail }} icon={c.icon} iconSize={20} onclick={() => engine.connectWith(c.value)} />
         {/each}
       </div>
     </div>

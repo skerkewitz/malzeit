@@ -4,8 +4,7 @@
   // with a meaning and plain;
   // Line, Arrow, the routes of new connectors and the words for the arrow drawn last; the pen's colours, widths (as in the quick bar) and
   // the recognition switch. The Mermaid button opens a row of diagram types in its place. Its buttons call the same engine methods as the inspector, so both show one state.
-  import { DIAGRAM_TYPES, type Engine, type EngineState } from "../engine";
-  import { ARROW_RULE, ARROW_WORDS } from "./arrowWords";
+  import { ARROW_RULE, ARROW_WORDS, DIAGRAM_TYPES, type Engine, type EngineState } from "../engine";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
   import ChoiceRow from "./ChoiceRow.svelte";
@@ -78,8 +77,8 @@
       <ChoiceRow look="loose" buttonClass="tool-choice" iconSize={18} items={ROUTE_CHOICES} selected={state.connector.route} onpick={(route) => engine.applyStyle({ connector: { route } })} />
       <span class="divider"></span>
       <span class="words" role="group" aria-label="Words for the new arrow">
-        {#each ARROW_WORDS as word (word)}
-          <Button class="ui-text-btn" tip={{ label: `Write "${word}" on the arrow`, detail: wordDetail }} text={word} aria-disabled={!offered} onclick={() => pickWord(word)} />
+        {#each ARROW_WORDS as { word, says } (word)}
+          <Button class="ui-text-btn" tip={{ label: `Write "${word}" on the arrow`, detail: offered ? `${says}. ${ARROW_RULE}` : wordDetail }} text={word} aria-disabled={!offered} onclick={() => pickWord(word)} />
         {/each}
         <Button class="ui-text-btn" tip={{ label: "Write your own word", key: "Enter", detail: wordDetail }} text="Own…" aria-disabled={!offered} onclick={() => engine.writeOffered()} />
       </span>

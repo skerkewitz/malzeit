@@ -23,9 +23,9 @@ const FORM_ICONS: Partial<Record<ShapeEntry, IconName>> = { decision: "diamond",
 /** The icon of a shape: its form; of several that differ, the shape tool's. */
 export const kindIcon = (kind: ShapeEntry | null): IconName => (kind ? (FORM_ICONS[kind] ?? (kind as IconName)) : "shapes");
 /** The shapes as they are offered everywhere: by their meaning first, then the plain ones. */
-export const KIND_GROUPS: readonly ChoiceGroup<ShapeEntry>[] = [...SHAPE_MEANINGS, { name: "Plain shapes", shapes: SHAPE_KINDS }].map((g) => ({
+export const KIND_GROUPS: readonly ChoiceGroup<ShapeEntry>[] = [...SHAPE_MEANINGS, { name: "Plain shapes", shapes: SHAPE_KINDS as readonly { kind: ShapeEntry; name: string; says?: string }[] }].map((g) => ({
   name: g.name,
-  items: g.shapes.map((k) => ({ value: k.kind, name: k.name, icon: kindIcon(k.kind), ...(k.kind === "ellipse" ? { key: KEYS.ellipse } : {}) })),
+  items: g.shapes.map((k) => ({ value: k.kind, name: k.name, icon: kindIcon(k.kind), ...(k.says && { detail: k.says }), ...(k.kind === "ellipse" ? { key: KEYS.ellipse } : {}) })),
 }));
 export const KINDS = KIND_GROUPS.flatMap((g) => g.items);
 export const CORNERS = RADII.map((r) => ({ ...r, icon: `corners${r.name}` as IconName }));
