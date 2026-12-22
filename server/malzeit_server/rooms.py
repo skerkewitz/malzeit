@@ -1,5 +1,5 @@
 """Rooms: boards that several people change at the same time, kept in memory while the server
-runs (rooms, shared-board and server specs; design of add-collaboration).
+runs (rooms, shared-board and room-server specs; design of add-collaboration).
 
 The server puts every change of a room in one order and numbers it; every browser applies the
 changes in that order, so all boards end the same. A change is a list of patches (see
@@ -28,16 +28,16 @@ COLOURS = ["#e03131", "#1971c2", "#2f9e44", "#e8590c", "#9c36b5", "#0c8599", "#c
 MAX_REQUEST = 4 * 1024 * 1024
 """The largest request body, in bytes: far above a batch of a drawn board's changes."""
 MAX_PICTURE = MAX_REQUEST
-"""The largest picture of an image, in bytes (server spec, "Limits on room pictures")."""
+"""The largest picture of an image, in bytes (room-server spec, "Limits on room pictures")."""
 MAX_PICTURE_PIXELS = 16_000_000
-"""The most pixels a picture may declare in its header (server spec, "Limits on room
+"""The most pixels a picture may declare in its header (room-server spec, "Limits on room
 pictures"): a browser that decodes a larger one can crash, and malzeit stores none larger."""
 MAX_ROOM_PICTURES = 100 * 1024 * 1024
 """The most bytes of pictures one room holds."""
 MAX_BOARD = 20 * 1024 * 1024
 """The largest board, in bytes of JSON: far above what a drawn board needs."""
 MAX_OBJECTS = 20_000
-"""The most objects of a room's board (server spec, "Limits on a room's board"): five times the
+"""The most objects of a room's board (room-server spec, "Limits on a room's board"): five times the
 board malzeit is measured against, nine 4K screens of handwriting (ADR-6HPH4XF4)."""
 MAX_PATCHES = 20_000
 """The most patches of one change: the largest real change touches each object once.
@@ -52,7 +52,7 @@ MAX_ID = 100
 REMEMBERED_CHANGES = 1000
 """How many change ids per person the room remembers, to ignore one that is sent again."""
 REMEMBERED_DEPARTED = 10_000
-"""How many change ids of the people who left the room remembers, over all of them (server
+"""How many change ids of the people who left the room remembers, over all of them (room-server
 spec, "A change is applied once"): about 80 bytes each, so under 1 MB per room."""
 GRACE = 10.0
 """Seconds a person stays in the room after their event stream closed, so that a reconnect
@@ -60,31 +60,31 @@ after a short drop keeps their colour and does not show as leaving and joining."
 KEEPALIVE = 15.0
 """Seconds between comment lines on a quiet event stream, so that nothing closes it."""
 EXPIRY = 24 * 60 * 60.0
-"""Seconds a room stays with nobody in it before the server removes it (server spec, "Empty
+"""Seconds a room stays with nobody in it before the server removes it (room-server spec, "Empty
 rooms expire")."""
 MAX_ROOMS = 100
-"""The most rooms the server holds at a time (server spec, "A limit on the number of
+"""The most rooms the server holds at a time (room-server spec, "A limit on the number of
 rooms")."""
 FRESH = 60.0
 """Seconds after it was made in which a room nobody has joined yet does not give way to a new
-room (server spec, "Which room gives way"): the browser that made it joins right after."""
+room (room-server spec, "Which room gives way"): the browser that made it joins right after."""
 MAX_UNJOINED = 10
-"""The most rooms nobody has joined yet (server spec, "Which room gives way"). Each such room
+"""The most rooms nobody has joined yet (room-server spec, "Which room gives way"). Each such room
 can push out a room people used; beyond this many, a new room takes the place of one of them,
 so a loop that only makes rooms pushes out at most this many used rooms."""
 SHORT_LINK_RETRY = 60.0
-"""Seconds after is.gd gave no short link in which a room does not ask again (server spec, "When
-is.gd gives no short link")."""
+"""Seconds after is.gd gave no short link in which a room does not ask again (room-server spec,
+"When is.gd gives no short link")."""
 MAX_WAITING = 2 * MAX_REQUEST
-"""The most characters of events that wait for one event stream (server spec, "A stream that
+"""The most characters of events that wait for one event stream (room-server spec, "A stream that
 does not keep up is closed"): twice the largest request, so that the largest change still
 fits behind another."""
 
 MAX_VERSION = 2**31 - 1
-"""The highest malzeit version a browser may send (server spec, "A page that sends no
+"""The highest malzeit version a browser may send (room-server spec, "A page that sends no
 version")."""
 OUTDATED = 409
-"""The status for a browser whose version is lower than its room's (server spec, "A room's
+"""The status for a browser whose version is lower than its room's (room-server spec, "A room's
 malzeit version"; ADR-6HR66APX)."""
 
 ROOM_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -494,7 +494,7 @@ class Stream:
     """The events that wait for one event stream, in order. The room puts them in; the request
     thread of the stream takes them out and writes them to the browser. A browser that stops
     reading, such as a laptop gone to sleep, would collect every event of the room: the stream
-    ends when more than `limit` characters would wait (server spec, "A stream that does not
+    ends when more than `limit` characters would wait (room-server spec, "A stream that does not
     keep up is closed"; design of support-shared-server).
 
     The length of an event is counted in characters, which is what the memory holds up to the
@@ -502,7 +502,7 @@ class Stream:
 
     While the welcome is written to a slow line, the room goes on putting events. A line that
     takes the board can take as much again in events, so the bound is the larger of `limit`
-    and the welcome until the welcome is out and no more than `limit` waits (server spec, "A
+    and the welcome until the welcome is out and no more than `limit` waits (room-server spec, "A
     slow line and a large board")."""
 
     def __init__(self, limit: int = MAX_WAITING):
@@ -630,7 +630,7 @@ class Room:
         shortener: Optional[Callable[[str], Optional[str]]] = None,
     ):
         self.id = room_id
-        # The most objects of the board and patches of a change (server spec, "Limits on a
+        # The most objects of the board and patches of a change (room-server spec, "Limits on a
         # room's board"); the welcome names them, so that the browsers check the same.
         self.max_objects = max_objects
         self.max_patches = max_patches
@@ -640,7 +640,7 @@ class Room:
         self.sizes = {o["id"]: _size(o) for o in objects}
         self.size = sum(self.sizes.values())
         self.seq = 0
-        # The highest malzeit version sent to the room (server spec, "A room's malzeit
+        # The highest malzeit version sent to the room (room-server spec, "A room's malzeit
         # version"): everyone in the room has it.
         self.version = version
         self.people: Dict[str, Person] = {}
@@ -660,13 +660,13 @@ class Room:
         # Since when nobody is in the room, by `clock`, or None while someone is. A room
         # nobody has joined yet is empty since it was made.
         self.empty_since: Optional[float] = clock()
-        # When the room was made, and whether anyone has joined it since (server spec, "Which
+        # When the room was made, and whether anyone has joined it since (room-server spec, "Which
         # room gives way").
         self.made = self.empty_since
         self.joined = False
-        # Makes the room's short link, or None while short links are off (server spec, "The short
-        # link of a room"). `short_lock` is held while is.gd is asked, so that one request asks
-        # and the others wait for its link; it is never taken together with `lock`.
+        # Makes the room's short link, or None while short links are off (room-server spec,
+        # "The short link of a room"). `short_lock` is held while is.gd is asked, so that one
+        # request asks and the others wait for its link; it is never taken together with `lock`.
         self.shortener = shortener
         self.short_lock = threading.Lock()
         self.kept_short_link: Optional[str] = None
@@ -704,7 +704,7 @@ class Room:
         """Opens an event stream for `client`, whose browser draws up to `version`; its first
         event is the welcome with the board. A person who is still in the room, after a short
         drop, keeps their colour. A lower version than the room's is refused; a higher one
-        takes the people of lower versions out of the room first (server spec, "A newer
+        takes the people of lower versions out of the room first (room-server spec, "A newer
         browser raises the room's version")."""
         if not isinstance(client, str) or not CLIENT_ID.match(client):
             raise MessageError("a client id has 1 to 64 letters, digits, - or _")
@@ -863,7 +863,7 @@ class Room:
         self._broadcast({"type": "change", "seq": self.seq, "from": person.client, "id": msg["id"], "patches": msg["patches"]})
 
     def put_picture(self, name: str, data: bytes) -> None:
-        """Takes the picture `name` (server spec, "Room pictures"). One the room has already
+        """Takes the picture `name` (room-server spec, "Room pictures"). One the room has already
         succeeds without counting twice. Raises MessageError for a wrong name, type or hash,
         a picture too large, and a room whose pictures would pass the limit."""
         # The hash is worked out outside the lock: it takes a moment for 4 MB.
@@ -918,7 +918,7 @@ class Room:
 
 class Rooms:
     """All rooms of the server, by id. Nothing is written to disk: when the server stops, the
-    rooms are gone (server spec, "Rooms in memory"). A room nobody has been in for `expiry`
+    rooms are gone (room-server spec, "Rooms in memory"). A room nobody has been in for `expiry`
     seconds is removed, and at `max_rooms` a new room takes the place of the room that has
     been empty longest ("Empty rooms expire", "A limit on the number of rooms"). The times
     come from `clock`."""
@@ -1019,7 +1019,7 @@ class Rooms:
         return room.close_if_empty(since)
 
     def _evict(self, only_unjoined: bool = False) -> bool:
-        """Removes one room with nobody in it (server spec, "Which room gives way"): a room
+        """Removes one room with nobody in it (room-server spec, "Which room gives way"): a room
         nobody ever joined, the one made first, but none in its first `fresh` seconds; else,
         unless `only_unjoined`, the room that has been empty longest. False when no room may
         go."""

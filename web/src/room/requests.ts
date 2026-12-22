@@ -40,7 +40,7 @@ export function saveName(name: string): void {
 }
 
 /** The status with which the server refuses a new room when every room it can hold has
- * someone in it (server spec, "A limit on the number of rooms"). */
+ * someone in it (room-server spec, "A limit on the number of rooms"). */
 export const NO_FREE_ROOM = 503;
 
 /** Why the server made no room. */
@@ -57,7 +57,7 @@ export async function createRoom(objects: BoardEntry[]): Promise<string> {
   const response = await fetch("/api/rooms", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    // The highest file format this page draws (server spec, "A room's malzeit version").
+    // The highest file format this page draws (room-server spec, "A room's malzeit version").
     // Strokes compact, as in every message of the room (ADR-6HRH9JCS).
     body: JSON.stringify({ objects: objects.map(storedObject), version: FORMAT_VERSION }),
   });

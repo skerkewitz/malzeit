@@ -63,7 +63,7 @@ class AppServer(ThreadingHTTPServer):
     def service_actions(self):
         # serve_forever calls this about twice a second, in its own thread. A room that
         # expired is removed when someone asks for it; this frees the ones nobody asks for
-        # again (server spec, "Empty rooms expire").
+        # again (room-server spec, "Empty rooms expire").
         super().service_actions()
         now = time.monotonic()
         if now >= self._sweep_at:

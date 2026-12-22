@@ -1,6 +1,7 @@
-"""Tests for the server spec: "The options for short links", "The short link of a room", "When
-is.gd gives no short link" and "The link a page may have shortened". is.gd is never asked: a
-server of the test on 127.0.0.1 stands in for it."""
+"""Tests for the short links: "The options for short links" of the server spec, and "The short
+link of a room", "When is.gd gives no short link" and "The link a page may have shortened" of
+the room-server spec. is.gd is never asked: a server of the test on 127.0.0.1 stands in for
+it."""
 
 from __future__ import annotations
 

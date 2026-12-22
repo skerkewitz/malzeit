@@ -1,5 +1,5 @@
-"""Tests for rooms: the room in memory, and the room interface over HTTP (server, rooms and
-shared-board specs)."""
+"""Tests for rooms: the room in memory, and the room interface over HTTP (room-server, rooms
+and shared-board specs)."""
 
 from __future__ import annotations
 
@@ -323,7 +323,7 @@ class RoomTest(unittest.TestCase):
         self.assertEqual(events_of(self.room.join("anna", "Anna", V))[0]["applied"], ["a1"])
 
     def test_back_after_a_long_drop(self):
-        # Server spec, "A change is applied once": Anna's move was applied, her answer and
+        # Room-server spec, "A change is applied once": Anna's move was applied, her answer and
         # stream were lost, and she stayed away past the grace period.
         anna, stefan = self.room.join("anna", "Anna", V), self.room.join("stefan", "Stefan", V)
         move = {"type": "change", "id": "a1", "patches": [{"set": "n", "props": {"x": 50}}]}
@@ -539,7 +539,7 @@ class RoomTest(unittest.TestCase):
 
 
 class VersionTest(unittest.TestCase):
-    """Server spec, "A room's malzeit version", "A newer browser raises the room's version"
+    """Room-server spec, "A room's malzeit version", "A newer browser raises the room's version"
     and "A page that sends no version"."""
 
     def setUp(self):
@@ -638,7 +638,7 @@ class VersionTest(unittest.TestCase):
 
 
 class ExpiryTest(unittest.TestCase):
-    """Server spec, "Empty rooms expire" and "Rooms in memory", on a clock the test moves."""
+    """Room-server spec, "Empty rooms expire" and "Rooms in memory", on a clock the test moves."""
 
     def setUp(self):
         self.clock = Clock()
@@ -750,7 +750,7 @@ class ExpiryTest(unittest.TestCase):
 
 
 class LimitTest(unittest.TestCase):
-    """Server spec, "A limit on the number of rooms"."""
+    """Room-server spec, "A limit on the number of rooms"."""
 
     def setUp(self):
         self.clock = Clock()
@@ -839,7 +839,7 @@ class LimitTest(unittest.TestCase):
         self.assertIs(self.rooms.get(left.id), left)
 
     def test_a_loop_of_new_rooms(self):
-        # Server spec, "Which room gives way": a server at its limit of 20 rooms, every one
+        # Room-server spec, "Which room gives way": a server at its limit of 20 rooms, every one
         # used and left; a client makes rooms in a loop and joins none.
         self.assertEqual(MAX_UNJOINED, 10)
         rooms = Rooms(grace=0.01, max_rooms=20, clock=self.clock)
@@ -950,7 +950,7 @@ class StreamTest(unittest.TestCase):
 
 
 class SlowStreamTest(unittest.TestCase):
-    """Server spec, "A stream that does not keep up is closed", with a bound of 1000
+    """Room-server spec, "A stream that does not keep up is closed", with a bound of 1000
     characters for 8 MB. Anna's stream is never read after its welcome."""
 
     def setUp(self):
@@ -1040,7 +1040,7 @@ class SlowStreamTest(unittest.TestCase):
         return room, stream
 
     def test_a_slow_line_and_a_large_board(self):
-        # Server spec, "A slow line and a large board": while the welcome is written, events
+        # Room-server spec, "A slow line and a large board": while the welcome is written, events
         # up to its size wait; afterwards she gets them all in order.
         room, stream = self.large_welcome()
         self.assertEqual(json.loads(stream.get_nowait()[len("data: "):])["type"], "welcome")
@@ -1583,7 +1583,7 @@ class RoomHttpTest(unittest.TestCase):
 
     @unittest.skipIf(sys.platform == "win32", "Windows takes the whole welcome into its loopback buffers at once")
     def test_a_slow_line_takes_a_large_board(self):
-        # Server spec, "A slow line and a large board", with a bound of 100 KB for 8 MB and a
+        # Room-server spec, "A slow line and a large board", with a bound of 100 KB for 8 MB and a
         # board of 12 MB, more than the socket buffers hold (up to 4 MB on Linux).
         room = self.create([note("n")])
         stefan = self.events(room, "stefan", "Stefan")

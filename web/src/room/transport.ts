@@ -7,7 +7,7 @@
 export type TransportState = "connecting" | "open" | "lost" | "gone" | "outdated";
 
 /** The status with which the server refuses a page whose version is lower than its room's
- * (server spec, "A room's malzeit version"; ADR-6HR66APX). */
+ * (room-server spec, "A room's malzeit version"; ADR-6HR66APX). */
 export const OUTDATED = 409;
 
 /** A message from the server; `type` says which. */

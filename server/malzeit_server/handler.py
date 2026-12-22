@@ -208,7 +208,7 @@ class AppHandler(SimpleHTTPRequestHandler):
             self.rfile.read(int(length))
 
     def _picture(self, room_id: str, name: str) -> None:
-        """The bytes of a picture of a room's images; they never change (server spec, "Room
+        """The bytes of a picture of a room's images; they never change (room-server spec, "Room
         pictures")."""
         try:
             room = self._room(room_id)
@@ -381,7 +381,7 @@ def _same_host(origin: str, host: str) -> bool:
 
 def _is_own_link(link, room_id: str, host: str | None) -> bool:
     """Whether `link` is the address of the room at the `host` the request came to, which a page
-    cannot choose, and leads other machines there too (server spec, "The link a page may have
+    cannot choose, and leads other machines there too (room-server spec, "The link a page may have
     shortened")."""
     if not isinstance(link, str) or host is None or not _same_host(link, host):
         return False
