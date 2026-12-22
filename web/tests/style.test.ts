@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, recoloured, refilled, refitted, reoutlined, reshaped, retextSized, rewidened, WIDTH_STOPS, widthOf } from "../src/engine/style";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, recoloured, refilled, refitted, reoutlined, reradiused, reshaped, retextSized, rewidened, WIDTH_STOPS, widthOf } from "../src/engine/style";
 import type { BoardObject } from "../src/engine/types";
 
 describe("style", () => {
@@ -68,6 +68,27 @@ describe("shape styles (drawing-style and shape-tools specs)", () => {
   it("turns a shape into another kind and keeps everything else", () => {
     expect(reshaped(rect, "diamond")).toEqual({ ...rect, shape: "diamond" });
     expect(reshaped(stroke, "diamond")).toBe(stroke);
+  });
+
+  it("makes a rounded box a rectangle with 16, keeps the radius it has, and takes it away for other kinds: Ellipse to rounded box", () => {
+    const ellipse: BoardObject = { ...rect, shape: "ellipse", fill: "#d0ebff" } as BoardObject;
+    const rounded = reshaped(ellipse, "roundrect");
+    expect(rounded).toEqual({ ...ellipse, shape: "rect", radius: 16 });
+    const own = { ...rect, radius: [0, 4, 0, 4] } as BoardObject;
+    expect(reshaped(own, "roundrect")).toBe(own);
+    expect(reshaped(rounded, "rect")).toEqual({ ...ellipse, shape: "rect" });
+    expect(reshaped(rounded, "cloud")).not.toHaveProperty("radius");
+  });
+
+  it("gives rectangles corners, one or each, and nothing else", () => {
+    expect(reradiused(rect, 12)).toEqual({ ...rect, radius: 12 });
+    expect(reradiused({ ...rect, radius: 12 } as BoardObject, [0, null, null, null])).toEqual({ ...rect, radius: [0, 12, 12, 12] });
+    expect(reradiused({ ...rect, radius: [0, 12, 12, 12] } as BoardObject, [12, null, null, null])).toEqual({ ...rect, radius: 12 });
+    expect(reradiused({ ...rect, radius: 12 } as BoardObject, 0)).toEqual(rect);
+    expect(reradiused(rect, -1)).toBe(rect);
+    expect(reradiused(stroke, 8)).toBe(stroke);
+    const ellipse = { ...rect, shape: "ellipse" } as BoardObject;
+    expect(reradiused(ellipse, 8)).toBe(ellipse);
   });
 
   it("fills a shape, takes any colour with transparency, and takes the fill away with null", () => {

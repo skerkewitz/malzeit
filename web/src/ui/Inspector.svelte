@@ -223,6 +223,7 @@
               onpreview={(w) => engine.previewWidth(w)}
               onkind={(k) => engine.setShapeKind(k)}
               onfill={(f) => engine.setFill(f)}
+              onradius={(r) => engine.setRadius(r)}
               onoutline={(o) => engine.setOutline(o)}
               ontextsize={(s) => engine.setTextSize(s)}
               onfit={(f) => engine.setTextFit(f)}
@@ -312,6 +313,7 @@
               ontextsize={(s) => engine.setTextSize(s)}
               onkind={(k) => engine.setShapeKind(k)}
               onfill={(f) => engine.setFill(f)}
+              onradius={(r) => engine.setRadius(r)}
               onoutline={(o) => engine.setOutline(o)}
               onconnector={(c) => engine.setConnector(c)}
             />

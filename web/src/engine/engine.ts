@@ -25,8 +25,8 @@ import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { Selection } from "./selection";
 import { drawGrid, gridStep, MIN_STROKE_TARGET, SNAP_REACH, snapBoxes, type GridLines, type GridsAt, type SnapTargets } from "./snap";
 import { bands, shown, type LayoutGrid } from "./layoutGrid";
-import { FILL_PATTERN, isShapeKind, TEXT_SIZES } from "./shapes";
-import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, rewidened, widthOf, type ConnectorStyle, type Style } from "./style";
+import { FILL_PATTERN, isShapeEntry, TEXT_SIZES } from "./shapes";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, rewidened, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
@@ -43,7 +43,7 @@ import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
 import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeKind, TextFit, View } from "./types";
+import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextFit, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -61,7 +61,7 @@ export interface EngineState {
   /** The fill of new shapes, null for none; their outline style; the kind the shape tool draws. */
   fill: string | null;
   outline: OutlineStyle;
-  shapeKind: ShapeKind;
+  shapeKind: ShapeEntry;
   /** The heads, dash and route of new connectors. */
   connector: ConnectorStyle;
   /** Whether the connector tool was last chosen as Line or as Arrow. */
@@ -174,7 +174,10 @@ export interface Engine {
   /** The outline style of the selected shapes and of new ones. */
   setOutline(outline: OutlineStyle): void;
   /** The kind of the selected shapes, and the kind the shape tool draws (shape-tools spec). */
-  setShapeKind(kind: ShapeKind): void;
+  setShapeKind(kind: ShapeEntry): void;
+  /** The corners of the selected rectangles; new shapes keep theirs (shape-tools spec, "Corner
+   * radius"). */
+  setRadius(radius: RadiusChange): void;
   /** The heads, dash or route of the selected connectors and of new ones (prototype, #77). */
   setConnector(changes: Partial<ConnectorStyle>): void;
   /** The text size of the selected texts and shapes and of new texts, one of the values of
@@ -773,7 +776,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   /** Makes `kind` the kind the shape tool draws. */
-  function chooseShape(kind: ShapeKind): void {
+  function chooseShape(kind: ShapeEntry): void {
     if (kind === style.shapeKind) return;
     style = { ...style, shapeKind: kind };
     emitState();
@@ -1641,9 +1644,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       emitState();
     },
     setShapeKind(kind) {
-      if (!isShapeKind(kind)) return;
+      if (!isShapeEntry(kind)) return;
       restyleSelection({ shapeKind: kind });
       chooseShape(kind);
+    },
+    setRadius(radius) {
+      restyleSelection({ radius });
     },
     setConnector(changes) {
       restyleSelection({ connector: changes });

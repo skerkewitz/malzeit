@@ -1,10 +1,10 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
-import { DEFAULT_TEXT_SIZE, FILL_PATTERN, isShapeKind, TEXT_SIZES } from "./shapes";
+import { cornersOf, DEFAULT_TEXT_SIZE, FILL_PATTERN, isRadius, isShapeEntry, ROUNDED_RADIUS, storedCorners, TEXT_SIZES } from "./shapes";
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { definitionOf } from "./objects";
 import { COLORS, isHeadShape, NOTE_COLORS } from "./palette";
-import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeKind, TextFit } from "./types";
+import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeEntry, TextFit } from "./types";
 
 /** The widths to pick from (drawing-style spec, "Line widths"): each step looks as large as the
  * last, since widths are seen in ratios, and the three widths of before are among them. */
@@ -96,8 +96,8 @@ export interface Style {
   /** The fill of new shapes, null for none. */
   fill: string | null;
   outline: OutlineStyle;
-  /** The kind the shape tool draws. */
-  shapeKind: ShapeKind;
+  /** The entry of the chooser the shape tool draws. */
+  shapeKind: ShapeEntry;
   connector: ConnectorStyle;
   connectorKind: "line" | "arrow";
   /** The size of new texts, one of TEXT_SIZES. */
@@ -123,10 +123,34 @@ export function rewidened(object: BoardObject, width: number): BoardObject {
   return { ...object, width: next } as BoardObject;
 }
 
-/** A shape turned into `kind`, keeping its box, colours, outline and text; anything else is
- * left as it is (shape-tools spec, "Change a shape's kind"). */
-export function reshaped(object: BoardObject, kind: ShapeKind): BoardObject {
-  return object.type === "shape" && isShapeKind(kind) ? { ...object, shape: kind } : object;
+/** A shape turned into the chooser's entry `kind`, keeping its box, colours, outline and text;
+ * anything else is left as it is (shape-tools spec, "Change a shape's kind"). The rounded box is
+ * a rectangle with ROUNDED_RADIUS, unless it is a rectangle with round corners already; every
+ * other entry has sharp corners (ADR-6HVT8MTV). */
+export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
+  if (object.type !== "shape" || !isShapeEntry(kind)) return object;
+  if (kind === "roundrect") return object.shape === "rect" && object.radius !== undefined ? object : { ...object, shape: "rect", radius: ROUNDED_RADIUS };
+  const next = { ...object, shape: kind };
+  delete next.radius;
+  return next;
+}
+
+/** A change of a rectangle's corners: one radius for all, or one per corner, top left first and
+ * clockwise, with null for a corner that stays as it is. */
+export type RadiusChange = number | readonly (number | null)[];
+
+/** A rectangle with the corners of `change`; anything else is left as it is, and so is
+ * everything for a change that holds what is no radius (shape-tools spec, "Corner radius"). */
+export function reradiused(object: BoardObject, change: RadiusChange): BoardObject {
+  if (object.type !== "shape" || object.shape !== "rect") return object;
+  const wanted = typeof change === "number" ? [change, change, change, change] : change;
+  if (wanted.length !== 4 || !wanted.every((r) => r === null || isRadius(r))) return object;
+  const now = cornersOf(object);
+  const radius = storedCorners(now.map((r, i) => wanted[i] ?? r) as [number, number, number, number]);
+  const next = { ...object };
+  if (radius === undefined) delete next.radius;
+  else next.radius = radius;
+  return next;
 }
 
 /** A shape with the fill `fill`, or none for null; anything else is left as it is. */

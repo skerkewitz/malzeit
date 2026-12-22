@@ -451,6 +451,22 @@ describe("drawablePatches", () => {
       { set: "s", props: { points: [5, 5, 15.3, 15] } },
     ]);
   });
+
+  it("makes the rounded boxes of a browser of format 12 rectangles with the radius they were drawn with (board-files spec, 'Rounded boxes of older malzeit')", () => {
+    const box = { id: "e", type: "shape", shape: "ellipse", x: 0, y: 0, w: 120, h: 60, color: "#1e1e1e", width: 3 } as const;
+    expect(
+      drawablePatches(
+        [box],
+        [
+          { set: "e", props: { shape: "roundrect" } },
+          { add: { ...box, id: "r", shape: "roundrect", w: 300, h: 300 } },
+        ],
+      ),
+    ).toEqual([
+      { set: "e", props: { shape: "rect", radius: 10 } },
+      { add: { ...box, id: "r", shape: "rect", w: 300, h: 300, radius: 24 } },
+    ]);
+  });
 });
 
 describe("the limits of a room", () => {

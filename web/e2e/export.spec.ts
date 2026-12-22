@@ -615,3 +615,17 @@ test("A filled dashed diamond with text: an SVG draws it with its text", async (
   expect(Number(text![2])).toBeGreaterThan(250);
   expect(Number(text![2])).toBeLessThan(270);
 });
+
+test("Rounded corners in an SVG: a filled rectangle with a radius of 30 is a path with round corners", async ({ board }) => {
+  await board.press("r");
+  await board.style("Light red").click();
+  await board.drag([[200, 200], [400, 300]]);
+  await board.press("v");
+  await board.click(300, 200);
+  const field = board.inspector().getByRole("spinbutton", { name: "Corner radius" });
+  await field.fill("30");
+  await field.press("Enter");
+  const svg = await exportSvg(board);
+  expect(svg).not.toMatch(/<rect [^>]*fill="#ffe3e3"/);
+  expect(svg).toMatch(/<path d="M230 200 L370 200 C[^"]*" fill="#ffe3e3" stroke="#1e1e1e"/);
+});
