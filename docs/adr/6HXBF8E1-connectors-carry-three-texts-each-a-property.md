@@ -26,7 +26,8 @@ A double-click on a text opens it. On the line it opens an end's text within 48 
 end, at most a quarter of the line, and the text on the line elsewhere. Enter opens the text on the
 line, and the More menu names all three. A handle under a text shows just below it.
 
-Links in the texts open on Ctrl+click as in shapes. Boxes of a checklist are drawn but not ticked.
+Links in the texts open on Ctrl+click as in shapes. Boxes of a checklist are drawn but not ticked, which
+amends ADR-6HXAY505.
 
 The properties belong to file format 15.
 

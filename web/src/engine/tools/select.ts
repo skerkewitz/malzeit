@@ -8,7 +8,6 @@ import { isFrame, joins, withContents } from "../frames";
 import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
-import { noteFormatted } from "../note";
 import { definitionOf, keepsRatio } from "../objects";
 import { onTitle } from "../objects/frame";
 import { croppedTo, pictureBox, windowed } from "../objects/image";
@@ -374,7 +373,7 @@ export class SelectTool implements Tool {
   }
 
   doubleClick(p: Point): void {
-    // Two quick ticks are two ticks and do not open the note.
+    // Two quick ticks are two ticks and do not open the object.
     if (this.ticked) return;
     // A double-click on a control point removes it (move-and-resize spec), but its handle is never
     // under a text (handles.ts).
@@ -544,29 +543,24 @@ export class SelectTool implements Tool {
     return null;
   }
 
-  /** The link or the box of a checklist under `p`. Boxes count in notes that are not locked. */
+  /** The link or the box of a checklist under `p` in the topmost object there. Links count in
+   * locked objects too, boxes do not. */
   private targetIn(p: Point): TextTarget | null {
-    const link = this.linkAt(p);
-    if (link) return { kind: "link", ...link };
-    const note = this.objectAt(p, () => true, true);
-    if (note?.type !== "note" || new Groups(this.ctx.board.objects).locked(note.id)) return null;
-    const formatted = noteFormatted(note, this.ctx.measure);
-    const check = formatted && checkAt(formatted, p.x, p.y);
-    return check && { kind: "check", id: note.id, ...check };
-  }
-
-  /** The link under `p` in the topmost object there, locked or not, with its run's box. */
-  private linkAt(p: Point): { href: string; box: Box } | null {
-    const linkIn = (o: BoardObject) => {
+    const inText = (o: BoardObject): TextTarget | null => {
       for (const formatted of definitionOf(o).formatted?.(o, this.ctx.measure) ?? []) {
         const link = linkAt(formatted, p.x, p.y);
-        if (link) return link;
+        if (link) return { kind: "link", ...link };
+        // A tick is a line of the property `text`, and a connector has three texts (ADR-6HXBF8E1).
+        const check = o.type === "connector" ? null : checkAt(formatted, p.x, p.y);
+        if (check) return { kind: "check", id: o.id, ...check };
       }
       return null;
     };
-    // A shape without fill is not hit inside, but a link in it is.
-    const target = this.objectAt(p, () => true, true, (o) => linkIn(o) !== null);
-    return target && linkIn(target);
+    // A shape without fill is not hit inside, but a link or a box in it is.
+    const object = this.objectAt(p, () => true, true, (o) => inText(o) !== null);
+    const target = object && inText(object);
+    if (target?.kind === "check" && new Groups(this.ctx.board.objects).locked(target.id)) return null;
+    return target;
   }
 
   /** The topmost shape that is not locked whose outline `p` is inside. */

@@ -67,6 +67,8 @@ export class NoteTool extends WritingTool {
     if (!original) this.ctx.record({ kind: "add", items: [{ object: final, index }] });
     else if (final.text !== original.text || final.color !== original.color || final.markdown !== original.markdown) {
       this.ctx.record({ kind: "update", items: [{ before: original, after: final }] });
+    } else {
+      this.ctx.board.showShared(final.id);
     }
     this.ctx.sceneChanged();
     if (conflict) this.ctx.textConflict(conflict);

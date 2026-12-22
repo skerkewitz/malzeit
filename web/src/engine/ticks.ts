@@ -1,4 +1,4 @@
-// Ticking the boxes of a checklist (sticky-notes spec, "Ticking a box"; ADR-6HX080GS). A tick
+// Ticking the boxes of a checklist (sticky-notes spec, "Ticking a box"; ADR-6HX080GS, ADR-6HXAY505). A tick
 // changes one line of a text, and the text is one property that the last change wins. So a tick
 // is kept beside the text it gave, on its patch, and put on whatever text the object has by then:
 // when it is undone, and when a colleague's text arrives while it is on its way.
@@ -98,8 +98,10 @@ export function mended(confirmed: readonly BoardEntry[], changes: readonly { pat
     if (!change.sent && own.some(isTick)) change.patches = [...change.patches.filter((p) => !own.includes(p)), ...anew];
     apply(coming, change.sent ? own : anew);
   }
+  if (ticks.size === 0 || meant.length === 0) return [];
+  // A shape whose text the colleague deleted has none, and a tick already sent must not bring it back.
   const text = textIn(meant[0]);
-  if (ticks.size === 0 || text === null || text === textIn(coming[0])) return [];
+  if (text === textIn(coming[0])) return [];
   // One patch for each tick, all with the right text, so that they can be made anew once more.
   return [...ticks.values()].map((tick) => ({ set: id, props: { text }, tick }));
 }

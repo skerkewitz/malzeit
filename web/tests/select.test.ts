@@ -502,15 +502,39 @@ describe("SelectTool: boxes in notes (sticky-notes spec, \"Ticking a box\")", ()
     expect(ctx.opened).toEqual(["note at 150,100"]);
   });
 
-  it("does not tick in a locked note, nor in a shape, nor beside the box", () => {
+  // One line in the middle of the shape, and one at the top left corner of the text.
+  const shape: BoardObject = { id: "s", type: "shape", shape: "rect", x: 0, y: 300, w: 300, h: 200, color: "#1e1e1e", width: 3, text: "- [ ] a", markdown: true, textAlign: "left" };
+  const words: BoardObject = { id: "t", type: "text", x: 0, y: 600, text: "- [ ] a", size: 20, color: "#1e1e1e", markdown: true };
+  /** Ctrl+clicks along the start of the line at `y`, a box's width and more. */
+  const along = (ctx: ReturnType<typeof fakeToolContext>, y: number) => {
+    const tool = new SelectTool(ctx, false);
+    for (let x = 5; x < 60 && !ctx.opened.length; x += 5) drag(tool, [{ x, y }], { ctrlKey: true });
+    return ctx;
+  };
+
+  it("ticks in a shape without fill and in a text, where they show Markdown and are not locked", () => {
+    expect(along(fakeToolContext([shape]), 400).at("s")).toMatchObject({ text: "- [x] a" });
+    expect(along(fakeToolContext([words]), 613).at("t")).toMatchObject({ text: "- [x] a" });
+    for (const [o, y] of [[shape, 400], [words, 613]] as const) {
+      expect(along(fakeToolContext([{ ...o, locked: true } as BoardObject]), y).opened).toEqual([]);
+      const { markdown: _, ...plain } = o as BoardObject & { markdown?: true };
+      expect(along(fakeToolContext([plain as BoardObject]), y).opened).toEqual([]);
+    }
+  });
+
+  it("ticks only in the topmost object: what covers a box hides it, a shape without fill does not", () => {
+    const cover: BoardObject = { id: "c", type: "shape", shape: "rect", x: -20, y: 280, w: 400, h: 240, color: "#1e1e1e", width: 3 };
+    expect(along(fakeToolContext([shape, cover]), 400).opened).toEqual(["tick s 0"]);
+    expect(along(fakeToolContext([shape, { ...cover, fill: "#ffffff" } as BoardObject]), 400).opened).toEqual([]);
+  });
+
+  it("does not tick in a locked note, nor beside the box", () => {
     const locked: BoardObject = { ...list, locked: true } as BoardObject;
-    const shape: BoardObject = { id: "s", type: "shape", shape: "rect", x: 0, y: 300, w: 300, h: 200, color: "#1e1e1e", width: 3, text: "- [ ] a", markdown: true, textAlign: "left" };
-    const ctx = fakeToolContext([locked, shape]);
+    const ctx = fakeToolContext([locked]);
     const tool = new SelectTool(ctx, false);
     tool.hover(first);
     expect(tool.cursor).toBe("default");
     drag(tool, [first], { ctrlKey: true });
-    for (let x = 5; x < 60; x += 5) drag(tool, [{ x, y: 400 }], { ctrlKey: true });
     const free = fakeToolContext([list]);
     drag(new SelectTool(free, false), [{ x: 70, y: 82 }], { ctrlKey: true });
     expect([...ctx.opened, ...free.opened]).toEqual([]);
