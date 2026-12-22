@@ -712,6 +712,7 @@
           diagramState: (id: string) => created.diagramState(id),
           noteLayout: (id: string) => created.formattedText(id)?.layout ?? null,
           formattedText: (id: string) => created.formattedText(id),
+          connectorLabels: (id: string) => created.connectorLabels(id),
           room: () => session?.people() ?? null,
           area: () => created.visibleArea(),
           picture: (name: string) => {

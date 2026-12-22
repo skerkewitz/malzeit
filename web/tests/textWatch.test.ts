@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DUPLICATE_GAP } from "../src/engine/clipboard";
 import { resolvedText, textOf, TextWatch, type TextConflict } from "../src/engine/tools/textWatch";
 import type { EditField } from "../src/engine/tools/field";
-import type { BoardObject, ShapeObject } from "../src/engine/types";
+import type { BoardObject, ConnectorObject, ShapeObject } from "../src/engine/types";
 import { fakeToolContext, measure } from "./fakeToolContext";
 
 const note = (text: string): BoardObject => ({ id: "n", type: "note", x: 0, y: 0, w: 100, h: 100, text, color: "#ffec99" });
@@ -44,6 +44,36 @@ describe("a text two people write in (shared-board spec)", () => {
     expect(watch.conflict("API Tuesday")).toMatchObject({ id: "n", mine: "API Tuesday", theirs: "API Monday", by: "Anna" });
     ctx.board.receive([]);
     expect(watch.conflict("API Tuesday")).toBeNull();
+  });
+});
+
+describe("the texts of one connector (shared-board spec, 'Two people at the texts of one connector')", () => {
+  const arrow: ConnectorObject = { id: "k", type: "connector", x1: 0, y1: 0, x2: 300, y2: 0, color: "#1e1e1e", width: 3 };
+  const at = (place: "text" | "startText" | "endText") => {
+    const ctx = fakeToolContext([arrow]);
+    const lines: string[] = [];
+    return { ctx, lines, watch: new TextWatch("k", "", { warn: (line: string) => lines.push(line) } as unknown as EditField, ctx, place) };
+  };
+
+  it("does not mind a text written at another place", () => {
+    const { ctx, lines, watch } = at("endText");
+    ctx.board.receive([{ ...arrow, startText: "1" }]);
+    watch.received(new Map([["k", "Anna"]]));
+    expect(lines).toEqual([]);
+    expect(watch.conflict("n")).toBeNull();
+  });
+
+  it("is a conflict at the same place, and mine goes to that place", () => {
+    const { ctx, lines, watch } = at("endText");
+    const now = { ...arrow, startText: "1", endText: "0..1" };
+    ctx.board.receive([now]);
+    watch.received(new Map([["k", "Anna"]]));
+    expect(lines).toEqual(["Anna changed this text"]);
+    const conflict = watch.conflict("n")!;
+    expect(conflict).toMatchObject({ mine: "n", theirs: "0..1", place: "endText" });
+    expect(resolvedText([now], conflict, "mine", measure)).toEqual({ kind: "update", items: [{ before: now, after: { ...now, endText: "n" } }] });
+    const both = resolvedText([now], conflict, "both", measure);
+    expect(both).toMatchObject({ kind: "add", items: [{ object: { type: "connector", startText: "1", endText: "n" } }] });
   });
 });
 

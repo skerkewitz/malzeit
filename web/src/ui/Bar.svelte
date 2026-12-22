@@ -163,6 +163,14 @@
     if (locked) return [copy, duplicate, { label: "Unlock", icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, toFile];
     const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate];
     if (writable) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(writable) });
+    if (only?.type === "connector") {
+      const { id } = only;
+      items.push(
+        { label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(id) },
+        { label: "Edit text at start", icon: "edit", keys: "", group: 1, run: () => engine.writeText(id, "startText") },
+        { label: "Edit text at end", icon: "edit", keys: "", group: 1, run: () => engine.writeText(id, "endText") },
+      );
+    }
     if (diagram && isMindmap(diagram.source)) items.push({ label: "Edit mind map", icon: "mermaid", keys: "", group: 1, run: () => onmindmap(diagram.id) });
     if (diagram) items.push({ label: "Edit source", icon: "code", keys: "", group: 1, run: () => oneditor(diagram.id) });
     if (frame) items.push({ label: "Rename", icon: "edit", keys: KEYS.rename, group: 1, run: () => engine.writeText(frame.id) });

@@ -81,7 +81,10 @@ export const shape: ObjectDefinition<ShapeObject> = {
     if (alignOf(o) === "left") painter.text({ lines, x: area.x, top, size, color: o.color });
     else painter.text({ lines, x: area.x + area.w / 2, top, size, color: o.color, centred: true });
   },
-  formatted: shapeFormatted,
+  formatted(o, measure) {
+    const formatted = shapeFormatted(o, measure);
+    return formatted ? [formatted] : [];
+  },
   look: "line",
   holdsEnds: true,
   keepsRatio: false,

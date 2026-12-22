@@ -90,13 +90,13 @@ change, in this order, because each builds on the ones before:
 | Area | Second version |
 |---|---|
 | Shapes | More shapes (diamond, cylinder, cloud, rounded box), fill, dashed and dotted outlines, text inside shapes. Built |
-| Connectors | Line and arrow become one connector: an optional head at either end in eight shapes, solid, dashed or dotted, straight, as an elbow or curved. Built; in 0.3.1 straight and curved connectors run through any number of control points, and dragging a stuck connector reshapes it instead of tearing it off; from 0.3.2 every segment of an elbow can be moved, so that it goes round things |
+| Connectors | Line and arrow become one connector: an optional head at either end in eight shapes, solid, dashed or dotted, straight, as an elbow or curved. Built; in 0.3.1 straight and curved connectors run through any number of control points, and dragging a stuck connector reshapes it instead of tearing it off; from 0.3.2 every segment of an elbow can be moved, so that it goes round things; from 0.9.0 a connector carries a text on its line and one at each end |
 | Arranging | Group, lock, bring to front or back. Built |
 | Layout | Align, distribute, snap, grid. Built |
 | Frames | Named areas that hold the objects inside them, each with layout grids of its own: squares, columns and rows. Built |
 
 After it come shape libraries, one mechanism for wireframe pieces, BPMN and architecture shapes;
-formatted text with Markdown and links, which has begun with Markdown and links in sticky notes, shapes and texts; and
+formatted text with Markdown and links, which has begun with Markdown and links in sticky notes, shapes, texts and on connectors; and
 search. UI design means sketching screens with
 low-fidelity pieces from such a library. Designing them in full (components, auto layout,
 clickable prototypes, hand-off to developers) is left to tools such as Figma.

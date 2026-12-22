@@ -92,4 +92,11 @@ describe("connectors in the quick bar and the inspector (quick-bar and inspector
     expect(toolStyle({ tool: "line", ...style })).toMatchObject({ onlyConnectors: true, connector: { endHead: "none", dash: "dashed", route: "elbow" } });
     expect(toolStyle({ tool: "pen", ...style }).connector).toBeNull();
   });
+
+  it("shows the size and Markdown of connectors' texts, small without one of their own", () => {
+    const large: BoardObject = { ...straight, id: "g", textSize: 36, markdown: true };
+    expect(objectsStyle([straight])).toMatchObject({ texts: { size: 16 }, markdown: { on: false } });
+    expect(objectsStyle([large])).toMatchObject({ texts: { size: 36 }, markdown: { on: true } });
+    expect(objectsStyle([straight, large])).toMatchObject({ texts: { size: null }, markdown: { on: null } });
+  });
 });

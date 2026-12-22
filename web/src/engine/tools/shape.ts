@@ -174,7 +174,7 @@ export class ShapeTool implements Tool {
     let dy = end.y - start.y;
     if (this.isLine) {
       if (shift) [dx, dy] = constrainLine(dx, dy);
-      const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width };
+      const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width, ...(style.textMarkdown && { markdown: true }) };
       return reconnected(line, style.connector) as ConnectorObject;
     }
     // Square and Circle draw equal sides without Shift (shape-tools spec, "Square and Circle").

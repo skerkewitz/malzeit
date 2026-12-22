@@ -377,10 +377,38 @@ describe("SelectTool: double-click", () => {
     expect(selected(ctx)).toEqual([]);
   });
 
-  it("opens nothing on a line or on empty space", () => {
+  it("opens the text of a connector: the one there, that of an end close by, else the one on the line", () => {
+    const line = { ...segment("l", 0, 0, 400, 0), endText: "many" } as BoardObject;
+    const ctx = fakeToolContext([line]);
+    const tool = new SelectTool(ctx, false);
+    for (const [x, y] of [[200, 0], [20, 0], [380, 0], [380, -15]] as const) {
+      tool.doubleClick({ x, y });
+      tool.finish();
+    }
+    expect(ctx.opened.filter((o) => o !== "finished")).toEqual(["text of l", "startText of l", "endText of l", "endText of l"]);
+  });
+
+  it("opens the object under a line, but the line's text over it", () => {
+    const line = { ...segment("l", 300, 350, 700, 350), text: "reads" } as BoardObject;
+    const note: BoardObject = { id: "n", type: "note", x: 400, y: 250, w: 200, h: 200, text: "", color: "#ffec99" };
+    const ctx = fakeToolContext([note, line]);
+    const tool = new SelectTool(ctx, false);
+    tool.doubleClick({ x: 430, y: 350 });
+    tool.doubleClick({ x: 500, y: 350 });
+    expect(ctx.opened.filter((o) => o !== "finished")).toEqual(["note at 500,350", "text of l"]);
+  });
+
+  it("opens a line inside a shape without fill, and the shape beside the line", () => {
+    const ctx = fakeToolContext([{ ...box("s", 0, 0), w: 400, h: 400 } as BoardObject, segment("l", 50, 200, 350, 200)]);
+    const tool = new SelectTool(ctx, false);
+    tool.doubleClick({ x: 200, y: 200 });
+    tool.doubleClick({ x: 200, y: 300 });
+    expect(ctx.opened.filter((o) => o !== "finished")).toEqual(["text of l", "shape text s"]);
+  });
+
+  it("opens nothing on empty space", () => {
     const ctx = fakeToolContext([segment("l", 0, 0, 100, 0)]);
     const tool = new SelectTool(ctx, false);
-    tool.doubleClick({ x: 50, y: 0 });
     tool.doubleClick({ x: 500, y: 500 });
     tool.finish();
     expect(ctx.opened).toEqual([]);
@@ -518,5 +546,26 @@ describe("SelectTool: boxes in notes (sticky-notes spec, \"Ticking a box\")", ()
     expect(tool.cursor).toBe("pointer");
     tool.hover({ x: 200, y: 82 });
     expect(tool.cursor).toBe("move");
+  });
+});
+
+describe("SelectTool: the text on a connector (connector-text spec, \"Slide the text along the line\")", () => {
+  const line = { ...segment("l", 0, 0, 400, 0), text: "reads" } as BoardObject;
+
+  it("slides along the line with one change, and leaves the line where it is", () => {
+    const ctx = fakeToolContext([line]);
+    drag(new SelectTool(ctx, false), [{ x: 200, y: 0 }, { x: 260, y: 30 }, { x: 300, y: 40 }]);
+    expect(ctx.at("l")).toEqual({ ...line, textAt: 0.75 });
+    expect(ctx.ops).toHaveLength(1);
+  });
+
+  it("goes to the middle near it, but not with Ctrl", () => {
+    const off = { ...line, textAt: 0.75 } as BoardObject;
+    const ctx = fakeToolContext([off]);
+    drag(new SelectTool(ctx, false), [{ x: 300, y: 0 }, { x: 203, y: 0 }]);
+    expect(ctx.at("l")).toEqual(line);
+    const free = fakeToolContext([off]);
+    drag(new SelectTool(free, false), [{ x: 300, y: 0 }, { x: 203, y: 0 }], { ctrlKey: true });
+    expect(free.at("l")).toEqual({ ...line, textAt: expect.closeTo(203 / 400, 5) });
   });
 });

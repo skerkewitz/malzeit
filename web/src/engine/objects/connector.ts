@@ -1,10 +1,12 @@
 // A connector: a line with or without heads whose ends can stick to other objects.
-import { boxOf, distanceToPolyline, pointInLoop } from "../box";
+import { boxOf, distanceToBox, distanceToPolyline, pointInLoop } from "../box";
 import { connectorDash, geometryOf } from "../connectorPath";
+import { CONNECTOR_TEXT_SIZE, connectorTexts, labelCorners } from "../connectorText";
 import { isHeadShape } from "../palette";
 import { polySegs } from "../path";
-import type { Binding, ConnectorObject, ElbowLeg, HeadShape, ViaPoint } from "../types";
-import { isNumber, isRecord, lineOf, numbers } from "./checks";
+import { drawRich } from "../richText";
+import type { Binding, ConnectorObject, ElbowLeg, HeadShape, TextPlace, ViaPoint } from "../types";
+import { isNumber, isRecord, lineOf, markdownIn, numbers, type Raw } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 /** The most control points a connector may have. */
@@ -52,6 +54,32 @@ function head(v: unknown): HeadShape | undefined | null {
   return isHeadShape(v) ? v : null;
 }
 
+const PLACES: readonly TextPlace[] = ["startText", "text", "endText"];
+
+/** The texts of `raw` and how they are set, each left out at its default, or null for a value one
+ * cannot have (ADR-6HXBF8E1). */
+function textsIn(raw: Raw): Pick<ConnectorObject, TextPlace | "textAt" | "textSize" | "markdown"> | null {
+  const marked = markdownIn(raw);
+  if (!marked) return null;
+  const out: Pick<ConnectorObject, TextPlace | "textAt" | "textSize" | "markdown"> = { ...marked };
+  for (const place of PLACES) {
+    const text = raw[place];
+    if (text === undefined) continue;
+    if (typeof text !== "string") return null;
+    if (text !== "") out[place] = text;
+  }
+  const { textAt, textSize } = raw;
+  if (textAt !== undefined) {
+    if (!isNumber(textAt) || textAt < 0 || textAt > 1) return null;
+    if (textAt !== 0.5) out.textAt = textAt;
+  }
+  if (textSize !== undefined) {
+    if (!isNumber(textSize) || textSize <= 0) return null;
+    if (textSize !== CONNECTOR_TEXT_SIZE) out.textSize = textSize;
+  }
+  return out;
+}
+
 export const connector: ObjectDefinition<ConnectorObject> = {
   /** Lines and arrows of format 4 and older, in files and in rooms an older malzeit began,
    * become connectors: a line without heads, an arrow with an open arrow at its end unless it
@@ -66,12 +94,14 @@ export const connector: ObjectDefinition<ConnectorObject> = {
     const { dash, route, bend } = raw;
     const points = via(raw.via);
     const inner = legs(raw.legs);
+    const texts = textsIn(raw);
+    if (!texts) return null;
     if (start === null || end === null || startHead === null || endHead === null || points === null || inner === null) return null;
     if (dash !== undefined && dash !== "solid" && dash !== "dashed" && dash !== "dotted") return null;
     if (route !== undefined && route !== "straight" && route !== "elbow" && route !== "curve") return null;
     if (bend !== undefined && !isNumber(bend)) return null;
     const { id, x1, y1, x2, y2 } = raw;
-    const c: ConnectorObject = { id, type: "connector", x1, y1, x2, y2, ...line };
+    const c: ConnectorObject = { id, type: "connector", x1, y1, x2, y2, ...line, ...texts };
     if (start) c.start = start;
     if (end) c.end = end;
     if (startHead && startHead !== "none") c.startHead = startHead;
@@ -83,15 +113,17 @@ export const connector: ObjectDefinition<ConnectorObject> = {
     if (bend !== undefined) c.bend = bend;
     return c;
   },
-  bounds: (o) => boxOf(geometryOf(o).outline),
-  outline: (o) => geometryOf(o).outline,
-  distance(o, px, py) {
+  bounds: (o, measure) => boxOf([...geometryOf(o).outline, ...labelCorners(o, measure)]),
+  outline: (o, measure) => [...geometryOf(o).outline, ...labelCorners(o, measure)],
+  distance(o, px, py, measure) {
     const geometry = geometryOf(o);
     let best = distanceToPolyline(px, py, geometry.line);
     for (const h of geometry.heads) {
       const pts = h.closed ? [...h.points, h.points[0], h.points[1]] : h.points;
       best = Math.min(best, h.filled && pointInLoop(px, py, h.points) ? 0 : distanceToPolyline(px, py, pts));
     }
+    // The line counts in the gap around the text too, so there is no hole in it.
+    for (const { box } of connectorTexts(o, measure).labels) best = Math.min(best, distanceToBox(px, py, box));
     return best;
   },
   halfWidth: (o) => o.width / 2,
@@ -105,16 +137,24 @@ export const connector: ObjectDefinition<ConnectorObject> = {
     if (o.bend !== undefined) next.bend = (o.bend * (t.sx + t.sy)) / 2;
     return next;
   },
-  draw(painter, o) {
-    const { line, heads } = geometryOf(o);
+  draw(painter, o, measure, withoutText) {
+    const { heads } = geometryOf(o);
     const { color, width } = o;
-    painter.path(polySegs(line), { line: { color, width, dash: connectorDash(o) } });
+    const writing = typeof withoutText === "object" ? withoutText : null;
+    const { line, labels } = connectorTexts(o, measure, writing);
+    painter.path(line.flatMap((part) => polySegs(part)), { line: { color, width, dash: connectorDash(o) } });
     // The heads are solid whatever the line's dash.
     for (const h of heads) painter.path(polySegs(h.points, h.closed), { ...(h.filled && { fill: color }), line: { color, width } });
+    for (const { place, box, size, lines, formatted } of labels) {
+      if (place === writing?.place) continue;
+      if (formatted) drawRich(painter, formatted, color);
+      else painter.text({ lines, x: box.x + box.w / 2, top: box.y, size, color, centred: true });
+    }
   },
+  formatted: (o, measure) => connectorTexts(o, measure).labels.flatMap((l) => l.formatted ?? []),
   look: "line",
   holdsEnds: false,
   keepsRatio: false,
   opens: false,
-  words: () => "",
+  words: (o) => PLACES.flatMap((place) => o[place] ?? []).join("\n"),
 };

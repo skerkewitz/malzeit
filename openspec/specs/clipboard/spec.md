@@ -58,9 +58,10 @@ the middle of the canvas. The new object SHALL be selected.
 - **THEN** a text "graph paper is cheaper" appears at the pointer
 
 ### Requirement: Readable outside malzeit
-Copied objects pasted into another program SHALL arrive as the texts of the copied texts, notes
-and shapes and the sources of the copied Mermaid diagrams, one per line, without any data that
-only malzeit reads. Shapes without text, strokes, lines, arrows and images SHALL add no line.
+Copied objects pasted into another program SHALL arrive as the texts of the copied texts, notes,
+shapes and connectors and the sources of the copied Mermaid diagrams, one per line, those of a
+connector from its start to its end, without any data that
+only malzeit reads. Shapes and connectors without text, strokes and images SHALL add no line.
 
 #### Scenario: Paste into a chat
 - **WHEN** the user copies two notes "one" and "two" and pastes into a plain text editor
@@ -77,6 +78,10 @@ only malzeit reads. Shapes without text, strokes, lines, arrows and images SHALL
 #### Scenario: An image in the copy
 - **WHEN** the user copies a note "one" and an image and pastes into a plain text editor
 - **THEN** the editor shows only "one"
+
+#### Scenario: Copy a labelled arrow into a chat
+- **WHEN** the user copies an arrow with "1" at its start, "reads" on its line and "n" at its end, and pastes into a plain text editor
+- **THEN** the editor shows "1", "reads" and "n" on three lines
 
 ### Requirement: Paste while writing
 While a text or note is open for writing, pasting SHALL insert the clipboard's text into it and

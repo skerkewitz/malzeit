@@ -24,7 +24,10 @@ export const text: ObjectDefinition<TextObject> = {
     if (formatted) drawRich(painter, formatted, o.color);
     else painter.text({ lines: splitLines(o.text), x: o.x, top: o.y, size: o.size, color: o.color });
   },
-  formatted: textFormatted,
+  formatted(o, measure) {
+    const formatted = textFormatted(o, measure);
+    return formatted ? [formatted] : [];
+  },
   look: "line",
   holdsEnds: true,
   keepsRatio: true,

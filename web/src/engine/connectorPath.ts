@@ -364,6 +364,11 @@ function headDepth(shape: HeadShape, width: number): number {
   }
 }
 
+/** How far a head reaches along the line from its tip, whether or not the line ends at its back. */
+export function headLength(shape: HeadShape | undefined, width: number): number {
+  return shape === "arrow" ? arrowHeadLength(width) * Math.cos(ARROW_HEAD_ANGLE) : headDepth(shape ?? "none", width);
+}
+
 /** The head `shape` with its tip at (x, y), pointing along the unit vector (ux, uy). */
 function head(shape: HeadShape, x: number, y: number, ux: number, uy: number, width: number): Head | null {
   const L = arrowHeadLength(width);
@@ -408,8 +413,12 @@ export interface ConnectorGeometry {
   /** The line as drawn, from the cut start to the cut end, as a flat list. */
   line: number[];
   heads: Head[];
+  /** The way between the drawn ends, the heads' tips included. */
+  path: number[];
   /** Every point of the line and its heads, for bounds and hit tests. */
   outline: number[];
+  /** The outlines of the objects its ends stick to, which its texts keep clear of. */
+  outlines: Outlines;
 }
 
 /** How `o` is drawn, with the outlines of the objects its ends stick to. */
@@ -432,7 +441,7 @@ export function connectorGeometry(o: ConnectorObject, outlines: Outlines = NO_OU
   const endDepth = headDepth(shapes.end, o.width);
   if (startDepth) line = shortenStart(line, startDepth);
   if (endDepth) line = reversed(shortenStart(reversed(line), endDepth));
-  return { line, heads, outline: [...path, ...heads.flatMap((h) => h.points)] };
+  return { line, heads, path, outline: [...path, ...heads.flatMap((h) => h.points)], outlines };
 }
 
 /** The geometry each board derived for its connectors, with their targets' outlines. */
@@ -454,14 +463,14 @@ export function geometryOf(o: ConnectorObject): ConnectorGeometry {
   return geometry;
 }
 
-function lengthOf(points: number[]): number {
+export function lengthOf(points: readonly number[]): number {
   let length = 0;
   for (let i = 0; i + 3 < points.length; i += 2) length += Math.hypot(points[i + 2] - points[i], points[i + 3] - points[i + 1]);
   return length;
 }
 
 /** The point at `distance` along `points`. */
-function along(points: number[], distance: number): Vec {
+export function along(points: readonly number[], distance: number): Vec {
   let left = distance;
   for (let i = 0; i + 3 < points.length; i += 2) {
     const length = Math.hypot(points[i + 2] - points[i], points[i + 3] - points[i + 1]);
@@ -682,7 +691,7 @@ export function reversedVia(via: readonly ViaPoint[]): ViaPoint[] {
 }
 
 /** The place on the polyline `span` nearest to `p`: how far along it, and its distance. */
-function nearestOn(span: number[], p: Vec): { along: number; distance: number } {
+export function nearestOn(span: readonly number[], p: Vec): { along: number; distance: number } {
   let best = { along: 0, distance: Infinity };
   let walked = 0;
   for (let i = 0; i + 3 < span.length; i += 2) {

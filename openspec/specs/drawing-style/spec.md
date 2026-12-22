@@ -62,10 +62,9 @@ through the note tool and back.
 ### Requirement: Style applies to the selection
 Picking a style while objects are selected SHALL change the selected objects and become the
 style for new objects. A line colour SHALL change every selected object but notes, Mermaid
-diagrams and images, a note colour every selected note. Mermaid diagrams and images SHALL keep
-their look. A width SHALL change the selected strokes, connectors and shapes, a text size the
-selected texts and the text in selected shapes. A fill or outline style SHALL change the selected
-shapes.
+diagrams and images, which keep their look, and a note colour every selected note. A width SHALL
+change the selected strokes, connectors and shapes, a text size the texts and the text of shapes and
+connectors, a fill or outline style the shapes.
 
 #### Scenario: Recolour a selection
 - **WHEN** a black rectangle and a black stroke are selected and the user picks red
