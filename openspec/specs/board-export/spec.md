@@ -200,3 +200,21 @@ as there (see "Too large a radius" in `shape-tools`).
 #### Scenario: Rounded corners in an SVG
 - **WHEN** the user exports a filled rectangle with a radius of 30 as SVG
 - **THEN** the file draws it with round corners, its fill not reaching the corners of its box
+
+### Requirement: Markdown notes in an SVG
+The text of a note with Markdown on SHALL be in an SVG formatted as on the board: each bold,
+italic or code piece as SVG text in its weight, style or font, without the marks, and its
+bullets, boxes and strikethrough lines drawn as shapes. A PNG SHALL show it as the board does.
+
+#### Scenario: A Markdown note in an SVG
+- **WHEN** the user exports a note with Markdown on and the text "ship **today**" as SVG
+- **THEN** the file holds "today" as bold text and "ship" as text, and no stars
+
+### Requirement: Links in an SVG
+A link in a note with Markdown on SHALL be a link in an SVG, to the same address and opening in a
+new tab, so that a browser showing the file opens it on a click. Only the addresses that are
+links on the board SHALL be written as links.
+
+#### Scenario: A link in an SVG
+- **WHEN** the user exports a note with Markdown on and the text "[plan](https://example.com/plan)" as SVG
+- **THEN** the file holds "plan" as text inside a link to "https://example.com/plan"

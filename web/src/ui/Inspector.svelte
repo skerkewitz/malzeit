@@ -239,6 +239,7 @@
               ontextsize={(s) => engine.setTextSize(s)}
               onfit={(f) => engine.setTextFit(f)}
               onconnector={(c) => engine.setConnector(c)}
+              onmarkdown={(on) => engine.setNoteMarkdown(on)}
             />
           </section>
         {/if}
@@ -336,6 +337,7 @@
               onradius={(r) => engine.setRadius(r)}
               onoutline={(o) => engine.setOutline(o)}
               onconnector={(c) => engine.setConnector(c)}
+              onmarkdown={(on) => engine.setNoteMarkdown(on)}
             />
           </section>
         {/if}

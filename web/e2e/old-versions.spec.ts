@@ -216,3 +216,24 @@ test("An old image takes any proportions: a 0.6.0 image opens without Keep propo
   expect(await board.selection()).toEqual([image.id]);
   await expect(board.keepProportions()).not.toBeChecked();
 });
+
+test("An old note: a 0.6.0 note with marks shows them as typed, centred, and the inspector shows Plain", async ({ board }) => {
+  // The note of the 0.6.0 file, given marks and taken out of its group with the text, so that a
+  // click selects it alone.
+  const file = JSON.parse(fixture("0.6.0.malzeit")) as { objects: BoardObject[] };
+  const old = file.objects.find((o) => o.type === "note")!;
+  old.text = "**API**";
+  delete old.groups;
+  await openFile(board, "0.6.0.malzeit", JSON.stringify(file));
+  const opened = (await board.objects()).find((o) => o.id === old.id)!;
+  expect(opened).toMatchObject({ text: "**API**" });
+  expect(opened).not.toHaveProperty("markdown");
+  const box = opened as unknown as { x: number; y: number; w: number; h: number };
+  await board.press("v");
+  await board.click(...(await onPage(board, box.x + 4, box.y + 4)));
+  expect(await board.selection()).toEqual([old.id]);
+  await expect(board.style("Plain")).toHaveAttribute("aria-pressed", "true");
+  // Centred, as before: the text crosses the note's middle.
+  await board.press("Escape");
+  expect(await board.darkPixels(...(await onPage(board, box.x + box.w / 2, box.y + box.h / 2)), 6)).toBeGreaterThan(3);
+});

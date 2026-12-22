@@ -12,8 +12,8 @@ import { decodePoints, encodePoints } from "./strokes";
 import type { Arranged, BoardEntry, BoardObject } from "./types";
 
 /** The format version malzeit writes, always (ADR-6HRH9KN6): with the corners of rectangles and
- * without rounded boxes of their own (ADR-6HVT8MTV). Files with a higher one come from a newer
- * malzeit. */
+ * without rounded boxes of their own (ADR-6HVT8MTV), and with notes that read Markdown
+ * (ADR-6HVXRQRS). Files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 13;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
@@ -135,6 +135,8 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // move to the tenth (checkedObject), from version 4 they are read from their text, and lines
   // and arrows before version 5 become connectors (checkedObject, ADR-6HRP3AY2), and rounded
   // boxes before version 13 become rectangles with a radius (checkedObject, ADR-6HVT8MTV).
+  // Notes before version 13 have no `markdown` and so stay plain and centred, as they were
+  // (ADR-6HVXRQRS): that step needs no code.
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);

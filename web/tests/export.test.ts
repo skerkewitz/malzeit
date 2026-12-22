@@ -138,6 +138,33 @@ describe("toSvg", () => {
     }
   });
 
+  it("writes the formatted text of a Markdown note, aligned left, without the marks (sticky-notes spec)", () => {
+    const note: BoardObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "# Plan\n**ship** *it* `now`\n- [x] done", color: "#ffec99", markdown: true };
+    const out = svg([note]);
+    expect(out).toMatch(/<g fill="#1e1e1e" clip-path="url\(#note-clip-1\)" font-family="system-ui, sans-serif">/);
+    expect(out).toMatch(/<text x="16" y="[\d.]+" font-size="[\d.]+" font-weight="bold"[^>]*>Plan<\/text>/);
+    expect(out).toMatch(/font-weight="bold"[^>]*>ship<\/text>/);
+    expect(out).toMatch(/font-style="italic"[^>]*>it<\/text>/);
+    expect(out).toMatch(/font-family="ui-monospace[^"]*"[^>]*>now<\/text>/);
+    expect(out).not.toContain("**");
+    expect(out).not.toContain("[x]");
+    // The ticked box is drawn: a closed square and its tick.
+    expect(out.match(/<path d="M[^"]*Z"/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("keeps a link in a Markdown note a link, and an address not allowed as text (board-export spec, \"Links in an SVG\")", () => {
+    const note: BoardObject = { id: "n", type: "note", x: 0, y: 0, w: 300, h: 200, text: '[plan](https://example.com/a?b=1&c="2")\n[x](javascript:alert(1))', color: "#ffec99", markdown: true };
+    const out = svg([note]);
+    expect(out).toMatch(/<a href="https:\/\/example.com\/a\?b=1&amp;c=%222%22" target="_blank" rel="noopener noreferrer"><text [^>]*>plan<\/text><\/a>/);
+    expect(out).not.toContain('href="javascript');
+    expect(out.match(/<a /g)).toHaveLength(1);
+  });
+
+  it("keeps a plain note's marks as typed in an export", () => {
+    const note: BoardObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "**a**", color: "#ffec99" };
+    expect(svg([note])).toContain(">**a**</text>");
+  });
+
   it("gives every note its own clip, and an empty note no text", () => {
     const a: BoardObject = { id: "a", type: "note", x: 0, y: 0, w: 200, h: 200, text: "A", color: "#ffec99" };
     const b: BoardObject = { id: "b", type: "note", x: 300, y: 0, w: 200, h: 200, text: "", color: "#ffec99" };

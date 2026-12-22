@@ -9,7 +9,7 @@ import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { grown } from "./shapes";
-import { reconnected, recoloured, refilled, refitted, rekept, reoutlined, reradiused, reshaped, retextSized, rewidened, type ConnectorStyle, type RadiusChange } from "./style";
+import { reconnected, recoloured, refilled, refitted, rekept, remarked, reoutlined, reradiused, reshaped, retextSized, rewidened, type ConnectorStyle, type RadiusChange } from "./style";
 import type { Measure } from "./text";
 import type { BoardEntry, BoardObject, OutlineStyle, ShapeEntry, TextFit } from "./types";
 
@@ -27,12 +27,14 @@ export interface StyleChanges {
   connector?: Partial<ConnectorStyle>;
   textSize?: number;
   textFit?: TextFit;
+  /** Whether notes read their text as Markdown. */
+  markdown?: boolean;
   /** Keep proportions, for shapes, images and notes. */
   keepRatio?: boolean;
 }
 
 function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
-  const { color, width, fill, outline, shapeKind, radius, connector, textSize, textFit, keepRatio } = changes;
+  const { color, width, fill, outline, shapeKind, radius, connector, textSize, textFit, markdown, keepRatio } = changes;
   let out = color === undefined ? o : recoloured(o, color);
   if (width !== undefined) out = rewidened(out, width);
   if (fill !== undefined) out = refilled(out, fill);
@@ -42,6 +44,7 @@ function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
   if (connector !== undefined) out = reconnected(out, connector);
   if (textSize !== undefined) out = retextSized(out, textSize);
   if (textFit !== undefined) out = refitted(out, textFit);
+  if (markdown !== undefined) out = remarked(out, markdown);
   if (keepRatio !== undefined) out = rekept(out, keepRatio);
   return out;
 }

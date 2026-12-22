@@ -45,13 +45,14 @@ its text.
 - **THEN** the note opens with "APi" in it, and after changing it to "API" and pressing Escape the note shows "API"
 
 ### Requirement: Text fits the note
-A note's text SHALL be centred in the note horizontally and vertically and wrap at spaces to
-the note's width; a word longer than a line SHALL be broken. The text SHALL be shown at the
-largest size, up to a fixed maximum, at which all of it fits inside the note, also while it
-is being typed. No part of the text SHALL reach outside the note.
+A note's text SHALL be centred in the note vertically, and horizontally when Markdown is off
+(see "Markdown notes are aligned left"). It SHALL wrap at spaces to the note's width; a word
+longer than a line SHALL be broken. The text SHALL be shown at the largest size, up to a fixed
+maximum, at which all of it fits inside the note, also while it is being typed. No part of the
+text SHALL reach outside the note.
 
 #### Scenario: Short text
-- **WHEN** a note holds the word "API"
+- **WHEN** a note with Markdown off holds the word "API"
 - **THEN** the word is shown in the middle of the note at the maximum size
 
 #### Scenario: Long text
@@ -109,3 +110,102 @@ in `move-and-resize`).
 #### Scenario: A square note stays square
 - **WHEN** a note that keeps its proportions is selected and the user drags its bottom right handle 100 pixels right
 - **THEN** the note is still square, and its text fits it again
+
+### Requirement: Marks inside a line
+A note with Markdown on SHALL show its text formatted once writing ends: `**bold**` and
+`__bold__` bold, `*italic*` and `_italic_` italic, `~~struck~~` struck through, and
+`` `code` `` in a monospaced font on a faint background, without the marks. A mark without its
+partner, a mark inside code, an underscore inside a word and a mark after a backslash SHALL show
+as typed.
+
+#### Scenario: A star on its own
+- **WHEN** the user writes "2 * 3" in a new note and presses Escape
+- **THEN** the note shows "2 * 3" as typed
+
+### Requirement: Headings and lists
+In a note with Markdown on, a line starting with one to six `#` and a space SHALL be a heading,
+larger and bold the fewer `#` it has. A line starting with `-`, `*` or `+` and a space SHALL be a
+bullet item, one starting with a number, `.` or `)` and a space a numbered item with that number,
+and an item starting with `[ ]` or `[x]` an empty or a ticked box. An item indented under another
+SHALL be one level deeper. Each typed line SHALL stay a line of its own. Clicking a box SHALL NOT
+tick it.
+
+#### Scenario: A checklist
+- **WHEN** the user writes "- [ ] slides" and "- [x] room" on two lines of a new note and presses Escape
+- **THEN** the note shows an empty box before "slides" and a ticked box before "room", and no brackets
+
+#### Scenario: Bold and a heading
+- **WHEN** the user writes "# Plan" and "ship **today**" on two lines of a new note and presses Escape
+- **THEN** the note shows "Plan" larger and bold, and "ship today" with "today" bold, without the hash and the stars
+
+### Requirement: The source while writing
+While a note with Markdown on is open for writing, it SHALL show its text as typed, with the
+marks, aligned left. When writing ends it SHALL show the formatted text again.
+
+#### Scenario: Open a formatted note
+- **WHEN** a note shows "today" in bold from "**today**" and the user clicks it with the note tool
+- **THEN** the field shows "**today**", and after Escape the note shows "today" in bold again
+
+### Requirement: Markdown switch
+Every note SHALL have Markdown on or off. New notes SHALL have it on when the page loads. The
+switch (where, see "Markdown switch in the inspector" in `inspector`) SHALL turn it on or off for the
+selected notes, for the note that is open and, while the note tool is active, for the notes
+placed next. A note with Markdown off SHALL show its text as typed. Notes that come from an
+older malzeit SHALL have it off. Turning it on or off SHALL be one step of the undo history.
+
+#### Scenario: Turn Markdown off for a note
+- **WHEN** a note shows "today" in bold from "**today**", the user selects it and picks Plain in the inspector
+- **THEN** the note shows "**today**" centred, and Ctrl+Z shows "today" in bold again
+
+#### Scenario: Plain notes placed next
+- **WHEN** the note tool is active, the user picks Plain in the inspector and writes "**a**" in a new note
+- **THEN** the note shows "**a**" as typed
+
+### Requirement: Markdown notes are aligned left
+A note with Markdown on SHALL align its lines left inside its padding, list items indented by
+their level and their wrapped lines under their text. Its body text SHALL be at most as large as
+a plain note's; headings may be larger.
+
+#### Scenario: A Markdown note is aligned left
+- **WHEN** the user writes "a" and "longer line" on two lines of a new note and presses Escape
+- **THEN** both lines start at the same distance from the note's left edge
+
+### Requirement: Links in a note
+In a note with Markdown on, `[text](address)` SHALL show "text" as a link to the address, and a
+web address written out, starting with `http://`, `https://` or `www.`, SHALL be a link to itself,
+`www.` addresses opened with `https://`. Punctuation at the end of a written-out address that
+closes the sentence SHALL NOT belong to it. A link SHALL be underlined in the note's text
+colour, also in a heading or in bold. Plain notes and notes open for writing SHALL show
+addresses as typed.
+
+#### Scenario: A written-out address
+- **WHEN** the user writes "see www.example.com." in a new note and presses Escape
+- **THEN** "www.example.com" is underlined as a link to "https://www.example.com/", and the full stop is not
+
+### Requirement: Allowed addresses
+Only `http:`, `https:` and `mailto:` addresses SHALL become links, since boards come from files
+and from other people. `[text](address)` with any other address, such as `javascript:`, `data:`
+or `file:`, SHALL show as typed and SHALL NOT open.
+
+#### Scenario: An address that is not allowed
+- **WHEN** a note with Markdown on holds "[x](javascript:alert(1))"
+- **THEN** the note shows "[x](javascript:alert(1))" as typed, with no link
+
+### Requirement: Opening a link
+With Select or Lasso active, Ctrl+click or Cmd+click on a link SHALL open its address in a new
+tab, which cannot reach malzeit's page, and SHALL leave the selection and the board as they
+were. Both keys SHALL count on every system. A click without them, a drag and a double-click on
+a link SHALL do what they do on the rest of the note. Resting the pointer on a link SHALL show a
+hand and a tooltip with the address and the click that opens it.
+
+#### Scenario: Open a link
+- **WHEN** a note with Markdown on shows "plan" from "[plan](https://example.com/plan)", Select is active and the user Ctrl+clicks "plan"
+- **THEN** "https://example.com/plan" opens in a new tab, and the selection does not change
+
+#### Scenario: A click on a link selects the note
+- **WHEN** a note shows the link "plan" and the user clicks "plan" without Ctrl or Cmd
+- **THEN** the note is selected, and no tab opens
+
+#### Scenario: The address of a link
+- **WHEN** a note shows the link "plan" to "https://example.com/plan" and the user rests the pointer on "plan" with Select active
+- **THEN** the pointer is a hand, and a tooltip shows "https://example.com/plan" and Ctrl+click

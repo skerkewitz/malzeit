@@ -45,6 +45,8 @@
   import TuningPanel from "./TuningPanel.svelte";
   import MainMenu from "./MainMenu.svelte";
   import { nextZoom } from "./zoomSteps";
+  import { tipAt } from "./tooltip";
+  import { keyLabel } from "./keys";
 
   let board: HTMLDivElement | undefined = $state();
   let engine: Engine | undefined = $state();
@@ -634,6 +636,7 @@
       engineState = next;
     });
     const stopEditor = created.onOpenSourceEditor(openEditor);
+    const stopLinks = created.onLinkHover((link) => tipAt(link?.rect ?? null, link ? { label: "Open link", key: keyLabel("Ctrl+click"), detail: link.href } : undefined));
     const stopConflicts = created.onTextConflict((next) => (conflict = next));
     const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {
@@ -654,6 +657,7 @@
           view: () => ({ ...view }),
           boardChanges: () => boardChanges,
           diagramState: (id: string) => created.diagramState(id),
+          noteLayout: (id: string) => created.noteLayout(id),
           room: () => session?.people() ?? null,
           area: () => created.visibleArea(),
           picture: (name: string) => {
@@ -669,6 +673,8 @@
       stopState();
       stopBoard();
       stopEditor();
+      stopLinks();
+      tipAt(null);
       stopConflicts();
       stopMessages();
       created.destroy();

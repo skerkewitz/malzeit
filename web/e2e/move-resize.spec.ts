@@ -96,8 +96,9 @@ test("Note text refits: a note made twice as large lays out its text again", asy
   await board.press("Control+a");
   await dragCorner(board, 200, 200);
   expect((await board.objects())[0]).toMatchObject({ x: 200, y: 200, w: 400, h: 400 });
-  // The text is in the middle of the larger note.
-  expect(await board.darkPixels(400, 400, 40)).toBeGreaterThan(20);
+  // The text is halfway down the larger note, at its left, as a new note reads Markdown.
+  expect(await board.darkPixels(245, 400, 30)).toBeGreaterThan(20);
+  expect(await board.darkPixels(400, 400, 40)).toBe(0);
 });
 
 test("Text keeps its proportions: its size scales", async ({ board, page }) => {

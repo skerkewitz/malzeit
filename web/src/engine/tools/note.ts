@@ -5,6 +5,7 @@ import { toScreen } from "../camera";
 import { newId } from "../ids";
 import { fitNote, NOTE_PADDING, NOTE_SIZE } from "../note";
 import { snapBox } from "../snap";
+import { remarked } from "../style";
 import { LINE_HEIGHT } from "../text";
 import type { NoteObject } from "../types";
 import { EditField } from "./field";
@@ -29,11 +30,15 @@ export class NoteTool extends WritingTool {
   }
 
   styleChanged(): void {
-    // Picking a note colour recolours the open note (spec: "Recolour the open note").
+    // Picking a note colour recolours the open note (spec: "Recolour the open note"), and the
+    // Markdown switch turns Markdown on or off for it (spec: "Markdown switch").
     const note = this.current();
-    const color = this.ctx.style().noteColor;
-    if (!note || note.color === color) return;
-    this.replace({ ...note, color });
+    if (!note) return;
+    const { noteColor: color, noteMarkdown } = this.ctx.style();
+    const next = remarked({ ...note, color }, noteMarkdown);
+    if (JSON.stringify(next) === JSON.stringify(note)) return;
+    this.replace(next as NoteObject);
+    this.place();
     this.ctx.sceneChanged();
   }
 
@@ -60,7 +65,7 @@ export class NoteTool extends WritingTool {
     const index = this.replace(final);
     // An empty note stays: unlike an empty text, it can be seen.
     if (!original) this.ctx.record({ kind: "add", items: [{ object: final, index }] });
-    else if (final.text !== original.text || final.color !== original.color) {
+    else if (final.text !== original.text || final.color !== original.color || final.markdown !== original.markdown) {
       this.ctx.record({ kind: "update", items: [{ before: original, after: final }] });
     }
     this.ctx.sceneChanged();
@@ -83,6 +88,8 @@ export class NoteTool extends WritingTool {
       height: `${Math.ceil(blockHeight * view.zoom) + 1}px`,
       fontSize: `${size * view.zoom}px`,
       color: "#1e1e1e",
+      // The source of a Markdown note shows aligned left, as its formatted text does.
+      textAlign: note.markdown ? "left" : "center",
     });
     editing.field.placed();
   }
@@ -108,6 +115,7 @@ export class NoteTool extends WritingTool {
         text: "",
         color: this.ctx.style().noteColor,
       };
+      if (this.ctx.style().noteMarkdown) note.markdown = true;
       objects.push(note);
       id = note.id;
     }

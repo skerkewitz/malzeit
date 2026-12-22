@@ -89,7 +89,9 @@ often and are only in the inspector. The inspector's Corners row, below the outl
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
 only four steps. The inspector's shapes stand in two rows of four, as a connector's heads do.
 Keep proportions is a checkbox in a Size section of its own, below the style, since it is shared
-by shapes, images and notes and set seldom; it is not in the quick bar.
+by shapes, images and notes and set seldom; it is not in the quick bar. The Markdown switch of
+notes, two buttons Markdown and Plain below the note colours, is changed seldom and is only in
+the inspector too.
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
@@ -161,6 +163,9 @@ Ask, in this order:
    text", goes in a line just above the field.
 
 Every control gets a tooltip (`use:tooltip` in `web/src/ui/tooltip.ts`), never a `title`.
+Something on the board that does more than its object, such as a link in a note, gets the same
+tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link, so
+that a plain click still picks the note (ADR-6HWPPGJK).
 
 Its icon comes from [Lucide](https://lucide.dev), the set the other standard icons come from
 (ADR-6HVT2XQS): `python3 dev/lucide_icon.py name=lucide-name.svg` turns the icon's SVG from the

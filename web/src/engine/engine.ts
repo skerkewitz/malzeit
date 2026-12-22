@@ -12,7 +12,7 @@ import type { Grid } from "./grid";
 import { Groups } from "./groups";
 import { newId } from "./ids";
 import { keyOnTop } from "./order";
-import { clampZoom, panBy, toCanvas, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
+import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
 import { croppedTo, fitOf, MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, pictureBox } from "./objects/image";
 import { Diagrams, MAX_SOURCE, STARTER_SOURCE, worthAsking, type Drawing } from "./mermaid";
@@ -41,6 +41,8 @@ import { bounds, boundsOf, type Box } from "./transform";
 import { resolvedText, type TextConflict } from "./tools/textWatch";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
+import { noteRichLayout } from "./note";
+import type { RichLayout } from "./richText";
 import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
 import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextFit, View } from "./types";
@@ -58,6 +60,8 @@ export interface EngineState {
   textSize: number;
   /** The colour of new notes, and of the note that is open. */
   noteColor: string;
+  /** Whether new notes, and the note that is open, read their text as Markdown. */
+  noteMarkdown: boolean;
   /** The fill of new shapes, null for none; their outline style; the kind the shape tool draws. */
   fill: string | null;
   outline: OutlineStyle;
@@ -92,6 +96,12 @@ export interface EngineState {
   image: ImageInfo | null;
   /** What encoding the last pasted or dropped picture found, for the tuning panel. */
   lastPicture: EncodeReport | null;
+}
+
+/** A link under the pointer: its address and where its text is in the page. */
+export interface LinkHover {
+  href: string;
+  rect: Box;
 }
 
 export interface ImageInfo {
@@ -188,6 +198,8 @@ export interface Engine {
   setTextSize(size: number): void;
   /** How the text of the selected shapes fits. */
   setTextFit(fit: TextFit): void;
+  /** Markdown on or off for the selected notes, the open note and new notes (sticky-notes spec). */
+  setNoteMarkdown(on: boolean): void;
   undo(): void;
   redo(): void;
   /** Sets the zoom back to 100% around the centre of the window. */
@@ -197,6 +209,10 @@ export interface Engine {
   boxOf(ids: string[]): Area | null;
   /** What the objects `ids` are, as EngineState says it of the selection. */
   describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image" | "frame">;
+  /** How the formatted text of the note `id` is laid out, in canvas units from its padding's
+   * left edge and its text's top; null for no note or a note with Markdown off. For the
+   * browser tests, which read no glyphs. */
+  noteLayout(id: string): RichLayout | null;
   /** Gives the objects `ids` a colour, width, fill, outline style or kind as one change, as the
    * setters do for the selection, without changing the style of new objects. */
   restyleObjects(ids: string[], changes: StyleChanges): void;
@@ -298,6 +314,10 @@ export interface Engine {
   /** Calls `listener` with a diagram's id when its source editor should open: after inserting
    * and on a double-click. Returns a function to stop. */
   onOpenSourceEditor(listener: (id: string) => void): () => void;
+  /** Tells the link the pointer rests on in a note, with the box of its text in the page's
+   * coordinates, or null when it leaves it, for the tooltip (sticky-notes spec, "Opening a
+   * link"). */
+  onLinkHover(listener: (link: LinkHover | null) => void): () => void;
   /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. */
   editSource(id: string): void;
   /** Sets the source of the diagram being edited; the board shows it once Mermaid drew it. */
@@ -378,6 +398,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const boardListeners = new Set<() => void>();
   const drawnListeners = new Set<() => void>();
   const editorListeners = new Set<(id: string) => void>();
+  const linkListeners = new Set<(link: LinkHover | null) => void>();
+  /** The address and box of the link last told to linkListeners, "" for none. */
+  let hoveredLink = "";
   const conflictListeners = new Set<(conflict: TextConflict) => void>();
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
@@ -409,8 +432,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   // One context for measuring text, shared by hit testing and the text field.
   const measureCtx = document.createElement("canvas").getContext("2d")!;
-  const measure: Measure = (line, size) => {
-    const font = fontFor(size);
+  const measure: Measure = (line, size, style) => {
+    const font = fontFor(size, style);
     if (measureCtx.font !== font) measureCtx.font = font;
     return measureCtx.measureText(line).width;
   };
@@ -493,6 +516,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     openSourceEditor(id) {
       for (const listener of editorListeners) listener(id);
     },
+    openLink(href) {
+      window.open(href, "_blank", "noopener,noreferrer");
+    },
+    linkHovered(link) {
+      const key = link ? `${link.href} ${link.box.x} ${link.box.y} ${link.box.w} ${link.box.h}` : "";
+      if (key === hoveredLink) return;
+      hoveredLink = key;
+      let hover: LinkHover | null = null;
+      if (link) {
+        const [sx, sy] = toScreen(view, link.box.x, link.box.y);
+        hover = { href: link.href, rect: { x: sx + left, y: sy + top, w: link.box.w * view.zoom, h: link.box.h * view.zoom } };
+      }
+      for (const listener of linkListeners) listener(hover);
+    },
     pictureOf(o) {
       return pictureLook(o);
     },
@@ -520,6 +557,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (!(name in tools) || name === toolName) return;
     if (gesture.kind === "tool") return;
     tool.finish?.();
+    context.linkHovered(null);
     toolName = name;
     tool = tools[name];
     // Line and Arrow are one connector tool; the choice sets the heads of new connectors and
@@ -542,7 +580,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, noteColor, fill, outline, shapeKind, connector, connectorKind, textSize } = style;
+    const { color, width, noteColor, noteMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize } = style;
     return {
       textSize,
       connectorKind,
@@ -551,6 +589,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       color,
       width,
       noteColor,
+      noteMarkdown,
       fill,
       outline,
       shapeKind,
@@ -1256,6 +1295,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function onPointerDown(e: PointerEvent): void {
     if (gesture.kind !== "none") return;
+    context.linkHovered(null);
     const pan = e.button === 1 || (e.button === 0 && spaceDown);
     if (!pan && e.button !== 0) return;
     e.preventDefault();
@@ -1313,6 +1353,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function onWheel(e: WheelEvent): void {
     // Also stops Ctrl+wheel from zooming the page; the listener is not passive for this.
     e.preventDefault();
+    // The link moves away from under its tooltip; the next move finds it again.
+    context.linkHovered(null);
     const pixels = wheelPixels(e.deltaY, e.deltaMode, height);
     if (pixels === 0) return;
     setView(zoomAt(view, ...screenPoint(e), wheelZoomFactor(pixels)), true);
@@ -1575,6 +1617,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   live.addEventListener("dblclick", onDoubleClick);
   const onPointerLeave = () => {
     pointer = null;
+    context.linkHovered(null);
   };
   live.addEventListener("pointerleave", onPointerLeave);
   document.addEventListener("copy", onCopy);
@@ -1676,6 +1719,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setTextFit(fit) {
       restyleSelection({ textFit: fit });
     },
+    setNoteMarkdown(on) {
+      restyleSelection({ markdown: on });
+      // Also when new notes have it already: the open note may be an older one without it.
+      style = { ...style, noteMarkdown: on };
+      tool.styleChanged?.();
+      emitState();
+    },
     undo,
     redo,
     resetZoom() {
@@ -1754,6 +1804,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     describe(ids) {
       const wanted = new Set(ids);
       return summary(board.objects.filter((o) => wanted.has(o.id)));
+    },
+    noteLayout(id) {
+      const note = board.objects.find((o) => o.id === id);
+      return note?.type === "note" && note.markdown ? noteRichLayout(note, measure) : null;
     },
     restyleObjects(ids, changes) {
       if (changes.width !== undefined) previewWidth(null);
@@ -1883,6 +1937,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       editorListeners.add(listener);
       return () => editorListeners.delete(listener);
     },
+    onLinkHover(listener) {
+      linkListeners.add(listener);
+      return () => linkListeners.delete(listener);
+    },
     editSource: (id) => beginEdit(id, "mermaid"),
     setSource,
     endEdit,
@@ -1925,6 +1983,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       stateListeners.clear();
       boardListeners.clear();
       editorListeners.clear();
+      linkListeners.clear();
       changeListeners.clear();
       userViewListeners.clear();
       messageListeners.clear();

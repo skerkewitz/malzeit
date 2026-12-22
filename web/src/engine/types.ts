@@ -135,7 +135,9 @@ export interface TextObject extends Arranged {
   color: string;
 }
 
-/** A sticky note: (x, y) is its top left corner. Its font size follows from text and size. */
+/** A sticky note: (x, y) is its top left corner. Its font size follows from text and size. With
+ * `markdown` its text is read as Markdown and aligned left; without it, the text shows as typed,
+ * centred (sticky-notes spec, ADR-6HVXRQRS). */
 export interface NoteObject extends Arranged {
   id: string;
   type: "note";
@@ -145,6 +147,7 @@ export interface NoteObject extends Arranged {
   h: number;
   text: string;
   color: string;
+  markdown?: true;
   /** Keep proportions, as on shapes. */
   keepRatio?: true;
 }

@@ -93,6 +93,10 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
     selectNew(id) {
       opened.push(`selected ${id}`);
     },
+    openLink(href) {
+      opened.push(`link ${href}`);
+    },
+    linkHovered: () => undefined,
     openSourceEditor(id) {
       opened.push(`source ${id}`);
     },
@@ -106,13 +110,13 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
 }
 
 /** The pointer event a tool gets; only the modifier keys are read. */
-export function pointer(keys: { shiftKey?: boolean; altKey?: boolean } = {}): PointerEvent {
+export function pointer(keys: { shiftKey?: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {}): PointerEvent {
   return { shiftKey: false, altKey: false, ...keys } as PointerEvent;
 }
 
 /** A drag with `tool` through `points`: pressed at the first, a move to each of the others,
  * and released at the last, as the browser reports it. */
-export function drag(tool: Tool, points: Point[], keys: { shiftKey?: boolean; altKey?: boolean } = {}): void {
+export function drag(tool: Tool, points: Point[], keys: { shiftKey?: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {}): void {
   const e = pointer(keys);
   tool.down(points[0]!, e);
   for (const p of points.slice(1)) tool.move([p], e);
