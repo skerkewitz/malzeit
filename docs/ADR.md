@@ -55,9 +55,10 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HS6GHSY | [An elbow keeps the segments a user moved as places relative to its ends](adr/6HS6GHSY-an-elbow-keeps-the-segments-a-user-moved-as-places.md) | Accepted; amends ADR-6HRP3AY2, ADR-6HRZN130 | 2026-12-21 |
 | ADR-6HTEJJTC | [Short links from is.gd are the one request to an outside service, and only when the server is started for it](adr/6HTEJJTC-short-links-from-is-gd-are-the-one-request-to-an.md) | Accepted; amends ADR-6HK9Y204 | 2026-12-21 |
 | ADR-6HTF8BQ9 | [Groups are lists of ids on their members, the drawing order is an optional key, and a lock is a guard of the browser](adr/6HTF8BQ9-groups-are-lists-of-ids-on-their-members-the.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-21 |
-| ADR-6HTW09ZS | [A board has one grid for everybody](adr/6HTW09ZS-a-board-has-one-grid-for-everybody.md) | Accepted | 2026-12-21 |
+| ADR-6HTW09ZS | [A board has one grid for everybody](adr/6HTW09ZS-a-board-has-one-grid-for-everybody.md) | Accepted; amended by ADR-6HVTVPFS | 2026-12-21 |
 | ADR-6HV0BV6Y | [Each type of object is described once, in a file of its own](adr/6HV0BV6Y-each-type-of-object-is-described-once-in-a-file-of.md) | Accepted | 2026-12-21 |
 | ADR-6HV1C5HJ | [A frame lies below everything else and holds what is put down in it](adr/6HV1C5HJ-a-frame-lies-below-everything-else-and-holds-what.md) | Accepted | 2026-12-21 |
 | ADR-6HVQ4379 | [Images store their mode and a crop relative to the box (format 12)](adr/6HVQ4379-images-store-their-mode-and-a-crop-relative-to-the.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-22 |
 | ADR-6HVT2XQS | [Standard icons come from Lucide, malzeit draws only its own](adr/6HVT2XQS-standard-icons-come-from-lucide-malzeit-draws-only.md) | Accepted | 2026-12-22 |
 | ADR-6HVT8MTV | [Rounded boxes are rectangles with a corner radius](adr/6HVT8MTV-rounded-boxes-are-rectangles-with-a-corner-radius.md) | Accepted; amends ADR-6HPC35GD | 2026-12-22 |
+| ADR-6HVTVPFS | [A new board starts with the grid on](adr/6HVTVPFS-a-new-board-starts-with-the-grid-on.md) | Accepted; amends ADR-6HTW09ZS | 2026-12-22 |

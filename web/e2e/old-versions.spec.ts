@@ -103,6 +103,9 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
   }
 }
 
+// What an old version left in the browser takes the place of the board this browser kept.
+const update = test.extend({ freshBrowser: true });
+
 for (const version of VERSIONS) {
   test(`An old file: the board saved by malzeit ${version} opens and is drawn`, async ({ board }) => {
     await openFile(board, `${version}.malzeit`, fixture(`${version}.malzeit`));
@@ -113,7 +116,7 @@ for (const version of VERSIONS) {
     await expect(board.page.getByRole("button", { name: "Grid", exact: true })).toHaveAttribute("aria-pressed", String(expectedGrid(version).length > 0));
   });
 
-  test(`After an update: the board kept in the browser by malzeit ${version} comes back and is drawn`, async ({ board, page }) => {
+  update(`After an update: the board kept in the browser by malzeit ${version} comes back and is drawn`, async ({ board, page }) => {
     const kept: Kept = JSON.parse(fixture(`${version}.storage.json`));
     // Put back what that version left in the browser: localStorage, and the pictures in
     // IndexedDB as pictureStore.ts keeps them.
