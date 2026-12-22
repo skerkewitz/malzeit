@@ -4,10 +4,12 @@
 // is the object.
 import { FONT_FAMILY } from "./text";
 import type { Box } from "./box";
+import type { MermaidObject } from "./types";
+import { isMindmap, mindmapColors, paletteVariables } from "./mindmapSettings";
 
-/** The source of a newly inserted diagram. */
 /** The longest source malzeit takes, as long as Mermaid itself draws. */
 export const MAX_SOURCE = 50_000;
+/** The source of a newly inserted diagram. */
 export const STARTER_SOURCE = "flowchart LR\n  A[Start] --> B[End]";
 
 const INK = "#1e1e1e";
@@ -41,6 +43,17 @@ export const MERMAID_CONFIG = {
     plotColorArray: ["#adb5bd", INK, "#868e96", "#495057", "#dee2e6", "#343a40", "#ced4da", "#6c757d", "#e9ecef", "#212529"],
   },
 } as const;
+
+/** The corner of a rounded box in a mind map, clearly round beside a box; `base` has 5. */
+const MINDMAP_RADIUS = 16;
+
+/** The configuration `source` is drawn with: malzeit's look, and for a mind map that asks for
+ * colours malzeit's own (mermaid-diagrams spec, "The look of mind maps"). */
+export function configFor(source: string): object {
+  if (!isMindmap(source)) return MERMAID_CONFIG;
+  const colors = mindmapColors(source) === "none" ? {} : paletteVariables(source, INK);
+  return { ...MERMAID_CONFIG, themeVariables: { ...MERMAID_CONFIG.themeVariables, radius: MINDMAP_RADIUS, ...colors } };
+}
 
 /** A drawn diagram: Mermaid's SVG with its size set, the size, and an image of it to draw on
  * a canvas (null where there is no browser, as in the unit tests). */
@@ -101,6 +114,19 @@ export function fitInto(box: Box, width: number, height: number): Box {
   const w = width * scale;
   const h = height * scale;
   return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
+}
+
+/** How far the corner of a drawing moves, in the drawing's units, when `after` takes the place
+ * of `before`. */
+export type DrawingShift = (before: Drawing, after: Drawing) => { x: number; y: number };
+
+/** The diagram `o`, which shows the drawing `shown`, with `source` and its drawing `next` in its
+ * place, at the scale it had. */
+export function redrawn(o: MermaidObject, source: string, shown: Drawing, next: Drawing, shift: DrawingShift): MermaidObject {
+  const old = fitInto(o, shown.width, shown.height);
+  const scale = old.w / shown.width;
+  const by = shift(shown, next);
+  return { ...o, source, x: old.x + by.x * scale, y: old.y + by.y * scale, w: next.width * scale, h: next.height * scale };
 }
 
 /** Whether pasted text is worth asking Mermaid about: a single word, such as "timeline", is
@@ -176,7 +202,7 @@ export class Diagrams {
   private async render(source: string): Promise<DiagramState> {
     try {
       const mermaid = await this.load();
-      const { svg } = await mermaid.render(undefined, source, { config: MERMAID_CONFIG });
+      const { svg } = await mermaid.render(undefined, source, { config: configFor(source) });
       const size = drawnSize(svg);
       if (!size) return { kind: "failed", error: "Mermaid drew this diagram without a size." };
       const sized = withRootAttributes(svg, { width: size.width, height: size.height });

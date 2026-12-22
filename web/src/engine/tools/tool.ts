@@ -64,8 +64,9 @@ export interface ToolContext {
   linkHovered(link: { href: string; box: Box } | null): void;
   /** Picks the Select tool with only the object `id` selected. */
   selectNew(id: string): void;
-  /** Asks the UI to open the source editor of the diagram `id` (mermaid-diagrams spec). */
-  openSourceEditor(id: string): void;
+  /** Asks the UI to open the editor of the diagram `id` (mermaid-diagrams and mindmap-editor
+   * specs), after a double-click at `at` on the board. */
+  openDiagramEditor(id: string, at?: Point): void;
   /** The decoded picture of the image `o`, or null while there is none. */
   pictureOf(o: ImageObject): CanvasImageSource | null;
 }
