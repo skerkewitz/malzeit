@@ -40,3 +40,10 @@ export function boxIn(raw: Raw, flat = false): Box | null {
   const { x, y, w, h } = raw;
   return flat ? (w >= 0 && h >= 0 ? { x, y, w, h } : null) : w > 0 && h > 0 ? { x, y, w, h } : null;
 }
+
+/** Keep proportions as `raw` holds it: `{ keepRatio: true }` when on, `{}` when off, or null for
+ * a value it cannot have (move-and-resize spec, "Keep proportions"; ADR-6HVWHX3F). */
+export function keptIn(raw: Raw): { keepRatio?: true } | null {
+  if (raw.keepRatio === undefined) return {};
+  return raw.keepRatio === true ? { keepRatio: true } : null;
+}

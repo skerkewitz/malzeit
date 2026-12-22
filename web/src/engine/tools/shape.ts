@@ -4,6 +4,7 @@ import type { Op } from "../board";
 import { bindTo, STICK_REACH, targetAt, type Target } from "../connectors";
 import { adopted, nextFrameName } from "../frames";
 import { constrainBox, constrainLine, normaliseBox } from "../geometry";
+import { isEven } from "../shapes";
 import { reconnected, reshaped } from "../style";
 import { newId } from "../ids";
 import { squaresGrid } from "../layoutGrid";
@@ -176,7 +177,8 @@ export class ShapeTool implements Tool {
       const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width };
       return reconnected(line, style.connector) as ConnectorObject;
     }
-    if (shift) [dx, dy] = constrainBox(dx, dy);
+    // Square and Circle draw equal sides without Shift (shape-tools spec, "Square and Circle").
+    if (shift || (this.kind !== "frame" && isEven(style.shapeKind))) [dx, dy] = constrainBox(dx, dy);
     const box = normaliseBox(start.x, start.y, dx, dy);
     if (this.kind === "frame") {
       // It begins with the board's grid, so that nothing changes where it is drawn (frames spec).

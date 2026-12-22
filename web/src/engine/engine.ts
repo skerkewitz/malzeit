@@ -178,6 +178,9 @@ export interface Engine {
   /** The corners of the selected rectangles; new shapes keep theirs (shape-tools spec, "Corner
    * radius"). */
   setRadius(radius: RadiusChange): void;
+  /** Keep proportions for the selected shapes, images and notes, as one change (inspector spec,
+   * "Keep proportions in the inspector"). */
+  setKeepRatio(on: boolean): void;
   /** The heads, dash or route of the selected connectors and of new ones (prototype, #77). */
   setConnector(changes: Partial<ConnectorStyle>): void;
   /** The text size of the selected texts and shapes and of new texts, one of the values of
@@ -1021,7 +1024,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // One picture centred on the point; several in a row from it, centred on it vertically.
     let x = made.length === 1 ? cx - made[0].w / 2 : cx;
     const added: ImageObject[] = made.map((m) => {
-      const image: ImageObject = { id: newId(), type: "image", x, y: cy - m.h / 2, w: m.w, h: m.h, picture: m.name };
+      // A new image keeps its proportions (images spec, "New images keep their proportions").
+      const image: ImageObject = { id: newId(), type: "image", x, y: cy - m.h / 2, w: m.w, h: m.h, picture: m.name, keepRatio: true };
       x += m.w + PICTURE_GAP;
       return image;
     });
@@ -1650,6 +1654,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     setRadius(radius) {
       restyleSelection({ radius });
+    },
+    setKeepRatio(on) {
+      restyleSelection({ keepRatio: on });
     },
     setConnector(changes) {
       restyleSelection({ connector: changes });

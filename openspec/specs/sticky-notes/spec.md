@@ -100,3 +100,12 @@ while a note is open for writing.
 #### Scenario: Zoom while writing in a note
 - **WHEN** the user is writing in a note and turns the wheel
 - **THEN** the view zooms, and the note and its text stay over the same place on the canvas at the new size
+
+### Requirement: Notes and kept proportions
+A new note SHALL NOT keep its proportions, so that it can be resized freely as before. A note
+whose Keep proportions is switched on (see `inspector`) SHALL keep them (see "Keep proportions"
+in `move-and-resize`).
+
+#### Scenario: A square note stays square
+- **WHEN** a note that keeps its proportions is selected and the user drags its bottom right handle 100 pixels right
+- **THEN** the note is still square, and its text fits it again

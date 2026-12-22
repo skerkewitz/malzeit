@@ -75,7 +75,7 @@ describe("shape styles (drawing-style and shape-tools specs)", () => {
     const rounded = reshaped(ellipse, "roundrect");
     expect(rounded).toEqual({ ...ellipse, shape: "rect", radius: 16 });
     const own = { ...rect, radius: [0, 4, 0, 4] } as BoardObject;
-    expect(reshaped(own, "roundrect")).toBe(own);
+    expect(reshaped(own, "roundrect")).toEqual(own);
     expect(reshaped(rounded, "rect")).toEqual({ ...ellipse, shape: "rect" });
     expect(reshaped(rounded, "cloud")).not.toHaveProperty("radius");
   });

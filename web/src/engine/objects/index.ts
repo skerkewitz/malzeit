@@ -29,3 +29,9 @@ export function definitionNamed(name: unknown): ObjectDefinition<BoardObject> | 
   const type = Object.hasOwn(OLD_NAMES, name) ? OLD_NAMES[name] : name;
   return Object.hasOwn(DEFINITIONS, type) ? (DEFINITIONS[type as BoardObject["type"]] as unknown as ObjectDefinition<BoardObject>) : undefined;
 }
+
+/** Whether `o` is resized only with its proportions kept: by its type (texts, diagrams) or by its
+ * own Keep proportions (move-and-resize spec, "Keep proportions"). */
+export function keepsRatio(o: BoardObject): boolean {
+  return definitionOf(o).keepsRatio || ("keepRatio" in o && o.keepRatio === true);
+}

@@ -3,7 +3,7 @@
 // one operation is recorded when it closes, so undo sees one step (design of add-shapes,
 // "Writing").
 import { toScreen } from "../camera";
-import { grownHeight, layoutShapeText } from "../shapes";
+import { grownHeight, layoutShapeText, widthFor } from "../shapes";
 import { blockHeight } from "../textLayout";
 import type { ShapeObject } from "../types";
 import { EditField } from "./field";
@@ -65,7 +65,7 @@ export class ShapeWriter implements Tool {
     const text = editing.field.value;
     const h = grownHeight(shape, this.ctx.measure, text);
     if (h !== shape.h) {
-      shape = { ...shape, h };
+      shape = { ...shape, h, w: widthFor(shape)(h) };
       this.replace(shape);
       this.ctx.sceneChanged();
     }
@@ -102,8 +102,9 @@ export class ShapeWriter implements Tool {
     if (text.trim() === "") delete final.text;
     else final.text = text;
     final.h = grownHeight(final, this.ctx.measure);
+    final.w = widthFor(shape)(final.h);
     this.replace(final);
-    if (final.text !== original.text || final.h !== original.h) {
+    if (final.text !== original.text || final.h !== original.h || final.w !== original.w) {
       this.ctx.record({ kind: "update", items: [{ before: original, after: final }] });
     }
     this.ctx.sceneChanged();

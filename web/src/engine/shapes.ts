@@ -8,10 +8,13 @@ import { LINE_HEIGHT, type Measure } from "./text";
 import { blockHeight, layoutText, type TextLayout } from "./textLayout";
 import type { Corners, ShapeEntry, ShapeKind, ShapeObject, TextFit } from "./types";
 
-/** The entries of the chooser in the order it shows them; the rounded box is a rectangle. */
+/** The entries of the chooser in the order it shows them; the rounded box and Square are
+ * rectangles, Circle an ellipse (shape-tools spec, "Square and Circle"). */
 export const SHAPE_KINDS: readonly { kind: ShapeEntry; name: string }[] = [
   { kind: "rect", name: "Rectangle" },
+  { kind: "square", name: "Square" },
   { kind: "ellipse", name: "Ellipse" },
+  { kind: "circle", name: "Circle" },
   { kind: "diamond", name: "Diamond" },
   { kind: "roundrect", name: "Rounded box" },
   { kind: "cylinder", name: "Cylinder" },
@@ -22,10 +25,26 @@ export function isShapeEntry(v: unknown): v is ShapeEntry {
   return SHAPE_KINDS.some((k) => k.kind === v);
 }
 
-/** Whether `v` is a kind a shape holds: an entry of the chooser but the rounded box. */
+/** The entries that are presets of a kind, and the kind each draws. */
+const PRESETS: Readonly<Record<string, ShapeKind>> = { roundrect: "rect", square: "rect", circle: "ellipse" };
+
+/** Whether `v` is a kind a shape holds: an entry of the chooser but the presets. */
 export function isShapeKind(v: unknown): v is ShapeKind {
-  return v !== "roundrect" && isShapeEntry(v);
+  return typeof v === "string" && !Object.hasOwn(PRESETS, v) && isShapeEntry(v);
 }
+
+/** The kind the entry `entry` draws. */
+export function kindOf(entry: ShapeEntry): ShapeKind {
+  return Object.hasOwn(PRESETS, entry) ? PRESETS[entry] : (entry as ShapeKind);
+}
+
+/** The entries that draw a shape that keeps its proportions, with equal sides. */
+export function isEven(entry: ShapeEntry): boolean {
+  return entry === "square" || entry === "circle";
+}
+
+/** How far apart two sides may be and still count as equal: scaling leaves rounding. */
+const EVEN = 0.01;
 
 /** The radius of a new rounded box, whatever its size. */
 export const ROUNDED_RADIUS = 16;
@@ -67,9 +86,15 @@ export function checkedCorners(raw: unknown): Corners | undefined | null {
   return null;
 }
 
-/** The entry of the chooser that `o` shows: the rounded box for a rectangle with a round corner. */
-export function entryOf(o: Pick<ShapeObject, "shape" | "radius">): ShapeEntry {
-  return o.shape === "rect" && cornersOf(o).some((r) => r > 0) ? "roundrect" : o.shape;
+/** The entry of the chooser that `o` shows: the rounded box for a rectangle with a round corner;
+ * Square or Circle for a rectangle or an ellipse that keeps its proportions with equal sides
+ * (shape-tools spec, "The shape a square or circle shows"). */
+export function entryOf(o: Pick<ShapeObject, "shape" | "radius" | "w" | "h" | "keepRatio">): ShapeEntry {
+  if (o.shape === "rect" && cornersOf(o).some((r) => r > 0)) return "roundrect";
+  const even = o.keepRatio === true && Math.abs(Math.abs(o.w) - Math.abs(o.h)) <= EVEN;
+  if (even && o.shape === "rect") return "square";
+  if (even && o.shape === "ellipse") return "circle";
+  return o.shape;
 }
 
 /** The radii a rectangle is drawn with: its own, all made smaller by one factor where two corners
@@ -389,12 +414,14 @@ export function shapeTextLayout(o: ShapeObject, measure: Measure): ShapeTextLayo
 }
 
 /** The height a growing shape needs for `text` (its own by default): its height, or more when
- * the text needs more room; never less (shape-text spec, "Shape text and resizing"). */
+ * the text needs more room; never less (shape-text spec, "Shape text and resizing"). A shape
+ * that keeps its proportions grows in width with it ("Growing with kept proportions"). */
 export function grownHeight(o: ShapeObject, measure: Measure, text = o.text ?? ""): number {
   if (fitOf(o) !== "grow" || text.trim() === "") return o.h;
   const size = textSizeOf(o);
+  const widthAt = widthFor(o);
   const fits = (h: number): boolean => {
-    const area = textArea({ ...o, h });
+    const area = textArea({ ...o, h, w: widthAt(h) });
     return area.h >= blockHeight(layoutText(text, area.w, area.h, size, "grow", measure).lines.length, size) - 1e-6;
   };
   if (fits(o.h)) return o.h;
@@ -409,8 +436,13 @@ export function grownHeight(o: ShapeObject, measure: Measure, text = o.text ?? "
   return Math.ceil(high);
 }
 
-/** `o` at least as tall as its text needs, if it grows. */
+/** The width `o` has at the height `h`: its own, or in its ratio when it keeps its proportions. */
+export function widthFor(o: ShapeObject): (h: number) => number {
+  return o.keepRatio && o.h > 0 ? (h) => (o.w * h) / o.h : () => o.w;
+}
+
+/** `o` at least as tall as its text needs, if it grows, from its top left corner. */
 export function grown(o: ShapeObject, measure: Measure): ShapeObject {
   const h = grownHeight(o, measure);
-  return h === o.h ? o : { ...o, h };
+  return h === o.h ? o : { ...o, h, w: widthFor(o)(h) };
 }
