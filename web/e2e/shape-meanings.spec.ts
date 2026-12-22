@@ -177,3 +177,12 @@ test("An old diamond: from a file of malzeit 0.7.0 it is plain", async ({ board 
   await board.click(...(await place(board, diamond.x, diamond.y + diamond.h / 2)));
   await shown(board, "Diamond", "Plain shapes");
 });
+
+test("the row of shapes stays two lines high with a wide system font @regression", async ({ board, page }) => {
+  await board.press("r");
+  // As much wider as the widest system fonts are.
+  await page.evaluate(() => document.documentElement.style.setProperty("--ui-font", "14px/1.35 system-ui, sans-serif"));
+  const top = async (name: string) => (await board.toolRow("Shapes").getByRole("button", { name }).boundingBox())!.y;
+  expect(await top("Document")).toBe(await top("Step"));
+  expect((await board.toolRow("Shapes").boundingBox())!.height).toBeLessThan(120);
+});
