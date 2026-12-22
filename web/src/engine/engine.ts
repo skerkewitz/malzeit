@@ -41,11 +41,11 @@ import { bounds, boundsOf, type Box } from "./transform";
 import { resolvedText, type TextConflict } from "./tools/textWatch";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
-import { noteRichLayout } from "./note";
-import type { RichLayout } from "./richText";
+import { definitionOf } from "./objects";
+import type { PlacedText } from "./richText";
 import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
 import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextFit, View } from "./types";
+import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextObject, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -62,6 +62,8 @@ export interface EngineState {
   noteColor: string;
   /** Whether new notes, and the note that is open, read their text as Markdown. */
   noteMarkdown: boolean;
+  /** Whether new shapes and texts read their text as Markdown. */
+  textMarkdown: boolean;
   /** The fill of new shapes, null for none; their outline style; the kind the shape tool draws. */
   fill: string | null;
   outline: OutlineStyle;
@@ -200,6 +202,11 @@ export interface Engine {
   setTextFit(fit: TextFit): void;
   /** Markdown on or off for the selected notes, the open note and new notes (sticky-notes spec). */
   setNoteMarkdown(on: boolean): void;
+  /** Markdown on or off for the selected shapes and texts and for new ones, a text being written
+   * for the first time included (shape-text and text-tool specs). */
+  setTextMarkdown(on: boolean): void;
+  /** Whether the text of the selected shapes is centred or aligned left. */
+  setTextAlign(align: TextAlign): void;
   undo(): void;
   redo(): void;
   /** Sets the zoom back to 100% around the centre of the window. */
@@ -209,10 +216,9 @@ export interface Engine {
   boxOf(ids: string[]): Area | null;
   /** What the objects `ids` are, as EngineState says it of the selection. */
   describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image" | "frame">;
-  /** How the formatted text of the note `id` is laid out, in canvas units from its padding's
-   * left edge and its text's top; null for no note or a note with Markdown off. For the
-   * browser tests, which read no glyphs. */
-  noteLayout(id: string): RichLayout | null;
+  /** The formatted text of the object `id` in its place, in canvas units; null while its text
+   * shows as typed or it has none. For the browser tests, which read no glyphs. */
+  formattedText(id: string): PlacedText | null;
   /** Gives the objects `ids` a colour, width, fill, outline style or kind as one change, as the
    * setters do for the selection, without changing the style of new objects. */
   restyleObjects(ids: string[], changes: StyleChanges): void;
@@ -580,7 +586,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, noteColor, noteMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize } = style;
+    const { color, width, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize } = style;
     return {
       textSize,
       connectorKind,
@@ -590,6 +596,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       width,
       noteColor,
       noteMarkdown,
+      textMarkdown,
       fill,
       outline,
       shapeKind,
@@ -841,7 +848,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (end) out.end = bindTo(end, line.x2, line.y2, measure);
       return out;
     };
-    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick);
+    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick, style.textMarkdown);
     if (!op || op.kind !== "batch") return 0;
     context.commit(op);
     selection.clear();
@@ -994,11 +1001,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.openSourceEditor(diagram.id);
   }
 
+  /** A text object with `text` in the style of new texts. */
+  function newText(text: string, x: number, y: number): TextObject {
+    return { id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color, ...(style.textMarkdown && { markdown: true }) };
+  }
+
   /** Pasted text becomes a diagram when Mermaid reads it as one, else a text (clipboard spec). */
   async function pasteText(text: string, x: number, y: number): Promise<void> {
     const isDiagram = text.length <= MAX_SOURCE && (await diagrams.isDiagram(text));
     addSelected([
-      isDiagram ? await diagramAt(text, x, y) : { id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color },
+      isDiagram ? await diagramAt(text, x, y) : newText(text, x, y),
     ]);
   }
 
@@ -1457,7 +1469,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     e.preventDefault();
     // Only text of more than one word goes to Mermaid, which takes a moment; a word is added at once.
     if (worthAsking(text)) void pasteText(text, x, y);
-    else addSelected([{ id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color }]);
+    else addSelected([newText(text, x, y)]);
   }
 
   function setAlt(alt: boolean): void {
@@ -1719,6 +1731,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setTextFit(fit) {
       restyleSelection({ textFit: fit });
     },
+    setTextAlign(align) {
+      restyleSelection({ textAlign: align });
+    },
+    setTextMarkdown(on) {
+      restyleSelection({ markdown: on });
+      if (on === style.textMarkdown) return;
+      style = { ...style, textMarkdown: on };
+      tool.styleChanged?.();
+      emitState();
+    },
     setNoteMarkdown(on) {
       restyleSelection({ markdown: on });
       // Also when new notes have it already: the open note may be an older one without it.
@@ -1805,9 +1827,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const wanted = new Set(ids);
       return summary(board.objects.filter((o) => wanted.has(o.id)));
     },
-    noteLayout(id) {
-      const note = board.objects.find((o) => o.id === id);
-      return note?.type === "note" && note.markdown ? noteRichLayout(note, measure) : null;
+    formattedText(id) {
+      const o = objectById(id);
+      return (o && definitionOf(o).formatted?.(o, measure)) ?? null;
     },
     restyleObjects(ids, changes) {
       if (changes.width !== undefined) previewWidth(null);

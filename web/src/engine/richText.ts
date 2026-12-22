@@ -1,6 +1,5 @@
 // Formatted text: the parsed form a note's Markdown is read into (markdown.ts), and its layout in
-// lines of runs, each run in one font (ADR-6HVXRQRS). Notes use it now; shapes and texts can
-// take it over later (issue #152). Links are a span property, drawn underlined (ADR-6HWPPGJK).
+// lines of runs, each run in one font (ADR-6HVXRQRS), for notes, shapes and texts. Links are a span property, drawn underlined (ADR-6HWPPGJK).
 import type { Box } from "./box";
 import type { Painter, TextRun } from "./painter";
 import { polySegs } from "./path";
@@ -66,14 +65,31 @@ export interface LaidLine {
   size: number;
   runs: LaidRun[];
   marker?: LineMarker;
+  /** Whether the line is centred on its own, as a paragraph of centred text is. */
+  centred?: true;
 }
 
 export interface RichLayout {
   /** The size of body text; headings are larger. */
   size: number;
   lines: LaidLine[];
+  /** The right end of the widest line, from the area's left edge. */
+  width: number;
   height: number;
 }
+
+/** The formatted text of an object where it lies on the board: the left edge of its area, the top
+ * of its first line, and the box it is cut to, if any. */
+export interface PlacedText {
+  layout: RichLayout;
+  x: number;
+  top: number;
+  within?: Box;
+}
+
+/** How lines lie in the area: "center" centres paragraphs and headings line by line, and each run
+ * of list items as one block whose lines stay aligned left. */
+export type RichAlign = "left" | "center";
 
 /** A piece of a word or a space, in one style. */
 interface Piece {
@@ -182,11 +198,31 @@ function runsOf(pieces: readonly Piece[], x: number): LaidRun[] {
   return runs;
 }
 
+/** Moves `lines` right by `by`, their markers with them. */
+function shift(lines: readonly LaidLine[], by: number): void {
+  for (const line of lines) {
+    for (const run of line.runs) run.x += by;
+    if (line.marker) line.marker.x += by;
+  }
+}
+
 /** The lines of `text` at body size `size` in an area `width` wide. */
-function layoutAt(text: RichText, width: number, size: number, measure: Measure): RichLayout {
+function layoutAt(text: RichText, width: number, size: number, align: RichAlign, measure: Measure): RichLayout {
   const lines: LaidLine[] = [];
   let top = 0;
+  let widest = 0;
+  // The list items since the last other block, and the width they share when centred.
+  let list: LaidLine[] = [];
+  let listWidth = 0;
+  const closeList = () => {
+    const by = align === "center" ? (width - listWidth) / 2 : 0;
+    shift(list, by);
+    if (list.length) widest = Math.max(widest, by + listWidth);
+    list = [];
+    listWidth = 0;
+  };
   for (const block of text.blocks) {
+    if (block.kind !== "item") closeList();
     const heading = block.kind === "heading";
     const lineSize = heading ? size * HEADING_SCALE[block.level - 1] : size;
     let indent = 0;
@@ -207,28 +243,38 @@ function layoutAt(text: RichText, width: number, size: number, measure: Measure)
     wrapPieces(block.spans, Math.max(1, width - indent), heading, lineSize, measure).forEach((pieces, i) => {
       const line: LaidLine = { top, height, size: lineSize, runs: runsOf(pieces, indent) };
       if (i === 0 && marker) line.marker = marker;
+      const right = indent + widthOf(pieces);
+      if (block.kind === "item") {
+        list.push(line);
+        listWidth = Math.max(listWidth, right);
+      } else if (align === "center") {
+        shift([line], (width - right) / 2);
+        line.centred = true;
+        widest = Math.max(widest, (width + right) / 2);
+      } else widest = Math.max(widest, right);
       lines.push(line);
       top += height;
     });
   }
-  return { size, lines, height: top };
+  closeList();
+  return { size, lines, width: widest, height: top };
 }
 
 /**
  * The layout of `text` in an area `w` by `h`: with `shrink`, at the largest body size up to
  * `size` at which it fits; otherwise at `size`, however tall it becomes.
  */
-export function layoutRich(text: RichText, w: number, h: number, size: number, fit: TextFit, measure: Measure): RichLayout {
+export function layoutRich(text: RichText, w: number, h: number, size: number, fit: TextFit, measure: Measure, align: RichAlign = "left"): RichLayout {
   const width = Math.max(1, w);
-  const largest = layoutAt(text, width, size, measure);
+  const largest = layoutAt(text, width, size, align, measure);
   if (fit !== "shrink") return largest;
   const height = Math.max(1, h);
   if (largest.height <= height) return largest;
   // Wrapping changes with the size, so search: `low` always fits or is the floor.
-  let low = layoutAt(text, width, MIN_FONT, measure);
+  let low = layoutAt(text, width, MIN_FONT, align, measure);
   let high = size;
   for (let i = 0; i < ROUNDS; i++) {
-    const middle = layoutAt(text, width, (low.size + high) / 2, measure);
+    const middle = layoutAt(text, width, (low.size + high) / 2, align, measure);
     if (middle.height <= height) low = middle;
     else high = middle.size;
   }
@@ -239,13 +285,12 @@ export function layoutRich(text: RichText, w: number, h: number, size: number, f
 export const CODE_BACKGROUND = "#00000014";
 
 /**
- * Draws `layout` with its area's left edge at `x` and its first line's top at `top`, in `color`.
- * Text sticking out of `within` is cut off; markers, boxes and lines of lines below it are left
- * out.
+ * Draws a placed text in `color`. Text sticking out of `within` is cut off; markers, boxes and
+ * lines of lines below it are left out. Without `within`, everything shows.
  */
-export function drawRich(painter: Painter, layout: RichLayout, x: number, top: number, color: string, within: Box): void {
+export function drawRich(painter: Painter, { layout, x, top, within }: PlacedText, color: string): void {
   const runs: TextRun[] = [];
-  const bottom = within.y + within.h;
+  const bottom = within ? within.y + within.h : Infinity;
   for (const line of layout.lines) {
     const y = top + line.top;
     const size = line.size;
@@ -253,7 +298,7 @@ export function drawRich(painter: Painter, layout: RichLayout, x: number, top: n
     if (shown && line.marker) drawMarker(painter, line.marker, x, y, size, color, runs);
     for (const run of line.runs) {
       if (run.code && shown) painter.path(polySegs(boxCorners(x + run.x - 0.15 * size, y + 0.1 * line.height, run.width + 0.3 * size, 0.8 * line.height), true), { fill: CODE_BACKGROUND });
-      if (run.text.trim() !== "") runs.push({ text: run.text, x: x + run.x, top: y, size, font: run.font, ...(run.link ? { link: run.link } : {}) });
+      if (run.text.trim() !== "") runs.push({ text: run.text, x: x + run.x, top: y, size, font: run.font, ...(run.link ? { link: run.link } : {}), ...(line.centred && line.runs.length === 1 ? { middle: x + run.x + run.width / 2 } : {}) });
       if (run.strike && shown) underline(painter, x + run.x, y, run.width, size, STRIKE_AT, color);
       if (run.link && shown) underline(painter, x + run.x, y, run.width, size, UNDERLINE_AT, color);
     }
@@ -272,17 +317,18 @@ function underline(painter: Painter, x: number, top: number, width: number, size
   painter.path(polySegs([x, y, x + width, y]), { line: { color, width: Math.max(0.06 * size, 0.01) } });
 }
 
-/** The link under the point (`px`, `py`) in `layout` drawn as drawRich draws it, with its run's
- * box, or null. Only lines that are shown count. */
-export function linkAt(layout: RichLayout, x: number, top: number, within: Box, px: number, py: number): { href: string; box: Box } | null {
-  const bottom = within.y + within.h;
+/** The link under the point (`px`, `py`) in a placed text, with its run's box, or null. Only lines
+ * that are shown count. */
+export function linkAt({ layout, x, top, within }: PlacedText, px: number, py: number): { href: string; box: Box } | null {
+  const bottom = within ? within.y + within.h : Infinity;
+  if (within && (px < within.x || px > within.x + within.w || py < within.y)) return null;
   for (const line of layout.lines) {
     const y = top + line.top;
     if (y + line.height > bottom + 1e-6) break;
-    if (py < y || py > y + line.height || py < within.y) continue;
+    if (py < y || py > y + line.height) continue;
     for (const run of line.runs) {
       const left = x + run.x;
-      if (run.link && px >= left && px <= left + run.width && px >= within.x && px <= within.x + within.w) return { href: run.link, box: { x: left, y, w: run.width, h: line.height } };
+      if (run.link && px >= left && px <= left + run.width) return { href: run.link, box: { x: left, y, w: run.width, h: line.height } };
     }
   }
   return null;

@@ -1,0 +1,273 @@
+[
+ {
+  "id": "1eac15d5-7860-405f-acb1-b3f7248dbe79",
+  "type": "frame",
+  "x": 160,
+  "y": 280,
+  "w": 400,
+  "h": 120,
+  "name": "Shapes",
+  "grids": [
+   {
+    "kind": "squares",
+    "step": 40,
+    "color": "#1e1e1e",
+    "opacity": 0.1
+   }
+  ]
+ },
+ {
+  "id": "cf3e0dc4-5180-4a3a-b1d8-c07deed10154",
+  "type": "stroke",
+  "points": [
+   180,
+   180,
+   185,
+   186.3,
+   192.5,
+   195.6,
+   201.3,
+   206.6,
+   210.6,
+   218.3,
+   220.3,
+   217.9,
+   230.2,
+   211.4,
+   240.1,
+   202,
+   250,
+   191,
+   260,
+   191.7,
+   270,
+   198.4,
+   280,
+   207.9,
+   290,
+   219,
+   300,
+   218.2,
+   310,
+   211.6,
+   320,
+   202.1,
+   330,
+   191,
+   340,
+   180
+  ],
+  "color": "#1e1e1e",
+  "width": 3
+ },
+ {
+  "id": "e2a33306-ff73-4596-ac0b-b08b8af5e284",
+  "type": "shape",
+  "shape": "rect",
+  "x": 180,
+  "y": 300,
+  "w": 120,
+  "h": 80,
+  "color": "#1e1e1e",
+  "width": 3,
+  "frame": "1eac15d5-7860-405f-acb1-b3f7248dbe79"
+ },
+ {
+  "id": "3eb40a5d-71af-422f-8ea3-e9986cf25ada",
+  "type": "shape",
+  "shape": "ellipse",
+  "x": 420,
+  "y": 300,
+  "w": 120,
+  "h": 80,
+  "color": "#1e1e1e",
+  "width": 3,
+  "frame": "1eac15d5-7860-405f-acb1-b3f7248dbe79"
+ },
+ {
+  "id": "302297f3-991f-4bc7-a85e-71e7e87bf14b",
+  "type": "connector",
+  "x1": 240,
+  "y1": 340,
+  "x2": 480,
+  "y2": 340,
+  "color": "#1e1e1e",
+  "width": 3,
+  "endHead": "arrow",
+  "start": {
+   "id": "e2a33306-ff73-4596-ac0b-b08b8af5e284",
+   "fx": 0.5,
+   "fy": 0.5
+  },
+  "end": {
+   "id": "3eb40a5d-71af-422f-8ea3-e9986cf25ada",
+   "fx": 0.5,
+   "fy": 0.5
+  },
+  "frame": "1eac15d5-7860-405f-acb1-b3f7248dbe79"
+ },
+ {
+  "id": "1b51c32e-a082-4fe6-9781-9a3d7e4b2a67",
+  "type": "text",
+  "x": 180,
+  "y": 460,
+  "text": "Hello",
+  "size": 24,
+  "color": "#1e1e1e",
+  "groups": [
+   "706cb023-1226-41d1-9860-1889ba55ce88"
+  ]
+ },
+ {
+  "id": "076c7338-8e09-4b0c-a77a-1ad21c3fcfea",
+  "type": "note",
+  "x": 600,
+  "y": 380,
+  "w": 200,
+  "h": 200,
+  "text": "Note",
+  "color": "#ffec99",
+  "markdown": true,
+  "groups": [
+   "706cb023-1226-41d1-9860-1889ba55ce88"
+  ]
+ },
+ {
+  "id": "b0b1a26b-ff46-4d24-8ffa-269e14c8f4a3",
+  "type": "mermaid",
+  "x": 87,
+  "y": 607,
+  "w": 426,
+  "h": 66,
+  "source": "flowchart LR\n  A[Start] --> B[End]",
+  "locked": true
+ },
+ {
+  "id": "efc13507-7e00-4129-a2c8-ae7b55dbfe9e",
+  "type": "image",
+  "x": 708,
+  "y": 212,
+  "w": 24,
+  "h": 16,
+  "picture": "sha256-16cc08d582fdc655cfb2948e7e67fcb9c96c7cddb777d2d31dd55130dc72b57a",
+  "keepRatio": true,
+  "name": "Bars",
+  "description": "Three coloured bars",
+  "fit": "crop",
+  "crop": {
+   "x": -6,
+   "y": 0,
+   "w": 24,
+   "h": 16
+  }
+ },
+ {
+  "id": "0779bb45-3c9f-4d3a-b9ba-9b2d02bc8895",
+  "type": "shape",
+  "shape": "diamond",
+  "x": 620,
+  "y": 600,
+  "w": 160,
+  "h": 100,
+  "color": "#1e1e1e",
+  "width": 3,
+  "fill": "#d0ebff",
+  "text": "Yes?"
+ },
+ {
+  "id": "6b4641b9-3be7-40b7-a7c8-e7dc857f9421",
+  "type": "shape",
+  "shape": "rect",
+  "x": 300,
+  "y": 430,
+  "w": 160,
+  "h": 100,
+  "color": "#1e1e1e",
+  "width": 3,
+  "radius": 16
+ },
+ {
+  "id": "ecd8e566-02a5-4692-95ef-9587f767890e",
+  "type": "connector",
+  "x1": 180,
+  "y1": 110,
+  "x2": 560,
+  "y2": 160,
+  "color": "#1971c2",
+  "width": 3,
+  "startHead": "diamond",
+  "endHead": "hollow-triangle",
+  "route": "elbow"
+ },
+ {
+  "id": "fc4da97f-bb75-434d-a6d4-d27b5d0b0482",
+  "type": "connector",
+  "x1": 870,
+  "y1": 200,
+  "x2": 870,
+  "y2": 450,
+  "color": "#1e1e1e",
+  "width": 3,
+  "startHead": "circle",
+  "endHead": "bar",
+  "route": "curve",
+  "via": [
+   {
+    "t": 0.5,
+    "dx": -50,
+    "dy": 0
+   }
+  ]
+ },
+ {
+  "id": "045fa46f-284c-4047-b7ce-feefca731d79",
+  "type": "connector",
+  "x1": 880,
+  "y1": 520,
+  "x2": 880,
+  "y2": 720,
+  "color": "#1e1e1e",
+  "width": 3,
+  "via": [
+   {
+    "t": 0.5,
+    "dx": -40,
+    "dy": 0
+   }
+  ]
+ },
+ {
+  "id": "834d8e65-0645-4974-bad9-f3eb3b3b4aa4",
+  "type": "connector",
+  "x1": 610,
+  "y1": 130,
+  "x2": 850,
+  "y2": 170,
+  "color": "#1e1e1e",
+  "width": 3,
+  "route": "elbow",
+  "legs": [
+   {
+    "axis": "y",
+    "t": 0.25,
+    "d": -40
+   },
+   {
+    "axis": "x",
+    "t": 0.5,
+    "d": 0
+   }
+  ]
+ },
+ {
+  "id": "60f45679-95b4-49e7-a267-f29bdd2c2fdf",
+  "type": "connector",
+  "x1": 420,
+  "y1": 190,
+  "x2": 580,
+  "y2": 230,
+  "color": "#e03131",
+  "width": 3,
+  "order": "a1"
+ }
+]

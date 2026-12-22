@@ -78,7 +78,8 @@ shapes into shapes, as one change, whether recognition is on or not.
 
 To write in a shape, double-click it with Select, or select it and press Enter. The text sits
 in the middle of the shape in its outline colour. In the inspector it can shrink to fit (the
-default), make the shape grow downwards, or run out of the shape. The inspector and the quick
+default), make the shape grow downwards, or run out of the shape. Its text is centred,
+or aligned left when the inspector says so. The inspector and the quick
 bar also change a selected shape's kind and fill; the inspector its outline style and text size.
 A rounded box is a rectangle that starts with a corner radius of 16. The radius of selected
 rectangles is in the quick bar as None, Small, Large and Pill, and in the inspector as one number
@@ -149,7 +150,9 @@ opens one in a new tab. An SVG export keeps them clickable. New
 notes have Markdown on; Plain shows the text as typed, centred, as notes of older boards do. An
 open note shows its source; in a Markdown note Ctrl+B and Ctrl+I put the marks for bold and
 italic around the selection or take them away, and Enter in a list item starts the next one (an
-empty item ends the list), each one step of the field's Ctrl+Z. Diagrams and images keep their
+empty item ends the list), each one step of the field's Ctrl+Z. Shapes and texts read Markdown in
+the same way, with a switch of their own: new ones have it on, those of older boards show their text
+as typed, and a heading in a text is larger than the text's size. Diagrams and images keep their
 look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
 (Command on macOS), as do the buttons at the bottom left. One eraser drag is one change, and so
 is one move or resize.

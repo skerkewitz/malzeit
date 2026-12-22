@@ -98,10 +98,13 @@ export type Corners = number | [number, number, number, number];
 export type OutlineStyle = "solid" | "dashed" | "dotted";
 /** How a shape's text fits (shape-text spec, "How the text fits"). */
 export type TextFit = "shrink" | "grow" | "overflow";
+/** How a shape's text lies in it from left to right (shape-text spec, "Text alignment"). */
+export type TextAlign = "center" | "left";
 
 /** A shape of any kind, stored normalised: (x, y) is the top left corner of the box it fills,
  * w and h >= 0. Properties at their default are left out: no fill, a solid outline, no text,
- * text size 24, text that shrinks (design of add-shapes, ADR-6HPC35GD). */
+ * text size 24, text that shrinks, centred and shown as typed (design of add-shapes,
+ * ADR-6HPC35GD, ADR-6HWXVPPZ). */
 export interface ShapeObject extends Arranged {
   id: string;
   type: "shape";
@@ -118,13 +121,17 @@ export interface ShapeObject extends Arranged {
   text?: string;
   textSize?: number;
   fit?: "grow" | "overflow";
+  textAlign?: "left";
+  /** Its text is read as Markdown; left out when off. */
+  markdown?: true;
   /** Drawn on rectangles only; none for sharp corners. A number when the four corners are equal. */
   radius?: Corners;
   /** Keep proportions: every resize keeps w / h (move-and-resize spec); left out when off. */
   keepRatio?: true;
 }
 
-/** (x, y) is the top left corner of the first line; `size` is the font size. */
+/** (x, y) is the top left corner of the first line; `size` is the font size, of body text when
+ * `markdown` has its text read as Markdown (text-tool spec). */
 export interface TextObject extends Arranged {
   id: string;
   type: "text";
@@ -133,6 +140,7 @@ export interface TextObject extends Arranged {
   text: string;
   size: number;
   color: string;
+  markdown?: true;
 }
 
 /** A sticky note: (x, y) is its top left corner. Its font size follows from text and size. With

@@ -7,11 +7,11 @@ import { isFrame, joins, withContents } from "../frames";
 import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
-import { noteLinkAt } from "../note";
 import { definitionOf, keepsRatio } from "../objects";
 import { onTitle } from "../objects/frame";
 import { croppedTo, pictureBox, windowed } from "../objects/image";
 import { sizeOf } from "../render";
+import { linkAt } from "../richText";
 import { grown } from "../shapes";
 import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
 import { placed } from "../box";
@@ -485,8 +485,8 @@ export class SelectTool implements Tool {
 
   /** The topmost object under `p` that `wanted` accepts, hit as by the eraser, a frame also at its
    * title; a locked one only
-   * with `locked`. */
-  private objectAt(p: Point, wanted: (o: BoardObject) => boolean = () => true, locked = false): BoardObject | null {
+   * with `locked`. One that `also` accepts counts as hit too. */
+  private objectAt(p: Point, wanted: (o: BoardObject) => boolean = () => true, locked = false, also: (o: BoardObject) => boolean = () => false): BoardObject | null {
     const objects = this.ctx.board.objects;
     const groups = new Groups(objects);
     const { zoom } = this.ctx.view();
@@ -494,15 +494,20 @@ export class SelectTool implements Tool {
     const onIt = (o: BoardObject) => hits(o, p.x, p.y, reach, this.ctx.measure) || (isFrame(o) && onTitle(o, p.x, p.y, this.ctx.measure, zoom));
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
-      if (wanted(o) && (locked || !groups.locked(o.id)) && !this.ctx.editing.has(o.id) && onIt(o)) return o;
+      if (wanted(o) && (locked || !groups.locked(o.id)) && !this.ctx.editing.has(o.id) && (onIt(o) || also(o))) return o;
     }
     return null;
   }
 
   /** The link under `p` in the topmost object there, locked or not, with its run's box. */
   private linkAt(p: Point): { href: string; box: Box } | null {
-    const target = this.objectAt(p, () => true, true);
-    return target?.type === "note" ? noteLinkAt(target, p.x, p.y, this.ctx.measure) : null;
+    const linkIn = (o: BoardObject) => {
+      const formatted = definitionOf(o).formatted?.(o, this.ctx.measure);
+      return formatted ? linkAt(formatted, p.x, p.y) : null;
+    };
+    // A shape without fill is not hit inside, but a link in it is.
+    const target = this.objectAt(p, () => true, true, (o) => linkIn(o) !== null);
+    return target && linkIn(target);
   }
 
   /** The topmost shape that is not locked whose outline `p` is inside. */

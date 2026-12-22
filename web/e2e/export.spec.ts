@@ -390,6 +390,18 @@ test("A Markdown note in an SVG: the bold word is bold text, without the stars",
   ]);
 });
 
+test("A Markdown shape in an SVG: the word is bold text in the middle of the rectangle, without stars", async ({ board, page }) => {
+  await board.press("r");
+  await board.drag([[300, 300], [500, 400]]);
+  await board.press("v");
+  await page.mouse.dblclick(400, 350);
+  await page.keyboard.type("**API**");
+  await board.press("Escape");
+  const svg = await exportSvg(board);
+  expect(svg).not.toContain("**");
+  expect(svg).toMatch(/<text x="400" [^>]*text-anchor="middle" font-weight="bold"[^>]*>API<\/text>/);
+});
+
 test("A link in an SVG: the link text sits inside a link to its address", async ({ board, page }) => {
   await board.press("n");
   await board.click(400, 400);

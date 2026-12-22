@@ -95,7 +95,7 @@ class CanvasPainter implements Painter {
     ctx.restore();
   }
 
-  runs(runs: readonly TextRun[], color: string, within: Box): void {
+  runs(runs: readonly TextRun[], color: string, within?: Box): void {
     const { ctx } = this;
     this.clipped(within);
     ctx.textBaseline = "top";

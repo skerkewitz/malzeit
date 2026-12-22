@@ -93,6 +93,14 @@ test.describe("Write in a shape", () => {
     expect((await board.objects())[0].text).toBe("API");
   });
 
+  test("undo still works on a shape that was opened and closed without a change @regression", async ({ board }) => {
+    await rect(board, 300, 300, 500, 400);
+    await write(board, 400, 350, "API");
+    await write(board, 400, 350, "");
+    await board.press("Control+z");
+    expect((await board.objects())[0].text).toBeUndefined();
+  });
+
   test("Letters and Delete; Two lines in a shape: they edit the text, not the board", async ({ board, page }) => {
     await rect(board, 300, 300, 500, 400);
     await board.press("v");

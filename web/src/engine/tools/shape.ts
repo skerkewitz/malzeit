@@ -189,6 +189,7 @@ export class ShapeTool implements Tool {
     const shape = reshaped({ id, type: "shape", shape: "rect", ...box, color, width }, style.shapeKind) as ShapeObject;
     if (style.fill !== null) shape.fill = style.fill;
     if (style.outline !== "solid") shape.outline = style.outline;
+    if (style.textMarkdown) shape.markdown = true;
     return shape;
   }
 }
