@@ -1,5 +1,6 @@
 // layout: align, distribute, snapping and the grid, and what quick-bar, inspector,
 // undo-history and board-export say of them. (layout.spec.ts tests page-layout.)
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 import { openFile } from "./files";
@@ -340,6 +341,8 @@ test("Hold Ctrl: the rectangle stays 4 pixels off, and no line shows", async ({ 
 
 // --- the grid --------------------------------------------------------------------------------
 
+// The tests in this file start on a kept board without a grid; those in "a new board" in a
+// fresh browser, whose board is new.
 test("Switch the grid on: G shows it and hides it", async ({ board }) => {
   await expect(button(board, "Grid")).toHaveAttribute("aria-pressed", "false");
   expect(await gridShows(board)).toBe(false);
@@ -425,47 +428,105 @@ test("the grid's menu stays on the page", { tag: "@regression" }, async ({ board
   expect(menu.y + menu.height).toBeLessThan(page.viewportSize()!.height);
 });
 
-test("Undo the grid: Ctrl+Z switches it off, Ctrl+Y on again", async ({ board }) => {
-  await board.press("g");
-  await board.press("Control+z");
-  expect(await gridShows(board)).toBe(false);
-  await board.press("Control+y");
-  expect(await gridShows(board)).toBe(true);
+/** A board saved by malzeit 0.3.1, before there was a grid; its first object's id. */
+const WITHOUT_GRID = readFileSync(new URL("../tests/fixtures/0.3.1.malzeit", import.meta.url), "utf8");
+const FIRST_ID = (JSON.parse(WITHOUT_GRID) as { objects: { id: string }[] }).objects[0].id;
+
+test.describe("a new board", () => {
+  test.use({ freshBrowser: true });
+
+  test("A new board shows the grid: in a fresh browser it is on at 20, and G hides it", async ({ board }) => {
+    expect(await grid(board)).toEqual({ on: true, step: 20 });
+    await expect(button(board, "Grid")).toHaveAttribute("aria-pressed", "true");
+    expect(await gridShows(board)).toBe(true);
+    await board.press("g");
+    expect(await gridShows(board)).toBe(false);
+  });
+
+  test("A new board with its grid is empty: Ctrl+Z keeps the grid, and a file replaces the board without a question", async ({ board, page }) => {
+    await rect(board, 200, 200, 300, 260);
+    await board.menu("New board");
+    await page.getByRole("dialog").getByRole("button", { name: "New board" }).click();
+    await expect.poll(() => grid(board)).toEqual({ on: true, step: 20 });
+    await expect(board.history("Undo")).toBeDisabled();
+    await board.press("Control+z");
+    expect(await grid(board)).toEqual({ on: true, step: 20 });
+    await openFile(board, "old.malzeit", WITHOUT_GRID);
+    await expect.poll(async () => (await board.objects())[0]?.id).toBe(FIRST_ID);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("A board saved without a grid: it opens with the grid off", async ({ board }) => {
+    await openFile(board, "old.malzeit", WITHOUT_GRID);
+    await expect.poll(() => grid(board)).toEqual({ on: false, step: 20 });
+    await expect(button(board, "Grid")).toHaveAttribute("aria-pressed", "false");
+    await board.frame();
+    expect(await gridShows(board)).toBe(false);
+  });
+
+  test("Undo the grid: G on a new board, then Ctrl+Z shows it again, Ctrl+Y hides it", async ({ board }) => {
+    await board.press("g");
+    expect(await gridShows(board)).toBe(false);
+    await board.press("Control+z");
+    expect(await gridShows(board)).toBe(true);
+    await board.press("Control+y");
+    expect(await gridShows(board)).toBe(false);
+  });
+
+  test("The grid is in the file: the new board has it, the opened one has none", async ({ board, page }) => {
+    await rect(board, 200, 200, 300, 260);
+    await board.press("g");
+    const [file] = await Promise.all([page.waitForEvent("download"), board.press("Control+s")]);
+    const text = await readFile(await file.path(), "utf8");
+    await board.menu("New board");
+    await page.getByRole("dialog").getByRole("button", { name: "New board" }).click();
+    await expect.poll(() => grid(board)).toEqual({ on: true, step: 20 });
+    await openFile(board, "grid.malzeit", text);
+    await expect.poll(() => grid(board)).toEqual({ on: false, step: 20 });
+    await expect(button(board, "Grid")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("After a reload: the grid is off and snapping to objects off", async ({ board, page }) => {
+    await board.press("g");
+    await button(board, "Snap to objects").click();
+    await board.writesDone();
+    await page.reload();
+    await expect(button(board, "Grid")).toHaveAttribute("aria-pressed", "false");
+    await expect(button(board, "Snap to objects")).toHaveAttribute("aria-pressed", "false");
+    await board.frame();
+    expect(await gridShows(board)).toBe(false);
+  });
 });
 
-test("The grid is in the file: a new board has none, the opened one has it", async ({ board, page }) => {
-  await rect(board, 200, 200, 300, 260);
-  await chooseSize(board, "Large");
-  const [file] = await Promise.all([page.waitForEvent("download"), board.press("Control+s")]);
-  const text = await readFile(await file.path(), "utf8");
-  await board.menu("New board");
-  await page.getByRole("dialog").getByRole("button", { name: "New board" }).click();
-  await expect.poll(() => grid(board)).toEqual({ on: false, step: 20 });
-  await openFile(board, "grid.malzeit", text);
-  expect(await grid(board)).toEqual({ on: true, step: 40 });
-  await expect(button(board, "Grid")).toHaveAttribute("aria-pressed", "true");
-});
+roomTest.describe("a new board in a room", () => {
+  roomTest.use({ freshBrowser: true });
 
-test("After a reload: the grid is on and snapping to objects off", async ({ board, page }) => {
-  await board.press("g");
-  await button(board, "Snap to objects").click();
-  await board.writesDone();
-  await page.reload();
-  await expect(button(board, "Grid")).toHaveAttribute("aria-pressed", "true");
-  await expect(button(board, "Snap to objects")).toHaveAttribute("aria-pressed", "false");
-  await board.frame();
-  expect(await gridShows(board)).toBe(true);
-});
+  roomTest("Everybody's grid; Join a board with a grid: Stefan finds Anna's grid, and the last change reaches both", async ({ people }) => {
+    const anna = await people.open("Anna");
+    const stefan = await people.join("Stefan", await anna.share());
+    await expect.poll(() => grid(stefan)).toEqual({ on: true, step: 20 });
+    await stefan.frame();
+    expect(await gridShows(stefan)).toBe(true);
+    await anna.press("g");
+    await expect.poll(() => grid(stefan)).toEqual({ on: false, step: 20 });
+    await chooseSize(stefan, "Large");
+    await expect.poll(() => grid(anna)).toEqual({ on: true, step: 40 });
+  });
 
-roomTest("Everybody's grid; Join a board with a grid: Stefan finds Anna's grid, and Stefan's size reaches Anna", async ({ people }) => {
-  const anna = await people.open("Anna");
-  await anna.press("g");
-  const stefan = await people.join("Stefan", await anna.share());
-  await expect.poll(() => grid(stefan)).toEqual({ on: true, step: 20 });
-  await stefan.frame();
-  expect(await gridShows(stefan)).toBe(true);
-  await chooseSize(stefan, "Large");
-  await expect.poll(() => grid(anna)).toEqual({ on: true, step: 40 });
-  await anna.press("g");
-  await expect.poll(() => grid(stefan)).toEqual({ on: false, step: 40 });
+  roomTest("A new room has the grid: after Anna switched it off, her new room shows it, for Stefan too", async ({ people }) => {
+    const anna = await people.open("Anna");
+    const stefan = await people.join("Stefan", await anna.share());
+    await anna.press("g");
+    await expect.poll(() => grid(stefan)).toEqual({ on: false, step: 20 });
+    await anna.inspector().getByRole("button", { name: "New room" }).click();
+    await anna.page.getByRole("dialog", { name: "Start a new room?" }).getByRole("button", { name: "New room" }).click();
+    const field = anna.page.getByRole("dialog", { name: "Invite colleagues" }).getByRole("textbox", { name: "Room link" });
+    await expect(field).toBeVisible();
+    const link = await field.inputValue();
+    await anna.page.getByRole("button", { name: "Done" }).click();
+    await anna.joined();
+    expect(await grid(anna)).toEqual({ on: true, step: 20 });
+    const again = await people.join("Stefan", link);
+    await expect.poll(() => grid(again)).toEqual({ on: true, step: 20 });
+  });
 });

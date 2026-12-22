@@ -6,8 +6,11 @@ import type { BoardEntry, BoardObject, GridEntry } from "./types";
 export type Grid = Pick<GridEntry, "on" | "step">;
 
 export const GRID_ID = "grid";
-/** The grid of a board that has no entry for it. */
+/** The grid of a board that has no entry for it, as boards saved before the grid was on at
+ * first have (ADR-6HTW09ZS). */
 export const DEFAULT_GRID: Grid = { on: false, step: 20 };
+/** The grid a new board starts with (layout spec, "The grid"). */
+const NEW_GRID: Grid = { on: true, step: 20 };
 /** The sides of the squares to choose from, in canvas units. */
 export const GRID_STEPS = [10, 20, 40] as const;
 /** The sides taken from outside, so that a later malzeit can offer others. */
@@ -29,4 +32,11 @@ export function gridEntry(grid: Grid): GridEntry {
 export function gridOf(entries: readonly BoardEntry[]): Grid {
   const entry = entries.find((e): e is GridEntry => e.type === "grid");
   return entry ? { on: entry.on, step: entry.step } : DEFAULT_GRID;
+}
+
+/** What a new board holds: no objects, and its grid switched on. The entry makes the grid the
+ * same for everybody once the board is shared, and a board kept or saved without one keeps the
+ * grid off. */
+export function newBoard(): BoardEntry[] {
+  return [gridEntry(NEW_GRID)];
 }
