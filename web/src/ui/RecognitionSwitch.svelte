@@ -1,30 +1,23 @@
 <script lang="ts">
   // The switch for live shape recognition (shape-recognition spec). The toolbar and the pen's
   // row show it with the same value and handler, so the two are one switch.
-  import Icon from "./Icon.svelte";
-  import { tooltip } from "./tooltip";
+  import Button from "./Button.svelte";
 
   let { recognizing, onrecognize }: { recognizing: boolean; onrecognize: () => void } = $props();
-
-  // Keeps the focus where it is, so a click does not end the text being written.
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
 </script>
 
-<button
-  type="button"
-  class="switch"
-  use:tooltip={{ label: "Recognise shapes", detail: recognizing ? "On, while drawing with the pen" : "Off" }}
-  aria-label="Recognise shapes"
+<Button
+  class="recognise"
+  tip={{ label: "Recognise shapes", detail: recognizing ? "On, while drawing with the pen" : "Off" }}
+  icon="recognise"
   aria-pressed={recognizing}
-  onmousedown={keepFocus}
   onclick={onrecognize}
 >
-  <Icon name="recognise" size={16} />
-  <span class="track"><span class="knob"></span></span>
-</button>
+  <span class="track" class:on={recognizing}><span class="knob"></span></span>
+</Button>
 
 <style>
-  .switch {
+  :global(.recognise) {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -37,11 +30,11 @@
     cursor: pointer;
   }
 
-  .switch:hover {
+  :global(.recognise:hover) {
     background: var(--ui-hover);
   }
 
-  .switch[aria-pressed="true"] {
+  :global(.recognise[aria-pressed="true"]) {
     color: var(--ui-accent);
   }
 
@@ -66,11 +59,11 @@
     transition: left 0.12s;
   }
 
-  .switch[aria-pressed="true"] .track {
+  .track.on {
     background: var(--ui-accent);
   }
 
-  .switch[aria-pressed="true"] .knob {
+  .track.on .knob {
     left: 12px;
   }
 </style>

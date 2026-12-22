@@ -36,7 +36,7 @@
   import type { Person } from "../room/session";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import { copyText } from "./copy";
-  import Icon from "./Icon.svelte";
+  import Button from "./Button.svelte";
   import { KEYS } from "./keys";
   import { tooltip } from "./tooltip";
   import FrameFields from "./FrameFields.svelte";
@@ -44,7 +44,7 @@
   import PeopleRow from "./PeopleRow.svelte";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import StyleControls from "./StyleControls.svelte";
-  import { objectsStyle, toolStyle, type StyleChoice } from "./styleChoice";
+  import { objectsStyle, toolStyle } from "./styleChoice";
 
   let {
     engine,
@@ -107,25 +107,17 @@
   // The selection's colours and widths come from the selected objects; with nothing selected,
   // the active tool's style for new objects (inspector spec, "Style in the inspector"). The
   // engine sends a new state after every change to the board, so `es` stands for the objects.
-  let selectionStyle = $derived.by(() => {
+  let selected = $derived.by(() => {
     void es;
-    const selected = new Set(engine.getSelection());
-    return objectsStyle(engine.getObjects().filter((o) => selected.has(o.id)));
+    return engine.objectsOf(engine.getSelection());
   });
+  let selectionStyle = $derived(objectsStyle(selected));
   let newStyle = $derived(toolStyle(es));
-
-  /** Markdown on or off for what `choice` is for: notes, or shapes and texts. */
-  function setMarkdown(choice: StyleChoice, on: boolean): void {
-    if (choice.kind === "note") engine.setNoteMarkdown(on);
-    else engine.setTextMarkdown(on);
-  }
 
   // Keep proportions of the selected shapes, images and notes: null when there are none
   // (inspector spec, "Keep proportions in the inspector").
   let kept = $derived.by(() => {
-    void es;
-    const selected = new Set(engine.getSelection());
-    const takers = engine.getObjects().filter((o) => selected.has(o.id) && (o.type === "shape" || o.type === "image" || o.type === "note"));
+    const takers = selected.filter((o) => o.type === "shape" || o.type === "image" || o.type === "note");
     if (takers.length === 0) return null;
     const on = takers.filter((o) => "keepRatio" in o && o.keepRatio === true).length;
     return { all: on === takers.length, mixed: on > 0 && on < takers.length };
@@ -186,18 +178,16 @@
 
 {#snippet share()}
   {#if inRoom}
-    <button type="button" class="share" use:tooltip={{ label: "Share", detail: "Shows the room's link to send" }} onclick={onlink}><Icon name="link" size={14} />Share</button>
+    <Button class="share" tip={{ label: "Share", detail: "Shows the room's link to send" }} icon="link" iconSize={14} text="Share" onclick={onlink} takesFocus />
   {:else}
-    <button type="button" class="share" use:tooltip={{ label: "Share", detail: "Turns the board into a room" }} onclick={onshare}><Icon name="link" size={14} />Share</button>
+    <Button class="share" tip={{ label: "Share", detail: "Turns the board into a room" }} icon="link" iconSize={14} text="Share" onclick={onshare} takesFocus />
   {/if}
 {/snippet}
 
 {#snippet linkRow(id: string, link: string, label: string, tip: string)}
   <div class="link">
     <input {id} class="ui-field" readonly value={link} aria-label={label} onfocus={(e) => e.currentTarget.select()} />
-    <button type="button" class="ui-button" use:tooltip={{ label: tip }} onclick={() => copy(link, document.getElementById(id) as HTMLInputElement)}
-      >{copied === link ? "Copied" : "Copy"}</button
-    >
+    <Button class="ui-button" tip={{ label: tip }} text={copied === link ? "Copied" : "Copy"} onclick={() => copy(link, document.getElementById(id) as HTMLInputElement)} takesFocus />
   </div>
 {/snippet}
 
@@ -205,7 +195,7 @@
   {#if collapsed}
     {#if inRoom}<PeopleRow {people} {you} {following} {onfollow} />{/if}
     {@render share()}
-    <button type="button" class="ui-icon-btn quiet" use:tooltip={{ label: "Show the inspector" }} aria-label="Expand inspector" onclick={toggle}><Icon name="panel" /></button>
+    <Button class="ui-icon-btn quiet" tip={{ label: "Show the inspector" }} name="Expand inspector" icon="panel" onclick={toggle} takesFocus />
   {:else}
     <header>
       {#if inRoom}
@@ -215,7 +205,7 @@
       {/if}
       <span class="spacer"></span>
       {@render share()}
-      <button type="button" class="ui-icon-btn quiet" use:tooltip={{ label: "Hide the inspector" }} aria-label="Collapse inspector" onclick={toggle}><Icon name="panel" /></button>
+      <Button class="ui-icon-btn quiet" tip={{ label: "Hide the inspector" }} name="Collapse inspector" icon="panel" onclick={toggle} takesFocus />
     </header>
 
     <div class="sections">
@@ -225,7 +215,7 @@
             <h3 class="ui-title">Locked</h3>
             <span class="muted">{count === 1 ? "1 object" : `${count} objects`}</span>
           </div>
-          <button type="button" class="ui-button" use:tooltip={{ label: "Unlock", key: KEYS.lock }} onclick={() => engine.arrange("unlock")}><Icon name="unlock" size={14} />Unlock</button>
+          <Button class="ui-button" tip={{ label: "Unlock", key: KEYS.lock }} icon="unlock" iconSize={14} text="Unlock" onclick={() => engine.arrange("unlock")} takesFocus />
           <p class="ui-hint">Locked objects stay as they are until you unlock them.</p>
         </section>
       {:else if count > 0}
@@ -238,18 +228,8 @@
             <StyleControls
               choice={selectionStyle}
               layout="panel"
-              oncolor={(c) => engine.setColor(c)}
-              onwidth={(w) => engine.setWidth(w)}
+              onchange={(changes) => engine.applyStyle(changes)}
               onpreview={(w) => engine.previewWidth(w)}
-              onkind={(k) => engine.setShapeKind(k)}
-              onfill={(f) => engine.setFill(f)}
-              onradius={(r) => engine.setRadius(r)}
-              onoutline={(o) => engine.setOutline(o)}
-              ontextsize={(s) => engine.setTextSize(s)}
-              onfit={(f) => engine.setTextFit(f)}
-              onconnector={(c) => engine.setConnector(c)}
-              onalign={(a) => engine.setTextAlign(a)}
-              onmarkdown={(on) => setMarkdown(selectionStyle, on)}
             />
           </section>
         {/if}
@@ -257,7 +237,7 @@
           <section>
             <h3 class="ui-title">Size</h3>
             <label class="check-row" use:tooltip={{ label: "Keep proportions", detail: "Width and height keep their ratio when resized" }}>
-              <input type="checkbox" checked={kept.all} indeterminate={kept.mixed} onchange={(e) => engine.setKeepRatio(e.currentTarget.checked)} />
+              <input type="checkbox" checked={kept.all} indeterminate={kept.mixed} onchange={(e) => engine.applyStyle({ keepRatio: e.currentTarget.checked })} />
               Keep proportions
             </label>
           </section>
@@ -273,16 +253,14 @@
             <h3 class="ui-title">Align</h3>
             <div class="align" role="group" aria-label="Align">
               {#each ALIGN_ITEMS as item (item.command)}
-                <button
-                  type="button"
+                <Button
                   class="ui-icon-btn"
-                  use:tooltip={{ label: item.label, key: item.keys }}
-                  aria-label={item.label}
+                  tip={{ label: item.label, key: item.keys }}
+                  icon={item.icon}
                   disabled={es.selection.alignable < item.needs}
                   onclick={() => engine.align(item.command)}
-                >
-                  <Icon name={item.icon} />
-                </button>
+                  takesFocus
+                />
               {/each}
             </div>
             <label class="check-row" use:tooltip={{ label: KEEP_FIRST.label, detail: KEEP_FIRST.detail }}>
@@ -316,9 +294,7 @@
             {#if diagram.error}
               <pre class="error" role="status">{diagram.error}</pre>
             {/if}
-            <button type="button" class="ui-button" use:tooltip={{ label: "Open editor", detail: "Edits the source in a larger window" }} onclick={() => diagram && oneditor(diagram.id)}>
-              <Icon name="edit" size={14} />Open editor
-            </button>
+            <Button class="ui-button" tip={{ label: "Open editor", detail: "Edits the source in a larger window" }} icon="edit" iconSize={14} text="Open editor" onclick={() => diagram && oneditor(diagram.id)} takesFocus />
           </section>
         {:else if image}
           <section>
@@ -328,7 +304,7 @@
         {:else if strokes}
           <section>
             <h3 class="ui-title">Shapes</h3>
-            <button type="button" class="ui-button" use:tooltip={{ label: "Tidy up", detail: "Turns strokes that look like shapes into shapes" }} onclick={tidyUp}>Tidy up</button>
+            <Button class="ui-button" tip={{ label: "Tidy up", detail: "Turns strokes that look like shapes into shapes" }} text="Tidy up" onclick={tidyUp} takesFocus />
             {#if nothingFound}
               <p class="ui-hint" role="status">No shape found.</p>
             {/if}
@@ -346,19 +322,7 @@
               <h3 class="ui-title">{TOOL_LABELS[es.tool]}</h3>
               <span class="muted">New objects</span>
             </div>
-            <StyleControls
-              choice={newStyle}
-              layout="panel"
-              oncolor={(c) => engine.setColor(c)}
-              onwidth={(w) => engine.setWidth(w)}
-              ontextsize={(s) => engine.setTextSize(s)}
-              onkind={(k) => engine.setShapeKind(k)}
-              onfill={(f) => engine.setFill(f)}
-              onradius={(r) => engine.setRadius(r)}
-              onoutline={(o) => engine.setOutline(o)}
-              onconnector={(c) => engine.setConnector(c)}
-              onmarkdown={(on) => setMarkdown(newStyle, on)}
-            />
+            <StyleControls choice={newStyle} layout="panel" onchange={(changes) => engine.applyStyle(changes)} />
           </section>
         {/if}
         {#if inRoom}
@@ -373,8 +337,8 @@
               {@render linkRow("room-short-link", shortLink, "Short link", "Copy the short link")}
             {/if}
             <div class="pair">
-              <button type="button" class="ui-button" use:tooltip={{ label: "New room", detail: "Leaves this one and starts an empty one" }} onclick={onnew}><Icon name="newBoard" size={14} />New room</button>
-              <button type="button" class="ui-button" aria-label="Leave" use:tooltip={{ label: "Leave the room", detail: "Goes back to your own board" }} onclick={onleave}><Icon name="leave" size={14} />Leave</button>
+              <Button class="ui-button" tip={{ label: "New room", detail: "Leaves this one and starts an empty one" }} icon="newBoard" iconSize={14} text="New room" onclick={onnew} takesFocus />
+              <Button class="ui-button" tip={{ label: "Leave the room", detail: "Goes back to your own board" }} icon="leave" iconSize={14} text="Leave" onclick={onleave} takesFocus />
             </div>
           </section>
         {/if}
@@ -405,7 +369,7 @@
     accent-color: var(--ui-accent);
   }
 
-  .align .ui-icon-btn {
+  .align :global(.ui-icon-btn) {
     min-width: 0;
     padding: 0;
     width: 26px;
@@ -456,7 +420,7 @@
     color: var(--ui-text-3);
   }
 
-  .quiet {
+  .inspector :global(.quiet) {
     color: var(--ui-text-2);
   }
 
@@ -485,7 +449,7 @@
   }
 
   /* Quiet: the accent only in the text, until the pointer is on it. */
-  .share {
+  .inspector :global(.share) {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -500,7 +464,7 @@
     cursor: pointer;
   }
 
-  .share:hover {
+  .inspector :global(.share:hover) {
     background: var(--ui-accent-soft);
   }
 
@@ -552,7 +516,7 @@
     text-overflow: ellipsis;
   }
 
-  .link .ui-button {
+  .link :global(.ui-button) {
     min-width: 58px;
   }
 

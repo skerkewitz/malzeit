@@ -7,13 +7,14 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { isMindmap, type Engine, type EngineState } from "../engine";
   import { addChild, addSibling, mindmapNodes, moveUnder, remove, rename, reorder, setShape, type Edit, type MindmapNode, type MindmapShape } from "../engine/mindmap";
+  import Button from "./Button.svelte";
+  import type { Choice } from "./choice";
+  import ChoiceRow from "./ChoiceRow.svelte";
   import { DiagramEdit, enqueue, sourceOf } from "./diagramEdit";
   import { drawnNodes } from "./drawnNodes";
-  import Icon from "./Icon.svelte";
-  import type { IconName } from "./icons";
+  import { keepFocus } from "./keepFocus";
   import { keyLabel } from "./keys";
   import { BANDS, barPlace, followDrawn, onScreen, sameRect, type Point, type Rect, type Size } from "./placement";
-  import { tooltip } from "./tooltip";
 
   let {
     engine,
@@ -284,14 +285,14 @@
 
   // --- the bar -------------------------------------------------------------------------------------
 
-  const SHAPES: { shape: MindmapShape; name: string; icon: IconName }[] = [
-    { shape: "default", name: "Underlined", icon: "shapeUnderlined" },
-    { shape: "rect", name: "Box", icon: "rect" },
-    { shape: "rounded", name: "Rounded box", icon: "roundrect" },
-    { shape: "circle", name: "Circle", icon: "circle" },
-    { shape: "hexagon", name: "Hexagon", icon: "shapeHexagon" },
-    { shape: "cloud", name: "Cloud", icon: "cloud" },
-    { shape: "bang", name: "Bang", icon: "shapeBang" },
+  const SHAPES: Choice<MindmapShape>[] = [
+    { value: "default", name: "Underlined", icon: "shapeUnderlined" },
+    { value: "rect", name: "Box", icon: "rect" },
+    { value: "rounded", name: "Rounded box", icon: "roundrect" },
+    { value: "circle", name: "Circle", icon: "circle" },
+    { value: "hexagon", name: "Hexagon", icon: "shapeHexagon" },
+    { value: "cloud", name: "Cloud", icon: "cloud" },
+    { value: "bang", name: "Bang", icon: "shapeBang" },
   ];
   let barW = $state(0);
   let barH = $state(0);
@@ -313,8 +314,6 @@
     void enqueue(onsource);
   }
 
-  // Keeps the focus where it is, so that a click on the bar does not confirm a name.
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
 
   // --- the field and the button at the selected node ----------------------------------------------
 
@@ -429,16 +428,9 @@
 
   {#if !naming && !drag?.moved && boxes[selected]}
     {@const box = boxes[selected]!}
-    <button
-      type="button"
-      class="plus"
-      use:tooltip={{ label: "Add a sub-node", key: "Tab" }}
-      aria-label="Add a sub-node"
-      style:left="{onLeft ? box.x - 14 : box.x + box.w + 14}px"
-      style:top="{box.y + box.h / 2}px"
-      onmousedown={keepFocus}
-      onclick={() => add(addChild)}><Icon name="plus" size={12} /></button
-    >
+    <span class="at-node" style:left="{onLeft ? box.x - 14 : box.x + box.w + 14}px" style:top="{box.y + box.h / 2}px">
+      <Button class="plus" tip={{ label: "Add a sub-node", key: "Tab" }} icon="plus" iconSize={12} onclick={() => add(addChild)} />
+    </span>
   {/if}
 
   {#if drag?.moved}
@@ -448,14 +440,10 @@
 
 {#if bar && !drag?.moved && !panning}
   <div class="bar ui-panel" role="toolbar" aria-label="Quick bar" style:left="{bar.x}px" style:top="{bar.y}px" bind:offsetWidth={barW} bind:offsetHeight={barH}>
-    {#each SHAPES as s (s.shape)}
-      <button type="button" class="ui-icon-btn ui-small shape" use:tooltip={{ label: s.name }} aria-label={s.name} aria-pressed={nodes[selected]?.shape === s.shape} onmousedown={keepFocus} onclick={() => pickShape(s.shape)}>
-        <Icon name={s.icon} size={15} />
-      </button>
-    {/each}
+    <ChoiceRow look="loose" buttonClass="ui-icon-btn ui-small shape" iconSize={15} items={SHAPES} selected={nodes[selected]?.shape ?? null} onpick={pickShape} />
     <span class="ui-divider"></span>
-    <button type="button" class="ui-text-btn" use:tooltip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} onmousedown={keepFocus} onclick={toSource}><Icon name="code" size={14} />Edit source</button>
-    <button type="button" class="ui-text-btn" use:tooltip={{ label: "Done", key: "Esc" }} onmousedown={keepFocus} onclick={onclose}><Icon name="check" size={14} />Done</button>
+    <Button class="ui-text-btn" tip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} icon="code" iconSize={14} text="Edit source" onclick={toSource} />
+    <Button class="ui-text-btn" tip={{ label: "Done", key: "Esc" }} icon="check" iconSize={14} text="Done" onclick={onclose} />
   </div>
 {/if}
 
@@ -530,14 +518,18 @@
     pointer-events: auto;
   }
 
-  .plus {
+  /* A point at the side of a node, with the button's middle on it. */
+  .at-node {
     position: absolute;
+    transform: translate(-50%, -50%);
+  }
+
+  .at-node :global(.plus) {
     display: grid;
     place-items: center;
     width: 20px;
     height: 20px;
     padding: 0;
-    transform: translate(-50%, -50%);
     border: 0;
     border-radius: 50%;
     background: var(--ui-accent);
@@ -565,7 +557,7 @@
     white-space: nowrap;
   }
 
-  .shape[aria-pressed="true"] {
+  .bar :global(.shape[aria-pressed="true"]) {
     background: var(--ui-accent-soft);
     color: var(--ui-accent);
   }

@@ -118,10 +118,9 @@ history.
 - **THEN** the text of both is aligned left
 
 ### Requirement: Markdown in a shape
-A shape with Markdown on SHALL show its text formatted as a note does (see "Marks inside a line",
-"Headings and lists", "Links in a note", "Allowed addresses" and "Opening a link" in
-`sticky-notes`), in its text size, headings larger, and fitted as its text fit says. A text without
-marks, lists and links SHALL look the same with Markdown on or off.
+A shape with Markdown on SHALL show its text formatted as `formatted-text` says, in its text size,
+headings larger, and fitted as its text fit says. A text without marks, lists and links SHALL look the
+same with Markdown on or off.
 
 #### Scenario: A bold label
 - **WHEN** the user writes "**API**" in a new rectangle and presses Escape
@@ -135,14 +134,6 @@ marks, lists and links SHALL look the same with Markdown on or off.
 - **WHEN** a rectangle grows with its text and the user writes "plan" as a link to an address of several lines and presses Escape
 - **THEN** the rectangle is no taller than before writing, as "plan" fits it
 
-### Requirement: Writing Markdown in a shape
-While a shape with Markdown on is open for writing, it SHALL show its text as typed, with the keys of
-notes (see "Formatting keys while writing" and "Lists continue on Enter" in `sticky-notes`).
-
-#### Scenario: Bold with a key in a shape
-- **WHEN** the user writes "API" in a new rectangle, selects it and presses Ctrl+B
-- **THEN** the field shows "**API**"
-
 ### Requirement: Lists in a centred shape
 In a shape with Markdown on whose text is centred, paragraphs and headings SHALL be centred line by
 line, and list items that follow each other SHALL be aligned left as one block, which is centred.
@@ -152,26 +143,10 @@ In a shape whose text is aligned left, all lines SHALL start at the left as in a
 - **WHEN** the user writes "Release", "- a" and "- longer" on three lines of a new rectangle and presses Escape
 - **THEN** "Release" is centred, and the two bullets are below each other, neither at the left edge
 
-### Requirement: Markdown switch for shapes
-Every shape SHALL have Markdown on or off. New shapes, recognized ones included, SHALL have it on when
-the page loads. The switch (where, see `inspector`) SHALL turn it on or off for the selected shapes
-and texts and for the shapes and texts made next, and SHALL NOT change what new notes get. Shapes
-that come from an older malzeit SHALL have it off. Turning it on or off SHALL be one step of the
-undo history.
-
-#### Scenario: Turn Markdown off for a shape
-- **WHEN** a rectangle shows "API" in bold from "**API**", the user selects it and picks Plain in the inspector
-- **THEN** the rectangle shows "**API**", and Ctrl+Z shows "API" in bold again
-
-#### Scenario: Plain shapes drawn next
-- **WHEN** the shape tool is active, the user picks Plain in the inspector, draws a rectangle and writes "*a*" in it
-- **THEN** the rectangle shows "*a*" as typed, and a new note still has Markdown on
-
 ### Requirement: Ticking a box in a shape
-A box in a shape with Markdown on SHALL be ticked and unticked as one in a note, and the pointer SHALL
-show the same on it (see "Ticking a box" and "What the pointer shows on a box" in `sticky-notes`),
-with the text centred or aligned left, and also inside a shape without fill. A box in a locked shape
-SHALL NOT be ticked; one in a grouped shape SHALL.
+A box in a shape SHALL be ticked and unticked, and the pointer SHALL show the same on it, as "Ticking a
+box" and "What the pointer shows on a box" in `formatted-text` say, with the text centred or aligned
+left, and also inside a shape without fill.
 
 #### Scenario: Tick a box in a shape
 - **WHEN** a rectangle without fill shows empty boxes before "slides" and "room", Select is active and the user Ctrl+clicks the box before "slides"

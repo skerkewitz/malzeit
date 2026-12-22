@@ -79,7 +79,7 @@ address. The room SHALL go on for the others.
 ### Requirement: A room that is gone
 When a room link leads to no room, because the server was restarted, the room stood empty
 until the server removed it (see "Empty rooms expire" and "A limit on the number of rooms" in
-`server`), or the link is wrong, malzeit SHALL say that the room is gone. If the browser has
+`room-server`), or the link is wrong, malzeit SHALL say that the room is gone. If the browser has
 kept a copy of that room's board, malzeit SHALL offer to share that copy as a new room; it
 SHALL also offer to go to the user's own board.
 
@@ -97,7 +97,7 @@ drawing, and SHALL send the user's changes when the connection is back, after wh
 SHALL hold everyone's changes. If the room is gone by then, malzeit SHALL treat it as a room
 that is gone, with the user's changes in the kept copy. An event stream the server closed
 because the browser did not keep up (see "A stream that does not keep up is closed" in
-`server`) SHALL count as such a drop.
+`room-server`) SHALL count as such a drop.
 
 #### Scenario: Short drop
 - **WHEN** Anna's connection drops for ten seconds, she draws a stroke meanwhile, and Stefan draws a rectangle
@@ -129,7 +129,7 @@ offered.
 
 ### Requirement: A server without a free room
 When the server refuses a new room because every room it can hold has someone in it (see "A
-limit on the number of rooms" in `server`), malzeit SHALL say in a message that the server has
+limit on the number of rooms" in `room-server`), malzeit SHALL say in a message that the server has
 no free room, and the board SHALL stay as it was, not shared.
 
 #### Scenario: Share on a full server
@@ -142,7 +142,7 @@ no free room, and the board SHALL stay as it was, not shared.
 
 ### Requirement: A room that uses a newer malzeit
 When the server refuses the user's browser because the room uses a newer malzeit, or takes it
-out of the room for that reason (see "A room's malzeit version" in `server`), malzeit SHALL
+out of the room for that reason (see "A room's malzeit version" in `room-server`), malzeit SHALL
 say so in a dialog in plain words with a button that reloads the page. The browser SHALL keep
 its copy of the room's board, as for a room that is gone.
 

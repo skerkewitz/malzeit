@@ -9,10 +9,12 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { isMindmap, type Area, type ArrangeCommand, type BoardObject, type ConnectorStyle, type Engine, type EngineState, type RadiusChange, type ShapeEntry } from "../engine";
+  import { isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import { ARROW_RULE, ARROW_WORDS } from "./arrowWords";
-  import ChoiceMenu, { type Choice } from "./ChoiceMenu.svelte";
+  import Button from "./Button.svelte";
+  import type { Choice } from "./choice";
+  import ChoiceMenu from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
   import DetailsPopover, { subjectOf } from "./DetailsPopover.svelte";
   import { KEYS, keyLabel } from "./keys";
@@ -97,8 +99,7 @@
 
   let objects: BoardObject[] = $derived.by(() => {
     void es;
-    const wanted = new Set(ids);
-    return engine.getObjects().filter((o) => wanted.has(o.id));
+    return engine.objectsOf(ids);
   });
   let info = $derived.by(() => {
     void es;
@@ -106,42 +107,9 @@
   });
   let style = $derived(objectsStyle(objects));
 
-  // The live bar acts as the inspector does, so that new objects take the style too; a pinned
-  // bar changes only its own objects.
-  function setColor(value: string): void {
-    if (live) engine.setColor(value);
-    else engine.restyleObjects(ids, { color: value });
-  }
-
-  function setWidth(value: number): void {
-    if (live) engine.setWidth(value);
-    else engine.restyleObjects(ids, { width: value });
-  }
-
-  function setTextSize(value: number): void {
-    if (live) engine.setTextSize(value);
-    else engine.restyleObjects(ids, { textSize: value });
-  }
-
-  function setKind(value: ShapeEntry): void {
-    if (live) engine.setShapeKind(value);
-    else engine.restyleObjects(ids, { shapeKind: value });
-  }
-
-  function setRadius(value: RadiusChange): void {
-    if (live) engine.setRadius(value);
-    else engine.restyleObjects(ids, { radius: value });
-  }
-
-  function setFill(value: string | null): void {
-    if (live) engine.setFill(value);
-    else engine.restyleObjects(ids, { fill: value });
-  }
-
-  function setConnector(value: Partial<ConnectorStyle>): void {
-    if (live) engine.setConnector(value);
-    else engine.restyleObjects(ids, { connector: value });
-  }
+  /** The live bar acts as the inspector does, so that new objects take the style too; a pinned
+   * bar changes only its own objects. */
+  const restyle = (changes: StyleChanges) => (live ? engine.applyStyle(changes) : engine.applyStyle(changes, ids));
 
   // --- the words for connectors (quick-bar spec, "Connectors in the quick bar") ----------------
 
@@ -277,10 +245,6 @@
     if (pinned) onpin(null);
     else if (bar) onpin({ x: bar.x, y: bar.y });
   }
-
-  // Keeps the focus where it is, so a click on the bar does not end the text being written
-  // through a lost focus.
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
 </script>
 
 {#if shown && bar && (at || pinned)}
@@ -305,11 +269,9 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <span class="ui-grip" use:tooltip={{ label: "Drag to move" }} onpointerdown={(e) => grab(e, bar, area, onmove)}><Icon name="grip" size={14} /></span>
     {#if locked}
-      <button type="button" class="ui-text-btn" use:tooltip={{ label: "Unlock", key: KEYS.lock, detail: "Locked objects cannot be changed" }} onmousedown={keepFocus} onclick={arrange("unlock")}>
-        <Icon name="unlock" size={14} />Unlock
-      </button>
+      <Button class="ui-text-btn" tip={{ label: "Unlock", key: KEYS.lock, detail: "Locked objects cannot be changed" }} icon="unlock" iconSize={14} text="Unlock" onclick={arrange("unlock")} />
     {:else}
-      <StyleControls choice={style} layout="bar" colorMenu oncolor={setColor} onwidth={setWidth} onpreview={(w) => engine.previewWidth(w, ids)} ontextsize={setTextSize} onkind={setKind} onfill={setFill} onradius={setRadius} onconnector={setConnector} />
+      <StyleControls choice={style} layout="bar" colorMenu onchange={restyle} onpreview={(w) => engine.previewWidth(w, ids)} />
       {#if style.onlyConnectors}
         <ChoiceMenu label="Word" tip={{ label: "Word on the line", detail: ARROW_RULE }} items={words} selected={word} onpick={pickWord} triggerClass="ui-text-btn">
           {#snippet trigger()}Word<Icon name="chevronDown" size={10} />{/snippet}
@@ -318,71 +280,66 @@
       {#if info.diagram}
         {@const diagram = info.diagram}
         {#if isMindmap(diagram.source)}
-          <button type="button" class="ui-text-btn" use:tooltip={{ label: "Edit mind map", detail: "Adds, names and moves nodes on the board; a double-click does the same" }} onmousedown={keepFocus} onclick={() => onmindmap(diagram.id)}>
-            <Icon name="mermaid" size={14} />Edit mind map
-          </button>
-        {/if}
-        <button type="button" class="ui-text-btn" use:tooltip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>
-          <Icon name="code" size={14} />Edit source
-          {#if diagram.error}<span class="error-dot" role="status" aria-label="The source has an error"></span>{/if}
-        </button>
-      {:else if image}
-        <button
-          type="button"
-          class="ui-text-btn"
-          use:tooltip={{ label: "Details", detail: popPinnedHere ? "Pinned for this image" : "Name, description and size of the image" }}
-          aria-expanded={details || popPinnedHere}
-          onmousedown={keepFocus}
-          onclick={() => (popPinnedHere ? onshowpinned(image.id) : details ? closeDetails() : (details = true))}
-        >
-          <Icon name="info" size={14} />Details
-        </button>
-        {#if image.cropping}
-          <button type="button" class="ui-text-btn" use:tooltip={{ label: "Reset", detail: "Fits the whole picture into the box again" }} onmousedown={keepFocus} onclick={() => engine.resetCrop()}>
-            <Icon name="undo" size={14} />Reset
-          </button>
-        {:else}
-          <button
-            type="button"
+          <Button
             class="ui-text-btn"
-            use:tooltip={{ label: "Crop", detail: "Move and scale the picture inside the box; Enter or a click outside ends it" }}
-            onmousedown={keepFocus}
+            tip={{ label: "Edit mind map", detail: "Adds, names and moves nodes on the board; a double-click does the same" }}
+            icon="mermaid"
+            iconSize={14}
+            text="Edit mind map"
+            onclick={() => onmindmap(diagram.id)}
+          />
+        {/if}
+        <Button class="ui-text-btn" tip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} icon="code" iconSize={14} text="Edit source" onclick={() => oneditor(diagram.id)}>
+          {#if diagram.error}<span class="error-dot" role="status" aria-label="The source has an error"></span>{/if}
+        </Button>
+      {:else if image}
+        <Button
+          class="ui-text-btn"
+          tip={{ label: "Details", detail: popPinnedHere ? "Pinned for this image" : "Name, description and size of the image" }}
+          icon="info"
+          iconSize={14}
+          text="Details"
+          aria-expanded={details || popPinnedHere}
+          onclick={() => (popPinnedHere ? onshowpinned(image.id) : details ? closeDetails() : (details = true))}
+        />
+        {#if image.cropping}
+          <Button class="ui-text-btn" tip={{ label: "Reset", detail: "Fits the whole picture into the box again" }} icon="undo" iconSize={14} text="Reset" onclick={() => engine.resetCrop()} />
+        {:else}
+          <Button
+            class="ui-text-btn"
+            tip={{ label: "Crop", detail: "Move and scale the picture inside the box; Enter or a click outside ends it" }}
+            icon="crop"
+            iconSize={14}
+            text="Crop"
             onclick={() => engine.cropImage(image.id)}
-          >
-            <Icon name="crop" size={14} />Crop
-          </button>
+          />
         {/if}
       {:else if info.frame}
         {@const frame = info.frame}
-        <button
-          type="button"
+        <Button
           class="ui-text-btn"
-          use:tooltip={{ label: "Grids", detail: popPinnedHere ? "Pinned for this frame" : "The layout grids inside this frame, for everyone" }}
+          tip={{ label: "Grids", detail: popPinnedHere ? "Pinned for this frame" : "The layout grids inside this frame, for everyone" }}
+          icon="grid"
+          iconSize={14}
+          text="Grids"
           aria-expanded={details || popPinnedHere}
-          onmousedown={keepFocus}
           onclick={() => (popPinnedHere ? onshowpinned(frame.id) : details ? closeDetails() : (details = true))}
-        >
-          <Icon name="grid" size={14} />Grids
-        </button>
+        />
       {/if}
       {#if style.kind || info.diagram || image || info.frame}<span class="ui-divider"></span>{/if}
       {#if aligning.length}<MoreMenu items={aligning} option={{ label: KEEP_FIRST.label, on: es.keepFirst, set: (on) => engine.setKeepFirst(on) }} label="Align" icon="align" tip={{ label: "Align", detail: "Lines the objects up or spaces them evenly" }} />{/if}
-      <button type="button" class="ui-icon-btn ui-small" use:tooltip={{ label: "Delete", key: KEYS.delete }} aria-label="Delete" onmousedown={keepFocus} onclick={() => engine.deleteObjects(ids)}>
-        <Icon name="trash" size={15} />
-      </button>
+      <Button class="ui-icon-btn ui-small" tip={{ label: "Delete", key: KEYS.delete }} icon="trash" iconSize={15} onclick={() => engine.deleteObjects(ids)} />
     {/if}
     <MoreMenu items={more} />
-    <button
-      type="button"
+    <Button
       class="ui-icon-btn ui-small ui-pin"
-      use:tooltip={pinned ? { label: "Unpin and close" } : { label: "Pin here", detail: "Stays open for these objects" }}
-      aria-label="Pin the quick bar"
+      tip={pinned ? { label: "Unpin and close" } : { label: "Pin here", detail: "Stays open for these objects" }}
+      name="Pin the quick bar"
+      icon="pin"
+      iconSize={14}
       aria-pressed={pinned}
-      onmousedown={keepFocus}
       onclick={togglePin}
-    >
-      <Icon name="pin" size={14} />
-    </button>
+    />
   </div>
 {/if}
 

@@ -12,7 +12,7 @@ export const SEND_INTERVAL = 33;
 /** How long to wait before sending again after the server could not be reached, in ms. */
 export const RESEND_DELAY = 1000;
 
-/** The most objects of a room's board and patches of one change (server spec, "Limits on a
+/** The most objects of a room's board and patches of one change (room-server spec, "Limits on a
  * room's board"). */
 export interface RoomLimits {
   objects: number;
@@ -25,7 +25,7 @@ export const DEFAULT_LIMITS: RoomLimits = { objects: 20_000, patches: 20_000 };
 const isLimit = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
 
 /** The limits a welcome names, or DEFAULT_LIMITS for each that is missing or not a whole number
- * from 1 (server spec, "The welcome names the room's limits"). */
+ * from 1 (room-server spec, "The welcome names the room's limits"). */
 export function limitsOf(raw: unknown): RoomLimits {
   const l = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
   return { objects: isLimit(l.objects) ? l.objects : DEFAULT_LIMITS.objects, patches: isLimit(l.patches) ? l.patches : DEFAULT_LIMITS.patches };

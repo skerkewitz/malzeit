@@ -6,13 +6,15 @@
   import { onDestroy } from "svelte";
   import { canSetColors, mindmapColors, mindmapPalette, ownColors, setPaletteColor, type Engine, type MindmapColors } from "../engine";
   import { mindmapNodes } from "../engine/mindmap";
+  import Button from "./Button.svelte";
+  import type { Choice } from "./choice";
+  import ChoiceRow from "./ChoiceRow.svelte";
   import { DiagramEdit } from "./diagramEdit";
   import { hexOf, resetColors, switchColors } from "./mindmapColors";
-  import { tooltip } from "./tooltip";
 
   let { engine, diagram }: { engine: Engine; diagram: { id: string; source: string } } = $props();
 
-  const CHOICES: { value: MindmapColors; name: string; detail: string }[] = [
+  const CHOICES: Choice<MindmapColors>[] = [
     { value: "none", name: "Off", detail: "Grey, like the other diagrams" },
     { value: "depth", name: "By depth", detail: "One colour for each level" },
     { value: "branch", name: "By branch", detail: "One colour for each main branch and all below it" },
@@ -56,10 +58,10 @@
   onDestroy(picked);
 </script>
 
-<div class="ui-segments" role="group" aria-label="Mind map colours">
-  {#each CHOICES as c (c.value)}
-    <button type="button" use:tooltip={{ label: c.name, detail: c.detail }} aria-pressed={colors === c.value} disabled={!changeable} onclick={() => change((now) => switchColors(diagram.id, now, c.value))}>{c.name}</button>
-  {/each}
+<div class="switch">
+  <ChoiceRow label="Mind map colours" items={CHOICES} selected={colors} onpick={(value) => change((now) => switchColors(diagram.id, now, value))} disabled={!changeable} takesFocus>
+    {#snippet children(c)}{c.name}{/snippet}
+  </ChoiceRow>
 </div>
 {#if !changeable}
   <p class="ui-hint">This source writes its settings in braces. Change the colours in the source.</p>
@@ -75,17 +77,17 @@
   </div>
 {/if}
 {#if changeable && changed}
-  <button type="button" class="ui-button" use:tooltip={{ label: "Reset colours", detail: "Takes your own colours out of the source" }} onclick={() => change((now) => resetColors(diagram.id, now))}>Reset colours</button>
+  <Button class="ui-button" tip={{ label: "Reset colours", detail: "Takes your own colours out of the source" }} text="Reset colours" onclick={() => change((now) => resetColors(diagram.id, now))} takesFocus />
 {/if}
 
 <style>
-  .ui-segments button {
+  .switch :global(button) {
     color: var(--ui-text);
     font: inherit;
     white-space: nowrap;
   }
 
-  .ui-segments button:disabled {
+  .switch :global(button:disabled) {
     color: var(--ui-text-3);
     cursor: default;
   }

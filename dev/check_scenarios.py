@@ -15,10 +15,10 @@ these tags and keeps a title that says what it checks:
 - @internal: a part of malzeit no spec describes, such as the tuning panel, the hook the
   tests read, or a measurement (the benchmark and the load test).
 
-Scenarios that a browser cannot show are proven elsewhere: those of the capability `server`
-by server/tests/, and the ones in ELSEWHERE below by the test named there, or not at all, with
-the reason. The check fails when an entry of ELSEWHERE names a file that does not exist, a
-scenario that does not exist, or a scenario that a browser test proves by now.
+Scenarios that a browser cannot show are proven elsewhere: those of the capabilities `server`
+and `room-server` by server/tests/, and the ones in ELSEWHERE below by the test named there, or
+not at all, with the reason. The check fails when an entry of ELSEWHERE names a file that does
+not exist, a scenario that does not exist, or a scenario that a browser test proves by now.
 
 The titles come from Playwright itself (npx playwright test --list), so tests made in a loop
 count with their real titles. Needs web/node_modules (npm ci in web/). Standard library only.
@@ -42,7 +42,7 @@ WEB = ROOT / "web"
 TAGS = {"regression", "internal"}
 
 # Capabilities whose scenarios the server's own tests prove; a browser test may prove one too.
-PROVEN_BY_SERVER_TESTS = {"server"}
+PROVEN_BY_SERVER_TESTS = {"room-server", "server"}
 
 # Scenarios no browser test proves, and why: the test that proves them, or the reason none can.
 ELSEWHERE = {

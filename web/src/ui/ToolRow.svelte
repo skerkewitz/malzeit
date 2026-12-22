@@ -3,16 +3,17 @@
   // tool is active (tool-selection spec, "A row of choices for the active tool"): the six shapes;
   // Line, Arrow, the routes of new connectors and the words for the arrow drawn last; the pen's colours, widths (as in the quick bar) and
   // the recognition switch. The Mermaid button opens a row of diagram types in its place. Its buttons call the same engine methods as the inspector, so both show one state.
-  import { DIAGRAM_TYPES, ROUTES, SHAPE_KINDS, type Engine, type EngineState, type ToolName } from "../engine";
+  import { DIAGRAM_TYPES, type Engine, type EngineState } from "../engine";
   import { ARROW_RULE, ARROW_WORDS } from "./arrowWords";
-  import Icon from "./Icon.svelte";
-  import type { IconName } from "./icons";
+  import Button from "./Button.svelte";
+  import type { Choice } from "./choice";
+  import ChoiceRow from "./ChoiceRow.svelte";
   import { KEYS } from "./keys";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
   import StyleControls from "./StyleControls.svelte";
   import { toolStyle } from "./styleChoice";
+  import { KINDS, ROUTE_CHOICES } from "./styleLists";
   import { rowOf } from "./toolRow";
-  import { tooltip } from "./tooltip";
 
   let {
     engine,
@@ -34,11 +35,10 @@
 
   let row = $derived(rowOf(state.tool));
   const names = { pen: "Pen choices", shape: "Shapes", connector: "Connector choices" } as const;
-  const connectorKinds: { tool: ToolName & ("line" | "arrow"); name: string }[] = [
-    { tool: "line", name: "Line" },
-    { tool: "arrow", name: "Arrow" },
+  const CONNECTORS: Choice<"line" | "arrow">[] = [
+    { value: "line", name: "Line", icon: "line", key: KEYS.line },
+    { value: "arrow", name: "Arrow", icon: "arrow", key: KEYS.arrow },
   ];
-  const routeIcon = (route: string) => `route${route[0].toUpperCase()}${route.slice(1)}` as IconName;
 
   /** The arrow drawn last while it can take a word. Without one the words are grey, but keep their
    * place and their tooltips. */
@@ -48,46 +48,31 @@
   function pickWord(word: string): void {
     if (offered) engine.labelConnectors([offered], word);
   }
-
-  // Keeps the focus where it is, so a click on the row does not end the text being written.
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
 </script>
 
 {#if types}
   <div class="row ui-panel" role="toolbar" aria-label="Diagram types">
     {#each DIAGRAM_TYPES as t (t.name)}
-      <button type="button" class="ui-text-btn" onmousedown={keepFocus} onclick={() => ontype(t.source)}>{t.name}</button>
+      <Button class="ui-text-btn" text={t.name} onclick={() => ontype(t.source)} />
     {/each}
   </div>
 {:else if row}
   <div class="row ui-panel" role="toolbar" aria-label={names[row]}>
     {#if row === "shape"}
-      {#each SHAPE_KINDS as k (k.kind)}
-        <button type="button" class="choice" use:tooltip={{ label: k.name, key: k.kind === "ellipse" ? KEYS.ellipse : undefined }} aria-label={k.name} aria-pressed={state.shapeKind === k.kind} onmousedown={keepFocus} onclick={() => engine.setShapeKind(k.kind)}>
-          <Icon name={k.kind} size={18} />
-        </button>
-      {/each}
+      <ChoiceRow look="loose" buttonClass="tool-choice" iconSize={18} items={KINDS} selected={state.shapeKind} onpick={(shapeKind) => engine.applyStyle({ shapeKind })} />
     {:else if row === "connector"}
-      {#each connectorKinds as c (c.tool)}
-        <button type="button" class="choice" use:tooltip={{ label: c.name, key: KEYS[c.tool] }} aria-label={c.name} aria-pressed={state.connectorKind === c.tool} onmousedown={keepFocus} onclick={() => engine.setTool(c.tool)}>
-          <Icon name={c.tool} size={18} />
-        </button>
-      {/each}
+      <ChoiceRow look="loose" buttonClass="tool-choice" iconSize={18} items={CONNECTORS} selected={state.connectorKind} onpick={(kind) => engine.setTool(kind)} />
       <span class="divider"></span>
-      {#each ROUTES as r (r.value)}
-        <button type="button" class="choice" use:tooltip={{ label: r.name }} aria-label={r.name} aria-pressed={state.connector.route === r.value} onmousedown={keepFocus} onclick={() => engine.setConnector({ route: r.value })}>
-          <Icon name={routeIcon(r.value)} size={18} />
-        </button>
-      {/each}
+      <ChoiceRow look="loose" buttonClass="tool-choice" iconSize={18} items={ROUTE_CHOICES} selected={state.connector.route} onpick={(route) => engine.applyStyle({ connector: { route } })} />
       <span class="divider"></span>
       <span class="words" role="group" aria-label="Words for the new arrow">
         {#each ARROW_WORDS as word (word)}
-          <button type="button" class="ui-text-btn" use:tooltip={{ label: `Write "${word}" on the arrow`, detail: wordDetail }} aria-disabled={!offered} onmousedown={keepFocus} onclick={() => pickWord(word)}>{word}</button>
+          <Button class="ui-text-btn" tip={{ label: `Write "${word}" on the arrow`, detail: wordDetail }} text={word} aria-disabled={!offered} onclick={() => pickWord(word)} />
         {/each}
-        <button type="button" class="ui-text-btn" use:tooltip={{ label: "Write your own word", key: "Enter", detail: wordDetail }} aria-disabled={!offered} onmousedown={keepFocus} onclick={() => engine.writeOffered()}>Own…</button>
+        <Button class="ui-text-btn" tip={{ label: "Write your own word", key: "Enter", detail: wordDetail }} text="Own…" aria-disabled={!offered} onclick={() => engine.writeOffered()} />
       </span>
     {:else}
-      <StyleControls choice={toolStyle(state)} layout="bar" oncolor={(c) => engine.setColor(c)} onwidth={(w) => engine.setWidth(w)} onpreview={(w) => engine.previewWidth(w)} />
+      <StyleControls choice={toolStyle(state)} layout="bar" onchange={(changes) => engine.applyStyle(changes)} onpreview={(w) => engine.previewWidth(w)} />
       <span class="divider"></span>
       <RecognitionSwitch {recognizing} {onrecognize} />
     {/if}
@@ -110,7 +95,7 @@
     padding: 4px;
   }
 
-  .choice {
+  .row :global(.tool-choice) {
     display: grid;
     place-items: center;
     width: 32px;
@@ -123,11 +108,11 @@
     cursor: pointer;
   }
 
-  .choice:hover {
+  .row :global(.tool-choice:hover) {
     background: var(--ui-hover);
   }
 
-  .choice[aria-pressed="true"] {
+  .row :global(.tool-choice[aria-pressed="true"]) {
     background: var(--ui-accent-soft);
     color: var(--ui-accent);
   }
@@ -138,7 +123,7 @@
     align-items: center;
   }
 
-  .words [aria-disabled="true"] {
+  .words :global([aria-disabled="true"]) {
     background: transparent;
     color: var(--ui-text-3);
     cursor: default;

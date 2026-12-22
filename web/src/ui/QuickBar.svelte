@@ -73,7 +73,7 @@
       }
       // Objects that are gone take their panels along.
       if (!bars.length && !popovers.length) return;
-      const present = new Set(engine.getObjects().map((o) => o.id));
+      const present = new Set(engine.getObjectIds());
       if (bars.some((b) => b.ids.some((id) => !present.has(id)))) {
         bars = bars.flatMap((b) => {
           const ids = b.ids.filter((id) => present.has(id));

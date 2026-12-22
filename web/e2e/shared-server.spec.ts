@@ -1,7 +1,7 @@
 // What a server that runs for weeks does to a browser: a room that expired, a server without
 // a free room, a server with a smaller board, and an event stream the server closed (rooms
 // spec, with "Empty rooms expire", "A limit on the number of rooms", "Options for the board
-// limits" and "A stream that does not keep up is closed" of the server spec, and "The browser
+// limits" and "A stream that does not keep up is closed" of the room-server spec, and "The browser
 // checks a change against the room's limits" of the shared-board spec). The other browser tests share one server with its defaults; each test here
 // starts a server of its own, on a port the server picks, with the limits the test needs.
 import { FORMAT_VERSION } from "../src/engine/format";

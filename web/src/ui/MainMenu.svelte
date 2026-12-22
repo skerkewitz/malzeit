@@ -1,11 +1,14 @@
 <script lang="ts">
   // The menu at the top left of the board: open, save, export and a new board or room
   // (board-files, board-export, rooms specs), with the board's name beside it, renamed in place
-  // (inspector spec, "Rename the board"). Its last item shows the version and leads to /info.
+  // (page-layout spec, "Rename the board"). Its last item shows the version and leads to /info.
   import { BUILD, infoUrl } from "./build";
+  import Button from "./Button.svelte";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
+  import { keepFocus } from "./keepFocus";
   import { KEYS } from "./keys";
+  import Popup from "./Popup.svelte";
   import { tooltip } from "./tooltip";
 
   let {
@@ -49,7 +52,6 @@
   }
 
   let open = $state(false);
-  let root: HTMLDivElement | undefined = $state();
 
   let items: { label: string; icon: IconName; keys: string; run: () => void }[] = $derived([
     { label: "Open", icon: "open", keys: KEYS.open, run: onopen },
@@ -62,95 +64,43 @@
     open = false;
     run();
   }
-
-  function onWindowDown(e: PointerEvent): void {
-    if (open && root && !root.contains(e.target as Node)) open = false;
-  }
-
-  /** Escape closes the open menu wherever the focus is, since the menu button keeps the focus
-   * where it was, and does nothing else (page-layout spec, "The menu"). */
-  function onWindowKey(e: KeyboardEvent): void {
-    if (!open || e.key !== "Escape") return;
-    e.preventDefault();
-    e.stopPropagation();
-    open = false;
-  }
-
-  function onKey(e: KeyboardEvent): void {
-    if (!open) return;
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    const list = [...(root?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
-    const at = list.indexOf(document.activeElement as HTMLElement);
-    const next = e.key === "ArrowDown" ? (at + 1) % list.length : (at - 1 + list.length) % list.length;
-    list[next]?.focus();
-  }
-
-  // Keeps the focus where it is, so a click does not end the text being written through a
-  // lost focus.
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
 </script>
 
-<svelte:window onpointerdowncapture={onWindowDown} onkeydowncapture={onWindowKey} />
-
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="bar" bind:this={root} onkeydown={onKey}>
-  <button
-    type="button"
-    class="icon menu"
-    use:tooltip={{ label: "Main menu" }}
-    aria-label="Main menu"
-    aria-haspopup="menu"
-    aria-expanded={open}
-    onmousedown={keepFocus}
-    onclick={() => (open = !open)}
-  >
-    <Icon name="menu" />
-    <Icon name="chevronDown" size={12} />
-  </button>
-  <span class="divider"></span>
-  <input
-    class="name"
-    maxlength="200"
-    aria-label="Board name"
-    use:tooltip={{ label: "Board name", detail: "Click to rename" }}
-    spellcheck="false"
-    {placeholder}
-    bind:value={boardName}
-    onfocus={() => (naming = true)}
-    onblur={nameBlur}
-    onkeydown={nameKey}
-    oninput={() => onrename(boardName)}
-  />
-  {#if open}
-    <div class="popup" role="menu" aria-label="Main menu">
-      {#each items as item, i (item.label)}
-        {#if i === 3}<span class="separator" role="separator"></span>{/if}
-        <button type="button" role="menuitem" aria-label={item.label} onmousedown={keepFocus} onclick={() => choose(item.run)}>
-          <Icon name={item.icon} />
-          <span class="label">{item.label}{item.label === "Open" || item.label === "Export" ? "\u2026" : ""}</span>
-          <span class="keys">{item.keys}</span>
-        </button>
-      {/each}
-      <span class="separator" role="separator"></span>
-      <a
-        role="menuitem"
-        href={infoUrl(BUILD)}
-        target="_blank"
-        rel="noopener"
-        onmousedown={keepFocus}
-        onclick={() => (open = false)}
-      >
-        <Icon name="info" />
-        <span class="label">About malzeit</span>
-        <span class="keys">v{BUILD.version}</span>
-      </a>
-    </div>
-  {/if}
-</div>
+<Popup label="Main menu" bind:open class="main-bar" panelClass="main-menu">
+  {#snippet button(opener)}
+    <Button {...opener} class="main-btn" tip={{ label: "Main menu" }} icon="menu"><Icon name="chevronDown" size={12} /></Button>
+    <span class="divider"></span>
+    <input
+      class="name"
+      maxlength="200"
+      aria-label="Board name"
+      use:tooltip={{ label: "Board name", detail: "Click to rename" }}
+      spellcheck="false"
+      {placeholder}
+      bind:value={boardName}
+      onfocus={() => (naming = true)}
+      onblur={nameBlur}
+      onkeydown={nameKey}
+      oninput={() => onrename(boardName)}
+    />
+  {/snippet}
+  {#each items as item, i (item.label)}
+    {#if i === 3}<span role="separator"></span>{/if}
+    <Button role="menuitem" name={item.label} icon={item.icon} onclick={() => choose(item.run)}>
+      <span class="label">{item.label}{item.label === "Open" || item.label === "Export" ? "\u2026" : ""}</span>
+      <span class="keys">{item.keys}</span>
+    </Button>
+  {/each}
+  <span role="separator"></span>
+  <a role="menuitem" href={infoUrl(BUILD)} target="_blank" rel="noopener" onmousedown={keepFocus} onclick={() => (open = false)}>
+    <Icon name="info" />
+    <span class="label">About malzeit</span>
+    <span class="keys">v{BUILD.version}</span>
+  </a>
+</Popup>
 
 <style>
-  .bar {
+  :global(.main-bar) {
     position: absolute;
     top: 12px;
     left: 12px;
@@ -166,7 +116,7 @@
     user-select: none;
   }
 
-  .icon {
+  :global(.main-btn) {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -181,14 +131,9 @@
     cursor: pointer;
   }
 
-  .icon:hover:not(:disabled),
-  .menu[aria-expanded="true"] {
+  :global(.main-btn:hover),
+  :global(.main-btn[aria-expanded="true"]) {
     background: var(--ui-hover);
-  }
-
-  .icon:disabled {
-    color: var(--ui-text-3);
-    cursor: default;
   }
 
   .name {
@@ -229,39 +174,19 @@
     background: var(--ui-line);
   }
 
-  .popup {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    min-width: 220px;
-    padding: 4px;
+  :global(.main-menu) {
+    min-width: 228px;
     border-radius: var(--ui-panel-radius);
     background: var(--ui-menu);
     box-shadow: var(--ui-menu-shadow);
     color: var(--ui-menu-text);
   }
 
-  [role="menuitem"] {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    box-sizing: border-box;
-    width: 100%;
+  :global(.main-menu [role="menuitem"]) {
     height: var(--ui-control);
-    padding: 0 8px;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    text-decoration: none;
-    cursor: pointer;
   }
 
-  [role="menuitem"]:hover,
-  [role="menuitem"]:focus-visible {
-    outline: none;
+  :global(.main-menu [role="menuitem"]:is(:hover, :focus-visible)) {
     background: var(--ui-accent);
   }
 
@@ -274,14 +199,11 @@
     font-variant-numeric: tabular-nums;
   }
 
-  [role="menuitem"]:hover .keys {
+  :global([role="menuitem"]:hover) .keys {
     color: var(--ui-menu-text);
   }
 
-  .separator {
-    display: block;
-    height: 1px;
-    margin: 4px 0;
+  :global(.main-menu [role="separator"]) {
     background: var(--ui-menu-line);
   }
 </style>

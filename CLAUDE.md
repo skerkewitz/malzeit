@@ -39,8 +39,8 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
 - `web/`: the browser app. `web/src/engine/` is the canvas engine (no Svelte, no imports from
   `ui/`; `web/tests/engine-boundary.test.ts` checks it), with one file per
   type of object in `web/src/engine/objects/` (ADR-6HV0BV6Y). `web/src/room/` is the room's
-  side in the browser, in plain TypeScript: the session between the engine and the server, and
-  the transport (ADR-6HPH4VR6). `web/src/ui/` holds the Svelte components,
+  side in the browser, in plain TypeScript: the controller for sharing, joining and leaving, the
+  session between the engine and the server, and the transport (ADR-6HPH4VR6). `web/src/ui/` holds the Svelte components,
   `web/tests/` the Vitest tests, `web/e2e/` the browser tests (Playwright, against the Python
   server and the build; `npx playwright install chromium` once per machine). The build goes to
   `web/dist/`, which the server serves. `web/CLAUDE.md` says how the browser tests read the
@@ -121,7 +121,7 @@ The steps are the `sker-pr` skill. For this project:
   `./apmw install` and `cd web && npm ci` in it.
 - Verify: `python3 dev/verify.py`. It runs what CI runs (`.github/workflows/check.yml`), in
   CI's order, and stops at the first failure: the decision records, OpenSpec in CI's version,
-  ruff, the server tests, and in `web/` the types, dead code (knip), duplicate code (jscpd),
+  the requirements that comments cite (`dev/check_citations.py`), ruff, the server tests, and in `web/` the types, dead code (knip), duplicate code (jscpd),
   the scenarios without a browser test (`dev/check_scenarios.py`),
   the build, the licences of the packages in it (`dev/check_licences.py`), the unit tests, the
   release zip and the browser tests. It takes about a minute and a half, a minute of it the

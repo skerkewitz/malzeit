@@ -1,6 +1,6 @@
 """The short link of a room, from is.gd: the one request the server makes to another host, and
-only when it was started with --allow-short-links and --unsafe (server spec, "The short link of a
-room"; ADR-6HTEJJTC)."""
+only when it was started with --allow-short-links and --unsafe (room-server spec, "The short
+link of a room"; ADR-6HTEJJTC)."""
 
 from __future__ import annotations
 

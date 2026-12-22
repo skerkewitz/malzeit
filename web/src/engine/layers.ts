@@ -1,0 +1,339 @@
+// What the page shows of the board: two stacked canvases, drawn when something changed and never
+// on an idle page. The scene has the board's grid, the objects with the others' work in progress and
+// the grids of frames; the live layer has the active tool's preview, the selection and the others'
+// pointers, which change more often than the board does.
+import type { Board } from "./board";
+import type { Writing } from "./connectorText";
+import { deriveConnectors } from "./connectors";
+import type { Area, Other } from "./engine";
+import { frameAt, isFrame } from "./frames";
+import { bands, shown, type LayoutGrid } from "./layoutGrid";
+import { fixedUnit } from "./align";
+import type { DiagramLook } from "./painter";
+import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
+import { drawObject, type PictureLook } from "./render";
+import type { Selection } from "./selection";
+import { drawGrid, gridStep, SNAP_REACH, type GridLines, type GridsAt, type SnapTargets } from "./snap";
+import { rewidened, widthOf } from "./style";
+import type { Measure } from "./text";
+import { drawSelection } from "./tools/handles";
+import type { Tool } from "./tools/tool";
+import { bounds } from "./transform";
+import type { BoardObject, FrameObject, View } from "./types";
+
+export interface LayersContext {
+  readonly board: Board;
+  readonly selection: Selection;
+  /** The objects being written in a field, which show without their text. */
+  readonly editing: ReadonlySet<string>;
+  measure: Measure;
+  view(): View;
+  /** The active tool, for its preview. */
+  tool(): Tool;
+  /** Which text of the connector `id` is being written; null for none. */
+  writing(id: string): Writing | null;
+  /** Whether aligning leaves the object picked first in place, so that it is marked. */
+  keepFirst(): boolean;
+  diagram: DiagramLook;
+  picture: PictureLook;
+}
+
+/** Where the canvas is in the window, in CSS pixels, and how many pixels of the screen one has. */
+export interface CanvasSize {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  dpr: number;
+}
+
+export interface Layers {
+  /** The upper canvas, which takes the pointer. */
+  readonly canvas: HTMLCanvasElement;
+  /** The current size, the same object all the time. */
+  readonly size: Readonly<CanvasSize>;
+  /** The objects changed: draws the scene with the next frame. */
+  sceneChanged(): void;
+  /** The tool's preview, the selection or a pointer changed: draws the live layer. */
+  liveChanged(): void;
+  /** The part of the board the canvas shows. */
+  visibleArea(): Area;
+  /** The grids to snap to at a point: those of the frame there, or the board's, which is also that
+   * of frames themselves (`ofBoard`). */
+  gridFor(ofBoard: boolean): SnapTargets["grid"];
+  /** Shows the objects `ids` at `width` without changing them; null ends it. */
+  previewWidth(width: number | null, ids: Iterable<string>): void;
+  setOthers(others: Other[]): void;
+  /** Calls `listener` after every frame that drew something. Returns a function to stop. */
+  onDrawn(listener: () => void): () => void;
+  destroy(): void;
+}
+
+function makeCanvas(): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", display: "block" });
+  return canvas;
+}
+
+/** Puts the canvases into `container` and keeps them at its size. */
+export function createLayers(container: HTMLElement, context: LayersContext): Layers {
+  const { board, selection, editing, measure } = context;
+  const size: CanvasSize = { left: 0, top: 0, width: 0, height: 0, dpr: 1 };
+  const drawnListeners = new Set<() => void>();
+  let others: Other[] = [];
+  /** Where each other person's pointer is drawn: it glides towards where it is. */
+  const glide = new Map<string, { x: number; y: number }>();
+  let lastLiveFrame = 0;
+  let sceneDirty = true;
+  let liveDirty = true;
+  let frame = 0;
+  /** The width the width control shows while it is dragged, and on what. */
+  let widthShown: { width: number; ids: Set<string> } | null = null;
+
+  const scene = makeCanvas();
+  const live = makeCanvas();
+  live.style.touchAction = "none";
+  container.append(scene, live);
+  const sceneCtx = scene.getContext("2d")!;
+  // desynchronized lowers the delay between drawing and the screen where browsers support it.
+  const liveCtx = (live.getContext("2d", { desynchronized: true }) ?? live.getContext("2d"))!;
+
+  function resize(): void {
+    const rect = container.getBoundingClientRect();
+    Object.assign(size, { left: rect.left, top: rect.top, width: rect.width, height: rect.height, dpr: window.devicePixelRatio || 1 });
+    for (const canvas of [scene, live]) {
+      canvas.width = Math.max(1, Math.round(size.width * size.dpr));
+      canvas.height = Math.max(1, Math.round(size.height * size.dpr));
+    }
+    sceneDirty = liveDirty = true;
+    schedule();
+  }
+
+  function schedule(): void {
+    if (!frame) frame = requestAnimationFrame(render);
+  }
+
+  function sceneChanged(): void {
+    sceneDirty = true;
+    schedule();
+  }
+
+  function liveChanged(): void {
+    liveDirty = true;
+    schedule();
+  }
+
+  function render(): void {
+    frame = 0;
+    const drew = sceneDirty || liveDirty;
+    draw();
+    if (drew) for (const listener of drawnListeners) listener();
+  }
+
+  function draw(): void {
+    const view = context.view();
+    if (sceneDirty) {
+      sceneDirty = false;
+      prepare(sceneCtx);
+      const grid = boardGrid();
+      if (grid) drawGrid(sceneCtx, visibleArea(), grid, view.zoom, size.dpr);
+      // What the others are drawing, dragging or erasing shows in place (shared-board spec).
+      const replaced = new Map<string, BoardObject>();
+      const hidden = new Set<string>();
+      for (const other of others) {
+        for (const o of other.progress.objects) replaced.set(o.id, o);
+        for (const id of other.progress.hidden) hidden.add(id);
+      }
+      // How connectors are drawn follows from the objects as drawn, also while they are dragged.
+      deriveConnectors(
+        board.objects.map((o) => replaced.get(o.id) ?? o).concat([...replaced.values()].filter((o) => !board.objects.some((b) => b.id === o.id))),
+        measure,
+      );
+      const drawIt = (shown: BoardObject, withoutText: boolean | Writing = false) => {
+        const o = widthShown && widthShown.ids.has(shown.id) ? rewidened(shown, widthShown.width) : shown;
+        drawObject(sceneCtx, o, measure, withoutText, context.diagram, context.picture, view.zoom);
+        if (isFrame(o)) drawFrameGrid(o);
+      };
+      const drawAll = (objects: readonly BoardObject[]) => {
+        for (const object of objects) {
+          const theirs = replaced.get(object.id);
+          replaced.delete(object.id);
+          if (hidden.has(object.id)) continue;
+          // An object being written in a field: a text is left out, the others drawn without theirs.
+          if (!editing.has(object.id)) drawIt(theirs ?? object);
+          else if (object.type !== "text") drawIt(object, context.writing(object.id) ?? true);
+        }
+      };
+      // The frames first, those the others are drawing included: they lie below everything.
+      const above = board.objects.findIndex((o) => !isFrame(o));
+      const frames = above < 0 ? board.objects.length : above;
+      drawAll(board.objects.slice(0, frames));
+      for (const o of [...replaced.values()].filter(isFrame)) {
+        replaced.delete(o.id);
+        drawIt(o);
+      }
+      drawAll(board.objects.slice(frames));
+      for (const o of replaced.values()) drawIt(o);
+    }
+    if (liveDirty) {
+      liveDirty = false;
+      prepare(liveCtx);
+      context.tool().preview(liveCtx);
+      drawSelection(liveCtx, board.objects, selection, context.keepFirst() ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom);
+      drawPointers();
+    }
+  }
+
+  /** Draws the visible grids of `o` in their order over what of it is in view, inside its edge:
+   * squares as lines, columns and rows as bands (frames spec, "How a frame's grids look"). */
+  function drawFrameGrid(o: FrameObject): void {
+    const view = context.view();
+    const grids = shown(o.grids);
+    if (!grids.length) return;
+    const area = visibleArea();
+    const inset = 1 / view.zoom;
+    const x = Math.max(area.x, o.x + inset);
+    const y = Math.max(area.y, o.y + inset);
+    const w = Math.min(area.x + area.w, o.x + o.w - inset) - x;
+    const h = Math.min(area.y + area.h, o.y + o.h - inset) - y;
+    if (w > 0 && h > 0) for (const grid of grids) drawLayoutGrid(o, grid, { x, y, w, h });
+  }
+
+  function drawLayoutGrid(o: FrameObject, grid: LayoutGrid, clip: Area): void {
+    const { zoom } = context.view();
+    if (grid.kind === "squares") {
+      drawGrid(sceneCtx, clip, { step: gridStep(grid.step, zoom), x: o.x, y: o.y }, zoom, size.dpr, grid.color, grid.opacity);
+      return;
+    }
+    const ctx = sceneCtx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(clip.x, clip.y, clip.w, clip.h);
+    ctx.clip();
+    ctx.fillStyle = grid.color;
+    ctx.globalAlpha = grid.opacity;
+    if (grid.kind === "columns") for (const [a, b] of bands(grid, o.x, o.w)) ctx.fillRect(a, o.y, b - a, o.h);
+    else for (const [a, b] of bands(grid, o.y, o.h)) ctx.fillRect(o.x, a, o.w, b - a);
+    ctx.restore();
+  }
+
+  /** Draws the others' pointers in screen pixels, gliding each towards its latest place, and
+   * asks for another frame while one is still on its way. */
+  function drawPointers(): void {
+    const view = context.view();
+    const now = performance.now();
+    const dt = lastLiveFrame ? Math.min(100, now - lastLiveFrame) : 16;
+    lastLiveFrame = now;
+    const step = 1 - Math.exp(-dt / POINTER_GLIDE);
+    let moving = false;
+    liveCtx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
+    for (const other of others) {
+      const o = other.editing === null ? undefined : board.objects.find((b) => b.id === other.editing);
+      if (!o) continue;
+      const box = bounds(o, measure);
+      drawWriting(liveCtx, { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom, w: box.w * view.zoom, h: box.h * view.zoom }, other.name, other.color);
+    }
+    for (const other of others) {
+      if (!other.pointer) {
+        glide.delete(other.id);
+        continue;
+      }
+      let at = glide.get(other.id);
+      if (!at) glide.set(other.id, (at = { ...other.pointer }));
+      at.x += (other.pointer.x - at.x) * step;
+      at.y += (other.pointer.y - at.y) * step;
+      if (Math.hypot(other.pointer.x - at.x, other.pointer.y - at.y) * view.zoom > 0.5) moving = true;
+      else Object.assign(at, other.pointer);
+      drawPointer(liveCtx, (at.x - view.x) * view.zoom, (at.y - view.y) * view.zoom, other.name, other.color);
+    }
+    if (moving) {
+      liveDirty = true;
+      schedule();
+    } else lastLiveFrame = 0;
+  }
+
+  /** Clears the context and maps canvas units to device pixels for the current view. */
+  function prepare(ctx: CanvasRenderingContext2D): void {
+    const view = context.view();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    const scale = size.dpr * view.zoom;
+    ctx.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
+  }
+
+  // --- the grids and what is in view ----------------------------------------------------
+
+  /** The board's grid as it shows, or null while it is off. */
+  function boardGrid(): GridLines | null {
+    const grid = board.grid();
+    return grid.on ? { step: gridStep(grid.step, context.view().zoom), x: 0, y: 0 } : null;
+  }
+
+  /** The visible grids of `frame` to snap to: its finest squares, from its top left corner, and
+   * the edges of its columns and rows (frames spec). */
+  function frameGrids(frame: FrameObject): GridsAt {
+    const { zoom } = context.view();
+    const grids = shown(frame.grids);
+    const steps = grids.flatMap((g) => (g.kind === "squares" ? [g.step] : []));
+    const edges = (kind: "columns" | "rows") =>
+      grids.flatMap((g) => (g.kind === kind ? bands(g, kind === "columns" ? frame.x : frame.y, kind === "columns" ? frame.w : frame.h).flat() : []));
+    return {
+      squares: steps.length ? { step: gridStep(Math.min(...steps), zoom), x: frame.x, y: frame.y } : null,
+      lines: { x: edges("columns"), y: edges("rows") },
+      reach: SNAP_REACH / zoom,
+    };
+  }
+
+  function gridFor(ofBoard: boolean): SnapTargets["grid"] {
+    return (x, y) => {
+      const frame = ofBoard ? null : frameAt(board.objects, x, y);
+      return frame ? frameGrids(frame) : { squares: boardGrid(), lines: { x: [], y: [] }, reach: 0 };
+    };
+  }
+
+  function visibleArea(): Area {
+    const view = context.view();
+    return { x: view.x, y: view.y, w: size.width / view.zoom, h: size.height / view.zoom };
+  }
+
+  const observer = new ResizeObserver(resize);
+  observer.observe(container);
+  // The device pixel ratio changes with the browser's zoom and when the window moves to
+  // another screen; the container's size does not always change with it.
+  window.addEventListener("resize", resize);
+  resize();
+
+  return {
+    canvas: live,
+    size,
+    sceneChanged,
+    liveChanged,
+    visibleArea,
+    gridFor,
+    previewWidth(width, ids) {
+      const next = width === null ? null : widthOf(width);
+      if (next === null && widthShown === null) return;
+      widthShown = next === null ? null : { width: next, ids: new Set(ids) };
+      sceneChanged();
+    },
+    setOthers(next) {
+      // A pointer that moved redraws only the live layer; the board waits for work in progress.
+      if (progressChanged(others, next)) sceneDirty = true;
+      others = next;
+      for (const id of glide.keys()) if (!others.some((o) => o.id === id)) glide.delete(id);
+      liveChanged();
+    },
+    onDrawn(listener) {
+      drawnListeners.add(listener);
+      return () => drawnListeners.delete(listener);
+    },
+    destroy() {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", resize);
+      drawnListeners.clear();
+      scene.remove();
+      live.remove();
+    },
+  };
+}

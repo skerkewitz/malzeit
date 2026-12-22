@@ -2,7 +2,7 @@
 // in a second line (page-layout spec, "Tooltips"). `use:tooltip={{ label, key, detail }}` on the
 // control; there is one tooltip on the page, which shows for the control under the pointer or
 // with the keyboard focus. It is a manual popover, so it also shows over an open dialog.
-// `tipAt` shows it for a place on the board, such as a link in a note (sticky-notes spec,
+// `tipAt` shows it for a place on the board, such as a link in a note (formatted-text spec,
 // "Opening a link").
 import type { Action } from "svelte/action";
 import { tipPlace } from "./placement";
@@ -140,13 +140,14 @@ function make(): void {
 window.addEventListener("pointerdown", () => (pressing = true), true);
 for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => (pressing = false), true);
 
-export const tooltip: Action<HTMLElement, Tip> = (node, first) => {
+/** Without a tip there is no tooltip, for a button whose words say it all. */
+export const tooltip: Action<HTMLElement, Tip | undefined> = (node, first) => {
   let tip = first;
   const enter = (e: PointerEvent) => {
-    if (e.pointerType !== "touch" && e.buttons === 0) start(anchorOf(node), tip);
+    if (tip && e.pointerType !== "touch" && e.buttons === 0) start(anchorOf(node), tip);
   };
   const focus = () => {
-    if (!pressing && node.matches(":focus-visible")) start(anchorOf(node), tip);
+    if (tip && !pressing && node.matches(":focus-visible")) start(anchorOf(node), tip);
   };
   const leave = () => {
     if (current?.node === node) hide();
@@ -157,9 +158,10 @@ export const tooltip: Action<HTMLElement, Tip> = (node, first) => {
   node.addEventListener("blur", leave);
   return {
     update(next) {
-      const same = next.label === tip.label && next.key === tip.key && next.detail === tip.detail;
+      const same = next?.label === tip?.label && next?.key === tip?.key && next?.detail === tip?.detail;
       tip = next;
       if (same || current?.node !== node) return;
+      if (!tip) return hide();
       fill(node, tip);
       if (shown) place(current);
     },
