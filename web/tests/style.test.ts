@@ -26,7 +26,7 @@ describe("style", () => {
 
 });
 
-describe("remarked (sticky-notes spec, 'Markdown switch')", () => {
+describe("remarked (formatted-text spec, 'Markdown switch')", () => {
   const note: BoardObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "**a**", color: "#ffec99" };
 
   it("turns Markdown on and off for notes, leaving the property out when off", () => {

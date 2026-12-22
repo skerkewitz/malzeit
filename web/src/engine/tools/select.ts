@@ -54,7 +54,7 @@ type Drag =
    * the opposite one, `anchor` (images spec, "Cropping"). */
   | { kind: "picture"; start: Point; original: ImageObject; at: Box; corner: Point | null; anchor: Point }
   /** Ctrl or Cmd pressed on a link or a box in a text: a release within a click opens or ticks it
-   * (sticky-notes spec, "Opening a link" and "Ticking a box"). */
+   * (formatted-text spec, "Opening a link" and "Ticking a box"). */
   | { kind: "target"; start: Point; target: TextTarget }
   | { kind: "box"; start: Point; end: Point; add: boolean }
   | { kind: "lasso"; points: number[]; add: boolean };

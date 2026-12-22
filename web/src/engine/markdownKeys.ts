@@ -1,4 +1,4 @@
-// Keys that help with Markdown while a note is open for writing (sticky-notes spec,
+// Keys that help with Markdown while a note is open for writing (formatted-text spec,
 // "Formatting keys while writing", "Formatting several lines", "Lists continue on Enter").
 // `keyEdit` says what a key does to the text and its selection, without the DOM; `applyEdit`
 // makes that one step of the text field's own undo (ADR-6HVZZK1N).

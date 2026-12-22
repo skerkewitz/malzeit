@@ -2,7 +2,7 @@
 // in a second line (page-layout spec, "Tooltips"). `use:tooltip={{ label, key, detail }}` on the
 // control; there is one tooltip on the page, which shows for the control under the pointer or
 // with the keyboard focus. It is a manual popover, so it also shows over an open dialog.
-// `tipAt` shows it for a place on the board, such as a link in a note (sticky-notes spec,
+// `tipAt` shows it for a place on the board, such as a link in a note (formatted-text spec,
 // "Opening a link").
 import type { Action } from "svelte/action";
 import { tipPlace } from "./placement";

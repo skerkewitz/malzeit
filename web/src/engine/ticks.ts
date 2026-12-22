@@ -1,4 +1,4 @@
-// Ticking the boxes of a checklist (sticky-notes spec, "Ticking a box"; ADR-6HX080GS, ADR-6HXAY505). A tick
+// Ticking the boxes of a checklist (formatted-text spec, "Ticking a box"; ADR-6HX080GS, ADR-6HXAY505). A tick
 // changes one line of a text, and the text is one property that the last change wins. So a tick
 // is kept beside the text it gave, on its patch, and put on whatever text the object has by then:
 // when it is undone, and when a colleague's text arrives while it is on its way.

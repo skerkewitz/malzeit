@@ -208,7 +208,7 @@ export interface Engine {
   setTextSize(size: number): void;
   /** How the text of the selected shapes fits. */
   setTextFit(fit: TextFit): void;
-  /** Markdown on or off for the selected notes, the open note and new notes (sticky-notes spec). */
+  /** Markdown on or off for the selected notes, the open note and new notes (formatted-text spec). */
   setNoteMarkdown(on: boolean): void;
   /** Markdown on or off for the selected shapes, connectors and texts and for new ones, a text being written
    * for the first time included (shape-text and text-tool specs). */
@@ -338,7 +338,7 @@ export interface Engine {
    * to stop. */
   onOpenDiagramEditor(listener: DiagramEditorListener): () => void;
   /** Tells the link or the box of a checklist the pointer rests on, with its place in the page's
-   * coordinates, or null when it leaves it, for the tooltip (sticky-notes spec, "Opening a
+   * coordinates, or null when it leaves it, for the tooltip (formatted-text spec, "Opening a
    * link" and "What the pointer shows on a box"). */
   onTargetHover(listener: (hover: TargetHover | null) => void): () => void;
   /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. */

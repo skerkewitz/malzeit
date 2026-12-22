@@ -1,4 +1,4 @@
-// Ticking the boxes of a checklist in a Markdown note (sticky-notes spec, "Ticking a box";
+// Ticking the boxes of a checklist in a Markdown note (formatted-text spec, "Ticking a box";
 // ADR-6HX080GS), alone and with two people in a room.
 import { Board, expect as expectAlone, test as alone } from "./fixtures";
 import { MindmapPage, TRIP } from "./mindmaps";
