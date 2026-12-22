@@ -1,0 +1,16 @@
+import type { IconName } from "./icons";
+
+/** One of a few values to choose from, for ChoiceRow.svelte and ChoiceMenu.svelte. */
+export interface Choice<T extends string | number = string> {
+  value: T;
+  name: string;
+  icon?: IconName;
+  /** A colour shown as a swatch; "none" for a crossed-out one. */
+  swatch?: string;
+  /** Its key: at the end of the line in a menu, in the tooltip in a row. */
+  key?: string;
+  /** The second line of its tooltip in a row. */
+  detail?: string;
+  /** Its name for screen readers in a row, when `name` alone does not say enough. */
+  spoken?: string;
+}

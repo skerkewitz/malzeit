@@ -7,9 +7,10 @@
   // The layout grids of a frame, to add, change, hide and remove (frames spec, quick-bar spec
   // "Grids popover", inspector spec "Frame details"). Used by the Grids popover and the
   // inspector; each change gives the frame its whole new list, one step in the history.
-  import { COLORS, MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, GRID_STEPS, withKind, type Engine, type GridAlign, type GridKind, type LayoutGrid } from "../engine";
-  import Icon from "./Icon.svelte";
-  import { tooltip } from "./tooltip";
+  import { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, GRID_STEPS, withKind, type Engine, type GridAlign, type GridKind, type LayoutGrid } from "../engine";
+  import Button from "./Button.svelte";
+  import ChoiceRow from "./ChoiceRow.svelte";
+  import { LINE_COLORS } from "./styleLists";
 
   let { engine, frame }: { engine: Engine; frame: { id: string; grids: readonly LayoutGrid[] } } = $props();
 
@@ -66,9 +67,6 @@
     const value = numberIn(field, Math.round(grid.opacity * 100), 0, 100);
     if (value !== null) change(i, { ...grid, opacity: value / 100 });
   }
-
-  // Keeps the focus where it is, as the quick bar's buttons do.
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
 </script>
 
 {#snippet number(i: number, key: "count" | "gutter" | "margin" | "size" | "offset", label: string, value: number)}
@@ -87,37 +85,18 @@
             <option value={k.value}>{k.name}</option>
           {/each}
         </select>
-        <button
-          type="button"
+        <Button
           class="ui-icon-btn ui-small"
-          use:tooltip={{ label: grid.hidden ? "Show grid" : "Hide grid" }}
-          aria-label={grid.hidden ? "Show grid" : "Hide grid"}
+          tip={{ label: grid.hidden ? "Show grid" : "Hide grid" }}
+          icon={grid.hidden ? "eyeOff" : "eye"}
+          iconSize={15}
           aria-pressed={!!grid.hidden}
-          onmousedown={keepFocus}
           onclick={() => toggle(i)}
-        >
-          <Icon name={grid.hidden ? "eyeOff" : "eye"} size={15} />
-        </button>
-        <button type="button" class="ui-icon-btn ui-small" use:tooltip={{ label: "Remove grid" }} aria-label="Remove grid" onmousedown={keepFocus} onclick={() => setGrids(frame.grids.filter((_, j) => j !== i))}>
-          <Icon name="minus" size={15} />
-        </button>
+        />
+        <Button class="ui-icon-btn ui-small" tip={{ label: "Remove grid" }} icon="minus" iconSize={15} onclick={() => setGrids(frame.grids.filter((_, j) => j !== i))} />
       </div>
       <div class="look">
-        <div class="ui-swatches" role="group" aria-label="Grid colour">
-          {#each COLORS as c (c.value)}
-            <button
-              type="button"
-              class="ui-swatch"
-              use:tooltip={{ label: c.name }}
-              aria-label={c.name}
-              aria-pressed={grid.color === c.value}
-              onmousedown={keepFocus}
-              onclick={() => change(i, { ...grid, color: c.value })}
-            >
-              <span style:background={c.value}></span>
-            </button>
-          {/each}
-        </div>
+        <ChoiceRow look="swatches" label="Grid colour" items={LINE_COLORS} selected={grid.color} onpick={(color) => change(i, { ...grid, color })} />
         <input class="ui-field opacity" type="number" inputmode="numeric" aria-label="Opacity" value={Math.round(grid.opacity * 100)} onchange={(e) => setOpacity(i, e.currentTarget)} /><span class="unit">%</span>
       </div>
       {#if grid.kind === "squares"}
@@ -148,9 +127,7 @@
     </div>
   {/each}
   {#if frame.grids.length < MAX_GRIDS}
-    <button type="button" class="ui-button" onmousedown={keepFocus} onclick={() => setGrids([...frame.grids, newGrid()])}>
-      <Icon name="plus" size={14} />Add grid
-    </button>
+    <Button class="ui-button" icon="plus" iconSize={14} text="Add grid" onclick={() => setGrids([...frame.grids, newGrid()])} />
   {/if}
 </div>
 

@@ -5,7 +5,7 @@
 <script lang="ts">
   // What to export and how (board-export spec, "Export dialog"). Escape cancels. The answer is
   // given inside the click, so that copying to the clipboard counts as the user's action.
-  import { onMount } from "svelte";
+  import Dialog from "./Dialog.svelte";
   import type { Background } from "../engine";
 
   let {
@@ -14,38 +14,31 @@
     canCopy,
     onanswer,
   }: { selected: number; background: Background; canCopy: boolean; onanswer: (action: ExportAction | null) => void } = $props();
-  let dialog: HTMLDialogElement | undefined = $state();
-
-  onMount(() => dialog?.showModal());
-
-  function answer(action: ExportAction | null): void {
-    dialog?.close();
-    onanswer(action);
-  }
 </script>
 
-<dialog class="ui-dialog" bind:this={dialog} aria-labelledby="export-title" oncancel={(e) => { e.preventDefault(); answer(null); }}>
-  <h2 id="export-title">Export</h2>
-  <p class="what">
-    {selected === 0 ? "The whole board" : selected === 1 ? "The selected object" : `The ${selected} selected objects`}
-  </p>
-  <fieldset>
-    <legend>Background</legend>
-    <label><input type="radio" name="background" value="white" bind:group={background} /> White</label>
-    <label><input type="radio" name="background" value="transparent" bind:group={background} /> Transparent</label>
-  </fieldset>
-  <div class="buttons">
-    <button type="button" onclick={() => answer(null)}>Cancel</button>
-    {#if canCopy}
-      <button type="button" onclick={() => answer("copy")}>Copy image</button>
-    {/if}
-    <button type="button" onclick={() => answer("svg")}>Download SVG</button>
-    <button type="button" class="primary" onclick={() => answer("png")}>Download PNG</button>
-  </div>
-</dialog>
+<Dialog title="Export" class="ui-dialog export" onescape={null} {onanswer}>
+  {#snippet children(answer)}
+    <p class="what">
+      {selected === 0 ? "The whole board" : selected === 1 ? "The selected object" : `The ${selected} selected objects`}
+    </p>
+    <fieldset>
+      <legend>Background</legend>
+      <label><input type="radio" name="background" value="white" bind:group={background} /> White</label>
+      <label><input type="radio" name="background" value="transparent" bind:group={background} /> Transparent</label>
+    </fieldset>
+    <div class="buttons">
+      <button type="button" onclick={() => answer(null)}>Cancel</button>
+      {#if canCopy}
+        <button type="button" onclick={() => answer("copy")}>Copy image</button>
+      {/if}
+      <button type="button" onclick={() => answer("svg")}>Download SVG</button>
+      <button type="button" class="primary" onclick={() => answer("png")}>Download PNG</button>
+    </div>
+  {/snippet}
+</Dialog>
 
 <style>
-  dialog {
+  :global(.ui-dialog.export) {
     max-width: 480px;
   }
 

@@ -182,7 +182,20 @@ Ask, in this order:
    that loses nothing. A remark about a field being written in, such as "Anna changed this
    text", goes in a line just above the field.
 
-Every control gets a tooltip (`use:tooltip` in `web/src/ui/tooltip.ts`), never a `title`.
+Build it from the shared components in `web/src/ui/`, so that it behaves like the others:
+
+- `Button.svelte` is every button on the controls: an icon or a text with its tooltip. A click on it
+  leaves the focus where it is, so that it does not end a text being written.
+- `ChoiceRow.svelte` is a choice of one value out of a few with all of them in sight, as segments,
+  swatches or loose icons. `ChoiceMenu.svelte` is the same choice behind one button. Both take a list
+  of `Choice`; the lists of colours, shapes, heads and the other styles are in `styleLists.ts`.
+- `Popup.svelte` is whatever drops from a button, such as a menu or the width. It decides whether it
+  opens below or above, closes on Escape and on a press elsewhere, and moves through a menu's items
+  with the arrow keys.
+- `Dialog.svelte` is a modal dialog: its title, its opening and closing, and the answer Escape gives.
+
+Every control gets a tooltip, never a `title`: `tip` on a `Button`, and `use:tooltip` from
+`web/src/ui/tooltip.ts` on what is no button.
 Something on the board that does more than its object, such as a link in a note, gets the same
 tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link
 (ADR-6HWPPGJK) and ticks a box of a checklist (ADR-6HX080GS), so that a plain click still picks

@@ -36,7 +36,7 @@
   import type { Person } from "../room/session";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import { copyText } from "./copy";
-  import Icon from "./Icon.svelte";
+  import Button from "./Button.svelte";
   import { KEYS } from "./keys";
   import { tooltip } from "./tooltip";
   import FrameFields from "./FrameFields.svelte";
@@ -178,18 +178,16 @@
 
 {#snippet share()}
   {#if inRoom}
-    <button type="button" class="share" use:tooltip={{ label: "Share", detail: "Shows the room's link to send" }} onclick={onlink}><Icon name="link" size={14} />Share</button>
+    <Button class="share" tip={{ label: "Share", detail: "Shows the room's link to send" }} icon="link" iconSize={14} text="Share" onclick={onlink} takesFocus />
   {:else}
-    <button type="button" class="share" use:tooltip={{ label: "Share", detail: "Turns the board into a room" }} onclick={onshare}><Icon name="link" size={14} />Share</button>
+    <Button class="share" tip={{ label: "Share", detail: "Turns the board into a room" }} icon="link" iconSize={14} text="Share" onclick={onshare} takesFocus />
   {/if}
 {/snippet}
 
 {#snippet linkRow(id: string, link: string, label: string, tip: string)}
   <div class="link">
     <input {id} class="ui-field" readonly value={link} aria-label={label} onfocus={(e) => e.currentTarget.select()} />
-    <button type="button" class="ui-button" use:tooltip={{ label: tip }} onclick={() => copy(link, document.getElementById(id) as HTMLInputElement)}
-      >{copied === link ? "Copied" : "Copy"}</button
-    >
+    <Button class="ui-button" tip={{ label: tip }} text={copied === link ? "Copied" : "Copy"} onclick={() => copy(link, document.getElementById(id) as HTMLInputElement)} takesFocus />
   </div>
 {/snippet}
 
@@ -197,7 +195,7 @@
   {#if collapsed}
     {#if inRoom}<PeopleRow {people} {you} {following} {onfollow} />{/if}
     {@render share()}
-    <button type="button" class="ui-icon-btn quiet" use:tooltip={{ label: "Show the inspector" }} aria-label="Expand inspector" onclick={toggle}><Icon name="panel" /></button>
+    <Button class="ui-icon-btn quiet" tip={{ label: "Show the inspector" }} name="Expand inspector" icon="panel" onclick={toggle} takesFocus />
   {:else}
     <header>
       {#if inRoom}
@@ -207,7 +205,7 @@
       {/if}
       <span class="spacer"></span>
       {@render share()}
-      <button type="button" class="ui-icon-btn quiet" use:tooltip={{ label: "Hide the inspector" }} aria-label="Collapse inspector" onclick={toggle}><Icon name="panel" /></button>
+      <Button class="ui-icon-btn quiet" tip={{ label: "Hide the inspector" }} name="Collapse inspector" icon="panel" onclick={toggle} takesFocus />
     </header>
 
     <div class="sections">
@@ -217,7 +215,7 @@
             <h3 class="ui-title">Locked</h3>
             <span class="muted">{count === 1 ? "1 object" : `${count} objects`}</span>
           </div>
-          <button type="button" class="ui-button" use:tooltip={{ label: "Unlock", key: KEYS.lock }} onclick={() => engine.arrange("unlock")}><Icon name="unlock" size={14} />Unlock</button>
+          <Button class="ui-button" tip={{ label: "Unlock", key: KEYS.lock }} icon="unlock" iconSize={14} text="Unlock" onclick={() => engine.arrange("unlock")} takesFocus />
           <p class="ui-hint">Locked objects stay as they are until you unlock them.</p>
         </section>
       {:else if count > 0}
@@ -255,16 +253,14 @@
             <h3 class="ui-title">Align</h3>
             <div class="align" role="group" aria-label="Align">
               {#each ALIGN_ITEMS as item (item.command)}
-                <button
-                  type="button"
+                <Button
                   class="ui-icon-btn"
-                  use:tooltip={{ label: item.label, key: item.keys }}
-                  aria-label={item.label}
+                  tip={{ label: item.label, key: item.keys }}
+                  icon={item.icon}
                   disabled={es.selection.alignable < item.needs}
                   onclick={() => engine.align(item.command)}
-                >
-                  <Icon name={item.icon} />
-                </button>
+                  takesFocus
+                />
               {/each}
             </div>
             <label class="check-row" use:tooltip={{ label: KEEP_FIRST.label, detail: KEEP_FIRST.detail }}>
@@ -298,9 +294,7 @@
             {#if diagram.error}
               <pre class="error" role="status">{diagram.error}</pre>
             {/if}
-            <button type="button" class="ui-button" use:tooltip={{ label: "Open editor", detail: "Edits the source in a larger window" }} onclick={() => diagram && oneditor(diagram.id)}>
-              <Icon name="edit" size={14} />Open editor
-            </button>
+            <Button class="ui-button" tip={{ label: "Open editor", detail: "Edits the source in a larger window" }} icon="edit" iconSize={14} text="Open editor" onclick={() => diagram && oneditor(diagram.id)} takesFocus />
           </section>
         {:else if image}
           <section>
@@ -310,7 +304,7 @@
         {:else if strokes}
           <section>
             <h3 class="ui-title">Shapes</h3>
-            <button type="button" class="ui-button" use:tooltip={{ label: "Tidy up", detail: "Turns strokes that look like shapes into shapes" }} onclick={tidyUp}>Tidy up</button>
+            <Button class="ui-button" tip={{ label: "Tidy up", detail: "Turns strokes that look like shapes into shapes" }} text="Tidy up" onclick={tidyUp} takesFocus />
             {#if nothingFound}
               <p class="ui-hint" role="status">No shape found.</p>
             {/if}
@@ -343,8 +337,8 @@
               {@render linkRow("room-short-link", shortLink, "Short link", "Copy the short link")}
             {/if}
             <div class="pair">
-              <button type="button" class="ui-button" use:tooltip={{ label: "New room", detail: "Leaves this one and starts an empty one" }} onclick={onnew}><Icon name="newBoard" size={14} />New room</button>
-              <button type="button" class="ui-button" aria-label="Leave" use:tooltip={{ label: "Leave the room", detail: "Goes back to your own board" }} onclick={onleave}><Icon name="leave" size={14} />Leave</button>
+              <Button class="ui-button" tip={{ label: "New room", detail: "Leaves this one and starts an empty one" }} icon="newBoard" iconSize={14} text="New room" onclick={onnew} takesFocus />
+              <Button class="ui-button" tip={{ label: "Leave the room", detail: "Goes back to your own board" }} icon="leave" iconSize={14} text="Leave" onclick={onleave} takesFocus />
             </div>
           </section>
         {/if}
@@ -375,7 +369,7 @@
     accent-color: var(--ui-accent);
   }
 
-  .align .ui-icon-btn {
+  .align :global(.ui-icon-btn) {
     min-width: 0;
     padding: 0;
     width: 26px;
@@ -426,7 +420,7 @@
     color: var(--ui-text-3);
   }
 
-  .quiet {
+  .inspector :global(.quiet) {
     color: var(--ui-text-2);
   }
 
@@ -455,7 +449,7 @@
   }
 
   /* Quiet: the accent only in the text, until the pointer is on it. */
-  .share {
+  .inspector :global(.share) {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -470,7 +464,7 @@
     cursor: pointer;
   }
 
-  .share:hover {
+  .inspector :global(.share:hover) {
     background: var(--ui-accent-soft);
   }
 
@@ -522,7 +516,7 @@
     text-overflow: ellipsis;
   }
 
-  .link .ui-button {
+  .link :global(.ui-button) {
     min-width: 58px;
   }
 

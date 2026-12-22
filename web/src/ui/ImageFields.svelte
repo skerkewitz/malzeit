@@ -9,6 +9,7 @@
   // popover; both may show the same image, and the last edit wins.
   import { IMAGE_FITS, type Engine, type ImageInfo } from "../engine";
   import { formatBytes } from "./bytes";
+  import ChoiceRow from "./ChoiceRow.svelte";
 
   let { engine, image }: { engine: Engine; image: ImageInfo } = $props();
 
@@ -44,11 +45,9 @@
 
 <div class="ui-row">
   <span class="ui-key">Mode</span>
-  <div class="ui-segments" role="group" aria-label="Mode">
-    {#each IMAGE_FITS as f (f.value)}
-      <button type="button" aria-pressed={image.fit === f.value} onclick={() => engine.setImageFit(f.value, [image.id])}>{f.name}</button>
-    {/each}
-  </div>
+  <ChoiceRow label="Mode" items={IMAGE_FITS} selected={image.fit} onpick={(fit) => engine.setImageFit(fit, [image.id])} takesFocus>
+    {#snippet children(fit)}{fit.name}{/snippet}
+  </ChoiceRow>
 </div>
 <div class="ui-row">
   <label class="ui-key" for="name-{uid}">Name</label>
