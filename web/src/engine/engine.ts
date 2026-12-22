@@ -44,7 +44,7 @@ import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
-import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
+import type { Point, Recognition, TextTarget, Tool, ToolContext, ToolName } from "./tools/tool";
 import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextObject, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
@@ -100,9 +100,10 @@ export interface EngineState {
   lastPicture: EncodeReport | null;
 }
 
-/** A link under the pointer: its address and where its text is in the page. */
-export interface LinkHover {
-  href: string;
+/** What Ctrl+click acts on under the pointer, a link or a box of a checklist, and where it is in
+ * the page. */
+export interface TargetHover {
+  target: TextTarget;
   rect: Box;
 }
 
@@ -324,10 +325,10 @@ export interface Engine {
    * a double-click with the place of it, in pixels from the board's corner. Returns a function
    * to stop. */
   onOpenDiagramEditor(listener: DiagramEditorListener): () => void;
-  /** Tells the link the pointer rests on in a note, with the box of its text in the page's
+  /** Tells the link or the box of a checklist the pointer rests on, with its place in the page's
    * coordinates, or null when it leaves it, for the tooltip (sticky-notes spec, "Opening a
-   * link"). */
-  onLinkHover(listener: (link: LinkHover | null) => void): () => void;
+   * link" and "What the pointer shows on a box"). */
+  onTargetHover(listener: (hover: TargetHover | null) => void): () => void;
   /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. */
   editSource(id: string): void;
   /** Sets the source of the diagram being edited; the board shows it once Mermaid drew it. */
@@ -417,9 +418,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const boardListeners = new Set<() => void>();
   const drawnListeners = new Set<() => void>();
   const editorListeners = new Set<DiagramEditorListener>();
-  const linkListeners = new Set<(link: LinkHover | null) => void>();
-  /** The address and box of the link last told to linkListeners, "" for none. */
-  let hoveredLink = "";
+  const targetListeners = new Set<(hover: TargetHover | null) => void>();
+  /** What was last told to targetListeners, as text, "" for nothing. */
+  let hoveredTarget = "";
   const conflictListeners = new Set<(conflict: TextConflict) => void>();
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
@@ -539,16 +540,24 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     openLink(href) {
       window.open(href, "_blank", "noopener,noreferrer");
     },
-    linkHovered(link) {
-      const key = link ? `${link.href} ${link.box.x} ${link.box.y} ${link.box.w} ${link.box.h}` : "";
-      if (key === hoveredLink) return;
-      hoveredLink = key;
-      let hover: LinkHover | null = null;
-      if (link) {
-        const [sx, sy] = toScreen(view, link.box.x, link.box.y);
-        hover = { href: link.href, rect: { x: sx + left, y: sy + top, w: link.box.w * view.zoom, h: link.box.h * view.zoom } };
+    tick(id, line) {
+      const patches = board.tick(id, line);
+      if (patches.length === 0) return;
+      changed(patches);
+      boardChanged();
+      notifyBoard();
+    },
+    targetHovered(target) {
+      const key = target ? JSON.stringify(target) : "";
+      if (key === hoveredTarget) return;
+      hoveredTarget = key;
+      let hover: TargetHover | null = null;
+      if (target) {
+        const { x, y, w, h } = target.box;
+        const [sx, sy] = toScreen(view, x, y);
+        hover = { target, rect: { x: sx + left, y: sy + top, w: w * view.zoom, h: h * view.zoom } };
       }
-      for (const listener of linkListeners) listener(hover);
+      for (const listener of targetListeners) listener(hover);
     },
     pictureOf(o) {
       return pictureLook(o);
@@ -577,7 +586,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (!(name in tools) || name === toolName) return;
     if (gesture.kind === "tool") return;
     tool.finish?.();
-    context.linkHovered(null);
+    context.targetHovered(null);
     toolName = name;
     tool = tools[name];
     // Line and Arrow are one connector tool; the choice sets the heads of new connectors and
@@ -1341,7 +1350,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function onPointerDown(e: PointerEvent): void {
     if (gesture.kind !== "none") return;
-    context.linkHovered(null);
+    context.targetHovered(null);
     const pan = e.button === 1 || (e.button === 0 && spaceDown);
     if (!pan && e.button !== 0) return;
     e.preventDefault();
@@ -1400,7 +1409,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // Also stops Ctrl+wheel from zooming the page; the listener is not passive for this.
     e.preventDefault();
     // The link moves away from under its tooltip; the next move finds it again.
-    context.linkHovered(null);
+    context.targetHovered(null);
     const pixels = wheelPixels(e.deltaY, e.deltaMode, height);
     if (pixels === 0) return;
     setView(zoomAt(view, ...screenPoint(e), wheelZoomFactor(pixels)), true);
@@ -1663,7 +1672,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   live.addEventListener("dblclick", onDoubleClick);
   const onPointerLeave = () => {
     pointer = null;
-    context.linkHovered(null);
+    context.targetHovered(null);
   };
   live.addEventListener("pointerleave", onPointerLeave);
   document.addEventListener("copy", onCopy);
@@ -1993,9 +2002,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       editorListeners.add(listener);
       return () => editorListeners.delete(listener);
     },
-    onLinkHover(listener) {
-      linkListeners.add(listener);
-      return () => linkListeners.delete(listener);
+    onTargetHover(listener) {
+      targetListeners.add(listener);
+      return () => targetListeners.delete(listener);
     },
     editSource: (id) => beginEdit(id, "mermaid"),
     setSource,
@@ -2049,7 +2058,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       stateListeners.clear();
       boardListeners.clear();
       editorListeners.clear();
-      linkListeners.clear();
+      targetListeners.clear();
       changeListeners.clear();
       userViewListeners.clear();
       messageListeners.clear();

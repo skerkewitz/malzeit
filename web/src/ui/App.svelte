@@ -684,7 +684,12 @@
       engineState = next;
     });
     const stopEditor = created.onOpenDiagramEditor(openDiagram);
-    const stopLinks = created.onLinkHover((link) => tipAt(link?.rect ?? null, link ? { label: "Open link", key: keyLabel("Ctrl+click"), detail: link.href } : undefined));
+    const stopTargets = created.onTargetHover((hover) => {
+      if (!hover) return tipAt(null);
+      const key = keyLabel("Ctrl+click");
+      const { target } = hover;
+      tipAt(hover.rect, target.kind === "link" ? { label: "Open link", key, detail: target.href } : { label: target.checked ? "Untick" : "Tick", key });
+    });
     const stopConflicts = created.onTextConflict((next) => (conflict = next));
     const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {
@@ -722,7 +727,7 @@
       stopState();
       stopBoard();
       stopEditor();
-      stopLinks();
+      stopTargets();
       tipAt(null);
       stopConflicts();
       stopMessages();

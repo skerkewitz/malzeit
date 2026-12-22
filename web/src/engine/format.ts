@@ -74,11 +74,13 @@ export function storedObject(o: BoardEntry): unknown {
   return o.type === "stroke" ? { ...o, points: encodePoints(o.points) } : o;
 }
 
-/** `patch` as a room's messages carry it: objects and points as storedObject writes them. */
+/** `patch` as a room's messages carry it: objects and points as storedObject writes them, and
+ * without the tick that made a text (ticks.ts). */
 export function storedPatch(patch: Patch): unknown {
   if ("add" in patch) return { ...patch, add: storedObject(patch.add) };
-  if ("set" in patch && Array.isArray(patch.props.points)) return { ...patch, props: { ...patch.props, points: encodePoints(patch.props.points as number[]) } };
-  return patch;
+  if (!("set" in patch)) return patch;
+  const { set, props } = patch;
+  return { set, props: Array.isArray(props.points) ? { ...props, points: encodePoints(props.points as number[]) } : props };
 }
 
 /** The object of `raw` as files from version 4 and a room's messages hold it, as checkedObject

@@ -4,6 +4,7 @@
 import { gridEntry, gridOf, isObject, type Grid } from "./grid";
 import { inOrder } from "./order";
 import { applyPatches, patchedIds, patchesOf, type Patch } from "./patch";
+import { reticked, tickAt, withTick } from "./ticks";
 import type { BoardEntry, BoardObject } from "./types";
 
 export interface Placed {
@@ -132,6 +133,17 @@ export class Board {
     return patches;
   }
 
+  /** Ticks or unticks the box on line `line` of the text of the object `id`, as a change that can be
+   * undone (sticky-notes spec, "Ticking a box"); returns its patches, empty when there is no box. */
+  tick(id: string, line: number): Patch[] {
+    const o = this.sharedObject(id);
+    const text = o && "text" in o ? (o.text ?? "") : "";
+    const tick = tickAt(text, line);
+    if (!tick) return [];
+    this.redoStack.length = 0;
+    return this.take([{ set: id, props: { text: withTick(text, tick) }, tick }], this.undoStack);
+  }
+
   /** Takes back the last step; returns the patches that did it, empty when nothing changed. */
   undo(): Patch[] {
     return this.step(this.undoStack, this.redoStack);
@@ -144,9 +156,14 @@ export class Board {
 
   private step(from: Patch[][], to: Patch[][]): Patch[] {
     const patches = from.pop();
-    if (!patches) return [];
+    return patches ? this.take(patches, to) : [];
+  }
+
+  /** Applies `patches` to the shared board and what shows of it, and keeps what takes them back in
+   * `to`. */
+  private take(patches: readonly Patch[], to: Patch[][]): Patch[] {
     const before = [...this.shared];
-    const { applied, inverse } = applyPatches(this.shared, patches);
+    const { applied, inverse } = applyPatches(this.shared, reticked(this.shared, patches));
     if (applied.length) to.push(inverse);
     this.follow();
     this.rebuild(before);

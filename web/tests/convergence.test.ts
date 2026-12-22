@@ -435,6 +435,8 @@ type Step =
   /** New objects in place of the whole board in one change, as opening a file does. */
   | { do: "fill"; who: string; objects: BoardObject[] }
   | { do: "undo" | "redo"; who: string }
+  /** Ctrl+click on the box on a line of a note. */
+  | { do: "tick"; who: string; id: string; line: number }
   /** A drag starts: the objects show changed on the person's screen only. */
   | { do: "drag"; who: string; changes: { id: string; props: Props }[] }
   /** The eraser passes over objects with the button held: they leave the person's screen. */
@@ -748,6 +750,12 @@ class World {
         });
         return `${who} puts ${named(step.objects)} in the place of the whole board`;
       }
+      case "tick": {
+        if (!free || !shows(step.id)) return null;
+        const before = m.changes;
+        engine.tick(step.id, step.line);
+        return m.changes === before ? null : `${who} ticks line ${step.line} of ${step.id}`;
+      }
       case "undo":
       case "redo": {
         if (!free || !(step.do === "undo" ? engine.board.canUndo : engine.board.canRedo)) return null;
@@ -970,7 +978,8 @@ const PAPER = NOTE_COLORS.map((c) => c.value);
 const WIDE = [1.5, 3, 6];
 const SIZES = TEXT_SIZES.map((s) => s.value);
 const SAID = ["todo", "ask Anna", "two\nlines"];
-const WORDS = ["", ...SAID];
+const LISTS = ["- [ ] a\n- [ ] b\n- [x] c", "- [ ] b\n- [ ] a"];
+const WORDS = ["", ...SAID, ...LISTS];
 const KINDS_OF_SHAPE = SHAPE_KINDS.map((k) => k.kind).filter(isShapeKind);
 const RADII_KEPT: (number | [number, number, number, number])[] = [8, 9999, [0, 30, 0, 30]];
 /** Fills as the page stores them: the ones it offers, and one with transparency. */
@@ -993,6 +1002,7 @@ const KINDS: [Step["do"], number, "draw" | "net" | "fault" | "people"][] = [
   ["replace", 2, "draw"],
   ["arrange", 8, "draw"],
   ["fill", 0.3, "draw"],
+  ["tick", 8, "draw"],
   ["undo", 7, "draw"],
   ["redo", 6, "draw"],
   ["drag", 4, "draw"],
@@ -1092,6 +1102,10 @@ class Generator {
         return screen.length ? { do: "arrange", who, command: r.pick(COMMANDS), ids: some(3).map((o) => o.id) } : null;
       case "change":
         return screen.length ? { do: "change", who, changes: some(2).map((o) => ({ id: o.id, props: r.chance(0.5) ? this.moved(o, screen) : this.restyled(o, screen) })) } : null;
+      case "tick": {
+        const notes = screen.filter((o) => o.type === "note" && o.text.includes("["));
+        return notes.length ? { do: "tick", who, id: r.pick(notes).id, line: r.below(3) } : null;
+      }
       case "drag":
         return screen.length ? { do: "drag", who, changes: some(2).map((o) => ({ id: o.id, props: this.moved(o, screen) })) } : null;
       case "remove":
@@ -1385,6 +1399,51 @@ describe("a room, step by step", () => {
     ]);
     expect(end.problems).toEqual([]);
     expect(end.server).toEqual([note("m")]);
+  });
+
+  const LIST = "- [ ] a\n- [ ] b";
+  const BOTH = "- [x] a\n- [x] b";
+
+  it("keeps two ticks of one note that cross on the network", async () => {
+    const end = await played(together([note("n", { text: LIST })]), [
+      { do: "tick", who: "a", id: "n", line: 0 },
+      { do: "tick", who: "b", id: "n", line: 1 },
+      { do: "post", who: "b" },
+      { do: "post", who: "a" },
+    ]);
+    expect(end.problems).toEqual([]);
+    expect(end.server).toEqual([note("n", { text: BOTH })]);
+  });
+
+  it("keeps both ticks when one waits for a new stream", async () => {
+    const end = await played(together([note("n", { text: LIST })]), [
+      { do: "tick", who: "a", id: "n", line: 0 },
+      { do: "cut", who: "a" },
+      { do: "lose-post", who: "a" },
+      { do: "tick", who: "b", id: "n", line: 1 },
+      { do: "post", who: "b" },
+      { do: "wait", ms: RESEND_DELAY },
+      { do: "connect", who: "a" },
+    ]);
+    expect(end.problems).toEqual([]);
+    expect(end.server).toEqual([note("n", { text: BOTH })]);
+  });
+
+  it("undoes only the own tick after a colleague ticked", async () => {
+    const end = await played(together([note("n", { text: LIST })]), [
+      { do: "tick", who: "a", id: "n", line: 0 },
+      { do: "post", who: "a" },
+      { do: "event", who: "b" },
+      { do: "frame", who: "b" },
+      { do: "tick", who: "b", id: "n", line: 1 },
+      { do: "post", who: "b" },
+      { do: "event", who: "a" },
+      { do: "event", who: "a" },
+      { do: "frame", who: "a" },
+      { do: "undo", who: "a" },
+    ]);
+    expect(end.problems).toEqual([]);
+    expect(end.server).toEqual([note("n", { text: "- [ ] a\n- [x] b" })]);
   });
 
   it("does not apply a change twice when its answer and the stream are lost together", async () => {
