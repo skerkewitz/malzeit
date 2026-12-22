@@ -217,7 +217,11 @@ export function reoutlined(object: BoardObject, outline: OutlineStyle): BoardObj
 /** A text, or a shape or connector whose text has the size `size`, one of TEXT_SIZES; anything else is left as
  * it is. */
 export function retextSized(object: BoardObject, size: number): BoardObject {
-  if (!TEXT_SIZES.some((s) => s.value === size)) return object;
+  return TEXT_SIZES.some((s) => s.value === size) ? retextSizedTo(object, size) : object;
+}
+
+/** The same at any size, such as that of a text that was made larger by its handles. */
+export function retextSizedTo(object: BoardObject, size: number): BoardObject {
   if (object.type === "text") return { ...object, size };
   if (object.type !== "shape" && object.type !== "connector") return object;
   const next = { ...object };

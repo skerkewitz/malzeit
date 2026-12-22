@@ -3,6 +3,7 @@
   import {
     createEngine,
     FORMAT_VERSION,
+    notForBoard,
     PICTURE_FILE_TYPES,
     DEFAULT_STYLE,
     boardData,
@@ -26,6 +27,8 @@
   import SourceEditor from "./SourceEditor.svelte";
   import { boardBlob, boardName, defaultName, download, EXTENSION } from "./files";
   import Notice from "./Notice.svelte";
+  import { styleKey, type StyleAction } from "./copiedStyle";
+  import StyleParts from "./StyleParts.svelte";
   import ReplaceDialog from "./ReplaceDialog.svelte";
   import TextConflictDialog from "./TextConflictDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
@@ -48,7 +51,7 @@
   import MainMenu from "./MainMenu.svelte";
   import { nextZoom } from "./zoomSteps";
   import { tipAt } from "./tooltip.svelte";
-  import { keyLabel } from "./keys";
+  import { KEYS, keyLabel } from "./keys";
 
   let board: HTMLDivElement | undefined = $state();
   let engine: Engine | undefined = $state();
@@ -87,6 +90,7 @@
     frame: null,
     lastPicture: null,
     offeredArrow: null,
+    styleCopied: false,
     connecting: null,
   });
   const params = new URLSearchParams(location.search);
@@ -452,9 +456,38 @@
     if (files[0]) void open(files[0]);
   }
 
+  /** The objects whose parts of the copied style are being chosen, or null. */
+  let choosingFor: string[] | null = $state.raw(null);
+
+  /** Copies the style of `ids` or pastes the copied one onto them, and says so when nothing comes of
+   * it (copy-style spec). */
+  function onStyle(what: StyleAction, ids: string[]): void {
+    if (!engine || !ids.length || engine.busy()) return;
+    choosingFor = null;
+    if (what === "copy") {
+      if (!engine.copyStyle(ids)) message = "What is selected has no style to copy.";
+      return;
+    }
+    const found = engine.styleChanges(ids);
+    if (!found) message = `No style is copied yet. Select an object and press ${KEYS.copyStyle} first.`;
+    else if (engine.describe(ids).selection.locked) message = "Locked objects keep their style.";
+    else if (!found.fits) message = "Nothing of the copied style fits what is selected.";
+    else if (what === "paste") engine.pasteStyle(ids);
+    else if (!found.changes.length) message = "What is selected looks like the copied style already.";
+    else choosingFor = ids;
+  }
+
   // In the capture phase, so the keys work while a field has the focus, before the browser
   // saves or opens a page of its own.
   function onKeyDown(e: KeyboardEvent): void {
+    const style = styleKey(e);
+    if (style) {
+      // A field keeps the browser's own keys, such as Ctrl+Shift+V for pasting without the format.
+      if (notForBoard(e.target) || mindmap) return;
+      e.preventDefault();
+      if (engine) onStyle(style, engine.getSelection());
+      return;
+    }
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const key = e.key.toLowerCase();
     if (e.shiftKey ? key !== "e" : key !== "s" && key !== "o") return;
@@ -596,7 +629,8 @@
         {/key}
       {/await}
     {/if}
-    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={openEditor} onmindmap={openMindmap} onexport={openExport} />
+    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={openEditor} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
+    {#if choosingFor}<StyleParts {engine} state={engineState} ids={choosingFor} area={{ w: stageWidth, h: stageHeight }} onclose={() => (choosingFor = null)} />{/if}
     {#if engineState.connecting}<ConnectMenu {engine} end={engineState.connecting} area={{ w: stageWidth, h: stageHeight }} />{/if}
     <MainMenu
       {name}

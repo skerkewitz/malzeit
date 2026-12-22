@@ -7,6 +7,7 @@
   import { untrack } from "svelte";
   import type { Engine, EngineState } from "../engine";
   import Bar from "./Bar.svelte";
+  import type { StyleAction } from "./copiedStyle";
   import PinnedDetails from "./PinnedDetails.svelte";
   import type { Point } from "./placement";
 
@@ -19,6 +20,7 @@
     oneditor,
     onmindmap,
     onexport,
+    onstyle,
   }: {
     engine: Engine;
     state: EngineState;
@@ -30,6 +32,7 @@
     oneditor: (id: string) => void;
     onmindmap: (id: string) => void;
     onexport: () => void;
+    onstyle: (what: StyleAction, ids: string[]) => void;
   } = $props();
 
   interface PinnedBar {
@@ -139,6 +142,7 @@
     {oneditor}
     {onmindmap}
     {onexport}
+    {onstyle}
   />
 {/each}
 {#each popovers as p (p.key)}
@@ -171,4 +175,5 @@
   {oneditor}
   {onmindmap}
   {onexport}
+  {onstyle}
 />

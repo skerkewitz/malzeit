@@ -119,7 +119,10 @@ Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between
 from the Windows clipboard history (Windows+V); a paste lands under the pointer, and text
 from another program becomes a text, or a diagram if Mermaid reads it as one. Ctrl+D
 duplicates the selection: the copies go 40 units to the right of it and are selected, so
-pressing it again makes a row, and the clipboard keeps what it had. The stuck end of a line or arrow follows its object when
+pressing it again makes a row, and the clipboard keeps what it had. Ctrl+Shift+C copies the style
+of the selection, its colours, width, line style, heads and so on, and Ctrl+Shift+V gives other objects as much
+of it as they can take, also of another type; Ctrl+Shift+Alt+V first lists what would change, so that
+you can leave parts out. The stuck end of a line or arrow follows its object when
 that is moved or resized, and lets go when the end is dragged off it or the line is moved with
 other objects but without it. Dragging a stuck line or arrow on its own bends it instead of
 moving it, so a slip of the mouse never tears it off.

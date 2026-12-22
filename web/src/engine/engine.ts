@@ -6,6 +6,7 @@ import { arrange, type ArrangeCommand } from "./arrange";
 import { add, type FrameChanges, label, reframe, remove, replaceAll, restyle, styleAfter, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
+import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
 import { createBoardDiagrams } from "./boardDiagrams";
 import { createBoardImages } from "./boardImages";
 import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
@@ -102,6 +103,8 @@ export interface EngineState {
   /** The arrow drawn last while words are offered for it, or null (connector-text spec, "Words for a
    * new arrow"). */
   offeredArrow: string | null;
+  /** Whether a style is copied that can be pasted (copy-style spec). */
+  styleCopied: boolean;
   /** The end, on the board, of a connector drawn from a dot that waits for what comes there, or
    * null (connect-from-dots spec, "Choose what comes at the end"). */
   connecting: Point | null;
@@ -180,6 +183,15 @@ export interface Engine {
    * far as they start with it (drawing-style spec, "Style applies to the selection"). With `ids`
    * it changes only those objects, and new ones keep their style. */
   applyStyle(changes: StyleChanges, ids?: string[]): void;
+  /** Keeps the style of the objects `ids` for pasting it onto others, for as long as the page is
+   * open; false when they have none in common, and then the one kept stays (copy-style spec). */
+  copyStyle(ids: string[]): boolean;
+  /** What pasting the copied style onto the objects `ids` would do: whether anything of it fits, and
+   * the attributes it would change; null while no style is copied. */
+  styleChanges(ids: string[]): { fits: boolean; changes: StyleDifference[] } | null;
+  /** Gives the objects `ids` what they can take of the copied style, or of its attributes `only`, as
+   * one change. New objects keep their style. */
+  pasteStyle(ids: string[], only?: StyleAttribute[]): void;
   /** Shows the selected lines and shapes, or the objects `ids`, at `width` without changing
    * them, as while the width control is dragged; null ends it. */
   previewWidth(width: number | null, ids?: string[]): void;
@@ -633,6 +645,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       ...summary(board.objects.filter((o) => selection.has(o.id))),
       lastPicture: images.lastPicture(),
       offeredArrow,
+      styleCopied: copiedStyle !== null,
       connecting: tool instanceof SelectTool ? tool.connectingAt() : null,
     };
   }
@@ -763,6 +776,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     commit(op);
     return true;
   }
+
+  /** The style last copied, for this page only (copy-style spec). */
+  let copiedStyle: CopiedStyle | null = null;
 
   function applyStyle(changes: StyleChanges, ids?: string[]): void {
     if (changes.width !== undefined) layers.previewWidth(null, []);
@@ -1192,6 +1208,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     setTool,
     applyStyle,
+    copyStyle(ids) {
+      const wanted = new Set(ids);
+      const next = styleOf(board.objects.filter((o) => wanted.has(o.id)));
+      if (!next) return false;
+      copiedStyle = next;
+      emitState();
+      return true;
+    },
+    styleChanges(ids) {
+      return copiedStyle && differences(board.objects, new Set(ids), copiedStyle);
+    },
+    pasteStyle(ids, only) {
+      if (copiedStyle) run(pasteStyle(board.objects, new Set(ids), copiedStyle, measure, only));
+    },
     previewWidth(width, ids) {
       layers.previewWidth(width, ids ?? selection);
     },

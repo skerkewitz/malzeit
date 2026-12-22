@@ -1,0 +1,98 @@
+// Copying a style and pasting it onto others (copy-style spec), without a browser.
+import { describe, expect, it } from "vitest";
+import { differences, hasStyle, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute } from "../src/engine/copiedStyle";
+import type { BoardObject, ConnectorObject, NoteObject, ShapeObject, TextObject } from "../src/engine/types";
+import { measure } from "./fakeToolContext";
+
+const shape = (props: Partial<ShapeObject> = {}): ShapeObject => ({ id: "s", type: "shape", shape: "rect", x: 0, y: 0, w: 100, h: 60, color: "#1e1e1e", width: 3, ...props });
+const line = (props: Partial<ConnectorObject> = {}): ConnectorObject => ({ id: "c", type: "connector", x1: 0, y1: 0, x2: 200, y2: 0, color: "#1e1e1e", width: 3, ...props });
+const text = (props: Partial<TextObject> = {}): TextObject => ({ id: "t", type: "text", x: 0, y: 0, text: "hello", size: 20, color: "#1e1e1e", ...props });
+const note: NoteObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "hi", color: "#a5d8ff" };
+const stroke = { id: "p", type: "stroke", points: [0, 0, 10, 10], color: "#2f9e44", width: 8 } as BoardObject;
+const image = { id: "i", type: "image", x: 0, y: 0, w: 80, h: 40, picture: "p" } as BoardObject;
+
+/** `target` after a paste of the style of `source`. */
+function pasted(source: BoardObject, target: BoardObject, only?: StyleAttribute[]): BoardObject {
+  const op = pasteStyle([target], new Set([target.id]), styleOf([source])!, measure, only);
+  return op?.kind === "update" ? op.items[0].after : target;
+}
+
+describe("styleOf", () => {
+  it("holds the attributes an object has, defaults included", () => {
+    expect(styleOf([line({ endHead: "arrow" })])).toEqual({ color: "#1e1e1e", width: 3, dash: "solid", startHead: "none", endHead: "arrow", route: "straight", textSize: expect.any(Number) });
+    expect(styleOf([shape({ radius: 8, outline: "dotted" })])).toEqual({ color: "#1e1e1e", width: 3, dash: "dotted", fill: null, corners: [8, 8, 8, 8], textSize: expect.any(Number) });
+    expect(styleOf([shape({ shape: "ellipse" })])).not.toHaveProperty("corners");
+    expect(styleOf([note])).toEqual({ noteColor: "#a5d8ff" });
+    expect(styleOf([stroke])).toEqual({ color: "#2f9e44", width: 8 });
+    expect(styleOf([text()])).toEqual({ color: "#1e1e1e", textSize: 20 });
+  });
+
+  it("is null for what has no style, and holds what several share", () => {
+    expect(styleOf([image])).toBeNull();
+    expect([hasStyle(image), hasStyle(note)]).toEqual([false, true]);
+    expect(styleOf([])).toBeNull();
+    expect(styleOf([stroke, { ...stroke, id: "q", color: "#e03131" } as BoardObject])).toEqual({ width: 8 });
+    expect(styleOf([note, stroke, image])).toEqual({ noteColor: "#a5d8ff", color: "#2f9e44", width: 8 });
+  });
+});
+
+describe("pasteStyle", () => {
+  it("maps a connector's line style to a shape's outline and back", () => {
+    expect(pasted(line({ dash: "dashed", color: "#e03131" }), shape({ fill: "#a5d8ff" }))).toEqual(shape({ outline: "dashed", color: "#e03131", fill: "#a5d8ff", textSize: expect.any(Number) }));
+    expect(pasted(shape({ outline: "dotted", fill: "#a5d8ff" }), line())).toEqual(line({ dash: "dotted", textSize: expect.any(Number) }));
+  });
+
+  it("takes defaults: no fill, no head, solid", () => {
+    expect(pasted(shape(), shape({ id: "x", fill: "#a5d8ff", outline: "dashed" }))).toEqual(shape({ id: "x" }));
+    expect(pasted(line(), line({ id: "x", endHead: "arrow", dash: "dotted" }))).toEqual(line({ id: "x", endHead: "none" }));
+  });
+
+  it("keeps the place, the text, the bindings and what is no part of the look", () => {
+    const target = line({ id: "x", text: "calls", markdown: true, start: { id: "a", fx: 1, fy: 0.5 } });
+    expect(pasted(line({ color: "#e03131", text: "no" }), target)).toEqual({ ...target, color: "#e03131" });
+  });
+
+  it("takes a text's size as it is, also one that is none of the choices", () => {
+    expect(pasted(text({ size: 33 }), text({ id: "x" }))).toEqual(text({ id: "x", size: 33 }));
+    expect(pasted(text({ size: 33 }), shape())).toMatchObject({ textSize: 33 });
+  });
+
+  it("gives round corners to plain rectangles, and never takes a meaning away", () => {
+    const round = shape({ radius: [4, 0, 4, 0] });
+    expect(pasted(round, shape({ id: "x" }))).toMatchObject({ radius: [4, 0, 4, 0] });
+    const system = shape({ id: "x", meaning: "system" });
+    const after = pasted({ ...round, color: "#e03131" }, system);
+    expect(after).toMatchObject({ meaning: "system", color: "#e03131" });
+    expect(after).not.toHaveProperty("radius");
+  });
+
+  it("changes only the attributes asked for, and no locked object", () => {
+    expect(pasted(line({ color: "#e03131", width: 6 }), shape(), ["color"])).toEqual(shape({ color: "#e03131" }));
+    expect(pasteStyle([shape({ locked: true })], new Set(["s"]), { color: "#e03131" }, measure)).toBeNull();
+  });
+
+  it("does nothing where nothing fits or changes", () => {
+    expect(pasteStyle([line()], new Set(["c"]), styleOf([note])!, measure)).toBeNull();
+    expect(pasteStyle([line()], new Set(["c"]), styleOf([line()])!, measure)).toBeNull();
+  });
+
+  it("lets a shape that grows grow with its text", () => {
+    const small = shape({ fit: "grow", text: "a long text that runs over several lines", h: 40, w: 100 });
+    expect((pasted(text({ size: 60 }), small) as ShapeObject).h).toBeGreaterThan(40);
+  });
+});
+
+describe("differences", () => {
+  const style: CopiedStyle = { color: "#e03131", width: 6, fill: null };
+
+  it("lists what would change, with mixed for objects that differ", () => {
+    const board = [shape({ id: "a", width: 6 }), shape({ id: "b", width: 6, color: "#1971c2" })];
+    expect(differences(board, new Set(["a", "b"]), style)).toEqual({ fits: true, changes: [{ name: "color", from: "mixed", to: "#e03131" }] });
+    expect(differences([shape({ fill: "#a5d8ff" })], new Set(["s"]), { fill: null })).toEqual({ fits: true, changes: [{ name: "fill", from: "#a5d8ff", to: null }] });
+  });
+
+  it("tells what does not fit from what is alike", () => {
+    expect(differences([note], new Set(["n"]), style)).toEqual({ fits: false, changes: [] });
+    expect(differences([shape({ color: "#e03131", width: 6 })], new Set(["s"]), style)).toEqual({ fits: true, changes: [] });
+  });
+});
