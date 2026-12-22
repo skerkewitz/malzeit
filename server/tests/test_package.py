@@ -63,6 +63,7 @@ class ReleaseZipTest(unittest.TestCase):
             "README.md",
             "LICENSE",
             "LICENSE-lucide",
+            "LICENSE-mermaid",
             "server/run.py",
             "server/malzeit_server/__init__.py",
             "server/malzeit_server/rooms.py",

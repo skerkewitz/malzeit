@@ -80,7 +80,8 @@ grey and flat, in one look shared through the custom properties in `web/src/ui/g
 the dialogs share its `.ui-dialog` class as well, and a floating panel `.ui-panel`.
 Nothing is coloured to draw attention: Share is a plain button in the inspector's header, not
 a call to action. Colour on the controls means a state, such as the active tool or a pinned
-panel.
+panel. The text in the Mermaid source editor is the exception: its colours tell keywords, names
+and arrows apart (ADR-6HXBGJKS).
 
 **Two views of the same object: the inspector is the full one, the quick bar the short one.**
 The inspector shows everything about the selection, or about the next object of the active tool

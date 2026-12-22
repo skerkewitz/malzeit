@@ -81,7 +81,7 @@ new node away again; so SHALL confirming an empty name.
 ### Requirement: Any text as a name
 Any text SHALL be possible, also characters
 that mean something in Mermaid's syntax, and renaming SHALL keep the node's shape and branch. Except
-for the marks of "Markdown in a name", every sign SHALL show as typed, those of Markdown's headings,
+for the marks of "Markdown in a name" and the backslashes of "Marks that stay plain signs", every sign SHALL show as typed, those of Markdown's headings,
 lists, links and strike-through included.
 
 #### Scenario: Brackets in a name
@@ -161,11 +161,8 @@ selected. When the map is deleted, or its source is no longer a mind map, the ed
 ### Requirement: Markdown in a name
 In a name, text between two stars or two underscores on each side SHALL show bold, between one on
 each side italic, between three stars on each side both, and between backticks as code. The source
-SHALL keep these marks as typed. A mark SHALL count only at the edge of a word: no letter or digit
-right before the opening one or right after the closing one, and no space on its inner side. A
-backslash right before a star, an underscore or a backtick SHALL make it a plain sign and SHALL NOT
-show itself. Code that holds brackets, quotes, `<`, `>` or other signs Mermaid cannot take inside
-code SHALL show as typed, with its backticks.
+SHALL keep these marks as typed. Code that holds brackets, quotes, `<`, `>` or other signs Mermaid
+cannot take inside code SHALL show as typed, with its backticks.
 
 #### Scenario: Bold and italic in a name
 - **WHEN** the user names a node `**Food** and _drink_`
@@ -174,6 +171,11 @@ code SHALL show as typed, with its backticks.
 #### Scenario: Code in a name
 - **WHEN** the user names one node `` `npm ci` `` and another `` `f(x)` ``
 - **THEN** the first shows "npm ci" as code, and the second shows its backticks and brackets as typed
+
+### Requirement: Marks that stay plain signs
+A mark in a name SHALL count only at the edge of a word: no letter or digit right before the opening
+one or right after the closing one, and no space on its inner side. A backslash right before a star,
+an underscore or a backtick SHALL make it a plain sign and SHALL NOT show itself.
 
 #### Scenario: A star that stays a star
 - **WHEN** the user names a node `\*new\*`

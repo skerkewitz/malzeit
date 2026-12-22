@@ -29,6 +29,9 @@ body {
      white frames and notes stand out, dark enough that the light grey fill stays visible on it. */
   --ui-board: #ececec;
   --ui-error: #c92a2a;
+  --ui-error-soft: #ffe3e3;
+  /* Selected text where the text itself is drawn by the layer behind it. */
+  --ui-selected-text: rgba(13, 111, 224, 0.25);
   --ui-panel-radius: 8px;
   /* The edge that keeps light swatches visible on white, and the lift of a pressed segment. */
   --ui-edge: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
@@ -47,6 +50,13 @@ body {
   /* Dialogs: the page behind is dimmed. */
   --ui-backdrop: rgba(0, 0, 0, 0.15);
   --ui-edge-strong: #d0d0d0;
+  /* A Mermaid source: readable on white, on the cursor's line and on the line with an error. */
+  --code-keyword: #7b2fbe;
+  --code-name: #0b5394;
+  --code-text: #23652b;
+  --code-arrow: #a03a00;
+  --code-bracket: #5c5c5c;
+  --code-number: #8a1c5a;
 }
 
 #app {
