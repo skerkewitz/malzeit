@@ -61,6 +61,21 @@ test("The items and their keys: clipboard, editing, arranging, Export… and Del
   await expect(menu(board).getByRole("separator")).toHaveCount(4);
 });
 
+test("Edit the texts of an arrow from the menu: an entry for each of the three", async ({ board, page }) => {
+  await board.press("a");
+  await board.drag([[300, 300], [700, 300]]);
+  await select(board, 450, 300);
+  await board.quickBar().getByRole("button", { name: "More" }).click();
+  expect(await lines(board)).toEqual(expect.arrayContaining(["Edit text Enter", "Edit text at start", "Edit text at end"]));
+  await menu(board).getByRole("menuitem", { name: "Edit text at start" }).click();
+  await page.keyboard.type("1");
+  await board.press("Escape");
+  const [arrow] = await board.objects();
+  expect(arrow).toMatchObject({ startText: "1" });
+  expect(arrow).not.toHaveProperty("text");
+  expect((await board.connectorLabels(arrow.id)).map((l) => l.place)).toEqual(["startText"]);
+});
+
 test("Edit source in the menu: a diagram has Edit source and no Edit text, and it opens the editor", async ({ board, page }) => {
   await page.mouse.move(300, 400);
   await board.press("m");

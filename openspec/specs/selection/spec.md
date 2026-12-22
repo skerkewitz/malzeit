@@ -117,10 +117,10 @@ Delete and Backspace SHALL remove the selected objects from the board.
 - **THEN** both are gone from the board
 
 ### Requirement: Double-click to write
-With the Select tool, a double-click on a text or a note SHALL open it for writing, as a click
-with the text or note tool does; on a shape, also inside one without a fill, its text (see
-`shape-text`); on a Mermaid diagram its source editor, or on a mind map the mind map editor (see
-`mindmap-editor`); and on a frame's title its name (see `frames`). An object in a group SHALL first
+With the Select tool, a double-click SHALL open a text or a note for writing, as a click with its
+tool does; the text of a shape, also inside one without a fill (see `shape-text`); a text of a
+connector (see `connector-text`); a Mermaid diagram's source editor, or a mind map's editor (see
+`mindmap-editor`); and a frame's name on its title (see `frames`). An object in a group SHALL first
 be picked in it (see "Inside a group" in `arranging`). The tool SHALL stay Select.
 
 #### Scenario: Edit a note from Select
@@ -147,8 +147,8 @@ After undo or redo, the selection SHALL hold those of its objects that are still
 - **THEN** the rectangle is back in its old place and still selected
 
 ### Requirement: Enter to write
-With the Select tool, Enter while exactly one note, text, shape or frame is selected SHALL open it, or
-the frame's name, for writing, as a double-click on it does, and the tool SHALL stay Select. With anything else
+With the Select tool, Enter while exactly one note, text, shape, connector or frame is selected SHALL open it, or
+the frame's name, for writing, as a double-click on it does, of a connector the text on its line, and the tool SHALL stay Select. With anything else
 selected, or several objects, Enter SHALL do nothing.
 
 #### Scenario: Enter on a note
@@ -162,6 +162,10 @@ selected, or several objects, Enter SHALL do nothing.
 #### Scenario: Enter on two notes
 - **WHEN** two notes are selected and the user presses Enter
 - **THEN** neither opens for writing
+
+#### Scenario: Enter on an arrow
+- **WHEN** an arrow is selected with the Select tool, the user presses Enter and types "reads"
+- **THEN** "reads" is the text on the arrow's line
 
 ### Requirement: How groups and locked objects show
 When several objects or groups are selected, a group SHALL show one frame around it in place of a

@@ -158,6 +158,20 @@ test("Ctrl+C with nothing selected leaves the clipboard alone", { tag: "@regress
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("before");
 });
 
+test("Copy a labelled arrow into a chat: its texts from the start to the end", async ({ board, page }) => {
+  await board.press("a");
+  await board.drag([[300, 300], [700, 300]]);
+  await board.press("v");
+  for (const [x, text] of [[500, "reads"], [310, "1"], [690, "n"]] as const) {
+    await page.mouse.dblclick(x, 300);
+    await page.keyboard.type(text);
+    await board.press("Escape");
+  }
+  await board.press("Control+a");
+  await board.press("Control+c");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("1\nreads\nn");
+});
+
 test("Copy labelled shapes into a chat: other programs get their texts, empty shapes add nothing", async ({ board, page }) => {
   for (const [kind, x, text] of [["Rectangle", 200, "API"], ["Diamond", 500, "ok?"], ["Ellipse", 800, ""]] as const) {
     await board.chooseShape(kind);

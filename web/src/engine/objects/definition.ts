@@ -1,6 +1,7 @@
 // What the engine asks of a type of object. Each type answers in a file of its own beside this
 // one, so a new type is one file, its line in index.ts and its interface in types.ts.
 import type { Box, Transform } from "../box";
+import type { Writing } from "../connectorText";
 import type { Painter } from "../painter";
 import type { PlacedText } from "../richText";
 import type { Measure } from "../text";
@@ -20,11 +21,12 @@ export interface ObjectDefinition<T extends BoardObject> {
   /** Half the width of its line, which counts as touching it too. */
   halfWidth(o: T): number;
   transform(o: T, t: Transform): T;
-  /** Draws it; `withoutText` leaves out the text while that is being written in a field. */
-  draw(painter: Painter, o: T, measure: Measure, withoutText: boolean): void;
-  /** Its text as formatted Markdown shows it, or null while it shows as typed; left out for types
-   * whose text is never Markdown. */
-  formatted?(o: T, measure: Measure): PlacedText | null;
+  /** Draws it; `withoutText` leaves out the text while that is being written in a field, for a
+   * connector the one of its texts that is. */
+  draw(painter: Painter, o: T, measure: Measure, withoutText: boolean | Writing): void;
+  /** Its texts as formatted Markdown shows them, without those that show as typed; left out for
+   * types whose text is never Markdown. */
+  formatted?(o: T, measure: Measure): PlacedText[];
   /** What its colours are: those of lines, with a width; those of paper; or its own, which
    * restyling leaves alone (drawing-style spec, "Style applies to the selection"). */
   look: "line" | "paper" | "own";

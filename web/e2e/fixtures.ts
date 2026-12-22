@@ -9,6 +9,15 @@ export interface BoardObject {
   [key: string]: unknown;
 }
 
+/** A text of a connector as the page lays it out (connector-text spec), in board units. */
+export interface ConnectorLabel {
+  place: "text" | "startText" | "endText";
+  box: { x: number; y: number; w: number; h: number };
+  lines: string[];
+  formatted: { layout: { lines: { runs: { text: string; font: { bold?: true } }[]; marker?: { kind: string; x: number } }[] } } | null;
+  inLine: boolean;
+}
+
 /** What an object is: its type, for a shape its kind, such as "rect" (ADR-6HPC35GD), and for a
  * connector "arrow" with an open arrow at its end or "line" without heads (ADR-6HRP3AY2). */
 export function kindOf(o: BoardObject): string {
@@ -117,6 +126,11 @@ export class Board {
 
   async objects(): Promise<BoardObject[]> {
     return this.page.evaluate(() => (window as unknown as { malzeit: { objects(): BoardObject[] } }).malzeit.objects());
+  }
+
+  /** The texts of the connector `id` where they are drawn, on the board. */
+  async connectorLabels(id: string): Promise<ConnectorLabel[]> {
+    return this.page.evaluate((id) => (window as unknown as { malzeit: { connectorLabels(id: string): ConnectorLabel[] } }).malzeit.connectorLabels(id), id);
   }
 
   /** The ids of the selected objects, in drawing order. */
