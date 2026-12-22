@@ -7,8 +7,8 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 [short links](#short-links-for-a-demo).
 
 **State:** prototype. You can draw with a pen, lines, arrows, text and six shapes (rectangle,
-ellipse, diamond, rounded box, cylinder, cloud) with a fill, a dashed or dotted outline and text
-inside,
+ellipse, diamond, rounded box, cylinder, cloud) with a fill, a dashed or dotted outline, rounded
+corners of any radius on rectangles, and text inside,
 let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, and bend them through as many control points as needed, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
@@ -80,6 +80,10 @@ To write in a shape, double-click it with Select, or select it and press Enter. 
 in the middle of the shape in its outline colour. In the inspector it can shrink to fit (the
 default), make the shape grow downwards, or run out of the shape. The inspector and the quick
 bar also change a selected shape's kind and fill; the inspector its outline style and text size.
+A rounded box is a rectangle that starts with a corner radius of 16. The radius of selected
+rectangles is in the quick bar as None, Small, Large and Pill, and in the inspector as one number
+for all corners, with a button that opens a field for each corner; it stays the same when the
+rectangle is resized.
 A board saved with only plain rectangles and ellipses opens in older versions of malzeit.
 
 With the Select tool, a click selects an object and a click with Shift adds it to the

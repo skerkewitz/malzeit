@@ -103,13 +103,14 @@ page.
 ### Requirement: Style in the inspector
 With objects selected that take a colour, the inspector SHALL show their colours and the width,
 the text size for texts, or the note colours for notes, as the quick bar does; for shapes also the
-kinds, fills, outline styles, text sizes and text fits, which change only the shapes. With nothing
-selected and a tool active that draws with a style, it SHALL show that tool's style for new
-objects, for the shape tool also its kind, fill and outline style.
+kinds, fills, outline styles, text sizes and text fits, which change only the shapes, and for
+rectangles their corners. With nothing selected and a tool active that draws with a style, it
+SHALL show that tool's style for new objects, for the shape tool also its kind, fill and outline
+style.
 
 #### Scenario: A rectangle selected
 - **WHEN** the user selects a red rectangle
-- **THEN** the inspector shows the line colours with red selected, the width, the kinds with the rectangle selected, the fills, the outline styles, the text sizes and the text fits
+- **THEN** the inspector shows the line colours with red selected, the width, the kinds with the rectangle selected, the corners, the fills, the outline styles, the text sizes and the text fits
 
 #### Scenario: The pen active
 - **WHEN** nothing is selected and the pen is active
@@ -174,3 +175,18 @@ A change in either SHALL show in the other at once.
 #### Scenario: Change in the inspector
 - **WHEN** one frame is selected, its Grids popover is open, and the user sets the count of its columns to 6 in the inspector
 - **THEN** the frame shows 6 columns, and the popover shows the count 6
+
+### Requirement: Corners in the inspector
+The corners SHALL be one number field for the radius of all corners and a button that opens four
+fields, one per corner, top left, top right, bottom right and bottom left. The field SHALL show
+"Mixed" when the corners or the selected rectangles differ; a number typed there SHALL set all
+four corners. A change SHALL apply to every selected rectangle and leave other objects as they
+are (see "Corner radius" in `shape-tools`).
+
+#### Scenario: Radius for two rectangles
+- **WHEN** two rectangles and an ellipse are selected and the user types 12 into the corners field
+- **THEN** both rectangles have a radius of 12 on all corners, the ellipse is unchanged, and Ctrl+Z makes the corners sharp again
+
+#### Scenario: One corner
+- **WHEN** a rectangle with a radius of 12 is selected, the user opens the four fields and types 0 into the top left one
+- **THEN** only its top left corner is sharp, and the field for all corners shows "Mixed"

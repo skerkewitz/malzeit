@@ -190,3 +190,16 @@ test("An old curve: a curve of format 5 runs through the middle of its bend, sho
   expect(moved).not.toHaveProperty("bend");
   expect(moved).toMatchObject({ via: [{ t: 0.5, dx: expect.closeTo(-70, 0), dy: expect.closeTo(0, 0) }] });
 });
+
+test("An old rounded box: a 0.6.0 rounded box opens as a rectangle with the radius it was drawn with", async ({ board }) => {
+  await openFile(board, "0.6.0.malzeit", fixture("0.6.0.malzeit"));
+  const box = (await board.objects()).find((o) => o.type === "shape" && o.x === 300 && o.y === 430)!;
+  expect(box).toMatchObject({ shape: "rect", w: 160, h: 100, radius: expect.closeTo(16.67, 2) });
+  await board.press("v");
+  await board.click(...(await onPage(board, 300, 480)));
+  expect(await board.selection()).toEqual([box.id]);
+  await expect(board.style("Rounded box")).toHaveAttribute("aria-pressed", "true");
+  // The corner of its box is left out, as before.
+  await board.press("Escape");
+  expect(await board.ink(...(await onPage(board, 301, 431)), 1)).toBe(0);
+});

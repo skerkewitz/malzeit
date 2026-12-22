@@ -107,6 +107,7 @@ test("A rectangle selected: the inspector shows its colours and widths and no te
   await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
   await expect(board.widthField()).toHaveValue("3");
   await expect(board.style("Rectangle")).toHaveAttribute("aria-pressed", "true");
+  await expect(inspector(board).getByRole("spinbutton", { name: "Corner radius" })).toHaveValue("0");
   await expect(board.style("No fill")).toHaveAttribute("aria-pressed", "true");
   await expect(board.style("Solid")).toHaveAttribute("aria-pressed", "true");
   await expect(board.style("Medium text")).toHaveAttribute("aria-pressed", "true");
@@ -128,7 +129,7 @@ test("every style row of a shape with text fits in the inspector's width", { tag
       return { key: row.children[0].textContent, over: control.scrollWidth - control.clientWidth, right: control.getBoundingClientRect().right - row.getBoundingClientRect().right };
     }),
   );
-  expect(rows.map((r) => r.key)).toEqual(["Shape", "Colour", "Width", "Outline", "Fill", "Text size", "Text fit"]);
+  expect(rows.map((r) => r.key)).toEqual(["Shape", "Colour", "Width", "Outline", "Corners", "Fill", "Text size", "Text fit"]);
   for (const row of rows) expect(row, row.key ?? "").toMatchObject({ over: 0, right: 0 });
 });
 

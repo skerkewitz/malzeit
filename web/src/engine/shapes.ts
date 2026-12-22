@@ -1,14 +1,15 @@
-// The six kinds of shape, described once for a box: the outline to draw, the polygon to hit
-// test and stick to, the SVG path, and the area their text is laid out in (shape-tools and
-// shape-text specs, design of add-shapes, "One outline per kind").
+// The kinds of shape, described once for a box: the outline to draw, the polygon to hit test and
+// stick to, the SVG path, and the area their text is laid out in (shape-tools and shape-text
+// specs, design of add-shapes, "One outline per kind"); and the corners of rectangles
+// (ADR-6HVT8MTV).
 import { boxOf, type Box } from "./box";
 import { polySegs, sample, type Seg } from "./path";
 import { LINE_HEIGHT, type Measure } from "./text";
 import { blockHeight, layoutText, type TextLayout } from "./textLayout";
-import type { ShapeKind, ShapeObject, TextFit } from "./types";
+import type { Corners, ShapeEntry, ShapeKind, ShapeObject, TextFit } from "./types";
 
-/** The kinds in the order the chooser shows them. */
-export const SHAPE_KINDS: readonly { kind: ShapeKind; name: string }[] = [
+/** The entries of the chooser in the order it shows them; the rounded box is a rectangle. */
+export const SHAPE_KINDS: readonly { kind: ShapeEntry; name: string }[] = [
   { kind: "rect", name: "Rectangle" },
   { kind: "ellipse", name: "Ellipse" },
   { kind: "diamond", name: "Diamond" },
@@ -17,8 +18,69 @@ export const SHAPE_KINDS: readonly { kind: ShapeKind; name: string }[] = [
   { kind: "cloud", name: "Cloud" },
 ];
 
-export function isShapeKind(v: unknown): v is ShapeKind {
+export function isShapeEntry(v: unknown): v is ShapeEntry {
   return SHAPE_KINDS.some((k) => k.kind === v);
+}
+
+/** Whether `v` is a kind a shape holds: an entry of the chooser but the rounded box. */
+export function isShapeKind(v: unknown): v is ShapeKind {
+  return v !== "roundrect" && isShapeEntry(v);
+}
+
+/** The radius of a new rounded box, whatever its size. */
+export const ROUNDED_RADIUS = 16;
+/** The largest radius a corner holds; enough for a pill of any size a board has. */
+export const MAX_RADIUS = 9999;
+/** What the quick bar offers for all corners (quick-bar spec, "Corners in the quick bar"). */
+export const RADII = [
+  { value: 0, name: "None" },
+  { value: 8, name: "Small" },
+  { value: 24, name: "Large" },
+  { value: MAX_RADIUS, name: "Pill" },
+] as const;
+
+type Four = [number, number, number, number];
+
+/** The four radii of `o`, top left first and clockwise; 0 for a sharp corner. */
+export function cornersOf(o: Pick<ShapeObject, "radius">): Four {
+  const r = o.radius ?? 0;
+  return typeof r === "number" ? [r, r, r, r] : [...r];
+}
+
+/** Whether `v` is one corner's radius. */
+export function isRadius(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= MAX_RADIUS;
+}
+
+/** `corners` as a shape holds them: a number when the four are equal, undefined when all are 0. */
+export function storedCorners(corners: Corners): Corners | undefined {
+  const [a, b, c, d] = typeof corners === "number" ? [corners, corners, corners, corners] : corners;
+  if (a === b && b === c && c === d) return a === 0 ? undefined : a;
+  return [a, b, c, d];
+}
+
+/** The radius in `raw` as a shape holds it, undefined for none, or null when it is no radius. */
+export function checkedCorners(raw: unknown): Corners | undefined | null {
+  if (raw === undefined) return undefined;
+  if (isRadius(raw)) return storedCorners(raw);
+  if (Array.isArray(raw) && raw.length === 4 && raw.every(isRadius)) return storedCorners(raw as Four);
+  return null;
+}
+
+/** The entry of the chooser that `o` shows: the rounded box for a rectangle with a round corner. */
+export function entryOf(o: Pick<ShapeObject, "shape" | "radius">): ShapeEntry {
+  return o.shape === "rect" && cornersOf(o).some((r) => r > 0) ? "roundrect" : o.shape;
+}
+
+/** The radii a rectangle is drawn with: its own, all made smaller by one factor where two corners
+ * do not fit on a side, as CSS does it (shape-tools spec, "Too large a radius"). */
+export function drawnCorners(o: Pick<ShapeObject, "w" | "h" | "radius">): Four {
+  const [tl, tr, br, bl] = cornersOf(o);
+  const w = Math.abs(o.w);
+  const h = Math.abs(o.h);
+  const fit = (side: number, a: number, b: number) => (a + b > side ? side / (a + b) : 1);
+  const f = Math.min(1, fit(w, tl, tr), fit(h, tr, br), fit(w, br, bl), fit(h, bl, tl));
+  return [tl * f, tr * f, br * f, bl * f];
 }
 
 /** The fills the page offers besides none (drawing-style spec, "Fill colours"): the lightest
@@ -85,7 +147,7 @@ export interface ShapePaths {
   detail: Seg[];
 }
 
-type ShapeBox = Pick<ShapeObject, "shape" | "x" | "y" | "w" | "h">;
+type ShapeBox = Pick<ShapeObject, "shape" | "x" | "y" | "w" | "h" | "radius">;
 
 /** Appends an arc of the ellipse around (cx, cy) from angle a0 to a1, as cubic curves of at
  * most a quarter turn each; with `move`, starts with a move to its first point. */
@@ -111,7 +173,8 @@ function arc(out: Seg[], cx: number, cy: number, rx: number, ry: number, a0: num
   }
 }
 
-/** The corner radius of a rounded box. */
+/** The radius a rounded box of format 12 and older was drawn with; it becomes the radius of its
+ * rectangle when it is read (ADR-6HVT8MTV). */
 export function cornerRadius(w: number, h: number): number {
   return Math.min(Math.min(w, h) / 6, 24);
 }
@@ -200,26 +263,25 @@ export function shapePaths(o: ShapeBox): ShapePaths {
   const cx = x + w / 2;
   const cy = y + h / 2;
   switch (o.shape) {
-    case "rect":
-      return { outline: polySegs([x, y, x + w, y, x + w, y + h, x, y + h], true), detail: [] };
+    case "rect": {
+      const [tl, tr, br, bl] = drawnCorners(o);
+      if (tl + tr + br + bl === 0) return { outline: polySegs([x, y, x + w, y, x + w, y + h, x, y + h], true), detail: [] };
+      const out: Seg[] = [{ op: "M", p: [x + tl, y] }, { op: "L", p: [x + w - tr, y] }];
+      if (tr) arc(out, x + w - tr, y + tr, tr, tr, -Math.PI / 2, 0);
+      out.push({ op: "L", p: [x + w, y + h - br] });
+      if (br) arc(out, x + w - br, y + h - br, br, br, 0, Math.PI / 2);
+      out.push({ op: "L", p: [x + bl, y + h] });
+      if (bl) arc(out, x + bl, y + h - bl, bl, bl, Math.PI / 2, Math.PI);
+      out.push({ op: "L", p: [x, y + tl] });
+      if (tl) arc(out, x + tl, y + tl, tl, tl, Math.PI, (3 * Math.PI) / 2);
+      out.push({ op: "Z" });
+      return { outline: out, detail: [] };
+    }
     case "diamond":
       return { outline: polySegs([cx, y, x + w, cy, cx, y + h, x, cy], true), detail: [] };
     case "ellipse": {
       const out: Seg[] = [];
       arc(out, cx, cy, w / 2, h / 2, 0, Math.PI * 2, true);
-      out.push({ op: "Z" });
-      return { outline: out, detail: [] };
-    }
-    case "roundrect": {
-      const r = cornerRadius(w, h);
-      const out: Seg[] = [{ op: "M", p: [x + r, y] }, { op: "L", p: [x + w - r, y] }];
-      arc(out, x + w - r, y + r, r, r, -Math.PI / 2, 0);
-      out.push({ op: "L", p: [x + w, y + h - r] });
-      arc(out, x + w - r, y + h - r, r, r, 0, Math.PI / 2);
-      out.push({ op: "L", p: [x + r, y + h] });
-      arc(out, x + r, y + h - r, r, r, Math.PI / 2, Math.PI);
-      out.push({ op: "L", p: [x, y + r] });
-      arc(out, x + r, y + r, r, r, Math.PI, (3 * Math.PI) / 2);
       out.push({ op: "Z" });
       return { outline: out, detail: [] };
     }
@@ -262,10 +324,14 @@ export function textArea(o: ShapeBox): Box {
   const { x, y, w, h } = o;
   let area: Box;
   switch (o.shape) {
-    case "rect":
-    case "roundrect":
-      area = { x, y, w, h };
+    case "rect": {
+      // Each side moves in so far that the area's corners lie on or inside the round corners
+      // (shape-text spec, "Text in round corners"); up to a radius of 27 the margin is enough.
+      const [tl, tr, br, bl] = drawnCorners(o).map((r) => Math.max(0, r * (1 - Math.SQRT1_2) - TEXT_MARGIN));
+      const [left, top, right, bottom] = [Math.max(tl, bl), Math.max(tl, tr), Math.max(tr, br), Math.max(br, bl)];
+      area = { x: x + left, y: y + top, w: Math.max(0, w - left - right), h: Math.max(0, h - top - bottom) };
       break;
+    }
     case "ellipse":
       area = { x: x + (w - w / Math.SQRT2) / 2, y: y + (h - h / Math.SQRT2) / 2, w: w / Math.SQRT2, h: h / Math.SQRT2 };
       break;

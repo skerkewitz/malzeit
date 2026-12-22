@@ -144,9 +144,13 @@ export function drawablePatches(objects: readonly BoardEntry[], patches: unknown
     } else if ("remove" in p && typeof p.remove === "string") {
       patch = { remove: p.remove };
     } else if ("set" in p && typeof p.set === "string" && typeof p.props === "object" && p.props !== null && !Array.isArray(p.props)) {
-      const props = propsFromRoom(p.props as Record<string, unknown>);
+      let props = propsFromRoom(p.props as Record<string, unknown>);
       const changed = props && work.afterSet(p.set, props);
-      if (props && (!changed || checkedEntry(changed))) patch = { set: p.set, props };
+      const checked = changed && checkedEntry(changed);
+      // A browser of format 12 or older turns a shape into a rounded box; every newer one makes it
+      // a rectangle with the radius it would have been drawn with (ADR-6HVT8MTV).
+      if (props && props.shape === "roundrect" && checked && checked.type === "shape") props = { ...props, shape: checked.shape, radius: checked.radius ?? null };
+      if (props && (!changed || checked)) patch = { set: p.set, props };
     }
     if (!patch) continue;
     work.apply(patch);
