@@ -2,8 +2,8 @@
   // The row of choices hanging below the toolbar while the pen, the shape tool or the connector
   // tool is active (tool-selection spec, "A row of choices for the active tool"): the six shapes;
   // Line, Arrow and the routes of new connectors; the pen's colours, widths (as in the quick bar) and
-  // the recognition switch. Its buttons call the same engine methods as the inspector, so both show one state.
-  import { ROUTES, SHAPE_KINDS, type Engine, type EngineState, type ToolName } from "../engine";
+  // the recognition switch. The Mermaid button opens a row of diagram types in its place. Its buttons call the same engine methods as the inspector, so both show one state.
+  import { DIAGRAM_TYPES, ROUTES, SHAPE_KINDS, type Engine, type EngineState, type ToolName } from "../engine";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
   import { KEYS } from "./keys";
@@ -16,11 +16,17 @@
   let {
     engine,
     state,
+    types,
+    ontype,
     recognizing,
     onrecognize,
   }: {
     engine: Engine;
     state: EngineState;
+    /** Whether the row of diagram types is open, in place of the tool's row. */
+    types: boolean;
+    /** Adds a diagram that starts with `source`. */
+    ontype: (source: string) => void;
     recognizing: boolean;
     onrecognize: () => void;
   } = $props();
@@ -37,7 +43,13 @@
   const keepFocus = (e: MouseEvent) => e.preventDefault();
 </script>
 
-{#if row}
+{#if types}
+  <div class="row ui-panel" role="toolbar" aria-label="Diagram types">
+    {#each DIAGRAM_TYPES as t (t.name)}
+      <button type="button" class="ui-text-btn" onmousedown={keepFocus} onclick={() => ontype(t.source)}>{t.name}</button>
+    {/each}
+  </div>
+{:else if row}
   <div class="row ui-panel" role="toolbar" aria-label={names[row]}>
     {#if row === "shape"}
       {#each SHAPE_KINDS as k (k.kind)}

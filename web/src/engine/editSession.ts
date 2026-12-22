@@ -45,6 +45,15 @@ export class EditSession {
     return true;
   }
 
+  /** Puts back everything the edit changed, so that ending it gives nothing. The edit stays
+   * open. */
+  revert(): void {
+    for (const [id, before] of this.open?.befores ?? []) {
+      const at = this.objects.findIndex((o) => o.id === id);
+      if (at >= 0) this.objects[at] = before;
+    }
+  }
+
   /** Ends the edit: what it changed as one operation, already applied, or null for nothing. */
   end(): Op | null {
     if (!this.open) return null;

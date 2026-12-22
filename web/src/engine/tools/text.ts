@@ -20,6 +20,8 @@ interface Editing {
   y: number;
   size: number;
   color: string;
+  /** Whether the text is Markdown; the field shows its source either way. */
+  markdown: boolean;
 }
 
 export class TextTool extends WritingTool {
@@ -33,9 +35,10 @@ export class TextTool extends WritingTool {
     // The selected style applies to a text that is not on the board yet.
     const editing = this.editing;
     if (!editing || editing.original) return;
-    const { color, textSize } = this.ctx.style();
+    const { color, textSize, textMarkdown } = this.ctx.style();
     editing.color = color;
     editing.size = textSize;
+    editing.markdown = textMarkdown;
     this.place();
   }
 
@@ -68,8 +71,8 @@ export class TextTool extends WritingTool {
       }
       this.ctx.sceneChanged();
     } else if (!empty) {
-      const { x, y, size, color } = editing;
-      const object: TextObject = { id: newId(), type: "text", x, y, text, size, color };
+      const { x, y, size, color, markdown } = editing;
+      const object: TextObject = { id: newId(), type: "text", x, y, text, size, color, ...(markdown && { markdown: true }) };
       this.ctx.commit({ kind: "add", items: [{ object, index: this.ctx.board.objects.length }] });
     }
   }
@@ -78,11 +81,11 @@ export class TextTool extends WritingTool {
   open(p: Point): void {
     const reach = ERASER_REACH / this.ctx.view().zoom;
     const original = this.topmost("text", p, reach);
-    const { color, textSize } = this.ctx.style();
-    const field = new EditField(this.ctx.container, this, { label: "Text", wrap: false });
+    const { color, textSize, textMarkdown } = this.ctx.style();
+    const field = new EditField(this.ctx.container, this, { label: "Text", wrap: false, markdownKeys: () => this.editing?.markdown === true });
     this.editing = original
-      ? { field, original, watch: new TextWatch(original.id, original.text, field, this.ctx), x: original.x, y: original.y, size: original.size, color: original.color }
-      : { field, original: null, watch: null, x: p.x, y: p.y, size: textSize, color };
+      ? { field, original, watch: new TextWatch(original.id, original.text, field, this.ctx), x: original.x, y: original.y, size: original.size, color: original.color, markdown: original.markdown === true }
+      : { field, original: null, watch: null, x: p.x, y: p.y, size: textSize, color, markdown: textMarkdown };
     if (original) {
       this.ctx.editing.add(original.id);
       this.ctx.sceneChanged();

@@ -86,7 +86,7 @@ Nothing is left: everything planned for the second version is built.
 | Feature | Notes |
 |---|---|
 | Libraries | Shape libraries with wireframe pieces (window, button, input), BPMN and architecture shapes. Could be a killer feature. One mechanism covers all of them, so BPMN does not go into the core. It needs the shapes and grouping of the second version, which are built. |
-| Formatted text | Markdown in sticky notes is built, with a switch per note between Markdown and plain text, on a text layout of its own (ADR-6HVXRQRS), with Ctrl+B, Ctrl+I and Enter in lists to help while writing (ADR-6HVZZK1N). Links in Markdown notes open on Ctrl+click, for `http`, `https` and `mailto` addresses only (ADR-6HWPPGJK). Still to come: Markdown in shapes and texts (#152) and ticking a checkbox by clicking it (#153). Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. |
+| Formatted text | Markdown in sticky notes, shapes and texts is built, with a switch per object between Markdown and plain text, on a text layout of its own (ADR-6HVXRQRS), with Ctrl+B, Ctrl+I and Enter in lists to help while writing (ADR-6HVZZK1N). Links open on Ctrl+click, for `http`, `https` and `mailto` addresses only (ADR-6HWPPGJK). A shape's text is centred or aligned left (ADR-6HWXVPPZ). Ctrl+click also ticks a box of a checklist in a note, and two people can tick different boxes at once (ADR-6HX080GS); boxes in shapes and texts are not ticked yet. Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. |
 | Search | Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one. |
 | Comments | Would be nice. People in a call can talk, and a sticky note does much of the job, so it is not urgent. How it should work is open. |
 | Voting, timer, stamps | Nice to have. |
@@ -100,7 +100,7 @@ Nothing is left: everything planned for the second version is built.
 | Feature | Notes |
 |---|---|
 | Shape recognition | Works for lines, arrows, lines with corners, rectangles and ellipses, but not yet for the newer shapes (diamond, cylinder, cloud, rounded box). It can learn them later (issue #94). |
-| Mermaid | All diagram types work and the source stays editable, but diagrams cannot be styled and changing one means editing its source. A visual editor for each diagram type, opened from a context menu, would help, and so would converting a diagram into shapes, now that malzeit has the shapes for it. |
+| Mermaid | All diagram types work and the source stays editable, but diagrams other than mind maps cannot be styled. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; a flowchart is next in line for such an editor (issue #194), and #95 lists the later ones. It would also help to convert a diagram into shapes, now that malzeit has the shapes for it. |
 
 ### Unclear
 

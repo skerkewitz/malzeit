@@ -3,7 +3,7 @@
 // one operation is recorded when it closes, so undo sees one step (design of add-shapes,
 // "Writing").
 import { toScreen } from "../camera";
-import { grownHeight, layoutShapeText, widthFor } from "../shapes";
+import { alignOf, grownHeight, layoutShapeText, widthFor } from "../shapes";
 import { blockHeight } from "../textLayout";
 import type { ShapeObject } from "../types";
 import { EditField } from "./field";
@@ -17,6 +17,8 @@ interface Editing {
   original: ShapeObject;
   /** Whether someone else changes its text meanwhile. */
   watch: TextWatch;
+  /** The size before the shape first grew with the text being written, and the size it grew to. */
+  grew: { from: { w: number; h: number }; to: { w: number; h: number } } | null;
 }
 
 export class ShapeWriter implements Tool {
@@ -44,8 +46,8 @@ export class ShapeWriter implements Tool {
     this.finish();
     const original = this.current(id);
     if (!original) return;
-    const field = new EditField(this.ctx.container, this, { label: "Shape text", wrap: true });
-    this.editing = { field, id, original, watch: new TextWatch(id, textOf(original), field, this.ctx) };
+    const field = new EditField(this.ctx.container, this, { label: "Shape text", wrap: true, markdownKeys: () => this.current(id)?.markdown === true });
+    this.editing = { field, id, original, watch: new TextWatch(id, textOf(original), field, this.ctx), grew: null };
     this.ctx.editing.add(id);
     this.ctx.sceneChanged();
     field.focus(original.text ?? "");
@@ -65,7 +67,9 @@ export class ShapeWriter implements Tool {
     const text = editing.field.value;
     const h = grownHeight(shape, this.ctx.measure, text);
     if (h !== shape.h) {
+      const from = editing.grew?.from ?? { w: shape.w, h: shape.h };
       shape = { ...shape, h, w: widthFor(shape)(h) };
+      editing.grew = { from, to: { w: shape.w, h } };
       this.replace(shape);
       this.ctx.sceneChanged();
     }
@@ -79,6 +83,7 @@ export class ShapeWriter implements Tool {
       height: `${Math.ceil(blockHeight(Math.max(1, lines.length), size) * view.zoom) + 1}px`,
       fontSize: `${size * view.zoom}px`,
       color: shape.color,
+      textAlign: alignOf(shape),
     });
     editing.field.placed();
   }
@@ -101,11 +106,20 @@ export class ShapeWriter implements Tool {
     const final: ShapeObject = { ...shape };
     if (text.trim() === "") delete final.text;
     else final.text = text;
+    // Markdown shows without its marks and addresses: the shape is as tall as that needs, and not
+    // as the source needed, unless its size changed otherwise meanwhile.
+    const { grew } = editing;
+    if (final.markdown && grew && final.w === grew.to.w && final.h === grew.to.h) Object.assign(final, grew.from);
+    const widthAt = widthFor({ ...final });
     final.h = grownHeight(final, this.ctx.measure);
-    final.w = widthFor(shape)(final.h);
+    final.w = widthAt(final.h);
     this.replace(final);
     if (final.text !== original.text || final.h !== original.h || final.w !== original.w) {
       this.ctx.record({ kind: "update", items: [{ before: original, after: final }] });
+    } else {
+      // The shared board's own object again: another one would count as work in progress, which
+      // undo and changes from the room leave as it is on screen.
+      this.replace((this.ctx.board.sharedObject(shape.id) as ShapeObject | null) ?? final);
     }
     this.ctx.sceneChanged();
     if (conflict) this.ctx.textConflict(conflict);

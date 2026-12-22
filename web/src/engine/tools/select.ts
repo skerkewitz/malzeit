@@ -7,11 +7,12 @@ import { isFrame, joins, withContents } from "../frames";
 import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
-import { noteLinkAt } from "../note";
+import { noteFormatted } from "../note";
 import { definitionOf, keepsRatio } from "../objects";
 import { onTitle } from "../objects/frame";
 import { croppedTo, pictureBox, windowed } from "../objects/image";
 import { sizeOf } from "../render";
+import { checkAt, linkAt } from "../richText";
 import { grown } from "../shapes";
 import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
 import { placed } from "../box";
@@ -19,7 +20,7 @@ import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, trans
 import type { BoardObject, ConnectorObject, FrameObject, ImageObject } from "../types";
 import { ERASER_REACH } from "./eraser";
 import { connectorHandles, cornersOf, drawHighlight, FRAME_GAP, HANDLE_REACH, selectedObjects, singleLine, widen } from "./handles";
-import { placesFreely, type Point, type Tool, type ToolContext } from "./tool";
+import { placesFreely, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
 
 /** Presses and releases closer than this many screen pixels are clicks. */
 export const CLICK_DISTANCE = 3;
@@ -47,15 +48,17 @@ type Drag =
   /** The picture of the image being cropped, moved (no `corner`) or scaled by a corner about
    * the opposite one, `anchor` (images spec, "Cropping"). */
   | { kind: "picture"; start: Point; original: ImageObject; at: Box; corner: Point | null; anchor: Point }
-  /** Ctrl or Cmd pressed on a link in a note: a release within a click opens it (sticky-notes
-   * spec, "Opening a link"; ADR-6HWPPGJK). */
-  | { kind: "link"; start: Point; href: string }
+  /** Ctrl or Cmd pressed on a link or a box in a text: a release within a click opens or ticks it
+   * (sticky-notes spec, "Opening a link" and "Ticking a box"). */
+  | { kind: "target"; start: Point; target: TextTarget }
   | { kind: "box"; start: Point; end: Point; add: boolean }
   | { kind: "lasso"; points: number[]; add: boolean };
 
 export class SelectTool implements Tool {
   private drag: Drag = { kind: "none" };
   private alt = false;
+  /** The last press ticked a box. */
+  private ticked = false;
   private hovered: string = "default";
   /** The text or note tool while it has a field open that a double-click opened. */
   private writing: Tool | null = null;
@@ -82,6 +85,7 @@ export class SelectTool implements Tool {
   }
 
   down(p: Point, e: PointerEvent): void {
+    this.ticked = false;
     // The field may have been closed by the field itself (Escape).
     if (this.writing && this.ctx.editing.size === 0) this.writing = null;
     if (this.writing) {
@@ -100,9 +104,9 @@ export class SelectTool implements Tool {
       // A press elsewhere ends cropping and does what it does.
       this.endCrop();
     }
-    const link = (e.ctrlKey || e.metaKey) && !e.shiftKey ? this.linkAt(p) : null;
-    if (link) {
-      this.drag = { kind: "link", start: p, href: link.href };
+    const inText = (e.ctrlKey || e.metaKey) && !e.shiftKey ? this.targetIn(p) : null;
+    if (inText) {
+      this.drag = { kind: "target", start: p, target: inText };
       return;
     }
     const handle = this.handleAt(p, e.shiftKey);
@@ -188,7 +192,7 @@ export class SelectTool implements Tool {
         drag.end = p;
         this.ctx.previewChanged();
         return;
-      case "link":
+      case "target":
         return;
       case "lasso":
         for (const q of points) drag.points.push(q.x, q.y);
@@ -218,8 +222,13 @@ export class SelectTool implements Tool {
       case "picture":
         this.ctx.previewChanged();
         return;
-      case "link":
-        if (this.distance(drag.start, p) < CLICK_DISTANCE) this.ctx.openLink(drag.href);
+      case "target":
+        if (this.distance(drag.start, p) >= CLICK_DISTANCE) return;
+        if (drag.target.kind === "link") this.ctx.openLink(drag.target.href);
+        else {
+          this.ticked = true;
+          this.ctx.tick(drag.target.id, drag.target.line);
+        }
         return;
       case "elbow":
         if (drag.moved) this.finishElbow(drag.original);
@@ -328,9 +337,9 @@ export class SelectTool implements Tool {
 
   hover(p: Point): void {
     const handle = this.handleAt(p, false);
-    const link = handle ? null : this.linkAt(p);
-    this.ctx.linkHovered(link);
-    if (link) {
+    const target = handle ? null : this.targetIn(p);
+    this.ctx.targetHovered(target);
+    if (target) {
       this.hovered = "pointer";
       return;
     }
@@ -349,6 +358,8 @@ export class SelectTool implements Tool {
   }
 
   doubleClick(p: Point): void {
+    // Two quick ticks are two ticks and do not open the note.
+    if (this.ticked) return;
     // A double-click on a control point removes it (move-and-resize spec).
     if (this.removePointAt(p)) return;
     // A text, note, diagram or shape under a line, such as one with a connector's end on it,
@@ -373,9 +384,9 @@ export class SelectTool implements Tool {
       return;
     }
     if (target.type === "mermaid") {
-      // Its source editor opens, with the diagram selected (selection spec).
+      // Its editor opens, with the diagram selected (selection spec).
       this.selectOnly(unit);
-      this.ctx.openSourceEditor(target.id);
+      this.ctx.openDiagramEditor(target.id, p);
       return;
     }
     this.writeText(target.id);
@@ -485,8 +496,8 @@ export class SelectTool implements Tool {
 
   /** The topmost object under `p` that `wanted` accepts, hit as by the eraser, a frame also at its
    * title; a locked one only
-   * with `locked`. */
-  private objectAt(p: Point, wanted: (o: BoardObject) => boolean = () => true, locked = false): BoardObject | null {
+   * with `locked`. One that `also` accepts counts as hit too. */
+  private objectAt(p: Point, wanted: (o: BoardObject) => boolean = () => true, locked = false, also: (o: BoardObject) => boolean = () => false): BoardObject | null {
     const objects = this.ctx.board.objects;
     const groups = new Groups(objects);
     const { zoom } = this.ctx.view();
@@ -494,15 +505,31 @@ export class SelectTool implements Tool {
     const onIt = (o: BoardObject) => hits(o, p.x, p.y, reach, this.ctx.measure) || (isFrame(o) && onTitle(o, p.x, p.y, this.ctx.measure, zoom));
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
-      if (wanted(o) && (locked || !groups.locked(o.id)) && !this.ctx.editing.has(o.id) && onIt(o)) return o;
+      if (wanted(o) && (locked || !groups.locked(o.id)) && !this.ctx.editing.has(o.id) && (onIt(o) || also(o))) return o;
     }
     return null;
   }
 
+  /** The link or the box of a checklist under `p`. Boxes count in notes that are not locked. */
+  private targetIn(p: Point): TextTarget | null {
+    const link = this.linkAt(p);
+    if (link) return { kind: "link", ...link };
+    const note = this.objectAt(p, () => true, true);
+    if (note?.type !== "note" || new Groups(this.ctx.board.objects).locked(note.id)) return null;
+    const formatted = noteFormatted(note, this.ctx.measure);
+    const check = formatted && checkAt(formatted, p.x, p.y);
+    return check && { kind: "check", id: note.id, ...check };
+  }
+
   /** The link under `p` in the topmost object there, locked or not, with its run's box. */
   private linkAt(p: Point): { href: string; box: Box } | null {
-    const target = this.objectAt(p, () => true, true);
-    return target?.type === "note" ? noteLinkAt(target, p.x, p.y, this.ctx.measure) : null;
+    const linkIn = (o: BoardObject) => {
+      const formatted = definitionOf(o).formatted?.(o, this.ctx.measure);
+      return formatted ? linkAt(formatted, p.x, p.y) : null;
+    };
+    // A shape without fill is not hit inside, but a link in it is.
+    const target = this.objectAt(p, () => true, true, (o) => linkIn(o) !== null);
+    return target && linkIn(target);
   }
 
   /** The topmost shape that is not locked whose outline `p` is inside. */

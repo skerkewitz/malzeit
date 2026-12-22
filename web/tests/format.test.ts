@@ -72,6 +72,18 @@ describe("serializeBoard and parseBoard", () => {
     expect(parseBoard(JSON.stringify({ malzeit: FORMAT_VERSION, objects: [{ ...note, markdown: "yes" }] }))).toEqual({ error: "invalid" });
   });
 
+  it("keep Markdown on shapes and texts and the alignment of shapes, both left out at their default", () => {
+    const text: BoardObject = { id: "t", type: "text", x: 0, y: 0, text: "**a**", size: 24, color: "#1e1e1e" };
+    const objects: BoardObject[] = [{ ...rect, text: "**a**", markdown: true, textAlign: "left" } as BoardObject, { ...text, markdown: true }];
+    expect(parseBoard(serializeBoard(objects))).toEqual({ objects, pictures: [] });
+    const read = (o: object, malzeit = FORMAT_VERSION) => parseBoard(JSON.stringify({ malzeit, objects: [o] }));
+    expect(read(text, 13)).toEqual({ objects: [text], pictures: [] });
+    expect(read({ ...rect, markdown: false, textAlign: "center" })).toEqual({ objects: [rect], pictures: [] });
+    expect(read({ ...text, markdown: 1 })).toEqual({ error: "invalid" });
+    expect(read({ ...rect, markdown: "yes" })).toEqual({ error: "invalid" });
+    expect(read({ ...rect, textAlign: "right" })).toEqual({ error: "invalid" });
+  });
+
   it("read a version 1 file as before", () => {
     expect(parseBoard(JSON.stringify({ malzeit: 1, objects: [rect, note] }))).toEqual({ objects: [rect, note], pictures: [] });
   });
@@ -112,7 +124,7 @@ describe("serializeBoard and parseBoard", () => {
 
   it("refuse a newer version", () => {
     expect(parseBoard(JSON.stringify({ malzeit: FORMAT_VERSION + 1, objects: [rect] }))).toEqual({ error: "newer" });
-    expect(FORMAT_VERSION).toBe(13);
+    expect(FORMAT_VERSION).toBe(14);
   });
 
   it("refuse an object malzeit cannot draw, and two objects with one id", () => {

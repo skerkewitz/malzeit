@@ -32,7 +32,7 @@
   // source, an image's name and description, Tidy up for pen strokes); the style of new
   // objects while a drawing tool is active; and the room when nothing is selected. The board's
   // name is at the top left of the board, beside the menu (page-layout spec).
-  import { MIN_TO_ALIGN, type Engine, type EngineState, type ToolName } from "../engine";
+  import { isMindmap, MIN_TO_ALIGN, type Engine, type EngineState, type ToolName } from "../engine";
   import type { Person } from "../room/session";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import { copyText } from "./copy";
@@ -44,7 +44,7 @@
   import PeopleRow from "./PeopleRow.svelte";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import StyleControls from "./StyleControls.svelte";
-  import { objectsStyle, toolStyle } from "./styleChoice";
+  import { objectsStyle, toolStyle, type StyleChoice } from "./styleChoice";
 
   let {
     engine,
@@ -83,6 +83,9 @@
   } = $props();
 
   let diagram = $derived(es.diagram);
+  let mindmap = $derived(diagram !== null && isMindmap(diagram.source));
+  /** Loaded for the first mind map, as it brings Mermaid's parser along. */
+  const loadMindmapFields = () => import("./MindmapFields.svelte");
   let image = $derived(es.image);
   let frame = $derived(es.frame);
   let strokes = $derived(es.selection.strokes);
@@ -110,6 +113,12 @@
     return objectsStyle(engine.getObjects().filter((o) => selected.has(o.id)));
   });
   let newStyle = $derived(toolStyle(es));
+
+  /** Markdown on or off for what `choice` is for: notes, or shapes and texts. */
+  function setMarkdown(choice: StyleChoice, on: boolean): void {
+    if (choice.kind === "note") engine.setNoteMarkdown(on);
+    else engine.setTextMarkdown(on);
+  }
 
   // Keep proportions of the selected shapes, images and notes: null when there are none
   // (inspector spec, "Keep proportions in the inspector").
@@ -239,7 +248,8 @@
               ontextsize={(s) => engine.setTextSize(s)}
               onfit={(f) => engine.setTextFit(f)}
               onconnector={(c) => engine.setConnector(c)}
-              onmarkdown={(on) => engine.setNoteMarkdown(on)}
+              onalign={(a) => engine.setTextAlign(a)}
+              onmarkdown={(on) => setMarkdown(selectionStyle, on)}
             />
           </section>
         {/if}
@@ -280,6 +290,16 @@
               {KEEP_FIRST.label}
             </label>
           </section>
+        {/if}
+        {#if mindmap}
+          {#await loadMindmapFields() then { default: MindmapFields }}
+            {#if diagram}
+              <section>
+                <h3 class="ui-title">Colours</h3>
+                {#key diagram.id}<MindmapFields {engine} {diagram} />{/key}
+              </section>
+            {/if}
+          {/await}
         {/if}
         {#if diagram}
           <section>
@@ -337,7 +357,7 @@
               onradius={(r) => engine.setRadius(r)}
               onoutline={(o) => engine.setOutline(o)}
               onconnector={(c) => engine.setConnector(c)}
-              onmarkdown={(on) => engine.setNoteMarkdown(on)}
+              onmarkdown={(on) => setMarkdown(newStyle, on)}
             />
           </section>
         {/if}

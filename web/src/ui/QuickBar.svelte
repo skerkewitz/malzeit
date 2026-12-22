@@ -15,7 +15,9 @@
     state: es,
     width,
     height,
+    editing,
     oneditor,
+    onmindmap,
     onexport,
   }: {
     engine: Engine;
@@ -23,7 +25,10 @@
     /** The size of the board's area, which the bars and popovers stay inside. */
     width: number;
     height: number;
+    /** Whether a mind map is edited on the board, whose bar takes the place of the selection's. */
+    editing: boolean;
     oneditor: (id: string) => void;
+    onmindmap: (id: string) => void;
     onexport: () => void;
   } = $props();
 
@@ -132,6 +137,7 @@
     onpinpopover={(id, at) => pinPopover(b.key, id, at)}
     onshowpinned={showPinned}
     {oneditor}
+    {onmindmap}
     {onexport}
   />
 {/each}
@@ -156,12 +162,13 @@
   pinned={false}
   at={liveAt}
   {area}
-  hidden={selectionPinned}
+  hidden={selectionPinned || editing}
   {pinnedPopovers}
   onmove={(at) => (liveAt = at)}
   onpin={pinLive}
   onpinpopover={(id, at) => pinPopover(null, id, at)}
   onshowpinned={showPinned}
   {oneditor}
+  {onmindmap}
   {onexport}
 />

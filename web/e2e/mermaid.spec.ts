@@ -102,13 +102,35 @@ test("Insert with the key: M adds the starter flowchart centred under the pointe
   expect(await board.ink(o.x + o.w / 2, o.y + o.h / 2, 30)).toBeGreaterThan(100);
 });
 
-test("the toolbar's Mermaid button adds the diagram in the middle of the board", { tag: "@regression" }, async ({ board }) => {
+/** Opens the row of diagram types and picks `name`. */
+async function pickType(board: Board, name: string): Promise<void> {
   await board.button("Mermaid diagram").click();
+  await board.toolRow("Diagram types").getByRole("button", { name, exact: true }).click();
+}
+
+test("Insert a sequence diagram: the toolbar's row adds it in the middle of the board, selected, with its editor open", async ({ board }) => {
+  await pickType(board, "Sequence");
   await expect(editor(board)).toBeVisible();
-  const [o] = (await board.objects()) as unknown as { x: number; y: number; w: number; h: number }[];
+  await expect(editorText(board)).toHaveValue(/^sequenceDiagram/);
+  await expect(board.toolRow("Diagram types")).toHaveCount(0);
+  const [o] = (await board.objects()) as unknown as { id: string; x: number; y: number; w: number; h: number }[];
+  expect(await board.selection()).toEqual([o.id]);
   // The middle of the 960 x 800 board beside the inspector.
   expect(o.x + o.w / 2).toBeCloseTo(480, 0);
   expect(o.y + o.h / 2).toBeCloseTo(400, 0);
+});
+
+test("the example of every diagram type is drawn without an error", { tag: "@regression" }, async ({ board }) => {
+  for (const name of ["Flowchart", "Sequence", "State", "Class", "Entity relationship", "Mind map"]) {
+    await pickType(board, name);
+    await expect(name === "Mind map" ? board.page.getByRole("application", { name: "Mind map editor" }) : editor(board)).toBeVisible();
+    const id = (await board.selection())[0];
+    await expect.poll(() => diagramState(board, id)).toBe("drawn");
+    await expect(board.inspector().getByRole("status")).toHaveCount(0);
+    await board.press("Escape");
+    await board.press("Delete");
+    expect(await board.objects()).toEqual([]);
+  }
 });
 
 test("Typing an M: an m typed into a note adds no diagram", async ({ board }) => {

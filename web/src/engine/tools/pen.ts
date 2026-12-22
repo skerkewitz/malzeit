@@ -103,7 +103,7 @@ export class PenTool implements Tool {
       });
       return;
     }
-    const shape = shapeObject(candidate.shape, newId(), stroke.color, stroke.width);
+    const shape = shapeObject(candidate.shape, newId(), stroke.color, stroke.width, this.ctx.style().textMarkdown);
     // On top like the stroke, also where that took an order key.
     const { order } = objects[at];
     if (order !== undefined) shape.order = order;

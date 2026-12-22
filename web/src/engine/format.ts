@@ -12,9 +12,10 @@ import { decodePoints, encodePoints } from "./strokes";
 import type { Arranged, BoardEntry, BoardObject } from "./types";
 
 /** The format version malzeit writes, always (ADR-6HRH9KN6): with the corners of rectangles and
- * without rounded boxes of their own (ADR-6HVT8MTV), and with notes that read Markdown
- * (ADR-6HVXRQRS). Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 13;
+ * without rounded boxes of their own (ADR-6HVT8MTV), with notes that read Markdown
+ * (ADR-6HVXRQRS), and with shapes and texts that read Markdown and shapes with their text aligned
+ * left (ADR-6HWXVPPZ). Files with a higher one come from a newer malzeit. */
+export const FORMAT_VERSION = 14;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
@@ -73,11 +74,13 @@ export function storedObject(o: BoardEntry): unknown {
   return o.type === "stroke" ? { ...o, points: encodePoints(o.points) } : o;
 }
 
-/** `patch` as a room's messages carry it: objects and points as storedObject writes them. */
+/** `patch` as a room's messages carry it: objects and points as storedObject writes them, and
+ * without the tick that made a text (ticks.ts). */
 export function storedPatch(patch: Patch): unknown {
   if ("add" in patch) return { ...patch, add: storedObject(patch.add) };
-  if ("set" in patch && Array.isArray(patch.props.points)) return { ...patch, props: { ...patch.props, points: encodePoints(patch.props.points as number[]) } };
-  return patch;
+  if (!("set" in patch)) return patch;
+  const { set, props } = patch;
+  return { set, props: Array.isArray(props.points) ? { ...props, points: encodePoints(props.points as number[]) } : props };
 }
 
 /** The object of `raw` as files from version 4 and a room's messages hold it, as checkedObject
@@ -136,7 +139,9 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // and arrows before version 5 become connectors (checkedObject, ADR-6HRP3AY2), and rounded
   // boxes before version 13 become rectangles with a radius (checkedObject, ADR-6HVT8MTV).
   // Notes before version 13 have no `markdown` and so stay plain and centred, as they were
-  // (ADR-6HVXRQRS): that step needs no code.
+  // (ADR-6HVXRQRS): that step needs no code. Neither
+  // does the one to version 14: shapes and texts before it have no `markdown` and stay plain, and
+  // shapes no `textAlign` and stay centred (ADR-6HWXVPPZ).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);

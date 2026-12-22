@@ -83,7 +83,7 @@ export class EditField {
     if (!key) return;
     const field = this.element;
     const edit = keyEdit(field.value, field.selectionStart, field.selectionEnd, key);
-    // Ctrl+B and Ctrl+I mean nothing else in a Markdown note, also where they change nothing,
+    // Ctrl+B and Ctrl+I mean nothing else in Markdown text, also where they change nothing,
     // such as on a selection of spaces; the browser would open its bookmarks or page info.
     if (edit || key !== "enter") e.preventDefault();
     if (edit) applyEdit(field, edit, document);

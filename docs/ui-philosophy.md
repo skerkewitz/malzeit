@@ -44,6 +44,10 @@ view: both show the same style, and fills, outlines and heads are only in the in
 recognition switch is one switch shown in two places, at the end of the toolbar and in the
 pen's row.
 
+The Mermaid button is no tool, but it has a row too: the six diagram types to start from. It takes
+the place of the active tool's row until a type is picked or the row is closed, and leaves the tool
+as it is. `M` adds a flowchart at once, since a key that is learned should not open a choice.
+
 A choice of one value out of a few in the quick bar, such as the shape kind, the fill or the line
 colour, is a button that opens a small menu below it (above it when there is no room below) and
 closes after the pick. The line colour's button shows the colour as a ring and sits right after
@@ -89,13 +93,14 @@ often and are only in the inspector. The inspector's Corners row, below the outl
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
 only four steps. The inspector's shapes stand in two rows of four, as a connector's heads do.
 Keep proportions is a checkbox in a Size section of its own, below the style, since it is shared
-by shapes, images and notes and set seldom; it is not in the quick bar. The Markdown switch of
-notes, two buttons Markdown and Plain below the note colours, is changed seldom and is only in
-the inspector too.
+by shapes, images and notes and set seldom; it is not in the quick bar. The Markdown switch,
+two buttons Markdown and Plain, is changed seldom and is only in the inspector too: for notes below
+the note colours, for shapes and texts with their other text settings. There a shape's text
+alignment, left or centre, stands between the text size and the text fit.
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
-clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, Edit source, Rename), then
+clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, Edit mind map, Edit source, Rename), then
 arranging (Group, Ungroup or Remove frame, the drawing order, Lock), then export, and Delete last. A new action
 on a selection, such as copying a style,
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
@@ -119,6 +124,13 @@ seldom. Cropping a screenshot down to what matters happens often in a call, so C
 in the image's quick bar beside Details, and a double-click on the image opens it as one opens a
 text. Cropping happens on the board itself, with no panel of its own; while it is open, Reset
 takes Crop's place in the bar, and Enter, Escape or a click elsewhere ends it.
+
+**A mind map is edited where it is.** Its editor has no window: the nodes of the drawing take
+clicks and keys on the board, and the quick bar holds the shapes of the selected node, Edit source
+and Done instead of what it holds for the diagram. The keys stand in a line at the bottom centre,
+because this is the one place where most of the work is done with keys that no button shows. The
+colours are changed seldom and are only in the inspector. Text stays the way to edit every other
+diagram, and an editor like this one is for types where text is the worse tool (ADR-6HX1JT4X).
 
 **Locked objects show how to unlock them, and nothing that would not work.** Their quick bar holds
 Unlock, spelled out, and More; the inspector shows Unlock in place of colours and the width; and they
@@ -164,8 +176,9 @@ Ask, in this order:
 
 Every control gets a tooltip (`use:tooltip` in `web/src/ui/tooltip.ts`), never a `title`.
 Something on the board that does more than its object, such as a link in a note, gets the same
-tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link, so
-that a plain click still picks the note (ADR-6HWPPGJK).
+tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link
+(ADR-6HWPPGJK) and ticks a box of a checklist (ADR-6HX080GS), so that a plain click still picks
+the note.
 
 Its icon comes from [Lucide](https://lucide.dev), the set the other standard icons come from
 (ADR-6HVT2XQS): `python3 dev/lucide_icon.py name=lucide-name.svg` turns the icon's SVG from the

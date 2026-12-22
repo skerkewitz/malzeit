@@ -59,16 +59,22 @@ export interface ToolContext {
   textConflict(conflict: TextConflict): void;
   /** Opens the checked address `href` in a new tab that cannot reach this page (ADR-6HWPPGJK). */
   openLink(href: string): void;
-  /** The pointer rests on the link `link` in a note, with its run's box on the board, or on no
-   * link. */
-  linkHovered(link: { href: string; box: Box } | null): void;
+  /** Ticks or unticks the box on line `line` of the text of the note `id`, as one change. */
+  tick(id: string, line: number): void;
+  /** The pointer rests on `target` in a formatted text, or on nothing that Ctrl+click acts on. */
+  targetHovered(target: TextTarget | null): void;
   /** Picks the Select tool with only the object `id` selected. */
   selectNew(id: string): void;
-  /** Asks the UI to open the source editor of the diagram `id` (mermaid-diagrams spec). */
-  openSourceEditor(id: string): void;
+  /** Asks the UI to open the editor of the diagram `id` (mermaid-diagrams and mindmap-editor
+   * specs), after a double-click at `at` on the board. */
+  openDiagramEditor(id: string, at?: Point): void;
   /** The decoded picture of the image `o`, or null while there is none. */
   pictureOf(o: ImageObject): CanvasImageSource | null;
 }
+
+/** What Ctrl+click or Cmd+click acts on in a formatted text, with its box on the board: a link,
+ * which it opens (ADR-6HWPPGJK), or a box of a checklist, which it ticks (ADR-6HX080GS). */
+export type TextTarget = { kind: "link"; href: string; box: Box } | { kind: "check"; id: string; line: number; checked: boolean; box: Box };
 
 export interface Point {
   x: number;

@@ -127,8 +127,7 @@ In a note with Markdown on, a line starting with one to six `#` and a space SHAL
 larger and bold the fewer `#` it has. A line starting with `-`, `*` or `+` and a space SHALL be a
 bullet item, one starting with a number, `.` or `)` and a space a numbered item with that number,
 and an item starting with `[ ]` or `[x]` an empty or a ticked box. An item indented under another
-SHALL be one level deeper. Each typed line SHALL stay a line of its own. Clicking a box SHALL NOT
-tick it.
+SHALL be one level deeper. Each typed line SHALL stay a line of its own.
 
 #### Scenario: A checklist
 - **WHEN** the user writes "- [ ] slides" and "- [x] room" on two lines of a new note and presses Escape
@@ -265,3 +264,34 @@ hand and a tooltip with the address and the click that opens it.
 #### Scenario: The address of a link
 - **WHEN** a note shows the link "plan" to "https://example.com/plan" and the user rests the pointer on "plan" with Select active
 - **THEN** the pointer is a hand, and a tooltip shows "https://example.com/plan" and Ctrl+click
+
+### Requirement: Ticking a box
+With Select or Lasso active, Ctrl+click or Cmd+click on a box in a note with Markdown on SHALL
+tick it, or untick a ticked one, without opening the note and without changing the selection. Both
+keys SHALL count on every system. A click without them, a drag and a double-click on a box SHALL
+do what they do on the rest of the note. A box in a locked note SHALL NOT be ticked; one in a
+grouped note SHALL.
+
+#### Scenario: Tick a box
+- **WHEN** a note shows an empty box before "slides", Select is active and the user Ctrl+clicks the box
+- **THEN** the box is ticked, the note's text holds "- [x] slides", and the selection does not change
+
+#### Scenario: Untick a box
+- **WHEN** a note shows a ticked box before "room" and the user Ctrl+clicks the box
+- **THEN** the box is empty
+
+#### Scenario: A click on a box selects the note
+- **WHEN** a note shows an empty box and the user clicks the box without Ctrl or Cmd
+- **THEN** the note is selected, and the box stays empty
+
+#### Scenario: A box in a locked note
+- **WHEN** a note with an empty box is locked and the user Ctrl+clicks the box
+- **THEN** the box stays empty
+
+### Requirement: What the pointer shows on a box
+Resting the pointer on a box that can be ticked SHALL show a hand and a tooltip that says whether
+the click ticks or unticks it, and which click that is.
+
+#### Scenario: The tooltip of a box
+- **WHEN** a note shows an empty box and the user rests the pointer on it with Select active
+- **THEN** the pointer is a hand, and a tooltip shows "Tick" and Ctrl+click

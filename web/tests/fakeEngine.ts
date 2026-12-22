@@ -73,6 +73,11 @@ export class FakeEngine {
     const before = this.board.objects.find((o) => o.id === id)!;
     this.make({ kind: "update", items: [{ before, after: { ...before, ...props } as BoardObject }] });
   }
+  /** The user ticks the box on line `line` of the text of `id` (engine.ts, `tick`). */
+  tick(id: string, line: number) {
+    if (this.gesture) return;
+    this.changed(this.board.tick(id, line));
+  }
   /** Undo and redo (engine.ts): not while a drag runs. */
   undo() {
     if (this.gesture) return;

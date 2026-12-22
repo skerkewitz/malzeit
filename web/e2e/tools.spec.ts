@@ -28,7 +28,7 @@ test("Keys on the buttons: each tool shows its key", async ({ board }) => {
 
 test("Only tools in the toolbar: no colours, widths, file, room or undo buttons", async ({ board }) => {
   const names = await board.toolbar().getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  expect(names).toEqual([...TOOLS.slice(0, 3), "Choose the pen", "Shape", "Choose the shape", "Connector", "Choose the connector", ...TOOLS.slice(5), "Mermaid diagram", "Recognise shapes"]);
+  expect(names).toEqual([...TOOLS.slice(0, 3), "Choose the pen", "Shape", "Choose the shape", "Connector", "Choose the connector", ...TOOLS.slice(5), "Mermaid diagram", "Choose the diagram type", "Recognise shapes"]);
 });
 
 test("Pick a tool with the mouse: a click on a tool button picks it", async ({ board }) => {

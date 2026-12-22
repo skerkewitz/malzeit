@@ -19,6 +19,9 @@ export interface Bands {
   bottom: number;
 }
 
+/** What the tool bar at the top and the zoom at the bottom take. */
+export const BANDS: Bands = { top: 60, bottom: 56 };
+
 /** The space between the selection and what is placed beside it, and from the board's edges. */
 export const GAP = 12;
 export const MARGIN = 8;

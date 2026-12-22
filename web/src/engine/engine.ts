@@ -15,7 +15,7 @@ import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
 import { croppedTo, fitOf, MAX_IMAGE_DESCRIPTION, MAX_IMAGE_NAME, pictureBox } from "./objects/image";
-import { Diagrams, MAX_SOURCE, STARTER_SOURCE, worthAsking, type Drawing } from "./mermaid";
+import { Diagrams, fitInto, MAX_SOURCE, redrawn, STARTER_SOURCE, worthAsking, type Drawing, type DrawingShift } from "./mermaid";
 import { DEFAULT_PICTURE_SETTINGS, encodePicture, MAX_PASTED_PIXELS, newImageSize, Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import type { DiagramLook } from "./painter";
 import { drawObject, type PictureLook } from "./render";
@@ -41,11 +41,11 @@ import { bounds, boundsOf, type Box } from "./transform";
 import { resolvedText, type TextConflict } from "./tools/textWatch";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
-import { noteRichLayout } from "./note";
-import type { RichLayout } from "./richText";
+import { definitionOf } from "./objects";
+import type { PlacedText } from "./richText";
 import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
-import type { Point, Recognition, Tool, ToolContext, ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextFit, View } from "./types";
+import type { Point, Recognition, TextTarget, Tool, ToolContext, ToolName } from "./tools/tool";
+import type { BoardEntry, BoardObject, FrameObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextObject, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -62,6 +62,8 @@ export interface EngineState {
   noteColor: string;
   /** Whether new notes, and the note that is open, read their text as Markdown. */
   noteMarkdown: boolean;
+  /** Whether new shapes and texts read their text as Markdown. */
+  textMarkdown: boolean;
   /** The fill of new shapes, null for none; their outline style; the kind the shape tool draws. */
   fill: string | null;
   outline: OutlineStyle;
@@ -98,9 +100,10 @@ export interface EngineState {
   lastPicture: EncodeReport | null;
 }
 
-/** A link under the pointer: its address and where its text is in the page. */
-export interface LinkHover {
-  href: string;
+/** What Ctrl+click acts on under the pointer, a link or a box of a checklist, and where it is in
+ * the page. */
+export interface TargetHover {
+  target: TextTarget;
   rect: Box;
 }
 
@@ -148,6 +151,8 @@ export interface Area {
   w: number;
   h: number;
 }
+
+type DiagramEditorListener = (id: string, at: Point | null) => void;
 
 export interface Engine {
   /** Changes the pen settings; they apply from the next stroke on. */
@@ -200,6 +205,11 @@ export interface Engine {
   setTextFit(fit: TextFit): void;
   /** Markdown on or off for the selected notes, the open note and new notes (sticky-notes spec). */
   setNoteMarkdown(on: boolean): void;
+  /** Markdown on or off for the selected shapes and texts and for new ones, a text being written
+   * for the first time included (shape-text and text-tool specs). */
+  setTextMarkdown(on: boolean): void;
+  /** Whether the text of the selected shapes is centred or aligned left. */
+  setTextAlign(align: TextAlign): void;
   undo(): void;
   redo(): void;
   /** Sets the zoom back to 100% around the centre of the window. */
@@ -209,10 +219,9 @@ export interface Engine {
   boxOf(ids: string[]): Area | null;
   /** What the objects `ids` are, as EngineState says it of the selection. */
   describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image" | "frame">;
-  /** How the formatted text of the note `id` is laid out, in canvas units from its padding's
-   * left edge and its text's top; null for no note or a note with Markdown off. For the
-   * browser tests, which read no glyphs. */
-  noteLayout(id: string): RichLayout | null;
+  /** The formatted text of the object `id` in its place, in canvas units; null while its text
+   * shows as typed or it has none. For the browser tests, which read no glyphs. */
+  formattedText(id: string): PlacedText | null;
   /** Gives the objects `ids` a colour, width, fill, outline style or kind as one change, as the
    * setters do for the selection, without changing the style of new objects. */
   restyleObjects(ids: string[], changes: StyleChanges): void;
@@ -283,9 +292,10 @@ export interface Engine {
   /** An image of the selected objects, or of the whole board when nothing is selected, after
    * finishing an open text or note; null when there is nothing to export (board-export spec). */
   exportImage(format: "png" | "svg", background: Background): Promise<Blob> | null;
-  /** Adds a diagram with the starter source under the pointer, or in the middle of the board,
-   * selects it and asks for its source editor (mermaid-diagrams spec, "Insert a diagram"). */
-  insertDiagram(): Promise<void>;
+  /** Adds a diagram of `source`, by default the starter flowchart, under the pointer, or in the
+   * middle of the board, selects it and asks for its editor (mermaid-diagrams spec, "Insert a
+   * diagram"). */
+  insertDiagram(source?: string): Promise<void>;
   /** Calls `listener` with the patches of each change the user makes: every recorded change,
    * undo and redo, in the order made. Returns a function to stop. */
   onChange(listener: (patches: Patch[]) => void): () => void;
@@ -311,17 +321,27 @@ export interface Engine {
   /** Calls `listener` when the user pans or zooms; not for setView, showAll or showArea.
    * Returns a function to stop. */
   onUserView(listener: () => void): () => void;
-  /** Calls `listener` with a diagram's id when its source editor should open: after inserting
-   * and on a double-click. Returns a function to stop. */
-  onOpenSourceEditor(listener: (id: string) => void): () => void;
-  /** Tells the link the pointer rests on in a note, with the box of its text in the page's
+  /** Calls `listener` with a diagram's id when its editor should open: after inserting, and on
+   * a double-click with the place of it, in pixels from the board's corner. Returns a function
+   * to stop. */
+  onOpenDiagramEditor(listener: DiagramEditorListener): () => void;
+  /** Tells the link or the box of a checklist the pointer rests on, with its place in the page's
    * coordinates, or null when it leaves it, for the tooltip (sticky-notes spec, "Opening a
-   * link"). */
-  onLinkHover(listener: (link: LinkHover | null) => void): () => void;
+   * link" and "What the pointer shows on a box"). */
+  onTargetHover(listener: (hover: TargetHover | null) => void): () => void;
   /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. */
   editSource(id: string): void;
   /** Sets the source of the diagram being edited; the board shows it once Mermaid drew it. */
   setSource(source: string): void;
+  /** Sets the source of the diagram being edited once Mermaid drew it, together with its size
+   * and place, so that nothing jumps in between: `shift` says how far its corner moves, in the
+   * drawing's units, to keep a part of it in place. False when nothing changed, as for a source
+   * that cannot be drawn. */
+  drawSource(source: string, shift: DrawingShift): Promise<boolean>;
+  /** Puts back what the open edit changed; ending it then records nothing. */
+  revertEdit(): void;
+  /** The drawing the diagram `id` shows, and its box on the screen from the board's corner. */
+  drawingOf(id: string): { drawing: Drawing; box: Box } | null;
   /** Ends editing a source and records what changed as one step. */
   endEdit(): void;
   /** What the diagram `id` shows: its drawing, a grey box while it is drawn, or the error box;
@@ -397,10 +417,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const stateListeners = new Set<(state: EngineState) => void>();
   const boardListeners = new Set<() => void>();
   const drawnListeners = new Set<() => void>();
-  const editorListeners = new Set<(id: string) => void>();
-  const linkListeners = new Set<(link: LinkHover | null) => void>();
-  /** The address and box of the link last told to linkListeners, "" for none. */
-  let hoveredLink = "";
+  const editorListeners = new Set<DiagramEditorListener>();
+  const targetListeners = new Set<(hover: TargetHover | null) => void>();
+  /** What was last told to targetListeners, as text, "" for nothing. */
+  let hoveredTarget = "";
   const conflictListeners = new Set<(conflict: TextConflict) => void>();
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
@@ -513,22 +533,31 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       selection.pick(new Set([id]));
       context.selectionChanged();
     },
-    openSourceEditor(id) {
-      for (const listener of editorListeners) listener(id);
+    openDiagramEditor(id, at) {
+      const [x, y] = at ? toScreen(view, at.x, at.y) : [0, 0];
+      for (const listener of editorListeners) listener(id, at ? { x, y } : null);
     },
     openLink(href) {
       window.open(href, "_blank", "noopener,noreferrer");
     },
-    linkHovered(link) {
-      const key = link ? `${link.href} ${link.box.x} ${link.box.y} ${link.box.w} ${link.box.h}` : "";
-      if (key === hoveredLink) return;
-      hoveredLink = key;
-      let hover: LinkHover | null = null;
-      if (link) {
-        const [sx, sy] = toScreen(view, link.box.x, link.box.y);
-        hover = { href: link.href, rect: { x: sx + left, y: sy + top, w: link.box.w * view.zoom, h: link.box.h * view.zoom } };
+    tick(id, line) {
+      const patches = board.tick(id, line);
+      if (patches.length === 0) return;
+      changed(patches);
+      boardChanged();
+      notifyBoard();
+    },
+    targetHovered(target) {
+      const key = target ? JSON.stringify(target) : "";
+      if (key === hoveredTarget) return;
+      hoveredTarget = key;
+      let hover: TargetHover | null = null;
+      if (target) {
+        const { x, y, w, h } = target.box;
+        const [sx, sy] = toScreen(view, x, y);
+        hover = { target, rect: { x: sx + left, y: sy + top, w: w * view.zoom, h: h * view.zoom } };
       }
-      for (const listener of linkListeners) listener(hover);
+      for (const listener of targetListeners) listener(hover);
     },
     pictureOf(o) {
       return pictureLook(o);
@@ -557,7 +586,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (!(name in tools) || name === toolName) return;
     if (gesture.kind === "tool") return;
     tool.finish?.();
-    context.linkHovered(null);
+    context.targetHovered(null);
     toolName = name;
     tool = tools[name];
     // Line and Arrow are one connector tool; the choice sets the heads of new connectors and
@@ -580,7 +609,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, noteColor, noteMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize } = style;
+    const { color, width, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize } = style;
     return {
       textSize,
       connectorKind,
@@ -590,6 +619,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       width,
       noteColor,
       noteMarkdown,
+      textMarkdown,
       fill,
       outline,
       shapeKind,
@@ -841,7 +871,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (end) out.end = bindTo(end, line.x2, line.y2, measure);
       return out;
     };
-    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick);
+    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick, style.textMarkdown);
     if (!op || op.kind !== "batch") return 0;
     context.commit(op);
     selection.clear();
@@ -948,6 +978,26 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     sizeToDrawing(next);
   }
 
+  async function drawSource(source: string, shift: DrawingShift): Promise<boolean> {
+    const { id } = edit;
+    if (id === null || source.length > MAX_SOURCE) return false;
+    const state = await diagrams.whenDone(source);
+    const o = edit.object("mermaid");
+    const shown = o?.id === id ? lastDrawn.get(id) : undefined;
+    if (!o || !shown || o.source === source || state.kind !== "drawn") return false;
+    lastDrawn.set(id, state.drawing);
+    liveChange(redrawn(o, source, shown, state.drawing, shift));
+    return true;
+  }
+
+  function revertEdit(): void {
+    if (edit.id === null) return;
+    edit.revert();
+    sceneChanged();
+    liveDirty = true;
+    emitState();
+  }
+
   function endEdit(): void {
     if (edit.id === null) return;
     const op = edit.end();
@@ -983,22 +1033,27 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return toCanvas(view, sx, sy);
   }
 
-  async function insertDiagram(): Promise<void> {
+  async function insertDiagram(source = STARTER_SOURCE): Promise<void> {
     if (gesture.kind !== "none") return;
     tool.finish?.();
     endEdit();
     const [x, y] = placeForNew();
-    const diagram = await diagramAt(STARTER_SOURCE, x, y);
+    const diagram = await diagramAt(source, x, y);
     if (gesture.kind !== "none") return;
     addSelected([diagram]);
-    context.openSourceEditor(diagram.id);
+    context.openDiagramEditor(diagram.id);
+  }
+
+  /** A text object with `text` in the style of new texts. */
+  function newText(text: string, x: number, y: number): TextObject {
+    return { id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color, ...(style.textMarkdown && { markdown: true }) };
   }
 
   /** Pasted text becomes a diagram when Mermaid reads it as one, else a text (clipboard spec). */
   async function pasteText(text: string, x: number, y: number): Promise<void> {
     const isDiagram = text.length <= MAX_SOURCE && (await diagrams.isDiagram(text));
     addSelected([
-      isDiagram ? await diagramAt(text, x, y) : { id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color },
+      isDiagram ? await diagramAt(text, x, y) : newText(text, x, y),
     ]);
   }
 
@@ -1295,7 +1350,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function onPointerDown(e: PointerEvent): void {
     if (gesture.kind !== "none") return;
-    context.linkHovered(null);
+    context.targetHovered(null);
     const pan = e.button === 1 || (e.button === 0 && spaceDown);
     if (!pan && e.button !== 0) return;
     e.preventDefault();
@@ -1354,7 +1409,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // Also stops Ctrl+wheel from zooming the page; the listener is not passive for this.
     e.preventDefault();
     // The link moves away from under its tooltip; the next move finds it again.
-    context.linkHovered(null);
+    context.targetHovered(null);
     const pixels = wheelPixels(e.deltaY, e.deltaMode, height);
     if (pixels === 0) return;
     setView(zoomAt(view, ...screenPoint(e), wheelZoomFactor(pixels)), true);
@@ -1457,7 +1512,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     e.preventDefault();
     // Only text of more than one word goes to Mermaid, which takes a moment; a word is added at once.
     if (worthAsking(text)) void pasteText(text, x, y);
-    else addSelected([{ id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color }]);
+    else addSelected([newText(text, x, y)]);
   }
 
   function setAlt(alt: boolean): void {
@@ -1617,7 +1672,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   live.addEventListener("dblclick", onDoubleClick);
   const onPointerLeave = () => {
     pointer = null;
-    context.linkHovered(null);
+    context.targetHovered(null);
   };
   live.addEventListener("pointerleave", onPointerLeave);
   document.addEventListener("copy", onCopy);
@@ -1719,6 +1774,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setTextFit(fit) {
       restyleSelection({ textFit: fit });
     },
+    setTextAlign(align) {
+      restyleSelection({ textAlign: align });
+    },
+    setTextMarkdown(on) {
+      restyleSelection({ markdown: on });
+      if (on === style.textMarkdown) return;
+      style = { ...style, textMarkdown: on };
+      tool.styleChanged?.();
+      emitState();
+    },
     setNoteMarkdown(on) {
       restyleSelection({ markdown: on });
       // Also when new notes have it already: the open note may be an older one without it.
@@ -1805,9 +1870,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const wanted = new Set(ids);
       return summary(board.objects.filter((o) => wanted.has(o.id)));
     },
-    noteLayout(id) {
-      const note = board.objects.find((o) => o.id === id);
-      return note?.type === "note" && note.markdown ? noteRichLayout(note, measure) : null;
+    formattedText(id) {
+      const o = objectById(id);
+      return (o && definitionOf(o).formatted?.(o, measure)) ?? null;
     },
     restyleObjects(ids, changes) {
       if (changes.width !== undefined) previewWidth(null);
@@ -1933,16 +1998,26 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       userViewListeners.add(listener);
       return () => userViewListeners.delete(listener);
     },
-    onOpenSourceEditor(listener) {
+    onOpenDiagramEditor(listener) {
       editorListeners.add(listener);
       return () => editorListeners.delete(listener);
     },
-    onLinkHover(listener) {
-      linkListeners.add(listener);
-      return () => linkListeners.delete(listener);
+    onTargetHover(listener) {
+      targetListeners.add(listener);
+      return () => targetListeners.delete(listener);
     },
     editSource: (id) => beginEdit(id, "mermaid"),
     setSource,
+    drawSource,
+    revertEdit,
+    drawingOf(id) {
+      const o = objectById(id);
+      const shown = o?.type === "mermaid" ? look(o) : null;
+      if (o?.type !== "mermaid" || shown?.kind !== "drawn") return null;
+      const at = fitInto(o, shown.drawing.width, shown.drawing.height);
+      const [x, y] = toScreen(view, at.x, at.y);
+      return { drawing: shown.drawing, box: { x, y, w: at.w * view.zoom, h: at.h * view.zoom } };
+    },
     endEdit,
     diagramState(id) {
       const o = objectById(id);
@@ -1983,7 +2058,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       stateListeners.clear();
       boardListeners.clear();
       editorListeners.clear();
-      linkListeners.clear();
+      targetListeners.clear();
       changeListeners.clear();
       userViewListeners.clear();
       messageListeners.clear();
