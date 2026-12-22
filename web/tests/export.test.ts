@@ -138,7 +138,7 @@ describe("toSvg", () => {
     }
   });
 
-  it("writes the formatted text of a Markdown note, aligned left, without the marks (sticky-notes spec)", () => {
+  it("writes the formatted text of a Markdown note, aligned left, without the marks (formatted-text spec)", () => {
     const note: BoardObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "# Plan\n**ship** *it* `now`\n- [x] done", color: "#ffec99", markdown: true };
     const out = svg([note]);
     expect(out).toMatch(/<g fill="#1e1e1e" clip-path="url\(#note-clip-1\)" font-family="system-ui, sans-serif">/);

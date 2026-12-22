@@ -415,7 +415,7 @@ describe("SelectTool: double-click", () => {
   });
 });
 
-describe("SelectTool: links in notes (sticky-notes spec, \"Opening a link\")", () => {
+describe("SelectTool: links in notes (formatted-text spec, \"Opening a link\")", () => {
   // One line of text, centred in the note: the link starts at the padding.
   const source = "[plan](https://example.com/plan) later";
   const linked: BoardObject = { id: "k", type: "note", x: 0, y: 0, w: 300, h: 100, text: source, color: "#ffec99", markdown: true };
@@ -470,7 +470,7 @@ describe("SelectTool: links in notes (sticky-notes spec, \"Opening a link\")", (
   });
 });
 
-describe("SelectTool: boxes in notes (sticky-notes spec, \"Ticking a box\")", () => {
+describe("SelectTool: boxes in notes (formatted-text spec, \"Ticking a box\")", () => {
   // Two lines in the largest size, 32, centred in the note: each 40 high or less, boxes at the padding.
   const list: BoardObject = { id: "k", type: "note", x: 0, y: 0, w: 300, h: 200, text: "- [ ] a\n- [x] b", color: "#ffec99", markdown: true };
   const first = { x: 30, y: 82 };

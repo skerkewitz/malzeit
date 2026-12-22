@@ -17,7 +17,7 @@ export interface FieldOptions {
   wrap: boolean;
   /** Whether Enter ends writing instead of starting a line. */
   oneLine?: boolean;
-  /** Whether Ctrl+B, Ctrl+I and Enter help with Markdown now (sticky-notes spec, "Formatting
+  /** Whether Ctrl+B, Ctrl+I and Enter help with Markdown now (formatted-text spec, "Formatting
    * keys while writing"); asked on each key, so the Markdown switch takes effect at once. */
   markdownKeys?: () => boolean;
 }

@@ -211,7 +211,7 @@ of them as one change, which Ctrl+Z undoes, and SHALL leave other selected objec
 
 ### Requirement: Markdown switch in the inspector
 With only notes selected, and while the note tool is active, the inspector SHALL show the
-Markdown switch of `sticky-notes` below the note colours, as two buttons, Markdown and Plain.
+Markdown switch of `formatted-text` below the note colours, as two buttons, Markdown and Plain.
 The one the notes share, or the one for new notes, SHALL be pressed, and neither when the
 selected notes differ. The quick bar SHALL NOT show it.
 
@@ -225,7 +225,7 @@ selected notes differ. The quick bar SHALL NOT show it.
 
 ### Requirement: Text of shapes and texts in the inspector
 With shapes, connectors or texts selected, and while the tool of one is active, the inspector SHALL
-show the Markdown switch of `shape-text` as two buttons, Markdown and Plain. With connectors selected
+show the Markdown switch of `formatted-text` as two buttons, Markdown and Plain. With connectors selected
 it SHALL also show the size of their texts. With shapes selected it SHALL also show the text alignment, left and centre, beside the
 text size and the text fit. The value the objects share, or that of new objects, SHALL be
 pressed, none when they differ. The quick bar SHALL show neither.

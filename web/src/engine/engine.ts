@@ -310,7 +310,7 @@ export interface Engine {
    * to stop. */
   onOpenDiagramEditor(listener: DiagramEditorListener): () => void;
   /** Tells the link or the box of a checklist the pointer rests on, with its place in the page's
-   * coordinates, or null when it leaves it, for the tooltip (sticky-notes spec, "Opening a
+   * coordinates, or null when it leaves it, for the tooltip (formatted-text spec, "Opening a
    * link" and "What the pointer shows on a box"). */
   onTargetHover(listener: (hover: TargetHover | null) => void): () => void;
   /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. */

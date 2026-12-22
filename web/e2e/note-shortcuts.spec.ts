@@ -1,4 +1,4 @@
-// Keys that help with Markdown while a note is open for writing (sticky-notes spec,
+// Keys that help with Markdown while a note is open for writing (formatted-text spec,
 // "Formatting keys while writing", "Formatting several lines", "Lists continue on Enter",
 // "Writing keys are one undo step").
 import type { Locator } from "@playwright/test";

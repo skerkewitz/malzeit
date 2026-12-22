@@ -66,7 +66,7 @@ describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
     expect(toolStyle({ tool: "note", ...style })).toMatchObject({ kind: "note", color: "#a5d8ff", width: null });
   });
 
-  it("gives the note tool whether new notes read Markdown (sticky-notes spec, 'Markdown switch')", () => {
+  it("gives the note tool whether new notes read Markdown (formatted-text spec, 'Markdown switch')", () => {
     expect(toolStyle({ tool: "note", ...style }).markdown).toEqual({ on: false });
     expect(toolStyle({ tool: "note", ...style, noteMarkdown: true }).markdown).toEqual({ on: true });
   });
