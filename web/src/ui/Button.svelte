@@ -8,7 +8,7 @@
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
   import { keepFocus } from "./keepFocus";
-  import { tooltip, type Tip } from "./tooltip";
+  import { tooltip, type Tip } from "./tooltip.svelte";
 
   interface Props extends Omit<HTMLButtonAttributes, "name" | "type" | "title" | "aria-label" | "onmousedown"> {
     tip?: Tip | undefined;
@@ -27,6 +27,6 @@
   let label = $derived(name ?? (text === undefined ? tip?.label : undefined));
 </script>
 
-<button type="button" {...rest} aria-label={label} use:tooltip={tip} onmousedown={takesFocus ? undefined : keepFocus}>
+<button type="button" {...rest} aria-label={label} {@attach tooltip(() => tip)} onmousedown={takesFocus ? undefined : keepFocus}>
   {#if icon}<Icon name={icon} size={iconSize} />{/if}{text}{@render children?.()}
 </button>

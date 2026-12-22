@@ -127,3 +127,13 @@ test.describe("on a touch screen", () => {
     await expect(tooltip(page)).toBeHidden();
   });
 });
+
+test("a setting that changes while its tooltip shows: the second line follows and the tooltip stays", { tag: "@regression" }, async ({ board, page }) => {
+  expect(await board.tip(board.button("Pen"))).toBe("Pen [P] Black, width 3");
+  await tooltip(page).evaluate((box) => box.addEventListener("toggle", () => (box.dataset.toggled = "yes")));
+  // Without the pointer, which would leave the button: as when the change comes from elsewhere.
+  await board.style("Red").evaluate((button: HTMLElement) => button.click());
+  await expect(tooltip(page)).toContainText("Red, width 3");
+  await expect(board.button("Pen")).toHaveAccessibleDescription("P Red, width 3");
+  await expect(tooltip(page)).not.toHaveAttribute("data-toggled");
+});

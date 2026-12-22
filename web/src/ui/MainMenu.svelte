@@ -9,7 +9,7 @@
   import { keepFocus } from "./keepFocus";
   import { KEYS } from "./keys";
   import Popup from "./Popup.svelte";
-  import { tooltip } from "./tooltip";
+  import { tooltip } from "./tooltip.svelte";
 
   let {
     name,
@@ -74,7 +74,7 @@
       class="name"
       maxlength="200"
       aria-label="Board name"
-      use:tooltip={{ label: "Board name", detail: "Click to rename" }}
+      {@attach tooltip(() => ({ label: "Board name", detail: "Click to rename" }))}
       spellcheck="false"
       {placeholder}
       bind:value={boardName}

@@ -13,7 +13,7 @@
   aria-pressed={recognizing}
   onclick={onrecognize}
 >
-  <span class="track" class:on={recognizing}><span class="knob"></span></span>
+  <span class={["track", { on: recognizing }]}><span class="knob"></span></span>
 </Button>
 
 <style>

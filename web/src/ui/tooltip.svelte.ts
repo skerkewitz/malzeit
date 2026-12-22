@@ -1,10 +1,10 @@
 // The tooltip of every control: its name, its key in a badge and, where it matters, its setting
-// in a second line (page-layout spec, "Tooltips"). `use:tooltip={{ label, key, detail }}` on the
-// control; there is one tooltip on the page, which shows for the control under the pointer or
+// in a second line (page-layout spec, "Tooltips"). `{@attach tooltip(() => ({ label, key, detail }))}`
+// on the control; there is one tooltip on the page, which shows for the control under the pointer or
 // with the keyboard focus. It is a manual popover, so it also shows over an open dialog.
 // `tipAt` shows it for a place on the board, such as a link in a note (formatted-text spec,
 // "Opening a link").
-import type { Action } from "svelte/action";
+import type { Attachment } from "svelte/attachments";
 import { tipPlace } from "./placement";
 
 export interface Tip {
@@ -140,31 +140,34 @@ function make(): void {
 window.addEventListener("pointerdown", () => (pressing = true), true);
 for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => (pressing = false), true);
 
-/** Without a tip there is no tooltip, for a button whose words say it all. */
-export const tooltip: Action<HTMLElement, Tip | undefined> = (node, first) => {
-  let tip = first;
-  const enter = (e: PointerEvent) => {
-    if (tip && e.pointerType !== "touch" && e.buttons === 0) start(anchorOf(node), tip);
-  };
-  const focus = () => {
-    if (tip && !pressing && node.matches(":focus-visible")) start(anchorOf(node), tip);
-  };
-  const leave = () => {
-    if (current?.node === node) hide();
-  };
-  node.addEventListener("pointerenter", enter);
-  node.addEventListener("pointerleave", leave);
-  node.addEventListener("focus", focus);
-  node.addEventListener("blur", leave);
-  return {
-    update(next) {
+/** The tooltip `get` gives, which may change while it shows; without one there is none, for a button
+ * whose words say it all. It is asked for in an effect of its own: read outside of it, a change would
+ * attach the tooltip anew and so take away the one that shows. */
+export function tooltip(get: () => Tip | undefined): Attachment<HTMLElement> {
+  return (node) => {
+    let tip: Tip | undefined;
+    const enter = (e: PointerEvent) => {
+      if (tip && e.pointerType !== "touch" && e.buttons === 0) start(anchorOf(node), tip);
+    };
+    const focus = () => {
+      if (tip && !pressing && node.matches(":focus-visible")) start(anchorOf(node), tip);
+    };
+    const leave = () => {
+      if (current?.node === node) hide();
+    };
+    node.addEventListener("pointerenter", enter);
+    node.addEventListener("pointerleave", leave);
+    node.addEventListener("focus", focus);
+    node.addEventListener("blur", leave);
+    $effect(() => {
+      const next = get();
       const same = next?.label === tip?.label && next?.key === tip?.key && next?.detail === tip?.detail;
       tip = next;
       if (same || current?.node !== node) return;
       if (!tip) return hide();
       fill(node, tip);
       if (shown) place(current);
-    },
-    destroy: leave,
+    });
+    return leave;
   };
-};
+}

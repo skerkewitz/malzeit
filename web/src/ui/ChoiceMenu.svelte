@@ -6,7 +6,7 @@
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
   import Popup from "./Popup.svelte";
-  import type { Tip } from "./tooltip";
+  import type { Tip } from "./tooltip.svelte";
 
   let {
     label,
@@ -45,7 +45,7 @@
   {#each items as item (item.value)}
     <Button role="menuitemradio" aria-checked={selected === item.value} name={item.name} icon={item.icon} iconSize={18} onclick={() => pick(item.value)}>
       {#if item.swatch !== undefined}
-        <span class="ui-color" class:ui-none={item.swatch === "none"} style:background={item.swatch === "none" ? undefined : item.swatch}></span>
+        <span class={["ui-color", { "ui-none": item.swatch === "none" }]} style:background={item.swatch === "none" ? undefined : item.swatch}></span>
       {/if}
       <span class="name">{item.name}</span>
       {#if item.key}<span class="key">{item.key}</span>{/if}
