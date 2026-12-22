@@ -73,7 +73,7 @@ see it disappear and their gesture end.
 ### Requirement: One version of malzeit in a room
 Everyone in a room SHALL run a malzeit that can draw every object the room holds, so that
 leaving out what a browser cannot draw never makes boards differ: a room takes no browser of
-an older version (see "A room's malzeit version" in `server`). A program that is not malzeit
+an older version (see "A room's malzeit version" in `room-server`). A program that is not malzeit
 and sends objects or properties malzeit cannot draw is outside this promise; boards MAY then
 differ.
 

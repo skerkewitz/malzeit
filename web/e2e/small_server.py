@@ -3,7 +3,7 @@
 
     python3 e2e/small_server.py <characters> [options of server/run.py]
 
-The bound of a stream (server spec, "A stream that does not keep up is closed") has no option
+The bound of a stream (room-server spec, "A stream that does not keep up is closed") has no option
 on the command line, and at its 8 MB no browser test would reach it. This starts the server
 as server/run.py does and lowers the bound afterwards, so that one large change closes the
 streams of a room.
