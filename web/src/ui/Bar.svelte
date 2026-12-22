@@ -281,7 +281,7 @@
         <Icon name="unlock" size={14} />Unlock
       </button>
     {:else}
-      <StyleControls choice={style} layout="bar" oncolor={setColor} onwidth={setWidth} onpreview={(w) => engine.previewWidth(w, ids)} ontextsize={setTextSize} onkind={setKind} onfill={setFill} onradius={setRadius} onconnector={setConnector} />
+      <StyleControls choice={style} layout="bar" colorMenu oncolor={setColor} onwidth={setWidth} onpreview={(w) => engine.previewWidth(w, ids)} ontextsize={setTextSize} onkind={setKind} onfill={setFill} onradius={setRadius} onconnector={setConnector} />
       {#if info.diagram}
         {@const diagram = info.diagram}
         <button type="button" class="ui-text-btn" use:tooltip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} onmousedown={keepFocus} onclick={() => oneditor(diagram.id)}>

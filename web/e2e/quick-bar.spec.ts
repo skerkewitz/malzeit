@@ -102,7 +102,7 @@ test.describe("The quick bar at the selection", () => {
 });
 
 test.describe("What the quick bar holds", () => {
-  test("Shapes and a text: line colours with red selected, the widths, Delete and More", async ({ board }) => {
+  test("Shapes and a text: the line colour red, the widths, Delete and More", async ({ board }) => {
     await board.style("Red").click();
     await rect(board, 200, 200, 300, 300);
     await board.press("t");
@@ -111,24 +111,24 @@ test.describe("What the quick bar holds", () => {
     await board.press("Escape");
     await board.press("Control+a");
     const bar = board.quickBar();
-    await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(await board.tip(bar.getByRole("button", { name: "Line colour" }))).toBe("Line colour Red");
     await expect(bar.getByRole("button", { name: "Width" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "Delete" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "More" })).toBeVisible();
   });
 
-  test("A rectangle and an image: line colours, widths, Delete and More, no Details", async ({ board }) => {
+  test("A rectangle and an image: the line colour red, widths, Delete and More, no Details", async ({ board }) => {
     await board.style("Red").click();
     await rect(board, 600, 200, 700, 300);
     await image(board);
     await board.press("Control+a");
     const bar = board.quickBar();
-    await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(await board.tip(bar.getByRole("button", { name: "Line colour" }))).toBe("Line colour Red");
     await expect(bar.getByRole("button", { name: "Width" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "Details" })).toHaveCount(0);
     await expect(bar.getByRole("button", { name: "More" })).toBeVisible();
-    // Red changes the rectangle and leaves the image as it is.
-    await bar.getByRole("button", { name: "Blue", exact: true }).click();
+    // Blue changes the rectangle and leaves the image as it is.
+    await board.lineColour("Blue");
     const objects = await board.objects();
     expect(objects.find((o) => o.type === "shape")).toMatchObject({ color: BLUE });
     expect(objects.find((o) => o.type === "image")).not.toHaveProperty("color");
@@ -150,11 +150,12 @@ test.describe("What the quick bar holds", () => {
 });
 
 test.describe("Changes from the quick bar", () => {
-  test("Recolour from the quick bar: the rectangle is blue, and so is the next object", async ({ board }) => {
+  test("Recolour from the quick bar: the rectangle is blue, the menu closed, and so is the next object", async ({ board, page }) => {
     await rect(board, 200, 200, 300, 300);
     await select(board, 200, 250);
-    await board.quickBar().getByRole("button", { name: "Blue", exact: true }).click();
+    await board.lineColour("Blue");
     expect((await board.objects())[0]).toMatchObject({ color: BLUE });
+    await expect(page.getByRole("menu", { name: "Line colour" })).toHaveCount(0);
     await rect(board, 500, 200, 600, 300);
     expect((await board.objects())[1]).toMatchObject({ color: BLUE });
   });
@@ -271,7 +272,7 @@ test.describe("Moving and pinning", () => {
     await board.quickBar().getByRole("button", { name: "Pin the quick bar" }).click();
     await select(board, 600, 350);
     await expect(board.quickBar()).toBeVisible();
-    await pinnedBar(board).getByRole("button", { name: "Red", exact: true }).click();
+    await board.lineColour("Red", pinnedBar(board));
     const [r, e] = await board.objects();
     expect(r).toMatchObject({ type: "shape", shape: "rect", color: RED });
     expect(e).toMatchObject({ type: "shape", shape: "ellipse", color: BLACK });
@@ -345,7 +346,7 @@ test.describe("Shapes in the quick bar", () => {
     await board.drag([[500, 300], [600, 400]]);
     await board.press("Control+a");
     const bar = board.quickBar();
-    expect(await buttons(bar)).toEqual(["Shape", "Fill", "Black", "Red", "Blue", "Green", "Orange", "Grey", "Width", "Align", "Delete", "More", "Pin the quick bar"]);
+    expect(await buttons(bar)).toEqual(["Shape", "Fill", "Line colour", "Width", "Align", "Delete", "More", "Pin the quick bar"]);
     expect(await board.tip(bar.getByRole("button", { name: "Shape" }))).toBe("Shape Mixed");
     expect(await board.tip(bar.getByRole("button", { name: "Fill" }))).toBe("Fill Light blue");
     await bar.getByRole("button", { name: "Shape" }).click();
@@ -373,7 +374,7 @@ test.describe("Shapes in the quick bar", () => {
     await board.press("p");
     await board.drag([[500, 300], [600, 350], [550, 400]]);
     await board.press("Control+a");
-    expect(await buttons(board.quickBar())).toEqual(["Black", "Red", "Blue", "Green", "Orange", "Grey", "Width", "Align", "Delete", "More", "Pin the quick bar"]);
+    expect(await buttons(board.quickBar())).toEqual(["Line colour", "Width", "Align", "Delete", "More", "Pin the quick bar"]);
   });
 
   test("Change through a pinned bar: a kind changes only its own shape", async ({ board, page }) => {
@@ -387,5 +388,70 @@ test.describe("Shapes in the quick bar", () => {
     const [r, e] = await board.objects();
     expect(r).toMatchObject({ shape: "cylinder" });
     expect(e).toMatchObject({ shape: "ellipse" });
+  });
+});
+
+test.describe("The line colour in the quick bar", () => {
+  test("Fill and line colour alike: a filled light blue square and a blue ring", async ({ board }) => {
+    await board.press("r");
+    await board.style("Blue").click();
+    await board.style("Light blue").click();
+    await rect(board, 200, 300, 300, 400);
+    await select(board, 200, 350);
+    const bar = board.quickBar();
+    expect(await buttons(bar)).toEqual(["Shape", "Fill", "Line colour", "Corners", "Width", "Delete", "More", "Pin the quick bar"]);
+    const look = (name: string, part: string) =>
+      bar.getByRole("button", { name, exact: true }).locator(part).evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { background: s.backgroundColor, border: s.borderTopColor, round: s.borderRadius };
+      });
+    const fill = await look("Fill", ".fill");
+    const ring = await look("Line colour", ".ring");
+    expect(fill.background).toBe("rgb(208, 235, 255)");
+    expect(ring.border).toBe("rgb(25, 113, 194)");
+    expect(ring.background).toBe("rgba(0, 0, 0, 0)");
+    expect(ring.round).toBe("50%");
+    expect(fill.round).not.toBe("50%");
+  });
+
+  test("Note colours in the bar: six side by side, no Line colour", async ({ board }) => {
+    await board.press("n");
+    await board.click(500, 300);
+    await board.press("Escape");
+    await board.press("Control+a");
+    expect(await buttons(board.quickBar())).toEqual(["Yellow", "Orange", "Pink", "Purple", "Blue", "Green", "Delete", "More", "Pin the quick bar"]);
+  });
+
+  test("The line colour menu: Mixed, six colours with their names, none marked", async ({ board, page }) => {
+    await board.style("Red").click();
+    await rect(board, 200, 300, 300, 400);
+    await board.press("p");
+    await board.style("Blue").click();
+    await board.drag([[500, 300], [600, 350], [550, 400]]);
+    await board.press("v");
+    await board.press("Control+a");
+    const button = board.quickBar().getByRole("button", { name: "Line colour" });
+    expect(await board.tip(button)).toBe("Line colour Mixed");
+    await button.click();
+    const items = page.getByRole("menu", { name: "Line colour" }).getByRole("menuitemradio");
+    expect(await items.evaluateAll((els) => els.map((el) => [el.getAttribute("aria-label"), el.getAttribute("aria-checked")]))).toEqual(
+      ["Black", "Red", "Blue", "Green", "Orange", "Grey"].map((name) => [name, "false"]),
+    );
+    await board.press("Escape");
+    await expect(items).toHaveCount(0);
+    expect(await board.selection()).toHaveLength(2);
+  });
+
+  test("The menu at the bottom: it opens above the button, inside the window", async ({ board, page }) => {
+    const height = page.viewportSize()!.height;
+    await rect(board, 500, height - 120, 600, height - 60);
+    await select(board, 500, height - 90);
+    const button = board.quickBar().getByRole("button", { name: "Line colour" });
+    await button.click();
+    const menu = await box(page.getByRole("menu", { name: "Line colour" }));
+    const at = await box(button);
+    expect(menu.y + menu.height).toBeLessThanOrEqual(at.y);
+    expect(menu.y).toBeGreaterThanOrEqual(0);
+    await page.getByRole("menuitemradio", { name: "Black", exact: true }).click();
   });
 });

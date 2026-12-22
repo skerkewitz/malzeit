@@ -4,7 +4,7 @@ import { Board, type Op } from "../src/engine/board";
 import { replaceAll } from "../src/engine/commands";
 import { fromHtml, toClipboard } from "../src/engine/clipboard";
 import { checkedEntry, parseBoard, serializeBoard } from "../src/engine/format";
-import { gridEntry } from "../src/engine/grid";
+import { gridEntry, newBoard } from "../src/engine/grid";
 import { applyPatches, type Patch } from "../src/engine/patch";
 import type { BoardEntry, BoardObject } from "../src/engine/types";
 import { drawablePatches } from "../src/room/session";
@@ -21,8 +21,25 @@ function boardOf(entries: BoardEntry[]): Board {
   return board;
 }
 
+describe("a new board", () => {
+  it("has the grid on at 20, no objects, and nothing to undo (layout spec, \"A new board has the grid\")", () => {
+    const board = boardOf(newBoard());
+    expect(board.grid()).toEqual({ on: true, step: 20 });
+    expect(board.objects).toEqual([]);
+    expect(board.undo()).toEqual([]);
+    expect(board.grid()).toEqual({ on: true, step: 20 });
+  });
+
+  it("is saved with its grid, and a board saved without one opens with the grid off", () => {
+    const saved = parseBoard(serializeBoard(boardOf(newBoard()).entries()));
+    expect("error" in saved ? null : saved.objects).toEqual([gridEntry({ on: true, step: 20 })]);
+    const old = parseBoard(serializeBoard([box("a", 0, 0)]));
+    expect(boardOf("error" in old ? [] : old.objects).grid()).toEqual({ on: false, step: 20 });
+  });
+});
+
 describe("a board's grid", () => {
-  it("is off at first, changes, and comes back with undo and redo, never as an object", () => {
+  it("is off without an entry, changes, and comes back with undo and redo, never as an object", () => {
     const board = boardOf([box("a", 0, 0)]);
     expect(board.grid()).toEqual({ on: false, step: 20 });
     board.commit(change({ on: true }));

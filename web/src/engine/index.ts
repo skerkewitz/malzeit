@@ -27,7 +27,7 @@ export {
 export { definitionOf } from "./objects";
 export { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type RecognitionSettings } from "./recognize";
 export { DEFAULT_PEN, PEN_LIMITS, type PenSettings } from "./smoothing";
-export { GRID_STEPS, isObject, type Grid } from "./grid";
+export { GRID_STEPS, isObject, newBoard, type Grid } from "./grid";
 export { cornersOf, DEFAULT_TEXT_SIZE, entryOf, FILL_COLORS, MAX_RADIUS, OUTLINE_STYLES, RADII, SHAPE_KINDS, TEXT_FITS, TEXT_SIZES } from "./shapes";
 export { COLORS, DASH_STYLES, DEFAULT_STYLE, HEAD_SHAPES, NOTE_COLORS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS, type ConnectorStyle, type RadiusChange } from "./style";
 export type { TextConflict } from "./tools/textWatch";

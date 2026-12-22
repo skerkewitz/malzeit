@@ -6,6 +6,7 @@
     PICTURE_FILE_TYPES,
     DEFAULT_STYLE,
     boardData,
+    newBoard,
     parseBoard,
     type Background,
     type BoardError,
@@ -271,7 +272,7 @@
     keeper = ownKeeper;
     history.pushState(null, "", "/" + location.search);
     const kept = restoreBoard();
-    engine!.load(kept?.objects ?? []);
+    engine!.load(kept?.objects ?? newBoard());
     engine!.setView(kept?.view ?? { x: 0, y: 0, zoom: 1 });
     name = kept?.name ?? null;
     unsaved = kept?.unsaved ?? false;
@@ -347,7 +348,7 @@
     const empty = engine.getObjects().length === 0;
     if (!empty && !(await confirmFirst("Start a new board?", "Everything on the board that is not saved to a file is lost.", "New board"))) return;
     if (!engine || engine.busy() || roomId) return;
-    engine.load([]);
+    engine.load(newBoard());
     engine.setView({ x: 0, y: 0, zoom: 1 });
     name = null;
     unsaved = false;
@@ -362,7 +363,7 @@
     session.leave();
     leaveRoomState();
     name = null;
-    await startRoom([], screenName, false);
+    await startRoom(newBoard(), screenName, false);
     // Without a new room, the own board, as after leaving.
     if (!roomId) showOwnBoard();
   }
@@ -616,6 +617,9 @@
         name = kept.name;
         unsaved = kept.unsaved;
         keeper.claim();
+      } else {
+        // The first board in this browser (layout spec, "The grid").
+        created.load(newBoard());
       }
     }
     // Pictures no kept board shows any more go (board-storage spec, "Pictures come back").

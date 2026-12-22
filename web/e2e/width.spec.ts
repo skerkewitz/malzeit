@@ -150,10 +150,10 @@ async function text(board: Board): Promise<string> {
   return (await board.ids())[0];
 }
 
-test("A text alone: colours and Text size in the quick bar, no width", async ({ board }) => {
+test("A text alone: the line colour red and Text size in the quick bar, no width", async ({ board }) => {
   await text(board);
   const bar = board.quickBar();
-  await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(await board.tip(bar.getByRole("button", { name: "Line colour" }))).toBe("Line colour Red");
   await expect(bar.getByRole("button", { name: "Text size" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Width" })).toHaveCount(0);
   await expect(bar.getByRole("button", { name: "Delete" })).toBeVisible();

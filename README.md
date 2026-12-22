@@ -116,8 +116,8 @@ it with the same key or with Unlock. In a room everyone can unlock.
 What you move, resize or draw as a shape snaps to the edges and middles of the objects in view, and
 thin lines show what is in line. A pen stroke counts as the box around it, and small ones, such as
 handwriting, attract nothing. Hold Ctrl to place it freely, or switch snapping off at the bottom
-left; the browser remembers that switch. `G` or the grid button shows a grid to snap to, and the menu
-beside it has small, medium and large squares. The grid belongs to the board: it is the same for
+left; the browser remembers that switch. A new board shows a grid to snap to; `G` or the grid button
+switches it off and on, and the menu beside it has small, medium and large squares. The grid belongs to the board: it is the same for
 everyone in a room and is saved in the file. With several objects or groups selected,
 Align in the quick bar and in the inspector lines them up: Alt+A, H and D for left, centre and right,
 Alt+W, V and S for top, middle and bottom. With three or more, Alt+Shift+H and Alt+Shift+V make the
