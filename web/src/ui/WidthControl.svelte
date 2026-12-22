@@ -245,8 +245,16 @@
     box-shadow: var(--ui-raise);
   }
 
+  /* No number arrows: Chromium keeps 15 pixels for them even while they are hidden, which cut the
+     value off. The track beside the field and the arrow keys in it change the width in steps. */
   .number {
-    width: 42px;
+    width: 46px;
     flex: none;
+    appearance: textfield;
+  }
+
+  .number::-webkit-inner-spin-button {
+    appearance: none;
+    margin: 0;
   }
 </style>
