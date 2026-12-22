@@ -7,7 +7,7 @@
   // change (`onwidth`).
   import { MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS } from "../engine";
   import { keepFocus } from "./keepFocus";
-  import { tooltip } from "./tooltip";
+  import { tooltip } from "./tooltip.svelte";
 
   let {
     value,
@@ -151,7 +151,7 @@
     aria-valuemax={MAX_WIDTH}
     aria-valuenow={shown ?? undefined}
     aria-valuetext={shown === null ? "Mixed" : String(shown)}
-    use:tooltip={{ label: "Width", detail: "Shift for steps of 0.1" }}
+    {@attach tooltip(() => ({ label: "Width", detail: "Shift for steps of 0.1" }))}
     onmousedown={keepFocus}
     onpointerdown={down}
     onpointermove={move}

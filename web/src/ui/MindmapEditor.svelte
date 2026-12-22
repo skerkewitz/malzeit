@@ -380,15 +380,12 @@
 
 <!-- The nodes stand below the page's controls; everything beside them stays the board's. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<div class="mindmap" class:through={spaceDown} class:naming role="application" aria-label="Mind map editor" tabindex="0" bind:this={layer} onkeydown={onKey} onwheel={onWheel}>
+<div class={["mindmap", { through: spaceDown, naming }]} role="application" aria-label="Mind map editor" tabindex="0" bind:this={layer} onkeydown={onKey} onwheel={onWheel}>
   {#each boxes as box, i (i)}
     {#if box}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
-        class="node"
-        class:selected={i === selected}
-        class:target={drag?.target === i}
-        class:dragged={drag?.moved && i >= drag.from && i < nodes[drag.from].end}
+        class={["node", { selected: i === selected, target: drag?.target === i, dragged: drag?.moved && i >= drag.from && i < nodes[drag.from].end }]}
         data-label={nodes[i].label}
         style:left="{box.x}px"
         style:top="{box.y}px"
@@ -405,8 +402,7 @@
   {/each}
 
   <input
-    class="field"
-    class:open={naming}
+    class={["field", { open: naming }]}
     aria-label="Node name"
     placeholder="New idea"
     autocomplete="off"
@@ -427,7 +423,7 @@
   />
 
   {#if !naming && !drag?.moved && boxes[selected]}
-    {@const box = boxes[selected]!}
+    {const box = $derived(boxes[selected]!)}
     <span class="at-node" style:left="{onLeft ? box.x - 14 : box.x + box.w + 14}px" style:top="{box.y + box.h / 2}px">
       <Button class="plus" tip={{ label: "Add a sub-node", key: "Tab" }} icon="plus" iconSize={12} onclick={() => add(addChild)} />
     </span>

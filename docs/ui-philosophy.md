@@ -194,8 +194,8 @@ Build it from the shared components in `web/src/ui/`, so that it behaves like th
   with the arrow keys.
 - `Dialog.svelte` is a modal dialog: its title, its opening and closing, and the answer Escape gives.
 
-Every control gets a tooltip, never a `title`: `tip` on a `Button`, and `use:tooltip` from
-`web/src/ui/tooltip.ts` on what is no button.
+Every control gets a tooltip, never a `title`: `tip` on a `Button`, and `{@attach tooltip(…)}` from
+`web/src/ui/tooltip.svelte.ts` on what is no button.
 Something on the board that does more than its object, such as a link in a note, gets the same
 tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link
 (ADR-6HWPPGJK) and ticks a box of a checklist (ADR-6HX080GS), so that a plain click still picks

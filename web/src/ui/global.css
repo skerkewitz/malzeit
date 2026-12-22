@@ -439,7 +439,7 @@ textarea.ui-field {
   cursor: default;
 }
 
-/* The tooltip of a control (tooltip.ts): a panel like the others, with an arrow at its control. */
+/* The tooltip of a control (tooltip.svelte.ts): a panel like the others, with an arrow at its control. */
 .ui-tooltip {
   position: fixed;
   inset: auto;

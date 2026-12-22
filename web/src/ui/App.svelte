@@ -45,7 +45,7 @@
   import TuningPanel from "./TuningPanel.svelte";
   import MainMenu from "./MainMenu.svelte";
   import { nextZoom } from "./zoomSteps";
-  import { tipAt } from "./tooltip";
+  import { tipAt } from "./tooltip.svelte";
   import { keyLabel } from "./keys";
 
   let board: HTMLDivElement | undefined = $state();
@@ -557,7 +557,7 @@
   <div class="board" bind:this={board}></div>
   {#if engine}
     {#if mindmap && board}
-      {@const { id, start } = mindmap}
+      {const { id, start } = $derived(mindmap)}
       {#await loadMindmapEditor() then { default: MindmapEditor }}
         {#key id}
           <MindmapEditor
