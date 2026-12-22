@@ -1,4 +1,4 @@
-// Links in Markdown notes (sticky-notes spec, "Links in a note", "Allowed addresses" and
+// Links in Markdown notes (formatted-text spec, "Links in formatted text", "Allowed addresses" and
 // "Opening a link"; ADR-6HWPPGJK). The board's hook gives the layout of a note's text, with the
 // address of each run that is a link, since the tests read no glyphs (web/CLAUDE.md). No test
 // reaches another host: the tab a link opens is answered by a route.

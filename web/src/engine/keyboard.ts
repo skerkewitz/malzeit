@@ -1,0 +1,215 @@
+// The keys on the board: the tables of what each does, and the keys that count while they are held,
+// Space, Alt and Shift (tool-selection, arranging, layout, selection and undo-history specs). Keys
+// typed into a field or a dialog are not the board's.
+import type { AlignCommand } from "./align";
+import type { ArrangeCommand } from "./arrange";
+import { notForBoard } from "./boardEvents";
+import type { Tool, ToolName } from "./tools/tool";
+import type { ShapeEntry } from "./types";
+
+/** The single-letter keys that pick a tool (tool-selection spec). */
+export const TOOL_KEYS: Record<string, ToolName> = {
+  v: "select",
+  s: "lasso",
+  p: "pen",
+  l: "line",
+  r: "shape",
+  a: "arrow",
+  t: "text",
+  n: "note",
+  f: "frame",
+  e: "eraser",
+};
+
+/** What the keys can do. Where something returns false, there was nothing to do, and the browser
+ * gets the key. */
+export interface KeyCommands {
+  setTool(tool: ToolName): void;
+  chooseShape(kind: ShapeEntry): void;
+  undo(): void;
+  redo(): void;
+  /** Whether something is selected, and whether it is locked. */
+  selected(): boolean;
+  locked(): boolean;
+  selectAll(): void;
+  /** From inside a group back to the whole group, else nothing selected. */
+  selectOutwards(): void;
+  deleteSelection(): void;
+  duplicate(): void;
+  arrange(command: ArrangeCommand): void;
+  align(command: AlignCommand): void;
+  insertDiagram(): void;
+  toggleGrid(): void;
+  /** Opens the one selected object for writing. */
+  writeSelected(): false | void;
+  /** Whether words are offered for the arrow drawn last; writing one's own, and ending the offer. */
+  offering(): boolean;
+  writeOffered(): false | void;
+  endOffer(): void;
+  /** Ends cropping; false when nothing was being cropped. */
+  endCrop(): boolean;
+}
+
+export interface KeyboardContext {
+  /** The active tool, which is told of Shift and Alt. */
+  tool(): Tool;
+  dragging(): boolean;
+  /** Space or Alt was pressed or released. */
+  cursorChanged(): void;
+  board: KeyCommands;
+}
+
+export interface Keyboard {
+  /** Whether Space is held, with which a drag pans, and Alt. */
+  space(): boolean;
+  alt(): boolean;
+  destroy(): void;
+}
+
+/** Listens for the window's keys until `destroy`. */
+export function createKeyboard(context: KeyboardContext): Keyboard {
+  const { board } = context;
+  let spaceDown = false;
+  let altDown = false;
+
+  function setAlt(alt: boolean): void {
+    if (alt === altDown) return;
+    altDown = alt;
+    context.tool().altChanged?.(alt);
+    context.cursorChanged();
+  }
+
+  /** What a key does; false leaves the key to the browser. */
+  type KeyCommand = (e: KeyboardEvent) => false | void;
+
+  /** The keys with Ctrl on Windows and Linux or Command on macOS, with "shift+" for Shift. */
+  const chordKeys: Record<string, KeyCommand> = {
+    z: board.undo,
+    "shift+z": board.redo,
+    y: board.redo,
+    a: () => (context.dragging() ? false : board.selectAll()),
+    d: () => board.duplicate(),
+    // Taken as Ctrl+D is, so the browser's bookmark dialog never opens over the board
+    // (clipboard spec, "Duplicate").
+    "shift+d": () => {},
+    g: () => board.arrange("group"),
+    "shift+g": () => board.arrange("ungroup"),
+    "shift+l": () => board.arrange(board.locked() ? "unlock" : "lock"),
+  };
+
+  /** Enter on a button, such as one of the words, presses it. */
+  function writeOffered(e: KeyboardEvent): false | void {
+    return e.target instanceof HTMLButtonElement ? false : board.writeOffered();
+  }
+
+  /** The keys without Ctrl, besides those of the tools; Shift makes no difference but where the
+   * command reads it. */
+  const plainKeys: Record<string, KeyCommand> = {
+    escape: () => {
+      if (board.endCrop()) return;
+      board.endOffer();
+      board.selectOutwards();
+      return false;
+    },
+    delete: board.deleteSelection,
+    backspace: board.deleteSelection,
+    m: () => board.insertDiagram(),
+    g: () => board.toggleGrid(),
+    pageup: (e) => board.arrange(e.shiftKey ? "forward" : "front"),
+    pagedown: (e) => board.arrange(e.shiftKey ? "backward" : "back"),
+    enter: (e) => (e.shiftKey ? false : board.endCrop() ? undefined : board.offering() ? writeOffered(e) : board.writeSelected()),
+    // The shape tool with the ellipse (tool-selection spec, "A key for each tool").
+    o: () => {
+      board.chooseShape("ellipse");
+      board.setTool("shape");
+    },
+  };
+
+  /** The keys with Alt that align, and with Shift distribute, by the letter on the key; on macOS
+   * Option changes what the key types, so there its place on the keyboard counts. */
+  const altKeys: Record<string, AlignCommand> = {
+    a: "left",
+    h: "center",
+    d: "right",
+    w: "top",
+    v: "middle",
+    s: "bottom",
+    "shift+h": "across",
+    "shift+v": "down",
+  };
+
+  function altCommand(e: KeyboardEvent): AlignCommand | undefined {
+    const typed = e.key.toLowerCase();
+    const key = /^[a-z]$/.test(typed) ? typed : e.code.replace("Key", "").toLowerCase();
+    return altKeys[e.shiftKey ? `shift+${key}` : key];
+  }
+
+  function onKeyDown(e: KeyboardEvent): void {
+    if (notForBoard(e.target)) return;
+    if (e.key === "Shift") context.tool().shiftChanged?.(true);
+    if (e.key === "Alt") {
+      // Keeps Firefox from showing its menu bar when Alt is released.
+      e.preventDefault();
+      setAlt(true);
+      return;
+    }
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (!spaceDown) {
+        spaceDown = true;
+        context.cursorChanged();
+      }
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && board.selected()) {
+      const command = altCommand(e);
+      if (command) {
+        // Also with nothing to align, so that the browser's own Alt keys stay out of it.
+        e.preventDefault();
+        board.align(command);
+        return;
+      }
+    }
+    const key = e.key.toLowerCase();
+    const chord = (e.ctrlKey || e.metaKey) && !e.altKey;
+    if (!chord && (e.altKey || e.ctrlKey || e.metaKey || context.dragging())) return;
+    const command = chord ? chordKeys[e.shiftKey ? `shift+${key}` : key] : plainKeys[key];
+    if (command) {
+      if (command(e) !== false) e.preventDefault();
+      return;
+    }
+    if (!chord && TOOL_KEYS[key]) {
+      e.preventDefault();
+      board.setTool(TOOL_KEYS[key]);
+    }
+  }
+
+  function onKeyUp(e: KeyboardEvent): void {
+    if (e.key === "Shift") context.tool().shiftChanged?.(false);
+    if (e.key === "Alt") setAlt(false);
+    if (e.code !== "Space") return;
+    spaceDown = false;
+    context.cursorChanged();
+  }
+
+  function onBlur(): void {
+    spaceDown = false;
+    context.tool().shiftChanged?.(false);
+    setAlt(false);
+    context.cursorChanged();
+  }
+
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", onBlur);
+
+  return {
+    space: () => spaceDown,
+    alt: () => altDown,
+    destroy() {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    },
+  };
+}

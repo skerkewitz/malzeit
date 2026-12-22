@@ -94,10 +94,10 @@ export interface Style {
   color: string;
   width: number;
   noteColor: string;
-  /** Whether new notes read their text as Markdown (sticky-notes spec). */
+  /** Whether new notes read their text as Markdown (formatted-text spec). */
   noteMarkdown: boolean;
-  /** Whether new shapes, connectors and texts read their text as Markdown (shape-text, connector-text and
-   * text-tool specs). */
+  /** Whether new shapes, connectors and texts read their text as Markdown (formatted-text
+   * spec). */
   textMarkdown: boolean;
   /** The fill of new shapes, null for none. */
   fill: string | null;
@@ -122,7 +122,7 @@ export function recoloured(object: BoardObject, color: string): BoardObject {
 }
 
 /** A note, shape, connector or text with Markdown on or off; anything else is left as it is
- * (sticky-notes, shape-text, connector-text and text-tool specs, "Markdown switch"). */
+ * (formatted-text spec, "Markdown switch"). */
 export function remarked(object: BoardObject, on: boolean): BoardObject {
   if ((object.type !== "note" && object.type !== "shape" && object.type !== "connector" && object.type !== "text") || !!object.markdown === on) return object;
   const next = { ...object };

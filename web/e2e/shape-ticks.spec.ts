@@ -1,5 +1,5 @@
 // Ticking the boxes of a checklist in shapes and texts (shape-text spec, "Ticking a box in a shape";
-// text-tool spec, "Ticking a box in a text"; ADR-6HXAY505), alone and with two people in a room.
+// formatted-text spec, "Ticking a box"; ADR-6HXAY505), alone and with two people in a room.
 import { Board, expect as expectAlone, test as alone } from "./fixtures";
 import { expect, test, type Person } from "./room";
 import { boxPoint, held, LIST, tick } from "./ticks";

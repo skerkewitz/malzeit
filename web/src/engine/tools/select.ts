@@ -10,16 +10,16 @@ import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
 import { definitionOf, keepsRatio } from "../objects";
 import { onTitle } from "../objects/frame";
-import { croppedTo, pictureBox, windowed } from "../objects/image";
-import { sizeOf } from "../render";
+import { windowed } from "../objects/image";
 import { checkAt, linkAt } from "../richText";
 import { grown } from "../shapes";
 import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
 import { placed } from "../box";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
-import type { BoardObject, ConnectorObject, FrameObject, ImageObject, TextPlace } from "../types";
+import type { BoardObject, ConnectorObject, FrameObject, TextPlace } from "../types";
+import { cornerCursor, Cropping, type PictureDrag } from "./crop";
 import { ERASER_REACH } from "./eraser";
-import { connectorHandles, cornersOf, drawHighlight, FRAME_GAP, HANDLE_REACH, selectedObjects, singleLine, widen } from "./handles";
+import { connectorHandles, cornersOf, drawHighlight, FRAME_GAP, HANDLE_REACH, MIN_SIZE, selectedObjects, singleLine, widen } from "./handles";
 import { placesFreely, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
 
 /** Presses and releases closer than this many screen pixels are clicks. */
@@ -28,8 +28,6 @@ export const CLICK_DISTANCE = 3;
 const LINE_UP = 6;
 /** Within this many screen pixels of the middle of its line, a dragged text goes there. */
 const MIDDLE_REACH = 6;
-/** The smallest side a resized selection keeps, in screen pixels. */
-export const MIN_SIZE = 8;
 
 type Drag =
   | { kind: "none" }
@@ -50,11 +48,9 @@ type Drag =
   /** The text on a connector's line, slid along it; `at` is where its middle was (connector-text
    * spec, "Slide the text along the line"). */
   | { kind: "label"; start: Point; original: ConnectorObject; at: Point }
-  /** The picture of the image being cropped, moved (no `corner`) or scaled by a corner about
-   * the opposite one, `anchor` (images spec, "Cropping"). */
-  | { kind: "picture"; start: Point; original: ImageObject; at: Box; corner: Point | null; anchor: Point }
+  | PictureDrag
   /** Ctrl or Cmd pressed on a link or a box in a text: a release within a click opens or ticks it
-   * (sticky-notes spec, "Opening a link" and "Ticking a box"). */
+   * (formatted-text spec, "Opening a link" and "Ticking a box"). */
   | { kind: "target"; start: Point; target: TextTarget }
   | { kind: "box"; start: Point; end: Point; add: boolean }
   | { kind: "lasso"; points: number[]; add: boolean };
@@ -75,14 +71,15 @@ export class SelectTool implements Tool {
   private entered: FrameObject[] = [];
   /** Where what is dragged lines up now (layout spec). */
   private guides: Guide[] = [];
-  /** The image being cropped: as it was before, and as cropping started, in Crop (images spec). */
-  private cropping: { id: string; original: ImageObject; started: ImageObject } | null = null;
+  private readonly cropping: Cropping;
 
   /** `lasso`: every drag on empty space draws a loop (the Lasso tool). */
   constructor(
     private readonly ctx: ToolContext,
     private readonly lasso: boolean,
-  ) {}
+  ) {
+    this.cropping = new Cropping(ctx);
+  }
 
   get cursor(): string {
     if (this.hovered !== "default") return this.hovered;
@@ -99,9 +96,8 @@ export class SelectTool implements Tool {
       this.drag = { kind: "swallowed" };
       return;
     }
-    if (this.cropping) {
-      const image = this.croppedImage();
-      const handle = image && (this.handleAt(p, e.shiftKey) ?? this.pictureAt(p, image));
+    if (this.cropping.id !== null) {
+      const handle = this.cropping.image() && (this.handleAt(p, e.shiftKey) ?? this.cropping.grab(p));
       if (handle) {
         this.drag = handle;
         return;
@@ -200,7 +196,7 @@ export class SelectTool implements Tool {
         this.put([withTextAt(drag.original, { x: drag.at.x + p.x - drag.start.x, y: drag.at.y + p.y - drag.start.y }, this.freely ? 0 : MIDDLE_REACH / this.ctx.view().zoom)], false);
         return;
       case "picture":
-        this.pictureTo(drag, p);
+        this.put([this.cropping.dragged(drag, p)], false);
         return;
       case "box":
         drag.end = p;
@@ -230,7 +226,7 @@ export class SelectTool implements Tool {
       case "move":
       case "resize":
         // Cropping is one change, made when it ends.
-        if (!this.cropping) this.recordChanges(drag.originals);
+        if (this.cropping.id === null) this.recordChanges(drag.originals);
         else this.ctx.previewChanged();
         return;
       case "picture":
@@ -307,7 +303,7 @@ export class SelectTool implements Tool {
   preview(c: CanvasRenderingContext2D): void {
     const drag = this.drag;
     const px = 1 / this.ctx.view().zoom;
-    this.drawCropping(c);
+    this.cropping.draw(c);
     if (drag.kind === "end" && drag.target) drawHighlight(c, drag.target, this.ctx.measure, this.ctx.view().zoom);
     for (const frame of this.entered) drawHighlight(c, frame, this.ctx.measure, this.ctx.view().zoom);
     drawGuides(c, this.guides, this.ctx.view().zoom);
@@ -332,7 +328,7 @@ export class SelectTool implements Tool {
 
   busy(): boolean {
     // Cropping holds its changes until it ends, as a drag does.
-    return this.drag.kind !== "none" || this.cropping !== null;
+    return this.drag.kind !== "none" || this.cropping.id !== null;
   }
 
   shiftChanged(shift: boolean): void {
@@ -359,14 +355,11 @@ export class SelectTool implements Tool {
       return;
     }
     if (handle?.kind === "resize") {
-      const { corner, anchor } = handle;
-      this.hovered = (corner.x - anchor.x) * (corner.y - anchor.y) > 0 ? "nwse-resize" : "nesw-resize";
+      this.hovered = cornerCursor(handle.corner, handle.anchor);
     } else if (handle?.kind === "elbow") this.hovered = handle.handle.axis === "x" ? "ew-resize" : "ns-resize";
     else if (handle?.kind === "end" || handle?.kind === "point") this.hovered = "move";
-    else if (this.cropping && this.croppedImage()) {
-      const picture = this.pictureAt(p, this.croppedImage()!);
-      this.hovered = !picture ? "default" : picture.kind === "picture" && picture.corner ? ((picture.corner.x - picture.anchor.x) * (picture.corner.y - picture.anchor.y) > 0 ? "nwse-resize" : "nesw-resize") : "move";
-    } else {
+    else if (this.cropping.image()) this.hovered = this.cropping.cursorAt(p);
+    else {
       const target = this.objectAt(p);
       this.hovered = target && (!this.lasso || this.ctx.selection.has(target.id)) ? "move" : "default";
     }
@@ -467,35 +460,30 @@ export class SelectTool implements Tool {
     this.finish();
     const o = this.ctx.board.objects.find((x) => x.id === id);
     if (o?.type !== "image" || new Groups(this.ctx.board.objects).locked(id)) return;
-    const started = o.fit === "crop" && o.crop ? o : croppedTo(o, this.seenPicture(o));
+    const started = this.cropping.start(o);
     if (started !== o) this.put([started], false);
-    this.cropping = { id, original: o, started };
     this.selectOnly(new Set([id]));
     this.ctx.previewChanged();
   }
 
   /** The id of the image being cropped, or null. */
   croppingId(): string | null {
-    return this.cropping?.id ?? null;
+    return this.cropping.id;
   }
 
   /** While cropping: the whole picture inside the box, centred, as Fit shows it. */
   resetCrop(): void {
-    const o = this.cropping && this.croppedImage();
-    const image = o && this.ctx.pictureOf(o);
-    if (!o || !image) return;
-    this.put([croppedTo(o, pictureBox({ ...o, fit: "fit" }, ...sizeOf(image)))], false);
+    const whole = this.cropping.whole();
+    if (whole) this.put([whole], false);
   }
 
   /** Ends cropping as one change, or with none when nothing was moved; false when nothing was
    * being cropped. */
   endCrop(): boolean {
-    const cropping = this.cropping;
-    if (!cropping) return false;
-    this.cropping = null;
-    const now = this.croppedImage(cropping.id);
-    if (now && JSON.stringify(now) === JSON.stringify(cropping.started) && this.followed.size === 0) this.put([cropping.original], false);
-    this.recordChanges([cropping.original]);
+    const ended = this.cropping.end();
+    if (!ended) return false;
+    if (ended.untouched && this.followed.size === 0) this.put([ended.original], false);
+    this.recordChanges([ended.original]);
     this.ctx.selectionChanged();
     return true;
   }
@@ -749,77 +737,6 @@ export class SelectTool implements Tool {
     const ids = new Set(originals.map((o) => o.id));
     const box = !this.freely && targets.boxes.length > 0 && boundsOf(selectedObjects(this.ctx.board.objects, ids), this.ctx.measure);
     this.guides = box ? guidesOf(box, targets.boxes) : [];
-  }
-
-  /** The image being cropped as it is now, or null when it is gone or no longer the only one
-   * selected. */
-  private croppedImage(id = this.cropping?.id): ImageObject | null {
-    const o = id === undefined ? undefined : this.ctx.board.objects.find((x) => x.id === id);
-    const { selection } = this.ctx;
-    return o?.type === "image" && (id !== this.cropping?.id || (selection.size === 1 && selection.has(o.id))) ? o : null;
-  }
-
-  /** Where the picture of `o` is seen now, in canvas units. */
-  private seenPicture(o: ImageObject): Box {
-    const image = this.ctx.pictureOf(o);
-    return pictureBox(o, ...(image ? sizeOf(image) : ([0, 0] as [number, number])));
-  }
-
-  /** A drag of the picture of `o` being cropped at `p`: by a corner it scales, inside it moves. */
-  private pictureAt(p: Point, o: ImageObject): Drag | null {
-    const at = this.seenPicture(o);
-    const corners = cornersOf(at);
-    const i = corners.findIndex((q) => this.distance(p, q) <= HANDLE_REACH);
-    if (i >= 0) return { kind: "picture", start: p, original: o, at, corner: corners[i], anchor: corners[(i + 2) % 4] };
-    const inside = p.x >= at.x && p.x <= at.x + at.w && p.y >= at.y && p.y <= at.y + at.h;
-    return inside ? { kind: "picture", start: p, original: o, at, corner: null, anchor: { x: at.x, y: at.y } } : null;
-  }
-
-  private pictureTo(drag: Extract<Drag, { kind: "picture" }>, p: Point): void {
-    const [dx, dy] = [p.x - drag.start.x, p.y - drag.start.y];
-    const { at, corner, anchor } = drag;
-    let to: Box;
-    if (!corner) to = { ...at, x: at.x + dx, y: at.y + dy };
-    else {
-      // The picture keeps its proportions; the side that moved more decides.
-      const least = MIN_SIZE / this.ctx.view().zoom / Math.min(at.w, at.h);
-      const s = Math.max(least, (corner.x + dx - anchor.x) / (corner.x - anchor.x), (corner.y + dy - anchor.y) / (corner.y - anchor.y));
-      const [w, h] = [at.w * s, at.h * s];
-      to = { x: corner.x > anchor.x ? anchor.x : anchor.x - w, y: corner.y > anchor.y ? anchor.y : anchor.y - h, w, h };
-    }
-    this.put([croppedTo(drag.original, to)], false);
-  }
-
-  /** While cropping: the whole picture, dimmed outside the box, with its outline and corners. */
-  private drawCropping(c: CanvasRenderingContext2D): void {
-    const o = this.cropping && this.croppedImage();
-    if (!o) return;
-    const at = this.seenPicture(o);
-    const image = this.ctx.pictureOf(o);
-    const px = 1 / this.ctx.view().zoom;
-    c.save();
-    c.beginPath();
-    c.rect(at.x, at.y, at.w, at.h);
-    c.rect(o.x, o.y, o.w, o.h);
-    c.clip("evenodd");
-    c.globalAlpha = 0.35;
-    if (image) c.drawImage(image, at.x, at.y, at.w, at.h);
-    c.restore();
-    c.save();
-    c.strokeStyle = "#1971c2";
-    c.fillStyle = "#fff";
-    c.lineWidth = px;
-    c.setLineDash([4 * px, 3 * px]);
-    c.strokeRect(at.x, at.y, at.w, at.h);
-    c.setLineDash([]);
-    const r = 4 * px;
-    for (const q of cornersOf(at)) {
-      c.beginPath();
-      c.arc(q.x, q.y, r, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-    }
-    c.restore();
   }
 
   private resizeTo(): void {

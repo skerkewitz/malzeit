@@ -1,0 +1,213 @@
+## ADDED Requirements
+
+### Requirement: Marks inside a line
+The rules of this spec hold for every object that holds text: notes, shapes, texts and connectors.
+With Markdown on, such an object SHALL show its text formatted once writing ends: `**bold**` and
+`__bold__` bold, `*italic*` and `_italic_` italic, `~~struck~~` struck through, and
+`` `code` `` in a monospaced font on a faint background, without the marks. A mark without its
+partner, a mark inside code, an underscore inside a word and a mark after a backslash SHALL show
+as typed.
+
+#### Scenario: A star on its own
+- **WHEN** the user writes "2 * 3" in a new note and presses Escape
+- **THEN** the note shows "2 * 3" as typed
+
+### Requirement: Headings and lists
+With Markdown on, a line starting with one to six `#` and a space SHALL be a heading,
+larger and bold the fewer `#` it has. A line starting with `-`, `*` or `+` and a space SHALL be a
+bullet item, one starting with a number, `.` or `)` and a space a numbered item with that number,
+and an item starting with `[ ]` or `[x]` an empty or a ticked box. An item indented under another
+SHALL be one level deeper. Each typed line SHALL stay a line of its own.
+
+#### Scenario: A checklist
+- **WHEN** the user writes "- [ ] slides" and "- [x] room" on two lines of a new note and presses Escape
+- **THEN** the note shows an empty box before "slides" and a ticked box before "room", and no brackets
+
+#### Scenario: Bold and a heading
+- **WHEN** the user writes "# Plan" and "ship **today**" on two lines of a new note and presses Escape
+- **THEN** the note shows "Plan" larger and bold, and "ship today" with "today" bold, without the hash and the stars
+
+### Requirement: The source while writing
+While an object with Markdown on is open for writing, it SHALL show its text as typed, with the
+marks. When writing ends it SHALL show the formatted text again.
+
+#### Scenario: Open a formatted note
+- **WHEN** a note shows "today" in bold from "**today**" and the user clicks it with the note tool
+- **THEN** the field shows "**today**", and after Escape the note shows "today" in bold again
+
+### Requirement: Markdown switch
+Every note, shape, text and connector SHALL have Markdown on or off, a connector for all its
+texts. With it off, an object SHALL show its text as typed. The switch (where, see "Markdown switch in
+the inspector" and "Text of shapes and texts in the inspector" in `inspector`) SHALL turn it on or off
+for the selected objects, for the note that is open and for the new text being written, as one step of
+the undo history. Objects that come from an older malzeit SHALL have it off.
+
+#### Scenario: Turn Markdown off for a note
+- **WHEN** a note shows "today" in bold from "**today**", the user selects it and picks Plain in the inspector
+- **THEN** the note shows "**today**" centred, and Ctrl+Z shows "today" in bold again
+
+#### Scenario: Turn Markdown off for a shape
+- **WHEN** a rectangle shows "API" in bold from "**API**", the user selects it and picks Plain in the inspector
+- **THEN** the rectangle shows "**API**", and Ctrl+Z shows "API" in bold again
+
+#### Scenario: Turn Markdown off for a text
+- **WHEN** a text shows "today" in bold from "**today**", the user selects it and picks Plain in the inspector
+- **THEN** the text shows "**today**", and Ctrl+Z shows "today" in bold again
+
+#### Scenario: Turn Markdown off for an arrow
+- **WHEN** an arrow shows "reads" in bold from "**reads**", the user selects it and picks Plain in the inspector
+- **THEN** the arrow shows "**reads**", and Ctrl+Z shows "reads" in bold again
+
+### Requirement: Markdown for new objects
+New objects, recognized and pasted ones included, SHALL have Markdown on when the page loads. The
+switch SHALL also set what the objects made next get: notes have a setting of their own for that, and
+shapes, texts and connectors share one.
+
+#### Scenario: Plain notes placed next
+- **WHEN** the note tool is active, the user picks Plain in the inspector and writes "**a**" in a new note
+- **THEN** the note shows "**a**" as typed
+
+#### Scenario: Plain shapes drawn next
+- **WHEN** the shape tool is active, the user picks Plain in the inspector, draws a rectangle and writes "*a*" in it
+- **THEN** the rectangle shows "*a*" as typed, and a new note still has Markdown on
+
+### Requirement: Formatting keys while writing
+While an object with Markdown on is open for writing, Ctrl+B and Ctrl+I (Cmd+B and Cmd+I on a Mac)
+SHALL put the marks for bold, `**`, and italic, `*`, around the selected text, which stays
+selected, and SHALL take them away when it has them already, inside or just outside the
+selection. With nothing selected they SHALL put an empty pair of marks at the caret, the caret
+between them. With Markdown off they SHALL NOT change the text.
+
+#### Scenario: Bold a selected word
+- **WHEN** the user writes "ship today" in a new note, selects "today" and presses Ctrl+B
+- **THEN** the field shows "ship **today**" with "today" selected, and a second Ctrl+B shows "ship today" again
+
+#### Scenario: Italic without a selection
+- **WHEN** the user presses Ctrl+I in a new note and types "soon"
+- **THEN** the field shows "*soon*"
+
+#### Scenario: Formatting keys in a plain note
+- **WHEN** the note tool is active, the user picks Plain in the inspector, writes "ship today" in a new note, selects "today" and presses Ctrl+B
+- **THEN** the field still shows "ship today"
+
+#### Scenario: Bold with a key in a shape
+- **WHEN** the user writes "API" in a new rectangle, selects it and presses Ctrl+B
+- **THEN** the field shows "**API**"
+
+### Requirement: Formatting several lines
+White space at the ends of the selection SHALL stay outside the marks the formatting keys put.
+A selection over several lines SHALL be marked line by line, each line after its list marker or
+heading hashes, and the keys SHALL take the marks away only when every marked line has them.
+
+#### Scenario: Bold two items
+- **WHEN** the user writes "- a" and "- b" on two lines of a new note, selects all of it and presses Ctrl+B
+- **THEN** the field shows "- **a**" and "- **b**" on two lines
+
+### Requirement: Lists continue on Enter
+While an object with Markdown on is open for writing, Enter after the marker of a list item SHALL
+start the next item on a new line with the same indent: the same bullet, the next number with
+the same `.` or `)`, and an empty box after a box. The text after the caret SHALL move into the
+new item. Enter in an item without text SHALL end the list: its marker goes and the line stays
+empty. Shift+Enter, and Enter with Markdown off, SHALL start a plain line.
+
+#### Scenario: The next item of a checklist
+- **WHEN** the user writes "- [x] slides" in a new note and presses Enter
+- **THEN** the field shows "- [x] slides" and "- [ ] " on the next line, with the caret at its end
+
+#### Scenario: The next number
+- **WHEN** the user writes "1. agenda" in a new note, presses Enter and types "notes"
+- **THEN** the field shows "1. agenda" and "2. notes" on two lines
+
+#### Scenario: An empty item ends the list
+- **WHEN** the user writes "- a" in a new note, presses Enter twice and types "b"
+- **THEN** the field shows "- a" and "b" on two lines
+
+### Requirement: Writing keys are one undo step
+Each use of a formatting key and each Enter that continues or ends a list SHALL be one step of
+the field's own undo where the browser keeps one (see "Keys go into a focused text field" in
+`page-layout`).
+
+#### Scenario: Undo a formatting key
+- **WHEN** the user writes "ship today" in a new note, selects "today", presses Ctrl+B and then Ctrl+Z
+- **THEN** the field shows "ship today"
+
+### Requirement: Links in formatted text
+With Markdown on, `[text](address)` SHALL show "text" as a link to the address, and a
+web address written out, starting with `http://`, `https://` or `www.`, SHALL be a link to itself,
+`www.` addresses opened with `https://`. Punctuation at the end of a written-out address that
+closes the sentence SHALL NOT belong to it. A link SHALL be underlined in the text's colour, also in
+a heading or in bold. With Markdown off and while writing, addresses SHALL show as typed.
+
+#### Scenario: A written-out address
+- **WHEN** the user writes "see www.example.com." in a new note and presses Escape
+- **THEN** "www.example.com" is underlined as a link to "https://www.example.com/", and the full stop is not
+
+### Requirement: Allowed addresses
+Only `http:`, `https:` and `mailto:` addresses SHALL become links, since boards come from files
+and from other people. `[text](address)` with any other address, such as `javascript:`, `data:`
+or `file:`, SHALL show as typed and SHALL NOT open.
+
+#### Scenario: An address that is not allowed
+- **WHEN** a note with Markdown on holds "[x](javascript:alert(1))"
+- **THEN** the note shows "[x](javascript:alert(1))" as typed, with no link
+
+### Requirement: Opening a link
+With Select or Lasso active, Ctrl+click or Cmd+click on a link SHALL open its address in a new
+tab, which cannot reach malzeit's page, and SHALL leave the selection and the board as they
+were. Both keys SHALL count on every system. A click without them, a drag and a double-click on
+a link SHALL do what they do on the rest of the object. Resting the pointer on a link SHALL show a
+hand and a tooltip with the address and the click that opens it.
+
+#### Scenario: Open a link
+- **WHEN** a note with Markdown on shows "plan" from "[plan](https://example.com/plan)", Select is active and the user Ctrl+clicks "plan"
+- **THEN** "https://example.com/plan" opens in a new tab, and the selection does not change
+
+#### Scenario: A click on a link selects the note
+- **WHEN** a note shows the link "plan" and the user clicks "plan" without Ctrl or Cmd
+- **THEN** the note is selected, and no tab opens
+
+#### Scenario: The address of a link
+- **WHEN** a note shows the link "plan" to "https://example.com/plan" and the user rests the pointer on "plan" with Select active
+- **THEN** the pointer is a hand, and a tooltip shows "https://example.com/plan" and Ctrl+click
+
+### Requirement: Ticking a box
+With Select or Lasso active, Ctrl+click or Cmd+click on a box in a note, shape or text with Markdown
+on SHALL tick it, or untick a ticked one, without opening the object and without changing the
+selection. Both keys SHALL count on every system. A click without them, a drag and a double-click on
+a box SHALL do what they do on the rest of the object.
+
+#### Scenario: Tick a box
+- **WHEN** a note shows an empty box before "slides", Select is active and the user Ctrl+clicks the box
+- **THEN** the box is ticked, the note's text holds "- [x] slides", and the selection does not change
+
+#### Scenario: Untick a box
+- **WHEN** a note shows a ticked box before "room" and the user Ctrl+clicks the box
+- **THEN** the box is empty
+
+#### Scenario: A click on a box selects the note
+- **WHEN** a note shows an empty box and the user clicks the box without Ctrl or Cmd
+- **THEN** the note is selected, and the box stays empty
+
+#### Scenario: Tick a box in a text
+- **WHEN** a text shows an empty box before "slides", Select is active and the user rests the pointer on the box and Ctrl+clicks it
+- **THEN** a hand and the tooltip "Tick" show before the click, and after it the box is ticked and the selection does not change
+
+### Requirement: Which boxes can be ticked
+A box in a locked object SHALL NOT be ticked; one in a grouped object SHALL. The boxes of a connector's
+texts SHALL NOT be ticked (see "Links and boxes in a connector's texts" in `connector-text`).
+
+#### Scenario: A box in a locked note
+- **WHEN** a note with an empty box is locked and the user Ctrl+clicks the box
+- **THEN** the box stays empty
+
+#### Scenario: A box in a locked text
+- **WHEN** a text with an empty box is locked and the user Ctrl+clicks the box
+- **THEN** the box stays empty
+
+### Requirement: What the pointer shows on a box
+Resting the pointer on a box that can be ticked SHALL show a hand and a tooltip that says whether
+the click ticks or unticks it, and which click that is.
+
+#### Scenario: The tooltip of a box
+- **WHEN** a note shows an empty box and the user rests the pointer on it with Select active
+- **THEN** the pointer is a hand, and a tooltip shows "Tick" and Ctrl+click

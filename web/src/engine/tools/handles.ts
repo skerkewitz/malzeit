@@ -15,6 +15,8 @@ export const FRAME_GAP = 4;
 export const HANDLE_SIZE = 8;
 /** How far from a handle's middle a press still grabs it. */
 export const HANDLE_REACH = 6;
+/** The smallest side a resized selection, or a cropped picture, keeps, in screen pixels. */
+export const MIN_SIZE = 8;
 /** The shortest drawn segment of a connector that shows a segment handle (move-and-resize
  * spec, "Where a connector's handles sit"). */
 export const MIN_SEGMENT_HANDLE = 32;
