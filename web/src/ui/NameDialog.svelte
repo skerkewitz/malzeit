@@ -2,7 +2,7 @@
   // Asks for the screen name before sharing or joining a room, filled in with the name the
   // browser remembers (rooms spec, "Join through the link").
   import { onMount } from "svelte";
-  import { MAX_NAME, validName } from "./room";
+  import { MAX_NAME, validName } from "../room/requests";
 
   let { purpose, initial, onanswer }: { purpose: "share" | "join"; initial: string; onanswer: (name: string | null) => void } = $props();
   let dialog: HTMLDialogElement | undefined = $state();

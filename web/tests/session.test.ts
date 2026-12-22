@@ -5,49 +5,14 @@ import type { BoardObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
 import { DEFAULT_LIMITS, drawablePatches, exceedsLimits, limitsOf, RoomSession } from "../src/room/session";
 import { encodePoints } from "../src/engine/strokes";
-import { SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "../src/room/transport";
+import { SendError, type Incoming } from "../src/room/transport";
 import { FakeEngine } from "./fakeEngine";
+import { FakeTransport } from "./fakeTransport";
 
 const note = (id: string, x = 0): BoardObject => ({ id, type: "note", x, y: 0, w: 100, h: 100, text: "", color: "#ffec99" });
 const stroke = (id: string): BoardObject => ({ id, type: "stroke", points: [0, 0, 10, 10], color: "#1e1e1e", width: 3 });
 /** The stroke as the room's messages carry it, its points as compact text (ADR-6HRH9JCS). */
 const sent = (id: string) => ({ ...stroke(id), points: encodePoints([0, 0, 10, 10]) });
-
-class FakeTransport implements Transport {
-  readonly batches: Outgoing[][] = [];
-  /** The batch of sendLast, once the user left. */
-  last: Outgoing[] | null = null;
-  failWith: number | null = null;
-  /** While set, a batch sent never gets an answer, as on a slow network. */
-  hold = false;
-  private message: (m: Incoming) => void = () => {};
-  private stateListener: (s: TransportState) => void = () => {};
-  async send(messages: Outgoing[]) {
-    this.batches.push(messages);
-    if (this.hold) await new Promise(() => {});
-    if (this.failWith !== null) throw new SendError(this.failWith);
-  }
-  sendLast(messages: Outgoing[]) {
-    this.batches.push(messages);
-    this.last = messages;
-  }
-  onMessage(l: (m: Incoming) => void) {
-    this.message = l;
-  }
-  onState(l: (s: TransportState) => void) {
-    this.stateListener = l;
-  }
-  close() {}
-  deliver(m: Incoming) {
-    this.message(m);
-  }
-  state(s: TransportState) {
-    this.stateListener(s);
-  }
-  changes() {
-    return this.batches.flat().filter((m) => m.type === "change");
-  }
-}
 
 let frames: FrameRequestCallback[] = [];
 /** Runs what waits for the next animation frame. */

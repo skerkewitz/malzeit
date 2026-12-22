@@ -32,6 +32,15 @@ export function keepRoom(id: string): void {
   }
 }
 
+/** Drops the copy of room `id`'s board. */
+export function forgetRoom(id: string): void {
+  try {
+    localStorage.removeItem(roomKey(id));
+  } catch {
+    // It goes with the oldest rooms.
+  }
+}
+
 export interface KeptBoard {
   /** The objects, and the grid's entry if the board has one. */
   objects: BoardEntry[];

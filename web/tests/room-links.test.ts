@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { roomIdFromPath, roomLinks, roomPath, roomShortLink, validName } from "../src/ui/room";
+import { roomIdFromPath, roomLinks, roomPath, roomShortLink, validName } from "../src/room/requests";
 
 const ID = "3f2b8c1e-5a4d-4e6f-9b7a-0c1d2e3f4a5b";
 const at = (href: string) => new URL(href) as unknown as Location;
