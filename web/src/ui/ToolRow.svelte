@@ -129,9 +129,12 @@
     color: var(--ui-accent);
   }
 
-  /* The two groups with a meaning side by side, the plain shapes below them. */
+  /* The two groups with a meaning side by side, the plain shapes below them. As wide as the names are
+     in the system's font: on more lines the row would cover more of the board. */
   .shapes {
-    max-width: min(620px, calc(100% - 24px));
+    display: grid;
+    grid-template-columns: auto auto auto;
+    align-items: start;
     padding: 6px;
   }
 
@@ -147,8 +150,8 @@
 
   .plain {
     display: flex;
+    grid-column: 1 / -1;
     align-items: center;
-    width: 100%;
     margin-top: 5px;
     padding-top: 5px;
     border-top: 1px solid var(--ui-line);
