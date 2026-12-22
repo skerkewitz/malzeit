@@ -61,6 +61,7 @@ ELSEWHERE = {
     "Nothing new on the board": "web/tests/format.test.ts, every board in this version; that malzeit 0.2.0 refuses it is 0.2.0's code",
     "Strokes take little room": "web/tests/big-board.test.ts, the file of nine screens",
     "Text in a pill": "web/tests/shapes.test.ts, the text area of a pill; the browser tests compare no pictures",
+    "Two resize one circle": "web/tests/convergence.test.ts, two resizes of one circle meeting in a room",
     "Two versions": "web/tests/convergence.test.ts, a browser of an older version",
     "Wobbly mouse path": "web/tests/smoothing.test.ts, the stroke builder",
     "Zoom in on a stroke": "not tested: every frame draws the objects anew at the zoom, and the browser tests compare no pictures",

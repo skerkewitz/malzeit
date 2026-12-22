@@ -28,14 +28,14 @@ sits at the edge: zoom and undo at the bottom left, the inspector on the right. 
 few times a session goes into the menu at the top left: open, save, export, a new board or room.
 The version is the menu's last item, with the longer one on the server's page `/info`.
 
-**One button for a family of tools.** The six shapes share one toolbar button with one key,
+**One button for a family of tools.** The six shapes, with Square and Circle, share one toolbar button with one key,
 `R`: the button shows the shape last chosen. Line and arrow share the connector button the same
 way: `L` and `A` pick it with Line or Arrow, and it shows the one last chosen.
 The toolbar stays short, and a sketch that needs many boxes of one kind needs one choice.
 
 **The active tool's choices in a row below the toolbar.** While the pen, the shape tool or the
 connector tool is active, a second row hangs centred below the toolbar, in the look of a
-floating panel, with that tool's choices all visible: the six shapes; Line, Arrow and the three
+floating panel, with that tool's choices all visible: the six shapes, Square and Circle; Line, Arrow and the three
 routes for new connectors; the pen's six colours, its width and the recognition switch. One
 click picks, the chosen ones look pressed, and the row goes away with another tool. The small
 arrow beside the pen, shape and connector buttons picks the tool and so opens its row; it
@@ -87,7 +87,9 @@ are also in the inspector, where a connector's eight heads stand in two rows of 
 the bar; each item of the More menu is also a key or a button on the bar. A shape's outline style, a connector's line style, text size and text fit are changed less
 often and are only in the inspector. The inspector's Corners row, below the outline, holds the
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
-only four steps.
+only four steps. The inspector's shapes stand in two rows of four, as a connector's heads do.
+Keep proportions is a checkbox in a Size section of its own, below the style, since it is shared
+by shapes, images and notes and set seldom; it is not in the quick bar.
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:

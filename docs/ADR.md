@@ -63,3 +63,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HVT8MTV | [Rounded boxes are rectangles with a corner radius](adr/6HVT8MTV-rounded-boxes-are-rectangles-with-a-corner-radius.md) | Accepted; amends ADR-6HPC35GD | 2026-12-22 |
 | ADR-6HVTBDXA | [A text changed by two writers is noticed and the second writer chooses, without CRDT or locks](adr/6HVTBDXA-a-text-changed-by-two-writers-is-noticed-and-the.md) | Accepted; amends ADR-6HM0645P | 2026-12-22 |
 | ADR-6HVTVPFS | [A new board starts with the grid on](adr/6HVTVPFS-a-new-board-starts-with-the-grid-on.md) | Accepted; amends ADR-6HTW09ZS | 2026-12-22 |
+| ADR-6HVWHX3F | [Keep proportions is one optional property of shapes, images and notes](adr/6HVWHX3F-keep-proportions-is-one-optional-property-of.md) | Accepted | 2026-12-22 |

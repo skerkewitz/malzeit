@@ -244,6 +244,12 @@ export class Board {
     return this.page.getByRole("complementary", { name: "Inspector" });
   }
 
+  /** The inspector's Keep proportions checkbox for the selection (inspector spec, "Keep
+   * proportions in the inspector"). */
+  keepProportions() {
+    return this.inspector().getByRole("checkbox", { name: "Keep proportions" });
+  }
+
   /** A colour or width in the inspector: of the selection, or for new objects of the active
    * tool (inspector spec, "Style in the inspector"). */
   style(name: string) {

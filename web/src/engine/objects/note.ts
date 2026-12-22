@@ -2,7 +2,7 @@
 import { noteLayout, noteTextTop, NOTE_TEXT_COLOR } from "../note";
 import type { NoteObject } from "../types";
 import { boxed } from "./boxed";
-import { boxIn, isPaperColor } from "./checks";
+import { boxIn, isPaperColor, keptIn } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 export const note: ObjectDefinition<NoteObject> = {
@@ -10,7 +10,8 @@ export const note: ObjectDefinition<NoteObject> = {
   check(raw) {
     const { id, color, text } = raw;
     const box = boxIn(raw);
-    return box && isPaperColor(color) && typeof text === "string" ? { id, type: "note", ...box, text, color } : null;
+    const kept = keptIn(raw);
+    return box && kept && isPaperColor(color) && typeof text === "string" ? { id, type: "note", ...box, text, color, ...kept } : null;
   },
   draw(painter, o, measure, withoutText) {
     const { x, y, w, h } = o;

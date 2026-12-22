@@ -210,7 +210,7 @@
   {#if shape}
     <div class="ui-row style-row">
       <span class="ui-key">Shape</span>
-      <div class="ui-segments" role="group" aria-label="Shape">
+      <div class="ui-segments fours" role="group" aria-label="Shape">
         {#each SHAPE_KINDS as k (k.kind)}
           <button type="button" use:tooltip={{ label: k.name, key: k.kind === "ellipse" ? KEYS.ellipse : undefined }} aria-label={k.name} aria-pressed={shape.kind === k.kind} onmousedown={keepFocus} onclick={() => onkind(k.kind)}>
             <Icon name={k.kind} size={15} />
@@ -236,7 +236,7 @@
     {@const c = connector}
     <div class="ui-row style-row">
       <span class="ui-key">Start</span>
-      <div class="ui-segments heads" role="group" aria-label="Start head">
+      <div class="ui-segments fours" role="group" aria-label="Start head">
         {#each startChoices as h (h.value)}
           <button type="button" use:tooltip={{ label: h.name }} aria-label="Start: {h.name}" aria-pressed={c.startHead === h.value} onmousedown={keepFocus} onclick={() => onconnector({ startHead: h.value as ConnectorStyle["startHead"] })}>
             <Icon name={h.icon ?? "endNone"} size={16} />
@@ -246,7 +246,7 @@
     </div>
     <div class="ui-row style-row">
       <span class="ui-key">End</span>
-      <div class="ui-segments heads" role="group" aria-label="End head">
+      <div class="ui-segments fours" role="group" aria-label="End head">
         {#each endChoices as h (h.value)}
           <button type="button" use:tooltip={{ label: h.name }} aria-label="End: {h.name}" aria-pressed={c.endHead === h.value} onmousedown={keepFocus} onclick={() => onconnector({ endHead: h.value as ConnectorStyle["endHead"] })}>
             <Icon name={h.icon ?? "endNone"} size={16} />
@@ -379,8 +379,8 @@
     padding: 0 2px;
   }
 
-  /* Eight heads do not fit beside their label in one row: two rows of four. */
-  .style-row .heads {
+  /* Eight heads, or eight shapes, do not fit beside their label in one row: two rows of four. */
+  .style-row .fours {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     row-gap: 2px;

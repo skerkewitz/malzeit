@@ -21,6 +21,13 @@ async function screenshot(board: Board): Promise<void> {
   await expect.poll(() => board.colorAt(210, 205)).toBe(BLUE);
 }
 
+/** Pastes the screenshot and lets its box take other proportions (images spec, "New images keep
+ * their proportions"). */
+async function freeScreenshot(board: Board): Promise<void> {
+  await screenshot(board);
+  await board.keepProportions().uncheck();
+}
+
 async function image(board: Board): Promise<Cropped> {
   return (await images(board))[0];
 }
@@ -62,7 +69,7 @@ test.describe("How a picture sits in its box", () => {
   });
 
   test("Fill covers the box: a flat box shows the middle of the picture, cut off above and below", async ({ board }) => {
-    await screenshot(board);
+    await freeScreenshot(board);
     await resize(board, 0, -150);
     expect(await image(board)).toMatchObject({ x: 200, y: 200, w: 400, h: 150 });
     await board.press("Escape");
@@ -72,7 +79,7 @@ test.describe("How a picture sits in its box", () => {
   });
 
   test("Fit shows the whole picture: a flat box shows all of it in the middle, and empty sides", async ({ board }) => {
-    await screenshot(board);
+    await freeScreenshot(board);
     await mode(board, "Fit").click();
     expect(await image(board)).toMatchObject({ fit: "fit" });
     await resize(board, 0, -150);
@@ -144,7 +151,7 @@ test.describe("Cropping", () => {
   });
 
   test("Reset the crop: while cropping, Reset in the quick bar fits the whole picture into the box, in the same change", async ({ board }) => {
-    await screenshot(board);
+    await freeScreenshot(board);
     await resize(board, 0, -150);
     const bar = board.quickBar();
     await bar.getByRole("button", { name: "Crop", exact: true }).click();
@@ -161,7 +168,7 @@ test.describe("Cropping", () => {
   });
 
   test("Crop starts from what was shown: choosing Crop for a flat box in Fill moves nothing", async ({ board }) => {
-    await screenshot(board);
+    await freeScreenshot(board);
     await resize(board, 0, -150);
     await mode(board, "Crop").click();
     expect(await image(board)).toMatchObject({ fit: "crop", crop: { x: 0, y: -75, w: 400, h: 300 } });
