@@ -59,7 +59,7 @@ export interface ToolContext {
   textConflict(conflict: TextConflict): void;
   /** Opens the checked address `href` in a new tab that cannot reach this page (ADR-6HWPPGJK). */
   openLink(href: string): void;
-  /** Ticks or unticks the box on line `line` of the text of the note `id`, as one change. */
+  /** Ticks or unticks the box on line `line` of the text of the object `id`, as one change. */
   tick(id: string, line: number): void;
   /** The pointer rests on `target` in a formatted text, or on nothing that Ctrl+click acts on. */
   targetHovered(target: TextTarget | null): void;
