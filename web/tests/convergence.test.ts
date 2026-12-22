@@ -977,9 +977,8 @@ const LINE = COLORS.map((c) => c.value);
 const PAPER = NOTE_COLORS.map((c) => c.value);
 const WIDE = [1.5, 3, 6];
 const SIZES = TEXT_SIZES.map((s) => s.value);
-const SAID = ["todo", "ask Anna", "two\nlines"];
-const LISTS = ["- [ ] a\n- [ ] b\n- [x] c", "- [ ] b\n- [ ] a"];
-const WORDS = ["", ...SAID, ...LISTS];
+const SAID = ["todo", "ask Anna", "two\nlines", "- [ ] a\n- [ ] b\n- [x] c", "- [ ] b\n- [ ] a"];
+const WORDS = ["", ...SAID];
 const KINDS_OF_SHAPE = SHAPE_KINDS.map((k) => k.kind).filter(isShapeKind);
 const RADII_KEPT: (number | [number, number, number, number])[] = [8, 9999, [0, 30, 0, 30]];
 /** Fills as the page stores them: the ones it offers, and one with transparency. */
@@ -1103,8 +1102,8 @@ class Generator {
       case "change":
         return screen.length ? { do: "change", who, changes: some(2).map((o) => ({ id: o.id, props: r.chance(0.5) ? this.moved(o, screen) : this.restyled(o, screen) })) } : null;
       case "tick": {
-        const notes = screen.filter((o) => o.type === "note" && o.text.includes("["));
-        return notes.length ? { do: "tick", who, id: r.pick(notes).id, line: r.below(3) } : null;
+        const lists = screen.filter((o) => "text" in o && o.text?.includes("["));
+        return lists.length ? { do: "tick", who, id: r.pick(lists).id, line: r.below(3) } : null;
       }
       case "drag":
         return screen.length ? { do: "drag", who, changes: some(2).map((o) => ({ id: o.id, props: this.moved(o, screen) })) } : null;
@@ -1427,6 +1426,18 @@ describe("a room, step by step", () => {
     ]);
     expect(end.problems).toEqual([]);
     expect(end.server).toEqual([note("n", { text: BOTH })]);
+  });
+
+  it("leaves a shape without text when a tick crosses a colleague's deleting it", async () => {
+    const shape: BoardObject = { id: "s", type: "shape", shape: "rect", x: 0, y: 0, w: 100, h: 100, color: LINE[0], width: 3 };
+    const end = await played(together([{ ...shape, text: LIST }]), [
+      { do: "tick", who: "a", id: "s", line: 0 },
+      { do: "change", who: "b", changes: [{ id: "s", props: { text: null } }] },
+      { do: "post", who: "b" },
+      { do: "post", who: "a" },
+    ]);
+    expect(end.problems).toEqual([]);
+    expect(end.server).toEqual([shape]);
   });
 
   it("undoes only the own tick after a colleague ticked", async () => {
