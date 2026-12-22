@@ -107,11 +107,11 @@
   // The selection's colours and widths come from the selected objects; with nothing selected,
   // the active tool's style for new objects (inspector spec, "Style in the inspector"). The
   // engine sends a new state after every change to the board, so `es` stands for the objects.
-  let selectionStyle = $derived.by(() => {
+  let selected = $derived.by(() => {
     void es;
-    const selected = new Set(engine.getSelection());
-    return objectsStyle(engine.getObjects().filter((o) => selected.has(o.id)));
+    return engine.objectsOf(engine.getSelection());
   });
+  let selectionStyle = $derived(objectsStyle(selected));
   let newStyle = $derived(toolStyle(es));
 
   /** Markdown on or off for what `choice` is for: notes, or shapes and texts. */
@@ -123,9 +123,7 @@
   // Keep proportions of the selected shapes, images and notes: null when there are none
   // (inspector spec, "Keep proportions in the inspector").
   let kept = $derived.by(() => {
-    void es;
-    const selected = new Set(engine.getSelection());
-    const takers = engine.getObjects().filter((o) => selected.has(o.id) && (o.type === "shape" || o.type === "image" || o.type === "note"));
+    const takers = selected.filter((o) => o.type === "shape" || o.type === "image" || o.type === "note");
     if (takers.length === 0) return null;
     const on = takers.filter((o) => "keepRatio" in o && o.keepRatio === true).length;
     return { all: on === takers.length, mixed: on > 0 && on < takers.length };

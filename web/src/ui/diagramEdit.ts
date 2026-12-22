@@ -21,7 +21,7 @@ function keepRoot(before: Drawing, after: Drawing): { x: number; y: number } {
 }
 
 export function sourceOf(engine: Engine, id: string): string {
-  const o = engine.getObjects().find((x) => x.id === id);
+  const o = engine.objectsOf([id])[0];
   return o?.type === "mermaid" ? o.source : "";
 }
 

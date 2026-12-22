@@ -97,8 +97,7 @@
 
   let objects: BoardObject[] = $derived.by(() => {
     void es;
-    const wanted = new Set(ids);
-    return engine.getObjects().filter((o) => wanted.has(o.id));
+    return engine.objectsOf(ids);
   });
   let info = $derived.by(() => {
     void es;
