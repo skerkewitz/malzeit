@@ -90,6 +90,7 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
       opened.push(`${place} of ${id}`);
       return writer;
     },
+    lastConnector: () => null,
     offerWords(id) {
       opened.push(`words for ${id}`);
     },

@@ -168,6 +168,14 @@ look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z
 (Command on macOS), as do the buttons at the bottom left. One eraser drag is one change, and so
 is one move or resize.
 
+A selected shape or note has four blue dots around it, which draw the next one. Rest on a dot to
+see what a click adds: an empty copy on that side, connected by an arrow and open for writing.
+Drag from a dot to another object to connect the two, or to the empty board to choose what comes
+at the end: the same again (Enter), a text, a note or a shape; Escape leaves the arrow as it is.
+The dots stay while you write, so you can go on to the next shape without Escape. The arrow looks
+like the last line or arrow you drew. While you drag an end near an object, the middles of its
+sides show, and the end snaps to one that is close; hold Ctrl to put it anywhere.
+
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and the width (a text size for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
 Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,

@@ -224,7 +224,7 @@ test("Drag a connected elbow: its middle segment moves 40 pixels and both ends s
   await board.press("v");
   await board.click(350, 250);
   await board.drag([[350, 250], [390, 250]]);
-  expect(await at(board, c.id)).toMatchObject({ bend: 40, start: c.start, end: c.end, x1: 195, x2: 505 });
+  expect(await at(board, c.id)).toMatchObject({ bend: 40, start: c.start, end: c.end, x1: 200, x2: 500 });
 });
 
 test("Drag a free arrow: one with no stuck end moves as a whole", async ({ board }) => {
@@ -286,7 +286,7 @@ async function throughABox(board: Board): Promise<Connector> {
 test("Around a box in the way: five segments, out, up, across, down and in", async ({ board }) => {
   const c = await throughABox(board);
   await board.drag([[400, 400], [400, 280]]);
-  expect(await at(board, c.id)).toMatchObject({ start: c.start, end: c.end, x1: 195, x2: 605 });
+  expect(await at(board, c.id)).toMatchObject({ start: c.start, end: c.end, x1: 200, x2: 600 });
   await runsThrough(board, [[212, 400], [224, 340], [224, 280], [400, 280], [576, 280], [576, 340], [585, 400]]);
   expect(await board.ink(270, 400, 5)).toBe(0);
 });
@@ -305,7 +305,7 @@ test("Move a box with a detour to it: the elbow keeps its five segments and stic
   await board.press("Escape");
   await board.click(600, 370);
   await board.drag([[600, 370], [660, 470]]);
-  expect(await at(board, c.id)).toMatchObject({ x1: 195, y1: 400, x2: 665, y2: 500, end: c.end });
+  expect(await at(board, c.id)).toMatchObject({ x1: 200, y1: 400, x2: 660, y2: 500, end: c.end });
   // The segment across is halfway between the ends, so it went half of the 100 pixels down.
   await runsThrough(board, [[212, 400], [224, 365], [224, 330], [430, 330], [636, 330], [636, 420], [645, 500]]);
 });
@@ -336,7 +336,7 @@ test("Drag an elbow with one turn: its first segment moves up and its start stil
   await rect(board, 450, 550, 550, 650);
   const c = await elbow(board, [195, 350], [500, 555], [300, 350]);
   await board.drag([[300, 350], [300, 290]]);
-  expect(await at(board, c.id)).toMatchObject({ start: c.start, end: c.end, x1: 195, y1: 350 });
+  expect(await at(board, c.id)).toMatchObject({ start: c.start, end: c.end, x1: 200, y1: 350 });
   await runsThrough(board, [[212, 350], [224, 320], [360, 290], [500, 420]]);
 });
 

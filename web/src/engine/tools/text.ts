@@ -56,7 +56,10 @@ export class TextTool extends WritingTool {
     const text = field.value;
     const empty = text.trim() === "";
     const conflict = watch?.conflict(empty ? "" : text) ?? null;
-    if (original && (conflict || text === original.text)) {
+    // One that was added empty, at the end of a connector, and stayed so, goes away again
+    // (connect-from-dots spec, "Leave the end loose"), unless someone else wrote in it meanwhile.
+    const leftEmpty = empty && original?.text === "" && !watch?.theirs();
+    if (original && !leftEmpty && (conflict || text === original.text)) {
       // Until the user chooses, and when they did not change it, the text stays the one the room has.
       this.ctx.editing.delete(original.id);
       this.ctx.sceneChanged();

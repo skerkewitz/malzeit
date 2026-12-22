@@ -106,6 +106,13 @@ two buttons Markdown and Plain, is changed seldom and is only in the inspector t
 the note colours, for shapes, connectors and texts with their other text settings. There a shape's text
 alignment, left or centre, stands between the text size and the text fit.
 
+**The dots around a shape draw the next one.** A selected shape or note has a dot outside each side, for
+growing a diagram without a change of tool: a click adds a connected copy, a drag a connector. They are on
+the canvas and not in a bar because their place says where the next shape goes. They stay while the text is
+written, so that nobody has to leave the text first. Their blue is not the handles', which resize. The
+quick bar keeps clear of them. What to add at the end of a connector dropped on the empty board is a menu
+at that end, where the hand is, and it goes away with Escape or a press beside it.
+
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
 clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Rename), then

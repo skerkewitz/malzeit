@@ -166,3 +166,84 @@ test("Arrow from a diamond to a cylinder: the arrow sticks to both", async ({ bo
   const drawn = await arrow(board, 400, 250, 600, 250);
   expect(drawn).toMatchObject({ start: { id: diamond }, end: { id: cylinder }, x1: 400, y1: 250, x2: 600, y2: 250 });
 });
+
+test.describe("connection points", () => {
+  /** Draws a rectangle from (400, 300) to (600, 460), and returns its id. */
+  async function target(board: Board, key = "r"): Promise<string> {
+    await board.press(key);
+    await board.drag([[400, 300], [600, 460]]);
+    return (await board.objects())[0].id;
+  }
+  const last = async (board: Board) => (await board.objects()).at(-1)!;
+
+  test("Near a rectangle: its four points show, none filled, and close to one that is", async ({ board, page }) => {
+    await target(board);
+    await board.press("a");
+    await page.mouse.move(200, 600);
+    await page.mouse.down();
+    await page.mouse.move(380, 380, { steps: 4 });
+    await board.frame();
+    const middles: [number, number][] = [[500, 300], [600, 380], [500, 460], [400, 380]];
+    for (const [x, y] of middles) expect(await board.seenAt(x, y, 1)).toBe("#ffffff");
+    await page.mouse.move(392, 380);
+    await board.frame();
+    expect(await board.seenAt(400, 380, 1)).toBe("#1971c2");
+    await page.mouse.up();
+  });
+
+  test("The points of a cloud: an arrow to the left one ends on the outline, inside the box", async ({ board }) => {
+    await board.press("r");
+    await board.page.getByRole("toolbar", { name: "Shapes" }).getByRole("button", { name: "Cloud" }).click();
+    await board.drag([[400, 300], [600, 460]]);
+    await board.press("a");
+    await board.drag([[150, 380], [396, 380]]);
+    const [cloud, arrow] = await board.objects();
+    const { x2, y2, end } = arrow as unknown as { x2: number; y2: number; end: { id: string } };
+    expect(cloud.shape).toBe("cloud");
+    expect(end.id).toBe(cloud.id);
+    expect(y2).toBe(380);
+    expect(x2).toBeGreaterThan(400.5);
+    // Without the arrow, the cloud's own line is where its tip was.
+    await board.press("Control+z");
+    expect(await board.objects()).toHaveLength(1);
+    expect(await board.ink(x2, y2, 1)).toBeGreaterThan(200);
+  });
+
+  test("Close to the middle of a side; Several at one point: three arrows end there", async ({ board }) => {
+    const id = await target(board);
+    await board.press("a");
+    for (const y of [200, 380, 600]) await board.drag([[150, y], [300, 380], [392, 381]]);
+    const arrows = (await board.objects()).slice(1);
+    expect(arrows).toHaveLength(3);
+    for (const a of arrows) expect(a).toMatchObject({ x2: 400, y2: 380, end: { id, fx: 0, fy: 0.5 } });
+  });
+
+  test("Away from the points: the arrow sticks exactly where it is dropped", async ({ board }) => {
+    const id = await target(board);
+    await board.press("a");
+    await board.drag([[150, 600], [450, 420]]);
+    expect(await last(board)).toMatchObject({ x2: 450, y2: 420, end: { id, fx: 0.25, fy: 0.75 } });
+  });
+
+  test("Ctrl next to a point: the arrow sticks 5 pixels inside the side", async ({ board, page }) => {
+    const id = await target(board);
+    await board.press("a");
+    await page.keyboard.down("Control");
+    await board.drag([[150, 380], [405, 380]]);
+    await page.keyboard.up("Control");
+    expect(await last(board)).toMatchObject({ x2: 405, y2: 380, end: { id, fx: 0.025, fy: 0.5 } });
+  });
+
+  test("Move an end to a point: dropped 8 pixels above an ellipse", async ({ board }) => {
+    const id = await target(board, "o");
+    await board.press("a");
+    await board.drag([[150, 200], [300, 200]]);
+    await board.press("v");
+    await board.click(200, 200);
+    await board.drag([[300, 200], [400, 250], [500, 292]]);
+    const { end } = (await last(board)) as unknown as { end: { id: string; fx: number; fy: number } };
+    expect(end.id).toBe(id);
+    expect(end.fx).toBeCloseTo(0.5, 5);
+    expect(end.fy).toBeCloseTo(0, 5);
+  });
+});
