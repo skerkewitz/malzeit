@@ -60,3 +60,23 @@ test("a map deleted while its node is named closes the editor and stays deleted"
   expect(await stefan.objects()).toEqual([]);
   expect(await anna.objects()).toEqual([]);
 });
+
+test("a colleague's change shows on a map whose editor was closed after a name was given up", { tag: "@regression" }, async ({ people }) => {
+  const { stefan, anna, map } = await together(people);
+  await stefan.press("Tab");
+  await stefan.page.keyboard.type("Hotel");
+  await expect(map.node("Hotel")).toBeVisible();
+  await stefan.press("Escape");
+  await map.expectSource(TRIP);
+  await stefan.press("Escape");
+  await expect(map.editor()).toHaveCount(0);
+  await map.expectSource(TRIP);
+  await anna.press("v");
+  const view = await anna.view();
+  const [cx, cy] = [map.placed.x + map.placed.w / 2 - view.x, map.placed.y + map.placed.h / 2 - view.y];
+  await anna.drag([[cx, cy], [cx + 60, cy + 60], [cx + 150, cy + 100]]);
+  await anna.synced();
+  const x = (await anna.objects())[0].x as number;
+  expect(x).toBeGreaterThan(map.placed.x);
+  await expect.poll(async () => (await stefan.objects())[0].x).toBe(x);
+});
