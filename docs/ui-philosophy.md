@@ -153,4 +153,12 @@ Ask, in this order:
 
 Every control gets a tooltip (`use:tooltip` in `web/src/ui/tooltip.ts`), never a `title`.
 
+Its icon comes from [Lucide](https://lucide.dev), the set the other standard icons come from
+(ADR-6HVT2XQS): `python3 dev/lucide_icon.py name=lucide-name.svg` turns the icon's SVG from the
+lucide-static package of the version named at the top of `web/src/ui/icons.ts` into one line
+there. malzeit draws an icon of its own only when Lucide has none for the thing, or when
+Lucide's does not read at 16 pixels or looks unlike what people draw with it, as for the
+rectangle, the ellipse and the arrow. Its own are drawn to match: strokes 2 wide, large on the
+24 x 24 grid, with rounded corners.
+
 A control that fits none of these is a sign that the feature needs thought before a place.
