@@ -82,7 +82,7 @@ export const shownSize = (size: number | null): string => (size === null ? "" : 
 const ABOUT_FONT: Record<TextFont, string> = { sans: "Inter", serif: "Source Serif 4", mono: "JetBrains Mono", hand: "Shantell Sans" };
 export const FONTS: (Choice<TextFont> & { family: string })[] = TEXT_FONTS.map((f) => ({ ...f, detail: ABOUT_FONT[f.value], family: familyOf({ family: f.value }) }));
 /** The font of objects without one of malzeit's, as those from before it had any. */
-export const SYSTEM_FONT = { value: "system", name: "System", detail: "The system's font" } as const satisfies Choice;
+export const SYSTEM_FONT = { value: "system", name: "System font", detail: "The system's font" } as const satisfies Choice;
 /** A font as its controls show it. */
 export type FontChoice = TextFont | typeof SYSTEM_FONT.value;
 export const ALIGNS: Choice<TextAlign>[] = TEXT_ALIGNS.map((a) => ({ ...a, icon: a.value === "left" ? "textLeft" : "textCenter", spoken: `Text ${a.name.toLowerCase()}` }));

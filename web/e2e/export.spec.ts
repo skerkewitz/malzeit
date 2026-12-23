@@ -405,7 +405,7 @@ test("A code block in an SVG: both lines are monospaced text with their spaces, 
   await board.press("Escape");
   const svg = await exportSvg(board);
   expect(svg).not.toContain("`");
-  const found = [...svg.matchAll(/<text [^>]*font-family="ui-monospace[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+  const found = [...svg.matchAll(/<text [^>]*font-family="'JetBrains Mono'[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
   expect(found).toEqual(["if x", "    y"]);
 });
 

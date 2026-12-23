@@ -54,8 +54,8 @@ its corners. When nothing fits, or no style is copied, a notice SHALL say so.
 - **THEN** all three look as before
 
 #### Scenario: Nothing fits
-- **WHEN** the user copies the style of a note and pastes it onto an arrow
-- **THEN** the arrow is unchanged, and a notice says that nothing of the style fits
+- **WHEN** the user copies the style of a note and pastes it onto a pen stroke
+- **THEN** the stroke is unchanged, and a notice says that nothing of the style fits
 
 #### Scenario: Nothing copied yet
 - **WHEN** the user presses Ctrl+Shift+V with a rectangle selected before any style was copied

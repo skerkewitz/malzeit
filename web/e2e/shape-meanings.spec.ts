@@ -44,7 +44,7 @@ test("Draw each meaning: its form fills the box in the chosen colour, and the in
     await draw(board, name, x, y);
     expect(await board.tip(board.button("Shape"))).toBe(`Shape [R] ${name}`);
     const drawn = (await board.objects()).at(-1)!;
-    expect(drawn).toEqual({ id: drawn.id, type: "shape", x, y, w: 200, h: 120, color: "#e03131", width: 3, markdown: true, ...form });
+    expect(drawn).toEqual({ id: drawn.id, type: "shape", x, y, w: 200, h: 120, color: "#e03131", width: 3, markdown: true, font: "sans", ...form });
     await shown(board, name, i < 3 ? "What happens" : "What exists");
   }
 });

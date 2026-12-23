@@ -2,6 +2,7 @@
 // groups" in the inspector spec.
 import { Board, expect, test, toolbar } from "./fixtures";
 import { openFile } from "./files";
+import { pastePicture } from "./pictures";
 
 const RED = "#e03131";
 const BLACK = "#1e1e1e";
@@ -39,26 +40,26 @@ const SHAPE = ["Shape", "Happens", "Exists", "Plain", "More"];
 
 test("A shape's settings in groups: every row under its heading, and in the inspector's width", async ({ board }) => {
   await open(board, shape("a", 100, { text: "API" }));
-  expect(await groups(board)).toEqual([[...SHAPE, "Corners", "Size"], ["Fill"], ["Outline", "Colour", "Width", "Style"], ["Text", "Colour", "Size", "Align", "Fit", "Format"]]);
+  expect(await groups(board)).toEqual([[...SHAPE, "Corners", "Size"], ["Fill"], ["Outline", "Colour", "Width", "Style"], ["Text", "Colour", "Size", "Font", "Align", "Fit", "Format"]]);
   const rows = await board.inspector().locator(".ui-row").evaluateAll((els) =>
     els.map((row) => {
       const control = row.children[1] as HTMLElement;
       return { key: row.children[0].textContent, over: control.scrollWidth - control.clientWidth, right: control.getBoundingClientRect().right - row.getBoundingClientRect().right };
     }),
   );
-  expect(rows).toHaveLength(15);
+  expect(rows).toHaveLength(16);
   for (const row of rows) expect(row, row.key ?? "").toMatchObject({ over: 0, right: 0 });
 });
 
 test("An arrow's settings in groups: Line, and Text that has the line's colour", async ({ board }) => {
   await open(board, ARROW);
-  expect(await groups(board)).toEqual([["Line", "Colour", "Width", "Style", "Route", "Start", "End"], ["Text", "Colour", "Size", "Format"]]);
+  expect(await groups(board)).toEqual([["Line", "Colour", "Width", "Style", "Route", "Start", "End"], ["Text", "Colour", "Size", "Font", "Format"]]);
   await expect(board.inspector().getByText("As the line", { exact: true })).toBeVisible();
 });
 
 test("A shape and an arrow together: one colour for outline and line, a style for each", async ({ board }) => {
   await open(board, shape("a", 100), ARROW);
-  expect(await groups(board)).toEqual([[...SHAPE, "Corners", "Size"], ["Fill"], ["Outline and line", "Colour", "Width", "Outline", "Line", "Route", "Start", "End"], ["Text", "Colour", "Size", "Align", "Fit", "Format"]]);
+  expect(await groups(board)).toEqual([[...SHAPE, "Corners", "Size"], ["Fill"], ["Outline and line", "Colour", "Width", "Outline", "Line", "Route", "Start", "End"], ["Text", "Colour", "Size", "Font", "Align", "Fit", "Format"]]);
   await board.style("Red").click();
   expect((await board.objects()).map((o) => o.color)).toEqual([RED, RED]);
   await board.inspector().getByRole("group", { name: "Line style", exact: true }).getByRole("button", { name: "Dashed", exact: true }).click();
@@ -69,11 +70,11 @@ test("A shape and an arrow together: one colour for outline and line, a style fo
 
 test("The groups of a tool: the shape tool's in the order of a shape's", async ({ board }) => {
   await board.press("r");
-  expect(await groups(board)).toEqual([SHAPE, ["Fill"], ["Outline", "Colour", "Width", "Style"], ["Text"]]);
+  expect(await groups(board)).toEqual([SHAPE, ["Fill"], ["Outline", "Colour", "Width", "Style"], ["Text", "Font", "Format"]]);
   await board.press("p");
   expect(await groups(board)).toEqual([["Line", "Colour", "Width"]]);
   await board.press("t");
-  expect(await groups(board)).toEqual([["Text", "Colour", "Size", "Format"]]);
+  expect(await groups(board)).toEqual([["Text", "Colour", "Size", "Font", "Format"]]);
 });
 
 test("the colour of a text beside a shape is with the outline, and Text says so", { tag: "@regression" }, async ({ board }) => {
@@ -114,7 +115,7 @@ test("Read a collapsed group: the heading shows the values, and its tooltip says
   await expect(heading(board, "Text")).toContainText("24");
   expect(await board.tip(heading(board, "Outline"))).toBe("Expand Outline Red, width 6, Dashed");
   expect(await board.tip(heading(board, "Shape"))).toBe("Expand Shape Rectangle, corners 0");
-  expect(await board.tip(heading(board, "Text"))).toBe("Expand Text As the outline, size 24, Centre, Shrink, Plain");
+  expect(await board.tip(heading(board, "Text"))).toBe("Expand Text As the outline, size 24, System font, Centre, Shrink, Plain");
 });
 
 test("A group of one setting: Fill has no button, and stays after Collapse all", async ({ board }) => {
@@ -124,12 +125,10 @@ test("A group of one setting: Fill has no button, and stays after Collapse all",
   await all(board, "Collapse").click();
   await expect(board.style("Light blue")).toBeVisible();
   await expect(board.style("Rectangle")).toHaveCount(0);
-  // A note has only such groups, so there is nothing to collapse.
-  await openFile(board, "n.malzeit", JSON.stringify({ malzeit: 17, objects: [NOTE] }));
-  await expect.poll(async () => (await board.objects()).map((o) => o.id)).toEqual(["note"]);
-  await board.press("Control+a");
-  await expect(board.style("Yellow")).toBeVisible();
-  expect(await groups(board)).toEqual([["Fill"], ["Text"], ["Size"]]);
+  // An image has only such a group, so there is nothing to collapse.
+  await board.press("Delete");
+  await pastePicture(board, "screenshot", 400, 300);
+  await expect.poll(() => groups(board)).toEqual([["Size"]]);
   await expect(all(board, "Expand")).toHaveCount(0);
 });
 
@@ -173,17 +172,17 @@ test("Collapse the last open group: the button offers Expand all", async ({ boar
   await expect(all(board, "Expand")).toBeVisible();
 });
 
-test("the switch for long lines of code is in Text, which can collapse then for a note", { tag: "@regression" }, async ({ board }) => {
+test("the switch for long lines of code is in Text, also for a note", { tag: "@regression" }, async ({ board }) => {
   const code = "```\nlet a = 1\n```";
   await open(board, shape("a", 100, { text: code, markdown: true }));
-  expect((await groups(board)).at(-1)).toEqual(["Text", "Colour", "Size", "Align", "Fit", "Format", "Code"]);
+  expect((await groups(board)).at(-1)).toEqual(["Text", "Colour", "Size", "Font", "Align", "Fit", "Format", "Code"]);
   await openFile(board, "n.malzeit", JSON.stringify({ malzeit: 17, objects: [{ ...NOTE, text: code, markdown: true }] }));
   await expect.poll(async () => (await board.objects()).map((o) => o.id)).toEqual(["note"]);
   await board.press("Control+a");
-  expect(await groups(board)).toEqual([["Fill"], ["Text", "Format", "Code"], ["Size"]]);
+  expect(await groups(board)).toEqual([["Fill"], ["Text", "Font", "Format", "Code"], ["Size"]]);
   await heading(board, "Text").click();
   await expect(heading(board, "Text")).toContainText("Markdown");
-  expect(await board.tip(heading(board, "Text"))).toBe("Expand Text Markdown, code wrap");
+  expect(await board.tip(heading(board, "Text"))).toBe("Expand Text System font, Markdown, code wrap");
 });
 
 test("groups collapse in a browser that keeps nothing", { tag: "@regression" }, async ({ board, page }) => {
