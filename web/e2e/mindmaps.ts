@@ -104,6 +104,13 @@ export class MindmapPage {
     return this.board.inspector().getByRole("group", { name: "Mind map colours" }).getByRole("button", { name, exact: true });
   }
 
+  /** Gives the selected map the look Plain, the only one with a grey map. */
+  async plain(): Promise<void> {
+    const plain = this.board.inspector().getByRole("group", { name: "Look", exact: true }).getByRole("button", { name: "Plain", exact: true });
+    await plain.click();
+    await expect(plain).toHaveAttribute("aria-pressed", "true");
+  }
+
   /** Tries `colors` in the picker of a colour and closes it with the last. */
   async tryColours(name: string, colors: string[]): Promise<void> {
     const panel = await this.board.picker(`Colour of ${name}`);

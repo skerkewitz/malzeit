@@ -53,6 +53,16 @@ test("A note becomes Markdown: it is formatted, in its place, size and colour", 
   await expect.poll(() => find(stefan, added.n)).toEqual({ ...note, id: added.n, text, markdown: true });
 });
 
+test("An agent's diagram: without a look it has Board, and with plain none", async ({ people, agent }) => {
+  const stefan = await people.open("Stefan");
+  await agent.join(await stefan.share());
+  const add = (id: string, more: object) => ({ add: { id, type: "mermaid", x: 0, y: 0, w: 300, h: 100, source: "flowchart LR\n  A --> B", ...more } });
+  const { added } = await agent.run<Changed>(["change", "-"], [add("new", {}), add("plain", { look: "plain" })]);
+  await expect.poll(async () => (await find(stefan, added.new))?.look).toBe("board");
+  await expect.poll(async () => (await find(stefan, added.plain))?.type).toBe("mermaid");
+  expect(await find(stefan, added.plain)).not.toHaveProperty("look");
+});
+
 test("Every object the tool takes is drawn: with all its properties, as the person's browser holds it", async ({ people, agent }) => {
   const stefan = await people.open("Stefan");
   await agent.join(await stefan.share());

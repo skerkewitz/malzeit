@@ -137,6 +137,7 @@ the bar; each item of the More menu is also a key, a button on the bar or in the
 often and are only in the inspector. The inspector's Corners row, below the shapes, holds the
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
 only four steps. Select connected is in More and, under the same condition, in the inspector after Align; it has no key. The inspector's shapes stand in two rows of four.
+A diagram's look, three buttons at the top of the inspector's Diagram section, is set seldom and is only there; it shows for any selection with a diagram in it.
 Keep proportions is a checkbox at the end of the group Shape, and for notes and images in a group Size of its own
 at the end, since it is set seldom; it is not in the quick bar. The Markdown switch,
 two buttons Markdown and Plain, is changed seldom and is only in the inspector too: for notes below

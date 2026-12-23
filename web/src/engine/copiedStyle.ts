@@ -6,11 +6,12 @@ import type { Change, Op } from "./board";
 import { connectorTextSize } from "./connectorText";
 import { headsOf, routeOf } from "./connectorPath";
 import { Groups } from "./groups";
+import { lookOf, withLook, type Look } from "./diagramLooks";
 import { definitionOf } from "./objects";
 import { cornersOf, grown, meaningOf, textSizeOf } from "./shapes";
 import { reconnected, recoloured, refilled, reoutlined, repapered, reradiused, retextSizedTo, rewidened, rewritten } from "./style";
 import type { Measure } from "./text";
-import type { BoardObject, DashStyle, HeadShape, Route } from "./types";
+import type { BoardObject, DashStyle, HeadShape, MermaidObject, Route } from "./types";
 
 /** What a style can hold; the values as the objects keep them, with "no fill" and a text in the
  * colour of the outline as null. */
@@ -28,6 +29,8 @@ export interface CopiedStyle {
   /** The colour of the text in a shape. */
   textColor?: string | null;
   noteColor?: string;
+  /** The look of a whole diagram. */
+  look?: Look;
 }
 export type StyleAttribute = keyof CopiedStyle;
 
@@ -69,14 +72,15 @@ const ATTRIBUTES: { [K in StyleAttribute]-?: Attribute<K> } = {
   },
   textColor: { of: (o) => (o.type === "shape" ? (o.textColor ?? null) : undefined), on: rewritten },
   noteColor: { of: (o) => (o.type === "note" ? o.color : undefined), on: repapered },
+  look: { of: (o) => (o.type === "mermaid" ? lookOf(o) : undefined), on: (o, look) => (o.type === "mermaid" ? withLook(o, look) : o) },
 };
 const NAMES = Object.keys(ATTRIBUTES) as StyleAttribute[];
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const valueOf = (o: BoardObject, name: StyleAttribute) => ATTRIBUTES[name].of(o);
 
-/** Whether `o` has a style to copy or change: images, frames and diagrams have none. */
-export const hasStyle = (o: BoardObject): boolean => definitionOf(o).look !== "own";
+/** Whether `o` has a style to copy or change: images and frames have none. */
+export const hasStyle = (o: BoardObject): boolean => NAMES.some((name) => valueOf(o, name) !== undefined);
 
 /** The style of `objects`: each attribute that all of them that have it share; null for none. */
 export function styleOf(objects: readonly BoardObject[]): CopiedStyle | null {
@@ -121,8 +125,14 @@ export function differences(objects: readonly BoardObject[], ids: ReadonlySet<st
   return { fits, changes };
 }
 
+/** What a paste needs of the board: the texts' widths, and the size of a diagram in another look. */
+export interface PasteContext {
+  measure: Measure;
+  resized(before: MermaidObject, after: MermaidObject): MermaidObject;
+}
+
 /** Gives the objects `ids` what they can take of `style`, or of its attributes `only`. */
-export function pasteStyle(objects: readonly BoardObject[], ids: ReadonlySet<string>, style: CopiedStyle, measure: Measure, only: readonly StyleAttribute[] = NAMES): Op | null {
+export function pasteStyle(objects: readonly BoardObject[], ids: ReadonlySet<string>, style: CopiedStyle, { measure, resized }: PasteContext, only: readonly StyleAttribute[] = NAMES): Op | null {
   const free = new Groups(objects).free(ids);
   const items: Change[] = [];
   for (const before of objects) {
@@ -131,7 +141,9 @@ export function pasteStyle(objects: readonly BoardObject[], ids: ReadonlySet<str
     for (const name of only) if (takes(before, style, name) && !same(valueOf(after, name), style[name])) after = withAttribute(after, style, name);
     if (after === before) continue;
     // A shape that grows stays as tall as its text needs, as after any change of style.
-    items.push({ before, after: after.type === "shape" ? grown(after, measure) : after });
+    if (after.type === "shape") after = grown(after, measure);
+    else if (before.type === "mermaid" && after.type === "mermaid") after = resized(before, after);
+    items.push({ before, after });
   }
   return items.length ? { kind: "update", items } : null;
 }

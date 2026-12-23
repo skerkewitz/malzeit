@@ -134,11 +134,23 @@ describe("Diagrams", () => {
     const diagrams = new Diagrams(() => {}, fakeMermaid(log), noImage);
     await diagrams.whenDone("ok 1");
     await diagrams.whenDone("ok 2");
-    diagrams.keepOnly(new Set(["ok 2"]));
+    diagrams.keepOnly([{ source: "ok 2", look: "plain" }]);
     expect(diagrams.state("ok 2").kind).toBe("drawn");
     expect(diagrams.state("ok 1").kind).toBe("pending");
     await diagrams.whenDone("ok 1");
     expect(log).toEqual(["ok 1", "ok 2", "ok 1"]);
+  });
+
+  it("draws a source once in each look, and keeps them apart", async () => {
+    const log: string[] = [];
+    const told: string[] = [];
+    const diagrams = new Diagrams((_, look) => told.push(look), fakeMermaid(log), noImage);
+    await diagrams.whenDone("ok 1");
+    await diagrams.whenDone("ok 1", "board");
+    await diagrams.whenDone("ok 1", "board");
+    expect([log, told]).toEqual([["ok 1", "ok 1"], ["plain", "board"]]);
+    diagrams.keepOnly([{ source: "ok 1", look: "board" }]);
+    expect([diagrams.state("ok 1", "board").kind, diagrams.state("ok 1").kind]).toEqual(["drawn", "pending"]);
   });
 
   it("calls text a diagram only when it is more than a word and Mermaid parses it", async () => {
