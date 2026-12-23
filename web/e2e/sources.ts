@@ -33,13 +33,11 @@ export async function addDiagram(board: Board, x: number, y: number, source?: st
   await board.press("m");
   await expect(sourceEditor(page)).toBeVisible();
   const id = (await board.ids()).find((i) => !before.includes(i))!;
-  const starter = await drawing(page, id);
   if (source) await sourceText(page).fill(source);
   await board.press("Escape");
   await expect(sourceEditor(page)).toBeHidden();
-  await expect.poll(() => drawn(page, id)).toBe("drawn");
-  // Until Mermaid is done with `source`, the diagram counts as drawn with the drawing it started with.
-  if (source) await expect.poll(() => drawing(page, id)).not.toBe(starter);
+  await expect.poll(() => settled(page, id)).toBe(true);
+  expect(await drawn(page, id)).toBe("drawn");
   return id;
 }
 
@@ -47,9 +45,10 @@ export async function drawn(page: Page, id: string): Promise<string | null> {
   return page.evaluate((id) => (window as unknown as { malzeit: { diagramState(id: string): string | null } }).malzeit.diagramState(id), id);
 }
 
-/** The SVG that the diagram `id` shows. */
-async function drawing(page: Page, id: string): Promise<string | null> {
-  return page.evaluate((id) => (window as unknown as { malzeit: { drawing(id: string): string | null } }).malzeit.drawing(id), id);
+/** Whether Mermaid is done with the source the diagram `id` has now. Until then the diagram counts as drawn
+ * with its earlier drawing, so wait for this before looking at the drawing of a new source. */
+export async function settled(page: Page, id: string): Promise<boolean> {
+  return page.evaluate((id) => (window as unknown as { malzeit: { diagramSettled(id: string): boolean } }).malzeit.diagramSettled(id), id);
 }
 
 export async function sourceOf(board: Board, id: string): Promise<string | undefined> {

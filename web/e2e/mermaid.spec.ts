@@ -3,6 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { Board, expect, test, type BoardObject, kindOf } from "./fixtures";
 import { openFile } from "./files";
+import { settled } from "./sources";
 
 const STARTER = "flowchart LR\n  A[Start] --> B[End]";
 
@@ -38,7 +39,7 @@ async function insert(board: Board, x: number, y: number): Promise<string> {
 async function write(board: Board, id: string, source: string): Promise<void> {
   await editorText(board).fill(source);
   await expect.poll(async () => (await diagram(board, id)).source).toBe(source);
-  await expect.poll(() => diagramState(board, id)).not.toBe("pending");
+  await expect.poll(() => settled(board.page, id)).toBe(true);
   await board.frame();
 }
 

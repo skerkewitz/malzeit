@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Locator } from "@playwright/test";
 import { Board } from "./fixtures";
+import { settled } from "./sources";
 
 /** A map with a branch on each side: Mermaid puts Food on the right, Travel on the left. */
 export const TRIP = "mindmap\n  root((Trip))\n    Food\n      Lunch\n    Travel\n      Train";
@@ -69,7 +70,7 @@ export class MindmapPage {
     const text = this.sourceEditor().getByRole("textbox", { name: "Mermaid source" });
     await text.fill(source);
     await this.expectSource(source);
-    await expect.poll(async () => this.state()).not.toBe("pending");
+    await expect.poll(() => this.settled()).toBe(true);
     await this.board.press("Escape");
     await expect(this.sourceEditor()).toBeHidden();
     const [o] = (await this.board.objects()).filter((o) => o.type === "mermaid") as unknown as { x: number; y: number; w: number; h: number }[];
@@ -79,11 +80,9 @@ export class MindmapPage {
   /** The box of the inserted map on the board, at 100%. */
   placed = { x: 0, y: 0, w: 0, h: 0 };
 
-  private async state(): Promise<string | null> {
-    return this.page.evaluate(() => {
-      const hook = (window as unknown as { malzeit: { objects(): { id: string; type: string }[]; diagramState(id: string): string | null } }).malzeit;
-      return hook.diagramState(hook.objects().find((o) => o.type === "mermaid")!.id);
-    });
+  private async settled(): Promise<boolean> {
+    const id = (await this.board.objects()).find((o) => o.type === "mermaid")!.id;
+    return settled(this.page, id);
   }
 
   /** Puts a map on the board and opens it, with the root selected. */
