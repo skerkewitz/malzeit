@@ -33,6 +33,7 @@ test("Change the colour of a level; A colour in the source: the level is dark wi
 test("Colours by branch: each main branch has one colour with all below it, listed by its name", async ({ map }) => {
   const boxed = "mindmap\n  root((Trip))\n    [Food]\n      [Lunch]\n    [Travel]\n      [Train]";
   await map.open(boxed);
+  await map.plain();
   await expect(map.colourBy("Off")).toHaveAttribute("aria-pressed", "true");
   expect(await names(map)).toEqual([]);
   await map.colourBy("By branch").click();
@@ -46,6 +47,7 @@ test("Colours by branch: each main branch has one colour with all below it, list
 
 test("Colours off and on again: Off takes them out of the source, By depth brings the user's own back", async ({ map }) => {
   await map.insert(front(BY_DEPTH, TRIP));
+  await map.plain();
   await map.tryColours("Level 1", ["#ff8787"]);
   const own = front(`${BY_DEPTH}\n  themeVariables:\n    cScale1: '#ff8787'`, TRIP);
   await map.expectSource(own);

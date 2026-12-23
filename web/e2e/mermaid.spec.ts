@@ -176,16 +176,18 @@ test("A mind map: it shows its root and both branches", async ({ board }) => {
   for (const label of ["malzeit", "Drawing", "Diagrams"]) expect(svg).toMatch(new RegExp(`>\\s*${label}\\s*<`));
 });
 
-test("A flowchart box: a dark outline, a white inside and the board's font", async ({ board }) => {
+test("A flowchart box: a blue outline, a light blue inside, dark text and the board's font", async ({ board }) => {
   const id = await diagramOf(board, STARTER);
   const o = await diagram(board, id);
-  // Along the middle row from the diagram's left edge: white, the box's dark outline, white.
+  expect(o.look).toBe("board");
+  // Along the middle row from the diagram's left edge: white, the box's blue outline, light blue.
   const pixels = await row(board, Math.round(o.y + o.h / 2), Math.round(o.x), Math.round(o.x + o.w / 4));
-  const outline = pixels.findIndex((v) => v < 80);
+  const outline = pixels.findIndex((v) => v < 180);
   expect(outline).toBeGreaterThanOrEqual(0);
   expect(outline).toBeLessThan(20);
   expect(Math.max(...pixels.slice(0, outline))).toBeGreaterThan(245);
-  expect(Math.min(...pixels.slice(outline + 4, outline + 14))).toBeGreaterThan(245);
+  expect(await board.colorAt(o.x + outline + 9, o.y + o.h / 2, 0)).toBe("#d0ebff");
+  expect(await board.darkPixels(o.x + o.w / 5, o.y + o.h / 2, 30)).toBeGreaterThan(20);
   expect(await exportSvg(board)).toContain("system-ui");
 });
 
