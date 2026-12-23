@@ -30,6 +30,8 @@ export const KEYS = {
   grid: "G",
   keepTool: "Q",
   rename: "Enter",
+  // Control on macOS too, where ⌘ and Space open the system's search.
+  suggest: MAC ? "⌃Space" : "Ctrl+Space",
   ellipse: "O",
   line: "L",
   arrow: "A",
