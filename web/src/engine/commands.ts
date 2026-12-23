@@ -12,7 +12,7 @@ import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { withConnectorText } from "./connectorText";
 import { grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
-import { realigned, reconnected, recoloured, refilled, refitted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
+import { realigned, reconnected, recoloured, refilled, refitted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, rewrapped, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
 import type { BoardEntry, BoardObject, OutlineStyle, ShapeEntry, TextAlign, TextFit } from "./types";
 
@@ -38,13 +38,15 @@ export interface StyleChanges {
   textAlign?: TextAlign;
   /** Whether notes, shapes, connectors and texts read their text as Markdown. */
   markdown?: boolean;
+  /** Whether long lines in the code blocks of notes, shapes and connectors wrap, or are cut off. */
+  wrapCode?: boolean;
   /** Keep proportions, for shapes, images and notes. */
   keepRatio?: boolean;
 }
 
 /** `o` after `changes`, also for showing a style before it is one. */
 export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
-  const { color, noteColor, width, fill, outline, shapeKind, radius, connector, textColor, textSize, textFit, textAlign, markdown, keepRatio } = changes;
+  const { color, noteColor, width, fill, outline, shapeKind, radius, connector, textColor, textSize, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
   let out = color === undefined ? o : recoloured(o, color);
   if (noteColor !== undefined) out = repapered(out, noteColor);
   if (width !== undefined) out = rewidened(out, width);
@@ -58,13 +60,14 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
   if (textFit !== undefined) out = refitted(out, textFit);
   if (textAlign !== undefined) out = realigned(out, textAlign);
   if (markdown !== undefined) out = remarked(out, markdown);
+  if (wrapCode !== undefined) out = rewrapped(out, wrapCode);
   if (keepRatio !== undefined) out = rekept(out, keepRatio);
   return out;
 }
 
 /** The style of new objects after `changes`; `style` itself when it stays the same. Markdown is
  * that of notes with `forNotes`, else that of shapes, connectors and texts. Corners, text colour, text fit, text
- * alignment and Keep proportions belong to the objects they are set on, and no new object starts
+ * alignment, the wrapping of code and Keep proportions belong to the objects they are set on, and no new object starts
  * with them. */
 export function styleAfter(style: Style, changes: StyleChanges, forNotes: boolean): Style {
   const { width, fill, outline, shapeKind, connector, textSize, markdown } = changes;

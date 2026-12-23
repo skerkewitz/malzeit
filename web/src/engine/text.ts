@@ -2,7 +2,7 @@
 
 export const LINE_HEIGHT = 1.25;
 export const FONT_FAMILY = "system-ui, sans-serif";
-/** The font of inline code. */
+/** The font of code, inline and in blocks. */
 export const MONO_FAMILY = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 
 /** How a piece of text is set: bold, italic, in the font of code; each left out when off. */

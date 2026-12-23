@@ -22,8 +22,10 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - any colour for lines, texts, notes and grids (ADR-6HYDD9RB),
  * - the board's palette (ADR-6HYKMZSK),
  * - shapes whose text has a colour of its own (ADR-6HZFWS02).
+ * Version 18, of malzeit 0.12.0, adds:
+ * - long lines of code that are cut off (ADR-6HZZ24D6).
  * Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 17;
+export const FORMAT_VERSION = 18;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
@@ -157,6 +159,8 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // - colours: those from the fixed lists are colours like any other (ADR-6HYDD9RB),
   // - the palette's entry: a board without one has malzeit's colours (ADR-6HYKMZSK),
   // - `textColor`: without one a shape's text has its outline's colour, as before (ADR-6HZFWS02).
+  // Nor the one to version 18, which only adds:
+  // - `cutCode`: without it long lines of code wrap (ADR-6HZZ24D6).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);
