@@ -9,6 +9,7 @@ import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
 import { createBoardDiagrams } from "./boardDiagrams";
 import { createBoardImages } from "./boardImages";
+import { connected } from "./connected";
 import { deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, withEndOn } from "./connectors";
 import { EditSession } from "./editSession";
 import { flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
@@ -45,13 +46,14 @@ import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
 import { bounds, boundsOf, transform, translation, type Box } from "./transform";
 import { resolvedText, type TextConflict } from "./tools/textWatch";
-import { drawPng, toSvg, type Ascent, type Background } from "./export";
+import { drawBoardPicture, type BoardPicture } from "./boardPicture";
+import { drawPng, toSvg, type Ascent, type Background, type Shown } from "./export";
 import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
 import { NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ConnectorObject, OutlineStyle, PaletteEntry, ShapeEntry, TextPlace, View } from "./types";
+import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, PaletteEntry, ShapeEntry, TextPlace, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -247,6 +249,12 @@ export interface Engine {
   writeText(id: string, place?: TextPlace): void;
   /** Selects the objects `ids` that are on the board, alone, with the Select tool. */
   select(ids: string[]): void;
+  /** Whether anything not among the objects `ids` is connected to them, so that selectConnected would
+   * add it. Goes through the whole board: for a menu that opens, not for every frame. */
+  hasConnected(ids: string[]): boolean;
+  /** Adds everything that connectors link to the selection to it, with the Select tool, or selects
+   * the objects `ids` and what is linked to those (selection spec, "Select connected"). */
+  selectConnected(ids?: string[]): void;
   /** Puts `text` on the line of the connectors `ids`, as one change. */
   labelConnectors(ids: string[], text: string): void;
   /** Opens the arrow words are offered for to write one's own; its tool stays active. */
@@ -310,6 +318,9 @@ export interface Engine {
   /** An image of the selected objects, or of the whole board when nothing is selected, after
    * finishing an open text or note; null when there is nothing to export (board-export spec). */
   exportImage(format: "png" | "svg", background: Background): Promise<Blob> | null;
+  /** A picture of `entries`, a board that need not be the one on screen, or of a part of it, for a
+   * coding agent (room-agent spec, "See a picture of the board"); works in a hidden page too. */
+  pictureOf(entries: readonly BoardEntry[], shown: Shown): Promise<BoardPicture | null>;
   /** Adds a diagram of `source`, by default the starter flowchart, under the pointer, or in the
    * middle of the board, selects it and asks for its editor (mermaid-diagrams spec, "Insert a
    * diagram"). */
@@ -428,11 +439,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let keepTool = false;
   let style: Style = { ...DEFAULT_STYLE };
   let view: View = { x: 0, y: 0, zoom: 1 };
-  const board = new Board((objects) => {
+  const derive = (objects: BoardObject[]) => {
     const moved = placeBoundEnds(objects, measure);
     deriveConnectors(objects, measure);
     return moved;
-  });
+  };
+  const board = new Board(derive);
   const editing = new Set<string>();
   const selection = new Selection();
   const viewListeners = new Set<(view: View) => void>();
@@ -823,6 +835,17 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.selectionChanged();
   }
 
+  function selectConnected(ids?: string[]): false | void {
+    const all = connected(board.objects, ids ?? selection);
+    if (gesture.kind !== "none" || all.size === 0) return false;
+    endCrop();
+    setTool("select");
+    // The selection only grows, so the object picked first stays the first.
+    if (ids) selection.clear();
+    for (const id of all) selection.add(id);
+    context.selectionChanged();
+  }
+
   /** Applies and records what a command gives, as one step; false when it gives nothing or a
    * drag is in progress. */
   function run(op: Op | null): boolean {
@@ -964,6 +987,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const edit = new EditSession(board.objects, measure);
 
   const diagrams = createBoardDiagrams({ board, edit, show: liveChange, sceneChanged, stateChanged: emitState });
+  /** Resolves once the diagram or image `o` is drawn, or cannot be. */
+  const doneDrawing = (o: MermaidObject | ImageObject): Promise<unknown> => (o.type === "mermaid" ? diagrams.whenDone(o.source) : images.pictures.whenSettled(o.picture));
   const images = createBoardImages({
     board,
     edit,
@@ -1277,6 +1302,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       selected: () => selection.size > 0,
       locked: () => state().selection.locked,
       selectAll,
+      selectConnected,
       selectOutwards,
       deleteSelection,
       duplicate: () => clipboard.duplicate([...selection]),
@@ -1471,6 +1497,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       for (const id of ids) if (objectById(id)) selection.add(id);
       context.selectionChanged();
     },
+    hasConnected(ids) {
+      const known = new Set(ids);
+      return [...connected(board.objects, ids)].some((id) => !known.has(id));
+    },
+    selectConnected(ids) {
+      selectConnected(ids);
+    },
     writing() {
       return editing.size > 0;
     },
@@ -1501,9 +1534,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (objects.length === 0) return null;
       // Every diagram is drawn, or has failed, and every picture is there or missing, before
       // the image is made.
-      const drawn = Promise.all(
-        objects.flatMap((o): Promise<unknown>[] => (o.type === "mermaid" ? [diagrams.whenDone(o.source)] : o.type === "image" ? [images.pictures.whenSettled(o.picture)] : [])),
-      );
+      const drawn = Promise.all(objects.flatMap((o) => (o.type === "mermaid" || o.type === "image" ? [doneDrawing(o)] : [])));
       if (format === "svg")
         return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => images.pictures.get(name))!], { type: "image/svg+xml" }));
       return drawn.then(() => {
@@ -1512,6 +1543,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
           canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not draw the image."))), "image/png"),
         );
       });
+    },
+    pictureOf(entries, shown) {
+      const other = new Board(derive);
+      // Copies, so that what is derived for a connector here leaves the one on screen alone.
+      other.replace(entries.map((e) => ({ ...e })));
+      return drawBoardPicture(other.objects, shown, { measure, look: diagrams.look, picture: images.look, settled: doneDrawing });
     },
     insertDiagram,
     convertFlowchart,

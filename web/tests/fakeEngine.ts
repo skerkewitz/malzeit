@@ -3,9 +3,9 @@
 // patches, history and the board on screen are the real ones. The gestures follow the engine
 // and its tools; each method names the code it stands for.
 import { Board, type Change, type Op, type Placed } from "../src/engine/board";
-import type { Other } from "../src/engine";
+import type { BoardPicture, Other, Shown } from "../src/engine";
 import type { Patch } from "../src/engine/patch";
-import type { BoardObject } from "../src/engine/types";
+import type { BoardEntry, BoardObject } from "../src/engine/types";
 
 type Gesture = { kind: "move"; originals: BoardObject[] } | { kind: "erase"; removed: Placed[]; original: Map<string, number> };
 
@@ -64,6 +64,13 @@ export class FakeEngine {
   }
   setOthers(others: Other[]) {
     this.others = others;
+  }
+  /** What was asked of `pictureOf`, and what it gives. */
+  readonly pictured: { ids: string[]; shown: Shown }[] = [];
+  picture: () => Promise<BoardPicture | null> = async () => ({ png: new Uint8Array([1, 2, 3]), area: { x: 0, y: 0, w: 10, h: 10 }, missing: 0 });
+  pictureOf(entries: readonly BoardEntry[], shown: Shown) {
+    this.pictured.push({ ids: entries.map((e) => e.id), shown });
+    return this.picture();
   }
   /** The user makes a change, as a tool would. */
   make(op: Op) {
