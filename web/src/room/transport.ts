@@ -71,7 +71,8 @@ export function lastBatch(messages: Outgoing[], wrap: (messages: Outgoing[]) => 
 export const RETRY_DELAY = 2000;
 
 /** The transport over EventSource and fetch, for room `room` as client `client`, from a page
- * that draws up to file format `version`. Every request says that version. */
+ * that draws up to file format `version`. Every request says that version, and the event stream that this
+ * page draws a picture of the board when asked (room-server spec, "Which tab draws"). */
 export class SseTransport implements Transport {
   private source: EventSource | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
@@ -139,7 +140,7 @@ export class SseTransport implements Transport {
   private open(): void {
     if (this.closed) return;
     this.setState("connecting");
-    const query = new URLSearchParams({ client: this.client, name: this.name, version: String(this.version) });
+    const query = new URLSearchParams({ client: this.client, name: this.name, version: String(this.version), draws: "1" });
     const source = new EventSource(`/api/rooms/${this.room}/events?${query}`);
     this.source = source;
     source.onopen = () => this.setState("open");

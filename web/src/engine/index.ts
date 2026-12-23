@@ -18,7 +18,8 @@ export {
 } from "./engine";
 export { TOOL_KEYS } from "./keyboard";
 export { PICTURE_FILE_TYPES } from "./boardClipboard";
-export type { Background } from "./export";
+export type { BoardPicture } from "./boardPicture";
+export type { Background, Shown } from "./export";
 export { boardData, checkedEntry, FORMAT_VERSION, parseBoard, readStored, storedForm, storedObject, storedPatch, type BoardError } from "./format";
 export { applyPatches, IndexedObjects, patchedIds, type Patch } from "./patch";
 export { decodePoints } from "./strokes";
@@ -27,6 +28,7 @@ export {
   DEFAULT_PICTURE_SETTINGS,
   PICTURE_LIMITS,
   pictureFrom,
+  toBase64,
   Pictures,
   type EncodeReport,
   type Picture,
