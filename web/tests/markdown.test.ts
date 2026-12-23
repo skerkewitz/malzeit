@@ -252,3 +252,61 @@ describe("code blocks (formatted-text spec, \"Code blocks\")", () => {
     expect(formattedText("a\nb")).toBeNull();
   });
 });
+
+describe("tables", () => {
+  const table = (text: string) => parseMarkdown(text).blocks.filter((b) => b.kind === "table");
+  const words = (text: string) => table(text).map((t) => t.rows.map((row) => row.map((spans) => spans.map((s) => s.text).join(""))));
+
+  it("reads a header, the alignments and the rows, and goes on after them", () => {
+    expect(parseMarkdown("Who\n| a | **b** | c |\n|:--|:-:|--:|\n| 1 | 2 | 3 |\n\nend").blocks).toEqual([
+      { kind: "paragraph", line: 0, spans: [{ text: "Who" }] },
+      {
+        kind: "table",
+        line: 1,
+        aligns: ["left", "center", "right"],
+        rows: [
+          [[{ text: "a" }], [{ text: "b", bold: true }], [{ text: "c" }]],
+          [[{ text: "1" }], [{ text: "2" }], [{ text: "3" }]],
+        ],
+        typed: ["| a | **b** | c |", "|:--|:-:|--:|", "| 1 | 2 | 3 |"],
+      },
+      { kind: "paragraph", line: 4, spans: [] },
+      { kind: "paragraph", line: 5, spans: [{ text: "end" }] },
+    ]);
+  });
+
+  it("needs no pipes at the ends of a line, and no rows", () => {
+    expect(words("a | b\n--|--\n1 | 2")).toEqual([[["a", "b"], ["1", "2"]]]);
+    expect(words("| a |\n| - |")).toEqual([[["a"]]]);
+    expect(words("| a | |\n|-|-|")).toEqual([[["a", ""]]]);
+  });
+
+  it("leaves out cells too many, and takes a row with fewer, down to a line without a pipe", () => {
+    expect(words("|a|b|\n|-|-|\n|1|\n|1|2|3|\nword")).toEqual([[["a", "b"], ["1"], ["1", "2"], ["word"]]]);
+  });
+
+  it("shows as typed without a line of hyphens that has as many cells as the header", () => {
+    for (const text of ["|a|b|\n|1|2|", "|a|b|\n|-|", "|a|\n|-|-|", "a\n---", "|a|b|\n|-|x|", "|a|b|", "|a|b|\n|::|-|", "\n|-|"]) expect(formattedText(text), text).toBeNull();
+    expect(table("- a | b\n--|--")).toEqual([]);
+    expect(table("a | b\n- | -")).toEqual([]);
+    expect(table("# a | b\n--|--")).toEqual([]);
+  });
+
+  it("splits at pipes in inline code as well, unless a backslash is before them", () => {
+    expect(parseMarkdown("a | `b \\| c` | d \\| e\n-|-|-").blocks[0]).toMatchObject({ rows: [[[{ text: "a" }], [{ text: "b | c", code: true }], [{ text: "d | e" }]]] });
+    expect(words("`a | b`\n-|-")).toEqual([[["`a", "b`"]]]);
+  });
+
+  it("ends where another block starts", () => {
+    for (const next of ["", "# h", "- a", "1. a", "> q", "---", "```"]) {
+      const text = `|a|b|\n|-|-|\n|1|2|\n${next}\n|3|4|`;
+      expect(words(text), next).toEqual([[["a", "b"], ["1", "2"]]]);
+    }
+  });
+
+  it("is none inside a code block, also when its header is above the fence", () => {
+    expect(table("```\n|a|\n|-|\n```")).toEqual([]);
+    expect(table("|a|\n```\n|-|\n```")).toEqual([]);
+    expect(words("```\nx\n```\n|a|\n|-|")).toEqual([[["a"]]]);
+  });
+});

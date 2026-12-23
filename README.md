@@ -192,10 +192,12 @@ the field beside them. While the note tool is active,
 or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
 green), again with a button for all others; picking one while a note is open recolours that note. Below them, Markdown and Plain
 say whether a note reads its text as Markdown: bold, italic, strikethrough, inline code,
-headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`), code blocks and links, aligned left.
+headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`), code blocks, tables and links, aligned left.
 Lines between two lines of three backticks are a code block: monospaced, with their spaces, and with no
 Markdown read in them. A language after the first backticks is not shown. In a block Enter keeps the indent,
 and Tab and Shift+Tab change it. Long lines of code wrap; with Cut off in the inspector they end at the edge.
+A table is written as on GitHub, with pipes between the cells and a line of hyphens below the header, where
+colons align a column (`:--`, `:-:`, `--:`). Its columns follow their content and wrap where there is no room.
 A link is `[text](address)` or a web address written out (`https://…` or `www.…`); only `http`,
 `https` and `mailto` addresses become links, underlined, and Ctrl+click (Command+click on macOS)
 opens one in a new tab. An SVG export keeps them clickable. The same click on a box of a
