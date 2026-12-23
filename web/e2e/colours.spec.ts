@@ -1,5 +1,6 @@
 // Any colour: the palette, the picker, opacity and the colours used last (drawing-style spec), and
 // what they do to notes, grids, files and images.
+import { FORMAT_VERSION } from "../src/engine/format";
 import { readFile } from "node:fs/promises";
 import type { Locator } from "@playwright/test";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
@@ -364,7 +365,7 @@ test("Save and open free colours: a see-through line and a dark note", async ({ 
   ];
   await openFile(board, "colours.malzeit", JSON.stringify({ malzeit: 17, objects }));
   const { data } = await save(board);
-  expect(data.malzeit).toBe(17);
+  expect(data.malzeit).toBe(FORMAT_VERSION);
   await board.menu("New board");
   await page.getByRole("dialog").getByRole("button", { name: /new board/i }).click().catch(() => {});
   await openFile(board, "again.malzeit", JSON.stringify(data));
