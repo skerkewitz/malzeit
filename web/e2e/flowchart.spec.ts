@@ -85,7 +85,7 @@ test("Every shape in brackets: each becomes the shape of its form", async ({ boa
   expect(made.filter((o) => o.type === "connector" && o.start && o.end)).toHaveLength(12);
 });
 
-test("A subgraph in a subgraph; An arrow to a subgraph: frames, the box in the inner one, the arrow at the edge", async ({ board }) => {
+test("A subgraph in a subgraph; An arrow to a subgraph: a frame in a frame, the box in the inner one, the arrow at the edge", async ({ board }) => {
   const made = await convert(board, "flowchart LR\n  subgraph O[Outer]\n    subgraph I[Inner]\n      A[In]\n    end\n    C[Between]\n  end\n  B[Out] --> O");
   const frames = made.filter((o) => o.type === "frame");
   expect(frames.map((f) => f.name)).toEqual(["Outer", "Inner"]);
@@ -94,7 +94,8 @@ test("A subgraph in a subgraph; An arrow to a subgraph: frames, the box in the i
   const line = made.find((o) => o.type === "connector")!;
   expect(line.end.id).toBe(frames[0].id);
   expect([line.end.fx, line.end.fy].some((f: number) => Math.abs(f) < 1e-6 || Math.abs(f - 1) < 1e-6)).toBe(true);
-  await expect(notice(board)).toContainText("A frame inside another one does not move with it.");
+  expect(frames.map((f) => f.frame)).toEqual([undefined, frames[0].id]);
+  await expect(notice(board)).toHaveCount(0);
 });
 
 test("Kinds of arrows: dash, text, width and heads", async ({ board }) => {

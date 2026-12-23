@@ -366,7 +366,15 @@ test("make the fixtures of this version", async ({ page }) => {
   // And a handwritten text. What is drawn before it is in Sans by itself.
   await page.keyboard.press("t");
   if (await press(page, "Handwritten font")) await write(page, "t", 640, 620, "Lunch");
+  // From format 19: a frame in the frame "Shapes", brought to the front there. An older version draws one
+  // that is in none, which goes again.
+  await page.keyboard.press("f");
+  await drag(page, [[400, 290], [440, 310]]);
+  const inner = (await objects(page)).find((o) => (o as { frame?: string }).frame !== undefined && o.type === "frame");
+  if (inner) await page.keyboard.press("PageUp");
+  else await page.keyboard.press("Control+z");
   await page.keyboard.press("v");
+  await page.keyboard.press("Escape");
   await frame(page);
 
   const held = await objects(page);

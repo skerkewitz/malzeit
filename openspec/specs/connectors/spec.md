@@ -285,7 +285,7 @@ by the side that has the most room between the outline and its other end.
 - **THEN** it leaves the rectangle by its lower side
 
 ### Requirement: Ends stick to a frame's edge
-An end placed on a frame's name or within 6 screen pixels of its edge, inside or outside, SHALL go onto the
+An end placed on a frame's name, where the board draws it, or within 6 screen pixels of its edge, inside or outside, SHALL go onto the
 nearest place of the edge and stick there. Elsewhere inside a frame it SHALL NOT stick to it. Another object
 within reach SHALL win over the frame. With Shift the end SHALL move along its line to the edge, and SHALL NOT
 stick when the line runs beside it; with Ctrl (Command on macOS) the name SHALL NOT catch it.
@@ -317,6 +317,10 @@ stick when the line runs beside it; with Ctrl (Command on macOS) the name SHALL 
 #### Scenario: Delete a connected frame
 - **WHEN** an arrow outside a frame is stuck to it and the user deletes the frame
 - **THEN** the arrow stays where it was, and its end no longer sticks
+
+#### Scenario: Arrow above an inner frame
+- **WHEN** the user draws an arrow that ends where the title of an inner frame would be
+- **THEN** the end does not stick to the inner frame
 
 ### Requirement: Connectors come to a frame from either side
 A connector stuck to a frame SHALL be drawn up to the edge on the side it comes from, and one that crosses the

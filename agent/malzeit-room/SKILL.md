@@ -77,7 +77,8 @@ A list of patches. All are made, or none when something is wrong; then every mis
   100% zoom.
 - `--free` moves all new objects together to where they cover nothing, near what somebody looks at.
   Use it for a new drawing; leave it out when the place matters.
-- What you add last lies on top. Frames lie below everything.
+- What you add last lies on top; a new frame lies below everything beside it. What a frame holds lies in front of it.
+  With `"layer": true`, a frame stands in the drawing order at its own `order`, with all it holds as one thing.
 
 A plain note into Markdown. It keeps its place and size, so keep the words and add nothing:
 
@@ -119,7 +120,7 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 | `text` | `x y`, `text` | `size` (24), `font`, `markdown`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
-| `frame` | `x y w h`, `name` | `grids` |
+| `frame` | `x y w h`, `name` | `grids`, `layer` |
 | `image` | only copies of images on the board | |
 | `stroke` | `points` (`[x0, y0, x1, y1, ...]`) | `color`, `width` |
 
@@ -144,8 +145,11 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 - A connector sticks to what its ends name and follows it. It takes the sides that face each other;
   `fx` and `fy` choose another place, from 0, 0 (top left) to 1, 1. An end cannot stick to a connector or
   to handwriting.
-- An object is in a frame when its `frame` names it; lying on it is not enough. Moving a frame
-  here does not move what it holds: set those objects as well.
+- An object is in a frame when its `frame` names it; lying on it is not enough. A frame can be in a larger
+  frame the same way. Moving a frame here does not move what it holds: set those objects as well,
+  and what the frames in it hold.
+- The board does not draw the title of a frame that is in another one. Its `name` is still there to read, and
+  people see it in the inspector. Put a text into the frame when it needs a heading.
 - Objects with the same name in `groups` are one group, such as `"groups": ["icon"]`.
 - A locked object cannot be changed, nor one grouped with it. Unlock it (`"locked": null`) only when the
   user says so.

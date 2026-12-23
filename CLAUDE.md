@@ -40,7 +40,8 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
   folder that works on its own: standard library, Python 3.9, nothing imported from `server/`. Its
   tests are in `agent/tests/` (`unittest`). What an object can hold is also written there, in
   `objects.json`: change it with every change of an object's properties, words, limits or the file format, and add
-  cases to `testdata/objects/`, which the app's tests run too (ADR-6HYG7NTD). `SKILL.md` names what
+  cases to `testdata/objects/`, which the app's tests run too (ADR-6HYG7NTD). Which frame holds what and the drawing order are written twice as well,
+  with shared cases in `testdata/frames/` (ADR-6J0YKWCT). `SKILL.md` names what
   malzeit cannot draw yet; take a line out when it can.
 - `web/`: the browser app. `web/src/engine/` is the canvas engine (no Svelte, no imports from
   `ui/`; `web/tests/engine-boundary.test.ts` checks it), with one file per

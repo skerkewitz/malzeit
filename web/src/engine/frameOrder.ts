@@ -1,5 +1,5 @@
-// Where objects stand in the drawing order after they went into a frame or out of one (frames spec, "The
-// drawing order in frames"). Between frames on the floor nothing changes, since they share a layer.
+// Where objects stand in the drawing order after they went into a frame or out of one (frames spec,
+// "The drawing order in frames"). Between frames on the floor nothing changes, since they share a layer.
 import type { Change } from "./board";
 import { isUnder, keysBetween, keysFor, Layers, MIDDLE } from "./order";
 import type { BoardObject } from "./types";
