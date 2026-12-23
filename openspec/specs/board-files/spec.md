@@ -394,3 +394,12 @@ a room. In files saved before format version 18 they SHALL wrap.
 #### Scenario: Cut off lines come back
 - **WHEN** the user picks Cut off for a note with a code block, saves the board and opens the file again
 - **THEN** the note's long lines of code are cut off
+
+### Requirement: Fonts in a file
+A file SHALL hold the font of its notes, shapes, connectors and texts by its name in malzeit and not the font itself,
+and so SHALL the clipboard, what the browser keeps, and a room. Objects in files saved before format version 18
+SHALL have none.
+
+#### Scenario: A font comes back
+- **WHEN** the user picks Handwritten for a note, saves the board and opens the file again
+- **THEN** the note is in the handwritten font
