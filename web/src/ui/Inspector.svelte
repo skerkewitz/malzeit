@@ -42,6 +42,7 @@
   import FrameFields from "./FrameFields.svelte";
   import ImageFields from "./ImageFields.svelte";
   import PeopleRow from "./PeopleRow.svelte";
+  import { sourceOf } from "./diagramEdit";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import StyleControls from "./StyleControls.svelte";
   import { objectsStyle, toolStyle } from "./styleChoice";
@@ -151,17 +152,26 @@
       shownId = null;
       return;
     }
-    if (editing && diagram.id === shownId) return;
+    if (editing?.open && diagram.id === shownId) return;
     shownId = diagram.id;
     text = diagram.source;
   });
 
   function focus(): void {
-    if (diagram) editing = editSource(engine, diagram.id);
+    if (!diagram) return;
+    editing = editSource(engine, diagram.id);
+    // What the source editor had not sent yet is on the board now.
+    text = sourceOf(engine, diagram.id);
+  }
+
+  function input(): void {
+    // Undo and others end the edit while the box keeps the focus.
+    if (diagram && !editing?.open) editing = editSource(engine, diagram.id);
+    editing?.input(text);
   }
 
   function blur(): void {
-    editing?.end(text);
+    editing?.end();
     editing = null;
   }
 
@@ -270,7 +280,7 @@
               bind:value={text}
               onfocus={focus}
               onblur={blur}
-              oninput={() => editing?.input(text)}
+              oninput={input}
             ></textarea>
             {#if diagram.error}
               <pre class="error" role="status">{diagram.error}</pre>

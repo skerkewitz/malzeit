@@ -133,3 +133,12 @@ test("undo in the source editor takes back typing step by step", { tag: "@regres
   for (let i = 0; i < 10; i++) await text.press("Control+z");
   await expect(text).toHaveValue(before);
 });
+
+test("an editor opened again has its colours", { tag: "@regression" }, async ({ board, page }) => {
+  const { dialog, line } = await open(board);
+  await expect(line(1).locator("span").first()).toHaveClass(/keyword/);
+  await board.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.mouse.dblclick(300, 400);
+  await expect(line(1).locator("span").first()).toHaveClass(/keyword/);
+});

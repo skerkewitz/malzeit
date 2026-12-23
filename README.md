@@ -234,8 +234,11 @@ tool other than Select or Lasso, or its objects are deleted.
 `M` adds a Mermaid diagram under the pointer, a flowchart from "Start" to "End", and opens its
 source editor. The diagram button after the tools opens a row of types to start from: flowchart,
 mind map, sequence, state, class and entity relationship. The source editor opens beside the
-diagram, or in the middle when there is no room beside it, and dims the page; move it by its title bar, resize it at its bottom right corner, and close it with
-Close or Escape. The board redraws the diagram shortly after you stop typing. While the source
+diagram, or in the middle when there is no room beside it. Move it by its title bar and resize it at its bottom right corner. The
+board stays usable meanwhile: the wheel zooms, the middle button pans, and the diagram can be moved.
+Escape, Close, a click beside the diagram, another tool and most other actions, such as undo or saving,
+close the editor and keep what you typed. Click a part of the diagram, such as a box or an arrow, to put the
+cursor at its place in the source, or double-click it to open the editor there. The board redraws the diagram shortly after you stop typing. While the source
 has an error, the board keeps the last drawing and the editor shows Mermaid's message with the
 line. The editor numbers the lines, marks the one with the cursor and, in red, the one Mermaid's
 message names, and colours keywords, names, texts, arrows and brackets, also in a diagram inside
