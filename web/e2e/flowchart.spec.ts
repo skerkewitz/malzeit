@@ -7,7 +7,7 @@ type Any = BoardObject & Record<string, any>;
 
 /** Opens a board with one diagram of `source`, drawn and selected. */
 async function open(board: Board, source: string, [w, h] = [400, 300], answer?: "Replace"): Promise<void> {
-  await openFile(board, "b.malzeit", JSON.stringify({ malzeit: 1, objects: [{ id: "d", type: "mermaid", x: 100, y: 150, w, h, source }] }), { answer });
+  await openFile(board, "b.malzeit", JSON.stringify({ malzeit: 1, objects: [{ id: "d", type: "mermaid", x: 100, y: 150, w, h, source }] }), answer ? { answer } : {});
   await expect.poll(() => board.page.evaluate(() => (window as unknown as { malzeit: { diagramState(id: string): string } }).malzeit.diagramState("d"))).toBe("drawn");
   await board.press("v");
   await board.press("Control+a");
