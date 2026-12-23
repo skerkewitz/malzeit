@@ -42,6 +42,7 @@
   import FrameFields from "./FrameFields.svelte";
   import ImageFields from "./ImageFields.svelte";
   import PeopleRow from "./PeopleRow.svelte";
+  import { sourceOf } from "./diagramEdit";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import SelectionHeading from "./SelectionHeading.svelte";
   import StyleControls from "./StyleControls.svelte";
@@ -119,6 +120,11 @@
   let selectionStyle = $derived(objectsStyle(selected));
   let newStyle = $derived(toolStyle(es));
 
+  let hasConnected = $derived.by(() => {
+    void es;
+    return engine.hasConnected(engine.getSelection());
+  });
+
   let copied: string | null = $state(null);
 
   async function copy(link: string, field: HTMLInputElement): Promise<void> {
@@ -153,17 +159,26 @@
       shownId = null;
       return;
     }
-    if (editing && diagram.id === shownId) return;
+    if (editing?.open && diagram.id === shownId) return;
     shownId = diagram.id;
     text = diagram.source;
   });
 
   function focus(): void {
-    if (diagram) editing = editSource(engine, diagram.id);
+    if (!diagram) return;
+    editing = editSource(engine, diagram.id);
+    // What the source editor had not sent yet is on the board now.
+    text = sourceOf(engine, diagram.id);
+  }
+
+  function input(): void {
+    // Undo and others end the edit while the box keeps the focus.
+    if (diagram && !editing?.open) editing = editSource(engine, diagram.id);
+    editing?.input(text);
   }
 
   function blur(): void {
-    editing?.end(text);
+    editing?.end();
     editing = null;
   }
 
@@ -251,6 +266,12 @@
             </label>
           </section>
         {/if}
+        {#if hasConnected}
+          <section>
+            <h3 class="ui-title">Connections</h3>
+            <Button class="ui-button" tip={{ label: "Select connected", detail: "Adds everything that lines and arrows connect to the selection" }} icon="connected" iconSize={14} text="Select connected" onclick={() => engine.selectConnected()} takesFocus />
+          </section>
+        {/if}
         {#if mindmap}
           {#await loadMindmapFields() then { default: MindmapFields }}
             {#if diagram}
@@ -271,7 +292,7 @@
               bind:value={text}
               onfocus={focus}
               onblur={blur}
-              oninput={() => editing?.input(text)}
+              oninput={input}
             ></textarea>
             {#if diagram.error}
               <pre class="error" role="status">{diagram.error}</pre>

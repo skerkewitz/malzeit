@@ -32,8 +32,6 @@ export interface KeyCommands {
   selected(): boolean;
   locked(): boolean;
   selectAll(): void;
-  /** Adds what is connected to the selection; false when nothing is selected. */
-  selectConnected(): false | void;
   /** From inside a group back to the whole group, else nothing selected. */
   selectOutwards(): void;
   deleteSelection(): void;
@@ -121,7 +119,6 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     m: () => board.insertDiagram(),
     g: () => board.toggleGrid(),
     q: () => board.toggleKeepTool(),
-    c: () => board.selectConnected(),
     pageup: (e) => board.arrange(e.shiftKey ? "forward" : "front"),
     pagedown: (e) => board.arrange(e.shiftKey ? "backward" : "back"),
     enter: (e) => (e.shiftKey ? false : board.endCrop() ? undefined : board.offering() ? writeOffered(e) : board.writeSelected()),

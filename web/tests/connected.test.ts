@@ -1,6 +1,6 @@
 // selection spec, "Select connected": the search through the connections.
 import { describe, expect, it } from "vitest";
-import { connected } from "../src/engine/connected";
+import { connected, ConnectedCheck } from "../src/engine/connected";
 import type { BoardObject, FrameObject } from "../src/engine/types";
 import { box, segment } from "./fakeToolContext";
 
@@ -85,5 +85,29 @@ describe("connected", () => {
     expect(connected(chain, ["b0"]).size).toBe(2 * n);
     const hub = [box("hub", 0, 0), ...Array.from({ length: n }, (_, i) => [box(`b${i}`, 0, 0), line(`l${i}`, "hub", `b${i}`)]).flat()];
     expect(connected(hub, ["b7"]).size).toBe(2 * n + 1);
+  });
+});
+
+describe("ConnectedCheck", () => {
+  it("says whether anything would be added", () => {
+    const check = new ConnectedCheck([...boxes("abc"), line("ab", "a", "b")]);
+    expect(check.adds(["a"])).toBe(true);
+    expect(check.adds(["a", "b", "ab"])).toBe(false);
+    expect(check.adds(["c"])).toBe(false);
+    expect(check.adds([])).toBe(false);
+  });
+
+  it("searches again only for other objects or after a change to the board", () => {
+    const objects = boxes("ab");
+    const check = new ConnectedCheck(objects);
+    expect(check.adds(["a"])).toBe(false);
+    objects.push(line("ab", "a", "b"));
+    // Not told of the change, it gives the answer it has.
+    expect(check.adds(["a"])).toBe(false);
+    expect(check.adds(["b"])).toBe(true);
+    objects.pop();
+    expect(check.adds(["b"])).toBe(true);
+    check.boardChanged();
+    expect(check.adds(["b"])).toBe(false);
   });
 });

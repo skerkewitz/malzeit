@@ -39,3 +39,31 @@ export function connected(objects: readonly BoardObject[], ids: Iterable<string>
   }
   return found;
 }
+
+/** Whether Select connected would add anything, for controls that ask again with every state of the
+ * engine, also while a colour or a width is tried out: it searches only when the objects asked about
+ * are others, or after `boardChanged`. */
+export class ConnectedCheck {
+  private readonly objects: readonly BoardObject[];
+  private last: { ids: readonly string[]; adds: boolean } | null = null;
+
+  /** `objects` is the board's own list, which stays the same one. */
+  constructor(objects: readonly BoardObject[]) {
+    this.objects = objects;
+  }
+
+  /** The board changed, and with it perhaps a connection, a group or a lock. */
+  boardChanged(): void {
+    this.last = null;
+  }
+
+  adds(ids: readonly string[]): boolean {
+    const { last } = this;
+    if (last && last.ids.length === ids.length && last.ids.every((id, i) => id === ids[i])) return last.adds;
+    const known = new Set(ids);
+    let adds = false;
+    for (const id of connected(this.objects, ids)) if (!known.has(id)) adds = true;
+    this.last = { ids: [...ids], adds };
+    return adds;
+  }
+}

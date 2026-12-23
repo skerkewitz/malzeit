@@ -267,6 +267,15 @@ describe("with the connection lost", () => {
 });
 
 describe("a room that is gone", () => {
+  it("puts what is still being written into the copy", async () => {
+    const { transport, engine, page } = await joined();
+    let logged = -1;
+    engine.writing = () => (logged = page.log.length);
+    transport.state("gone");
+    expect(logged).toBeGreaterThanOrEqual(0);
+    expect(page.log.slice(logged)).toContain(`flush ${ID}`);
+  });
+
   it("shares the kept copy as a new room and drops the copy", async () => {
     const { rooms, page, transport, engine } = await joined();
     page.copies.set(ID, kept("copy"));
