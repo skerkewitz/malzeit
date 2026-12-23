@@ -9,6 +9,7 @@ import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
 import { createBoardDiagrams } from "./boardDiagrams";
 import { createBoardImages } from "./boardImages";
+import { connected } from "./connected";
 import { deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, withEndOn } from "./connectors";
 import { EditSession } from "./editSession";
 import { flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
@@ -244,6 +245,12 @@ export interface Engine {
   writeText(id: string, place?: TextPlace): void;
   /** Selects the objects `ids` that are on the board, alone, with the Select tool. */
   select(ids: string[]): void;
+  /** Whether anything not among the objects `ids` is connected to them, so that selectConnected would
+   * add it. Goes through the whole board: for a menu that opens, not for every frame. */
+  hasConnected(ids: string[]): boolean;
+  /** Adds everything that connectors link to the selection to it, with the Select tool, or selects
+   * the objects `ids` and what is linked to those (selection spec, "Select connected"). */
+  selectConnected(ids?: string[]): void;
   /** Puts `text` on the line of the connectors `ids`, as one change. */
   labelConnectors(ids: string[], text: string): void;
   /** Opens the arrow words are offered for to write one's own; its tool stays active. */
@@ -819,6 +826,17 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.selectionChanged();
   }
 
+  function selectConnected(ids?: string[]): false | void {
+    const all = connected(board.objects, ids ?? selection);
+    if (gesture.kind !== "none" || all.size === 0) return false;
+    endCrop();
+    setTool("select");
+    // The selection only grows, so the object picked first stays the first.
+    if (ids) selection.clear();
+    for (const id of all) selection.add(id);
+    context.selectionChanged();
+  }
+
   /** Applies and records what a command gives, as one step; false when it gives nothing or a
    * drag is in progress. */
   function run(op: Op | null): boolean {
@@ -1270,6 +1288,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       selected: () => selection.size > 0,
       locked: () => state().selection.locked,
       selectAll,
+      selectConnected,
       selectOutwards,
       deleteSelection,
       duplicate: () => clipboard.duplicate([...selection]),
@@ -1462,6 +1481,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       selection.clear();
       for (const id of ids) if (objectById(id)) selection.add(id);
       context.selectionChanged();
+    },
+    hasConnected(ids) {
+      const known = new Set(ids);
+      return [...connected(board.objects, ids)].some((id) => !known.has(id));
+    },
+    selectConnected(ids) {
+      selectConnected(ids);
     },
     writing() {
       return editing.size > 0;
