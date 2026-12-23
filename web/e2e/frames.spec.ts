@@ -3,6 +3,9 @@ import { readFile } from "node:fs/promises";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 import { openFile } from "./files";
 
+// The frame tool goes back to Select, and each object is drawn after its key.
+test.use({ keepTool: false });
+
 type Boxed = BoardObject & { x: number; y: number; w: number; h: number; name: string; frame?: string };
 
 /** Drags with Ctrl held, so that nothing snaps. */

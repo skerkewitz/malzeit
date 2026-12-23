@@ -155,18 +155,19 @@ export class ShapeTool implements Tool {
       if (shape.type === "frame") this.addFrame(shape);
       else this.ctx.commit({ kind: "add", items: [{ object: shape, index: this.ctx.board.objects.length }] });
       if (shape.type === "connector" && takesWords(shape)) this.ctx.offerWords(shape.id);
+      if (shape.type !== "frame") this.ctx.used(shape.id);
     }
     this.ctx.previewChanged();
   }
 
-  /** Adds `frame` with what it was drawn around in it, and selects it. */
+  /** Adds `frame` with what it was drawn around in it. */
   private addFrame(frame: FrameObject): void {
     if (frame.w <= 0 || frame.h <= 0) return;
     const { board } = this.ctx;
     const items = this.adoptedBy(frame);
     const add: Op = { kind: "add", items: [{ object: frame, index: board.objects.length }] };
     this.ctx.commit(items.length ? { kind: "batch", ops: [add, { kind: "update", items }] } : add);
-    this.ctx.selectNew(frame.id);
+    this.ctx.used(frame.id);
   }
 
   /** The changes that put into `frame` what it will hold; an area without a width or a height holds nothing. */

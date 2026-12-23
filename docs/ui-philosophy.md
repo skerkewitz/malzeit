@@ -45,6 +45,11 @@ The version is the menu's last item, with the longer one on the server's page `/
 way: `L` and `A` pick it with Line or Arrow, and it shows the one last chosen.
 The toolbar stays short, and a sketch that needs many boxes of one kind needs one choice.
 
+**Back to Select, unless the lock is on.** After one object the next step is mostly to move or change
+it, so a tool goes back to Select with the new object selected. The pen and the eraser stay. The lock is
+for several objects in a row. It stands first in the toolbar, apart from the tools, because it is about
+all of them (ADR-6HZZWB72).
+
 **The active tool's choices in a row below the toolbar.** While the pen, the shape tool or the
 connector tool is active, a second row hangs centred below the toolbar, in the look of a
 floating panel, with that tool's choices all visible: the shapes; Line, Arrow, the three
@@ -65,7 +70,8 @@ what it stands for, the same sentence as in the help and in a legend. That of a 
 means in a flowchart, which the board does not hold it to.
 
 The words in the connector tool's row are the one part that is about an object already drawn: a click
-puts a word on the arrow drawn last. They are grey while there is none, so that nothing moves when they
+puts a word on the arrow drawn last. They are there only while the lock is on; without it the new arrow is
+selected, and its quick bar has them under Word. They are grey while there is none, so that nothing moves when they
 can be used, and grey words still have a tooltip, which says what to do first. They stand there and
 not beside the arrow, where they would lie over the drawing and in the way of the next arrow
 (ADR-6HXDHHVG). They are not in the inspector's tool section. An offer that follows an action goes into a

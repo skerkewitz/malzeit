@@ -61,6 +61,7 @@ export class NoteTool extends WritingTool {
     const editing = this.editing;
     if (!editing) return;
     this.editing = null;
+    this.written = editing.id;
     editing.field.close();
     this.ctx.editing.delete(editing.id);
     const note = this.current(editing.id);

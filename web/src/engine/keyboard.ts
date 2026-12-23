@@ -42,6 +42,7 @@ export interface KeyCommands {
   align(command: AlignCommand): void;
   insertDiagram(): void;
   toggleGrid(): void;
+  toggleKeepTool(): void;
   /** Opens the one selected object for writing. */
   writeSelected(): false | void;
   /** Whether words are offered for the arrow drawn last; writing one's own, and ending the offer. */
@@ -119,6 +120,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     backspace: board.deleteSelection,
     m: () => board.insertDiagram(),
     g: () => board.toggleGrid(),
+    q: () => board.toggleKeepTool(),
     c: () => board.selectConnected(),
     pageup: (e) => board.arrange(e.shiftKey ? "forward" : "front"),
     pagedown: (e) => board.arrange(e.shiftKey ? "backward" : "back"),

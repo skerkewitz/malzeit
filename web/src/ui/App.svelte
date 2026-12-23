@@ -50,7 +50,7 @@
   import { leftOutText } from "./leftOut";
   import { loadPenSettings } from "./penSettings";
   import { loadPictureSettings } from "./pictureSettings";
-  import { loadKeepFirst, loadSnapToObjects, saveKeepFirst, saveSnapToObjects } from "./snapping";
+  import { loadKeepFirst, loadKeepTool, loadSnapToObjects, saveKeepFirst, saveKeepTool, saveSnapToObjects } from "./switches";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
@@ -90,6 +90,7 @@
     ...DEFAULT_STYLE,
     snapToObjects: loadSnapToObjects(),
     keepFirst: loadKeepFirst(),
+    keepTool: loadKeepTool(),
     grid: { on: false, step: 20 },
     palette: DEFAULT_PALETTE,
     canUndo: false,
@@ -550,6 +551,7 @@
     created.setRecognition({ on: recognizing, settings: loadTuning() });
     created.setSnapToObjects(engineState.snapToObjects);
     created.setKeepFirst(engineState.keepFirst);
+    created.setKeepTool(engineState.keepTool);
     created.setPictureSettings(loadPictureSettings());
     // A picture goes to the browser's storage as soon as it is here, before its image is on
     // the board; a picture not here is looked for there.
@@ -582,6 +584,8 @@
     const stopState = created.onStateChange((next) => {
       // The bar and the inspector both switch it in the engine.
       if (next.keepFirst !== engineState.keepFirst) saveKeepFirst(next.keepFirst);
+      // The toolbar and a key.
+      if (next.keepTool !== engineState.keepTool) saveKeepTool(next.keepTool);
       engineState = next;
       showPalette(next.palette);
     });
