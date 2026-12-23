@@ -1,7 +1,7 @@
 // How the selection shows and where its handles are (selection spec). Sizes are in screen
 // pixels, starting values for the owner's test (design of add-selection).
 import { connectorTexts, inBox } from "../connectorText";
-import { controlPoints, elbowHandles, segmentHandles, type ElbowHandle, type SegmentHandle } from "../connectorPath";
+import { connectorGeometry, controlPoints, elbowHandles, segmentHandles, type ElbowHandle, type SegmentHandle } from "../connectorPath";
 import { outlinesIn } from "../connectors";
 import { Groups } from "../groups";
 import type { Measure } from "../text";
@@ -17,6 +17,8 @@ export const HANDLE_SIZE = 8;
 const HOT_GROWS = 2;
 /** How far from a handle's middle a press still grabs it. */
 export const HANDLE_REACH = 6;
+/** The same for the ends of a line: about the size of a head, so that a press on the head takes the end. */
+export const END_REACH = 12;
 /** The smallest side a resized selection, or a cropped picture, keeps, in screen pixels. */
 export const MIN_SIZE = 8;
 /** The shortest drawn segment of a connector that shows a segment handle (move-and-resize
@@ -33,6 +35,17 @@ export interface ConnectorHandles {
   points: Shown<Point>[];
   segments: Shown<SegmentHandle>[];
   elbow: Shown<ElbowHandle>[];
+}
+
+/** Where the handles of the two ends of `line` are: at the ends, but for one that sticks further in, such as
+ * at the centre of a circle, where the line is seen to end. */
+export function endHandles(line: ConnectorObject, objects: BoardObject[], measure: Measure, zoom: number): [Point, Point] {
+  const ends: [Point, Point] = [{ x: line.x1, y: line.y1 }, { x: line.x2, y: line.y2 }];
+  if (!line.start && !line.end) return ends;
+  const { path } = connectorGeometry(line, outlinesIn(line, objects, measure));
+  const seen: [Point, Point] = [{ x: path[0], y: path[1] }, { x: path[path.length - 2], y: path[path.length - 1] }];
+  const stuck = [line.start, line.end];
+  return ends.map((end, i) => (stuck[i] && Math.hypot(end.x - seen[i].x, end.y - seen[i].y) * zoom > HANDLE_REACH ? seen[i] : end)) as [Point, Point];
 }
 
 export function connectorHandles(line: ConnectorObject, objects: BoardObject[], measure: Measure, zoom: number): ConnectorHandles {
@@ -120,9 +133,17 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
   }
   const line = singleLine(objects, selection);
   if (line) {
-    for (const [x, y] of [[line.x1, line.y1], [line.x2, line.y2]]) {
-      handle({ x, y }, HANDLE_SIZE / 2, "#fff", (r) => ctx.arc(x, y, r, 0, Math.PI * 2));
-    }
+    const ends = [{ x: line.x1, y: line.y1 }, { x: line.x2, y: line.y2 }];
+    endHandles(line, objects, measure, zoom).forEach((h, i) => {
+      if (!sameSpot(h, ends[i], zoom)) {
+        // Where the end sticks, in its target.
+        ctx.fillStyle = SELECTION_COLOR;
+        ctx.beginPath();
+        ctx.arc(ends[i].x, ends[i].y, 2.5 * px, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      handle(h, HANDLE_SIZE / 2, "#fff", (r) => ctx.arc(h.x, h.y, r, 0, Math.PI * 2));
+    });
     const handles = connectorHandles(line, objects, measure, zoom);
     // Handles that add a point or segments: small and light, so they do not look like the ends
     // or the points.

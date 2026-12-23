@@ -20,7 +20,7 @@ import { cornerCursor, Cropping, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
 import { dotAt, dotSource, drawPoints, endingAt, type ConnectChoice, type Side, type Source, type Stick } from "./dots";
 import { ERASER_REACH } from "./eraser";
-import { connectorHandles, cornersOf, drawHighlight, drawNewCorner, FRAME_GAP, HANDLE_REACH, MIN_SIZE, selectedObjects, singleLine, widen } from "./handles";
+import { connectorHandles, cornersOf, END_REACH, drawHighlight, drawNewCorner, endHandles, FRAME_GAP, HANDLE_REACH, MIN_SIZE, selectedObjects, singleLine, widen } from "./handles";
 import { LOCKED, NEW_CORNER, SELECT_LESS, SELECT_MORE, SLIDE_TEXT } from "./pointers";
 import { NONE_HELD, placesFreely, type Held, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
 
@@ -40,7 +40,7 @@ type Drag =
   | { kind: "pressed"; start: Point; id: string; unit: ReadonlySet<string>; wasSelected: boolean }
   | { kind: "move"; start: Point; originals: BoardObject[]; targets: SnapTargets }
   | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; targets: SnapTargets; keepRatio: boolean; shift: boolean; last: Point }
-  | { kind: "end"; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; stick: Stick | null }
+  | { kind: "end"; pressed: Point; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; stick: Stick | null; moved: boolean }
   /** A press on a dot, which `connecting` follows (connect-from-dots spec). */
   | { kind: "dot"; start: Point }
   /** A segment of an elbow, moved across; nothing changes until the pointer has `moved` past a
@@ -71,6 +71,8 @@ type Press =
   | { kind: "add" | "remove"; unit: ReadonlySet<string> }
   /** Picks the object; a drag from there is `drag`, or null when it moves the selection. */
   | { kind: "object"; target: BoardObject; unit: ReadonlySet<string>; drag: Drag | null }
+  /** Only picks the arrow: its line is reshaped once it is selected. */
+  | { kind: "select"; unit: ReadonlySet<string> }
   | { kind: "empty" };
 
 export class SelectTool implements Tool {
@@ -151,6 +153,10 @@ export class SelectTool implements Tool {
         this.ctx.selectionChanged();
         this.drag = { kind: "swallowed" };
         return;
+      case "select":
+        this.selectOnly(press.unit);
+        this.drag = { kind: "swallowed" };
+        return;
       case "object": {
         const wasSelected = selection.has(press.target.id);
         if (!wasSelected) this.selectOnly(press.unit);
@@ -207,6 +213,8 @@ export class SelectTool implements Tool {
       case "end":
         drag.shift = e.shiftKey;
         drag.last = p;
+        if (!drag.moved && this.distance(drag.pressed, p) < CLICK_DISTANCE) return;
+        drag.moved = true;
         this.endTo();
         return;
       case "elbow": {
@@ -381,7 +389,7 @@ export class SelectTool implements Tool {
       this.resizeTo();
     } else if (drag.kind === "end") {
       drag.shift = shift;
-      this.endTo();
+      if (drag.moved) this.endTo();
     }
   }
 
@@ -441,7 +449,8 @@ export class SelectTool implements Tool {
     const unit = this.unitOf(target);
     const selected = selection.has(target.id);
     if (held.shift) return { kind: selected ? "remove" : "add", unit };
-    return { kind: "object", target, unit, drag: this.lineDrag(p, target.id, selected ? selection : unit) };
+    const drag = this.lineDrag(p, target.id, selected ? selection : unit);
+    return drag && drag.kind !== "label" && !selected ? { kind: "select", unit } : { kind: "object", target, unit, drag };
   }
 
   private cursorOf(press: Press, p: Point): string {
@@ -450,6 +459,7 @@ export class SelectTool implements Tool {
         return "default";
       case "dot":
       case "target":
+      case "select":
         return "pointer";
       case "handle":
         return this.cursorOfDrag(press.drag, false);
@@ -508,7 +518,7 @@ export class SelectTool implements Tool {
     if (drag.kind === "picture") return drag.corner && nearest(this.cropping.corners());
     const line = singleLine(board.objects, selection);
     if (!line) return null;
-    if (drag.kind === "end") return drag.which === 1 ? { x: line.x1, y: line.y1 } : { x: line.x2, y: line.y2 };
+    if (drag.kind === "end") return endHandles(line, board.objects, measure, zoom)[drag.which - 1];
     const handles = connectorHandles(line, board.objects, measure, zoom);
     if (drag.kind === "elbow") return nearest(handles.elbow.filter((h) => h.axis === drag.handle.axis && (this.drag.kind === "elbow" || h.segment === drag.handle.segment)).map((h) => h.shown));
     if (drag.kind !== "point") return null;
@@ -764,11 +774,18 @@ export class SelectTool implements Tool {
     const near = (q: Point) => this.distance(p, q) <= HANDLE_REACH;
     const line = singleLine(board.objects, selection);
     if (line) {
+      const handles = connectorHandles(line, board.objects, measure, zoom);
+      const seen = endHandles(line, board.objects, measure, zoom);
       for (const which of [2, 1] as const) {
         const end = which === 1 ? { x: line.x1, y: line.y1 } : { x: line.x2, y: line.y2 };
-        if (near(end)) return { kind: "end", start: p, original: line, which, shift, last: p, stick: null };
+        const at = seen[which - 1];
+        // From where the line is seen to end, the end itself comes to the pointer.
+        const start = { x: p.x + end.x - at.x, y: p.y + end.y - at.y };
+        // Another handle that is nearer goes first, as on a short arrow.
+        const distance = this.distance(p, at);
+        const nearer = [...handles.points, ...handles.segments, ...handles.elbow].some((h) => near(h.shown) && this.distance(p, h.shown) < distance);
+        if (distance <= END_REACH && !nearer) return { kind: "end", pressed: p, start, original: line, which, shift, last: p, stick: null, moved: false };
       }
-      const handles = connectorHandles(line, board.objects, measure, zoom);
       const index = handles.points.findIndex((h) => near(h.shown));
       if (index >= 0) return { kind: "point", start: p, original: line, shaped: line, index, grab: { x: handles.points[index].x, y: handles.points[index].y }, adds: false, moved: false };
       const segment = handles.segments.find((h) => near(h.shown));
