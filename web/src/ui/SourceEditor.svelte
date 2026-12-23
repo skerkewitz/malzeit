@@ -9,9 +9,11 @@
   import type { Area, Engine, EngineState } from "../engine";
   import { sourceOf } from "./diagramEdit";
   import { partAt } from "./drawnNodes";
+  import { KEYS } from "./keys";
   import { popoverPlace, type Point } from "./placement";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import SourceField from "./SourceField.svelte";
+  import { tooltip } from "./tooltip.svelte";
 
   let {
     engine,
@@ -164,7 +166,10 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header onpointerdown={startDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}>
     <h2 id="source-editor-title">Mermaid source</h2>
-    <button type="button" onclick={close}>Close</button>
+    <div class="buttons">
+      <button type="button" onclick={() => field?.suggest()} {@attach tooltip(() => ({ label: "Suggest", key: KEYS.suggest, detail: "What can stand at the cursor" }))}>Suggest</button>
+      <button type="button" onclick={close}>Close</button>
+    </div>
   </header>
   <SourceField bind:this={field} bind:value={text} {error} oninput={() => editing?.input(text)} />
   {#if error}
@@ -211,6 +216,11 @@
   h2 {
     margin: 0;
     font-size: 16px;
+  }
+
+  .buttons {
+    display: flex;
+    gap: 8px;
   }
 
   header button {

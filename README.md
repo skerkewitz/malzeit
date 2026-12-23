@@ -244,7 +244,11 @@ cursor at its place in the source, or double-click it to open the editor there. 
 has an error, the board keeps the last drawing and the editor shows Mermaid's message with the
 line. The editor numbers the lines, marks the one with the cursor and, in red, the one Mermaid's
 message names, and colours keywords, names, texts, arrows and brackets, also in a diagram inside
-another one. Every diagram type Mermaid offers works, drawn in the board's font.
+another one. While you type, it suggests keywords, arrows and names used in the diagram, each with a
+short explanation: the arrow keys choose, Tab or Enter takes one, Escape closes the list. Ctrl+Space or
+Suggest shows everything that fits at the cursor, such as the brackets for the shapes of a flowchart's box, and
+an empty source offers the diagram types with an example each.
+Every diagram type Mermaid offers works, drawn in the board's font.
 The inspector gives the selected diagrams one of three looks: Board, which new diagrams have, with
 malzeit's colours; Mermaid, with those of Mermaid's website; and Plain, black on white. A diagram
 from an older malzeit is Plain until you change it. To colour a single part, write a style line into

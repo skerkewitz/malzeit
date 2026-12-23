@@ -3,9 +3,13 @@
   // "Line numbers in the source editor" and "Colours in the source editor"). The text box is the
   // browser's own and holds the text, the cursor and the undo steps; its letters are transparent,
   // and a layer behind it draws the same text in colour (ADR-6HXBGJKS). Both lie in one grid cell as
-  // tall as the text, and the box around them scrolls, so they cannot get out of step.
+  // tall as the text, and the box around them scrolls, so they cannot get out of step. It also suggests what
+  // can stand at the cursor ("Suggestions while typing").
   import { tick } from "svelte";
+  import type { Rect } from "./placement";
   import { colouredLines, errorLine, lineAt, type Token } from "./sourceLines";
+  import type { Suggestions } from "./suggestions";
+  import SuggestionList from "./SuggestionList.svelte";
 
   let {
     value = $bindable(),
@@ -20,6 +24,7 @@
 
   let area: HTMLTextAreaElement | undefined = $state();
   let layer: HTMLElement | undefined = $state();
+  let field: HTMLElement | undefined = $state();
   let current = $state(1);
   // An input method shows the word it is putting together inside the text box, underlined; until
   // the word is done the text box shows its own letters.
@@ -73,14 +78,147 @@
     layer?.children[current - 1]?.scrollIntoView({ block: "nearest" });
   }
 
+  /** The open list: its entries, for the text and the cursor they were made for. */
+  interface OpenList extends Suggestions {
+    source: string;
+    offset: number;
+    asked: boolean;
+    at: Rect;
+  }
+
+  const LIST = "source-suggestions";
+  let list = $state.raw<OpenList | null>(null);
+
+  /** Where the letter at `offset` is drawn, in pixels from the window's corner; null when it is scrolled out
+   * of sight. The layer breaks its lines where the text box does. */
+  function placeOf(offset: number): Rect | null {
+    const before = source.slice(0, offset);
+    const line = layer?.children[lineAt(source, offset) - 1];
+    if (!line || !field) return null;
+    let left = offset - (before.lastIndexOf("\n") + 1);
+    const range = document.createRange();
+    range.selectNodeContents(line);
+    const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    let behind = false;
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+      const length = node.textContent!.length;
+      if (left < length) {
+        range.setStart(node, left);
+        range.setEnd(node, left + 1);
+        behind = false;
+        break;
+      }
+      left -= length;
+      range.setStart(node, Math.max(0, length - 1));
+      range.setEnd(node, length);
+      behind = true;
+    }
+    const letter = range.getClientRects()[0];
+    const row = line.getBoundingClientRect();
+    const x = letter ? (behind ? letter.right : letter.left) : row.left + parseFloat(getComputedStyle(line).paddingLeft);
+    const { y, height } = letter ?? row;
+    const frame = field.getBoundingClientRect();
+    return y + height <= frame.top || y >= frame.bottom ? null : { x, y, w: 0, h: height };
+  }
+
+  /** Opens the list for the cursor's place, or closes it when nothing fits; `tell` says so then. */
+  async function openList(asked: boolean, tell = false): Promise<void> {
+    // The layer has the new text only then.
+    await tick();
+    if (!area || area.selectionStart !== area.selectionEnd) return closeList();
+    const colors = await import("./sourceColors").catch(() => null);
+    if (!colors) return closeList();
+    if (asked) await colors.loadLanguages(source);
+    if (!area) return;
+    const offset = area.selectionEnd;
+    const found = colors.suggestionsAt(source, offset, asked);
+    const at = found.items.length > 0 || tell ? placeOf(found.items[0]?.start ?? offset) : null;
+    list = at && { ...found, source, offset, asked, at };
+  }
+
+  function closeList(): void {
+    list = null;
+  }
+
+  /** Suggests at the cursor because the user asks for it. */
+  export function suggest(): void {
+    area?.focus();
+    void openList(true, true);
+  }
+
+  /** After a key only: pasted and dropped text, a word put together by an input method and a taken
+   * suggestion need no list. */
+  function suggestAfter(e: InputEvent): void {
+    const letter = e.inputType === "insertText" && e.data?.length === 1 && !e.isComposing && !taking;
+    const removed = e.inputType.startsWith("deleteContent") && (last !== null || area?.value.trim() === "");
+    if (!removed && !(letter && /\S/.test(e.data!))) closeList();
+    else void openList(last?.asked === true && (removed || /\w/.test(e.data!)));
+  }
+
+  /** The list as it was before the key; the changed text has closed it by the time of `input`. */
+  let last: OpenList | null = null;
+  let taking = false;
+
+  /** Puts an entry into the text as if it was typed, so that the browser's undo takes it back. */
+  function take(index: number): void {
+    const item = list?.items[index];
+    closeList();
+    if (!item || !area) return;
+    area.focus();
+    area.setSelectionRange(item.start, item.end);
+    taking = true;
+    document.execCommand("insertText", false, item.insert);
+    taking = false;
+    // Between the brackets, where the rest is typed.
+    if (item.insert.endsWith("()")) area.setSelectionRange(area.selectionEnd - 1, area.selectionEnd - 1);
+  }
+
+  function onkeydown(e: KeyboardEvent): void {
+    if (e.isComposing) return;
+    if (e.code === "Space" && e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+      e.preventDefault();
+      suggest();
+      return;
+    }
+    if (!list || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    const { items, active } = list;
+    if (e.key === "Escape") closeList();
+    else if (items.length === 0) return;
+    else if (e.key === "ArrowDown") list = { ...list, active: (active + 1) % items.length };
+    else if (e.key === "ArrowUp") list = { ...list, active: active <= 0 ? items.length - 1 : active - 1 };
+    else if (e.key === "Tab" || (e.key === "Enter" && active >= 0)) take(Math.max(0, active));
+    else return;
+    // Escape would close the editor, and the others would act on the text.
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  // The list belongs to one text and one place of the cursor.
+  $effect(() => {
+    if (list && list.source !== source) closeList();
+  });
+
+  function scrolled(): void {
+    if (!list) return;
+    const at = placeOf(list.items[0]?.start ?? list.offset);
+    list = at && { ...list, at };
+  }
+
   function selectionChanged(): void {
+    if (list && area && (area.selectionStart !== area.selectionEnd || area.selectionEnd !== list.offset) && source === list.source) closeList();
     if (area && document.activeElement === area && cursorLine(area) !== current) void follow();
   }
 </script>
 
 <svelte:document onselectionchange={selectionChanged} />
+<svelte:window
+  onresize={closeList}
+  onpointerdown={(e) => {
+    if (!(e.target as Element).closest?.(`#${LIST}`)) closeList();
+  }}
+/>
 
-<div class={["field", { composing }]}>
+<div class={["field", { composing }]} bind:this={field} onscroll={scrolled}>
   <div class="page" style:--digits={Math.max(2, String(lines.length).length)}>
     <div class="layer" aria-hidden="true" bind:this={layer}>
       {#each lines as pieces, i}
@@ -93,17 +231,41 @@
       rows="1"
       spellcheck="false"
       bind:value
-      oninput={() => {
+      aria-autocomplete="list"
+      aria-haspopup="listbox"
+      aria-controls={list?.items.length ? LIST : undefined}
+      aria-activedescendant={list && list.active >= 0 ? `${LIST}-${list.active}` : undefined}
+      onbeforeinput={() => (last = list)}
+      oninput={(e) => {
         oninput();
         void follow();
+        suggestAfter(e as unknown as InputEvent);
       }}
+      {onkeydown}
+      onblur={closeList}
       oncompositionstart={() => (composing = true)}
       oncompositionend={() => (composing = false)}
     ></textarea>
   </div>
 </div>
+{#if list}
+  <SuggestionList id={LIST} items={list.items} active={list.active} at={list.at} onpick={take} />
+{/if}
+<!-- The text box cannot say that a list opened beside it. -->
+<p class="heard" aria-live="polite">{list ? (list.items.length === 0 ? "No suggestions here" : `${list.items.length} suggestions, Tab takes ${list.active < 0 ? "the first" : "the marked one"}`) : ""}</p>
 
 <style>
+  /* For screen readers alone. */
+  .heard {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .field {
     flex: 1;
     min-height: 0;
