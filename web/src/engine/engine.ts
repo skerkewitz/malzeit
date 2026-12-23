@@ -20,6 +20,8 @@ import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
+import { flowchartObjects, placeBeside, type DrawnFlowchart, type FlowchartLosses } from "./flowchart";
+import { cssColors } from "./color";
 import { type Drawing, type DrawingShift } from "./mermaid";
 import { Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import { DEFAULT_RECOGNITION } from "./recognize";
@@ -296,6 +298,10 @@ export interface Engine {
    * middle of the board, selects it and asks for its editor (mermaid-diagrams spec, "Insert a
    * diagram"). */
   insertDiagram(source?: string): Promise<void>;
+  /** Adds the flowchart of the diagram `id`, whose drawing is `drawn`, beside it as shapes, connectors
+   * and frames, as one change, and selects them all; the diagram stays. Says what they do not show
+   * as the diagram did; null when nothing was added (flowchart-conversion spec). */
+  convertFlowchart(id: string, drawn: DrawnFlowchart): Promise<FlowchartLosses | null>;
   /** Adds a legend of the meanings on the board below everything on it, as one change, and brings it
    * into view; false when nothing on the board has a meaning (shape-meanings spec, "Insert a legend"). */
   insertLegend(): boolean;
@@ -1009,6 +1015,45 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.openDiagramEditor(diagram.id);
   }
 
+  async function convertFlowchart(id: string, drawn: DrawnFlowchart): Promise<FlowchartLosses | null> {
+    if (!startNew()) return null;
+    const before = objectById(id);
+    const read = before?.type === "mermaid" ? await diagrams.flowchart(before.source) : null;
+    const o = objectById(id);
+    // Someone may have changed or removed it while its source was read.
+    if (!read || before?.type !== "mermaid" || o?.type !== "mermaid" || o.source !== before.source || gesture.kind !== "none") return null;
+    const shown = diagrams.drawingOf(o);
+    if (!shown) return null;
+    const { drawing, box } = shown;
+    const at = { x: box.x, y: box.y, scale: box.w / drawing.width };
+    const { objects, losses } = flowchartObjects(read.model, drawn, { at, measure, colour: cssColors(measureCtx) });
+    if (!objects.length) return null;
+    if (read.themed) losses.leftOut.add("colours of its theme");
+    const added = placeBeside(objects, box, board.objects.filter((other) => other.id !== id), measure);
+    addSelected(added);
+    bringIntoView(boundsOf(added, measure)!);
+    return losses;
+  }
+
+  function showAll(): void {
+    const box = boundsOf(board.objects, measure);
+    if (!box) {
+      setView({ x: 0, y: 0, zoom: 1 });
+      return;
+    }
+    const fit = (room: number, size: number) => (size > 0 ? (room - 2 * SHOW_ALL_MARGIN) / size : Infinity);
+    const zoom = clampZoom(Math.min(1, fit(size.width, box.w), fit(size.height, box.h)));
+    setView({ x: box.x + box.w / 2 - size.width / 2 / zoom, y: box.y + box.h / 2 - size.height / 2 / zoom, zoom });
+  }
+
+  /** Shows the whole board when `box` is not all in the window, within the margin that showAll leaves,
+   * where the controls are. */
+  function bringIntoView({ x, y, w, h }: Box): void {
+    const [left, top] = toCanvas(view, SHOW_ALL_MARGIN, SHOW_ALL_MARGIN);
+    const [right, bottom] = toCanvas(view, size.width - SHOW_ALL_MARGIN, size.height - SHOW_ALL_MARGIN);
+    if (x < left || y < top || x + w > right || y + h > bottom) showAll();
+  }
+
   // --- how an image's picture sits (images spec) --------------------------------------------
 
   function setImageFit(fit: ImageFit, ids: string[]): void {
@@ -1282,16 +1327,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       applyOp(board.objects, op);
       record(op);
     },
-    showAll() {
-      const box = boundsOf(board.objects, measure);
-      if (!box) {
-        setView({ x: 0, y: 0, zoom: 1 });
-        return;
-      }
-      const fit = (room: number, size: number) => (size > 0 ? (room - 2 * SHOW_ALL_MARGIN) / size : Infinity);
-      const zoom = clampZoom(Math.min(1, fit(size.width, box.w), fit(size.height, box.h)));
-      setView({ x: box.x + box.w / 2 - size.width / 2 / zoom, y: box.y + box.h / 2 - size.height / 2 / zoom, zoom });
-    },
+    showAll,
     getView() {
       return { ...view };
     },
@@ -1397,14 +1433,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       });
     },
     insertDiagram,
+    convertFlowchart,
     insertLegend() {
       const legend = legendFor(board.objects, measure);
       if (!run(add(board.objects, legend))) return false;
-      const { x, y, w, h } = boundsOf(legend, measure)!;
-      // Within the margin that showAll leaves, where the controls are.
-      const [left, top] = toCanvas(view, SHOW_ALL_MARGIN, SHOW_ALL_MARGIN);
-      const [right, bottom] = toCanvas(view, size.width - SHOW_ALL_MARGIN, size.height - SHOW_ALL_MARGIN);
-      if (x < left || y < top || x + w > right || y + h > bottom) this.showAll();
+      bringIntoView(boundsOf(legend, measure)!);
       return true;
     },
     draw: (objects) => drawPng(objects, measure, "transparent"),

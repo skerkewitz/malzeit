@@ -11,9 +11,17 @@ export type MindmapColors = "none" | "depth" | "branch";
 const FRONT = /^(\s*---[ \t]*\n)([\s\S]*?)(\n?---[ \t]*(?:\n|$))/;
 const DIRECTIVES = /%%\{[\s\S]*?\}%%/g;
 
-/** Whether `source` is a mind map: its first keyword after settings, directives and comments. */
+/** The first keyword of `source` after settings, directives and comments, which says its type. */
+const keywordOf = (source: string) => /^\s*(?:%%[^\n]*\n\s*)*([\w-]+)/.exec(source.replace(FRONT, "").replace(DIRECTIVES, ""))?.[1];
+
+/** Whether `source` is a mind map. */
 export function isMindmap(source: string): boolean {
-  return /^\s*(?:%%[^\n]*\n\s*)*mindmap\b/.test(source.replace(FRONT, "").replace(DIRECTIVES, ""));
+  return keywordOf(source) === "mindmap";
+}
+
+/** Whether `source` is a flowchart. */
+export function isFlowchart(source: string): boolean {
+  return ["flowchart", "graph"].includes(keywordOf(source) ?? "");
 }
 
 // --- one setting in plain nested YAML ---------------------------------------------------------
