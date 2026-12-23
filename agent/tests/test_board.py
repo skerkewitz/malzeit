@@ -74,6 +74,14 @@ class PrepareTest(unittest.TestCase):
         line = find(board, names["#0"])
         self.assertEqual((line["x1"], line["y1"], line["x2"], line["y2"]), (0, 60, 50, 300))
 
+    def test_an_end_can_be_drawn_at_its_place(self):
+        ends = {"start": {"id": "a", "exact": True}, "end": {"id": "b", "fx": 0.3, "fy": 0.5, "exact": True}}
+        board, names = changed([box("a"), box("b", y=300)], [{"add": {"type": "connector", **ends}}])
+        line = find(board, names["#0"])
+        self.assertEqual(line["start"], {"id": "a", "fx": 0.5, "fy": 1, "exact": True})
+        self.assertEqual((line["x2"], line["y2"], line["end"]["exact"]), (30, 330, True))
+        self.assertIn("exact", self.refused([box("a")], [{"add": {"type": "connector", "x1": 0, "y1": 0, "x2": 9, "y2": 9, "end": {"id": "a", "exact": 1}}}]))
+
     def test_an_end_sticks_to_a_frame_and_not_to_a_line(self):
         frame = {"id": "f", "type": "frame", "x": 300, "y": 0, "w": 100, "h": 60, "name": "Lane"}
         line = {"id": "l", "type": "connector", "x1": 0, "y1": 0, "x2": 9, "y2": 9, "color": "#1e1e1e", "width": 2}

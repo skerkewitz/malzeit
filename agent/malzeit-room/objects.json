@@ -1,5 +1,5 @@
 {
-  "version": 18,
+  "version": 19,
   "colours": {
     "line": {"black": "#1e1e1e", "red": "#e03131", "blue": "#1971c2", "green": "#2f9e44", "orange": "#f08c00", "grey": "#868e96"},
     "note": {"yellow": "#ffec99", "orange": "#ffd8a8", "pink": "#fcc2d7", "purple": "#d0bfff", "blue": "#a5d8ff", "green": "#b2f2bb"}

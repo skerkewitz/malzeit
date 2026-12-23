@@ -106,7 +106,7 @@ near the middle it snaps there unless Ctrl is held. The texts at the ends place 
 the line. All three share the line's colour, a text size and the Markdown switch in the inspector.
 
 Every board is saved in the newest file format, so an older malzeit may refuse a board a newer one saved:
-0.11.0 and older do not open boards of 0.12.0. A newer malzeit opens the boards of every older one.
+0.12.0 and older do not open boards of 0.13.0. A newer malzeit opens the boards of every older one.
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
@@ -188,7 +188,7 @@ fonts their computer has. Objects from before malzeit had fonts stay in the syst
 one. An exported SVG holds the fonts its text needs.
 
 On a dark note the text is white. Boards
-saved by this version open in malzeit 0.12.0 or later; older versions say that the file is too new.
+saved by this version open in malzeit 0.13.0 or later; older versions say that the file is too new.
 
 The
 width is a track of ten stops from 1 to 24, with the exact width beside it: click or drag to a
@@ -228,8 +228,13 @@ Drag from a dot to another object to connect the two, or to the empty board to c
 at the end: the same again (Enter), a text, a note or a shape; Escape leaves the arrow as it is.
 The dots stay while you write, so you can go on to the next shape without Escape. The arrow looks
 like the last line or arrow you drew. While you drag an end near an object, the middles of its
-sides and its centre show, and the end snaps to one that is close; hold Ctrl to put it anywhere. An
+sides and its centre show, and the end snaps to one that is close. An
 arrow to the centre points at it from any direction and ends at the outline.
+
+Hold Ctrl to put an end exactly where you drop it, also inside an object: so an arrow can point at one
+button in a screenshot, and it stays there when the picture is moved or scaled. While you drag, the line shows
+where it will stop, and a ring marks an end that goes to its place. In the inspector, At the edge and At its
+place change it afterwards for each end that sticks.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and the width (a text size and a font for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),

@@ -18,7 +18,7 @@ import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, trans
 import type { BoardObject, ConnectorObject, FrameObject, TextPlace } from "../types";
 import { cornerCursor, Cropping, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
-import { dotAt, dotSource, drawPoints, endingAt, type ConnectChoice, type Side, type Source, type Stick } from "./dots";
+import { dotAt, dotSource, drawPlace, drawPoints, endingAt, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
 import { ERASER_REACH } from "./eraser";
 import { connectorHandles, cornersOf, END_REACH, drawHighlight, drawNewCorner, endHandles, FRAME_GAP, HANDLE_REACH, MIN_SIZE, selectedObjects, singleLine, widen } from "./handles";
 import { LOCKED, NEW_CORNER, SELECT_LESS, SELECT_MORE, SLIDE_TEXT } from "./pointers";
@@ -40,7 +40,7 @@ type Drag =
   | { kind: "pressed"; start: Point; id: string; unit: ReadonlySet<string>; wasSelected: boolean }
   | { kind: "move"; start: Point; originals: BoardObject[]; targets: SnapTargets }
   | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; targets: SnapTargets; keepRatio: boolean; shift: boolean; last: Point }
-  | { kind: "end"; pressed: Point; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; stick: Stick | null; moved: boolean }
+  | { kind: "end"; pressed: Point; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; ending: Ending | null; moved: boolean }
   /** A press on a dot, which `connecting` follows (connect-from-dots spec). */
   | { kind: "dot"; start: Point }
   /** A segment of an elbow, moved across; nothing changes until the pointer has `moved` past a
@@ -88,7 +88,7 @@ export class SelectTool implements Tool {
   private writing: Tool | null = null;
   /** Lines not in the selection whose stuck ends followed the drag, as they were before it. */
   private readonly followed = new Map<string, BoardObject>();
-  /** Ctrl is held: the drag does not snap. */
+  /** Ctrl is held: the drag does not snap, and an end is drawn at its very place. */
   private freely = false;
   /** The frames that what is moved would go into now (frames spec). */
   private entered: FrameObject[] = [];
@@ -352,9 +352,10 @@ export class SelectTool implements Tool {
     this.cropping.draw(c, this.hot);
     if (this.newCorner) drawNewCorner(c, this.newCorner, this.ctx.view().zoom);
     this.connecting.draw(c, this.dotted());
-    if (drag.kind === "end" && drag.stick) {
-      if (drag.stick.target) drawHighlight(c, drag.stick.target, this.ctx.measure, this.ctx.view().zoom);
-      drawPoints(c, drag.stick, this.ctx.measure, this.ctx.view().zoom);
+    if (drag.kind === "end" && drag.ending) {
+      if (drag.ending.target) drawHighlight(c, drag.ending.target, this.ctx.measure, this.ctx.view().zoom);
+      drawPoints(c, drag.ending, this.ctx.measure, this.ctx.view().zoom);
+      drawPlace(c, drag.ending, drag.ending.exact, this.ctx.view().zoom);
     }
     for (const o of [...this.entered, ...this.held]) drawHighlight(c, o, this.ctx.measure, this.ctx.view().zoom);
     drawGuides(c, this.guides, this.ctx.view().zoom);
@@ -395,6 +396,15 @@ export class SelectTool implements Tool {
     } else if (drag.kind === "end") {
       drag.shift = shift;
       if (drag.moved) this.endTo();
+    }
+  }
+
+  ctrlChanged(ctrl: boolean): void {
+    const drag = this.drag;
+    if (drag.kind === "dot") this.connecting.ctrlChanged(ctrl);
+    else if (drag.kind === "end" && drag.moved) {
+      this.freely = ctrl;
+      this.endTo();
     }
   }
 
@@ -789,7 +799,7 @@ export class SelectTool implements Tool {
         // Another handle that is nearer goes first, as on a short arrow.
         const distance = this.distance(p, at);
         const nearer = [...handles.points, ...handles.segments, ...handles.elbow].some((h) => near(h.shown) && this.distance(p, h.shown) < distance);
-        if (distance <= END_REACH && !nearer) return { kind: "end", pressed: p, start, original: line, which, shift, last: p, stick: null, moved: false };
+        if (distance <= END_REACH && !nearer) return { kind: "end", pressed: p, start, original: line, which, shift, last: p, ending: null, moved: false };
       }
       const index = handles.points.findIndex((h) => near(h.shown));
       if (index >= 0) return { kind: "point", start: p, original: line, shaped: line, index, grab: { x: handles.points[index].x, y: handles.points[index].y }, adds: false, moved: false };
@@ -1012,11 +1022,11 @@ export class SelectTool implements Tool {
     // The end keeps its offset from the pointer, so it does not jump when grabbed. It sticks to what
     // it is dropped on, at a connection point close by, or to nothing (connectors spec).
     const at = { x: ex + drag.last.x - drag.start.x, y: ey + drag.last.y - drag.start.y };
-    const stick = endingAt(this.ctx, at, { x: fx, y: fy }, drag.shift, this.freely, () => this.ctx.snapTargets(new Set()));
-    drag.stick = stick;
-    this.guides = stick.guides;
-    const { target, point: { x, y } } = stick;
-    const binding = target && bindTo(target, x, y, this.ctx.measure);
+    const ending = endingAt(this.ctx, at, { x: fx, y: fy }, drag.shift, this.freely, () => this.ctx.snapTargets(new Set()));
+    drag.ending = ending;
+    this.guides = ending.guides;
+    const { target, exact, point: { x, y } } = ending;
+    const binding = target && bindTo(target, x, y, this.ctx.measure, exact);
     const moved = drag.which === 1 ? { ...o, x1: x, y1: y } : { ...o, x2: x, y2: y };
     this.put([withBinding(moved, drag.which === 1 ? "start" : "end", binding)]);
   }
