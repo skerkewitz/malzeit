@@ -11,7 +11,7 @@ import { DEFAULT_TEXT_SIZE, kindOf, layoutShapeText, shapeFormatted, textArea, t
 import { CONNECTOR_TEXT_SIZE } from "./connectorText";
 import { reoutlined, reshaped, widthOf } from "./style";
 import type { Measure } from "./text";
-import { bounds, boundsOf, outlinePoints, transform, translation } from "./transform";
+import { outlinePoints } from "./transform";
 import type { BoardObject, ConnectorObject, ElbowLeg, FrameObject, HeadShape, ShapeEntry, ShapeObject } from "./types";
 
 /** What is read of the model Mermaid's parser makes of a flowchart. */
@@ -347,25 +347,4 @@ export function flowchartObjects(model: FlowModel, drawn: DrawnFlowchart, { at, 
     connectors.push(bent ? withLegs(line, turnsOf(way, at.scale)) : line);
   }
   return { objects: [...targets.values(), ...connectors], losses };
-}
-
-/** The room between a diagram and what it was converted into, in board units. */
-const GAP = 60;
-
-/** `made` moved beside `diagram`: to its right, or below, left or above when only there nothing else
- * of `others` is in the way; to its right again when something is on every side. */
-export function placeBeside(made: BoardObject[], diagram: Box, others: readonly BoardObject[], measure: Measure): BoardObject[] {
-  const box = boundsOf(made, measure)!;
-  const taken = others.filter((o) => o.type !== "frame").map((o) => bounds(o, measure));
-  const { x, y, w, h } = diagram;
-  const places = [
-    { x: x + w + GAP, y },
-    { x, y: y + h + GAP },
-    { x: x - GAP - box.w, y },
-    { x, y: y - GAP - box.h },
-  ];
-  const free = (p: { x: number; y: number }) => !taken.some((t) => t.x < p.x + box.w && t.x + t.w > p.x && t.y < p.y + box.h && t.y + t.h > p.y);
-  const to = places.find(free) ?? places[0];
-  const by = translation(to.x - box.x, to.y - box.y);
-  return made.map((o) => transform(o, by));
 }

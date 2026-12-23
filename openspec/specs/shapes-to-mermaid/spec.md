@@ -1,0 +1,80 @@
+# shapes-to-mermaid Specification
+
+## Purpose
+
+The way from a flowchart drawn with shapes and connectors to one in Mermaid's text, for a README, a wiki
+or a pull request.
+
+## Requirements
+
+### Requirement: Convert to Mermaid
+Convert to Mermaid (see `quick-bar`) SHALL add a Mermaid flowchart made from the objects and what the frames
+among them hold, and leave those as they are. It SHALL stand to their right, or below, left or above where that
+is free, be the only selected object and be in view. Adding it SHALL be one change. When Mermaid cannot draw it,
+or its source is too long, nothing SHALL be added and a notice SHALL say so.
+
+#### Scenario: A flowchart drawn on the board
+- **WHEN** a box "Check order", an arrow to a diamond "In stock?" on its right and the diamond are selected, and the user chooses Convert to Mermaid
+- **THEN** a flowchart from left to right with both boxes and the arrow stands to the right of the shapes, it is selected, and the shapes are unchanged
+
+#### Scenario: Undo the conversion
+- **WHEN** the user converts shapes and presses Ctrl+Z
+- **THEN** the diagram is gone and the shapes are as they were
+
+#### Scenario: No room on the right
+- **WHEN** another object lies right of the shapes and the user converts them
+- **THEN** the diagram stands below them
+
+### Requirement: Boxes, arrows and subgraphs
+Shapes SHALL become boxes of the same or the nearest shape, and so SHALL sticky notes with a converted connector.
+A connector stuck to two of the boxes or frames SHALL become an arrow with its text, with the nearest head, dotted
+when dashed or dotted, and thick when about twice as wide as most lines of the selection. Its only head SHALL be at the end it points to. A
+frame SHALL become a subgraph; an empty one only when an arrow is at it.
+
+#### Scenario: A frame becomes a subgraph
+- **WHEN** a frame "Shop" with two boxes and an arrow from a box outside to the frame are converted
+- **THEN** the diagram has a subgraph "Shop" with both boxes, and the arrow points at the subgraph
+
+#### Scenario: A sticky note at an arrow
+- **WHEN** a box with an arrow to a yellow note is converted, together with a second note
+- **THEN** the diagram has the box, the arrow and a yellow box with the first note's text, and not the second note
+
+#### Scenario: Shapes and heads Mermaid lacks
+- **WHEN** a cloud with an arrow with a hollow diamond to a rectangle is converted
+- **THEN** the diagram has an ellipse, and an arrow with a circle to a box
+
+### Requirement: The source
+The same objects SHALL give the same source: boxes in reading order, then arrows, then colours. The direction
+SHALL be left to right when most arrows go across, else top down. An id SHALL be made from the first words of the
+box's text, be unique and never a word of Mermaid's. Line, text and fill colours SHALL go along only where they
+differ from black on white; a note SHALL keep its colour.
+
+#### Scenario: Readable ids
+- **WHEN** three boxes "Check order", "End" and "End" are converted
+- **THEN** their ids in the source are `checkOrder`, `endBox` and `endBox2`
+
+#### Scenario: Colours go along
+- **WHEN** a black box without a fill, a box with a light red fill and a red arrow between them are converted
+- **THEN** the diagram shows a light red box and a red arrow, and the source has no style for the black box
+
+### Requirement: Texts of a converted flowchart
+The diagram SHALL show each text as typed, whatever signs it holds, and no text SHALL change anything else in the
+source. Of a text read as Markdown, bold, italic, struck-out text, links and lists SHALL be kept; a heading SHALL
+be bold, and code SHALL be plain text.
+
+#### Scenario: Signs that mean something to Mermaid
+- **WHEN** a box with the text `"end"]; %% #35; <b>` and an arrow with the text `a | b` are converted
+- **THEN** the diagram shows both texts exactly so
+
+#### Scenario: Markdown goes along
+- **WHEN** a box with Markdown on and the text `**Pack** it` is converted
+- **THEN** the diagram shows "Pack it" with "Pack" in bold
+
+### Requirement: One notice for what is left out
+After a conversion one notice SHALL say how many of each are left out: connectors that do not join two boxes,
+texts at the ends of connectors, sticky notes without a converted connector, texts, pen strokes, images and
+Mermaid diagrams. When nothing is left out, there SHALL be no notice.
+
+#### Scenario: Something is left out
+- **WHEN** a box, an arrow from it to nothing and a pen stroke are converted
+- **THEN** the diagram has only the box, and one notice says that it leaves out 1 connector and 1 pen stroke

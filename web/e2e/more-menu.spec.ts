@@ -55,6 +55,7 @@ test("The items and their keys: clipboard, editing, arranging, Export… and Del
     "Send backward Shift+PgDn",
     "Send to back PgDn",
     "Lock Ctrl+Shift+L",
+    "Convert to Mermaid",
     "Export… Ctrl+Shift+E",
     "Delete Delete",
   ]);

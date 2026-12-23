@@ -2,7 +2,7 @@
 // places made up here; web/e2e/flowchart.spec.ts measures the drawing.
 import mermaid from "mermaid";
 import { describe, expect, it } from "vitest";
-import { flowchartObjects, placeBeside, type DrawnFlowchart, type FlowModel } from "../src/engine/flowchart";
+import { flowchartObjects, type DrawnFlowchart, type FlowModel } from "../src/engine/flowchart";
 import { FLOWCHART_SHAPES } from "../src/engine/flowchartShapes";
 import { isFlowchart } from "../src/engine/mindmapSettings";
 import { MAX_RADIUS } from "../src/engine/shapes";
@@ -145,15 +145,6 @@ it("links, pictures and diagrams inside boxes are told", async () => {
   const { losses } = await convert('flowchart LR\n A@{img: "x.png"}\n click A "https://example.com"\n mermaid b["T"] {\n pie\n "a": 1\n }');
   expect([...losses.leftOut].sort()).toEqual(["diagrams inside boxes", "links", "pictures"]);
   expect(losses.nearest).toBe(0);
-});
-
-it("stands to the right of the diagram, or where there is room", async () => {
-  const { objects } = await convert("flowchart LR\n A[x]");
-  const diagram = { x: 0, y: 0, w: 300, h: 200 };
-  const [right] = placeBeside(objects, diagram, [], measure) as ShapeObject[];
-  expect([right.x, right.y]).toEqual([360, 0]);
-  const [below] = placeBeside(objects, diagram, [right], measure) as ShapeObject[];
-  expect([below.x, below.y]).toEqual([0, 260]);
 });
 
 it("the message names what is different, and is none without it", () => {
