@@ -1,5 +1,6 @@
 // Any colour: the palette, the picker, opacity and the colours used last (drawing-style spec), and
 // what they do to notes, grids, files and images.
+import { FORMAT_VERSION } from "../src/engine/format";
 import { readFile } from "node:fs/promises";
 import type { Locator } from "@playwright/test";
 import { FORMAT_VERSION } from "../src/engine/format";

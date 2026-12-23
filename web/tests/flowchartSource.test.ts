@@ -261,6 +261,12 @@ describe("texts", () => {
     expect(labelOf("**as typed**")).toBe('"**as typed**"');
   });
 
+  it("hold the code of a block as text, without its fences", () => {
+    expect(labelOf("```sh\n# all\nnpm ci\n```", true)).toBe('"# all<br>npm ci"');
+    // Beside Markdown that shows, no line of code may start a heading, a list or a rule.
+    expect(labelOf("**Run**\n```\n# all\n  1. a *b*\n- c\n---\n<x>\n```", true)).toBe('"`**Run**<br>#35; all<br>1#46; a #42;b#42;<br>#45; c<br>#45;--<br>#lt;x>`"');
+  });
+
   it("of marks and signs together stay one label", () => {
     for (const text of ['**"** `"`', "**a** \\`x\\` ] \"", "*%%{x}%%* direction LR", "- [ ] **`**", '**style: "x"**']) {
       const { source } = convert([box("a", 0, 0, { text, markdown: true }), box("b", 300, 0)])!;

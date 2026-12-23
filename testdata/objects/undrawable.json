@@ -20,6 +20,7 @@
   {"name": "A radius below 0", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "radius": -1}},
   {"name": "A meaning malzeit does not have", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "meaning": "person"}},
   {"name": "Keep proportions switched off by a value", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "keepRatio": false}},
+  {"name": "Cut off code that is a number", "object": {"id": "o", "type": "note", "x": 0, "y": 0, "w": 200, "h": 200, "text": "Lunch", "color": "#ffec99", "cutCode": 1}},
   {"name": "Markdown that is a word", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "markdown": "yes"}},
   {"name": "A connector without its end", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "y2": 100, "color": "#1971c2", "width": 3}},
   {"name": "An end without its place", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1971c2", "width": 3, "end": {"id": "b"}}},

@@ -1,5 +1,6 @@
 // Connectors at frames (connectors spec, "Ends stick to a frame's edge" and "Connectors come to a
 // frame from either side"), the cross as a head, and both in a file.
+import { FORMAT_VERSION } from "../src/engine/format";
 import { readFile } from "node:fs/promises";
 import { FORMAT_VERSION } from "../src/engine/format";
 import { openFile } from "./files";

@@ -387,6 +387,14 @@ when the files leave the window.
 - **WHEN** the user is in a room and drags a `.malzeit` file over the board
 - **THEN** the line says that a board file replaces the board for everyone in the room
 
+### Requirement: Long lines of code in a file
+A file SHALL hold that long lines of code are cut off, and so SHALL the clipboard, what the browser keeps, and
+a room. In files saved before format version 18 they SHALL wrap.
+
+#### Scenario: Cut off lines come back
+- **WHEN** the user picks Cut off for a note with a code block, saves the board and opens the file again
+- **THEN** the note's long lines of code are cut off
+
 ### Requirement: Looks of diagrams in a file
 From format version 18 a file SHALL hold the look of a diagram that is not Plain. Diagrams in files saved before it
 have none and SHALL open as Plain, unchanged. A malzeit that knows no higher version than 17 SHALL refuse the file,

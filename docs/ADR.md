@@ -64,7 +64,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HVTBDXA | [A text changed by two writers is noticed and the second writer chooses, without CRDT or locks](adr/6HVTBDXA-a-text-changed-by-two-writers-is-noticed-and-the.md) | Accepted; amends ADR-6HM0645P; amended by ADR-6HX080GS | 2026-12-22 |
 | ADR-6HVTVPFS | [A new board starts with the grid on](adr/6HVTVPFS-a-new-board-starts-with-the-grid-on.md) | Accepted; amends ADR-6HTW09ZS | 2026-12-22 |
 | ADR-6HVWHX3F | [Keep proportions is one optional property of shapes, images and notes](adr/6HVWHX3F-keep-proportions-is-one-optional-property-of.md) | Accepted | 2026-12-22 |
-| ADR-6HVXRQRS | [Formatted text is parsed into blocks and spans and laid out in lines of runs, with a Markdown reader written here](adr/6HVXRQRS-formatted-text-is-parsed-into-blocks-and-spans-and.md) | Accepted | 2026-12-22 |
+| ADR-6HVXRQRS | [Formatted text is parsed into blocks and spans and laid out in lines of runs, with a Markdown reader written here](adr/6HVXRQRS-formatted-text-is-parsed-into-blocks-and-spans-and.md) | Accepted; amended by ADR-6HZYVT2K | 2026-12-22 |
 | ADR-6HVZZK1N | [Writing keys edit a text field through the browser's insertText command, so each is one undo step of the field](adr/6HVZZK1N-writing-keys-edit-a-text-field-through-the-browser.md) | Accepted | 2026-12-22 |
 | ADR-6HWPPGJK | [Links open only http, https and mailto addresses, on Ctrl+click or Cmd+click](adr/6HWPPGJK-links-open-only-http-https-and-mailto-addresses-on.md) | Accepted | 2026-12-22 |
 | ADR-6HWXVPPZ | [Shapes and texts read Markdown by a switch, and a shape's text is centred or aligned left](adr/6HWXVPPZ-shapes-and-texts-read-markdown-by-a-switch-and-a.md) | Accepted | 2026-12-22 |
@@ -92,5 +92,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HYGENM0 | [A converted flowchart keeps Mermaid's places and turns and stands beside its diagram, selected and not grouped](adr/6HYGENM0-a-converted-flowchart-keeps-mermaid-s-places-and.md) | Accepted; amended by ADR-6HZFWS02 | 2026-12-23 |
 | ADR-6HYKMZSK | [The board's palette is an entry with one property per colour](adr/6HYKMZSK-the-board-s-palette-is-an-entry-with-one-property.md) | Accepted | 2026-12-23 |
 | ADR-6HZFWS02 | [A shape's text follows its outline until it is given a colour of its own](adr/6HZFWS02-a-shape-s-text-follows-its-outline-until-it-is.md) | Accepted; amends ADR-6HYGENM0 | 2026-12-23 |
+| ADR-6HZYVT2K | [A Markdown block can span several typed lines, and a layout has panels behind its lines](adr/6HZYVT2K-a-markdown-block-can-span-several-typed-lines-and.md) | Accepted; amends ADR-6HVXRQRS | 2026-12-23 |
 | ADR-6HZYZN9P | [An agent sees a picture of the board that an open tab in the room draws, asked and answered through the room's messages](adr/6HZYZN9P-an-agent-sees-a-picture-of-the-board-that-an-open.md) | Accepted; amends ADR-6HYG7N48 | 2026-12-23 |
+| ADR-6HZZ24D6 | [Long lines of code wrap, unless their object says that they are cut off](adr/6HZZ24D6-long-lines-of-code-wrap-unless-their-object-says.md) | Accepted | 2026-12-23 |
 | ADR-6J002XBZ | [A diagram has a look as a property of the object, and Board is the look of new ones](adr/6J002XBZ-a-diagram-has-a-look-as-a-property-of-the-object.md) | Accepted; amends ADR-6HKVVHXA, ADR-6HYAVKDV | 2026-12-23 |

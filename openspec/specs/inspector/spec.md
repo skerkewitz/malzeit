@@ -296,6 +296,16 @@ nothing when they differ.
 - **WHEN** a rectangle with white text and one whose text is as the outline are selected
 - **THEN** no text colour is pressed, and picking As the outline makes both texts follow their outlines
 
+### Requirement: Long lines of code in the inspector
+Below the Markdown switch the inspector SHALL show for the selected notes, shapes and connectors whether
+long lines of code wrap (see "Long lines of code" in `formatted-text`), as two buttons, Wrap and Cut off,
+while one of them shows a code block. The one they share SHALL be pressed, and neither when they differ.
+The quick bar SHALL NOT show it.
+
+#### Scenario: The switch for long lines
+- **WHEN** the user selects a note without a code block, and then two notes with one, of which one cuts its lines off
+- **THEN** the inspector shows no Wrap and Cut off for the first, and for the two both with neither pressed, and picking Cut off sets both notes
+
 ### Requirement: The look in the inspector
 When the selection holds at least one diagram, the inspector SHALL show the looks Board, Mermaid and Plain (see
 `mermaid-diagrams`), with the one that all selected diagrams share pressed. A click SHALL give it to all of them.

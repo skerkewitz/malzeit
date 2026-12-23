@@ -21,12 +21,12 @@
   "types": {
     "shape": {
       "needs": {"shape": "word shape", "x": "number", "y": "number", "w": "from 0", "h": "from 0", "color": "colour line", "width": "above 0"},
-      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "markdown": "switch", "fill": "fill", "outline": "word dash", "radius": "corners", "meaning": "word meaning", "keepRatio": "on"},
+      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "markdown": "switch", "cutCode": "switch", "fill": "fill", "outline": "word dash", "radius": "corners", "meaning": "word meaning", "keepRatio": "on"},
       "defaults": {"color": "black", "width": 2}
     },
     "connector": {
       "needs": {"x1": "number", "y1": "number", "x2": "number", "y2": "number", "color": "colour line", "width": "above 0"},
-      "can": {"start": "end", "end": "end", "startHead": "word head", "endHead": "word head", "route": "word route", "dash": "word dash", "text": "text", "startText": "text", "endText": "text", "textAt": "share", "textSize": "above 0", "markdown": "switch", "via": "via", "legs": "legs", "bend": "number"},
+      "can": {"start": "end", "end": "end", "startHead": "word head", "endHead": "word head", "route": "word route", "dash": "word dash", "text": "text", "startText": "text", "endText": "text", "textAt": "share", "textSize": "above 0", "markdown": "switch", "cutCode": "switch", "via": "via", "legs": "legs", "bend": "number"},
       "defaults": {"color": "black", "width": 2}
     },
     "text": {
@@ -36,7 +36,7 @@
     },
     "note": {
       "needs": {"x": "number", "y": "number", "w": "above 0", "h": "above 0", "text": "text", "color": "colour note"},
-      "can": {"markdown": "switch", "keepRatio": "on"},
+      "can": {"markdown": "switch", "cutCode": "switch", "keepRatio": "on"},
       "defaults": {"color": "yellow", "w": 200, "h": 200}
     },
     "mermaid": {

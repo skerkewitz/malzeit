@@ -132,7 +132,8 @@ A diagram's look, three buttons at the top of the inspector's Diagram section, i
 Keep proportions is a checkbox in a Size section of its own, below the style, since it is shared
 by shapes, images and notes and set seldom; it is not in the quick bar. The Markdown switch,
 two buttons Markdown and Plain, is changed seldom and is only in the inspector too: for notes below
-the note colours, for shapes, connectors and texts with their other text settings. There a shape's text
+the note colours, for shapes, connectors and texts with their other text settings. Right below it stand Wrap and Cut off for
+long lines of code, only while something selected shows a code block. There a shape's text
 colour, whose first choice is that of the outline, comes first, and its alignment, left or centre, stands between the text size and the text fit.
 
 **The dots around a shape draw the next one.** A selected shape or note has a dot outside each side, for

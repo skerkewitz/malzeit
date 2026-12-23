@@ -61,6 +61,11 @@
   const TEXT_MARKDOWN = markdown("Bold, headings, lists, checkboxes and links", "The text as typed");
   const NOTE_MARKDOWN = markdown("Bold, lists and checkboxes, aligned left", "The text as typed, centred");
 
+  const CODE_LINES: Choice[] = [
+    { value: "wrap", name: "Wrap", detail: "Long lines of code go on below" },
+    { value: "cut", name: "Cut off", detail: "Long lines of code end at the edge" },
+  ];
+
   let lineMenu = $derived(colorMenu && choice.kind === "line");
   /** The line colour follows the fill, in the shapes' group, when there is one. */
   let colorFirst = $derived(lineMenu && !!shape && choice.onlyShapes);
@@ -123,6 +128,13 @@
     <span class="ui-key">Text</span>
     <ChoiceRow {label} {items} selected={on === null ? null : on ? "markdown" : "plain"} onpick={(v) => onchange({ markdown: v === "markdown" })} />
   </div>
+  {#if choice.wrapCode}
+    {const wrap = $derived(choice.wrapCode.on)}
+    <div class="ui-row style-row">
+      <span class="ui-key">Code</span>
+      <ChoiceRow label="Long lines of code" items={CODE_LINES} selected={wrap === null ? null : wrap ? "wrap" : "cut"} onpick={(v) => onchange({ wrapCode: v === "wrap" })} />
+    </div>
+  {/if}
 {/snippet}
 
 {#if choice.kind && layout === "bar"}
