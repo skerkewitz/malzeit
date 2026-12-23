@@ -2,6 +2,9 @@
 import type { BoardObject } from "./fixtures";
 import { expect, test } from "./room";
 
+// The frame tool goes back to Select, and each object is drawn after its key.
+test.use({ keepTool: false });
+
 test("A frame in a room: a rectangle Stefan draws in Anna's frame moves with it on both boards", async ({ people }) => {
   const anna = await people.open("Anna");
   const stefan = await people.join("Stefan", await anna.share());

@@ -30,6 +30,10 @@ export abstract class WritingTool implements Tool, FieldOwner {
   /** Where the pointer went down, or null when that press finished the open field. */
   private pressed: Point | null = null;
   private pressing = false;
+  /** Whether that press finished a field, so that its release ends the tool's use. */
+  private closing = false;
+  /** The object that was written last; null for a new text left empty, which is not on the board. */
+  protected written: string | null = null;
 
   constructor(protected readonly ctx: ToolContext) {}
 
@@ -48,8 +52,14 @@ export abstract class WritingTool implements Tool, FieldOwner {
   down(p: Point): void {
     this.pressing = true;
     // A press while writing only finishes it (specs: no new field opens, no new note appears).
-    this.pressed = this.writing() ? null : p;
+    this.closing = this.writing();
+    this.pressed = this.closing ? null : p;
     this.finish();
+  }
+
+  /** The tool was used once something is written (tool-selection spec, "Back to Select after use"). */
+  ended(): void {
+    if (this.written !== null) this.ctx.used(this.written);
   }
 
   move(): void {}
@@ -59,6 +69,7 @@ export abstract class WritingTool implements Tool, FieldOwner {
     const p = this.pressed;
     this.pressed = null;
     if (p) this.open(p);
+    else if (this.closing) this.ended();
   }
 
   cancel(): void {
