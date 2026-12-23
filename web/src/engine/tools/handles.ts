@@ -13,6 +13,8 @@ export const SELECTION_COLOR = "#1971c2";
 /** Gap between an object and its frame. */
 export const FRAME_GAP = 4;
 export const HANDLE_SIZE = 8;
+/** How many screen pixels further out the handle under the pointer reaches. */
+const HOT_GROWS = 2;
 /** How far from a handle's middle a press still grabs it. */
 export const HANDLE_REACH = 6;
 /** The smallest side a resized selection, or a cropped picture, keeps, in screen pixels. */
@@ -54,7 +56,7 @@ export function selectedObjects(objects: BoardObject[], selection: Set<string>):
 }
 
 /** The selected line or arrow when it is the only selected object and not locked, else null. */
-export function singleLine(objects: BoardObject[], selection: Set<string>): ConnectorObject | null {
+export function singleLine(objects: BoardObject[], selection: ReadonlySet<string>): ConnectorObject | null {
   if (selection.size !== 1) return null;
   const only = objects.find((o) => selection.has(o.id));
   return only?.type === "connector" && !only.locked ? only : null;
@@ -84,13 +86,22 @@ export function cornersOf(box: Box): Point[] {
   ];
 }
 
-export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObject[], selection: Set<string>, fixed: ReadonlySet<string> | null, measure: Measure, zoom: number): void {
+export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObject[], selection: Set<string>, fixed: ReadonlySet<string> | null, measure: Measure, zoom: number, hot: Point | null = null): void {
   if (selection.size === 0) return;
   const px = 1 / zoom;
   ctx.save();
   ctx.strokeStyle = SELECTION_COLOR;
   ctx.lineWidth = px;
   ctx.fillStyle = "#fff";
+  /** The handle at `p`: larger and filled when it is the hot one. */
+  const handle = (p: Point, size: number, fill: string, path: (r: number) => void) => {
+    const isHot = sameSpot(p, hot, zoom);
+    ctx.fillStyle = isHot ? SELECTION_COLOR : fill;
+    ctx.beginPath();
+    path((isHot ? size + HOT_GROWS : size) * px);
+    ctx.fill();
+    ctx.stroke();
+  };
   const groups = new Groups(objects);
   const boxOf = (ids: ReadonlySet<string>) => boundsOf(objects.filter((o) => ids.has(o.id)), measure);
   const dashed = (box: Box | null, gap: number) => {
@@ -110,33 +121,23 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
   const line = singleLine(objects, selection);
   if (line) {
     for (const [x, y] of [[line.x1, line.y1], [line.x2, line.y2]]) {
-      ctx.beginPath();
-      ctx.arc(x, y, (HANDLE_SIZE / 2) * px, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      handle({ x, y }, HANDLE_SIZE / 2, "#fff", (r) => ctx.arc(x, y, r, 0, Math.PI * 2));
     }
     const handles = connectorHandles(line, objects, measure, zoom);
     // Handles that add a point or segments: small and light, so they do not look like the ends
     // or the points.
-    ctx.fillStyle = "#d0ebff";
     for (const { shown: h } of [...handles.segments, ...handles.elbow.filter((e) => e.adds)]) {
-      ctx.beginPath();
-      ctx.arc(h.x, h.y, (HANDLE_SIZE / 2 - 1) * px, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      handle(h, HANDLE_SIZE / 2 - 1, "#d0ebff", (r) => ctx.arc(h.x, h.y, r, 0, Math.PI * 2));
     }
     // Control points and an elbow's inner segments, which only move: small diamonds.
-    ctx.fillStyle = "#fff";
     for (const { shown: mid } of [...handles.points, ...handles.elbow.filter((e) => !e.adds)]) {
-      const r = (HANDLE_SIZE / 2 + 1) * px;
-      ctx.beginPath();
-      ctx.moveTo(mid.x, mid.y - r);
-      ctx.lineTo(mid.x + r, mid.y);
-      ctx.lineTo(mid.x, mid.y + r);
-      ctx.lineTo(mid.x - r, mid.y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      handle(mid, HANDLE_SIZE / 2 + 1, "#fff", (r) => {
+        ctx.moveTo(mid.x, mid.y - r);
+        ctx.lineTo(mid.x + r, mid.y);
+        ctx.lineTo(mid.x, mid.y + r);
+        ctx.lineTo(mid.x - r, mid.y);
+        ctx.closePath();
+      });
     }
     ctx.restore();
     return;
@@ -160,12 +161,27 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
       ctx.restore();
       return;
     }
-    const half = (HANDLE_SIZE / 2) * px;
-    for (const c of cornersOf(frame)) {
-      ctx.fillRect(c.x - half, c.y - half, 2 * half, 2 * half);
-      ctx.strokeRect(c.x - half, c.y - half, 2 * half, 2 * half);
-    }
+    for (const c of cornersOf(frame)) handle(c, HANDLE_SIZE / 2, "#fff", (r) => ctx.rect(c.x - r, c.y - r, 2 * r, 2 * r));
   }
+  ctx.restore();
+}
+
+/** Whether the handle at `p` is the one at `hot`. */
+export function sameSpot(p: Point, hot: Point | null, zoom: number): boolean {
+  return hot !== null && Math.hypot(p.x - hot.x, p.y - hot.y) * zoom < 0.5;
+}
+
+/** A faint circle where a drag of the line would put a new corner. */
+export function drawNewCorner(ctx: CanvasRenderingContext2D, p: Point, zoom: number): void {
+  ctx.save();
+  ctx.globalAlpha = 0.6;
+  ctx.fillStyle = "#d0ebff";
+  ctx.strokeStyle = SELECTION_COLOR;
+  ctx.lineWidth = 1.5 / zoom;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, (HANDLE_SIZE / 2 + 1) / zoom, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
   ctx.restore();
 }
 

@@ -813,12 +813,12 @@ export function nearestOn(span: readonly number[], p: Vec): { along: number; dis
 }
 
 /** The segment of a straight or curved connector nearest to `p`, and the share of the way
- * along it of the place nearest to `p`. */
-export function nearestOnLine(o: ConnectorObject, p: Vec): { segment: number; f: number } {
-  let best = { segment: 0, f: 0.5, distance: Infinity };
+ * along it of the place nearest to `p`, which is `at`. */
+export function nearestOnLine(o: ConnectorObject, p: Vec): { segment: number; f: number; at: Vec } {
+  let best = { segment: 0, f: 0.5, distance: Infinity, at: p };
   spans(o).forEach((span, segment) => {
     const near = nearestOn(span, p);
-    if (near.distance < best.distance) best = { segment, f: near.along / (lengthOf(span) || 1), distance: near.distance };
+    if (near.distance < best.distance) best = { segment, f: near.along / (lengthOf(span) || 1), distance: near.distance, at: along(span, near.along) };
   });
-  return { segment: best.segment, f: best.f };
+  return { segment: best.segment, f: best.f, at: best.at };
 }

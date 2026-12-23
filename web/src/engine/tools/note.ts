@@ -9,6 +9,7 @@ import { remarked } from "../style";
 import { LINE_HEIGHT } from "../text";
 import type { NoteObject } from "../types";
 import { EditField } from "./field";
+import { NEW_NOTE } from "./pointers";
 import { TextWatch } from "./textWatch";
 import type { Point } from "./tool";
 import { WritingTool } from "./writing";
@@ -24,6 +25,17 @@ interface Editing {
 
 export class NoteTool extends WritingTool {
   private editing: Editing | null = null;
+
+  /** Whether the pointer is on a note, which a click opens; elsewhere it adds one. */
+  private onNote = false;
+
+  hover(p: Point): void {
+    this.onNote = this.topmost("note", p, 0) !== null;
+  }
+
+  protected override idleCursor(): string {
+    return this.onNote ? "text" : NEW_NOTE;
+  }
 
   protected writing(): boolean {
     return this.editing !== null;
