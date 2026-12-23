@@ -148,18 +148,18 @@ A checklist's box in a connector's text SHALL be drawn but SHALL NOT be ticked b
 - **THEN** the box stays empty
 
 ### Requirement: Words for a new arrow
-After a connector with a head was drawn with the connector tool and both its ends stick to objects, malzeit SHALL
-offer the words yes, no, calls, reads, writes, sends and depends on for it (see "Words in the connector
-tool's row" in `tool-selection`). Picking one SHALL make it the text on the arrow's line, as one change
-of its own, and the tool SHALL stay active. Other new connectors SHALL get no offer. Others in a room
-SHALL see the word and not the offer.
+While Keep the tool is on, malzeit SHALL offer the words yes, no, calls, reads, writes, sends and depends
+on for a new connector with a head whose ends both stick to objects (see "Words in the connector tool's
+row" in `tool-selection`). Picking one SHALL make it the text on the arrow's line, as one change of its own,
+and the tool SHALL stay active. Other new connectors SHALL get no offer. Others in a room SHALL see the word
+and not the offer.
 
 #### Scenario: Pick a word
-- **WHEN** the user draws an arrow from one rectangle to another and clicks "reads"
+- **WHEN** Keep the tool is on and the user draws an arrow from one rectangle to another and clicks "reads"
 - **THEN** the arrow shows "reads" on its line, the connector tool is still active, and Ctrl+Z takes away the word and leaves the arrow
 
 #### Scenario: Several arrows in a row
-- **WHEN** the user draws three arrows between rectangles, one after the other, without picking a word
+- **WHEN** Keep the tool is on and the user draws three arrows between rectangles, one after the other, without picking a word
 - **THEN** the board has three arrows without a text, and a click on "calls" then labels only the third
 
 #### Scenario: Arrows and lines without an offer
@@ -167,7 +167,7 @@ SHALL see the word and not the offer.
 - **THEN** no words are offered after either
 
 #### Scenario: A word in a room
-- **WHEN** Anna draws an arrow between two rectangles in a room and picks "sends"
+- **WHEN** Anna, with Keep the tool on, draws an arrow between two rectangles in a room and picks "sends"
 - **THEN** Ben's board shows the arrow with "sends", and Ben was offered no words
 
 ### Requirement: When the offer ends
@@ -194,3 +194,11 @@ writing and start the next connector.
 #### Scenario: Write a word of one's own
 - **WHEN** the user draws an arrow between two rectangles, presses Enter, types "asks" and then drags from one rectangle to a third
 - **THEN** the first arrow shows "asks", and a second arrow is drawn
+
+### Requirement: Words for a new arrow without the row
+While Keep the tool is off, a new connector is selected once it is drawn (see "Back to Select after use" in
+`tool-selection`), and its quick bar SHALL offer the same words under Word.
+
+#### Scenario: Word for a new arrow
+- **WHEN** Keep the tool is off, and the user draws an arrow between two rectangles and picks "reads" under Word in the quick bar
+- **THEN** the arrow shows "reads" on its line

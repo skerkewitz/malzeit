@@ -8,6 +8,9 @@ export interface FieldOwner {
   place(): void;
   /** Ends writing: on Escape, on Enter in a field of one line, and when the focus moves to another part of the page. */
   finish(): void;
+  /** Escape or Enter ended writing; called after `finish`. Not when the focus moved to a control: that
+   * may be about to change what the tool makes, and must not go away. */
+  ended?(): void;
 }
 
 export interface FieldOptions {
@@ -56,6 +59,7 @@ export class EditField {
       if (e.key === "Escape" || (options.oneLine && e.key === "Enter" && !e.isComposing)) {
         e.preventDefault();
         owner.finish();
+        owner.ended?.();
         return;
       }
       if (options.markdownKeys?.()) this.markdownKey(e);

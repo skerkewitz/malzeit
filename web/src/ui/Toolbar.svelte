@@ -9,6 +9,7 @@
   import { TEXT_SIZES, TOOL_KEYS, type Engine, type EngineState, type ShapeEntry, type ToolName } from "../engine";
   import Button from "./Button.svelte";
   import type { IconName } from "./icons";
+  import { KEYS } from "./keys";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
   import { colorName, kindIcon, KINDS, nameOf, noteFills } from "./styleLists";
 
@@ -79,6 +80,18 @@
 </script>
 
 <div class="toolbar ui-panel" role="toolbar" aria-label="Drawing tools">
+  <!-- Not a tool: whether the others stay active after use (tool-selection spec, "Keep the tool"). -->
+  <Button
+    class="keep"
+    tip={{ label: "Keep the tool", key: KEYS.keepTool, detail: state.keepTool ? "On: a tool stays until you pick another" : "Off: back to Select after each object. Pen and eraser always stay" }}
+    icon={state.keepTool ? "lock" : "unlock"}
+    iconSize={18}
+    aria-pressed={state.keepTool}
+    onclick={() => engine.setKeepTool(!state.keepTool)}
+  >
+    <span class="key" aria-hidden="true">{KEYS.keepTool}</span>
+  </Button>
+  <span class="divider"></span>
   {#each groups as group, i (i)}
     {#if i > 0}<span class="divider"></span>{/if}
     {#each group as tool (tool.name)}
@@ -123,7 +136,7 @@
     padding: 4px;
   }
 
-  .toolbar :global(:is(.tool, .chooser)) {
+  .toolbar :global(:is(.tool, .keep, .chooser)) {
     position: relative;
     display: grid;
     place-items: center;
@@ -136,7 +149,7 @@
     cursor: pointer;
   }
 
-  .toolbar :global(.tool) {
+  .toolbar :global(:is(.tool, .keep)) {
     width: 32px;
   }
 
@@ -147,11 +160,11 @@
     color: var(--ui-text-2);
   }
 
-  .toolbar :global(:is(.tool, .chooser):hover) {
+  .toolbar :global(:is(.tool, .keep, .chooser):hover) {
     background: var(--ui-hover);
   }
 
-  .toolbar :global(.tool[aria-pressed="true"]) {
+  .toolbar :global(:is(.tool, .keep)[aria-pressed="true"]) {
     background: var(--ui-accent-soft);
     color: var(--ui-accent);
   }
@@ -165,7 +178,7 @@
     font: var(--ui-key-font);
   }
 
-  :global(.tool[aria-pressed="true"]) .key {
+  :global(:is(.tool, .keep)[aria-pressed="true"]) .key {
     color: var(--ui-accent);
   }
 

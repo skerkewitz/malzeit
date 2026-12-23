@@ -109,10 +109,11 @@ describe("ShapeTool", () => {
     const { connector } = ctx.style();
     ctx.style = () => ({ ...DEFAULT_STYLE, connector: { ...connector, endHead: "none" } });
     drag(new ShapeTool(ctx, "line"), between);
-    expect(ctx.opened).toEqual([]);
+    const words = () => ctx.opened.filter((o) => o.startsWith("words"));
+    expect(words()).toEqual([]);
     ctx.style = () => DEFAULT_STYLE;
     drag(new ShapeTool(ctx, "arrow"), between);
-    expect(ctx.opened).toEqual([`words for ${ctx.ids().at(-1)}`]);
+    expect(words()).toEqual([`words for ${ctx.ids().at(-1)}`]);
   });
 
   it("writes on an arrow and finishes that with the next press, which draws", () => {
@@ -120,7 +121,7 @@ describe("ShapeTool", () => {
     const tool = new ShapeTool(ctx, "arrow");
     tool.write("x");
     drag(tool, [{ x: 200, y: 200 }, { x: 300, y: 200 }]);
-    expect(ctx.opened).toEqual(["text of x", "finished"]);
+    expect(ctx.opened).toEqual(["text of x", "finished", `used ${ctx.ids().at(-1)}`]);
     expect(ctx.ids()).toHaveLength(2);
   });
 

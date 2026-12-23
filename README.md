@@ -46,10 +46,12 @@ only your own machine, `--allow-host <name>` for a name the server should answer
 below is for a server that stays up and that a team shares.
 
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
-drag with the left mouse button. A tool stays active until you pick another. While the pen, the
+drag with the left mouse button. After one object, malzeit goes back to Select with the
+new object selected; the pen and the eraser stay active. The lock at the start of the toolbar, or `Q`, keeps every
+tool active until you pick another, for several objects in a row; the browser remembers it. While the pen, the
 shape tool or the connector tool is active, a row below the toolbar shows its choices: six
 colours and a button for all others, the width and the recognition switch for the pen, the shapes, with a meaning and plain, and Line, Arrow
-and the three routes for connectors, with seven words to put on the arrow just drawn. The menu at the
+and the three routes for connectors, with the lock on also seven words to put on the arrow just drawn. The menu at the
 top left opens, saves and exports boards, inserts a legend, explains what shapes mean, starts a new one and shows malzeit's version, next to the board's name; zoom
 undo and the switches for grid and snapping are at the bottom left, and the inspector on the right shows everything about the
 selection.
@@ -62,7 +64,7 @@ selection.
 | `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it, and one drawn to the edge or the name of a frame to the frame; what an end will stick to is highlighted, for the start already before you press. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar |
 | `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, Square or Circle, which draw equal sides without Shift, or one of eight further shapes for flowcharts; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
-| `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do. After an arrow between two objects, one click in the tool's row puts a word on it, such as "calls" or "reads", and Enter opens it for a word of your own; Word in the quick bar does it for any line or arrow. An arrow starts at whoever acts: "Service reads Database" points to the database |
+| `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do. Word in the quick bar puts a word on it, such as "calls" or "reads", and Enter opens it for a word of your own. With the lock on, the words for an arrow between two objects are in the tool's row. An arrow starts at whoever acts: "Service reads Database" points to the database |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note. New notes read Markdown: while writing, Ctrl+B and Ctrl+I mark the selection bold or italic, and Enter in a list starts the next item |
 | `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline. What a click would remove is faint while the pointer is on it |

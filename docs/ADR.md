@@ -75,7 +75,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HXBF8E1 | [Connectors carry three texts, each a property, placed from the line and in a gap of it](adr/6HXBF8E1-connectors-carry-three-texts-each-a-property.md) | Accepted; amends ADR-6HXAY505 | 2026-12-22 |
 | ADR-6HXBGJKS | [The source editor keeps the browser's text box and draws colours and line numbers behind it, with Mermaid's language package](adr/6HXBGJKS-the-source-editor-keeps-the-browser-s-text-box-and.md) | Accepted | 2026-12-22 |
 | ADR-6HXCGJQ8 | [A mind map name is typed in Markdown, and only bold, italic and code format it](adr/6HXCGJQ8-a-mind-map-name-is-typed-in-markdown-and-only-bold.md) | Accepted | 2026-12-22 |
-| ADR-6HXDHHVG | [Arrows get their meaning from seven words offered in the tool's row, not beside the arrow](adr/6HXDHHVG-arrows-get-their-meaning-from-seven-words-offered.md) | Accepted | 2026-12-22 |
+| ADR-6HXDHHVG | [Arrows get their meaning from seven words offered in the tool's row, not beside the arrow](adr/6HXDHHVG-arrows-get-their-meaning-from-seven-words-offered.md) | Accepted; amended by ADR-6HZZWB72 | 2026-12-22 |
 | ADR-6HXKRWZZ | [The list of specs for a new object type is kept in openspec/config.yaml](adr/6HXKRWZZ-the-list-of-specs-for-a-new-object-type-is-kept-in.md) | Accepted; amends ADR-6HPH4WQX | 2026-12-22 |
 | ADR-6HXW913W | [Every object has four connection points computed from its outline, and ends of connectors snap to them](adr/6HXW913W-every-object-has-four-connection-points-computed.md) | Accepted; amended by ADR-6HY9VH73 | 2026-12-22 |
 | ADR-6HXYHFKM | [A shape keeps its meaning beside its form, and the meaning counts only while the form is its own](adr/6HXYHFKM-a-shape-keeps-its-meaning-beside-its-form-and-the.md) | Accepted; amends ADR-6HPC35GD | 2026-12-22 |
@@ -92,3 +92,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HYGENM0 | [A converted flowchart keeps Mermaid's places and turns and stands beside its diagram, selected and not grouped](adr/6HYGENM0-a-converted-flowchart-keeps-mermaid-s-places-and.md) | Accepted; amended by ADR-6HZFWS02 | 2026-12-23 |
 | ADR-6HYKMZSK | [The board's palette is an entry with one property per colour](adr/6HYKMZSK-the-board-s-palette-is-an-entry-with-one-property.md) | Accepted | 2026-12-23 |
 | ADR-6HZFWS02 | [A shape's text follows its outline until it is given a colour of its own](adr/6HZFWS02-a-shape-s-text-follows-its-outline-until-it-is.md) | Accepted; amends ADR-6HYGENM0 | 2026-12-23 |
+| ADR-6HZZWB72 | [A tool goes back to Select after one use, unless the lock in the toolbar keeps it](adr/6HZZWB72-a-tool-goes-back-to-select-after-one-use-unless.md) | Accepted | 2026-12-23 |
