@@ -3,7 +3,8 @@
 // code block").
 // `keyEdit` says what a key does to the text and its selection, without the DOM; `applyEdit`
 // makes that one step of the text field's own undo (ADR-6HVZZK1N).
-import { fencedIn } from "./markdown";
+import { fencedIn, tablesIn } from "./markdown";
+import { cellsIn } from "./markdownTable";
 import { splitLines } from "./text";
 
 export type WritingKey = "bold" | "italic" | "enter" | "indent" | "outdent";
@@ -80,7 +81,7 @@ interface Op {
 /** Puts or takes away `size` marks (2 for bold, 1 for italic) around each line's part of the selection. */
 function markEdit(text: string, start: number, end: number, size: number): TextEdit | null {
   const code = codeIn(text);
-  const pieces = (start === end ? [{ from: start, to: end }] : piecesOf(text, start, end)).filter((piece) => !code.has(lineOf(text, piece.from)));
+  const pieces = inCells(text, start === end ? [{ from: start, to: end }] : piecesOf(text, start, end)).filter((piece) => !code.has(lineOf(text, piece.from)));
   if (!pieces.length) return null;
   const found = pieces.map((piece) => marksOf(text, piece, size));
   const remove = found.every((f) => f !== null);
@@ -125,6 +126,25 @@ function piecesOf(text: string, start: number, end: number): Piece[] {
     lineStart = next + 1;
   }
   return pieces;
+}
+
+/** `pieces`, each within one line, with those in a table cut at its pipes, since a mark holds within
+ * one cell only, and without those in the line below its header. */
+function inCells(text: string, pieces: Piece[]): Piece[] {
+  if (!text.includes("|")) return pieces;
+  const lines = splitLines(text);
+  const tables = tablesIn(lines, fencedIn(lines));
+  return pieces.flatMap((piece) => {
+    const line = lineOf(text, piece.from);
+    const table = tables.find(({ from, to }) => line >= from && line < to);
+    if (!table) return [piece];
+    if (line === table.from + 1) return [];
+    if (piece.from === piece.to) return [piece];
+    const start = text.lastIndexOf("\n", piece.from - 1) + 1;
+    return cellsIn(lines[line])
+      .map(({ from, to }) => ({ from: Math.max(piece.from, start + from), to: Math.min(piece.to, start + to) }))
+      .filter(({ from, to }) => from < to);
+  });
 }
 
 /** Whether `piece` has bold (`size` 2) or italic (`size` 1) marks, at its own ends or just

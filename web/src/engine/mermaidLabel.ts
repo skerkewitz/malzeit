@@ -30,9 +30,9 @@ export function labelOf(text: string, markdown = false): string {
 const plainLines = (text: string) => splitLines(text.trim()).map((l) => plain(l.trim())).join("<br>");
 
 /** Whether nothing in `rich` shows but text, as when Markdown was only escaped. */
-const isPlain = ({ blocks }: RichText) => blocks.every((b) => b.kind === "code" || (b.kind === "paragraph" && b.spans.every((s) => !s.bold && !s.italic && !s.strike && !s.link)));
+const isPlain = ({ blocks }: RichText) => blocks.every((b) => b.kind === "code" || b.kind === "table" || (b.kind === "paragraph" && b.spans.every((s) => !s.bold && !s.italic && !s.strike && !s.link)));
 
-const textOf = ({ blocks }: RichText) => blocks.flatMap((b) => (b.kind === "code" ? b.lines : b.spans.map((s) => s.text).join(""))).join("\n");
+const textOf = ({ blocks }: RichText) => blocks.flatMap((b) => (b.kind === "code" ? b.lines : b.kind === "table" ? b.typed : b.spans.map((s) => s.text).join(""))).join("\n");
 
 /** `text` as it is read, without the marks of its Markdown. */
 export function wordsOf(text: string, markdown = false): string {
@@ -42,6 +42,8 @@ export function wordsOf(text: string, markdown = false): string {
 
 function linesOf(block: Block): string[] {
   if (block.kind === "code") return block.lines.map(codeLine);
+  // As typed, so that it is a table again when the flowchart is converted back.
+  if (block.kind === "table") return block.typed.map(codeLine);
   const bold = block.kind === "heading";
   return [startOf(block) + marked(bold ? block.spans.map((s) => ({ ...s, bold: true })) : block.spans)];
 }
@@ -50,7 +52,7 @@ function linesOf(block: Block): string[] {
  * or the one after its number. */
 const LINE_START = /^(\d*)([!-/:-@[-`{-~])/;
 
-/** A line of a code block as text, which Mermaid must not read as the start of anything. */
+/** A line of a code block or a table as text, which Mermaid must not read as the start of anything. */
 function codeLine(code: string): string {
   const text = code.trim();
   const start = LINE_START.exec(text);
