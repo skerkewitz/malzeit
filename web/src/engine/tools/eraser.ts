@@ -1,9 +1,10 @@
 // The eraser: removes every object the pointer touches that is neither locked nor a frame; one drag is one undo
-// step.
+// step. Before the press, what it would remove shows faint (eraser spec).
 import type { Placed } from "../board";
 import { isFrame } from "../frames";
 import { Groups } from "../groups";
 import { hits } from "../hit";
+import type { BoardObject } from "../types";
 import type { Point, Tool, ToolContext } from "./tool";
 
 /** How far from an object's line, in screen pixels, the eraser still reaches. */
@@ -16,6 +17,9 @@ const CIRCLE =
 export class EraserTool implements Tool {
   readonly cursor = `url("data:image/svg+xml,${encodeURIComponent(CIRCLE)}") 8 8, crosshair`;
   private drag: { last: Point; removed: Placed[]; original: Map<string, number>; groups: Groups } | null = null;
+  /** Where the pointer rests, and what shows faint for it. */
+  private over: Point | null = null;
+  private faint = "";
 
   constructor(private readonly ctx: ToolContext) {}
 
@@ -50,19 +54,47 @@ export class EraserTool implements Tool {
 
   preview(): void {}
 
+  hover(p: Point): void {
+    this.over = p;
+    this.showFaint();
+  }
+
+  leave(): void {
+    this.over = null;
+    this.showFaint();
+  }
+
+  /** Looked up anew for every drawing, since an undo or someone else can change what is there. */
+  fading(): ReadonlySet<string> {
+    if (!this.over || this.drag) return new Set();
+    const groups = new Groups(this.ctx.board.objects);
+    return new Set(this.ctx.board.objects.filter((o) => this.touches(o, this.over!, groups)).map((o) => o.id));
+  }
+
+  private showFaint(): void {
+    const now = [...this.fading()].join(" ");
+    if (now === this.faint) return;
+    this.faint = now;
+    this.ctx.sceneChanged();
+  }
+
   busy(): boolean {
     return this.drag !== null;
+  }
+
+  /** Whether the eraser at `p` removes `o`. A frame is not erased: it would take all it holds with it
+   * (frames spec). */
+  private touches(o: BoardObject, p: Point, groups: Groups): boolean {
+    return !isFrame(o) && !this.ctx.editing.has(o.id) && !groups.locked(o.id) && hits(o, p.x, p.y, ERASER_REACH / this.ctx.view().zoom, this.ctx.measure);
   }
 
   private eraseAt(p: Point): void {
     if (!this.drag) return;
     const objects = this.ctx.board.objects;
-    const reach = ERASER_REACH / this.ctx.view().zoom;
     let changed = false;
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
-      // A frame is not erased: it would take all it holds with it (frames spec).
-      if (!isFrame(o) && !this.ctx.editing.has(o.id) && !this.drag.groups.locked(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) {
+      if (this.touches(o, p, this.drag.groups)) {
         objects.splice(i, 1);
         this.drag.removed.push({ object: o, index: this.drag.original.get(o.id)! });
         changed = true;

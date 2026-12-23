@@ -1,7 +1,7 @@
 // Browser tests for the pointer-feedback spec, and for what the first press on a connected arrow and a
 // press on its head do (move-and-resize spec).
 import { expect, test, type Board, type BoardObject } from "./fixtures";
-import { LOCKED, NEW_CORNER, NEW_NOTE, SELECT_LESS, SELECT_MORE, SLIDE_TEXT } from "../src/engine/tools/pointers";
+import { LOCKED, NEW_CORNER, NEW_NOTE, NEW_TEXT, SELECT_LESS, SELECT_MORE, SLIDE_TEXT } from "../src/engine/tools/pointers";
 
 /** The picture in a pointer, since the browser writes the rest of it in its own way. */
 const pictureIn = (cursor: string) => /url\("([^"]+)"\)/.exec(cursor)?.[1] ?? cursor;
@@ -165,4 +165,14 @@ test("Take an arrow off a centre; A click on the head: only a drag takes it off"
   expect(taken.end).toBeUndefined();
   expect(taken.start).toMatchObject({ fx: 0.5, fy: 0.5 });
   expect(Math.hypot((taken.x2 as number) - 560, (taken.y2 as number) - 600)).toBeLessThan(10);
+});
+
+test("The pointer with the Text tool: a plus where a click starts a text, none on one it opens", async ({ board, page }) => {
+  await board.press("t");
+  await shows(board, NEW_TEXT, [400, 400]);
+  await board.click(400, 400);
+  await page.keyboard.type("API gateway");
+  await board.press("Escape");
+  await shows(board, "text", [420, 410]);
+  await shows(board, NEW_TEXT, [800, 600]);
 });

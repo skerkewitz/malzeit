@@ -82,6 +82,15 @@ export function adopted(frame: FrameObject, objects: readonly BoardObject[], mea
     .flatMap((u) => u.members.map((before) => ({ before, after: inFrame(before, frame.id) })));
 }
 
+/** What the frames `ids` hold once `op`, already applied to `objects`, has had its effect on them. */
+export function heldAfter(objects: readonly BoardObject[], ids: ReadonlySet<string>, op: Op, measure: Measure): BoardObject[] {
+  const next = new Map(joins(objects, op, measure).map(({ after }) => [after.id, after.frame]));
+  return objects.filter((o) => {
+    const frame = next.has(o.id) ? next.get(o.id) : o.frame;
+    return frame !== undefined && ids.has(frame);
+  });
+}
+
 /** What `op` added or changed, by id, as it was before; null for what it added. */
 function changedBy(op: Op, into: Map<string, BoardObject | null> = new Map()): Map<string, BoardObject | null> {
   if (op.kind === "batch") for (const part of op.ops) changedBy(part, into);

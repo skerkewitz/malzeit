@@ -33,3 +33,5 @@ export const NEW_NOTE = pointer(
   ARROW + `<path d="M15.5 14.5h11v7.5l-3.5 3.5h-7.5z" fill="#ffec99" stroke="#1e1e1e" stroke-width="1.25"/><path d="M21 17v5M18.5 19.5h5" stroke="#1e1e1e" stroke-width="1.5"/>`,
   "copy",
 );
+/** A click starts a new text here. Its middle is where the text begins. */
+export const NEW_TEXT = pointer(32, 11, 14, rimmed("M7.5 5c2 0 3.5 .6 3.5 2 0-1.4 1.5-2 3.5-2M11 7v14M7.5 23c2 0 3.5-.6 3.5-2 0 1.4 1.5 2 3.5 2") + rimmed("M22 16v8M18 20h8", 2), "text");

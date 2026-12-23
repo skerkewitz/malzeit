@@ -1,10 +1,10 @@
 // The Select and Lasso tools: pick objects, move them, resize them, move the ends of a line
 // (selection and move-and-resize specs, design of add-selection).
-import type { Change } from "../board";
+import type { Change, Op } from "../board";
 import { elbowSegmentAt, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
 import { labelAt, placeToWrite, withTextAt } from "../connectorText";
 import { bindTo, followUps, heldOutside, outlinesIn, withBinding } from "../connectors";
-import { isFrame, joins, withContents } from "../frames";
+import { heldAfter, isFrame, joins, withContents } from "../frames";
 import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
 import { definitionOf, keepsRatio } from "../objects";
@@ -92,6 +92,8 @@ export class SelectTool implements Tool {
   private freely = false;
   /** The frames that what is moved would go into now (frames spec). */
   private entered: FrameObject[] = [];
+  /** What the frame being resized will hold, which is marked meanwhile. */
+  private held: BoardObject[] = [];
   /** Where what is dragged lines up now (layout spec). */
   private guides: Guide[] = [];
   private readonly cropping: Cropping;
@@ -254,6 +256,7 @@ export class SelectTool implements Tool {
     this.drag = { kind: "none" };
     this.guides = [];
     this.entered = [];
+    this.held = [];
     const { selection } = this.ctx;
     switch (drag.kind) {
       case "pressed":
@@ -323,6 +326,7 @@ export class SelectTool implements Tool {
     this.drag = { kind: "none" };
     this.guides = [];
     this.entered = [];
+    this.held = [];
     if (drag.kind === "dot") this.connecting.cancel();
     else if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
     else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "label" || drag.kind === "picture") this.restore([drag.original]);
@@ -351,7 +355,7 @@ export class SelectTool implements Tool {
       if (drag.stick.target) drawHighlight(c, drag.stick.target, this.ctx.measure, this.ctx.view().zoom);
       drawPoints(c, drag.stick, this.ctx.measure, this.ctx.view().zoom);
     }
-    for (const frame of this.entered) drawHighlight(c, frame, this.ctx.measure, this.ctx.view().zoom);
+    for (const o of [...this.entered, ...this.held]) drawHighlight(c, o, this.ctx.measure, this.ctx.view().zoom);
     drawGuides(c, this.guides, this.ctx.view().zoom);
     if (drag.kind !== "box" && drag.kind !== "lasso") return;
     c.save();
@@ -936,10 +940,20 @@ export class SelectTool implements Tool {
     const objects = this.ctx.board.objects;
     this.entered = [];
     if (!objects.some(isFrame)) return;
-    const now = new Map(objects.map((o) => [o.id, o] as [string, BoardObject]));
-    const items = originals.flatMap((before) => (now.has(before.id) ? [{ before, after: now.get(before.id)! }] : []));
-    const into = new Set(joins(objects, { kind: "update", items }, this.ctx.measure).map((c) => c.after.frame));
+    const into = new Set(joins(objects, this.changeOf(originals), this.ctx.measure).map((c) => c.after.frame));
     this.entered = objects.filter(isFrame).filter((f) => into.has(f.id));
+  }
+
+  /** Shows what the frames among `originals` will hold if they are let go at this size. */
+  private showHeld(originals: readonly BoardObject[]): void {
+    const frames = new Set(originals.filter(isFrame).map((f) => f.id));
+    this.held = frames.size ? heldAfter(this.ctx.board.objects, frames, this.changeOf(originals), this.ctx.measure) : [];
+  }
+
+  /** The change the drag has made to `originals` so far. */
+  private changeOf(originals: readonly BoardObject[]): Op {
+    const now = new Map(this.ctx.board.objects.map((o) => [o.id, o] as [string, BoardObject]));
+    return { kind: "update", items: originals.flatMap((before) => (now.has(before.id) ? [{ before, after: now.get(before.id)! }] : [])) };
   }
 
   /** What `originals` snap to. Connectors alone line up only with the grid. */
@@ -985,6 +999,7 @@ export class SelectTool implements Tool {
     const resized = (o: BoardObject) => (alone && o.type === "image" && o.fit === "crop" ? windowed(o, placed(o, t)) : transform(o, t));
     this.put(drag.originals.map((o) => this.unbindOutside(resized(o))).map((o) => (o.type === "shape" ? grown(o, this.ctx.measure) : o)));
     this.showGuides(drag.originals, drag.targets);
+    this.showHeld(drag.originals);
   }
 
   private endTo(): void {

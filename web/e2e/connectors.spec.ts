@@ -263,6 +263,8 @@ test.describe("connection points", () => {
     await board.width(width);
     await board.drag(way);
     await board.press("Escape");
+    // Away from the rectangle, which is highlighted under the pointer.
+    await board.page.mouse.move(800, 650);
     await board.frame();
     // The whole left side of the outline is still to be seen.
     for (let y = 310; y <= 450; y += 4) expect(await board.seenAt(399, y, 0), `at ${y}`).toBe("#e03131");
@@ -308,4 +310,34 @@ test.describe("connection points", () => {
     expect(end.fx).toBeCloseTo(0.5, 5);
     expect(end.fy).toBeCloseTo(0, 5);
   });
+});
+
+test("Before the arrow is drawn: the object the start will stick to is highlighted with its points, and not once the pointer is gone", async ({ board, page }) => {
+  await rect(board, 500, 200, 700, 400);
+  await board.press("a");
+  const marked = () => board.selectionPixels(500, 340, 4, 60);
+  await page.mouse.move(200, 600);
+  await expect.poll(marked).toBe(0);
+  await page.mouse.move(560, 260);
+  await expect.poll(marked).toBeGreaterThan(5);
+  // The connection point in the middle of the left side.
+  expect(await board.selectionPixels(500, 300, 6)).toBeGreaterThan(8);
+  await page.mouse.move(200, 600);
+  await expect.poll(marked).toBe(0);
+  await page.mouse.move(560, 260);
+  await expect.poll(marked).toBeGreaterThan(5);
+  await board.press("n");
+  await expect.poll(marked).toBe(0);
+});
+
+test("While the arrow is drawn: what its start sticks to stays highlighted until the release", async ({ board, page }) => {
+  await rect(board, 500, 200, 700, 400);
+  await board.press("a");
+  await page.mouse.move(560, 260);
+  await page.mouse.down();
+  await page.mouse.move(300, 600, { steps: 4 });
+  const marked = () => board.selectionPixels(700, 300, 4, 60);
+  await expect.poll(marked).toBeGreaterThan(5);
+  await page.mouse.up();
+  await expect.poll(marked).toBe(0);
 });
