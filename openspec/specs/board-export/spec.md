@@ -273,6 +273,14 @@ malzeit. Text without a font SHALL name the system's, and an SVG with only such 
 - **WHEN** the user exports a text in Serif, and then a handwritten one with a Cyrillic word in italics and a Greek letter
 - **THEN** the first file carries Serif alone, and the second the handwritten font, upright and italic, and Sans for the Greek letter
 
+### Requirement: Colours of code in an SVG
+Code in colours (see "Colours in a code block" in `formatted-text`) SHALL have the same colours and the same
+background in an SVG and in a PNG as on the board.
+
+#### Scenario: Code in colours in an SVG
+- **WHEN** the user exports a note with a code block in `java` with the line `return 1;` as SVG
+- **THEN** the file holds "return" and "1" as text in two colours, on the solid background
+
 ### Requirement: Tables in an SVG
 A table SHALL be in an SVG as on the board: its cells as SVG text, over a grid drawn as a shape, with its links
 to click. A PNG SHALL show it as the board does.

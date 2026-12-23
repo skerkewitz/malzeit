@@ -210,7 +210,7 @@ class SvgPainter implements Painter {
         this.used.add(r.text, r.font);
         const family = familyOf(r.font);
         const font = `${r.font.bold ? ' font-weight="bold"' : ""}${r.font.italic ? ' font-style="italic"' : ""}${family === common ? "" : ` font-family="${attr(family)}"`}`;
-        const element = `<text x="${n(r.middle ?? r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size, r.font))}" font-size="${n(r.size)}"${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
+        const element = `<text x="${n(r.middle ?? r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size, r.font))}" font-size="${n(r.size)}"${r.color ? ` ${colored("fill", r.color)}` : ""}${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
         return r.link ? `<a href="${attr(r.link)}" target="_blank" rel="noopener noreferrer">${element}</a>` : element;
       }),
       "</g>",

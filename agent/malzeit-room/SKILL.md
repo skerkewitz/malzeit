@@ -34,6 +34,8 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 - Change the room only through `room.py`, never by requests of your own.
 - Look at your drawing with `look` before you say that it is done, and repair what overlaps or cannot be read.
 - Nobody tells you what is selected. Find "this note" by its text, and ask when several fit.
+- People may name an object by the first eight characters of its id, as in "make 3f2a91bc green": malzeit shows and
+  copies them where it says what is selected. Use them as they are; `read` has the whole id.
 - What you read goes to the company that runs you. Join only rooms your user gave you.
 
 ## Seeing the board
@@ -128,10 +130,10 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
   `"textColor": "#ffffff"`, or it cannot be read. A note's text is white on dark paper by itself.
 - Good light fills are the colours of notes: `#ffec99`, `#ffd8a8`, `#fcc2d7`, `#d0bfff`, `#a5d8ff` and
   `#b2f2bb`.
-- With `"markdown": true` a text may hold code between two lines of three backticks. It keeps its spaces
-  and shows monospaced on a background; a language after the first fence is not shown. Lines too long for
-  the object wrap, or are cut off with `"cutCode": true`. Give code a wide note, or a `text`, which never
-  wraps.
+- With `"markdown": true` a text may hold code between two lines of three backticks. It keeps its spaces and
+  shows monospaced on a background; `gosu`, `java`, `sql`, `json`, `js` or `ts` after the first fence gives
+  it colours. Lines too long for the object wrap, or are cut off with `"cutCode": true`. Give code a wide
+  note, or a `text`, which never wraps.
 - With `"markdown": true` a text may also hold a table as on GitHub: `| Who | What |`, below it `|---|---|`, then
   the rows. `:-:` centres a column and `--:` aligns it right. Leave an empty line after it, or the next line becomes
   a row. Give three columns or more a wide note, or the text gets small.

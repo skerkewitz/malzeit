@@ -113,7 +113,9 @@ there is no room above, and inside the board in any case. Popovers and the Merma
 editor open beside their object, to the right, else the left, else below. The source editor leaves
 the board usable: a click beside its diagram or another tool closes it, as with the mind map editor, and
 the text is kept (ADR-6HZZE9HR). After a click on the diagram or on a button the keys go on into its text, so that no
-letter picks a tool by accident. A click on a part of the diagram puts the cursor at its source. While something is
+letter picks a tool by accident. A click on a part of the diagram puts the cursor at its source. Its list of suggestions opens only to finish a word, never
+covers the line being written, and marks no name in advance, so that Enter does not replace a new name with an old one.
+While something is
 drawn, moved, written or the board is panned, the quick bar hides. The quick bar shows only with
 Select and Lasso, which have no row, so it never ends up under the active tool's row.
 
@@ -166,6 +168,13 @@ goes into the group of what it changes, after the row it belongs to: one entry i
 `StyleControls.svelte`, with what the collapsed heading shows of it. The groups are listed in
 `inspectorGroups.svelte.ts`. What is no style of an object, such as Align, Diagram, Image or Frame, has a section of its own
 below the groups.
+
+**The heading says what is selected.** It names one object by its kind, several of one kind by their number,
+and mixed ones as objects, with the kinds in the tooltip. A Mermaid diagram goes by its type with "(Mermaid)", as a
+flowchart can also be drawn with shapes. The start of the ID stands beside the name of one object, small and grey, because
+only few need it: people who tell a coding agent which object they mean. A click copies it. A section below does
+not repeat the name in the heading. The names come from the engine's definition of each type of object, so a new type brings its
+own. A long name takes a second line; the ID and Collapse all keep their places.
 
 **The dots around a shape draw the next one.** A selected shape or note has a dot outside each side, for
 growing a diagram without a change of tool: a click adds a connected copy, a drag a connector. They are on

@@ -1,12 +1,14 @@
-// What each word of a Mermaid source is, and where a part of the drawing is written, from Mermaid's own
-// language package (mermaid-diagrams spec, "Colours in the source editor" and "From the drawing to the source"). Loaded when the source editor opens, and of the
+// What each word of a Mermaid source is, where a part of the drawing is written, and what can stand at the
+// cursor, from Mermaid's own language package (mermaid-diagrams spec, "Colours in the source editor", "From the
+// drawing to the source" and "Suggestions while typing"). Loaded when the source editor opens, and of the
 // languages only those the source uses: all of them would be 2 MB.
 import { createLanguageService, firstPartyFacets } from "@mermaid-js/language-service";
 import type { Token } from "./sourceLines";
+import { choose, examplesAt, type Suggestions } from "./suggestions";
 
-// The empty schema keeps the package from loading its table of Mermaid's settings, which only
-// completions and explanations need (issue #193).
-const service = createLanguageService({ schema: {} });
+// With the first language it also loads its table of Mermaid's settings, for suggestions in the settings
+// at the top of a source.
+const service = createLanguageService();
 
 /** The diagram types whose first line `source` holds, its own and those of diagrams inside it. */
 function typesIn(source: string): string[] {
@@ -47,4 +49,22 @@ export async function placeOf(source: string, part: string): Promise<number | nu
   if (described) return described.start;
   // A place such as ": LinkedIn" in a timeline begins with what separates it.
   return range.start + /^[\s:]*/.exec(source.slice(range.start, range.end))![0].length;
+}
+
+const FLOWCHARTS: ReadonlySet<string | undefined> = new Set(["flowchart", "flowchart-v2", "flowchart-elk"]);
+
+/** What to suggest with the cursor at `offset`; `asked` when the user asked for it. */
+export function suggestionsAt(source: string, offset: number, asked: boolean): Suggestions {
+  const examples = examplesAt(source, offset, asked);
+  if (examples) return examples;
+  let document = service.get("source");
+  if (document?.text !== source) document = service.update("source", source);
+  const line = source.lastIndexOf("\n", offset - 1);
+  if (asked && line >= 0 && FLOWCHARTS.has(document.type) && source.slice(line, offset).trim() === "") {
+    // On a new line of a flowchart the package goes on with the statement above and offers arrows
+    // alone. A semicolon in place of the line break ends that statement and moves nothing.
+    const ended = service.update("line", `${source.slice(0, line)};${source.slice(line + 1)}`).completions(offset);
+    if (ended.length > 0) return choose(ended, source, offset, asked);
+  }
+  return choose(document.completions(offset), source, offset, asked);
 }

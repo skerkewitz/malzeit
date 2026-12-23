@@ -14,6 +14,9 @@ const DIRECTIVES = /%%\{[\s\S]*?\}%%/g;
 /** The first keyword of `source` after settings, directives and comments, which says its type. */
 export const keywordOf = (source: string) => /^\s*(?:%%[^\n]*\n\s*)*([\w-]+)/.exec(source.replace(FRONT, "").replace(DIRECTIVES, ""))?.[1];
 
+/** The word that says which type of diagram `source` is, or "" when there is none. */
+export const diagramKeyword = (source: string): string => keywordOf(source.replace(/\r\n?/g, "\n")) ?? "";
+
 /** Whether `source` is a mind map. */
 export function isMindmap(source: string): boolean {
   return keywordOf(source) === "mindmap";

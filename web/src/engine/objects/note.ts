@@ -1,5 +1,6 @@
 // A sticky note.
 import { colorIn } from "../color";
+import { kindName } from "../kindNames";
 import { noteFormatted, noteLayout, noteTextColor, noteTextTop } from "../note";
 import { drawRich } from "../richText";
 import type { NoteObject } from "../types";
@@ -39,5 +40,6 @@ export const note: ObjectDefinition<NoteObject> = {
   look: "paper",
   keepsRatio: false,
   opens: true,
+  name: () => kindName("sticky note"),
   words: (o) => o.text,
 };

@@ -148,8 +148,8 @@ class CanvasPainter implements Painter {
     const { ctx } = this;
     this.clipped(within);
     ctx.textBaseline = "top";
-    ctx.fillStyle = color;
     for (const run of runs) {
+      ctx.fillStyle = run.color ?? color;
       const font = fontFor(run.size, run.font);
       if (ctx.font !== font) ctx.font = font;
       ctx.fillText(run.text, run.x, run.top + HALF_LEADING * run.size);

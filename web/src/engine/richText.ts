@@ -1,6 +1,8 @@
 // Formatted text: the parsed form a note's Markdown is read into (markdown.ts), and its layout in
 // lines of runs, each run in one font (ADR-6HVXRQRS), for notes, shapes and texts. Links are a span property, drawn underlined (ADR-6HWPPGJK).
 import type { Box } from "./box";
+import { CODE_COLORS, CODE_PAPER, type CodeInk } from "./codeColors";
+import { colouredCode } from "./codeTokens";
 import { opacityOf, withOpacity } from "./color";
 import { layoutTable, type CellAlign } from "./markdownTable";
 import type { Painter, TextRun } from "./painter";
@@ -16,6 +18,8 @@ export interface SpanStyle {
   code?: true;
   /** The address the span links to, already checked by allowedLink (markdown.ts). */
   link?: string;
+  /** What it is in the code of a block that shows in colours (ADR-6J02G2WY). */
+  ink?: CodeInk;
 }
 
 /** A piece of a line's text in one style. */
@@ -77,6 +81,7 @@ export interface LaidRun {
   strike?: true;
   code?: true;
   link?: string;
+  ink?: CodeInk;
 }
 
 /** One line on the screen: its top below the block's top, its height, its font size, its runs. */
@@ -99,6 +104,8 @@ export interface Panel {
   top: number;
   w: number;
   h: number;
+  /** Whether it lies behind code in colours, which needs its own background. */
+  coloured?: true;
 }
 
 export interface RichLayout {
@@ -201,7 +208,8 @@ function wrapPieces(spans: readonly Span[], full: number, base: FontStyle, size:
       breakLine();
     }
     if (w <= width - used) {
-      line.push(...word);
+      // One by one: a long line of code without a blank is a word of more pieces than a call takes.
+      for (const piece of word) line.push(piece);
       used += w;
       continue;
     }
@@ -234,6 +242,7 @@ function runsOf(pieces: readonly Piece[], x: number): LaidRun[] {
       if (p.span.strike) run.strike = true;
       if (p.span.code) run.code = true;
       if (p.span.link) run.link = p.span.link;
+      if (p.span.ink) run.ink = p.span.ink;
       runs.push(run);
     }
     at += p.width;
@@ -272,7 +281,7 @@ function layoutAt(text: RichText, width: number, size: number, align: RichAlign,
     if (block.kind !== "item") closeList();
     if (block.kind === "code") {
       if (block !== text.blocks[0]) top += CODE_GAP * size;
-      const laid = codeAt(block.lines, top, width, size, measure, cutCode);
+      const laid = codeAt(block, top, width, size, measure, cutCode);
       lines.push(...laid.lines);
       panels.push(laid.panel);
       widest = Math.max(widest, laid.panel.w);
@@ -335,10 +344,21 @@ function layoutAt(text: RichText, width: number, size: number, align: RichAlign,
   return { size, lines, panels, rules, ...(tight ? { tight } : {}), width: widest, height: top };
 }
 
+type CodeBlock = Extract<Block, { kind: "code" }>;
+const inks = new WeakMap<CodeBlock, Span[][] | null>();
+
+/** The lines of `block` in the colours of its language, or null without any; kept per block, as a
+ * layout that shrinks to fit sets the same block at many sizes. */
+function inked(block: CodeBlock): Span[][] | null {
+  let lines = inks.get(block);
+  if (lines === undefined) inks.set(block, (lines = colouredCode(block.language, block.lines)));
+  return lines;
+}
+
 /** A code block at `top` in an area `width` wide, `size` being that of the text around it. Its spaces
  * stay, and a line that wraps goes on a little further in than it starts; with `cut` none wraps. The
  * panel is as wide as the code needs, and at most the area. */
-function codeAt(code: readonly string[], top: number, width: number, size: number, measure: Measure, cut: boolean): { lines: LaidLine[]; panel: Panel } {
+function codeAt(block: CodeBlock, top: number, width: number, size: number, measure: Measure, cut: boolean): { lines: LaidLine[]; panel: Panel } {
   const codeSize = CODE_SCALE * size;
   const height = LINE_HEIGHT * codeSize;
   const padding = CODE_PADDING * size;
@@ -347,11 +367,12 @@ function codeAt(code: readonly string[], top: number, width: number, size: numbe
   const lines: LaidLine[] = [];
   let widest = 0;
   let y = top + padding;
+  const coloured = inked(block);
   // A block without a line shows as an empty one.
-  for (const text of code.length ? code : [""]) {
+  for (const [n, text] of (block.lines.length ? block.lines : [""]).entries()) {
     const indent = measure(/^ */.exec(text)![0], codeSize, font);
     const hang = Math.min(indent + CODE_HANG * codeSize, MAX_HANG * room);
-    wrapPieces([{ text }], cut ? Infinity : room, font, codeSize, measure, hang).forEach((pieces, i) => {
+    wrapPieces(coloured?.[n] ?? [{ text }], cut ? Infinity : room, font, codeSize, measure, hang).forEach((pieces, i) => {
       const x = i ? hang : 0;
       const line: LaidLine = { top: y, height, size: codeSize, runs: runsOf(pieces, padding + x) };
       const right = x + widthOf(pieces);
@@ -361,7 +382,7 @@ function codeAt(code: readonly string[], top: number, width: number, size: numbe
       y += height;
     });
   }
-  return { lines, panel: { x: 0, top, w: Math.min(width, widest + 2 * padding), h: y + padding - top } };
+  return { lines, panel: { x: 0, top, w: Math.min(width, widest + 2 * padding), h: y + padding - top, ...(coloured && { coloured: true as const }) } };
 }
 
 /**
@@ -403,7 +424,7 @@ export function drawRich(painter: Painter, { layout, family, x, top, within }: P
   for (const panel of layout.panels) {
     const y = top + panel.top;
     const h = Math.min(panel.h, bottom - y);
-    if (h > 0) painter.path(polySegs(boxCorners(x + panel.x, y, panel.w, h), true), { fill: codeBackground(color) });
+    if (h > 0) painter.path(polySegs(boxCorners(x + panel.x, y, panel.w, h), true), { fill: panel.coloured ? CODE_PAPER : codeBackground(color) });
   }
   // One path, so that a see-through line is no darker where it crosses another.
   const grid = layout.rules.flatMap((rule) => {
@@ -419,7 +440,7 @@ export function drawRich(painter: Painter, { layout, family, x, top, within }: P
     if (shown && line.marker) drawMarker(painter, line.marker, x, y, size, color, runs);
     for (const run of line.runs) {
       if (run.code && shown) painter.path(polySegs(boxCorners(x + run.x - 0.15 * size, y + 0.1 * line.height, run.width + 0.3 * size, 0.8 * line.height), true), { fill: codeBackground(color) });
-      if (run.text.trim() !== "") (line.cut ? cut : runs).push({ text: run.text, x: x + run.x, top: y, size, font: run.font, ...(run.link ? { link: run.link } : {}), ...(line.centred && line.runs.length === 1 ? { middle: x + run.x + run.width / 2 } : {}) });
+      if (run.text.trim() !== "") (line.cut ? cut : runs).push({ text: run.text, x: x + run.x, top: y, size, font: run.font, ...(run.link ? { link: run.link } : {}), ...(run.ink ? { color: CODE_COLORS[run.ink] } : {}), ...(line.centred && line.runs.length === 1 ? { middle: x + run.x + run.width / 2 } : {}) });
       if (run.strike && shown) underline(painter, x + run.x, y, run.width, size, STRIKE_AT, color);
       if (run.link && shown) underline(painter, x + run.x, y, run.width, size, UNDERLINE_AT, color);
     }

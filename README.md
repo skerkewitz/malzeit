@@ -200,8 +200,10 @@ green), again with a button for all others; picking one while a note is open rec
 say whether a note reads its text as Markdown: bold, italic, strikethrough, inline code,
 headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`), code blocks, tables and links, aligned left.
 Lines between two lines of three backticks are a code block: monospaced, with their spaces, and with no
-Markdown read in them. A language after the first backticks is not shown. In a block Enter keeps the indent,
-and Tab and Shift+Tab change it. Long lines of code wrap; with Cut off in the inspector they end at the edge.
+Markdown read in them. A language after the first backticks, as in ` ```java `, gives the code
+colours: `gosu`, `java`, `sql`, `json`, `js` and `ts` are known. The name itself is not shown. In a
+block Enter keeps the indent, and Tab and Shift+Tab change it. Long lines of code wrap; with Cut off
+in the inspector they end at the edge.
 A table is written as on GitHub, with pipes between the cells and a line of hyphens below the header, where
 colons align a column (`:--`, `:-:`, `--:`). Its columns follow their content and wrap where there is no room.
 A link is `[text](address)` or a web address written out (`https://…` or `www.…`); only `http`,
@@ -250,7 +252,11 @@ cursor at its place in the source, or double-click it to open the editor there. 
 has an error, the board keeps the last drawing and the editor shows Mermaid's message with the
 line. The editor numbers the lines, marks the one with the cursor and, in red, the one Mermaid's
 message names, and colours keywords, names, texts, arrows and brackets, also in a diagram inside
-another one. Every diagram type Mermaid offers works, drawn in the system's font.
+another one. While you type, it suggests keywords, arrows and names used in the diagram, each with a
+short explanation: the arrow keys choose, Tab or Enter takes one, Escape closes the list. Ctrl+Space or
+Suggest shows everything that fits at the cursor, such as the brackets for the shapes of a flowchart's box, and
+an empty source offers the diagram types with an example each.
+Every diagram type Mermaid offers works, drawn in the system's font.
 The inspector gives the selected diagrams one of three looks: Board, which new diagrams have, with
 malzeit's colours; Mermaid, with those of Mermaid's website; and Plain, black on white. A diagram
 from an older malzeit is Plain until you change it. To colour a single part, write a style line into
@@ -393,6 +399,9 @@ A coding agent such as Claude Code can join a room as one more person. You ask i
 example "draw the states of the selection on the board" or "turn the note about the release into
 Markdown", and everyone in the room sees what it draws. malzeit itself holds no AI
 ([ADR-6HYG7N48](docs/adr/6HYG7N48-a-coding-agent-joins-a-room-from-outside-through-a.md)).
+
+To name one exact object, select it: the inspector shows the first eight characters of its ID beside what it is, and a
+click copies them. Then say "make 3f2a91bc green".
 
 The folder `agent/malzeit-room` in the unpacked zip is all it needs, with Python 3.9 or later. For Claude Code, copy
 it to your skills:

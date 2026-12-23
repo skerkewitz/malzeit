@@ -45,6 +45,8 @@ export interface TextRun {
   top: number;
   size: number;
   font: FontStyle;
+  /** Its colour, when it is not that of the text it belongs to. */
+  color?: string;
   /** The checked address the run links to; the SVG makes it a link (ADR-6HWPPGJK). */
   link?: string;
   /** The middle of a run that is a centred line by itself. The SVG centres the text there, so it
@@ -64,7 +66,7 @@ export interface Painter {
   /** A sheet of paper with a soft shadow, which does not show through see-through paper. */
   paper(box: Box, color: string): void;
   text(block: TextBlock): void;
-  /** Pieces of text, each in its own font, in `color`; what sticks out of `within`, if given, is
+  /** Pieces of text, each in its own font, in `color` or its own colour; what sticks out of `within`, if given, is
    * cut off. */
   runs(runs: readonly TextRun[], color: string, within?: Box): void;
   diagram(o: MermaidObject): void;

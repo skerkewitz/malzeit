@@ -1,5 +1,6 @@
 // Text written straight on the board.
 import { corners, distanceToBox } from "../box";
+import { kindName } from "../kindNames";
 import { drawRich } from "../richText";
 import { splitLines } from "../text";
 import { textBox, textFormatted } from "../textObject";
@@ -35,5 +36,6 @@ export const text: ObjectDefinition<TextObject> = {
   holdsEnds: true,
   keepsRatio: true,
   opens: true,
+  name: () => kindName("text"),
   words: (o) => o.text,
 };

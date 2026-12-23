@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { openFile, save } from "./files";
 import { type Board, type BoardObject, expect, test, toolbar } from "./fixtures";
+import { CODE_COLORS } from "../src/engine/codeColors";
 import { FORMAT_VERSION } from "../src/engine/format";
 
 const fonts = (board: Board, place = board.inspector()) => place.getByRole("group", { name: "Font", exact: true });
@@ -246,6 +247,12 @@ test("Fonts in an SVG: only the files its text is set in, and it shows the same 
   }, svg);
   await other.close();
   expect(width).toBeCloseTo(await measured(page, "Plan ", '"Shantell Sans"'), 0);
+  // Code in colours: its runs are in the mono font, whose second file has the letters of the comment.
+  await open(board, [{ ...OLD, font: "serif", text: "```java\nreturn 1; // план\n```", markdown: true }]);
+  await expect.poll(async () => (await board.objects())[0]?.font).toBe("serif");
+  const code = await svgOf();
+  expect(faces(code)).toEqual(["JetBrains Mono normal", "JetBrains Mono normal"]);
+  expect(code).toMatch(new RegExp(`<text [^>]*fill="${CODE_COLORS.comment}"[^>]*font-family="'JetBrains Mono'[^>]*>// план<`));
 });
 
 /** Opens malzeit with the kept `objects` while the fonts do not come, until the function it returns is

@@ -166,6 +166,35 @@ describe("code blocks", () => {
     expect(texts(layoutRich(parseMarkdown("aaaaaa bbbbbb"), 50, 100, 10, "shrink", measure, "left", true))).toEqual(["aaaaaa", "bbbbbb"]);
   });
 
+  it("show in the colours of a known language, wrapped or not, on a background of their own", () => {
+    const l = layout("```java\n  return \"a b\"; // cd\n```", 96);
+    expect(l.panels[0].coloured).toBe(true);
+    expect(texts(l)).toEqual(['  return "a b"; //', "cd"]);
+    expect(l.lines.map((line) => line.runs.map((r) => [r.text, r.ink]))).toEqual([
+      [["  return ", "keyword"], ['"a b"', "text"], ["; ", "plain"], ["//", "comment"]],
+      [["cd", "comment"]],
+    ]);
+    // The colours move nothing.
+    const plain = layout("```\n  return \"a b\"; // cd\n```", 96);
+    expect(texts(plain)).toEqual(texts(l));
+    expect(plain.lines.map((line) => line.top)).toEqual(l.lines.map((line) => line.top));
+    expect(plain.panels[0].coloured).toBeUndefined();
+    expect(plain.lines[0].runs[0].ink).toBeUndefined();
+  });
+
+  it("take a long line without a blank", () => {
+    const json = "[" + '"a":1,'.repeat(100_000) + "]";
+    const l = layoutRich(parseMarkdown("```json\n" + json + "\n```"), 100, Infinity, 10, "grow", measure, "left", true);
+    expect(texts(l)).toEqual([json]);
+  });
+
+  it("lay out 2000 lines in a note in a moment", () => {
+    const text = parseMarkdown("```ts\n" + 'export const a = `x ${b}` + "c"; // d\n'.repeat(2000) + "```");
+    const start = performance.now();
+    layoutRich(text, 168, 168, 32, "shrink", measure);
+    expect(performance.now() - start).toBeLessThan(5000);
+  });
+
   it("reach as far as the widest line where nothing wraps", () => {
     const l = layoutRich(parseMarkdown("a much longer line\n```\nx\n```"), Infinity, Infinity, 10, "overflow", measure);
     expect([l.width, l.panels[0].w]).toEqual([90, 90]);
@@ -262,5 +291,31 @@ describe("columnWidths", () => {
     expect(columnWidths([100, 300], [5, 5], 200)).toEqual({ widths: [50, 150], tight: false });
     expect(columnWidths([20, 180], [20, 5], 100)).toEqual({ widths: [20, 80], tight: false });
     expect(columnWidths([100, 300], [100, 100], 100)).toEqual({ widths: [50, 50], tight: true });
+  });
+});
+
+describe("a table and code in one text", () => {
+  const code = "```java\nreturn 1;\n```";
+  const table = "| ab | c |\n|----|---|\n| de | `return` |";
+
+  it("keep their own look, whichever comes first", () => {
+    for (const text of [`${code}\n${table}`, `${table}\n\n${code}`]) {
+      const l = layout(text, 300);
+      const inks = l.lines.flatMap((line) => line.runs.map((r) => [r.text, r.ink]));
+      // The code of a cell belongs to no block, so it has no colours.
+      expect(inks).toContainEqual(["return ", "keyword"]);
+      expect(inks).toContainEqual(["return", undefined]);
+      expect(l.panels.map((p) => p.coloured)).toEqual([true]);
+      const [panel] = l.panels;
+      expect(l.rules.length).toBeGreaterThan(0);
+      for (const rule of l.rules) expect(rule.y + rule.h <= panel.top || rule.y >= panel.top + panel.h).toBe(true);
+    }
+  });
+
+  it("shrink together until both fit", () => {
+    const l = layoutRich(parseMarkdown(`${code}\n${table}\n\n${code}\n${table}`), 168, 168, 32, "shrink", measure);
+    expect(l.size).toBeLessThan(32);
+    expect(l.height).toBeLessThanOrEqual(168);
+    expect(l.panels.map((p) => p.coloured)).toEqual([true, true]);
   });
 });

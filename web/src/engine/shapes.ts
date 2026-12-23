@@ -4,6 +4,7 @@
 // (ADR-6HVT8MTV).
 import { boxOf, type Box } from "./box";
 import { fontsReady } from "./fontsReady";
+import { kindName, type KindName } from "./kindNames";
 import { layoutCache } from "./layoutCache";
 import { formattedText } from "./markdown";
 import { polySegs, sample, type Seg } from "./path";
@@ -14,26 +15,26 @@ import type { Corners, FlowKind, FormMeaning, ShapeEntry, ShapeKind, ShapeObject
 
 /** The plain entries of the chooser in the order it shows them; the rounded box and Square are
  * rectangles, Circle an ellipse (shape-tools spec, "Square and Circle"). */
-export const SHAPE_KINDS: readonly { kind: ShapeEntry; name: string }[] = [
+export const SHAPE_KINDS: readonly { kind: ShapeEntry; name: string; many?: string }[] = [
   { kind: "rect", name: "Rectangle" },
   { kind: "square", name: "Square" },
   { kind: "ellipse", name: "Ellipse" },
   { kind: "circle", name: "Circle" },
   { kind: "diamond", name: "Diamond" },
-  { kind: "roundrect", name: "Rounded box" },
+  { kind: "roundrect", name: "Rounded box", many: "rounded boxes" },
   { kind: "cylinder", name: "Cylinder" },
   { kind: "cloud", name: "Cloud" },
 ];
 
 /** The other shapes of a flowchart, under "More shapes" (shape-tools spec, "More shapes"); each
  * sentence says what it usually stands for there, which the board does not hold it to. */
-export const MORE_SHAPES: readonly { kind: FlowKind; name: string; says?: string }[] = [
+export const MORE_SHAPES: readonly { kind: FlowKind; name: string; many?: string; says?: string }[] = [
   { kind: "hexagon", name: "Hexagon", says: "In a flowchart often a preparation" },
-  { kind: "parallelogram-right", name: "Parallelogram right", says: "In a flowchart often input or output" },
-  { kind: "parallelogram-left", name: "Parallelogram left", says: "In a flowchart often input or output" },
+  { kind: "parallelogram-right", name: "Parallelogram right", many: "parallelograms right", says: "In a flowchart often input or output" },
+  { kind: "parallelogram-left", name: "Parallelogram left", many: "parallelograms left", says: "In a flowchart often input or output" },
   { kind: "trapezoid", name: "Trapezoid", says: "In a flowchart often a priority" },
-  { kind: "trapezoid-down", name: "Trapezoid upside down", says: "In a flowchart often a manual step" },
-  { kind: "double-box", name: "Double-sided box", says: "In a flowchart often a subprocess, described elsewhere" },
+  { kind: "trapezoid-down", name: "Trapezoid upside down", many: "trapezoids upside down", says: "In a flowchart often a manual step" },
+  { kind: "double-box", name: "Double-sided box", many: "double-sided boxes", says: "In a flowchart often a subprocess, described elsewhere" },
   { kind: "double-circle", name: "Double circle", says: "In a flowchart often the end" },
   { kind: "flag", name: "Notched flag" },
 ];
@@ -47,6 +48,8 @@ export interface Example {
 export interface Meaning {
   kind: ShapeEntry;
   name: string;
+  /** Several of them, where an "s" at the end is not enough. */
+  many?: string;
   /** What it stands for, in one sentence without its full stop. */
   says: string;
   /** The text of the example in the help. */
@@ -58,7 +61,7 @@ export const SHAPE_MEANINGS: readonly { name: string; shapes: readonly Meaning[]
   {
     name: "What happens",
     shapes: [
-      { kind: "start", name: "Start / end", says: "Where the flow begins or ends", example: "Order received" },
+      { kind: "start", name: "Start / end", many: "start / end shapes", says: "Where the flow begins or ends", example: "Order received" },
       { kind: "step", name: "Step", says: "Something that is done", example: "Pack the order" },
       { kind: "decision", name: "Decision", says: "A question; each arrow that leaves it is an answer", example: "In stock?" },
     ],
@@ -66,7 +69,7 @@ export const SHAPE_MEANINGS: readonly { name: string; shapes: readonly Meaning[]
   {
     name: "What exists",
     shapes: [
-      { kind: "person", name: "Person", says: "Someone who takes part", example: "Customer" },
+      { kind: "person", name: "Person", many: "person shapes", says: "Someone who takes part", example: "Customer" },
       { kind: "system", name: "System", says: "A program or service that does something", example: "Shop" },
       { kind: "store", name: "Data store", says: "Where data is kept", example: "Orders" },
       { kind: "document", name: "Document", says: "Something written that is read or passed on", example: "Invoice" },
@@ -105,7 +108,13 @@ export function meaningOf(o: Pick<ShapeObject, "shape" | "radius" | "meaning">):
   return o.shape === shape && (shape !== "rect" || cornersOf(o).every((r) => r === radius)) ? o.meaning : null;
 }
 
-const ENTRIES: ReadonlySet<unknown> = new Set([...SHAPE_KINDS, ...MORE_SHAPES, ...SHAPE_MEANINGS.flatMap((m) => m.shapes)].map((k) => k.kind));
+const ENTRIES: ReadonlyMap<unknown, { name: string; many?: string }> = new Map([...SHAPE_KINDS, ...MORE_SHAPES, ...SHAPE_MEANINGS.flatMap((m) => m.shapes)].map((k) => [k.kind, k]));
+
+/** What a shape of the chooser's entry `entry` is called, by the name the chooser has for it. */
+export function shapeName(entry: ShapeEntry): KindName {
+  const { name, many } = ENTRIES.get(entry)!;
+  return kindName(name[0].toLowerCase() + name.slice(1), many);
+}
 
 export function isShapeEntry(v: unknown): v is ShapeEntry {
   return ENTRIES.has(v);
