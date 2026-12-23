@@ -1,6 +1,6 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
-import { applyOp, Board, touchedIds, type Change, type Op } from "./board";
+import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
 import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
@@ -170,6 +170,16 @@ export interface Area {
   y: number;
   w: number;
   h: number;
+}
+
+/** Who writes the source being edited. What was typed reaches the board after a pause, so the engine
+ * asks for the rest before anything reads the board or ends the edit. */
+export interface SourceWriter {
+  /** Hands over the text the board does not have yet, once; null when it has all of it. */
+  take(): string | null;
+  /** The edit is over, whatever ended it, with all that was typed on the board; also when the
+   * diagram cannot be edited. */
+  ended(): void;
 }
 
 type DiagramEditorListener = (id: string, at: Point | null) => void;
@@ -378,8 +388,10 @@ export interface Engine {
    * coordinates, or null when it leaves it, for the tooltip (formatted-text spec, "Opening a
    * link" and "What the pointer shows on a box"). */
   onTargetHover(listener: (hover: TargetHover | null) => void): () => void;
-  /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. */
-  editSource(id: string): void;
+  /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. Undo,
+   * exporting, a new object and others end the edit too, which `writer` is told. A change to the
+   * diagram itself meanwhile, such as moving it, stands between two steps of the edit. */
+  editSource(id: string, writer?: SourceWriter): void;
   /** Sets the source of the diagram being edited; the board shows it once Mermaid drew it. */
   setSource(source: string): void;
   /** Sets the source of the diagram being edited once Mermaid drew it, together with its size
@@ -763,9 +775,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   /** Records `op`, already applied, and tells everyone. */
   function record(op: Op): void {
     if (!fontsReady()) for (const id of touchedIds(op)) changedWithoutFonts.add(id);
+    // Recording shows the shared object again, so the open edit of the same one is recorded first.
+    if (edit.id !== null && touchedIds(op).has(edit.id)) {
+      const typed = writer?.take() ?? null;
+      const soFar = edit.split(op, (o) => (typed === null ? o : diagrams.withSource(o, typed)));
+      if (soFar) changed(board.record(soFar));
+    }
     changed(board.record(op));
     boardChanged();
     notifyBoard();
+    if (edit.id !== null && !objectById(edit.id)) endEdit();
   }
 
   /** The add `op` with a place above every object that was brought to the front, so that what
@@ -1015,8 +1034,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** The edit of a diagram's source or an image's name and description. */
   const edit = new EditSession(board.objects, measure);
+  /** Who writes the source being edited, when it is typed. */
+  let writer: SourceWriter | null = null;
 
-  const diagrams = createBoardDiagrams({ board, edit, show: liveChange, sceneChanged, stateChanged: emitState });
+  const diagrams = createBoardDiagrams({ board, edit, show: liveChange, amend, sceneChanged, stateChanged: emitState });
   /** Resolves once the diagram or image `o` is drawn, or cannot be. */
   const doneDrawing = (o: MermaidObject | ImageObject): Promise<unknown> => (o.type === "mermaid" ? diagrams.whenDone(o.source) : images.pictures.whenSettled(o.picture));
   const images = createBoardImages({
@@ -1046,13 +1067,32 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     emitState();
   }
 
+  /** Records `change` as a part of `step`, recorded earlier. */
+  function amend(step: Step, change: Change): void {
+    const patches = board.amend(step, { kind: "update", items: [change] });
+    if (!patches.length) return;
+    changed(patches);
+    boardChanged();
+    notifyBoard();
+  }
+
   /** Starts editing the fields of the object `id`, when it is of type `type`. */
-  function beginEdit(id: string, type: BoardObject["type"]): void {
-    if (edit.id === id) return;
+  function beginEdit(id: string, type: BoardObject["type"], by: SourceWriter | null = null): void {
+    if (edit.id === id && !writer && !by) return;
     endEdit();
-    if (objectById(id)?.type !== type || new Groups(board.objects).locked(id)) return;
+    if (objectById(id)?.type !== type || new Groups(board.objects).locked(id)) {
+      by?.ended();
+      return;
+    }
     tool.finish?.();
     edit.begin(id);
+    writer = by;
+  }
+
+  /** Puts what was typed into the source being edited on the board, without waiting for the pause. */
+  function takeTyped(): void {
+    const typed = writer?.take() ?? null;
+    if (typed !== null) diagrams.setSource(typed);
   }
 
   function revertEdit(): void {
@@ -1065,17 +1105,24 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function endEdit(): void {
     if (edit.id === null) return;
+    takeTyped();
+    const by = writer;
+    writer = null;
+    const sizeLater = diagrams.sizeLater();
     const op = edit.end();
     diagrams.dropUnused();
-    if (!op) {
-      settle();
-      return;
-    }
-    record(op);
+    if (op) {
+      record(op);
+      const step = board.lastStep();
+      if (step) sizeLater?.(step);
+    } else settle();
+    by?.ended();
   }
 
   /** Adds `added` at the end of the board as one step and selects only them, with Select. */
   function addSelected(added: BoardObject[]): void {
+    // The new selection closes the source editor; its step comes before this one.
+    if (writer) endEdit();
     setTool("select");
     // Not through `run`: a paste that had to wait for Mermaid lands also while a drag goes on.
     const op = add(board.objects, added);
@@ -1094,6 +1141,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     style: () => style,
     dragging: () => gesture.kind !== "none",
     finishWriting: () => tool.finish?.(),
+    takeTyped,
     placeFor,
     addSelected,
     addFiles: images.addFiles,
@@ -1655,7 +1703,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       targetListeners.add(listener);
       return () => targetListeners.delete(listener);
     },
-    editSource: (id) => beginEdit(id, "mermaid"),
+    editSource: (id, by) => beginEdit(id, "mermaid", by),
     setSource: diagrams.setSource,
     drawSource: diagrams.drawSource,
     revertEdit,

@@ -68,6 +68,15 @@ export function touchedIds(op: Op, into: Set<string> = new Set()): Set<string> {
   return into;
 }
 
+/** The objects an operation removes or changes, as they were before it, by id. */
+export function beforesOf(op: Op, into: Map<string, BoardObject> = new Map()): Map<string, BoardObject> {
+  const keep = (o: BoardObject) => into.has(o.id) || into.set(o.id, o);
+  if (op.kind === "batch") for (const inner of op.ops) beforesOf(inner, into);
+  else if (op.kind === "update") for (const c of op.items) keep(c.before);
+  else if (op.kind === "remove") for (const p of op.items) keep(p.object);
+  return into;
+}
+
 /** `inverse` without what would take the grid's or the palette's entry off the board: undoing the change
  * that made it takes back what that change set, and not what others set since. */
 const ownInverse = (inverse: Patch[]): Patch[] => inverse.filter((p) => !("remove" in p && (p.remove === GRID_ID || p.remove === PALETTE_ID)));
@@ -81,6 +90,9 @@ export function placesOf(objects: readonly BoardObject[], ids: Iterable<string>)
   });
   return items;
 }
+
+/** A recorded change that can be undone. */
+export type Step = readonly Patch[];
 
 /** What a board received from a room took away from a gesture in progress. */
 export interface Received {
@@ -138,6 +150,22 @@ export class Board {
       for (const id of this.follow()) ids.add(id);
     }
     this.settle(ids);
+    return patches;
+  }
+
+  /** The step recorded last, for `amend`; undefined when there is none. */
+  lastStep(): Step | undefined {
+    return this.undoStack.at(-1);
+  }
+
+  /** Records `op` as a part of `step`, so that undoing that takes back both. Returns its patches, empty
+   * when the step is no longer among those that can be undone. */
+  amend(step: Step, op: Op): Patch[] {
+    const own = this.undoStack.find((s) => s === step);
+    const patches = own ? patchesOf(op, this.shared) : [];
+    if (!own || !patches.length) return [];
+    own.unshift(...ownInverse(applyPatches(this.shared, patches).inverse));
+    this.settle(new Set([...patchedIds(patches), ...this.follow()]));
     return patches;
   }
 

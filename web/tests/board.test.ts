@@ -98,6 +98,39 @@ function fromOthers(board: Board, patches: Patch[]): BoardObject[] {
   return shared;
 }
 
+describe("a change that belongs to an earlier step", () => {
+  const widen = (board: Board, width: number): Op => ({ kind: "update", items: [{ before: board.objects[0], after: w(board.objects[0], { width }) }] });
+
+  it("is undone and redone with it, also after another step", () => {
+    const board = new Board();
+    board.replace([line("a")]);
+    board.commit({ kind: "update", items: [{ before: board.objects[0], after: w(board.objects[0], { color: "#f00" }) }] });
+    const step = board.lastStep()!;
+    board.commit({ kind: "add", items: [{ object: line("b"), index: 1 }] });
+    expect(board.amend(step, widen(board, 9))).toEqual([{ set: "a", props: { width: 9 } }]);
+    expect(board.objects[0]).toMatchObject({ color: "#f00", width: 9 });
+    board.undo();
+    expect(board.objects).toMatchObject([{ id: "a", color: "#f00", width: 9 }]);
+    board.undo();
+    expect(board.objects).toEqual([line("a")]);
+    expect(board.canUndo).toBe(false);
+    board.redo();
+    expect(board.objects[0]).toMatchObject({ color: "#f00", width: 9 });
+  });
+
+  it("is left out once the step is undone", () => {
+    const board = new Board();
+    board.commit({ kind: "add", items: [{ object: line("a"), index: 0 }] });
+    const step = board.lastStep()!;
+    board.commit(widen(board, 5));
+    board.undo();
+    board.undo();
+    board.commit({ kind: "add", items: [{ object: line("a"), index: 0 }] });
+    expect(board.amend(step, widen(board, 9))).toEqual([]);
+    expect(board.objects).toEqual([line("a")]);
+  });
+});
+
 describe("history over others' changes", () => {
   it("records a recolour as the changed property only", () => {
     const board = new Board();

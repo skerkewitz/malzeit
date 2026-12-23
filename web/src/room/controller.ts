@@ -321,7 +321,8 @@ export class RoomController {
    * stays as it is, and a dialog asks how to go on: with the copy or the own board, or by a
    * reload, which brings the newer malzeit from the server. */
   private ended(phase: "gone" | "outdated", id: string): void {
-    if (phase === "outdated") this.page.engine().finishWriting();
+    // What is still being written goes into the copy, or to the room after the reload.
+    this.page.engine().finishWriting();
     this.boardKeeper.flush();
     if (phase === "gone") this.pictureSource(null);
     this.session = null;

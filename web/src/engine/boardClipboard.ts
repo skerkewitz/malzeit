@@ -29,6 +29,8 @@ export interface BoardClipboardContext {
   /** Whether a drag is in progress, during which nothing is copied or pasted. */
   dragging(): boolean;
   finishWriting(): void;
+  /** Brings what is being typed into a diagram's source to the board. */
+  takeTyped(): void;
   /** Where on the board pasted things go. */
   placeFor(): [number, number];
   addSelected(added: BoardObject[]): void;
@@ -53,6 +55,7 @@ export function createBoardClipboard(context: BoardClipboardContext): BoardClipb
 
   /** The objects `ids` and what the frames among them hold, in drawing order. */
   function wholeObjects(ids: Iterable<string>): BoardObject[] {
+    context.takeTyped();
     const all = withContents(board.objects, ids);
     return board.objects.filter((o) => all.has(o.id));
   }
