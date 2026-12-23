@@ -3,7 +3,7 @@
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 import { pastePicture } from "./pictures";
 
-test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+test.use({ permissions: ["clipboard-read", "clipboard-write"], keepTool: false });
 
 const RED = "#e03131";
 const BLACK = "#1e1e1e";

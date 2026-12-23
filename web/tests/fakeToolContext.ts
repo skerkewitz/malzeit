@@ -98,8 +98,8 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
       opened.push(`frame name ${id}`);
       return writer;
     },
-    selectNew(id) {
-      opened.push(`selected ${id}`);
+    used(id) {
+      opened.push(`used ${id}`);
     },
     openLink(href) {
       opened.push(`link ${href}`);

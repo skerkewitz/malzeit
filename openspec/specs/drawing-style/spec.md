@@ -48,7 +48,7 @@ they were chosen. They SHALL NOT change objects already on the board, except sel
 through the note tool and back.
 
 #### Scenario: Change colour after drawing
-- **WHEN** the user draws a rectangle in black and then picks blue
+- **WHEN** Keep the tool is on (`tool-selection`), the user draws a rectangle in black and then picks blue
 - **THEN** the rectangle stays black, and the next object is blue
 
 #### Scenario: Switch tools
