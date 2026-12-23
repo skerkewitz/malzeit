@@ -78,7 +78,7 @@ colour, is a button that opens a small panel below it (above it when there is no
 closes after the pick. A colour's panel is the palette: three rows of six colours, the ones used
 last, and Custom… for the picker, which takes the palette's place. A pick from the palette is one
 click. The picker stays open for several tries, the board follows, and closing it makes one change
-of them. Where a few colours stand side by side, one more button after them opens the same palette;
+of them. The loupe is in the picker, beside the hex value, since it is one more way to find a colour there. Where a few colours stand side by side, one more button after them opens the same palette;
 it shows the colour in use when that is none of the few. The line colour's button shows the colour as a ring and sits right after
 the fill, whose button shows a filled square, so the two are told apart at a glance. The pen's
 row keeps its six colours side by side, since it is there to show all choices at once, and a
@@ -229,6 +229,7 @@ Build it from the shared components in `web/src/ui/`, so that it behaves like th
   of `Choice`; the lists of colours, shapes, heads and the other styles are in `styleLists.ts`.
 - `ColorMenu.svelte` is the button of a colour with its palette and picker, and `ColorChoice.svelte` a
   few colours side by side with that button after them. Every choice of a colour is one of the two.
+- `Loupe.svelte` lies over the page while a colour is taken from the board. The picker opens it.
 - `Popup.svelte` is whatever drops from a button, such as a menu or the width. It decides whether it
   opens below or above, closes on Escape and on a press elsewhere, and moves through a menu's items
   with the arrow keys. With `floating` it lies over the page, for a button inside a panel that would

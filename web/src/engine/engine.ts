@@ -280,6 +280,9 @@ export interface Engine {
   /** Shows all objects, centred, at the zoom that fits them but not above 100%; an empty board
    * at 100% from the origin (board-files spec, "The view after opening"). */
   showAll(): void;
+  /** The pixels of the board as the screen shows it, `reach` on each side of the one at (x, y) in the
+   * window, without the selection and what else lies over the objects; null outside the board. */
+  pixelsAt(x: number, y: number, reach: number): ImageData | null;
   getView(): View;
   setView(view: View): void;
   /** Finishes a text or note that is open for writing, as a click outside it would. */
@@ -1373,6 +1376,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       record(op);
     },
     showAll,
+    pixelsAt: layers.pixelsAt,
     getView() {
       return { ...view };
     },

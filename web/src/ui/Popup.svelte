@@ -93,7 +93,8 @@
 
   /** Escape is caught before the board sees it, so the selection stays. */
   function escape(e: KeyboardEvent): void {
-    if (!open || e.key !== "Escape") return;
+    // The loupe over it goes first.
+    if (!open || e.key !== "Escape" || panel?.querySelector("[data-loupe]")) return;
     e.preventDefault();
     e.stopPropagation();
     open = false;

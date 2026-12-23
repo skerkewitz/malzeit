@@ -164,7 +164,8 @@ With objects selected it shows theirs, and picking one changes them and what you
 The button after the six colours opens a palette of 18, the colours you used last (they stay in your
 browser) and Custom…, a picker for any colour: a wheel, sliders for the brightness and the opacity,
 and fields for hex, RGB and HSL. The hex field also takes `#rgb` and `rgb(…)`, and a button copies its
-value. The board shows each colour while you try it. Closing the picker, with Escape or a press
+value. The loupe beside it takes a colour from the board, also from a screenshot pasted there: it shows the pixels under the
+mouse enlarged, a click takes the one in the middle, and the wheel still zooms. The board shows each colour while you try it. Closing the picker, with Escape or a press
 elsewhere, makes the last one a single change; Ctrl+Z before that takes it back. Lines, fills,
 notes, a mind map's colours and a frame's grids all use this picker. On a dark note the text is white. Boards
 saved by this version open in malzeit 0.11.0 or later; older versions say that the file is too new.
