@@ -114,7 +114,16 @@ test("A style line wins: the box is red in every look", async ({ board }) => {
 });
 
 test("A colour of a Sankey node: the source's colour stays, the others are the look's", async ({ board }) => {
-  await open(board, [diagram("d", 200, 200, "---\nconfig:\n  sankey:\n    nodeColors:\n      b: '#ff0000'\n---\nsankey-beta\na,b,10\na,c,10", { look: "board", h: 300 })]);
+  const source = `---
+config:
+  sankey:
+    nodeColors:
+      b: '#ff0000'
+---
+sankey-beta
+a,b,10
+a,c,10`;
+  await open(board, [diagram("d", 200, 200, source, { look: "board", h: 300 })]);
   const svg = (await exported(board, "SVG")).toString();
   for (const color of ["#74c0fc", "#ff0000", "#ffc078"]) expect(svg).toContain(color);
   expect(svg).not.toContain("#8ce99a");

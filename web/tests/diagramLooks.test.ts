@@ -33,7 +33,14 @@ describe("what a look sets", () => {
   });
 
   it("is an outline and a tint of it for a mind map's own colour in Mermaid", () => {
-    const own = "---\nconfig:\n  themeVariables:\n    git0: '#374151'\n    cScale1: '#000000'\n---\nmindmap\n  a";
+    const own = `---
+config:
+  themeVariables:
+    git0: '#374151'
+    cScale1: '#000000'
+---
+mindmap
+  a`;
     expect(lookTheme("mermaid", own).variables).toMatchObject({ lineColor: "#374151", mindmapSectionBorder1: "#000000", mindmapSectionFill1: "#d6d6d6" });
     expect(lookTheme("mermaid", "mindmap\n  a").variables).not.toHaveProperty("mindmapSectionFill1");
   });
@@ -50,7 +57,13 @@ describe("what a look sets", () => {
 
 describe("a mind map's colours as the inspector shows them", () => {
   it("are by branch where the source does not say, but in Plain", () => {
-    const by = "---\nconfig:\n  mindmap:\n    colorBy: depth\n---\nmindmap\n  a";
+    const by = `---
+config:
+  mindmap:
+    colorBy: depth
+---
+mindmap
+  a`;
     expect((["board", "mermaid", "plain"] as const).map((l) => shownColors("mindmap\n  a", l))).toEqual(["branch", "branch", "none"]);
     expect((["board", "mermaid", "plain"] as const).map((l) => shownColors(by, l))).toEqual(["depth", "depth", "depth"]);
   });
