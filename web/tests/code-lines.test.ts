@@ -19,6 +19,7 @@ describe("wrapsCode", () => {
     expect(wrapsCode({ ...note, cutCode: true })).toBe(false);
     const { markdown: _, ...plain } = note;
     expect([text, plain, { ...note, text: "`a`" }].map((o) => wrapsCode(o))).toEqual([null, null, null]);
+    expect(wrapsCode({ ...text, w: 200 })).toBe(true);
   });
 
   it("is what the selected objects share", () => {
@@ -29,12 +30,14 @@ describe("wrapsCode", () => {
 });
 
 describe("rewrapped", () => {
-  it("sets and takes away the property, and leaves texts alone", () => {
+  it("sets and takes away the property, and leaves texts without a width alone", () => {
     const cut = rewrapped(note, false);
     expect(cut).toEqual({ ...note, cutCode: true });
     expect(rewrapped(cut, true)).toEqual(note);
     expect(rewrapped(note, true)).toBe(note);
     expect(rewrapped(text, false)).toBe(text);
+    // A width is what a line of code can be too long for.
+    expect(rewrapped({ ...text, w: 200 }, false)).toEqual({ ...text, w: 200, cutCode: true });
   });
 
   it("lets a growing shape grow only for lines that wrap", () => {

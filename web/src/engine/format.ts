@@ -26,8 +26,10 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - long lines of code that are cut off (ADR-6HZZ24D6),
  * - fonts of malzeit's own (ADR-6J02RJ9Y),
  * - the look of a diagram (ADR-6J002XBZ).
+ * Version 19, of malzeit 0.13.0, adds:
+ * - texts with a width (ADR-6J0Y5C5V).
  * Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 18;
+export const FORMAT_VERSION = 19;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
@@ -165,6 +167,8 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // - `cutCode`: without it long lines of code wrap (ADR-6HZZ24D6),
   // - `font`: without one text is in the system's font, as before (ADR-6J02RJ9Y),
   // - `look`: without one a diagram is Plain, as before (ADR-6J002XBZ).
+  // Nor the one to version 19, which only adds:
+  // - `w` and `cutCode` of texts: without a width their lines break only where typed (ADR-6J0Y5C5V).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);

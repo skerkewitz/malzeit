@@ -7,6 +7,12 @@ import type { TextFit } from "./types";
 /** The floor of the search; text that does not fit even here is cut off when drawn. */
 const MIN_FONT = 1;
 const ROUNDS = 10;
+/** Where a line can also break inside a word, as in a browser's field: after a hyphen or a sign like it,
+ * unless another sign follows or it is the minus of a number, and before a dash. */
+const IN_WORD = /(?<=[-–—…?])(?=[\p{L}([{])|(?<=.[-–—…?])(?=\p{N})|(?<=.)(?=—)/u;
+
+/** The pieces of `word` between which a line can break with `inWords`: all of it without. */
+export const breakable = (word: string, inWords: boolean): string[] => (inWords ? word.split(IN_WORD) : [word]);
 
 export interface TextLayout {
   /** The font size the lines are drawn in. */
@@ -16,14 +22,15 @@ export interface TextLayout {
 
 /** Wraps `text` to `width` at font size `size`: typed line breaks stay, lines break at spaces,
  * and a word longer than a line is broken between characters (like CSS pre-wrap with
- * overflow-wrap: anywhere). */
-export function wrapText(text: string, width: number, size: number, measure: Measure): string[] {
+ * overflow-wrap: anywhere). With `inWords` lines break after hyphens as well, as those of a text do
+ * (ADR-6J0Y5C5V). */
+export function wrapText(text: string, width: number, size: number, measure: Measure, inWords = false): string[] {
   const lines: string[] = [];
   for (const paragraph of splitLines(text)) {
     let line = "";
     let started = false;
-    for (const word of paragraph.split(" ")) {
-      const candidate = started ? `${line} ${word}` : word;
+    for (const [word, joint] of paragraph.split(" ").flatMap((w) => breakable(w, inWords).map((part, i) => [part, i ? "" : " "]))) {
+      const candidate = started ? line + joint + word : word;
       if (!started || measure(candidate, size) <= width) {
         line = candidate;
         started = true;

@@ -106,7 +106,7 @@ near the middle it snaps there unless Ctrl is held. The texts at the ends place 
 the line. All three share the line's colour, a text size and the Markdown switch in the inspector.
 
 Every board is saved in the newest file format, so an older malzeit may refuse a board a newer one saved:
-0.11.0 and older do not open boards of 0.12.0. A newer malzeit opens the boards of every older one.
+0.12.0 and older do not open boards of 0.13.0. A newer malzeit opens the boards of every older one.
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
@@ -134,6 +134,11 @@ you can leave parts out. The stuck end of a line or arrow follows its object whe
 that is moved or resized, and lets go when the end is dragged off it or the line is moved with
 other objects but without it. Dragging a stuck line or arrow on its own bends it instead of
 moving it, so a slip of the mouse never tears it off.
+
+A text is as wide as its longest line until it gets a width: drag the left or right side of a single
+selected text, or type the width in the inspector. Its lines then wrap there, at the same text size,
+and the text grows downwards. A double-click on the side, or the button beside Width in the
+inspector, takes the width away again.
 
 Ctrl+G groups the selected objects and Ctrl+Shift+G takes a group apart; a group can hold groups.
 A click picks the whole group, a double-click goes into it to one of its objects, and Escape goes
@@ -188,7 +193,7 @@ fonts their computer has. Objects from before malzeit had fonts stay in the syst
 one. An exported SVG holds the fonts its text needs.
 
 On a dark note the text is white. Boards
-saved by this version open in malzeit 0.12.0 or later; older versions say that the file is too new.
+saved by this version open in malzeit 0.13.0 or later; older versions say that the file is too new.
 
 The
 width is a track of ten stops from 1 to 24, with the exact width beside it: click or drag to a

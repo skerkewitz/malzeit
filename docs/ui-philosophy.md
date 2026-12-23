@@ -147,6 +147,8 @@ two buttons Markdown and Plain, is changed seldom and is only in the inspector t
 the note colours, for shapes, connectors and texts with their other text settings. Right below it stand Wrap and Cut off for
 long lines of code, only while something selected shows a code block. There a shape's text
 colour, whose first choice is that of the outline, comes first, and its alignment, left or centre, stands between the text size and the text fit.
+A text's width, a number with a button that takes it away, stands below the font. It is mostly set
+by dragging a side of the text, so the quick bar does not have it.
 
 **The inspector's settings stand in groups by what they are about.** The groups keep one order for every
 selection and every tool, so that a setting is always looked for in the same place:
@@ -156,7 +158,7 @@ selection and every tool, so that a setting is always looked for in the same pla
 | Shape | The kinds of shapes, the corners, Keep proportions |
 | Fill | The fill, or a note's colour |
 | Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads |
-| Text | Colour, size, font, alignment, fit, Markdown or plain, long lines of code |
+| Text | Colour, size, font, the width of texts, alignment, fit, Markdown or plain, long lines of code |
 | Size | Keep proportions of notes and images |
 
 The heading says what a setting is about, so its label is short: Colour under Text, not Text colour. Shapes

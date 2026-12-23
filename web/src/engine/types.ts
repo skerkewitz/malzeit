@@ -171,11 +171,16 @@ export interface TextObject extends Arranged {
   type: "text";
   x: number;
   y: number;
+  /** The width its lines wrap at (ADR-6J0Y5C5V); left out when they break only where typed. Its height
+   * always follows from its lines. */
+  w?: number;
   text: string;
   size: number;
   color: string;
   markdown?: true;
   font?: TextFont;
+  /** Long lines in its code blocks are cut off at the edge; only with a width (ADR-6HZZ24D6). */
+  cutCode?: true;
 }
 
 /** A sticky note: (x, y) is its top left corner. Its font size follows from text and size. With

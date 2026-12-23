@@ -93,6 +93,8 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         break;
       case "text":
         expect(await board.ink(...(await at(n.x + 10, n.y + 15)), 8), `text ${o.id}`).toBeGreaterThan(100);
+        // From format 19 it can have a width: the text of the fixtures wraps, so there is a second line.
+        if (o.w) expect(await board.ink(...(await at(n.x + 10, n.y + 45)), 8), `second line of ${o.id}`).toBeGreaterThan(100);
         break;
       case "note":
         expect(await board.colorAt(...(await at(n.x + 20, n.y + n.h - 20)), 0), `note ${o.id}`).toBe(o.color);
