@@ -38,7 +38,7 @@ connector or shape and otherwise only texts, diagrams and images; the line colou
 size for texts alone; the note colours for notes alone; Details and Crop (Reset while
 cropping) for one image; Edit
 source for one Mermaid diagram; and Delete and More always. Width and Text size SHALL be buttons
-that open the width control or the sizes (see `drawing-style`). What they share SHALL look
+that open their controls (see `drawing-style`). What they share SHALL look
 selected.
 
 #### Scenario: Shapes and a text

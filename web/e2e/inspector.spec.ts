@@ -110,7 +110,7 @@ test("A rectangle selected: the inspector shows its colours and widths and no te
   await expect(inspector(board).getByRole("spinbutton", { name: "Corner radius" })).toHaveValue("0");
   await expect(board.style("No fill")).toHaveAttribute("aria-pressed", "true");
   await expect(board.style("Solid")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Medium text")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Text size 24")).toHaveAttribute("aria-pressed", "true");
   await expect(board.style("Shrink")).toHaveAttribute("aria-pressed", "true");
   await expect(source(board)).toHaveCount(0);
 });

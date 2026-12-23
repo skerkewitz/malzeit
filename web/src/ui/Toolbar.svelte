@@ -6,7 +6,7 @@
   // (ToolRow.svelte), as are the diagram types the Mermaid button opens. Colours and widths are
   // also in the quick bar and the inspector; files in the menu at the top left, zoom, undo and
   // redo at the bottom left.
-  import { TEXT_SIZES, TOOL_KEYS, type Engine, type EngineState, type ShapeEntry, type ToolName } from "../engine";
+  import { TOOL_KEYS, type Engine, type EngineState, type ShapeEntry, type ToolName } from "../engine";
   import Button from "./Button.svelte";
   import type { IconName } from "./icons";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
@@ -56,13 +56,12 @@
 
   /** The small arrows beside the tools that have a row of choices. */
   const chooserOf: Partial<Record<ToolName, string>> = { pen: "Choose the pen", shape: "Choose the shape", arrow: "Choose the connector" };
-  const nameIn = (list: readonly { value: string | number; name: string }[], value: string | number) => list.find((c) => c.value === value)?.name;
   /** What the tool draws next, for its tooltip: the shape, Line or Arrow, the colour and width. */
   function settingOf(name: ToolName): string | undefined {
     if (name === "shape") return nameOf(KINDS, state.shapeKind);
     if (name === "arrow") return state.connectorKind === "line" ? "Line" : "Arrow";
     if (name === "pen") return [colorName(state.color), `width ${state.width}`].filter(Boolean).join(", ");
-    if (name === "text") return [colorName(state.color), nameIn(TEXT_SIZES, state.textSize)?.toLowerCase()].filter(Boolean).join(", ");
+    if (name === "text") return [colorName(state.color), `size ${state.textSize}`].filter(Boolean).join(", ");
     if (name === "note") return colorName(state.noteColor, noteFills());
     return undefined;
   }

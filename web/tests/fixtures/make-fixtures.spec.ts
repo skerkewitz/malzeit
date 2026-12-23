@@ -315,7 +315,7 @@ test("make the fixtures of this version", async ({ page }) => {
       await frame(page);
     }
     await page.mouse.click(240, 80);
-    await press(page, "Medium text");
+    if (!(await press(page, "Medium text"))) await press(page, "Text size 24");
     await drag(page, [[360, 80], [440, 80]]);
     await page.keyboard.press("Escape");
   }

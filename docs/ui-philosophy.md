@@ -89,7 +89,9 @@ note's quick bar keeps the note colours side by side too: that bar is short, and
 is what is changed most often. The width is a button too, showing
 the width as a line; it opens the width control, a track of ten stops with the exact width beside
 it, which stays open for several tries and closes on Escape or a press elsewhere. The inspector shows
-the same control in its Width row, so one control sets a width everywhere; a popover beside the
+the same control in its Width row, so one control sets a width everywhere. The text size works the same way:
+its button shows the number, and its control has five sizes and a field for any other. Sizes are called by
+their number, since one between the five has no name. A popover beside the
 selection is for things that stay open, such as an image's details.
 
 **Show the keys.** Every tool button shows its key, and the menus show the keys of their items.

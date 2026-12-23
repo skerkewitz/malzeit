@@ -62,7 +62,7 @@ export interface EngineState {
   tool: ToolName;
   color: string;
   width: number;
-  /** The size of new texts, one of TEXT_SIZES. */
+  /** The size of new texts. */
   textSize: number;
   /** The colour of new notes, and of the note that is open. */
   noteColor: string;

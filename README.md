@@ -182,7 +182,8 @@ saved by this version open in malzeit 0.11.0 or later; older versions say that t
 The
 width is a track of ten stops from 1 to 24, with the exact width beside it: click or drag to a
 stop, hold Shift for any width in steps of 0.1, or turn the wheel over it, or type a width from 0.5
-to 50. One drag is one change. Text has a size of its own, small, medium or large. While the note tool is active,
+to 50. One drag is one change. Text has a size of its own: 16, 24, 36, 64 or 96, or any from 4 to 400 typed into
+the field beside them. While the note tool is active,
 or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
 green), again with a button for all others; picking one while a note is open recolours that note. Below them, Markdown and Plain
 say whether a note reads its text as Markdown: bold, italic, strikethrough, inline code,
