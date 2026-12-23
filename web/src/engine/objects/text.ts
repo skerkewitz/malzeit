@@ -5,7 +5,7 @@ import { splitLines } from "../text";
 import { textBox, textFormatted } from "../textObject";
 import type { TextObject } from "../types";
 import { colorIn, opacityOf, opaque } from "../color";
-import { markdownIn, numbers } from "./checks";
+import { fontIn, markdownIn, numbers } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 export const text: ObjectDefinition<TextObject> = {
@@ -13,8 +13,9 @@ export const text: ObjectDefinition<TextObject> = {
     const { id, text } = raw;
     const color = colorIn(raw.color);
     const marked = markdownIn(raw);
-    if (!marked || !color || typeof text !== "string" || !numbers(raw, ["x", "y", "size"]) || raw.size <= 0) return null;
-    return { id, type: "text", x: raw.x, y: raw.y, text, size: raw.size, color, ...marked };
+    const font = fontIn(raw);
+    if (!marked || !font || !color || typeof text !== "string" || !numbers(raw, ["x", "y", "size"]) || raw.size <= 0) return null;
+    return { id, type: "text", x: raw.x, y: raw.y, text, size: raw.size, color, ...marked, ...font };
   },
   bounds: (o, measure) => textBox(o, measure),
   outline: (o, measure) => corners(textBox(o, measure)),
@@ -24,7 +25,7 @@ export const text: ObjectDefinition<TextObject> = {
   draw(painter, o, measure) {
     const formatted = textFormatted(o, measure);
     if (formatted) painter.faded(opacityOf(o.color), textBox(o, measure), (p) => drawRich(p, formatted, opaque(o.color)));
-    else painter.text({ lines: splitLines(o.text), x: o.x, top: o.y, size: o.size, color: o.color });
+    else painter.text({ lines: splitLines(o.text), x: o.x, top: o.y, size: o.size, family: o.font, color: o.color });
   },
   formatted(o, measure) {
     const formatted = textFormatted(o, measure);

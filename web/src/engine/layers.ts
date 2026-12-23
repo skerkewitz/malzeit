@@ -214,7 +214,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       liveDirty = false;
       prepare(liveCtx);
       context.tool().preview(liveCtx);
-      drawSelection(liveCtx, board.objects, selection, context.keepFirst() ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom, context.tool().hotHandle?.() ?? null);
+      drawSelection(liveCtx, shownAs ? board.objects.map(shownNow) : board.objects, selection, context.keepFirst() ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom, context.tool().hotHandle?.() ?? null);
       drawPointers();
     }
   }
@@ -359,6 +359,8 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       if (look === null && shownAs === null) return;
       shownAs = look && { look, ids: new Set(ids) };
       sceneChanged();
+      // The frame around the selection is as large as what shows.
+      liveChanged();
     },
     shown: shownNow,
     setOthers(next) {

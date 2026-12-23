@@ -5,6 +5,7 @@ import { isPlainLine } from "../connectorPath";
 import { headEnd, recognize, type Recognized } from "../recognize";
 import { arrowFrom, shapeObject } from "../tidy";
 import { drawObject } from "../render";
+import { newTextIn } from "../style";
 import { StrokeBuilder } from "../smoothing";
 import { pointsOnTenth } from "../strokes";
 import { newId } from "../ids";
@@ -103,7 +104,7 @@ export class PenTool implements Tool {
       });
       return;
     }
-    const shape = shapeObject(candidate.shape, newId(), stroke.color, stroke.width, this.ctx.style().textMarkdown);
+    const shape = shapeObject(candidate.shape, newId(), stroke.color, stroke.width, newTextIn(this.ctx.style()));
     // On top like the stroke, also where that took an order key.
     const { order } = objects[at];
     if (order !== undefined) shape.order = order;

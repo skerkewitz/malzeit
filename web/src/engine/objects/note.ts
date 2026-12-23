@@ -4,7 +4,7 @@ import { noteFormatted, noteLayout, noteTextColor, noteTextTop } from "../note";
 import { drawRich } from "../richText";
 import type { NoteObject } from "../types";
 import { boxed } from "./boxed";
-import { boxIn, cutCodeIn, keptIn, markdownIn } from "./checks";
+import { boxIn, cutCodeIn, fontIn, keptIn, markdownIn } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 export const note: ObjectDefinition<NoteObject> = {
@@ -16,8 +16,9 @@ export const note: ObjectDefinition<NoteObject> = {
     const kept = keptIn(raw);
     const marked = markdownIn(raw);
     const cut = cutCodeIn(raw);
-    if (!box || !kept || !marked || !cut || !color || typeof text !== "string") return null;
-    return { id, type: "note", ...box, text, color, ...kept, ...marked, ...cut };
+    const font = fontIn(raw);
+    if (!box || !kept || !marked || !cut || !font || !color || typeof text !== "string") return null;
+    return { id, type: "note", ...box, text, color, ...kept, ...marked, ...cut, ...font };
   },
   draw(painter, o, measure, withoutText) {
     const { x, y, w, h } = o;
@@ -29,7 +30,7 @@ export const note: ObjectDefinition<NoteObject> = {
       return;
     }
     const { size, lines } = noteLayout(o, measure);
-    painter.text({ lines, x: x + w / 2, top: noteTextTop(o, size, lines.length), size, color: noteTextColor(o), centred: true, within: { x, y, w, h } });
+    painter.text({ lines, x: x + w / 2, top: noteTextTop(o, size, lines.length), size, family: o.font, color: noteTextColor(o), centred: true, within: { x, y, w, h } });
   },
   formatted(o, measure) {
     const formatted = noteFormatted(o, measure);

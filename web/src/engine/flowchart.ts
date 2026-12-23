@@ -9,8 +9,8 @@ import { newId } from "./ids";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { DEFAULT_TEXT_SIZE, kindOf, layoutShapeText, shapeFormatted, textArea, textSizeOf } from "./shapes";
 import { CONNECTOR_TEXT_SIZE } from "./connectorText";
-import { reoutlined, reshaped, widthOf } from "./style";
-import type { Measure } from "./text";
+import { DEFAULT_STYLE, reoutlined, reshaped, widthOf } from "./style";
+import { inFont, type Measure } from "./text";
 import { outlinePoints } from "./transform";
 import type { BoardObject, ConnectorObject, ElbowLeg, FrameObject, HeadShape, ShapeEntry, ShapeObject } from "./types";
 
@@ -171,7 +171,7 @@ export interface ConversionOptions {
 function roomy(shape: ShapeObject, measure: Measure): ShapeObject {
   if (!shape.text) return shape;
   const size = textSizeOf(shape);
-  const widest = Math.max(...shape.text.split(/\s+/).map((word) => measure(word, size)));
+  const widest = Math.max(...shape.text.split(/\s+/).map((word) => inFont(measure, shape.font)(word, size)));
   const both = shape.keepRatio || shape.shape === "diamond";
   let [w, h] = [shape.w, shape.h];
   for (let i = 0; i < 80; i++) {
@@ -307,7 +307,7 @@ export function flowchartObjects(model: FlowModel, drawn: DrawnFlowchart, { at, 
     const color = stroke ?? INK;
     // Mermaid writes in black on a dark fill too, where white can be read.
     const textColor = words ?? (fill && isDark(fill) ? PAPER : INK);
-    let shape: ShapeObject = { id: newId(), type: "shape", shape: kindOf(entry), ...placed(box), color, width: wide(widthIn(styles, WIDTH)) };
+    let shape: ShapeObject = { id: newId(), type: "shape", shape: kindOf(entry), ...placed(box), color, width: wide(widthIn(styles, WIDTH)), font: DEFAULT_STYLE.font };
     if (fill) shape.fill = fill;
     if (text) shape.text = text;
     if (text && textColor !== color) shape.textColor = textColor;
@@ -330,7 +330,7 @@ export function flowchartObjects(model: FlowModel, drawn: DrawnFlowchart, { at, 
     const color = stroke ?? INK;
     if (text && words && words !== color) losses.oneColour++;
     const n = way.length;
-    let line: ConnectorObject = { id: newId(), type: "connector", x1: way[0], y1: way[1], x2: way[n - 2], y2: way[n - 1], color, width: wide(widthIn(styles, e.stroke === "thick" ? THICK : WIDTH)) };
+    let line: ConnectorObject = { id: newId(), type: "connector", x1: way[0], y1: way[1], x2: way[n - 2], y2: way[n - 1], color, width: wide(widthIn(styles, e.stroke === "thick" ? THICK : WIDTH)), font: DEFAULT_STYLE.font };
     const kind = /^(double_)?arrow_(\w+)$/.exec(e.type);
     const head = HEADS[kind?.[2] ?? ""];
     if (head) line.endHead = head;

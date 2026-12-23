@@ -6,8 +6,8 @@ import { CONNECTOR_TEXT_SIZE } from "./connectorText";
 import { colorIn } from "./color";
 import { hasCodeBlock } from "./markdown";
 import { definitionOf } from "./objects";
-import { COLORS, isHeadShape, NOTE_COLORS } from "./palette";
-import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeEntry, TextAlign, TextFit } from "./types";
+import { COLORS, isHeadShape, isTextFont, NOTE_COLORS } from "./palette";
+import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeEntry, TextAlign, TextFit, TextFont } from "./types";
 
 /** The widths to pick from (drawing-style spec, "Line widths"): each step looks as large as the
  * last, since widths are seen in ratios, and the three widths of before are among them. */
@@ -90,7 +90,7 @@ export function reconnected(object: BoardObject, changes: Partial<ConnectorStyle
   return next;
 }
 
-export { COLORS, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, TEXT_COLORS } from "./palette";
+export { COLORS, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, TEXT_COLORS, TEXT_FONTS } from "./palette";
 
 export interface Style {
   color: string;
@@ -110,9 +110,18 @@ export interface Style {
   connectorKind: "line" | "arrow";
   /** The size of new texts. */
   textSize: number;
+  /** The font of whatever is new and can hold text. */
+  font: TextFont;
 }
 
-export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+/** How new text is set in `style`: what shapes, connectors and texts have in common. */
+export const newTextIn = ({ textMarkdown, font }: Style): NewText => ({ ...(textMarkdown && { markdown: true }), font });
+export interface NewText {
+  markdown?: true;
+  font?: TextFont;
+}
+
+export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, font: "sans", color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
 /** `object` with the line colour `color`; notes, diagrams, images and frames are left as they are,
  * and so is everything for what is no colour (drawing-style spec, "Style applies to the
@@ -135,6 +144,16 @@ export function remarked(object: BoardObject, on: boolean): BoardObject {
   const next = { ...object };
   if (on) next.markdown = true;
   else delete next.markdown;
+  return next;
+}
+
+/** A note, shape, connector or text in the font `font`, or in the system's for null; anything else is left
+ * as it is (drawing-style spec, "Fonts"). */
+export function refonted(object: BoardObject, font: TextFont | null): BoardObject {
+  if ((object.type !== "note" && object.type !== "shape" && object.type !== "connector" && object.type !== "text") || (font !== null && !isTextFont(font))) return object;
+  const next = { ...object };
+  if (font === null) delete next.font;
+  else next.font = font;
   return next;
 }
 

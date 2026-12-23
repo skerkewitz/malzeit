@@ -1,7 +1,7 @@
 // The field a text or a note is written in: a plain <textarea> over the canvas
-// (ADR-6HK9Y68F). Its owner decides where it sits and how large its font is.
+// (ADR-6HK9Y68F). Its owner decides where it sits, and its font and size.
 import { applyEdit, keyEdit, writingKey } from "../markdownKeys";
-import { FONT_FAMILY, LINE_HEIGHT } from "../text";
+import { LINE_HEIGHT } from "../text";
 
 export interface FieldOwner {
   /** Puts the field in place; called when its text changes. */
@@ -48,7 +48,6 @@ export class EditField {
       whiteSpace: options.wrap ? "pre-wrap" : "pre",
       overflowWrap: options.wrap ? "anywhere" : "normal",
       textAlign: options.wrap ? "center" : "left",
-      fontFamily: FONT_FAMILY,
       lineHeight: String(LINE_HEIGHT),
     });
     field.addEventListener("input", () => owner.place());

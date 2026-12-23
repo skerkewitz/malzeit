@@ -2,6 +2,7 @@
   {"name": "A misspelt colour", "unknown": ["colour"], "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "colour": "#e03131"}},
   {"name": "A radius on a note", "unknown": ["radius"], "object": {"id": "o", "type": "note", "x": 0, "y": 0, "w": 200, "h": 200, "text": "Lunch", "color": "#ffec99", "radius": 8}},
   {"name": "Cut off code in a text, whose lines never wrap", "unknown": ["cutCode"], "object": {"id": "o", "type": "text", "x": 0, "y": 0, "text": "Title", "size": 24, "color": "#868e96", "cutCode": true}},
+  {"name": "A font for the name of a frame", "unknown": ["font"], "object": {"id": "o", "type": "frame", "x": 0, "y": 0, "w": 800, "h": 600, "name": "Lanes", "font": "hand"}},
   {"name": "Text in a diagram", "unknown": ["text"], "object": {"id": "o", "type": "mermaid", "x": 0, "y": 0, "w": 300, "h": 200, "source": "flowchart LR\n  A --> B", "text": "a"}},
   {"name": "A frame in a frame and a group", "unknown": ["frame", "groups"], "object": {"id": "o", "type": "frame", "x": -10, "y": -10, "w": 800, "h": 600, "name": "Lanes", "frame": "f", "groups": ["g"]}}
 ]

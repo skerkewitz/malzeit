@@ -23,12 +23,13 @@ const MEANINGS: readonly Meaning[] = SHAPE_MEANINGS.flatMap((m) => m.shapes);
 
 /** A shape with the meaning and form of `kind`. */
 function shapeOf(kind: ShapeEntry, x: number, y: number, w: number, h: number, text?: string): ShapeObject {
-  const { color } = DEFAULT_STYLE;
-  return reshaped({ id: newId(), type: "shape", shape: kindOf(kind), x, y, w, h, color, width: 2, ...(text && { text, textSize: 16 }) }, kind) as ShapeObject;
+  const { color, font } = DEFAULT_STYLE;
+  return reshaped({ id: newId(), type: "shape", shape: kindOf(kind), x, y, w, h, color, width: 2, font, ...(text && { text, textSize: 16 }) }, kind) as ShapeObject;
 }
 
 function arrowOf(x1: number, x2: number, y: number, text?: string): ConnectorObject {
-  return { id: newId(), type: "connector", x1, y1: y, x2, y2: y, color: DEFAULT_STYLE.color, width: 2, endHead: "arrow", ...(text && { text }) };
+  const { color, font } = DEFAULT_STYLE;
+  return { id: newId(), type: "connector", x1, y1: y, x2, y2: y, color, width: 2, endHead: "arrow", font, ...(text && { text }) };
 }
 
 /** The meanings and words `objects` use, in the order the choosers show them. */
@@ -47,8 +48,8 @@ export function legendFor(objects: BoardObject[], measure: Measure): BoardObject
   const { shapes, words } = meaningsIn(objects);
   const box = boundsOf(objects, measure);
   if (!box || shapes.length + words.length === 0) return [];
-  const { color } = DEFAULT_STYLE;
-  const text = (x: number, y: number, size: number, content: string): TextObject => ({ id: newId(), type: "text", x, y, text: content, size, color, markdown: true });
+  const { color, font } = DEFAULT_STYLE;
+  const text = (x: number, y: number, size: number, content: string): TextObject => ({ id: newId(), type: "text", x, y, text: content, size, color, markdown: true, font });
   const made: BoardObject[] = [text(0, 0, 24, "**Legend**")];
   let y = TITLE;
   /** A row with `sample` in it, and its text level with the sample's middle. */

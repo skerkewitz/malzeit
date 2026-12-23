@@ -15,6 +15,8 @@
   import ChoiceRow from "./ChoiceRow.svelte";
   import ColorChoice from "./ColorChoice.svelte";
   import ColorMenu from "./ColorMenu.svelte";
+  import FontControl from "./FontControl.svelte";
+  import FontMenu from "./FontMenu.svelte";
   import Icon from "./Icon.svelte";
   import type { StyleChoice } from "./styleChoice";
   import TextSizeControl from "./TextSizeControl.svelte";
@@ -124,6 +126,12 @@
 {/snippet}
 
 {#snippet markdownSwitch(label: string, items: Choice[], on: boolean | null)}
+  {#if choice.font}
+    <div class="ui-row style-row">
+      <span class="ui-key">Font</span>
+      <FontControl value={choice.font.value} {onchange} {onpreview} />
+    </div>
+  {/if}
   <div class="ui-row style-row">
     <span class="ui-key">Text</span>
     <ChoiceRow {label} {items} selected={on === null ? null : on ? "markdown" : "plain"} onpick={(v) => onchange({ markdown: v === "markdown" })} />
@@ -185,6 +193,7 @@
     {const size = $derived(choice.texts.size)}
     <span class="ui-divider"></span>
     <TextSizeMenu value={size} onsize={(textSize) => onchange({ textSize })} />
+    {#if choice.font}<FontMenu value={choice.font.value} {onchange} {onpreview} />{/if}
   {/if}
 {:else if choice.kind}
   {#if shape}

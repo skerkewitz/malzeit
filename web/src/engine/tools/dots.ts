@@ -11,7 +11,7 @@ import { NOTE_SIZE } from "../note";
 import { onTitle } from "../objects/frame";
 import { drawObject } from "../render";
 import { guidesOfEnd, snapEnd, type Guide, type SnapTargets } from "../snap";
-import { reconnected, reshaped, type Style } from "../style";
+import { newTextIn, reconnected, reshaped, type Style } from "../style";
 import type { Measure } from "../text";
 import { bounds, outlinePoints, type Box } from "../transform";
 import type { BoardObject, ConnectorObject, FrameObject, NoteObject, ShapeEntry, ShapeObject, TextObject } from "../types";
@@ -191,7 +191,7 @@ export function endingAt(ctx: ToolContext, p: Point, from: Point, shift: boolean
 
 /** A new connector that looks like `look`, the one created last, or as the style says without one. */
 export function connectorLike(look: ConnectorObject | null, style: Style, id: string, from: Point, to: Point): ConnectorObject {
-  const as = look ?? { color: style.color, width: style.width, markdown: style.textMarkdown || undefined, textSize: undefined };
+  const as = look ?? { color: style.color, width: style.width, textSize: undefined, ...newTextIn(style) };
   const line: ConnectorObject = {
     id,
     type: "connector",
@@ -202,6 +202,7 @@ export function connectorLike(look: ConnectorObject | null, style: Style, id: st
     color: as.color,
     width: as.width,
     ...(as.markdown && { markdown: true as const }),
+    ...(as.font && { font: as.font }),
     ...(as.textSize !== undefined && { textSize: as.textSize }),
   };
   const heads = look && headsOf(look);
@@ -258,16 +259,15 @@ export function addedAt(choice: ConnectChoice, source: Source, from: Point, to: 
 
 function madeFor(choice: ConnectChoice, source: Source, style: Style): Source | TextObject {
   if (choice === "same") return blank(source, 0, 0);
-  if (choice === "text") return { id: newId(), type: "text", x: 0, y: 0, text: "", size: style.textSize, color: style.color, ...(style.textMarkdown && { markdown: true as const }) };
+  if (choice === "text") return { id: newId(), type: "text", x: 0, y: 0, text: "", size: style.textSize, color: style.color, ...newTextIn(style) };
   if (choice === "note") {
     if (source.type === "note") return blank(source, 0, 0);
-    return { id: newId(), type: "note", x: 0, y: 0, w: NOTE_SIZE, h: NOTE_SIZE, text: "", color: style.noteColor, ...(style.noteMarkdown && { markdown: true as const }) };
+    return { id: newId(), type: "note", x: 0, y: 0, w: NOTE_SIZE, h: NOTE_SIZE, text: "", color: style.noteColor, ...(style.noteMarkdown && { markdown: true as const }), font: style.font };
   }
   if (source.type === "shape") return reshaped(blank(source, 0, 0), choice) as ShapeObject;
-  const shape: ShapeObject = { id: newId(), type: "shape", shape: "rect", x: 0, y: 0, w: source.w, h: source.h, color: style.color, width: style.width };
+  const shape: ShapeObject = { id: newId(), type: "shape", shape: "rect", x: 0, y: 0, w: source.w, h: source.h, color: style.color, width: style.width, ...newTextIn(style) };
   if (style.fill !== null) shape.fill = style.fill;
   if (style.outline !== "solid") shape.outline = style.outline;
-  if (style.textMarkdown) shape.markdown = true;
   return reshaped(shape, choice) as ShapeObject;
 }
 

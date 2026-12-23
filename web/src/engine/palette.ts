@@ -1,6 +1,6 @@
 // The colours and heads objects can have, which the format checks and the controls offer
 // (drawing-style and connectors specs).
-import type { HeadShape } from "./types";
+import type { HeadShape, TextFont } from "./types";
 
 export const COLORS = [
   { name: "Black", value: "#1e1e1e" },
@@ -56,6 +56,18 @@ export const HEAD_SHAPES: { value: HeadShape; name: string }[] = [
   { value: "bar", name: "Bar" },
   { value: "cross", name: "Cross" },
 ];
+
+/** The fonts to pick from, the one new objects have first (ADR-6J02RJ9Y). */
+export const TEXT_FONTS: { value: TextFont; name: string }[] = [
+  { value: "sans", name: "Sans" },
+  { value: "serif", name: "Serif" },
+  { value: "mono", name: "Mono" },
+  { value: "hand", name: "Handwritten" },
+];
+
+export function isTextFont(v: unknown): v is TextFont {
+  return TEXT_FONTS.some((f) => f.value === v);
+}
 
 export function isHeadShape(v: unknown): v is HeadShape {
   return HEAD_SHAPES.some((h) => h.value === v);

@@ -106,10 +106,10 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill` (`#rrggbb`), `outline` (`dashed`, `dotted`), `radius` (only `rect`), `color`, `width` |
-| `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `markdown`, `cutCode`, `color`, `width` |
-| `text` | `x y`, `text` | `size` (24), `markdown`, `color` |
-| `note` | `x y`, `text` | `w h` (200), `markdown`, `cutCode`, `color` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill` (`#rrggbb`), `outline` (`dashed`, `dotted`), `radius` (only `rect`), `color`, `width` |
+| `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
+| `text` | `x y`, `text` | `size` (24), `font`, `markdown`, `color` |
+| `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | |
 | `frame` | `x y w h`, `name` | `grids` |
 | `image` | only copies of images on the board | |
@@ -140,6 +140,9 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
   user says so.
 - Text sizes are any number above 0. The people's controls offer 16, 24, 36, 64 and 96: 64 or 96 suit the heading of a
   whole area.
+- `font` is `sans` (which what you add gets), `serif`, `mono` or `hand`, a handwriting. An object without one is
+  older and shows in the system's font; leave it, or its lines may break elsewhere. One font for a board looks
+  best; `hand` suits a sketch.
 - Leave 60 units between boxes, and 140 where a connector carries text. Text shrinks to fit its shape:
   about 14 units a character at size 24 keeps it large.
 

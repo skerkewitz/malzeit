@@ -136,7 +136,7 @@ class CanvasPainter implements Painter {
   text(block: TextBlock): void {
     const { ctx } = this;
     this.clipped(block.within);
-    ctx.font = fontFor(block.size);
+    ctx.font = fontFor(block.size, { family: block.family });
     if (block.centred) ctx.textAlign = "center";
     ctx.textBaseline = "top";
     ctx.fillStyle = block.color;

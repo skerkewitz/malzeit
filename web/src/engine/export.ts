@@ -10,7 +10,8 @@ import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER,
 import { svgPath, type Seg } from "./path";
 import { dataUrl, type Picture } from "./picture";
 import { drawObject, type PictureLook } from "./render";
-import { FONT_FAMILY, MONO_FAMILY, type Measure } from "./text";
+import { embeddedFonts, UsedCharacters } from "./fonts";
+import { familyOf, FONT_FAMILY, type FontStyle, type Measure } from "./text";
 import { boundsOf } from "./transform";
 import type { BoardObject, ImageObject, MermaidObject } from "./types";
 
@@ -24,8 +25,8 @@ export const PNG_MAX_SIDE = 8192;
 
 export type Background = "white" | "transparent";
 
-/** How far the alphabetic baseline lies below the top of a line at a font size. */
-export type Ascent = (size: number) => number;
+/** How far the alphabetic baseline lies below the top of a line at a font size, in a font. */
+export type Ascent = (size: number, style: FontStyle) => number;
 
 /** The part of the board an image of `objects` shows, or null for none. */
 export function exportArea(objects: BoardObject[], measure: Measure): Box | null {
@@ -115,7 +116,8 @@ export function toSvg(
   if (!area) return null;
   const painter = new SvgPainter(ascent, look, pictureOf);
   for (const o of objects) definitionOf(o).draw(painter, o, measure, false);
-  const { defs } = painter;
+  const fonts = embeddedFonts(painter.used.files());
+  const defs = [...(fonts ? [`<style>\n${fonts}\n</style>`] : []), ...painter.defs];
   const body = [...(background === "white" ? [`<rect ${boxAttributes(area)} fill="#ffffff"/>`] : []), ...painter.body];
   return [
     `<svg xmlns="http://www.w3.org/2000/svg"${objects.some((o) => o.type === "image") ? ' xmlns:xlink="http://www.w3.org/1999/xlink"' : ""} width="${n(area.w)}" height="${n(area.h)}" viewBox="${n(area.x)} ${n(area.y)} ${n(area.w)} ${n(area.h)}">`,
@@ -131,6 +133,7 @@ class SvgPainter implements Painter {
   readonly pixel = 1;
   readonly defs: string[] = [];
   readonly body: string[] = [];
+  readonly used = new UsedCharacters();
   private papers = 0;
   /** The ids of the clip paths so far. */
   private readonly clips = new Set<string>();
@@ -187,21 +190,27 @@ class SvgPainter implements Painter {
   }
 
   text(block: TextBlock): void {
-    const { lines, x, size, color, centred, within } = block;
+    const { lines, x, size, family, color, centred, within } = block;
+    const style: FontStyle = { family };
+    for (const line of lines) this.used.add(line, style);
     const clip = within ? this.clip(within) : "";
-    const placed = lines.map((t, i) => ({ text: t, x, y: glyphTop(block, i) + this.ascent(size) }));
-    this.body.push(...textGroup(`${colored("fill", color)}${centred ? ' text-anchor="middle"' : ""}${clip}`, size, placed));
+    const placed = lines.map((t, i) => ({ text: t, x, y: glyphTop(block, i) + this.ascent(size, style) }));
+    this.body.push(...textGroup(`${colored("fill", color)}${centred ? ' text-anchor="middle"' : ""}${clip}`, familyOf(style), size, placed));
   }
 
   /** One `text` element per run, each with its own font, in a group that carries the colour. */
   runs(runs: readonly TextRun[], color: string, within?: Box): void {
     const shown = runs.filter((r) => r.text !== "");
     if (shown.length === 0) return;
+    // What is no code is all in one font.
+    const common = familyOf({ family: shown[0].font.family });
     this.body.push(
-      `<g ${colored("fill", color)}${within ? this.clip(within) : ""} font-family="${attr(FONT_FAMILY)}">`,
+      `<g ${colored("fill", color)}${within ? this.clip(within) : ""} font-family="${attr(common)}">`,
       ...shown.map((r) => {
-        const font = `${r.font.bold ? ' font-weight="bold"' : ""}${r.font.italic ? ' font-style="italic"' : ""}${r.font.mono ? ` font-family="${attr(MONO_FAMILY)}"` : ""}`;
-        const element = `<text x="${n(r.middle ?? r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size))}" font-size="${n(r.size)}"${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
+        this.used.add(r.text, r.font);
+        const family = familyOf(r.font);
+        const font = `${r.font.bold ? ' font-weight="bold"' : ""}${r.font.italic ? ' font-style="italic"' : ""}${family === common ? "" : ` font-family="${attr(family)}"`}`;
+        const element = `<text x="${n(r.middle ?? r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size, r.font))}" font-size="${n(r.size)}"${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
         return r.link ? `<a href="${attr(r.link)}" target="_blank" rel="noopener noreferrer">${element}</a>` : element;
       }),
       "</g>",
@@ -264,11 +273,11 @@ function boxAttributes({ x, y, w, h }: Box): string {
 
 /** One `text` element per line in a group that carries the font. Each line keeps its spaces as
  * typed: Chromium reads `xml:space` only on the text element itself, not from the group. */
-function textGroup(attributes: string, size: number, lines: { text: string; x: number; y: number }[]): string[] {
+function textGroup(attributes: string, family: string, size: number, lines: { text: string; x: number; y: number }[]): string[] {
   const shown = lines.filter((l) => l.text !== "");
   if (shown.length === 0) return [];
   return [
-    `<g ${attributes} font-family="${attr(FONT_FAMILY)}" font-size="${n(size)}">`,
+    `<g ${attributes} font-family="${attr(family)}" font-size="${n(size)}">`,
     ...shown.map((l) => `<text x="${n(l.x)}" y="${n(l.y)}" xml:space="preserve" style="white-space: pre">${text(l.text)}</text>`),
     "</g>",
   ];

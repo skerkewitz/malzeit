@@ -56,5 +56,7 @@
   {"name": "The middle as an order key", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "order": "a0"}},
   {"name": "An order key that ends in 0", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "order": "a10"}},
   {"name": "An order key cut off", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "order": "b1"}},
+  {"name": "A font malzeit does not have", "object": {"id": "o", "type": "text", "x": 0, "y": 0, "text": "Title", "size": 24, "color": "#868e96", "font": "Arial"}},
+  {"name": "A note with a number as its font", "object": {"id": "o", "type": "note", "x": 0, "y": 0, "w": 200, "h": 200, "text": "Lunch", "color": "#ffec99", "font": 1}},
   {"name": "A frame without an id", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "frame": ""}}
 ]

@@ -230,6 +230,12 @@ export class Board {
     return this.rebuild(before);
   }
 
+  /** Puts what follows from the objects' relationships in place again, as when their texts are measured
+   * anew. */
+  followAgain(): void {
+    this.receive(this.shared);
+  }
+
   /** Shows the shared board as it is, dropping what a gesture changed on screen only. */
   reset(): void {
     this.objects.splice(0, this.objects.length, ...inOrder(this.sharedList()));

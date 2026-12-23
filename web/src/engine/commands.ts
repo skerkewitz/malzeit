@@ -11,10 +11,11 @@ import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { withConnectorText } from "./connectorText";
+import { isTextFont } from "./palette";
 import { grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
-import { realigned, reconnected, recoloured, refilled, refitted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, rewrapped, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
+import { realigned, reconnected, recoloured, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, rewrapped, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
-import type { BoardEntry, BoardObject, OutlineStyle, ShapeEntry, TextAlign, TextFit } from "./types";
+import type { BoardEntry, BoardObject, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextFont } from "./types";
 
 /** What a change of style sets; what is left out stays. Values an object cannot take leave it
  * as it is. */
@@ -34,6 +35,8 @@ export interface StyleChanges {
   /** The colour of the text in shapes; null for that of their outline. */
   textColor?: string | null;
   textSize?: number;
+  /** The font of notes, shapes, connectors and texts. */
+  font?: TextFont;
   textFit?: TextFit;
   textAlign?: TextAlign;
   /** Whether notes, shapes, connectors and texts read their text as Markdown. */
@@ -46,7 +49,7 @@ export interface StyleChanges {
 
 /** `o` after `changes`, also for showing a style before it is one. */
 export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
-  const { color, noteColor, width, fill, outline, shapeKind, radius, connector, textColor, textSize, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
+  const { color, noteColor, width, fill, outline, shapeKind, radius, connector, textColor, textSize, font, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
   let out = color === undefined ? o : recoloured(o, color);
   if (noteColor !== undefined) out = repapered(out, noteColor);
   if (width !== undefined) out = rewidened(out, width);
@@ -57,6 +60,7 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
   if (connector !== undefined) out = reconnected(out, connector);
   if (textColor !== undefined) out = rewritten(out, textColor);
   if (textSize !== undefined) out = retextSized(out, textSize);
+  if (font !== undefined) out = refonted(out, font);
   if (textFit !== undefined) out = refitted(out, textFit);
   if (textAlign !== undefined) out = realigned(out, textAlign);
   if (markdown !== undefined) out = remarked(out, markdown);
@@ -70,7 +74,7 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
  * alignment, the wrapping of code and Keep proportions belong to the objects they are set on, and no new object starts
  * with them. */
 export function styleAfter(style: Style, changes: StyleChanges, forNotes: boolean): Style {
-  const { width, fill, outline, shapeKind, connector, textSize, markdown } = changes;
+  const { width, fill, outline, shapeKind, connector, textSize, font, markdown } = changes;
   const next: Style = { ...style };
   next.color = colorIn(changes.color) ?? style.color;
   next.noteColor = colorIn(changes.noteColor) ?? style.noteColor;
@@ -80,6 +84,7 @@ export function styleAfter(style: Style, changes: StyleChanges, forNotes: boolea
   if (shapeKind !== undefined && isShapeEntry(shapeKind)) next.shapeKind = shapeKind;
   if (connector !== undefined) next.connector = { ...style.connector, ...connector };
   if (textSize !== undefined) next.textSize = pickedTextSize(textSize) ?? style.textSize;
+  if (isTextFont(font)) next.font = font;
   if (markdown !== undefined) next[forNotes ? "noteMarkdown" : "textMarkdown"] = markdown;
   return JSON.stringify(next) === JSON.stringify(style) ? style : next;
 }
@@ -104,6 +109,11 @@ export function restyle(objects: readonly BoardObject[], ids: ReadonlySet<string
     // A shape that grows stays as tall as its text needs, also in another kind or size.
     return after.type === "shape" && after !== before ? grown(after, measure) : after;
   });
+}
+
+/** Lets the shapes `ids` that grow with their text be as tall as it needs. */
+export function regrow(objects: readonly BoardObject[], ids: ReadonlySet<string>, measure: Measure): Op | null {
+  return updated(objects, ids, (o) => (o.type === "shape" ? grown(o, measure) : o));
 }
 
 /** Puts `text` on the line of the connectors `ids`, in place of the one there (connector-text spec,

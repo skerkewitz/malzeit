@@ -11,7 +11,7 @@ import { newId } from "./ids";
 import { worthAsking } from "./mermaid";
 import type { Pictures } from "./picture";
 import type { Selection } from "./selection";
-import type { Style } from "./style";
+import { newTextIn, type Style } from "./style";
 import type { Measure } from "./text";
 import type { BoardObject, TextObject } from "./types";
 
@@ -135,8 +135,8 @@ export function createBoardClipboard(context: BoardClipboardContext): BoardClipb
 
   /** A text object with `text` in the style of new texts. */
   function newText(text: string, x: number, y: number): TextObject {
-    const { textSize, color, textMarkdown } = context.style();
-    return { id: newId(), type: "text", x, y, text, size: textSize, color, ...(textMarkdown && { markdown: true }) };
+    const style = context.style();
+    return { id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color, ...newTextIn(style) };
   }
 
   /** Pasted text becomes a diagram when Mermaid reads it as one, else a text (clipboard spec). */

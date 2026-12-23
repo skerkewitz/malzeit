@@ -55,7 +55,7 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
 });
 
 describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
-  const style = { color: red, width: 6, textSize: 36, noteColor: "#a5d8ff", noteMarkdown: false, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" } } as const;
+  const style = { color: red, width: 6, textSize: 36, font: "serif", noteColor: "#a5d8ff", noteMarkdown: false, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" } } as const;
 
   it("gives a drawing tool its line colour and width", () => {
     expect(toolStyle({ tool: "pen", ...style })).toMatchObject({ kind: "line", color: red, width: 6 });
@@ -69,6 +69,11 @@ describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
   it("gives the note tool whether new notes read Markdown (formatted-text spec, 'Markdown switch')", () => {
     expect(toolStyle({ tool: "note", ...style }).markdown).toEqual({ on: false });
     expect(toolStyle({ tool: "note", ...style, noteMarkdown: true }).markdown).toEqual({ on: true });
+  });
+
+  it("gives the font to what can hold text", () => {
+    for (const tool of ["text", "note", "shape", "arrow"] as const) expect(toolStyle({ tool, ...style }).font).toEqual({ value: "serif" });
+    expect(toolStyle({ tool: "pen", ...style }).font).toBeNull();
   });
 
   it("gives select, lasso and eraser nothing", () => {
@@ -88,7 +93,7 @@ describe("connectors in the quick bar and the inspector (quick-bar and inspector
   });
 
   it("shows the style of new connectors for the connector tool", () => {
-    const style = { color: red, width: 3, textSize: 24, noteColor: "#ffec99", noteMarkdown: true, textMarkdown: false, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "none", dash: "dashed", route: "elbow" } } as const;
+    const style = { color: red, width: 3, textSize: 24, font: "sans", noteColor: "#ffec99", noteMarkdown: true, textMarkdown: false, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "none", dash: "dashed", route: "elbow" } } as const;
     expect(toolStyle({ tool: "line", ...style })).toMatchObject({ onlyConnectors: true, connector: { endHead: "none", dash: "dashed", route: "elbow" } });
     expect(toolStyle({ tool: "pen", ...style }).connector).toBeNull();
   });

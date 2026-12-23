@@ -1,6 +1,6 @@
 // The values the style controls offer, each with its name and icon, for the quick bar's menus,
 // the inspector's rows and the toolbar's row: one list wherever a value can be chosen.
-import { COLORS, DASH_STYLES, FILL_COLORS, HEAD_SHAPES, inPaletteOf, MORE_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, ownPaletteColors, paletteRows, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_COLORS, TEXT_FITS, TEXT_SIZES, type HeadShape, type NamedColor, type Route, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
+import { COLORS, DASH_STYLES, familyOf, FILL_COLORS, HEAD_SHAPES, inPaletteOf, MORE_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, ownPaletteColors, paletteRows, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_COLORS, TEXT_FITS, TEXT_FONTS, TEXT_SIZES, type HeadShape, type NamedColor, type Route, type ShapeEntry, type TextAlign, type TextFit, type TextFont } from "../engine";
 import { boardPalette } from "./boardPalette.svelte";
 import type { Choice, ChoiceGroup } from "./choice";
 import type { IconName } from "./icons";
@@ -79,6 +79,12 @@ export const SIZES: Choice<number>[] = TEXT_SIZES.map((value) => ({ value, name:
 /** A text size as its controls show it, in tenths: a text resized by its handles can have any. Empty for
  * sizes that differ. */
 export const shownSize = (size: number | null): string => (size === null ? "" : String(Math.round(size * 10) / 10));
+const ABOUT_FONT: Record<TextFont, string> = { sans: "Inter", serif: "Source Serif 4", mono: "JetBrains Mono", hand: "Shantell Sans" };
+export const FONTS: (Choice<TextFont> & { family: string })[] = TEXT_FONTS.map((f) => ({ ...f, detail: ABOUT_FONT[f.value], family: familyOf({ family: f.value }) }));
+/** The font of objects without one of malzeit's, as those from before it had any. */
+export const SYSTEM_FONT = { value: "system", name: "System", detail: "The system's font" } as const satisfies Choice;
+/** A font as its controls show it. */
+export type FontChoice = TextFont | typeof SYSTEM_FONT.value;
 export const ALIGNS: Choice<TextAlign>[] = TEXT_ALIGNS.map((a) => ({ ...a, icon: a.value === "left" ? "textLeft" : "textCenter", spoken: `Text ${a.name.toLowerCase()}` }));
 export const FITS: readonly Choice<TextFit>[] = TEXT_FITS;
 

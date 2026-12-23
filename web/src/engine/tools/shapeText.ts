@@ -4,6 +4,7 @@
 // "Writing").
 import { toScreen } from "../camera";
 import { alignOf, grownHeight, layoutShapeText, widthFor } from "../shapes";
+import { familyOf } from "../text";
 import { blockHeight } from "../textLayout";
 import type { ShapeObject } from "../types";
 import { EditField } from "./field";
@@ -82,6 +83,7 @@ export class ShapeWriter implements Tool {
       width: `${area.w * view.zoom}px`,
       height: `${Math.ceil(blockHeight(Math.max(1, lines.length), size) * view.zoom) + 1}px`,
       fontSize: `${size * view.zoom}px`,
+      fontFamily: familyOf({ family: shape.font }),
       color: shape.textColor ?? shape.color,
       textAlign: alignOf(shape),
     });
