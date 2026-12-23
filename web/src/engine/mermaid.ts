@@ -6,6 +6,7 @@ import { FONT_FAMILY } from "./text";
 import type { Box } from "./box";
 import type { MermaidObject } from "./types";
 import type { FlowModel } from "./flowchart";
+import { INK, lookTheme, needsNodeColors, nodeColors, PAPER, withIcons, type Look } from "./diagramLooks";
 import { isMindmap, mindmapColors, paletteVariables } from "./mindmapSettings";
 
 /** The longest source malzeit takes, as long as Mermaid itself draws. */
@@ -13,10 +14,7 @@ export const MAX_SOURCE = 50_000;
 /** The source of a newly inserted diagram. */
 export const STARTER_SOURCE = "flowchart LR\n  A[Start] --> B[End]";
 
-const INK = "#1e1e1e";
-const PAPER = "#ffffff";
-
-/** malzeit's look for every diagram: black lines and text, white fills, the board's font. */
+/** The look Plain, that of a diagram without one: black lines and text, white fills, the board's font. */
 export const MERMAID_CONFIG = {
   theme: "base",
   fontFamily: FONT_FAMILY,
@@ -48,9 +46,13 @@ export const MERMAID_CONFIG = {
 /** The corner of a rounded box in a mind map, clearly round beside a box; `base` has 5. */
 const MINDMAP_RADIUS = 16;
 
-/** The configuration `source` is drawn with: malzeit's look, and for a mind map that asks for
- * colours malzeit's own (mermaid-diagrams spec, "The look of mind maps"). */
-export function configFor(source: string): object {
+/** The configuration `source` is drawn with in `look`. In Plain a mind map that asks for colours has
+ * malzeit's own (mermaid-diagrams spec, "The look of mind maps"). */
+export function configFor(source: string, look: Look = "plain"): object {
+  if (look !== "plain") {
+    const { theme, variables } = lookTheme(look, source);
+    return { ...MERMAID_CONFIG, theme, themeVariables: { fontFamily: FONT_FAMILY, ...(look === "board" && isMindmap(source) && { radius: MINDMAP_RADIUS }), ...variables } };
+  }
   if (!isMindmap(source)) return MERMAID_CONFIG;
   const colors = mindmapColors(source) === "none" ? {} : paletteVariables(source, INK);
   return { ...MERMAID_CONFIG, themeVariables: { ...MERMAID_CONFIG.themeVariables, radius: MINDMAP_RADIUS, ...colors } };
@@ -80,7 +82,10 @@ let loading: Promise<MermaidApi> | null = null;
 /** Mermaid, loaded once; each diagram type loads its own chunk when it is first drawn. */
 export function loadMermaid(): Promise<MermaidApi> {
   loading ??= import("mermaid").then(({ default: mermaid }) => {
-    mermaid.initialize(MERMAID_CONFIG as never);
+    // Without a theme: what is set here stays under the configuration of every drawing, so that the
+    // white and grey of Plain would show in the other looks.
+    const { theme: _, themeVariables: __, ...settings } = MERMAID_CONFIG;
+    mermaid.initialize(settings as never);
     return mermaid as unknown as MermaidApi;
   });
   return loading;
@@ -146,29 +151,32 @@ async function imageOf(svg: string): Promise<CanvasImageSource | null> {
   return image;
 }
 
-/** Draws sources with Mermaid, one at a time, and keeps what came out per source. */
+const keyOf = (source: string, look: Look) => `${look} ${source}`;
+
+/** Draws sources with Mermaid, one at a time, and keeps what came out per source and look. */
 export class Diagrams {
   private readonly states = new Map<string, DiagramState>();
   private readonly done = new Map<string, Promise<DiagramState>>();
   private queue: Promise<unknown> = Promise.resolve();
 
-  /** `drawn` is called with the source after each render, drawn or failed. */
+  /** `drawn` is called with the source and look after each render, drawn or failed. */
   constructor(
-    private readonly drawn: (source: string) => void,
+    private readonly drawn: (source: string, look: Look) => void,
     private readonly load: () => Promise<MermaidApi> = loadMermaid,
     private readonly image: (svg: string) => Promise<CanvasImageSource | null> = imageOf,
   ) {}
 
-  /** The state of `source`; asks Mermaid to draw it the first time. */
-  state(source: string): DiagramState {
-    if (!this.states.has(source)) this.request(source);
-    return this.states.get(source)!;
+  /** The state of `source` in `look`; asks Mermaid to draw it the first time. */
+  state(source: string, look: Look = "plain"): DiagramState {
+    const key = keyOf(source, look);
+    if (!this.states.has(key)) this.request(key, source, look);
+    return this.states.get(key)!;
   }
 
   /** The state of `source` once it is drawn or failed. */
-  whenDone(source: string): Promise<DiagramState> {
-    const state = this.state(source);
-    return this.done.get(source) ?? Promise.resolve(state);
+  whenDone(source: string, look: Look = "plain"): Promise<DiagramState> {
+    const state = this.state(source, look);
+    return this.done.get(keyOf(source, look)) ?? Promise.resolve(state);
   }
 
   /** Whether Mermaid reads `text` as a diagram (clipboard spec, "Paste text from other
@@ -196,32 +204,39 @@ export class Diagrams {
     }
   }
 
-  /** Drops what was kept for sources that are not in `keep`. */
-  keepOnly(keep: ReadonlySet<string>): void {
-    for (const source of this.states.keys()) if (!keep.has(source) && !this.done.has(source)) this.states.delete(source);
+  /** Drops what was kept for all but the sources in `keep`, each in its look. */
+  keepOnly(keep: Iterable<{ source: string; look: Look }>): void {
+    const keys = new Set([...keep].map((k) => keyOf(k.source, k.look)));
+    for (const key of this.states.keys()) if (!keys.has(key) && !this.done.has(key)) this.states.delete(key);
   }
 
-  private request(source: string): void {
-    this.states.set(source, { kind: "pending" });
-    const result = (this.queue = this.queue.then(() => this.render(source))) as Promise<DiagramState>;
+  private request(key: string, source: string, look: Look): void {
+    this.states.set(key, { kind: "pending" });
+    const result = (this.queue = this.queue.then(() => this.render(source, look))) as Promise<DiagramState>;
     this.done.set(
-      source,
+      key,
       result.then((state) => {
-        this.states.set(source, state);
-        this.done.delete(source);
-        this.drawn(source);
+        this.states.set(key, state);
+        this.done.delete(key);
+        this.drawn(source, look);
         return state;
       }),
     );
   }
 
-  private async render(source: string): Promise<DiagramState> {
+  private async render(source: string, look: Look): Promise<DiagramState> {
     try {
       const mermaid = await this.load();
-      const { svg } = await mermaid.render(undefined, source, { config: configFor(source) });
+      let config = configFor(source, look);
+      if (needsNodeColors(source, look)) {
+        const { parse } = await mermaid.prepare(source, { config });
+        const { nodes } = (parse as { model: { nodes: { id: string }[] } }).model;
+        config = { ...config, sankey: { nodeColors: nodeColors(nodes.map((n) => n.id)) } };
+      }
+      const { svg } = await mermaid.render(undefined, source, { config });
       const size = drawnSize(svg);
       if (!size) return { kind: "failed", error: "Mermaid drew this diagram without a size." };
-      const sized = withRootAttributes(svg, { width: size.width, height: size.height });
+      const sized = withRootAttributes(withIcons(svg, look), { width: size.width, height: size.height });
       return { kind: "drawn", drawing: { svg: sized, ...size, image: await this.image(sized) } };
     } catch (e) {
       return { kind: "failed", error: e instanceof Error ? e.message : String(e) };

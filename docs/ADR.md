@@ -32,7 +32,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HKC2RSF | [The canvas engine renders with the Canvas 2D API](adr/6HKC2RSF-the-canvas-engine-renders-with-the-canvas-2d-api.md) | Accepted | 2026-12-18 |
 | ADR-6HKP79KV | [Boards are saved as files through the browser and kept in its local storage](adr/6HKP79KV-boards-are-saved-as-files-through-the-browser-and.md) | Accepted; amended by ADR-6HM066BZ | 2026-12-18 |
 | ADR-6HKVVH0Q | [Selection attributes are edited in an inspector beside the board, long text in a window-modal editor](adr/6HKVVH0Q-selection-attributes-are-edited-in-an-inspector.md) | Accepted; amended by ADR-6HP8KHFY | 2026-12-19 |
-| ADR-6HKVVHXA | [Mermaid diagrams are drawn in the browser by the bundled Mermaid from their source](adr/6HKVVHXA-mermaid-diagrams-are-drawn-in-the-browser-by-the.md) | Accepted | 2026-12-19 |
+| ADR-6HKVVHXA | [Mermaid diagrams are drawn in the browser by the bundled Mermaid from their source](adr/6HKVVHXA-mermaid-diagrams-are-drawn-in-the-browser-by-the.md) | Accepted; amended by ADR-6J002XBZ | 2026-12-19 |
 | ADR-6HM0645P | [Everyone in a room draws at the same time, and the server orders the changes](adr/6HM0645P-everyone-in-a-room-draws-at-the-same-time-and-the.md) | Accepted; supersedes ADR-6HK9Y421; amended by ADR-6HR66APX, ADR-6HVTBDXA, ADR-6HX080GS | 2026-12-19 |
 | ADR-6HM066BZ | [A room's board lives in the server's memory while the server runs](adr/6HM066BZ-a-room-s-board-lives-in-the-server-s-memory-while.md) | Accepted; amends ADR-6HKP79KV; amended by ADR-6HPJB6KJ | 2026-12-19 |
 | ADR-6HNT3ZTP | [Images are bitmap objects whose pictures are stored once by their hash](adr/6HNT3ZTP-images-are-bitmap-objects-whose-pictures-are.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-19 |
@@ -81,7 +81,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HXYHFKM | [A shape keeps its meaning beside its form, and the meaning counts only while the form is its own](adr/6HXYHFKM-a-shape-keeps-its-meaning-beside-its-form-and-the.md) | Accepted; amends ADR-6HPC35GD | 2026-12-22 |
 | ADR-6HXZYKRE | [A legend is made once from the board and is then an ordinary group](adr/6HXZYKRE-a-legend-is-made-once-from-the-board-and-is-then.md) | Accepted | 2026-12-22 |
 | ADR-6HY9VH73 | [Ends of connectors also snap to the centre of an object, and heads just touch its outline](adr/6HY9VH73-ends-of-connectors-also-snap-to-the-centre-of-an.md) | Accepted; amends ADR-6HXW913W | 2026-12-22 |
-| ADR-6HYAVKDV | [A copied style is a set of attributes kept apart from the clipboard, and each object takes those it has](adr/6HYAVKDV-a-copied-style-is-a-set-of-attributes-kept-apart.md) | Accepted | 2026-12-22 |
+| ADR-6HYAVKDV | [A copied style is a set of attributes kept apart from the clipboard, and each object takes those it has](adr/6HYAVKDV-a-copied-style-is-a-set-of-attributes-kept-apart.md) | Accepted; amended by ADR-6J002XBZ | 2026-12-22 |
 | ADR-6HYD84K8 | [The eight flowchart shapes with Mermaid brackets of their own are kinds of shape in the core](adr/6HYD84K8-the-eight-flowchart-shapes-with-mermaid-brackets.md) | Accepted; amends ADR-6HPC35GD | 2026-12-23 |
 | ADR-6HYDBT6B | [Ends of connectors stick to a frame only at its edge and its name, and always lie on the edge](adr/6HYDBT6B-ends-of-connectors-stick-to-a-frame-only-at-its.md) | Accepted | 2026-12-23 |
 | ADR-6HYDD9RB | [Objects hold any colour as a hex value of their own, and the palette is only a choice](adr/6HYDD9RB-objects-hold-any-colour-as-a-hex-value-of-their.md) | Accepted | 2026-12-23 |
@@ -92,3 +92,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HYGENM0 | [A converted flowchart keeps Mermaid's places and turns and stands beside its diagram, selected and not grouped](adr/6HYGENM0-a-converted-flowchart-keeps-mermaid-s-places-and.md) | Accepted; amended by ADR-6HZFWS02 | 2026-12-23 |
 | ADR-6HYKMZSK | [The board's palette is an entry with one property per colour](adr/6HYKMZSK-the-board-s-palette-is-an-entry-with-one-property.md) | Accepted | 2026-12-23 |
 | ADR-6HZFWS02 | [A shape's text follows its outline until it is given a colour of its own](adr/6HZFWS02-a-shape-s-text-follows-its-outline-until-it-is.md) | Accepted; amends ADR-6HYGENM0 | 2026-12-23 |
+| ADR-6J002XBZ | [A diagram has a look as a property of the object, and Board is the look of new ones](adr/6J002XBZ-a-diagram-has-a-look-as-a-property-of-the-object.md) | Accepted; amends ADR-6HKVVHXA, ADR-6HYAVKDV | 2026-12-23 |

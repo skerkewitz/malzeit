@@ -527,6 +527,7 @@ const SHAPED = "mindmap\n  root((Trip))\n    [A box]\n    (Rounded)";
 
 test("A mind map without colours: its nodes are grey", async ({ map }) => {
   await map.open(SHAPED);
+  await map.plain();
   for (const label of ["Trip", "A box", "Rounded"]) {
     const [r, g, b] = [1, 3, 5].map(((c: string) => (i: number) => parseInt(c.slice(i, i + 2), 16))(await map.fill(label)));
     expect(Math.max(r, g, b) - Math.min(r, g, b), label).toBeLessThan(8);

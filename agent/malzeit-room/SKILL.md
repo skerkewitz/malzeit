@@ -65,7 +65,9 @@ A plain note into Markdown. It keeps its place and size, so keep the words and a
 ```
 
 A Mermaid diagram. malzeit draws it into the box, keeping its proportions, so give a wide diagram a
-wide box. Keep to about 12 nodes, or the text gets small. A mistake in the source shows only on the board:
+wide box. Keep to about 12 nodes, or the text gets small. It gets malzeit's colours; `"look"` can be `mermaid`, for
+the colours of Mermaid's website, or `plain`, for black on white. Use `style` lines only for a part that stands
+out. A mistake in the source shows only on the board:
 
 ```json
 [{"add": {"type": "mermaid", "x": 0, "y": 0, "w": 900, "h": 400, "source": "stateDiagram-v2\n  direction LR\n  [*] --> Idle\n  Idle --> Drawing : press\n  Drawing --> Idle : release"}}]
@@ -95,7 +97,7 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 | `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `markdown`, `color`, `width` |
 | `text` | `x y`, `text` | `size` (24), `markdown`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `markdown`, `color` |
-| `mermaid` | `x y w h`, `source` | |
+| `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
 | `frame` | `x y w h`, `name` | `grids` |
 | `image` | only copies of images on the board | |
 | `stroke` | `points` (`[x0, y0, x1, y1, ...]`) | `color`, `width` |

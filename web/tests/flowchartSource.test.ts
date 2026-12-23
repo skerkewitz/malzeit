@@ -325,7 +325,7 @@ describe("what is left out", () => {
   it("is counted, and a note is a box only at an arrow", () => {
     const objects: BoardObject[] = [box("a", 0, 0), note("n", 300, 0), note("m", 300, 300), arrow("1", "a", "n", { startText: "1", endText: "*" }), arrow("2", "a", null), stroke("s"), { id: "t", type: "text", x: 0, y: 500, text: "t", size: 16, color: INK }];
     const { source, leftOut } = convert(objects)!;
-    expect(source.split("\n").slice(1)).toEqual(['  a["a"]', '  n["n"]', "  a --> n", "  style n fill:#ffec99"]);
+    expect(source.split("\n").slice(1)).toEqual(['  a["a"]', '  n["n"]', "  a --> n", "  style n fill:#ffec99,stroke:#ffec99"]);
     expect(leftOut).toEqual({ ends: 2, note: 1, loose: 1, stroke: 1, text: 1 });
     expect(leftOutText(leftOut)).toBe("The diagram leaves out 1 connector that does not join two boxes, 2 texts at the ends of connectors, 1 sticky note, 1 text and 1 pen stroke.");
     expect(leftOutText({ stroke: 3 })).toBe("The diagram leaves out 3 pen strokes.");
@@ -352,15 +352,15 @@ describe("colours", () => {
       arrow("3", "n", "a", { color: "#e03131" }),
     ];
     const { source } = convert(objects)!;
-    expect(source.split("\n").slice(-3)).toEqual(["  style b fill:#ffe3e380,stroke:#e03131,color:#e03131", "  style n fill:#1e1e1e,color:#ffffff", "  linkStyle 0,2 stroke:#e03131,color:#e03131"]);
+    expect(source.split("\n").slice(-3)).toEqual(["  style b fill:#ffe3e380,stroke:#e03131,color:#e03131", "  style n fill:#1e1e1e,stroke:#1e1e1e,color:#ffffff", "  linkStyle 0,2 stroke:#e03131,color:#e03131"]);
     const model = parsed(source);
-    expect(model.vertices.map((v) => v.styles)).toEqual([[], ["fill:#ffe3e380", "stroke:#e03131", "color:#e03131"], ["fill:#1e1e1e", "color:#ffffff"]]);
+    expect(model.vertices.map((v) => v.styles)).toEqual([[], ["fill:#ffe3e380", "stroke:#e03131", "color:#e03131"], ["fill:#1e1e1e", "stroke:#1e1e1e", "color:#ffffff"]]);
     expect(model.edges.map((e) => e.style?.[0])).toEqual(["stroke:#e03131", undefined, "stroke:#e03131"]);
   });
 
   it("of a text go along where it has its own", () => {
     const { source } = convert([box("a", 0, 0, { fill: "#1971c2", color: "#e03131", textColor: "#ffffff" }), box("b", 200, 0, { color: "#e03131", textColor: INK })])!;
-    expect(source.split("\n").slice(-2)).toEqual(["  style a fill:#1971c2,stroke:#e03131,color:#ffffff", "  style b stroke:#e03131"]);
+    expect(source.split("\n").slice(-2)).toEqual(["  style a fill:#1971c2,stroke:#e03131,color:#ffffff", "  style b fill:#ffffff,stroke:#e03131"]);
   });
 });
 

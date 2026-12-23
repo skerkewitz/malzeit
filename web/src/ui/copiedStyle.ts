@@ -1,6 +1,6 @@
 // Copying and pasting styles from the controls (copy-style spec): the keys, and how an attribute
 // and its values are named in the list of what a paste would change.
-import type { StyleAttribute, StyleDifference } from "../engine";
+import { LOOKS, type StyleAttribute, type StyleDifference } from "../engine";
 import type { Choice } from "./choice";
 import { AS_OUTLINE, colorName, DASHES, ENDS, fills, lineColors, NO_FILL, noteFills, ROUTE_CHOICES, SIZES, STARTS, textColors } from "./styleLists";
 
@@ -27,6 +27,7 @@ const NAMES: Record<StyleAttribute, string> = {
   textSize: "Text size",
   textColor: "Text colour",
   noteColor: "Note colour",
+  look: "Diagram look",
 };
 const CHOICES: Partial<Record<StyleAttribute, readonly Choice<string | number>[]>> = {
   dash: DASHES,
@@ -34,6 +35,7 @@ const CHOICES: Partial<Record<StyleAttribute, readonly Choice<string | number>[]
   endHead: ENDS,
   route: ROUTE_CHOICES,
   textSize: SIZES,
+  look: LOOKS,
 };
 /** The few colours an attribute is chosen from, whose names go before the palette's. */
 const COLOURS: Partial<Record<StyleAttribute, () => readonly Choice[]>> = { color: lineColors, fill: fills, noteColor: noteFills, textColor: textColors };

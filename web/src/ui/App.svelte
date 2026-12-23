@@ -96,6 +96,7 @@
     canRedo: false,
     selection: { count: 0, onlyNotes: false, onlyFrames: false, contents: false, partOfGroup: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0 },
     diagram: null,
+    diagramLook: null,
     image: null,
     frame: null,
     lastPicture: null,

@@ -586,3 +586,10 @@ test.describe("two people writing in one text", () => {
     expect(await types(anna)).toEqual(["rect", "rect"]);
   });
 });
+
+test("a malzeit of format 17, which cannot draw the look of a diagram, is refused in a room", { tag: "@regression" }, async ({ people }) => {
+  const stefan = await people.open("Stefan");
+  const room = new URL(await stefan.share()).pathname.slice(3);
+  const refused = await stefan.page.request.get(`/api/rooms/${room}/events?client=old&name=Anna&version=17`);
+  expect(refused.status()).toBe(409);
+});

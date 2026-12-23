@@ -99,6 +99,8 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         break;
       case "mermaid":
         expect(await board.ink(...(await at(n.x + n.w / 2, n.y + n.h / 2)), Math.min(n.w, n.h) / 2), `diagram ${o.id}`).toBeGreaterThan(100);
+        // From format 18 it can have a look: inside its first box, before the text, it is light blue in Board.
+        if (o.look) expect(await board.colorAt(...(await at(n.x + 20, n.y + n.h / 2)), 0), `look of ${o.id}`).toBe("#d0ebff");
         break;
       case "image": {
         // The picture of the fixtures: green in its lower right part. A cropped image's picture
