@@ -102,7 +102,8 @@ low-fidelity pieces from such a library. Designing them in full (components, aut
 clickable prototypes, hand-off to developers) is left to tools such as Figma.
 
 From 0.11.0 a coding agent such as Claude Code can join a room and draw with the people there. It comes
-from outside, through a command-line tool; malzeit itself holds no AI (ADR-6HYG7N48).
+from outside, through a command-line tool; malzeit itself holds no AI (ADR-6HYG7N48). From 0.12.0 it also sees the board, as a picture that an
+open tab in the room draws for it (ADR-6HZYZN9P).
 
 ## Open questions
 

@@ -175,7 +175,7 @@ test.describe("Text sits in the middle of the shape", () => {
     await write(board, 400, 300, "API");
     const medium = (await dark(board, 210, 210, 590, 390))!;
     await board.click(200, 300);
-    await board.style("Large text").click();
+    await board.style("Text size 36").click();
     expect((await board.objects())[0]).toMatchObject({ textSize: 36 });
     await board.press("Escape");
     const large = (await dark(board, 210, 210, 590, 390))!;

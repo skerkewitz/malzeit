@@ -17,8 +17,10 @@
   import ColorMenu from "./ColorMenu.svelte";
   import Icon from "./Icon.svelte";
   import type { StyleChoice } from "./styleChoice";
+  import TextSizeControl from "./TextSizeControl.svelte";
+  import TextSizeMenu from "./TextSizeMenu.svelte";
   import { tooltip } from "./tooltip.svelte";
-  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS, swatchLook, swatchOf, textColors } from "./styleLists";
+  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, STARTS, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -109,16 +111,10 @@
   </ColorMenu>
 {/snippet}
 
-{#snippet sizeLetter(size: number)}
-  <span class="size" style:font-size="{size / 2.4}px">A</span>
-{/snippet}
-
 {#snippet textSizes(size: number | null)}
   <div class="ui-row style-row">
     <span class="ui-key">Text size</span>
-    <ChoiceRow label="Text size" items={SIZES} selected={size} onpick={(textSize) => onchange({ textSize })}>
-      {#snippet children(t)}{@render sizeLetter(t.value)}{/snippet}
-    </ChoiceRow>
+    <TextSizeControl value={size} onsize={(textSize) => onchange({ textSize })} />
   </div>
 {/snippet}
 
@@ -176,9 +172,7 @@
   {:else if choice.kind === "line" && choice.texts}
     {const size = $derived(choice.texts.size)}
     <span class="ui-divider"></span>
-    <ChoiceMenu label="Text size" tip={{ label: "Text size", detail: nameOf(SIZES, size) }} items={SIZES} selected={size} onpick={(textSize) => onchange({ textSize })} triggerClass="ui-icon-btn ui-small menu-btn">
-      {#snippet trigger()}{@render sizeLetter(size ?? 24)}<Icon name="chevronDown" size={10} />{/snippet}
-    </ChoiceMenu>
+    <TextSizeMenu value={size} onsize={(textSize) => onchange({ textSize })} />
   {/if}
 {:else if choice.kind}
   {#if shape}
@@ -385,11 +379,5 @@
     gap: 1px;
     width: auto !important;
     padding: 0 3px !important;
-  }
-
-  .size {
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    font-weight: 600;
-    line-height: 1;
   }
 </style>

@@ -115,7 +115,10 @@ connected arrow selects it, and only then does a drag of its line bend it. The m
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
 segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
 so that an elbow can go round something, and lining a segment up with the next parallel one joins
-them. Ctrl+A selects everything that is not locked, Escape selects nothing, and Delete or
+them. Ctrl+A selects everything that is not locked. `C`, or Select connected in More, adds everything
+that lines and arrows connect to the selection, so a click on one box and `C` select a whole diagram, also
+when another one lies close to it. Only ends that stick to an object count. Locked objects stay out, and of
+a frame that an arrow sticks to only the frame is taken, not what is in it. Escape selects nothing, and Delete or
 Backspace removes the selection. A double-click opens a text, a note or a text of a line or arrow for writing, or the
 source editor of a diagram; on a mind map it opens the mind map editor. Ctrl+C,
 Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and
@@ -182,7 +185,8 @@ saved by this version open in malzeit 0.11.0 or later; older versions say that t
 The
 width is a track of ten stops from 1 to 24, with the exact width beside it: click or drag to a
 stop, hold Shift for any width in steps of 0.1, or turn the wheel over it, or type a width from 0.5
-to 50. One drag is one change. Text has a size of its own, small, medium or large. While the note tool is active,
+to 50. One drag is one change. Text has a size of its own: 16, 24, 36, 64 or 96, or any from 4 to 400 typed into
+the field beside them. While the note tool is active,
 or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
 green), again with a button for all others; picking one while a note is open recolours that note. Below them, Markdown and Plain
 say whether a note reads its text as Markdown: bold, italic, strikethrough, inline code,
@@ -389,13 +393,17 @@ After an upgrade of malzeit copy the folder again: a room refuses a tool that is
 The agent shows as "Claude (AI)" in the row of people. It can take back its own changes, and it leaves when you
 tell it to. Before you use it, know this:
 
-- **The board leaves your machine.** What the agent reads, handwriting and names included, goes to the company that
+- **The board leaves your machine.** What the agent reads and sees, handwriting and names included, goes to the company that
   runs its model. It joins only rooms whose link you give it. Ask the others in the room, and
   at work check that you may.
 - **It can do more than draw.** The tool changes only the board, but the agent runs on your machine with the rights
   you gave it. Anyone in the room can write on the board, also a text meant to mislead an agent. The skill tells it to
   take instructions only from you; that is a rule and no guard, so read what it asks permission for.
-- **It does not see the picture**, only the list of objects. Look at what it drew and tell it what to move.
+- **It sees the board only while somebody has the room open.** To read handwriting or check its own drawing it asks for a
+  picture, which an open malzeit tab in the room draws, also one in the background. A small eye at its avatar shows when it
+  looked, and the avatar's tooltip keeps the time. Nobody is asked first
+  ([ADR-6HZYZN9P](docs/adr/6HZYZN9P-an-agent-sees-a-picture-of-the-board-that-an-open.md)). It does not see what you have
+  selected.
 
 ## Run it as a shared server
 

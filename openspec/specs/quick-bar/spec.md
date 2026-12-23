@@ -38,7 +38,7 @@ connector or shape and otherwise only texts, diagrams and images; the line colou
 size for texts alone; the note colours for notes alone; Details and Crop (Reset while
 cropping) for one image; Edit
 source for one Mermaid diagram; and Delete and More always. Width and Text size SHALL be buttons
-that open the width control or the sizes (see `drawing-style`). What they share SHALL look
+that open their controls (see `drawing-style`). What they share SHALL look
 selected.
 
 #### Scenario: Shapes and a text
@@ -439,3 +439,20 @@ a group, Lock and Unlock SHALL be called Lock group and Unlock group.
 #### Scenario: Lock one of a group
 - **WHEN** the user picks one note of a group of two with a double-click and opens More, and then does the same with the whole group selected
 - **THEN** More offers Lock group first and Lock then
+
+### Requirement: Select connected in the More menu
+Before the other arranging items, More SHALL hold Select connected (`C`) when it would add something to
+the bar's objects. From a pinned bar it SHALL select the bar's objects and what is connected to them, in
+place of the selection. See `selection` for what it adds.
+
+#### Scenario: Select connected from the menu
+- **WHEN** an arrow goes from one rectangle to another, and the user selects the first and chooses Select connected in More
+- **THEN** both rectangles and the arrow are selected, and More no longer has Select connected
+
+#### Scenario: Nothing connected
+- **WHEN** the user opens More for a rectangle that no arrow sticks to
+- **THEN** the menu has no Select connected
+
+#### Scenario: Select connected from a pinned bar
+- **WHEN** the quick bar of a rectangle with an arrow to another is pinned, an ellipse is selected, and the user chooses Select connected in the pinned bar's More
+- **THEN** both rectangles and the arrow are selected, and the ellipse is not

@@ -392,7 +392,7 @@ test.describe("Shapes in files", () => {
     await page.keyboard.type("orders");
     await board.press("Escape");
     await board.click(300, 300);
-    await board.style("Large text").click();
+    await board.style("Text size 36").click();
     await board.style("Grow").click();
     const objects = await board.objects();
     expect(objects[0]).toMatchObject({ shape: "cylinder", fill: "#f1f3f5", outline: "dashed", text: "orders", textSize: 36, fit: "grow" });
