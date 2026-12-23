@@ -386,13 +386,17 @@ After an upgrade of malzeit copy the folder again: a room refuses a tool that is
 The agent shows as "Claude (AI)" in the row of people. It can take back its own changes, and it leaves when you
 tell it to. Before you use it, know this:
 
-- **The board leaves your machine.** What the agent reads, handwriting and names included, goes to the company that
+- **The board leaves your machine.** What the agent reads and sees, handwriting and names included, goes to the company that
   runs its model. It joins only rooms whose link you give it. Ask the others in the room, and
   at work check that you may.
 - **It can do more than draw.** The tool changes only the board, but the agent runs on your machine with the rights
   you gave it. Anyone in the room can write on the board, also a text meant to mislead an agent. The skill tells it to
   take instructions only from you; that is a rule and no guard, so read what it asks permission for.
-- **It does not see the picture**, only the list of objects. Look at what it drew and tell it what to move.
+- **It sees the board only while somebody has the room open.** To read handwriting or check its own drawing it asks for a
+  picture, which an open malzeit tab in the room draws, also one in the background. A small eye at its avatar shows when it
+  looked, and the avatar's tooltip keeps the time. Nobody is asked first
+  ([ADR-6HZYZN9P](docs/adr/6HZYZN9P-an-agent-sees-a-picture-of-the-board-that-an-open.md)). It does not see what you have
+  selected.
 
 ## Run it as a shared server
 

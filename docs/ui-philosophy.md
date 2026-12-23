@@ -111,7 +111,8 @@ the app's, not the board's: exports are white or transparent. The controls aroun
 grey and flat, in one look shared through the custom properties in `web/src/ui/global.css`;
 the dialogs share its `.ui-dialog` class as well, and a floating panel `.ui-panel`.
 Nothing is coloured to draw attention: Share is a plain button in the inspector's header, not
-a call to action. Colour on the controls means a state, such as the active tool or a pinned
+a call to action. That a coding agent looked at the board shows as a small eye at its avatar, which goes by itself; the
+avatar's tooltip keeps the time. Colour on the controls means a state, such as the active tool or a pinned
 panel. The text in the Mermaid source editor is the exception: its colours tell keywords, names
 and arrows apart (ADR-6HXBGJKS).
 
