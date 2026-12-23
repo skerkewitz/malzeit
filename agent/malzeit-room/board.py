@@ -29,6 +29,14 @@ class Refused(Exception):
     """What the agent asked for cannot be done; the message says why."""
 
 
+def named(name: str, names: dict[str, str], held: dict[str, Object]) -> str | None:
+    """The id of the object the agent gave `name` in an earlier change, None when it gave it to none
+    (room-agent spec, "Names last while the agent is in the room")."""
+    if name in names and names[name] not in held:
+        raise Refused("the object you named %r is no longer on the board" % name)
+    return names.get(name)
+
+
 # --- the room's rules (shared-board spec), as in web/src/engine/patch.ts ----------------------
 
 
@@ -178,13 +186,15 @@ class Prepared(NamedTuple):
 class _Request:
     """One list of the agent, turned into patches (room-agent spec, "Change the board in one step")."""
 
-    def __init__(self, board: list[Object], asked: list[Any], view: dict[str, float] | None, free: bool):
-        self.board, self.asked, self.view, self.free = board, asked, view, free
+    def __init__(self, board: list[Object], asked: list[Any], view: dict[str, float] | None, free: bool, known: dict[str, str]):
+        self.board, self.asked, self.view, self.free, self.known = board, asked, view, free, known
         self.held = {o["id"]: o for o in board}
         self.locked = locked_ids(board)
         self.pictures = {o.get("picture") for o in board if o.get("type") == "image"}
         self.wrong: list[tuple[int, str]] = []
         self.names: dict[str, str] = {}
+        self.added: set[str] = set()
+        """The names of this list whose object the list has added so far."""
         self.plan: list[tuple[int, str, str, dict[str, Any]]] = []
 
     def result(self) -> Prepared:
@@ -210,16 +220,31 @@ class _Request:
                     self.names[name] = str(uuid.uuid4())
 
     def find(self, name: Any) -> str:
-        """The id `name` stands for: a new object's name, or the start of an id on the board."""
+        """The id `name` stands for: a new object's name, a whole id, the name of an object from an
+        earlier change, or the start of an id on the board."""
         if not isinstance(name, str) or not name:
             raise Refused("an object goes by its id, as text")
         if name in self.names:
             return self.names[name]
         # The whole id wins: it can be the start of another.
-        found = [name] if name in self.held else [i for i in self.held if i.startswith(name) and i not in self.names.values()]
+        if name in self.held:
+            return name
+        earlier = named(name, self.known, self.held)
+        if earlier is not None:
+            return earlier
+        found = [i for i in self.held if i.startswith(name) and i not in self.names.values()]
         if len(found) != 1:
             raise Refused("%s has an id that starts with %r" % ("more than one object" if found else "no object", name))
         return found[0]
+
+    def target(self, name: Any) -> str:
+        """The id of the object a patch sets or removes. Until the list has added its new object, a
+        name used again is still the earlier one, so that one list can replace an object."""
+        if isinstance(name, str) and name in self.names and name not in self.added:
+            earlier = named(name, self.known, self.held)
+            if earlier is not None:
+                return earlier
+        return self.find(name)
 
     def linked(self, props: dict[str, Any]) -> dict[str, Any]:
         """`props` with whole ids, and points as a room holds them."""
@@ -244,11 +269,12 @@ class _Request:
             name = obj.get("id", "#%d" % at)
             if not isinstance(name, str) or name not in self.names or self.names[name] in self.held:
                 raise Refused("the id %r is taken, or no text" % (name,))
+            self.added.add(name)
             new = {**with_defaults(obj), "id": self.names[name]}
             self.held[new["id"]] = with_colour(self.linked(new), new.get("type"))
             self.plan.append((at, "add", new["id"], {}))
         elif keys == {"set", "props"} and isinstance(patch["props"], dict):
-            object_id = self.find(patch["set"])
+            object_id = self.target(patch["set"])
             old = self.held.get(object_id)
             if old is None:
                 raise Refused("%r is not on the board at this place of the list" % patch["set"])
@@ -262,7 +288,7 @@ class _Request:
             self.held[object_id] = with_props(old, props)
             self.plan.append((at, "set", object_id, props))
         elif keys == {"remove"}:
-            object_id = self.find(patch["remove"])
+            object_id = self.target(patch["remove"])
             if object_id not in self.held:
                 raise Refused("%r is not on the board at this place of the list" % patch["remove"])
             self.refuse_locked(object_id, patch["remove"], False)
@@ -352,13 +378,14 @@ class _Request:
         return [p for p in out if p.get("remove") not in gone]
 
 
-def prepare(board: list[Object], asked: Any, view: dict[str, float] | None = None, free: bool = False) -> Prepared:
+def prepare(board: list[Object], asked: Any, view: dict[str, float] | None = None, free: bool = False, known: dict[str, str] | None = None) -> Prepared:
     """The patches that do what the agent asks for on `board`, whole and valid. `view` is what
-    somebody sees, for `free`, which moves all new objects to a free place. Raises Refused with
+    somebody sees, for `free`, which moves all new objects to a free place. `known` has the ids of
+    objects by the names the agent gave them in earlier changes. Raises Refused with
     every mistake in the list (room-agent spec, "Refuse what malzeit cannot draw")."""
     if not isinstance(asked, list) or not asked:
         raise Refused("a change is a list of patches, with at least one")
-    return _Request(board, asked, view, free).result()
+    return _Request(board, asked, view, free, known or {}).result()
 
 
 # --- taking back ----------------------------------------------------------------------------

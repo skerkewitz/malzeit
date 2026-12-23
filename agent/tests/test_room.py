@@ -202,6 +202,42 @@ class CommandTest(RoomCase):
         self.assertEqual(self.room.objects, before)
         self.assertIn("no change of yours", self.refused("undo"))
 
+    def test_a_name_in_a_later_change(self):
+        joined = self.join()
+        legend = {"add": {"id": "legend", "type": "text", "x": 0, "y": 300, "text": "Legend"}}
+        unnamed = {"add": {"type": "text", "x": 0, "y": 400, "text": "None"}}
+        first = self.ok("change", "-", stdin=[legend, unnamed])
+        self.assertNotIn("names_moved_from", first)
+        self.cut()
+        self.assertIn("connection lost", joined.stdout.readline())
+        self.assertIn("in the room", joined.stdout.readline())
+        self.assertEqual(self.ok("change", "-", stdin=[{"set": "legend", "props": {"x": 40}}])["changed"], [first["added"]["legend"]])
+        texts = self.ok("read", "--type", "text")["objects"]
+        self.assertEqual([(o["id"], o.get("goes_by"), o["x"]) for o in texts], [(first["added"]["legend"], "legend", 40), (first["added"]["#1"], None, 0)])
+        self.assertIn("no object", self.refused("change", "-", stdin=[{"remove": "#1"}]))
+        self.assertNotIn("legend", json.dumps(self.room.objects))
+        self.stefan({"remove": first["added"]["legend"]})
+        self.assertIn("no longer on the board", self.refused("change", "-", stdin=[{"remove": "legend"}]))
+
+    def test_the_same_drawing_again_after_undo(self):
+        self.join()
+        drawing = [{"add": {"id": "legend", "type": "text", "x": 0, "y": 300, "text": "Legend"}}]
+        first = self.ok("change", "-", stdin=drawing)["added"]["legend"]
+        self.ok("undo")
+        self.assertIn("no longer on the board", self.refused("change", "-", stdin=[{"remove": "legend"}]))
+        again = self.ok("change", "-", stdin=drawing)
+        second = again["added"]["legend"]
+        self.assertEqual(again["names_moved_from"], {"legend": first})
+        self.assertEqual(self.ok("change", "-", stdin=[{"set": "legend", "props": {"x": 5}}])["changed"], [second])
+
+    def test_undo_gives_a_name_back(self):
+        self.join()
+        drawing = [{"add": {"id": "legend", "type": "text", "x": 0, "y": 300, "text": "Legend"}}]
+        first = self.ok("change", "-", stdin=drawing)["added"]["legend"]
+        self.assertEqual(self.ok("change", "-", stdin=drawing)["names_moved_from"], {"legend": first})
+        self.ok("undo")
+        self.assertEqual(self.ok("change", "-", stdin=[{"remove": "legend"}])["removed"], [first])
+
     def test_a_refused_list_changes_nothing(self):
         self.join()
         before = self.room.objects

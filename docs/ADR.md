@@ -101,3 +101,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J02G2WY | [Code is coloured by a small tokenizer of our own, on a background of its own](adr/6J02G2WY-code-is-coloured-by-a-small-tokenizer-of-our-own.md) | Accepted | 2026-12-23 |
 | ADR-6J02JGMT | [A table's lines run across all its columns, and its text shrinks before a word breaks](adr/6J02JGMT-a-table-s-lines-run-across-all-its-columns-and-its.md) | Accepted | 2026-12-23 |
 | ADR-6J02RJ9Y | [New text is set in one of four fonts malzeit brings along](adr/6J02RJ9Y-new-text-is-set-in-one-of-four-fonts-malzeit.md) | Accepted | 2026-12-23 |
+| ADR-6J0Y2C07 | [The names an agent gives its objects stay in its tool](adr/6J0Y2C07-the-names-an-agent-gives-its-objects-stay-in-its.md) | Accepted | 2026-12-23 |

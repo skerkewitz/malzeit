@@ -415,8 +415,9 @@ On Windows, copy it to `%USERPROFILE%\.claude\skills\malzeit-room`. Then start C
 room's link and say what you want. For another agent that can run commands, tell it to read `SKILL.md` in that folder.
 After an upgrade of malzeit copy the folder again: a room refuses a tool that is older than its board.
 
-The agent shows as "Claude (AI)" in the row of people. It can take back its own changes, and it leaves when you
-tell it to. Before you use it, know this:
+The agent shows as "Claude (AI)" in the row of people. It can take back its own changes, and until it leaves it knows
+its own objects by the names it gave them, so that it can correct a drawing. It leaves when you tell it to. Before you
+use it, know this:
 
 - **The board leaves your machine.** What the agent reads and sees, handwriting and names included, goes to the company that
   runs its model. It joins only rooms whose link you give it. Ask the others in the room, and
