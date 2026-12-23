@@ -20,8 +20,8 @@ export interface FieldOptions {
   wrap: boolean;
   /** Whether Enter ends writing instead of starting a line. */
   oneLine?: boolean;
-  /** Whether Ctrl+B, Ctrl+I and Enter help with Markdown now (formatted-text spec, "Formatting
-   * keys while writing"); asked on each key, so the Markdown switch takes effect at once. */
+  /** Whether Ctrl+B, Ctrl+I, Enter and Tab help with Markdown now (formatted-text spec, "Formatting
+   * keys while writing" and "Writing in a code block"); asked on each key, so the Markdown switch takes effect at once. */
   markdownKeys?: () => boolean;
 }
 
@@ -81,7 +81,7 @@ export class EditField {
     this.element.setSelectionRange(text.length, text.length);
   }
 
-  /** Formats or continues a list for a writing key (markdownKeys.ts). */
+  /** Formats, continues a list or indents code for a writing key (markdownKeys.ts). */
   private markdownKey(e: KeyboardEvent): void {
     const key = writingKey(e);
     if (!key) return;
@@ -89,7 +89,7 @@ export class EditField {
     const edit = keyEdit(field.value, field.selectionStart, field.selectionEnd, key);
     // Ctrl+B and Ctrl+I mean nothing else in Markdown text, also where they change nothing,
     // such as on a selection of spaces; the browser would open its bookmarks or page info.
-    if (edit || key !== "enter") e.preventDefault();
+    if (edit || key === "bold" || key === "italic") e.preventDefault();
     if (edit) applyEdit(field, edit, document);
   }
 
