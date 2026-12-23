@@ -56,7 +56,7 @@ describe("while typing", () => {
   });
 
   test("the settings at the top of a source", () => {
-    expect(at("---\nconfig:\n  th¦\n---\nmindmap\n  root")).toMatchObject({ labels: ["theme", "themeVariables"], active: "theme" });
+    expect(at(["---", "config:", "  th¦", "---", "mindmap", "  root"].join("\n"))).toMatchObject({ labels: ["theme", "themeVariables"], active: "theme" });
   });
 });
 
