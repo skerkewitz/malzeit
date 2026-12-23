@@ -278,6 +278,9 @@ export interface Engine {
   /** Shows all objects, centred, at the zoom that fits them but not above 100%; an empty board
    * at 100% from the origin (board-files spec, "The view after opening"). */
   showAll(): void;
+  /** The pixels of the board as the screen shows it, `reach` on each side of the one at (x, y) in the
+   * window, without the selection and what else lies over the objects; null outside the board. */
+  pixelsAt(x: number, y: number, reach: number): ImageData | null;
   getView(): View;
   setView(view: View): void;
   /** Finishes a text or note that is open for writing, as a click outside it would. */
@@ -305,9 +308,6 @@ export interface Engine {
   /** Adds a legend of the meanings on the board below everything on it, as one change, and brings it
    * into view; false when nothing on the board has a meaning (shape-meanings spec, "Insert a legend"). */
   insertLegend(): boolean;
-  /** The pixels of the board as the screen shows it, `reach` on each side of the one at (x, y) in the
-   * window, without the selection and what else lies over the objects; null outside the board. */
-  pixelsAt(x: number, y: number, reach: number): ImageData | null;
   /** A canvas with `objects`, which need not be on the board, drawn as the board draws them, at two
    * pixels per board unit. */
   draw(objects: BoardObject[]): HTMLCanvasElement | null;
@@ -1349,6 +1349,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       record(op);
     },
     showAll,
+    pixelsAt: layers.pixelsAt,
     getView() {
       return { ...view };
     },
@@ -1461,7 +1462,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       bringIntoView(boundsOf(legend, measure)!);
       return true;
     },
-    pixelsAt: layers.pixelsAt,
     draw: (objects) => drawPng(objects, measure, "transparent"),
     setSnapToObjects,
     setKeepFirst,
