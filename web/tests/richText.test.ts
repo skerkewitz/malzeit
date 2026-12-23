@@ -101,10 +101,10 @@ describe("links", () => {
     const run = l.lines[0].runs.find((r) => r.link)!;
     expect(run).toMatchObject({ text: "plan", link: "https://example.com/plan" });
     const within = { x: 0, y: 0, w: 200, h: 1000 };
-    expect(linkAt({ layout: l, x: 0, top: 0, within }, run.x + 1, 5)).toEqual({ href: "https://example.com/plan", box: { x: run.x, y: 0, w: run.width, h: l.lines[0].height } });
-    expect(linkAt({ layout: l, x: 0, top: 0, within }, 1, 5)).toBeNull();
+    expect(linkAt({ layout: l, family: undefined, x: 0, top: 0, within }, run.x + 1, 5)).toEqual({ href: "https://example.com/plan", box: { x: run.x, y: 0, w: run.width, h: l.lines[0].height } });
+    expect(linkAt({ layout: l, family: undefined, x: 0, top: 0, within }, 1, 5)).toBeNull();
     // A line cut off at the bottom shows no link.
-    expect(linkAt({ layout: l, x: 0, top: 0, within: { x: 0, y: 0, w: 200, h: 5 } }, run.x + 1, 5)).toBeNull();
+    expect(linkAt({ layout: l, family: undefined, x: 0, top: 0, within: { x: 0, y: 0, w: 200, h: 5 } }, run.x + 1, 5)).toBeNull();
   });
 });
 
@@ -113,10 +113,10 @@ describe("checkAt", () => {
     const l = layout("one two three\n- [x] done", 50);
     const at = l.lines.findIndex((line) => line.marker?.kind === "check");
     const y = l.lines[at].top + l.lines[at].height / 2;
-    expect(checkAt({ layout: l, x: 100, top: 0 }, 104, y)).toMatchObject({ line: 1, checked: true, box: { x: 101, w: 7 } });
-    expect(checkAt({ layout: l, x: 100, top: 0 }, 115, y)).toBeNull();
-    expect(checkAt({ layout: l, x: 100, top: 0 }, 104, 5)).toBeNull();
-    expect(checkAt({ layout: l, x: 100, top: 0, within: { x: 100, y: 0, w: 50, h: y } }, 104, y)).toBeNull();
+    expect(checkAt({ layout: l, family: undefined, x: 100, top: 0 }, 104, y)).toMatchObject({ line: 1, checked: true, box: { x: 101, w: 7 } });
+    expect(checkAt({ layout: l, family: undefined, x: 100, top: 0 }, 115, y)).toBeNull();
+    expect(checkAt({ layout: l, family: undefined, x: 100, top: 0 }, 104, 5)).toBeNull();
+    expect(checkAt({ layout: l, family: undefined, x: 100, top: 0, within: { x: 100, y: 0, w: 50, h: y } }, 104, y)).toBeNull();
   });
 });
 
@@ -277,7 +277,7 @@ describe("tables", () => {
 
   it("finds the link in the cell under the point, also in the second column", () => {
     const l = layout("|a|b|\n|-|-|\n|[x](https://a.example/)|[y](https://b.example/)|", 200);
-    const placed = { layout: l, x: 100, top: 100 };
+    const placed = { layout: l, family: undefined, x: 100, top: 100 };
     const [x, y] = l.lines[1].runs;
     const at = 100 + l.lines[1].top + 5;
     expect(linkAt(placed, 100 + x.x + 1, at)?.href).toBe("https://a.example/");

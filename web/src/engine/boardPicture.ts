@@ -27,6 +27,8 @@ export interface BoardPictureContext {
   picture: PictureLook;
   /** Resolves once the diagram or image `o` is drawn or cannot be. */
   settled(o: MermaidObject | ImageObject): Promise<unknown>;
+  /** Resolves once the fonts are there or have taken too long. */
+  fonts(): Promise<void>;
 }
 
 const meets = (a: Box, b: Box) => a.x <= b.x + b.w && a.x + a.w >= b.x && a.y <= b.y + b.h && a.y + a.h >= b.y;
@@ -34,7 +36,8 @@ const toPng = (canvas: HTMLCanvasElement) => new Promise<Blob | null>((resolve) 
 
 /** A PNG of what `shown` says of `objects`, which are in drawing order; null when there is nothing to
  * show or the browser cannot draw it. */
-export async function drawBoardPicture(objects: BoardObject[], shown: Shown, { measure, look, picture, settled }: BoardPictureContext): Promise<BoardPicture | null> {
+export async function drawBoardPicture(objects: BoardObject[], shown: Shown, { measure, look, picture, settled, fonts }: BoardPictureContext): Promise<BoardPicture | null> {
+  await fonts();
   const area = pictureArea(objects, shown, measure);
   if (!area) return null;
   const slow = objects.filter((o) => o.type === "mermaid" || o.type === "image").filter((o) => meets(o, area));

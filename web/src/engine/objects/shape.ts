@@ -7,7 +7,7 @@ import type { Painter } from "../painter";
 import { drawRich, type PlacedText } from "../richText";
 import { LINE_HEIGHT } from "../text";
 import type { ShapeObject } from "../types";
-import { boxIn, cutCodeIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
+import { boxIn, cutCodeIn, fontIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 /** The box of `o` with its text, which may stick out at the top and bottom and, a long word, at the
@@ -25,8 +25,8 @@ function drawWords(painter: Painter, o: ShapeObject, text: PlacedText | ShapeTex
     return;
   }
   const { size, lines, top, area } = text;
-  if (alignOf(o) === "left") painter.text({ lines, x: area.x, top, size, color });
-  else painter.text({ lines, x: area.x + area.w / 2, top, size, color, centred: true });
+  if (alignOf(o) === "left") painter.text({ lines, x: area.x, top, size, family: o.font, color });
+  else painter.text({ lines, x: area.x + area.w / 2, top, size, family: o.font, color, centred: true });
 }
 
 export const shape: ObjectDefinition<ShapeObject> = {
@@ -44,8 +44,9 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const kept = keptIn(raw);
     const marked = markdownIn(raw);
     const cut = cutCodeIn(raw);
-    if (!line || !box || !kept || !marked || !cut || !isShapeKind(kind)) return null;
-    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked, ...cut };
+    const font = fontIn(raw);
+    if (!line || !box || !kept || !marked || !cut || !font || !isShapeKind(kind)) return null;
+    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked, ...cut, ...font };
     const { meaning, fill, outline, text, textColor, textSize, fit, textAlign } = raw;
     const radius = old && raw.radius === undefined ? cornerRadius(box.w, box.h) : checkedCorners(raw.radius);
     if (radius === null) return null;

@@ -3,7 +3,7 @@
 import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
-import { add, type FrameChanges, label, reframe, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
+import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
@@ -15,9 +15,11 @@ import { EditSession } from "./editSession";
 import { flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
 import { isFrame, joins, withContents } from "./frames";
 import type { Grid } from "./grid";
+import { FONTS_WAIT, fontsReady, onFontsReady, whenFontsReady } from "./fontsReady";
 import { Groups } from "./groups";
 import { createKeyboard } from "./keyboard";
 import { legendFor } from "./legend";
+import { forgetLayouts } from "./layoutCache";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
@@ -34,7 +36,7 @@ import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { Selection } from "./selection";
 import { MIN_STROKE_TARGET, snapBoxes } from "./snap";
 import type { LayoutGrid } from "./layoutGrid";
-import { DEFAULT_STYLE, headsFor, type ConnectorStyle, type Style } from "./style";
+import { DEFAULT_STYLE, headsFor, newTextIn, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
@@ -54,7 +56,7 @@ import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
 import { NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, PaletteEntry, ShapeEntry, TextPlace, View } from "./types";
+import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -67,6 +69,8 @@ export interface EngineState {
   width: number;
   /** The size of new texts. */
   textSize: number;
+  /** The font of whatever is new and can hold text. */
+  font: TextFont;
   /** The colour of new notes, and of the note that is open. */
   noteColor: string;
   /** Whether new notes, and the note that is open, read their text as Markdown. */
@@ -501,8 +505,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   // How far the canvas puts the alphabetic baseline below the top it draws text from, so that
   // SVG text, which is placed by its baseline, lines up with the board.
-  const ascent: Ascent = (size) => {
-    const font = fontFor(size);
+  const ascent: Ascent = (size, style) => {
+    const font = fontFor(size, style);
     if (measureCtx.font !== font) measureCtx.font = font;
     measureCtx.textBaseline = "alphabetic";
     const fromBaseline = measureCtx.measureText("Hg").fontBoundingBoxAscent;
@@ -701,8 +705,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize } = style;
+    const { color, width, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize, font } = style;
     return {
+      font,
       textSize,
       connectorKind,
       connector,
@@ -777,6 +782,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** Records `op`, already applied, and tells everyone. */
   function record(op: Op): void {
+    if (!fontsReady()) for (const id of touchedIds(op)) changedWithoutFonts.add(id);
     // Recording shows the shared object again, so the open edit of the same one is recorded first.
     if (edit.id !== null && touchedIds(op).has(edit.id)) {
       const typed = writer?.take() ?? null;
@@ -801,6 +807,30 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return { ...item, object };
     });
     return { kind: "add", items };
+  }
+
+  /** What the user changed before the fonts were there, and which may have to grow. */
+  const changedWithoutFonts = new Set<string>();
+
+  /** The fonts came after the board was shown (fonts.ts): measures every text again. */
+  function fontsArrived(): void {
+    forgetLayouts();
+    board.followAgain();
+    boardChanged();
+    // The open field is placed again, in its font.
+    tool.viewChanged?.();
+    growNow();
+  }
+
+  /** Lets the shapes grow that could not without the fonts (shapes.ts, grownHeight), as one step, once no
+   * drag is in progress; one that is open in a field grows there. */
+  function growNow(): void {
+    if (gesture.kind !== "none") {
+      setTimeout(growNow, 200);
+      return;
+    }
+    run(regrow(board.objects, new Set([...changedWithoutFonts].filter((id) => !editing.has(id))), measure));
+    changedWithoutFonts.clear();
   }
 
   function changed(patches: Patch[]): void {
@@ -893,11 +923,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     run(restyle(board.objects, ids ? new Set(ids) : selection, changes, measure));
     if (ids) return;
     const next = styleAfter(style, changes, forNotes);
-    // The Markdown switch reaches the open note also when new notes have it already: the note may
-    // be an older one without it.
-    if (next === style && !(forNotes && changes.markdown !== undefined)) return;
+    // The Markdown switch and the font reach the open note also when new notes have them already: the
+    // note may be an older one without.
+    if (next === style && !(forNotes && (changes.markdown !== undefined || changes.font !== undefined))) return;
     style = next;
-    tool.styleChanged?.();
+    tool.styleChanged?.(changes);
     emitState();
   }
 
@@ -995,7 +1025,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (end) out = withEndOn(out, "end", end, measure);
       return out;
     };
-    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick, style.textMarkdown);
+    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick, newTextIn(style));
     if (!op || op.kind !== "batch") return 0;
     commit(op);
     selection.clear();
@@ -1191,6 +1221,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (!startNew()) return null;
     const before = objectById(id);
     const read = before?.type === "mermaid" ? await diagrams.flowchart(before.source) : null;
+    // The boxes are made as large as their texts need.
+    await whenFontsReady();
     const o = objectById(id);
     // Someone may have changed or removed it while its source was read.
     if (!read || before?.type !== "mermaid" || o?.type !== "mermaid" || o.source !== before.source || lookOf(o) !== lookOf(before) || gesture.kind !== "none") return null;
@@ -1420,6 +1452,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   canvas.addEventListener("pointerleave", onPointerLeave);
   // On the container, so the wheel also zooms over the text field.
   container.addEventListener("wheel", onWheel, { passive: false });
+  const stopFonts = onFontsReady(fontsArrived);
   updateCursor();
 
   return {
@@ -1604,7 +1637,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (objects.length === 0) return null;
       // Every diagram is drawn, or has failed, and every picture is there or missing, before
       // the image is made.
-      const drawn = Promise.all(objects.flatMap((o) => (o.type === "mermaid" || o.type === "image" ? [doneDrawing(o)] : [])));
+      const drawn = Promise.all([whenFontsReady(FONTS_WAIT), ...objects.flatMap((o) => (o.type === "mermaid" || o.type === "image" ? [doneDrawing(o)] : []))]);
       if (format === "svg")
         return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => images.pictures.get(name))!], { type: "image/svg+xml" }));
       return drawn.then(() => {
@@ -1618,7 +1651,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const other = new Board(derive);
       // Copies, so that what is derived for a connector here leaves the one on screen alone.
       other.replace(entries.map((e) => ({ ...e })));
-      return drawBoardPicture(other.objects, shown, { measure, look: diagrams.look, picture: images.look, settled: doneDrawing });
+      return drawBoardPicture(other.objects, shown, { measure, look: diagrams.look, picture: images.look, settled: doneDrawing, fonts: () => whenFontsReady(FONTS_WAIT) });
     },
     insertDiagram,
     convertFlowchart,
@@ -1720,6 +1753,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     resetCrop,
     onMessage: images.onMessage,
     destroy() {
+      stopFonts();
       tool.finish?.();
       container.removeEventListener("wheel", onWheel);
       keyboard.destroy();

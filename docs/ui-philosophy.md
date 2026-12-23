@@ -97,7 +97,8 @@ the width as a line; it opens the width control, a track of ten stops with the e
 it, which stays open for several tries and closes on Escape or a press elsewhere. The inspector shows
 the same control in its Width row, so one control sets a width everywhere. The text size works the same way:
 its button shows the number, and its control has five sizes and a field for any other. Sizes are called by
-their number, since one between the five has no name. A popover beside the
+their number, since one between the five has no name. The fonts are four buttons, each name in its own font,
+and pointing at one shows it on the selection, as pointing at a colour does. A popover beside the
 selection is for things that stay open, such as an image's details.
 
 **Show the keys.** Every tool button shows its key, and the menus show the keys of their items.
@@ -131,11 +132,11 @@ and arrows apart (ADR-6HXBGJKS).
 
 **Two views of the same object: the inspector is the full one, the quick bar the short one.**
 The inspector shows everything about the selection, or about the next object of the active tool
-when nothing is selected. The quick bar holds what is changed most often, the line colour and the width (the text size for texts) or
+when nothing is selected. The quick bar holds what is changed most often, the line colour and the width (the text size and the font for texts) or
 the note colours, for shapes also their kind and fill, the colour of their text when they have one (and the corners when all are rectangles), for connectors their heads, route and word, and leads to the rest through Details or Edit
-source. The quick bar's colours, width, text size, shape kinds, fills, text colour, corners, image details and diagram source
+source. The quick bar's colours, width, text size, font, shape kinds, fills, text colour, corners, image details and diagram source
 are also in the inspector, where a connector's nine heads stand in rows of five and four, and Delete is also the Delete key, so nothing is reachable only from
-the bar; each item of the More menu is also a key, a button on the bar or in the inspector, or a double-click on the object, except Convert to Mermaid, which is used seldom and only in the menu. A shape's outline style, a connector's line style, the text size of both and a shape's text fit are changed less
+the bar; each item of the More menu is also a key, a button on the bar or in the inspector, or a double-click on the object, except Convert to Mermaid, which is used seldom and only in the menu. A shape's outline style, a connector's line style, the text size and font of both, a note's font and a shape's text fit are changed less
 often and are only in the inspector. The inspector's Corners row, below the shapes, holds the
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
 only four steps. Select connected is in More and, under the same condition, in the inspector after Align; it has no key. The inspector's shapes stand in two rows of four.
@@ -155,7 +156,7 @@ selection and every tool, so that a setting is always looked for in the same pla
 | Shape | The kinds of shapes, the corners, Keep proportions |
 | Fill | The fill, or a note's colour |
 | Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads |
-| Text | Colour, size, alignment, fit, Markdown or plain, long lines of code |
+| Text | Colour, size, font, alignment, fit, Markdown or plain, long lines of code |
 | Size | Keep proportions of notes and images |
 
 The heading says what a setting is about, so its label is short: Colour under Text, not Text colour. Shapes

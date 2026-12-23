@@ -8,7 +8,7 @@ import { layoutTable, type CellAlign } from "./markdownTable";
 import type { Painter, TextRun } from "./painter";
 import { polySegs } from "./path";
 import { LINE_HEIGHT, type FontStyle, type Measure } from "./text";
-import type { TextFit } from "./types";
+import type { TextFit, TextFont } from "./types";
 
 /** How a span looks; each flag is left out when off. */
 export interface SpanStyle {
@@ -126,6 +126,8 @@ export interface RichLayout {
  * of its first line, and the box it is cut to, if any. */
 export interface PlacedText {
   layout: RichLayout;
+  /** The font it was laid out in; undefined for the system's. */
+  family: TextFont | undefined;
   x: number;
   top: number;
   within?: Box;
@@ -415,7 +417,7 @@ const codeBackground = (color: string): string => (color === "#ffffff" ? CODE_BA
  * Draws a placed text in `color`. Text sticking out of `within` is cut off; markers, boxes and
  * lines of lines below it are left out. Without `within`, everything shows.
  */
-export function drawRich(painter: Painter, { layout, x, top, within }: PlacedText, color: string): void {
+export function drawRich(painter: Painter, { layout, family, x, top, within }: PlacedText, color: string): void {
   const runs: TextRun[] = [];
   const cut: TextRun[] = [];
   const bottom = within ? within.y + within.h : Infinity;
@@ -443,9 +445,10 @@ export function drawRich(painter: Painter, { layout, x, top, within }: PlacedTex
       if (run.link && shown) underline(painter, x + run.x, y, run.width, size, UNDERLINE_AT, color);
     }
   }
-  painter.runs(runs, color, within);
+  const inFamily = (list: TextRun[]) => (family ? list.map((run) => ({ ...run, font: { ...run.font, family } })) : list);
+  painter.runs(inFamily(runs), color, within);
   // Every panel ends where the area does.
-  if (cut.length) painter.runs(cut, color, { x, y: top, w: layout.panels[0].w, h: Math.min(layout.height, bottom - top) });
+  if (cut.length) painter.runs(inFamily(cut), color, { x, y: top, w: layout.panels[0].w, h: Math.min(layout.height, bottom - top) });
 }
 
 /** Where a strikethrough line and a link's underline lie below the top of the glyphs, in font

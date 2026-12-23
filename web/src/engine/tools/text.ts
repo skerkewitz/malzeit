@@ -2,7 +2,8 @@
 // (text-tool spec).
 import { toScreen } from "../camera";
 import { newId } from "../ids";
-import { LINE_HEIGHT, splitLines } from "../text";
+import { newTextIn, type NewText } from "../style";
+import { familyOf, inFont, LINE_HEIGHT, splitLines } from "../text";
 import type { TextObject } from "../types";
 import { ERASER_REACH } from "./eraser";
 import { EditField } from "./field";
@@ -21,8 +22,8 @@ interface Editing {
   y: number;
   size: number;
   color: string;
-  /** Whether the text is Markdown; the field shows its source either way. */
-  markdown: boolean;
+  /** Whether the text is Markdown, the field showing its source either way, and its font. */
+  look: NewText;
 }
 
 export class TextTool extends WritingTool {
@@ -42,10 +43,10 @@ export class TextTool extends WritingTool {
     // The selected style applies to a text that is not on the board yet.
     const editing = this.editing;
     if (!editing || editing.original) return;
-    const { color, textSize, textMarkdown } = this.ctx.style();
-    editing.color = color;
-    editing.size = textSize;
-    editing.markdown = textMarkdown;
+    const style = this.ctx.style();
+    editing.color = style.color;
+    editing.size = style.textSize;
+    editing.look = newTextIn(style);
     this.place();
   }
 
@@ -82,8 +83,8 @@ export class TextTool extends WritingTool {
       }
       this.ctx.sceneChanged();
     } else if (!empty) {
-      const { x, y, size, color, markdown } = editing;
-      const object: TextObject = { id: newId(), type: "text", x, y, text, size, color, ...(markdown && { markdown: true }) };
+      const { x, y, size, color, look } = editing;
+      const object: TextObject = { id: newId(), type: "text", x, y, text, size, color, ...look };
       this.ctx.commit({ kind: "add", items: [{ object, index: this.ctx.board.objects.length }] });
       this.written = object.id;
     }
@@ -92,11 +93,11 @@ export class TextTool extends WritingTool {
   /** Opens the text at `p`, or a new one there. */
   open(p: Point): void {
     const original = this.openedAt(p);
-    const { color, textSize, textMarkdown } = this.ctx.style();
-    const field = new EditField(this.ctx.container, this, { label: "Text", wrap: false, markdownKeys: () => this.editing?.markdown === true });
+    const style = this.ctx.style();
+    const field = new EditField(this.ctx.container, this, { label: "Text", wrap: false, markdownKeys: () => this.editing?.look.markdown === true });
     this.editing = original
-      ? { field, original, watch: new TextWatch(original.id, original.text, field, this.ctx), x: original.x, y: original.y, size: original.size, color: original.color, markdown: original.markdown === true }
-      : { field, original: null, watch: null, x: p.x, y: p.y, size: textSize, color, markdown: textMarkdown };
+      ? { field, original, watch: new TextWatch(original.id, original.text, field, this.ctx), x: original.x, y: original.y, size: original.size, color: original.color, look: original }
+      : { field, original: null, watch: null, x: p.x, y: p.y, size: style.textSize, color: style.color, look: newTextIn(style) };
     if (original) {
       this.ctx.editing.add(original.id);
       this.ctx.sceneChanged();
@@ -107,18 +108,19 @@ export class TextTool extends WritingTool {
   /** Puts the field over the text's place on the canvas, at the zoomed size. */
   place(): void {
     if (!this.editing) return;
-    const { field, x, y, size, color } = this.editing;
+    const { field, x, y, size, color, look } = this.editing;
     const view = this.ctx.view();
     const [sx, sy] = toScreen(view, x, y);
     const fontSize = size * view.zoom;
     const lines = splitLines(field.value);
-    const textWidth = Math.max(0, ...lines.map((line) => this.ctx.measure(line, size)));
+    const textWidth = Math.max(0, ...lines.map((line) => inFont(this.ctx.measure, look.font)(line, size)));
     // Room for the caret after the last character.
     const width = (textWidth + size * 0.5) * view.zoom;
     Object.assign(field.element.style, {
       left: `${sx}px`,
       top: `${sy}px`,
       fontSize: `${fontSize}px`,
+      fontFamily: familyOf({ family: look.font }),
       color,
       width: `${Math.ceil(width)}px`,
       height: `${Math.ceil(lines.length * LINE_HEIGHT * fontSize)}px`,

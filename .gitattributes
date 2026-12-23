@@ -1,3 +1,5 @@
 # Windows batch files need CRLF line ends; shell scripts need LF.
 *.cmd text eol=crlf
 *.sh text eol=lf
+# The fonts malzeit brings along (dev/cut_fonts.py).
+*.woff2 binary

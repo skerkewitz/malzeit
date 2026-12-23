@@ -181,6 +181,12 @@ bottom of the picker adds the colour, with a name if you type one. Edit palette�
 them out, malzeit's own as well; one button brings those back. Colours you add take the places of the ones
 you take out in the inspector's rows too. What is drawn already keeps its colour, and each change of the palette can be undone.
 
+Text has one of four fonts, which malzeit brings along: Sans, Serif, Mono and Handwritten. New text is in Sans, or in
+the font you picked last. The inspector has them for texts, notes, shapes and connectors, and the quick bar for
+texts. Point at one and the selected objects show in it, only for you, until you pick it. Everyone sees the same lines, whatever
+fonts their computer has. Objects from before malzeit had fonts stay in the system's font, so their lines do not change, until you pick
+one. An exported SVG holds the fonts its text needs.
+
 On a dark note the text is white. Boards
 saved by this version open in malzeit 0.12.0 or later; older versions say that the file is too new.
 
@@ -226,7 +232,7 @@ sides and its centre show, and the end snaps to one that is close; hold Ctrl to 
 arrow to the centre points at it from any direction and ends at the outline.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
-colours and the width (a text size for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
+colours and the width (a text size and a font for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
 Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
 Duplicate, Edit text for a shape, note or text (and for each of the three texts of a line or arrow), Edit source for a diagram or Rename for a frame, Group, Ungroup or Remove frame, the four steps in the
 drawing order, Lock, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
@@ -250,7 +256,7 @@ another one. While you type, it suggests keywords, arrows and names used in the 
 short explanation: the arrow keys choose, Tab or Enter takes one, Escape closes the list. Ctrl+Space or
 Suggest shows everything that fits at the cursor, such as the brackets for the shapes of a flowchart's box, and
 an empty source offers the diagram types with an example each.
-Every diagram type Mermaid offers works, drawn in the board's font.
+Every diagram type Mermaid offers works, drawn in the system's font.
 The inspector gives the selected diagrams one of three looks: Board, which new diagrams have, with
 malzeit's colours; Mermaid, with those of Mermaid's website; and Plain, black on white. A diagram
 from an older malzeit is Plain until you change it. To colour a single part, write a style line into
@@ -647,13 +653,13 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
-| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `check_citations.py`, `check_licences.py`, `package.py`, `lucide_icon.py` (turns a Lucide icon into a line of `web/src/ui/icons.ts`) |
+| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `check_citations.py`, `check_licences.py`, `package.py`, `lucide_icon.py` (turns a Lucide icon into a line of `web/src/ui/icons.ts`), `cut_fonts.py` (makes the fonts in `web/src/engine/fonts/` from their originals) |
 | `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week. The workflows use actions by commit, with the version in a comment; Dependabot moves both |
 | `CLAUDE.md`, `web/CLAUDE.md` | Instructions for the AI agents that write most of the code: the constraints, the layout, how work is done |
 | `.claude/` | Claude Code's part: `settings.json` (commands allowed without a question, a hook that checks the checkout when a session starts) and `skills/`, which holds links to `.agents/skills/` and what `./apmw install` adds |
 | `.agents/` | The OpenSpec skills, where OpenSpec installs them |
 | `apm.yml`, `apm.lock.yaml`, `apmw`, `apmw.cmd`, `apm/` | The agent skills this project uses, installed with `./apmw install`: `apm.yml` names the package by commit, with its version tag in a comment, and `apm.lock.yaml` records what was installed |
-| `LICENSE`, `LICENSE-lucide`, `LICENSE-mermaid`, `LICENSE-packages` | malzeit's licence, that of the Lucide icons it copies, that of Mermaid with what Mermaid itself takes from others, and those of the other packages in the built app |
+| `LICENSE`, `LICENSE-lucide`, `LICENSE-mermaid`, `LICENSE-packages`, `LICENSE-fonts` | malzeit's licence, that of the Lucide icons it copies, that of Mermaid with what Mermaid itself takes from others, those of the other packages in the built app, and those of its fonts |
 | `ruff.toml`, `.editorconfig` | The lint rules for the Python code; indentation and line ends for editors |
 
 ## License
@@ -665,7 +671,13 @@ and its language package, under the MIT licence in `LICENSE-mermaid`. It also ho
 [Svelte](https://svelte.dev), [@noble/hashes](https://github.com/paulmillr/noble-hashes),
 [clsx](https://github.com/lukeed/clsx), [Vite](https://vite.dev) and
 [Rolldown](https://rolldown.rs), all under the MIT licence; their texts are in
-`LICENSE-packages`. The release zip holds all of these files.
+`LICENSE-packages`. Its fonts are cut from [Inter](https://rsms.me/inter/),
+[Source Serif 4](https://github.com/adobe-fonts/source-serif), [JetBrains Mono](https://www.jetbrains.com/lp/mono/) and
+[Shantell Sans](https://shantellsans.com), under the SIL Open Font License 1.1 in `LICENSE-fonts`. The release zip
+holds all of these files.
+
+The fonts are in the repository as the built app uses them, so a build needs no font tools. `dev/cut_fonts.py` made
+them; the comment at its top says how to run it again, for a new version of a font.
 
 A new package in the built app needs its licence text in `LICENSE-packages`, and so does one
 whose licence text changes with an update. `dev/check_licences.py` compares the build with the

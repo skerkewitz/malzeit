@@ -311,7 +311,7 @@ the More menu does (see `quick-bar`). See `selection` for what it adds.
 ### Requirement: Groups in the inspector
 The inspector SHALL show the style settings of the selection, and those of the active tool for new objects, in
 groups in this order: Shape (kinds, corners, Keep proportions), Fill, Outline or, for connectors and pen strokes,
-Line (colour, width, style, route, heads), Text (colour, size, alignment, fit, Markdown or plain, long lines of
+Line (colour, width, style, route, heads), Text (colour, size, font, alignment, fit, Markdown or plain, long lines of
 code) and Size (Keep proportions where the group Shape does not show). Only groups and settings that apply SHALL show.
 
 #### Scenario: A shape's settings in groups
@@ -385,6 +385,15 @@ The quick bar SHALL NOT show it.
 #### Scenario: The switch for long lines
 - **WHEN** the user selects a note without a code block, and then two notes with one, of which one cuts its lines off
 - **THEN** the inspector shows no Wrap and Cut off for the first, and for the two both with neither pressed, and picking Cut off sets both notes
+
+### Requirement: Font in the inspector
+With notes, shapes, connectors or texts selected, and while the tool of one is active, the inspector SHALL show the
+four fonts, each name in its own font. The one the objects share, or that of new objects, SHALL be pressed, none
+when they differ. For objects without a font it SHALL say that they are in the system's.
+
+#### Scenario: Objects in different fonts
+- **WHEN** a text in Serif and a note in Mono are selected, one after the other, and then two texts in different fonts together
+- **THEN** the inspector shows Serif pressed, then Mono, and then none
 
 ### Requirement: What is selected
 With something selected, the inspector's heading SHALL say what it is. One object SHALL go by its kind, a shape by

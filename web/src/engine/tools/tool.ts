@@ -1,4 +1,5 @@
 // What every drawing tool implements, and what the engine gives it.
+import type { StyleChanges } from "../commands";
 import type { Selection } from "../selection";
 import type { Board, Op } from "../board";
 import type { RecognitionSettings } from "../recognize";
@@ -142,5 +143,5 @@ export interface Tool {
    * active, before undo and redo, and when the engine goes away. */
   finish?(): void;
   /** The selected colour or width changed. */
-  styleChanged?(): void;
+  styleChanged?(changes: StyleChanges): void;
 }

@@ -395,6 +395,15 @@ a room. In files saved before format version 18 they SHALL wrap.
 - **WHEN** the user picks Cut off for a note with a code block, saves the board and opens the file again
 - **THEN** the note's long lines of code are cut off
 
+### Requirement: Fonts in a file
+A file SHALL hold the font of its notes, shapes, connectors and texts by its name in malzeit and not the font itself,
+and so SHALL the clipboard, what the browser keeps, and a room. Objects in files saved before format version 18
+SHALL have none.
+
+#### Scenario: A font comes back
+- **WHEN** the user picks Handwritten for a note, saves the board and opens the file again
+- **THEN** the note is in the handwritten font
+
 ### Requirement: Looks of diagrams in a file
 From format version 18 a file SHALL hold the look of a diagram that is not Plain. Diagrams in files saved before it
 have none and SHALL open as Plain, unchanged. A malzeit that knows no higher version than 17 SHALL refuse the file,

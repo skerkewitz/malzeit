@@ -42,7 +42,16 @@ export async function openMenu(page: Page, item: string): Promise<void> {
 }
 
 export class Board {
-  constructor(readonly page: Page) {}
+  constructor(readonly page: Page) {
+    // The app shows once its fonts are loaded, which can be after the page's load event.
+    const { goto, reload } = page;
+    const shown = async (loaded: Awaited<ReturnType<Page["goto"]>>) => {
+      await page.waitForFunction(() => document.getElementById("app")?.childElementCount);
+      return loaded;
+    };
+    page.goto = async (...args) => shown(await goto.apply(page, args));
+    page.reload = async (...args) => shown(await reload.apply(page, args));
+  }
 
   /** Waits until the engine has drawn what the last input changed. */
   async frame(): Promise<void> {

@@ -3,11 +3,13 @@
 // specs, design of add-shapes, "One outline per kind"); and the corners of rectangles
 // (ADR-6HVT8MTV).
 import { boxOf, type Box } from "./box";
+import { fontsReady } from "./fontsReady";
 import { kindName, type KindName } from "./kindNames";
+import { layoutCache } from "./layoutCache";
 import { formattedText } from "./markdown";
 import { polySegs, sample, type Seg } from "./path";
 import { layoutRich, type PlacedText } from "./richText";
-import { LINE_HEIGHT, type Measure } from "./text";
+import { inFont, LINE_HEIGHT, type Measure } from "./text";
 import { blockHeight, layoutText, type TextLayout } from "./textLayout";
 import type { Corners, FlowKind, FormMeaning, ShapeEntry, ShapeKind, ShapeObject, TextAlign, TextFit } from "./types";
 
@@ -627,11 +629,11 @@ export interface ShapeTextLayout extends TextLayout {
 /** How `text` sits in a shape like `o`. */
 export function layoutShapeText(o: ShapeObject, text: string, measure: Measure): ShapeTextLayout {
   const area = textArea(o);
-  const layout = layoutText(text, area.w, area.h, textSizeOf(o), fitOf(o), measure);
+  const layout = layoutText(text, area.w, area.h, textSizeOf(o), fitOf(o), inFont(measure, o.font));
   return { ...layout, area, top: area.y + (area.h - blockHeight(layout.lines.length, layout.size)) / 2 };
 }
 
-const formatted = new WeakMap<ShapeObject, PlacedText | null>();
+const formatted = layoutCache<ShapeObject, PlacedText | null>();
 
 /** The formatted text of `o` in its place, centred in its area from top to bottom, or null when it
  * shows as typed; kept per object. Like plain text it is not cut to the shape. */
@@ -641,14 +643,14 @@ export function shapeFormatted(o: ShapeObject, measure: Measure): PlacedText | n
   if (placed === undefined) {
     const rich = formattedText(o.text);
     const area = textArea(o);
-    const layout = rich && layoutRich(rich, area.w, area.h, textSizeOf(o), fitOf(o), measure, alignOf(o), o.cutCode);
-    placed = layout && { layout, x: area.x, top: area.y + (area.h - layout.height) / 2 };
+    const layout = rich && layoutRich(rich, area.w, area.h, textSizeOf(o), fitOf(o), inFont(measure, o.font), alignOf(o), o.cutCode);
+    placed = layout && { layout, family: o.font, x: area.x, top: area.y + (area.h - layout.height) / 2 };
     formatted.set(o, placed);
   }
   return placed;
 }
 
-const layouts = new WeakMap<ShapeObject, ShapeTextLayout>();
+const layouts = layoutCache<ShapeObject, ShapeTextLayout>();
 
 /** layoutShapeText for a shape on the board and its own text, kept per object. */
 export function shapeTextLayout(o: ShapeObject, measure: Measure): ShapeTextLayout {
@@ -663,10 +665,12 @@ export function shapeTextLayout(o: ShapeObject, measure: Measure): ShapeTextLayo
 /** The height a growing shape needs for its text as it shows, or for `source`, the text being
  * written, as typed: its height, or more when the text needs more room; never less (shape-text
  * spec, "Shape text and resizing"). A shape that keeps its proportions grows in width with it
- * ("Growing with kept proportions"). */
-export function grownHeight(o: ShapeObject, measure: Measure, source?: string): number {
+ * ("Growing with kept proportions"). As long as the fonts are not there, it stays as it is, so that no
+ * height from another font is kept; the engine lets it grow afterwards. */
+export function grownHeight(o: ShapeObject, measureAny: Measure, source?: string): number {
   const text = source ?? o.text ?? "";
-  if (fitOf(o) !== "grow" || text.trim() === "") return o.h;
+  if (fitOf(o) !== "grow" || text.trim() === "" || !fontsReady()) return o.h;
+  const measure = inFont(measureAny, o.font);
   const size = textSizeOf(o);
   const rich = source === undefined && o.markdown ? formattedText(text) : null;
   const heightIn = (area: Box) => (rich ? layoutRich(rich, area.w, area.h, size, "grow", measure, "left", o.cutCode).height : blockHeight(layoutText(text, area.w, area.h, size, "grow", measure).lines.length, size));

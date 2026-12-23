@@ -114,6 +114,7 @@ test("Undo a suggestion: the browser's undo takes it back, and closing the edito
   await text.press("Control+End");
   await text.press("Enter");
   await text.pressSequentially("sub");
+  await expect(marked(page)).toContainText("subgraph");
   await text.press("Tab");
   await expect(text).toHaveValue(`${before}\nsubgraph`);
   await text.press("Control+z");

@@ -32,7 +32,7 @@ import { checkedObject, FORMAT_VERSION, readStored } from "../src/engine/format"
 import { inOrder } from "../src/engine/order";
 import { applyPatches, type Patch, type Props } from "../src/engine/patch";
 import { DEFAULT_TEXT_SIZE, isShapeKind, MORE_SHAPES, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
-import { COLORS, FILL_COLORS, NOTE_COLORS } from "../src/engine/style";
+import { COLORS, FILL_COLORS, NOTE_COLORS, TEXT_FONTS } from "../src/engine/style";
 import type { BoardObject, ShapeObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
 import { RESEND_DELAY, RoomSession, SEND_INTERVAL } from "../src/room/session";
@@ -986,6 +986,7 @@ const RADII_KEPT: (number | [number, number, number, number])[] = [8, 9999, [0, 
 const FILLS = [...FILL_COLORS.map((c) => c.value), "#d0ebff80"];
 /** The text sizes a shape stores; the default one is left out of the object. */
 const TEXT_SIZES_KEPT = TEXT_SIZES.filter((size) => size !== DEFAULT_TEXT_SIZE);
+const FONTS = TEXT_FONTS.map((f) => f.value);
 const OUTLINES = ["dashed", "dotted"] as const;
 const FITS = ["grow", "overflow"] as const;
 const SOURCES = ["graph TD; A-->B", "graph LR; A-->B-->C"];
@@ -1155,6 +1156,7 @@ class Generator {
         if (r.chance(0.3)) shape.outline = r.pick(OUTLINES);
         if (r.chance(0.4)) shape.text = r.pick(SAID);
         if (r.chance(0.2)) shape.textSize = r.pick(TEXT_SIZES_KEPT);
+        if (r.chance(0.3)) shape.font = r.pick(FONTS);
         if (r.chance(0.2)) shape.fit = r.pick(FITS);
         if (shape.shape === "rect" && r.chance(0.3)) shape.radius = r.pick(RADII_KEPT);
         if (r.chance(0.2)) shape.meaning = r.pick(MEANT);
@@ -1211,9 +1213,9 @@ class Generator {
     const { r } = this;
     switch (o.type) {
       case "note":
-        return r.chance(0.5) ? { text: r.pick(WORDS) } : { color: r.pick(PAPER) };
+        return r.pick<Props>([{ text: r.pick(WORDS) }, { color: r.pick(PAPER) }, { font: r.pick([...FONTS, null]) }]);
       case "text":
-        return r.pick<Props>([{ text: r.pick(SAID) }, { color: r.pick(LINE) }, { size: r.pick(SIZES) }]);
+        return r.pick<Props>([{ text: r.pick(SAID) }, { color: r.pick(LINE) }, { size: r.pick(SIZES) }, { font: r.pick([...FONTS, null]) }]);
       case "shape":
         // null takes a property away, which is how a shape holds a default.
         return r.pick<Props>([
@@ -1224,6 +1226,7 @@ class Generator {
           { outline: r.pick([...OUTLINES, null]) },
           { text: r.pick([...SAID, null]) },
           { textSize: r.pick([...TEXT_SIZES_KEPT, null]) },
+          { font: r.pick([...FONTS, null]) },
           { fit: r.pick([...FITS, null]) },
           { radius: r.pick([...RADII_KEPT, null]) },
           { meaning: r.pick([...MEANT, null]) },

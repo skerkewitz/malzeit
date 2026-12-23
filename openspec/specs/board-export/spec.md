@@ -265,6 +265,14 @@ place. A PNG SHALL show it as the board does.
 - **WHEN** the user exports a note whose long line of code is cut off as SVG
 - **THEN** the line ends at the edge of the background in the file too
 
+### Requirement: Fonts in an SVG
+An SVG SHALL carry the font files its text is set in, and no others, so that it looks the same in a browser without
+malzeit. Text without a font SHALL name the system's, and an SVG with only such text SHALL carry no font.
+
+#### Scenario: Fonts in an SVG
+- **WHEN** the user exports a text in Serif, and then a handwritten one with a Cyrillic word in italics and a Greek letter
+- **THEN** the first file carries Serif alone, and the second the handwritten font, upright and italic, and Sans for the Greek letter
+
 ### Requirement: Colours of code in an SVG
 Code in colours (see "Colours in a code block" in `formatted-text`) SHALL have the same colours and the same
 background in an SVG and in a PNG as on the board.

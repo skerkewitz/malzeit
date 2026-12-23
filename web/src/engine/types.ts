@@ -98,6 +98,7 @@ export interface ConnectorObject extends Arranged {
   textSize?: number;
   /** Its texts are read as Markdown; left out when off. */
   markdown?: true;
+  font?: TextFont;
   /** Long lines in its code blocks are cut off at the edge; left out when they wrap (ADR-6HZZ24D6). */
   cutCode?: true;
 }
@@ -151,6 +152,7 @@ export interface ShapeObject extends Arranged {
   textAlign?: "left";
   /** Its text is read as Markdown; left out when off. */
   markdown?: true;
+  font?: TextFont;
   /** Long lines in its code blocks are cut off at the edge; left out when they wrap (ADR-6HZZ24D6). */
   cutCode?: true;
   /** Drawn on rectangles only; none for sharp corners. A number when the four corners are equal. */
@@ -158,6 +160,9 @@ export interface ShapeObject extends Arranged {
   /** Keep proportions: every resize keeps w / h (move-and-resize spec); left out when off. */
   keepRatio?: true;
 }
+
+/** The fonts malzeit brings along (ADR-6J02RJ9Y); an object without one is set in the system's font. */
+export type TextFont = "sans" | "serif" | "mono" | "hand";
 
 /** (x, y) is the top left corner of the first line; `size` is the font size, of body text when
  * `markdown` has its text read as Markdown (text-tool spec). */
@@ -170,6 +175,7 @@ export interface TextObject extends Arranged {
   size: number;
   color: string;
   markdown?: true;
+  font?: TextFont;
 }
 
 /** A sticky note: (x, y) is its top left corner. Its font size follows from text and size. With
@@ -185,6 +191,7 @@ export interface NoteObject extends Arranged {
   text: string;
   color: string;
   markdown?: true;
+  font?: TextFont;
   /** Long lines in its code blocks are cut off at the edge; left out when they wrap (ADR-6HZZ24D6). */
   cutCode?: true;
   /** Keep proportions, as on shapes. */

@@ -363,6 +363,9 @@ test("make the fixtures of this version", async ({ page }) => {
     await press(page, "Cut off");
     await page.keyboard.press("Escape");
   }
+  // And a handwritten text. What is drawn before it is in Sans by itself.
+  await page.keyboard.press("t");
+  if (await press(page, "Handwritten font")) await write(page, "t", 640, 620, "Lunch");
   await page.keyboard.press("v");
   await frame(page);
 

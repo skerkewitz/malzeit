@@ -23,12 +23,12 @@ const context = { measure, resized: (_: MermaidObject, after: MermaidObject) => 
 
 describe("styleOf", () => {
   it("holds the attributes an object has, defaults included", () => {
-    expect(styleOf([line({ endHead: "arrow" })])).toEqual({ color: "#1e1e1e", width: 3, dash: "solid", startHead: "none", endHead: "arrow", route: "straight", textSize: expect.any(Number) });
-    expect(styleOf([shape({ radius: 8, outline: "dotted" })])).toEqual({ color: "#1e1e1e", width: 3, dash: "dotted", fill: null, corners: [8, 8, 8, 8], textSize: expect.any(Number), textColor: null });
+    expect(styleOf([line({ endHead: "arrow" })])).toEqual({ color: "#1e1e1e", width: 3, dash: "solid", startHead: "none", endHead: "arrow", route: "straight", textSize: expect.any(Number), font: null });
+    expect(styleOf([shape({ radius: 8, outline: "dotted" })])).toEqual({ color: "#1e1e1e", width: 3, dash: "dotted", fill: null, corners: [8, 8, 8, 8], textSize: expect.any(Number), font: null, textColor: null });
     expect(styleOf([shape({ shape: "ellipse" })])).not.toHaveProperty("corners");
-    expect(styleOf([note])).toEqual({ noteColor: "#a5d8ff" });
+    expect(styleOf([note])).toEqual({ noteColor: "#a5d8ff", font: null });
     expect(styleOf([stroke])).toEqual({ color: "#2f9e44", width: 8 });
-    expect(styleOf([text()])).toEqual({ color: "#1e1e1e", textSize: 20 });
+    expect(styleOf([text()])).toEqual({ color: "#1e1e1e", textSize: 20, font: null });
     expect(styleOf([diagram])).toEqual({ look: "plain" });
   });
 
@@ -37,7 +37,7 @@ describe("styleOf", () => {
     expect([hasStyle(image), hasStyle(note), hasStyle(diagram)]).toEqual([false, true, true]);
     expect(styleOf([])).toBeNull();
     expect(styleOf([stroke, { ...stroke, id: "q", color: "#e03131" } as BoardObject])).toEqual({ width: 8 });
-    expect(styleOf([note, stroke, image])).toEqual({ noteColor: "#a5d8ff", color: "#2f9e44", width: 8 });
+    expect(styleOf([note, stroke, image])).toEqual({ noteColor: "#a5d8ff", font: null, color: "#2f9e44", width: 8 });
   });
 });
 
@@ -59,6 +59,9 @@ describe("pasteStyle", () => {
 
   it("takes a text's size as it is, also one that is none of the choices", () => {
     expect(pasted(text({ size: 33 }), text({ id: "x" }))).toEqual(text({ id: "x", size: 33 }));
+    // The system's font, which an object without one has, is pasted as well.
+    expect(pasted(text({ font: "serif" }), text({ id: "x" }))).toEqual(text({ id: "x", font: "serif" }));
+    expect(pasted(text(), text({ id: "x", font: "hand" }))).toEqual(text({ id: "x" }));
     expect(pasted(text({ size: 33 }), shape())).toMatchObject({ textSize: 33 });
   });
 

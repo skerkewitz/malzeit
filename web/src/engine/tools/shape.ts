@@ -6,7 +6,7 @@ import { STICK_REACH, targetAt, withEndOn, type Target } from "../connectors";
 import { adopted, nextFrameName } from "../frames";
 import { constrainBox, normaliseBox } from "../geometry";
 import { isEven } from "../shapes";
-import { reconnected, reshaped } from "../style";
+import { newTextIn, reconnected, reshaped } from "../style";
 import { newId } from "../ids";
 import { squaresGrid } from "../layoutGrid";
 import { drawObject } from "../render";
@@ -253,7 +253,7 @@ export class ShapeTool implements Tool {
     let dx = end.x - start.x;
     let dy = end.y - start.y;
     if (this.isLine) {
-      const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width, ...(style.textMarkdown && { markdown: true }) };
+      const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width, ...newTextIn(style) };
       return reconnected(line, style.connector) as ConnectorObject;
     }
     // Square and Circle draw equal sides without Shift (shape-tools spec, "Square and Circle").
@@ -265,10 +265,9 @@ export class ShapeTool implements Tool {
       return { id, type: "frame", ...box, name: nextFrameName(this.ctx.board.objects), ...(grid.on && { grids: [squaresGrid(grid.step)] }) };
     }
     // The rounded box is a rectangle with round corners (ADR-6HVT8MTV).
-    const shape = reshaped({ id, type: "shape", shape: "rect", ...box, color, width }, style.shapeKind) as ShapeObject;
+    const shape = reshaped({ id, type: "shape", shape: "rect", ...box, color, width, ...newTextIn(style) }, style.shapeKind) as ShapeObject;
     if (style.fill !== null) shape.fill = style.fill;
     if (style.outline !== "solid") shape.outline = style.outline;
-    if (style.textMarkdown) shape.markdown = true;
     return shape;
   }
 }
