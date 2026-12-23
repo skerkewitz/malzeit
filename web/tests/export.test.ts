@@ -71,6 +71,11 @@ describe("toSvg", () => {
     expect(Number(line[2])).toBeCloseTo(35 + HALF_LEADING * 24 + 19.2, 1);
   });
 
+  it("draws the inner lines of a double-sided box as a second path without a fill", () => {
+    const out = svg([{ id: "b", type: "shape", shape: "double-box", x: 0, y: 0, w: 160, h: 80, color: "#1971c2", width: 2, fill: "#d0ebff" }]);
+    expect(out).toContain('d="M10 0 L10 80 M150 80 L150 0" fill="none"');
+  });
+
   it("draws a dotted cylinder with the front of its top as a second path", () => {
     const out = svg([{ id: "c", type: "shape", shape: "cylinder", x: 0, y: 0, w: 120, h: 160, color: "#1971c2", width: 2, outline: "dotted" }]);
     expect(out.match(/<path d="M/g)).toHaveLength(2);

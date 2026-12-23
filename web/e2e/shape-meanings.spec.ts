@@ -24,7 +24,7 @@ async function draw(board: Board, name: string, x = 300, y = 300): Promise<void>
 
 /** Expects the inspector to show `name`, and no other shape, as chosen. */
 async function shown(board: Board, name: string, group: string): Promise<void> {
-  const chosen = board.inspector().locator("[role=group]:is([aria-label='What happens'], [aria-label='What exists'], [aria-label='Plain shapes']) [aria-pressed=true]");
+  const chosen = board.inspector().locator("[role=group]:is([aria-label='What happens'], [aria-label='What exists'], [aria-label='Plain shapes'], [aria-label='More shapes']) [aria-pressed=true]");
   await expect(chosen).toHaveCount(1);
   await expect(board.inspector().getByRole("group", { name: group }).getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
 }
@@ -79,12 +79,12 @@ test("Text and an arrow: a person's text is below its head, and the arrow ends a
   expect(await board.ink(650, 363, 4)).toBe(0);
 });
 
-test("The row of the shape tool: three groups with their headings, the rectangle pressed", async ({ board }) => {
+test("The row of the shape tool: four groups with their headings, the rectangle pressed", async ({ board }) => {
   await board.press("r");
   const row = board.toolRow("Shapes");
   const groups = await row.getByRole("group").evaluateAll((els) => els.map((el) => [el.getAttribute("aria-label"), el.querySelectorAll("button").length]));
-  expect(groups).toEqual([["What happens", 3], ["What exists", 4], ["Plain shapes", 8]]);
-  for (const name of ["What happens", "What exists", "Plain shapes", "Start / end", "Data store"]) await expect(row.getByText(name, { exact: true })).toBeVisible();
+  expect(groups).toEqual([["What happens", 3], ["What exists", 4], ["Plain shapes", 8], ["More shapes", 8]]);
+  for (const name of ["What happens", "What exists", "Plain shapes", "More shapes", "Start / end", "Data store"]) await expect(row.getByText(name, { exact: true })).toBeVisible();
   await expect(row.locator("[aria-pressed=true]")).toHaveCount(1);
   await expect(row.getByRole("group", { name: "Plain shapes" }).getByRole("button", { name: "Rectangle" })).toHaveAttribute("aria-pressed", "true");
 });

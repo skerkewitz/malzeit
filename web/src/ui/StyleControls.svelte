@@ -169,7 +169,7 @@
   {#if shape}
     {#each KIND_GROUPS as group, i (group.name)}
       <div class="ui-row style-row">
-        <span class="ui-key">{["Happens", "Exists", "Plain"][i]}</span>
+        <span class="ui-key">{["Happens", "Exists", "Plain", "More"][i]}</span>
         <ChoiceRow label={group.name} look="fours" iconSize={15} items={group.items} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} />
       </div>
     {/each}
