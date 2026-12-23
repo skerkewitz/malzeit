@@ -1,6 +1,6 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
-import { applyOp, Board, touchedIds, type Change, type Op } from "./board";
+import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
 import { add, type FrameChanges, label, reframe, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
@@ -970,7 +970,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   /** Who writes the source being edited, when it is typed. */
   let writer: SourceWriter | null = null;
 
-  const diagrams = createBoardDiagrams({ board, edit, show: liveChange, sceneChanged, stateChanged: emitState });
+  const diagrams = createBoardDiagrams({ board, edit, show: liveChange, amend, sceneChanged, stateChanged: emitState });
   const images = createBoardImages({
     board,
     edit,
@@ -996,6 +996,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     sceneChanged();
     liveChanged();
     emitState();
+  }
+
+  /** Records `change` as a part of `step`, recorded earlier. */
+  function amend(step: Step, change: Change): void {
+    const patches = board.amend(step, { kind: "update", items: [change] });
+    if (!patches.length) return;
+    changed(patches);
+    boardChanged();
+    notifyBoard();
   }
 
   /** Starts editing the fields of the object `id`, when it is of type `type`. */
@@ -1030,10 +1039,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     takeTyped();
     const by = writer;
     writer = null;
+    const sizeLater = diagrams.sizeLater();
     const op = edit.end();
     diagrams.dropUnused();
-    if (op) record(op);
-    else settle();
+    if (op) {
+      record(op);
+      const step = board.lastStep();
+      if (step) sizeLater?.(step);
+    } else settle();
     by?.ended();
   }
 

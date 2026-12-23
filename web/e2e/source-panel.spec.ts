@@ -51,6 +51,7 @@ test("Look around while editing: the wheel zooms, the middle button pans, and th
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect(sourceEditor(page)).toBeVisible();
   // Letters that are tools on the board, and Delete.
+  await page.keyboard.press("Control+End");
   await page.keyboard.type("\n  %% pen");
   await page.keyboard.press("Delete");
   await expect.poll(() => sourceOf(board, id)).toBe(`${STARTER}\n  %% pen`);
@@ -237,6 +238,8 @@ test.describe("with the clipboard", () => {
     await page.mouse.dblclick(300, 400);
     await page.keyboard.press("Control+End");
     await page.keyboard.type("\n  C --> D");
+    // The wider diagram leaves no room beside it, and the editor covers its quick bar.
+    await sourceEditor(page).evaluate((el: HTMLElement) => Object.assign(el.style, { margin: "0", left: "600px", top: "440px", height: "300px" }));
     await more(board, "Cut");
     await expect(sourceEditor(page)).toBeHidden();
     expect(await board.ids()).not.toContain(id);
@@ -269,6 +272,19 @@ test("Move the diagram while editing; Undo a move during an edit: the editor sta
   expect(await sourceOf(board, id)).toBe(WHOLE);
   await board.press("Control+z");
   expect(await sourceOf(board, id)).toBe(STARTER);
+});
+
+test("a diagram whose editor closes right after the last key still gets the size of its new source, in the same step", { tag: "@regression" }, async ({ board, page }) => {
+  const id = await typing(board);
+  const before = await place(board, id);
+  await board.click(300, 700);
+  await expect(sourceEditor(page)).toBeHidden();
+  await expect.poll(async () => (await place(board, id)).w).toBeGreaterThan(before.w + 20);
+  await board.press("Control+z");
+  expect(await place(board, id)).toEqual(before);
+  await board.press("Control+Shift+z");
+  expect((await place(board, id)).w).toBeGreaterThan(before.w + 20);
+  expect(await sourceOf(board, id)).toBe(WHOLE);
 });
 
 test("keys typed while the diagram is dragged are not lost either", { tag: "@regression" }, async ({ board, page }) => {

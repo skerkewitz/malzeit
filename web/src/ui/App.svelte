@@ -113,11 +113,12 @@
   /** Whether the inspector is folded to a strip, as on the last visit (inspector spec). */
   let collapsed = $state(loadCollapsed());
   $effect(() => saveCollapsed(collapsed));
-  /** The diagram whose source editor is open, and where it was on screen then, to open beside it. */
-  let source: { id: string; near: Area | null } | null = $state.raw(null);
+  /** The diagram whose source editor is open, where it was on screen then, to open beside it, and where
+   * the double-click was that opened it. */
+  let source: { id: string; near: Area | null; at: { x: number; y: number } | null } | null = $state.raw(null);
   let sourceEditor: SourceEditor | undefined = $state();
 
-  function openEditor(id: string): void {
+  function openEditor(id: string, at: { x: number; y: number } | null = null): void {
     if (source?.id === id) {
       sourceEditor?.focus();
       return;
@@ -125,7 +126,7 @@
     // Closes the one of another diagram.
     engine?.finishWriting();
     if (engineState.diagram?.id !== id) engine?.select([id]);
-    source = { id, near: engine?.boxOf([id]) ?? null };
+    source = { id, near: engine?.boxOf([id]) ?? null, at };
   }
 
   /** The mind map edited on the board, and where the double-click was that opened it. */
@@ -141,7 +142,7 @@
   function openMindmap(id: string, start: { x: number; y: number } | null = null): void {
     engine?.finishWriting();
     if (engineState.diagram?.id !== id) engine?.select([id]);
-    if (engineState.diagram?.id !== id || engineState.diagram.error) openEditor(id);
+    if (engineState.diagram?.id !== id || engineState.diagram.error) openEditor(id, start);
     else mindmap = { id, start };
   }
 
@@ -149,7 +150,7 @@
   function openDiagram(id: string, start: { x: number; y: number } | null): void {
     types = false;
     if (source?.id !== id && engineState.diagram?.id === id && isMindmap(engineState.diagram.source)) openMindmap(id, start);
-    else openEditor(id);
+    else openEditor(id, start);
   }
 
   /** Undo or redo from the page's buttons; the mind map editor finishes its own edits first. */
@@ -619,6 +620,7 @@
           view: () => ({ ...view }),
           boardChanges: () => boardChanges,
           diagramState: (id: string) => created.diagramState(id),
+          drawing: (id: string) => created.drawingOf(id)?.drawing.svg ?? null,
           noteLayout: (id: string) => created.formattedText(id)?.layout ?? null,
           formattedText: (id: string) => created.formattedText(id),
           connectorLabels: (id: string) => created.connectorLabels(id),
@@ -684,7 +686,7 @@
         {/key}
       {/await}
     {/if}
-    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={openEditor} onconvert={convertFlowchart} ontomermaid={convertToMermaid} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
+    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={(id) => openEditor(id)} onconvert={convertFlowchart} ontomermaid={convertToMermaid} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
     {#if choosingFor}<StyleParts {engine} state={engineState} ids={choosingFor} area={{ w: stageWidth, h: stageHeight }} onclose={() => (choosingFor = null)} />{/if}
     {#if engineState.connecting}<ConnectMenu {engine} end={engineState.connecting} area={{ w: stageWidth, h: stageHeight }} />{/if}
     <MainMenu
@@ -739,7 +741,7 @@
     shortLink={room.shortLink}
     onnew={() => void startNew()}
     bind:collapsed
-    oneditor={openEditor}
+    oneditor={(id) => openEditor(id)}
     onconvert={convertFlowchart}
     inRoom={room.id !== null && room.you !== null}
     people={room.people}
@@ -753,9 +755,9 @@
     onleave={() => rooms.leave()}
   />
 {/if}
-{#if engine && source}
+{#if engine && source && board}
   {#key source}
-    <SourceEditor bind:this={sourceEditor} {engine} state={engineState} {...source} onclose={() => (source = null)} />
+    <SourceEditor bind:this={sourceEditor} {engine} state={engineState} {board} {...source} onclose={() => (source = null)} />
   {/key}
 {/if}
 <input class="file" type="file" accept=".malzeit" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onFileChosen} />

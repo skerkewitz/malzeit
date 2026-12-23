@@ -30,8 +30,10 @@ None.
 
 ### Modified Capabilities
 
-- `mermaid-diagrams`: "Source editor" is no longer modal; "Typed text is never lost" and "From the drawing
-  to the source" are new.
+- `mermaid-diagrams`: "Source editor panel" and "The page while the source editor is open" replace
+  "Source editor", which was modal. New are "Typed text is never lost", "The source editor closes with
+  its edit", "Changes by others during an edit", "From the drawing to the source", "A click
+  where nothing is drawn" and "The place a part leads to".
 - `undo-history`: "Diagram changes in the history" says what a change to the diagram during an edit does.
 
 ## Impact

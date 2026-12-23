@@ -37,7 +37,8 @@
     const wanted = source;
     void import("./sourceColors").then(
       async (colors) => {
-        if (await colors.loadLanguages(wanted)) tokensOf = (text) => colors.tokensOf(text);
+        // Also when an editor opened before has loaded them all.
+        if ((await colors.loadLanguages(wanted)) || !tokensOf) tokensOf = (text) => colors.tokensOf(text);
       },
       () => {},
     );
@@ -47,11 +48,16 @@
     area?.focus();
   }
 
+  /** Puts the cursor before the letter at `offset` and shows its line. */
+  export function placeCursor(offset: number): void {
+    area?.focus();
+    area?.setSelectionRange(offset, offset);
+    void follow();
+  }
+
   /** Puts the cursor behind the last letter. */
   export function focusEnd(): void {
-    area?.focus();
-    area?.setSelectionRange(source.length, source.length);
-    void follow();
+    placeCursor(source.length);
   }
 
   function cursorLine(box: HTMLTextAreaElement): number {

@@ -91,6 +91,9 @@ export function placesOf(objects: readonly BoardObject[], ids: Iterable<string>)
   return items;
 }
 
+/** A recorded change that can be undone. */
+export type Step = readonly Patch[];
+
 /** What a board received from a room took away from a gesture in progress. */
 export interface Received {
   /** Objects the gesture had changed on screen that are no longer on the board. */
@@ -147,6 +150,22 @@ export class Board {
       for (const id of this.follow()) ids.add(id);
     }
     this.settle(ids);
+    return patches;
+  }
+
+  /** The step recorded last, for `amend`; undefined when there is none. */
+  lastStep(): Step | undefined {
+    return this.undoStack.at(-1);
+  }
+
+  /** Records `op` as a part of `step`, so that undoing that takes back both. Returns its patches, empty
+   * when the step is no longer among those that can be undone. */
+  amend(step: Step, op: Op): Patch[] {
+    const own = this.undoStack.find((s) => s === step);
+    const patches = own ? patchesOf(op, this.shared) : [];
+    if (!own || !patches.length) return [];
+    own.unshift(...ownInverse(applyPatches(this.shared, patches).inverse));
+    this.settle(new Set([...patchedIds(patches), ...this.follow()]));
     return patches;
   }
 

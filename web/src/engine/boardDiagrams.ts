@@ -1,6 +1,6 @@
 // The Mermaid diagrams of the board (mermaid-diagrams spec): what each of them shows, the edit of a
 // source and the size that follows it, and new diagrams. mermaid.ts does the drawing itself.
-import type { Board } from "./board";
+import type { Board, Change, Step } from "./board";
 import type { EditSession } from "./editSession";
 import { newId } from "./ids";
 import { Diagrams, fitInto, MAX_SOURCE, redrawn, STARTER_SOURCE, type Drawing, type DrawingShift } from "./mermaid";
@@ -14,6 +14,8 @@ export interface BoardDiagramsContext {
   readonly edit: EditSession;
   /** Puts `after` on the board during the edit. */
   show(after: BoardObject): void;
+  /** Records `change` as a part of `step`. */
+  amend(step: Step, change: Change): void;
   /** The board looks different without an object having changed. */
   sceneChanged(): void;
   /** What the UI shows of a diagram may have changed. */
@@ -41,6 +43,9 @@ export interface BoardDiagrams {
   flowchart(source: string): ReturnType<Diagrams["flowchart"]>;
   /** Resolves once Mermaid drew `source` or gave up on it. */
   whenDone(source: string): Promise<unknown>;
+  /** Before the edit of a source ends that is not drawn yet: takes the step it becomes, so that the size
+   * follows once it is drawn, as a part of that step. Null when there is nothing to wait for. */
+  sizeLater(): ((step: Step) => void) | null;
   /** Drops the drawings of sources no diagram on the board has. */
   dropUnused(): void;
   /** Forgets what the diagrams showed, for another board. */
@@ -53,6 +58,9 @@ export function createBoardDiagrams(context: BoardDiagramsContext): BoardDiagram
   /** The drawing each diagram showed last: it stays while the source has an error, or while
    * a new source is being drawn (spec "Sources with errors"). */
   const lastDrawn = new Map<string, Drawing>();
+  /** The diagrams whose edit ended before their source was drawn: that source, what they showed, and
+   * the step of the edit. */
+  const late = new Map<string, { source: string; shown: Drawing; step: Step }>();
 
   const look: DiagramLook = (o) => {
     const state = diagrams.state(o.source);
@@ -73,7 +81,33 @@ export function createBoardDiagrams(context: BoardDiagramsContext): BoardDiagram
     sceneChanged();
     const o = edit.object("mermaid");
     if (o?.source === source) sizeToDrawing(o);
+    sizeLate(source);
     context.stateChanged();
+  }
+
+  function sizeLater(): ((step: Step) => void) | null {
+    const o = edit.object("mermaid");
+    const shown = o && lastDrawn.get(o.id);
+    if (!o || !shown || diagrams.state(o.source).kind !== "pending") return null;
+    return (step) => late.set(o.id, { source: o.source, shown, step });
+  }
+
+  function sizeLate(source: string): void {
+    const state = diagrams.state(source);
+    for (const [id, was] of late) {
+      if (was.source !== source) continue;
+      late.delete(id);
+      const o = board.objects.find((x) => x.id === id);
+      // One that is edited again has its size by now.
+      if (state.kind !== "drawn" || o?.type !== "mermaid" || o.source !== source || edit.id === id) continue;
+      context.amend(was.step, { before: o, after: sized(o, was.shown, state.drawing) });
+    }
+  }
+
+  /** `o`, which showed `shown`, at the size of `drawing` at the same scale. */
+  function sized(o: MermaidObject, shown: Drawing, drawing: Drawing): MermaidObject {
+    const scale = Math.min(o.w / shown.width, o.h / shown.height);
+    return { ...o, w: drawing.width * scale, h: drawing.height * scale };
   }
 
   /** Gives a diagram whose new source is drawn the size of the new drawing at the scale it
@@ -82,11 +116,9 @@ export function createBoardDiagrams(context: BoardDiagramsContext): BoardDiagram
     const state = diagrams.state(o.source);
     const shown = lastDrawn.get(o.id);
     if (state.kind !== "drawn" || !shown || shown === state.drawing) return;
-    const scale = Math.min(o.w / shown.width, o.h / shown.height);
     lastDrawn.set(o.id, state.drawing);
-    const w = state.drawing.width * scale;
-    const h = state.drawing.height * scale;
-    if (w !== o.w || h !== o.h) context.show({ ...o, w, h });
+    const next = sized(o, shown, state.drawing);
+    if (next.w !== o.w || next.h !== o.h) context.show(next);
     else sceneChanged();
   }
 
@@ -135,11 +167,13 @@ export function createBoardDiagrams(context: BoardDiagramsContext): BoardDiagram
     isDiagram: async (text) => text.length <= MAX_SOURCE && (await diagrams.isDiagram(text)),
     flowchart: (source) => diagrams.flowchart(source),
     whenDone: (source) => diagrams.whenDone(source),
+    sizeLater,
     dropUnused() {
       diagrams.keepOnly(new Set(board.objects.flatMap((o) => (o.type === "mermaid" ? [o.source] : []))));
     },
     forget() {
       lastDrawn.clear();
+      late.clear();
     },
   };
 }

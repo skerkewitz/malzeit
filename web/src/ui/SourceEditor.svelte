@@ -1,13 +1,15 @@
 <script lang="ts">
-  // The source editor (mermaid-diagrams spec, "Source editor"): a panel over the page, which stays
+  // The source editor (mermaid-diagrams spec, "Source editor panel"): a panel over the page, which stays
   // usable (ADR-6HZZE9HR); moved by its title bar, resized at its corner. The whole edit, from opening to
   // closing, is one step in the history, and whatever ends the edit closes the panel. It opens
-  // beside the diagram when there is room, so that the diagram stays in sight. A <dialog> that is
+  // beside the diagram when there is room, so that the diagram stays in sight. A click on a part of the
+  // diagram puts the cursor at its source ("From the drawing to the source"). A <dialog> that is
   // not modal, so that its keys are not the board's (boardEvents.ts).
   import { onDestroy, onMount, untrack } from "svelte";
   import type { Area, Engine, EngineState } from "../engine";
   import { sourceOf } from "./diagramEdit";
-  import { popoverPlace } from "./placement";
+  import { partAt } from "./drawnNodes";
+  import { popoverPlace, type Point } from "./placement";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import SourceField from "./SourceField.svelte";
 
@@ -15,7 +17,9 @@
     engine,
     state: es,
     id,
+    board,
     near = null,
+    at = null,
     onclose,
   }: {
     engine: Engine;
@@ -24,6 +28,10 @@
     id: string;
     /** The diagram on screen, in pixels from the window's top left corner, to open beside. */
     near?: Area | null;
+    /** The board's element, whose clicks lead to the source. */
+    board: HTMLElement;
+    /** Where the double-click was that opened the editor, from the board's corner. */
+    at?: Point | null;
     onclose: () => void;
   } = $props();
 
@@ -46,7 +54,49 @@
       if (!covers) Object.assign(dialog.style, { margin: "0", left: `${at.x}px`, top: `${at.y}px` });
     }
     field?.focusEnd();
+    if (at) void jump(at);
+    board.addEventListener("pointerdown", pressed);
+    board.addEventListener("click", clicked);
+    return () => {
+      board.removeEventListener("pointerdown", pressed);
+      board.removeEventListener("click", clicked);
+    };
   });
+
+  /** How far from a line a click still counts as on it, and how far the pointer may move in a click, in
+   * pixels. */
+  const REACH = 6;
+  const CLICK = 3;
+
+  let press: Point = { x: 0, y: 0 };
+
+  function pressed(e: PointerEvent): void {
+    press = { x: e.clientX, y: e.clientY };
+  }
+
+  function clicked(e: MouseEvent): void {
+    if (e.shiftKey || e.ctrlKey || e.metaKey || Math.hypot(e.clientX - press.x, e.clientY - press.y) >= CLICK) return;
+    const corner = board.getBoundingClientRect();
+    void jump({ x: e.clientX - corner.left, y: e.clientY - corner.top });
+  }
+
+  /** The last click whose place in the source is still looked for, until a key or a press in the editor. */
+  let latest: Point | null = null;
+
+  /** Puts the cursor where the source describes the part of the drawing at `p`, from the board's corner. */
+  async function jump(p: Point): Promise<void> {
+    const now = engine.drawingOf(id);
+    if (!now) return;
+    const { box, drawing } = now;
+    const scale = box.w / drawing.width;
+    const part = partAt(drawing.svg, { x: (p.x - box.x) / scale, y: (p.y - box.y) / scale }, REACH / scale);
+    if (part === null) return;
+    latest = p;
+    const asked = text;
+    // Without the language package there are no colours either.
+    const place = await import("./sourceColors").then(({ placeOf }) => placeOf(asked.replace(/\r\n?/g, "\n"), part)).catch(() => null);
+    if (place !== null && latest === p && text === asked) field?.placeCursor(place);
+  }
 
   const close = () => editing?.end();
   onDestroy(close);
@@ -65,6 +115,7 @@
   });
 
   function onKey(e: KeyboardEvent): void {
+    latest = null;
     if (e.key !== "Escape" || e.isComposing) return;
     e.preventDefault();
     close();
@@ -108,7 +159,7 @@
 <svelte:window onclick={refocus} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<dialog class="source-editor" open bind:this={dialog} aria-labelledby="source-editor-title" onkeydown={onKey}>
+<dialog class="source-editor" open bind:this={dialog} aria-labelledby="source-editor-title" onkeydown={onKey} onpointerdown={() => (latest = null)}>
   <!-- The title bar moves the panel by pointer only; the keyboard needs no moving. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header onpointerdown={startDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}>
