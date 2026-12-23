@@ -165,6 +165,35 @@ describe("code blocks", () => {
     expect(texts(layoutRich(parseMarkdown("aaaaaa bbbbbb"), 50, 100, 10, "shrink", measure, "left", true))).toEqual(["aaaaaa", "bbbbbb"]);
   });
 
+  it("show in the colours of a known language, wrapped or not, on a background of their own", () => {
+    const l = layout("```java\n  return \"a b\"; // cd\n```", 96);
+    expect(l.panels[0].coloured).toBe(true);
+    expect(texts(l)).toEqual(['  return "a b"; //', "cd"]);
+    expect(l.lines.map((line) => line.runs.map((r) => [r.text, r.ink]))).toEqual([
+      [["  return ", "keyword"], ['"a b"', "text"], ["; ", "plain"], ["//", "comment"]],
+      [["cd", "comment"]],
+    ]);
+    // The colours move nothing.
+    const plain = layout("```\n  return \"a b\"; // cd\n```", 96);
+    expect(texts(plain)).toEqual(texts(l));
+    expect(plain.lines.map((line) => line.top)).toEqual(l.lines.map((line) => line.top));
+    expect(plain.panels[0].coloured).toBeUndefined();
+    expect(plain.lines[0].runs[0].ink).toBeUndefined();
+  });
+
+  it("take a long line without a blank", () => {
+    const json = "[" + '"a":1,'.repeat(100_000) + "]";
+    const l = layoutRich(parseMarkdown("```json\n" + json + "\n```"), 100, Infinity, 10, "grow", measure, "left", true);
+    expect(texts(l)).toEqual([json]);
+  });
+
+  it("lay out 2000 lines in a note in a moment", () => {
+    const text = parseMarkdown("```ts\n" + 'export const a = `x ${b}` + "c"; // d\n'.repeat(2000) + "```");
+    const start = performance.now();
+    layoutRich(text, 168, 168, 32, "shrink", measure);
+    expect(performance.now() - start).toBeLessThan(5000);
+  });
+
   it("reach as far as the widest line where nothing wraps", () => {
     const l = layoutRich(parseMarkdown("a much longer line\n```\nx\n```"), Infinity, Infinity, 10, "overflow", measure);
     expect([l.width, l.panels[0].w]).toEqual([90, 90]);

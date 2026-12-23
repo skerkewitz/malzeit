@@ -5,7 +5,7 @@ finds out again each time.
 
 - The browser tests in `e2e/` read the board through `window.malzeit`: its objects, the
   selection, the view, the people in the room, the pictures, and how the formatted text of a
-  Markdown note, shape or text is laid out (`formattedText`: its place, lines, runs, fonts, markers
+  Markdown note, shape or text is laid out (`formattedText`: its place, lines, runs, fonts, what each run of code is, markers
   and links, as the tests read no glyphs; `noteLayout` gives a note's layout alone), and where the texts
   of a connector lie (`connectorLabels`).
   `src/ui/App.svelte` sets that

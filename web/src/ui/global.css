@@ -50,7 +50,7 @@ body {
   /* Dialogs: the page behind is dimmed. */
   --ui-backdrop: rgba(0, 0, 0, 0.15);
   --ui-edge-strong: #d0d0d0;
-  /* A Mermaid source: readable on white, on the cursor's line and on the line with an error. */
+  /* A Mermaid source, in the colours of engine/codeColors.ts: readable on white, on the cursor's line and on the line with an error. */
   --code-keyword: #7b2fbe;
   --code-name: #0b5394;
   --code-text: #23652b;

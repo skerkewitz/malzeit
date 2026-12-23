@@ -1,4 +1,5 @@
 // board-export: the export dialog, PNG and SVG downloads, and copying the image.
+import { CODE_COLORS, CODE_PAPER } from "../src/engine/codeColors";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { Board, expect, test, toolbar } from "./fixtures";
@@ -407,6 +408,17 @@ test("A code block in an SVG: both lines are monospaced text with their spaces, 
   expect(svg).not.toContain("`");
   const found = [...svg.matchAll(/<text [^>]*font-family="ui-monospace[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
   expect(found).toEqual(["if x", "    y"]);
+});
+
+test("Code in colours in an SVG: two words in two colours on the solid background", async ({ board }) => {
+  await board.press("n");
+  await board.click(400, 400);
+  await writeLines(board, "```java\nreturn 1;\n```");
+  await board.press("Escape");
+  const svg = await exportSvg(board);
+  const found = [...svg.matchAll(/<text [^>]*fill="(#[0-9a-f]{6})"[^>]*>([^<]*)<\/text>/g)].map((m) => [m[2].trim(), m[1]]);
+  expect(found).toEqual([["return", CODE_COLORS.keyword], ["1", CODE_COLORS.number], [";", CODE_COLORS.plain]]);
+  expect(svg).toContain(`fill="${CODE_PAPER}"`);
 });
 
 test("A cut off line in an SVG: it ends at the edge of the background", async ({ board }) => {

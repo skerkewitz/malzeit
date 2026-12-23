@@ -126,10 +126,10 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
   `"textColor": "#ffffff"`, or it cannot be read. A note's text is white on dark paper by itself.
 - Good light fills are the colours of notes: `#ffec99`, `#ffd8a8`, `#fcc2d7`, `#d0bfff`, `#a5d8ff` and
   `#b2f2bb`.
-- With `"markdown": true` a text may hold code between two lines of three backticks. It keeps its spaces
-  and shows monospaced on a background; a language after the first fence is not shown. Lines too long for
-  the object wrap, or are cut off with `"cutCode": true`. Give code a wide note, or a `text`, which never
-  wraps.
+- With `"markdown": true` a text may hold code between two lines of three backticks. It keeps its spaces and
+  shows monospaced on a background; `gosu`, `java`, `sql`, `json`, `js` or `ts` after the first fence gives
+  it colours. Lines too long for the object wrap, or are cut off with `"cutCode": true`. Give code a wide
+  note, or a `text`, which never wraps.
 - A connector sticks to what its ends name and follows it. It takes the sides that face each other;
   `fx` and `fy` choose another place, from 0, 0 (top left) to 1, 1. An end cannot stick to a connector or
   to handwriting.

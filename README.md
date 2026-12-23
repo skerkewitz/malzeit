@@ -192,8 +192,10 @@ green), again with a button for all others; picking one while a note is open rec
 say whether a note reads its text as Markdown: bold, italic, strikethrough, inline code,
 headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`), code blocks and links, aligned left.
 Lines between two lines of three backticks are a code block: monospaced, with their spaces, and with no
-Markdown read in them. A language after the first backticks is not shown. In a block Enter keeps the indent,
-and Tab and Shift+Tab change it. Long lines of code wrap; with Cut off in the inspector they end at the edge.
+Markdown read in them. A language after the first backticks, as in ` ```java `, gives the code
+colours: `gosu`, `java`, `sql`, `json`, `js` and `ts` are known. The name itself is not shown. In a
+block Enter keeps the indent, and Tab and Shift+Tab change it. Long lines of code wrap; with Cut off
+in the inspector they end at the edge.
 A link is `[text](address)` or a web address written out (`https://…` or `www.…`); only `http`,
 `https` and `mailto` addresses become links, underlined, and Ctrl+click (Command+click on macOS)
 opens one in a new tab. An SVG export keeps them clickable. The same click on a box of a
