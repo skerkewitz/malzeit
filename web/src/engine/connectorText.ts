@@ -73,10 +73,10 @@ function laidOut(o: ConnectorObject, text: string, typed: boolean, measure: Meas
   const wrap = WRAP * size;
   const rich = !typed && o.markdown && !ONLY_MARKER.test(text) ? formattedText(text) : null;
   if (rich) {
-    const natural = layoutRich(rich, wrap, Infinity, size, "overflow", measure);
+    const natural = layoutRich(rich, wrap, Infinity, size, "overflow", measure, "left", o.cutCode);
     // A little wider than its widest line, so that rounding does not wrap it again.
     const w = Math.min(wrap, natural.width + 0.01);
-    const layout = layoutRich(rich, w, Infinity, size, "overflow", measure, "center");
+    const layout = layoutRich(rich, w, Infinity, size, "overflow", measure, "center", o.cutCode);
     return { w, h: layout.height, size, lines: [], rich: layout };
   }
   const lines = wrapText(text, wrap, size, measure);

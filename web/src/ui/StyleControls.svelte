@@ -17,8 +17,10 @@
   import ColorMenu from "./ColorMenu.svelte";
   import Icon from "./Icon.svelte";
   import type { StyleChoice } from "./styleChoice";
+  import TextSizeControl from "./TextSizeControl.svelte";
+  import TextSizeMenu from "./TextSizeMenu.svelte";
   import { tooltip } from "./tooltip.svelte";
-  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS, swatchLook, swatchOf, textColors } from "./styleLists";
+  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, STARTS, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -58,6 +60,11 @@
   ];
   const TEXT_MARKDOWN = markdown("Bold, headings, lists, checkboxes and links", "The text as typed");
   const NOTE_MARKDOWN = markdown("Bold, lists and checkboxes, aligned left", "The text as typed, centred");
+
+  const CODE_LINES: Choice[] = [
+    { value: "wrap", name: "Wrap", detail: "Long lines of code go on below" },
+    { value: "cut", name: "Cut off", detail: "Long lines of code end at the edge" },
+  ];
 
   let lineMenu = $derived(colorMenu && choice.kind === "line");
   /** The line colour follows the fill, in the shapes' group, when there is one. */
@@ -109,16 +116,10 @@
   </ColorMenu>
 {/snippet}
 
-{#snippet sizeLetter(size: number)}
-  <span class="size" style:font-size="{size / 2.4}px">A</span>
-{/snippet}
-
 {#snippet textSizes(size: number | null)}
   <div class="ui-row style-row">
     <span class="ui-key">Text size</span>
-    <ChoiceRow label="Text size" items={SIZES} selected={size} onpick={(textSize) => onchange({ textSize })}>
-      {#snippet children(t)}{@render sizeLetter(t.value)}{/snippet}
-    </ChoiceRow>
+    <TextSizeControl value={size} onsize={(textSize) => onchange({ textSize })} />
   </div>
 {/snippet}
 
@@ -127,6 +128,13 @@
     <span class="ui-key">Text</span>
     <ChoiceRow {label} {items} selected={on === null ? null : on ? "markdown" : "plain"} onpick={(v) => onchange({ markdown: v === "markdown" })} />
   </div>
+  {#if choice.wrapCode}
+    {const wrap = $derived(choice.wrapCode.on)}
+    <div class="ui-row style-row">
+      <span class="ui-key">Code</span>
+      <ChoiceRow label="Long lines of code" items={CODE_LINES} selected={wrap === null ? null : wrap ? "wrap" : "cut"} onpick={(v) => onchange({ wrapCode: v === "wrap" })} />
+    </div>
+  {/if}
 {/snippet}
 
 {#if choice.kind && layout === "bar"}
@@ -176,9 +184,7 @@
   {:else if choice.kind === "line" && choice.texts}
     {const size = $derived(choice.texts.size)}
     <span class="ui-divider"></span>
-    <ChoiceMenu label="Text size" tip={{ label: "Text size", detail: nameOf(SIZES, size) }} items={SIZES} selected={size} onpick={(textSize) => onchange({ textSize })} triggerClass="ui-icon-btn ui-small menu-btn">
-      {#snippet trigger()}{@render sizeLetter(size ?? 24)}<Icon name="chevronDown" size={10} />{/snippet}
-    </ChoiceMenu>
+    <TextSizeMenu value={size} onsize={(textSize) => onchange({ textSize })} />
   {/if}
 {:else if choice.kind}
   {#if shape}
@@ -385,11 +391,5 @@
     gap: 1px;
     width: auto !important;
     padding: 0 3px !important;
-  }
-
-  .size {
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    font-weight: 600;
-    line-height: 1;
   }
 </style>

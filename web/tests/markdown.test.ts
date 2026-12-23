@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedLink, parseInline, parseMarkdown } from "../src/engine/markdown";
+import { allowedLink, formattedText, parseInline, parseMarkdown } from "../src/engine/markdown";
 
 describe("parseInline", () => {
   it("reads bold, italic, strikethrough and code", () => {
@@ -208,5 +208,47 @@ describe("links (formatted-text spec, \"Links in formatted text\" and \"Allowed 
     expect(allowedLink("java\tscript:alert(1)")).toBeNull();
     expect(allowedLink("http:example.com")).toBe("http://example.com/");
     expect(allowedLink("blob:https://example.com/x")).toBeNull();
+  });
+});
+
+describe("code blocks (formatted-text spec, \"Code blocks\")", () => {
+  const code = (text: string) => parseMarkdown(text).blocks.filter((b) => b.kind === "code");
+
+  it("hold the lines between two fences as typed, with the language", () => {
+    expect(parseMarkdown("Run\n```sh\n# **all**\n\n  - npm ci\n```\n*now*").blocks).toEqual([
+      { kind: "paragraph", line: 0, spans: [{ text: "Run" }] },
+      { kind: "code", line: 1, language: "sh", lines: ["# **all**", "", "  - npm ci"] },
+      { kind: "paragraph", line: 6, spans: [{ text: "now", italic: true }] },
+    ]);
+  });
+
+  it("take the first word after the fence as the language, whatever the spaces", () => {
+    expect(code("```   java  title  \nx\n```  ")).toEqual([{ kind: "code", line: 0, language: "java", lines: ["x"] }]);
+    expect(code("```\nx\n```")).toMatchObject([{ language: "" }]);
+  });
+
+  it("go to the end of the text without a closing fence", () => {
+    expect(code("```\na\n- b")).toMatchObject([{ lines: ["a", "- b"] }]);
+    expect(code("```")).toMatchObject([{ lines: [] }]);
+  });
+
+  it("close only with as many backticks, and nothing after them", () => {
+    expect(code("````\n```\n```` x\n`````\n")).toMatchObject([{ lines: ["```", "```` x"] }]);
+    expect(code("```\n    ```\n```")).toMatchObject([{ lines: ["    ```"] }]);
+  });
+
+  it("are none when a backtick follows the fence, or fewer than three start it", () => {
+    expect(code("```a```\n``\nb\n``")).toEqual([]);
+    expect(parseMarkdown("```a```").blocks).toEqual([{ kind: "paragraph", line: 0, spans: [{ text: "a", code: true }] }]);
+  });
+
+  it("lose the indent of the opening fence, and hold tabs as spaces", () => {
+    expect(code("- a\n  ```\n  if x\n    y\n z\n  ```")).toMatchObject([{ line: 1, lines: ["if x", "  y", "z"] }]);
+    expect(code("```\n\ta\nab\tc\n```")).toMatchObject([{ lines: ["    a", "ab  c"] }]);
+  });
+
+  it("make a text formatted also when nothing else in it is", () => {
+    expect(formattedText("```\na\n```")).not.toBeNull();
+    expect(formattedText("a\nb")).toBeNull();
   });
 });
