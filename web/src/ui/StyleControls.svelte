@@ -17,6 +17,7 @@
   import ColorMenu from "./ColorMenu.svelte";
   import Icon from "./Icon.svelte";
   import type { StyleChoice } from "./styleChoice";
+  import { tooltip } from "./tooltip.svelte";
   import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
@@ -66,6 +67,8 @@
   /** The radius of all corners, null when the corners or the rectangles differ. */
   const allCorners = (corners: (number | null)[]) => (corners.every((c) => c !== null && c === corners[0]) ? corners[0] : null);
   let eachCorner = $state(false);
+  const LOSES_MEANING = "Other corners take the meaning away";
+  const cornersTip = (label: string) => (shape?.cornersMean ? { label, detail: LOSES_MEANING } : undefined);
 
   /** The radius typed into `field`, kept between 0 and MAX_RADIUS, or null for what is no number;
    * a field left empty or wrong shows its value again. */
@@ -144,7 +147,7 @@
     {#if shape.corners && shape.onlyRects}
       {const all = $derived(allCorners(shape.corners))}
       {const preset = $derived(CORNERS.find((c) => c.value === all))}
-      <ChoiceMenu label="Corners" tip={{ label: "Corners", detail: preset?.name ?? (all === null ? "Mixed" : String(all)) }} items={CORNERS} selected={preset?.value ?? null} onpick={(radius) => onchange({ radius })} triggerClass="ui-icon-btn ui-small menu-btn">
+      <ChoiceMenu label="Corners" tip={{ label: "Corners", detail: [preset?.name ?? (all === null ? "Mixed" : String(all)), ...(shape.cornersMean ? [LOSES_MEANING] : [])].join(". ") }} items={CORNERS} selected={preset?.value ?? null} onpick={(radius) => onchange({ radius })} triggerClass="ui-icon-btn ui-small menu-btn">
         {#snippet trigger()}<Icon name={preset?.icon ?? "roundrect"} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
       </ChoiceMenu>
     {/if}
@@ -239,6 +242,7 @@
             type="number"
             inputmode="decimal"
             aria-label="Corner radius"
+            {@attach tooltip(() => cornersTip("Corner radius"))}
             min="0"
             max={MAX_RADIUS}
             value={all ?? ""}
@@ -259,6 +263,7 @@
                 type="number"
                 inputmode="decimal"
                 aria-label="{CORNER_NAMES[i]} radius"
+                {@attach tooltip(() => cornersTip(`${CORNER_NAMES[i]} radius`))}
                 min="0"
                 max={MAX_RADIUS}
                 value={corners[i] ?? ""}

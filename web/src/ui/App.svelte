@@ -23,6 +23,8 @@
   import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed } from "./Inspector.svelte";
   import { onPaletteChange, showPalette } from "./boardPalette.svelte";
   import BottomBar from "./BottomBar.svelte";
+  import DropHintLabel from "./DropHint.svelte";
+  import { dropHint, type DropHint } from "./dropHint";
   import ConnectMenu from "./ConnectMenu.svelte";
   import QuickBar from "./QuickBar.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
@@ -92,7 +94,7 @@
     palette: DEFAULT_PALETTE,
     canUndo: false,
     canRedo: false,
-    selection: { count: 0, onlyNotes: false, onlyFrames: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0 },
+    selection: { count: 0, onlyNotes: false, onlyFrames: false, contents: false, partOfGroup: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0 },
     diagram: null,
     image: null,
     frame: null,
@@ -466,16 +468,28 @@
 
   const carriesFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
 
+  /** What a drop here will do, while files are dragged over the page. */
+  let dropping: { hint: DropHint; x: number; y: number } | null = $state.raw(null);
+
   // A file dropped anywhere on the page opens, instead of the browser showing it.
   function onDragOver(e: DragEvent): void {
     if (!carriesFiles(e)) return;
     e.preventDefault();
     e.dataTransfer!.dropEffect = "copy";
+    if (!engine || asking || exporting) return;
+    const types = [...e.dataTransfer!.items].filter((i) => i.kind === "file").map((i) => i.type);
+    dropping = { hint: dropHint(types, room.id ? "room" : isEmpty(engine) ? "empty" : "own"), x: e.clientX, y: e.clientY };
+  }
+
+  /** The files left the window, or the drag was given up; between two parts of the page there is a next one. */
+  function onDragLeave(e: DragEvent): void {
+    if (!e.relatedTarget) dropping = null;
   }
 
   // Picture files become images where they are dropped; any other file is opened as a board
   // (board-files spec, "Open a file"; images spec, "Drop a picture").
   function onDrop(e: DragEvent): void {
+    dropping = null;
     if (!carriesFiles(e)) return;
     e.preventDefault();
     const files = [...e.dataTransfer!.files];
@@ -632,6 +646,7 @@
   }}
   onpointerdowncapture={closeTypesOnPress}
   ondragover={onDragOver}
+  ondragleave={onDragLeave}
   ondrop={onDrop}
   onpagehide={onPageHide}
   onpageshow={onPageShow}
@@ -691,6 +706,7 @@
       onstep={zoomStep}
       canUndo={engineState.canUndo}
       canRedo={engineState.canRedo}
+      inRoom={room.id !== null}
       onundo={() => inHistory(() => engine?.undo())}
       onredo={() => inHistory(() => engine?.redo())}
       grid={engineState.grid}
@@ -777,6 +793,7 @@
 {#if exporting}
   <ExportDialog selected={engineState.selection.count} bind:background canCopy={canCopyImage} onanswer={exportAs} />
 {/if}
+{#if dropping}<DropHintLabel {...dropping} />{/if}
 {#if message}
   <Notice {message} ondismiss={() => (message = null)} />
 {/if}

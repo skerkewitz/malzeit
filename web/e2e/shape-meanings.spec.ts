@@ -186,3 +186,15 @@ test("the row of shapes stays two lines high with a wide system font @regression
   expect(await top("Document")).toBe(await top("Step"));
   expect((await board.toolRow("Shapes").boundingBox())!.height).toBeLessThan(120);
 });
+
+test("The corners of a step: the tooltips say that other corners take the meaning away, for a plain rectangle not", async ({ board, page }) => {
+  await draw(board, "Step");
+  const corners = board.quickBar().getByRole("button", { name: "Corners", exact: true });
+  const radius = board.inspector().getByRole("spinbutton", { name: "Corner radius" });
+  expect(await board.tip(corners)).toBe("Corners 16. Other corners take the meaning away");
+  expect(await board.tip(radius)).toBe("Corner radius Other corners take the meaning away");
+  await corners.click();
+  await page.getByRole("menuitemradio", { name: "None", exact: true }).click();
+  expect((await board.objects())[0]!.meaning).toBeUndefined();
+  expect(await board.tip(corners)).toBe("Corners None");
+});

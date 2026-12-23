@@ -86,7 +86,7 @@ or aligned left when the inspector says so. The inspector and the quick
 bar also change a selected shape's kind and fill; the inspector its outline style and text size.
 Seven shapes have a meaning. Start / end, Step and Decision say what happens; Person, System, Data store and
 Document say what exists. The meaning is saved with the shape and shown when it is selected. Picking a
-plain shape, or other corners, takes it away. A shape needs no meaning: `R` starts with the plain rectangle.
+plain shape, or other corners, takes it away, as the tooltip of the corners says. A shape needs no meaning: `R` starts with the plain rectangle.
 What shapes mean, in the menu at the top left, explains each of them and the words for arrows with an example.
 Insert legend puts a legend of those used on the board below the drawing, for whoever gets the exported
 picture. It is made once: after using another meaning, delete it and insert it again.
@@ -136,7 +136,8 @@ back out. Page Up brings the selection to the front and Page Down sends it to th
 it goes one step, past the next object it overlaps. Ctrl+Shift+L locks the selection: it can then
 not be moved, changed, erased or deleted, and a drag that starts on it draws a selection box, so
 one can work on top of a pasted screenshot. A click still selects a locked object, alone, to unlock
-it with the same key or with Unlock. In a room everyone can unlock.
+it with the same key or with Unlock. A group is locked as a whole, so with one of its objects picked the
+command is called Lock group. In a room everyone can unlock.
 
 What you move, resize or draw as a shape snaps to the edges and middles of the objects in view, and
 thin lines show what is in line. A pen stroke counts as the box around it, and small ones, such as
@@ -151,7 +152,7 @@ stays where it is, marked by a thicker frame, and the ones you add with Shift+cl
 
 `F` draws a frame: a named area below everything else that takes in what lies in it. What is put down
 with its middle in a frame belongs to it and goes along when the frame is moved, copied, exported or
-deleted. Pick a frame by its title or its edge; inside it you work as on the empty board. A
+deleted; Delete says so in its name. Pick a frame by its title or its edge; inside it you work as on the empty board. A
 double-click on the title or Enter renames it. Remove frame in More, or Ctrl+Shift+G, takes away the
 frame and leaves what was in it. Each frame has layout grids of its own, as in Figma: squares,
 columns and rows, each with its own colour and opacity, which can be hidden. Grids in the frame's quick bar, or
@@ -275,7 +276,8 @@ and lists the colours in use, to change one by one with the same palette and pic
 
 Ctrl+V with a picture on the clipboard, such as a screenshot, puts it on the board as an
 image under the pointer, at the size it had on screen and at most four fifths of what the
-canvas shows; picture files dropped on the page become images in a row from where they land.
+canvas shows; picture files dropped on the page become images in a row from where they land. While you drag
+files over the page, a line beside the pointer says what the drop will do.
 malzeit stores each picture once, however many images show it: scaled to at most 4 million
 pixels, as a PNG, or as a JPEG when the PNG is over 1 MB and the JPEG is smaller, and refused
 above 4 MB. A pasted picture that says it has more than 100 million pixels is refused before
