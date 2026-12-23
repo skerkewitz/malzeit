@@ -122,15 +122,6 @@
     return engine.hasConnected(engine.getSelection());
   });
 
-  // Keep proportions of the selected shapes, images and notes: null when there are none
-  // (inspector spec, "Keep proportions in the inspector").
-  let kept = $derived.by(() => {
-    const takers = selected.filter((o) => o.type === "shape" || o.type === "image" || o.type === "note");
-    if (takers.length === 0) return null;
-    const on = takers.filter((o) => "keepRatio" in o && o.keepRatio === true).length;
-    return { all: on === takers.length, mixed: on > 0 && on < takers.length };
-  });
-
   let copied: string | null = $state(null);
 
   async function copy(link: string, field: HTMLInputElement): Promise<void> {
@@ -227,28 +218,15 @@
           <p class="ui-hint">Locked objects stay as they are until you unlock them.</p>
         </section>
       {:else if count > 0}
-        {#if selectionStyle.kind}
-          <section>
-            <div class="heading">
-              <h3 class="ui-title">Selection</h3>
-              <span class="muted">{count === 1 ? "1 object" : `${count} objects`}</span>
-            </div>
-            <StyleControls
-              choice={selectionStyle}
-              layout="panel"
-              onchange={(changes) => engine.applyStyle(changes)}
-              onpreview={(changes) => engine.previewStyle(changes)}
-            />
-          </section>
-        {/if}
-        {#if kept}
-          <section>
-            <h3 class="ui-title">Size</h3>
-            <label class="check-row" {@attach tooltip(() => ({ label: "Keep proportions", detail: "Width and height keep their ratio when resized" }))}>
-              <input type="checkbox" checked={kept.all} indeterminate={kept.mixed} onchange={(e) => engine.applyStyle({ keepRatio: e.currentTarget.checked })} />
-              Keep proportions
-            </label>
-          </section>
+        {#if selectionStyle.kind || selectionStyle.keepRatio}
+          <StyleControls
+            choice={selectionStyle}
+            layout="panel"
+            title="Selection"
+            about={count === 1 ? "1 object" : `${count} objects`}
+            onchange={(changes) => engine.applyStyle(changes)}
+            onpreview={(changes) => engine.previewStyle(changes)}
+          />
         {/if}
         {#if frame}
           <section>
@@ -334,13 +312,7 @@
         {/if}
       {:else}
         {#if newStyle.kind}
-          <section>
-            <div class="heading">
-              <h3 class="ui-title">{TOOL_LABELS[es.tool]}</h3>
-              <span class="muted">New objects</span>
-            </div>
-            <StyleControls choice={newStyle} layout="panel" onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
-          </section>
+          <StyleControls choice={newStyle} layout="panel" title={TOOL_LABELS[es.tool]} about="New objects" onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
         {/if}
         {#if inRoom}
           <section>

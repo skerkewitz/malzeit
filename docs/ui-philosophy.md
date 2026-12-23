@@ -131,15 +131,36 @@ the note colours, for shapes also their kind and fill, the colour of their text 
 source. The quick bar's colours, width, text size, shape kinds, fills, text colour, corners, image details and diagram source
 are also in the inspector, where a connector's nine heads stand in rows of five and four, and Delete is also the Delete key, so nothing is reachable only from
 the bar; each item of the More menu is also a key, a button on the bar or in the inspector, or a double-click on the object, except Convert to Mermaid, which is used seldom and only in the menu. A shape's outline style, a connector's line style, the text size of both and a shape's text fit are changed less
-often and are only in the inspector. The inspector's Corners row, below the outline, holds the
+often and are only in the inspector. The inspector's Corners row, below the shapes, holds the
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
 only four steps. Select connected is in More and, under the same condition, in the inspector after Align; it has no key. The inspector's shapes stand in two rows of four.
-Keep proportions is a checkbox in a Size section of its own, below the style, since it is shared
-by shapes, images and notes and set seldom; it is not in the quick bar. The Markdown switch,
+Keep proportions is a checkbox at the end of the group Shape, and for notes and images in a group Size of its own
+at the end, since it is set seldom; it is not in the quick bar. The Markdown switch,
 two buttons Markdown and Plain, is changed seldom and is only in the inspector too: for notes below
 the note colours, for shapes, connectors and texts with their other text settings. Right below it stand Wrap and Cut off for
 long lines of code, only while something selected shows a code block. There a shape's text
 colour, whose first choice is that of the outline, comes first, and its alignment, left or centre, stands between the text size and the text fit.
+
+**The inspector's settings stand in groups by what they are about.** The groups keep one order for every
+selection and every tool, so that a setting is always looked for in the same place:
+
+| Group | Holds |
+|---|---|
+| Shape | The kinds of shapes, the corners, Keep proportions |
+| Fill | The fill, or a note's colour |
+| Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads |
+| Text | Colour, size, alignment, fit, Markdown or plain, long lines of code |
+| Size | Keep proportions of notes and images |
+
+The heading says what a setting is about, so its label is short: Colour under Text, not Text colour. Shapes
+and connectors selected together have one group Outline and line, because one colour and one width are for
+both. A text that has its colour from the outline or the line says so in its own group. A group can be collapsed, and its
+heading then shows its values; that is the only way a setting is hidden, and nothing is until the
+user collapses it. A group of one row has its heading as the row's label and does not collapse. A new setting
+goes into the group of what it changes, after the row it belongs to: one entry in the list `rows` of
+`StyleControls.svelte`, with what the collapsed heading shows of it. The groups are listed in
+`inspectorGroups.svelte.ts`. What is no style of an object, such as Align, Diagram, Image or Frame, has a section of its own
+below the groups.
 
 **The dots around a shape draw the next one.** A selected shape or note has a dot outside each side, for
 growing a diagram without a change of tool: a click adds a connected copy, a drag a connector. They are on
@@ -212,8 +233,8 @@ typed into a field are text, not tool keys.
 
 Ask, in this order:
 
-1. **Does it act on the selected objects?** Then it goes into the inspector, in the section of
-   those objects. If people will change it several times in a sketch, it also goes into the quick
+1. **Does it act on the selected objects?** Then it goes into the inspector, a style into its
+   group and anything else into the section of those objects. If people will change it several times in a sketch, it also goes into the quick
    bar, as a button, a small menu or a popover, not as a field.
 2. **Is it a tool, something that makes new objects?** Then it goes into the toolbar with a key.
    Its style for new objects goes into the inspector's tool section; the choices made most
