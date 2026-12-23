@@ -41,7 +41,7 @@ certain.
 | Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, and to a grid in three sizes that belongs to the board; not yet to equal gaps |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
 | Search on the board | Yes | Yes | Yes | No |
-| Selection, undo, copy and paste | Yes | Yes | Yes | Yes, with per-person undo in rooms, and a key that selects everything connected to the selection |
+| Selection, undo, copy and paste | Yes | Yes | Yes | Yes, with per-person undo in rooms, and a command that selects everything connected to the selection |
 
 ### Working together
 
@@ -103,7 +103,7 @@ Nothing is left: everything planned for the second version is built.
 | Feature | Notes |
 |---|---|
 | Shape recognition | Works for lines, arrows, lines with corners, rectangles and ellipses, but not yet for the newer shapes (diamond, cylinder, cloud, rounded box). It can learn them later (issue #94). |
-| Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours but without suggestions (issue #193). A whole diagram takes one of three looks (ADR-6J002XBZ); a single part is coloured with style lines in the source, for which there are no controls outside mind maps. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; #95 lists those that may get such an editor later. A flowchart gets none: Convert to shapes adds it as shapes and connectors beside the diagram, edited like everything else on the board (ADR-6HYGENM0); Convert to Mermaid makes a flowchart of any shapes and connectors (ADR-6HYGAVFX); neither has an editor of its own (ADR-6HX9EB3K). |
+| Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours, which a click on a part of the diagram takes to its place in the source, and without suggestions so far (issue #193). A whole diagram takes one of three looks (ADR-6J002XBZ); a single part is coloured with style lines in the source, for which there are no controls outside mind maps. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; #95 lists those that may get such an editor later. A flowchart gets none: Convert to shapes adds it as shapes and connectors beside the diagram, edited like everything else on the board (ADR-6HYGENM0); Convert to Mermaid makes a flowchart of any shapes and connectors (ADR-6HYGAVFX); neither has an editor of its own (ADR-6HX9EB3K). |
 | AI | A coding agent joins a room through a command-line tool, reads the board and draws on it; malzeit holds no AI, which would need an outside service (ADR-6HYG7N48). It sees a picture of the board while somebody has the room open in a browser (ADR-6HZYZN9P), but not what is selected, and is asked in its own window, not on the board. |
 
 ### Unclear

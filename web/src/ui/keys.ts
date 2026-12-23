@@ -26,7 +26,6 @@ export const KEYS = {
   copyStyle: keyLabel("Ctrl+Shift+C"),
   pasteStyle: keyLabel("Ctrl+Shift+V"),
   chooseStyle: keyLabel("Ctrl+Shift+Alt+V"),
-  connected: "C",
   grid: "G",
   keepTool: "Q",
   rename: "Enter",

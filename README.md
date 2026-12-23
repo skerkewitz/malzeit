@@ -117,8 +117,8 @@ connected arrow selects it, and only then does a drag of its line bend it. The m
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
 segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
 so that an elbow can go round something, and lining a segment up with the next parallel one joins
-them. Ctrl+A selects everything that is not locked. `C`, or Select connected in More, adds everything
-that lines and arrows connect to the selection, so a click on one box and `C` select a whole diagram, also
+them. Ctrl+A selects everything that is not locked. Select connected, in the inspector and in More, adds everything
+that lines and arrows connect to the selection, so a click on one box and this command select a whole diagram, also
 when another one lies close to it. Only ends that stick to an object count. Locked objects stay out, and of
 a frame that an arrow sticks to only the frame is taken, not what is in it. Escape selects nothing, and Delete or
 Backspace removes the selection. A double-click opens a text, a note or a text of a line or arrow for writing, or the
@@ -234,8 +234,11 @@ tool other than Select or Lasso, or its objects are deleted.
 `M` adds a Mermaid diagram under the pointer, a flowchart from "Start" to "End", and opens its
 source editor. The diagram button after the tools opens a row of types to start from: flowchart,
 mind map, sequence, state, class and entity relationship. The source editor opens beside the
-diagram, or in the middle when there is no room beside it, and dims the page; move it by its title bar, resize it at its bottom right corner, and close it with
-Close or Escape. The board redraws the diagram shortly after you stop typing. While the source
+diagram, or in the middle when there is no room beside it. Move it by its title bar and resize it at its bottom right corner. The
+board stays usable meanwhile: the wheel zooms, the middle button pans, and the diagram can be moved.
+Escape, Close, a click beside the diagram, another tool and most other actions, such as undo or saving,
+close the editor and keep what you typed. Click a part of the diagram, such as a box or an arrow, to put the
+cursor at its place in the source, or double-click it to open the editor there. The board redraws the diagram shortly after you stop typing. While the source
 has an error, the board keeps the last drawing and the editor shows Mermaid's message with the
 line. The editor numbers the lines, marks the one with the cursor and, in red, the one Mermaid's
 message names, and colours keywords, names, texts, arrows and brackets, also in a diagram inside

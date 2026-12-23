@@ -303,20 +303,6 @@ test("Edit a diagram from Select; Write in the editor; Undo a source edit: doubl
   expect((await diagram(board, id)).source).toBe("flowchart LR\n  A --> B");
 });
 
-test("The page waits: while the editor is open, the toolbar and the board do not react", async ({ board, page }) => {
-  await insert(board, 400, 400);
-  const pen = await board.button("Pen").boundingBox();
-  await page.mouse.click(pen!.x + pen!.width / 2, pen!.y + pen!.height / 2);
-  await page.mouse.click(700, 650);
-  await board.frame();
-  expect(await board.tool()).toBe("Select");
-  expect(await board.objects()).toHaveLength(1);
-  await expect(editor(board)).toBeVisible();
-  // Keys go to the editor, not to the board.
-  await page.keyboard.press("Control+z");
-  expect(await board.objects()).toHaveLength(1);
-});
-
 test("Resize the editor: the editor closes with its Close button, moves by its title bar and resizes at its corner", async ({ board, page }) => {
   // On the left, so that the editor beside the diagram has room to grow inside the window.
   await insert(board, 150, 400);

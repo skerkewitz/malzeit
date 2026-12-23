@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 import { openFile, save } from "./files";
 import { front, BY_DEPTH, MindmapPage, TRIP } from "./mindmaps";
+import { endlessPause, sourceEditor, sourceText } from "./sources";
 
 type Diagram = BoardObject & { x: number; y: number; w: number; h: number; source: string; look?: string };
 
@@ -100,6 +101,50 @@ test("The look of several diagrams; Diagrams of two looks: both change in one st
   expect(await get(board, "r")).toEqual(rect);
   await board.press("Control+z");
   expect(await board.objects()).toEqual(objects);
+});
+
+test("Another look while editing: the typed text and the look arrive, the editor stays open, and undo takes back the steps one by one", async ({ board, page }) => {
+  await page.addInitScript(endlessPause);
+  await page.reload();
+  await open(board, [diagram("d", 200, 200, FLOW, { look: "board" })]);
+  const step = async () => {
+    const { source, look } = await get(board, "d");
+    return { source, look };
+  };
+  const middle = async () => {
+    const [o, v] = [await get(board, "d"), await board.view()];
+    return [(o.x + o.w / 2 - v.x) * v.zoom, (o.y + o.h / 2 - v.y) * v.zoom] as const;
+  };
+  await page.mouse.dblclick(...(await middle()));
+  await expect(sourceText(page)).toBeFocused();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("\n  B --> C[Third]");
+  // The pause after a key never ends here, so the board has nothing of it yet.
+  expect((await step()).source).toBe(FLOW);
+  await look(board, "Mermaid").click();
+  const longer = `${FLOW}\n  B --> C[Third]`;
+  await expect.poll(step).toEqual({ source: longer, look: "mermaid" });
+  await expect(sourceEditor(page)).toBeVisible();
+  await expect(sourceText(page)).toHaveValue(longer);
+  await expect.poll(() => painted(board, "d", INDIGO)).toBeGreaterThan(1000);
+  const changed = await get(board, "d");
+
+  await expect(sourceText(page)).toBeFocused();
+  await page.keyboard.type("\n  C --> D[Fourth]");
+  await board.press("Escape");
+  await expect(sourceEditor(page)).toBeHidden();
+  const longest = `${longer}\n  C --> D[Fourth]`;
+  expect(await step()).toEqual({ source: longest, look: "mermaid" });
+  // The size follows at the scale the diagram had in the new look.
+  await expect.poll(async () => (await get(board, "d")).w).toBeGreaterThan(changed.w + 20);
+  expect((await get(board, "d")).h).toBeCloseTo(changed.h, 0);
+
+  await board.press("Control+z");
+  expect(await get(board, "d")).toEqual(changed);
+  await board.press("Control+z");
+  expect(await step()).toEqual({ source: longer, look: "board" });
+  await board.press("Control+z");
+  expect(await get(board, "d")).toEqual(diagram("d", 200, 200, FLOW, { look: "board" }));
 });
 
 test("A style line wins: the box is red in every look", async ({ board }) => {

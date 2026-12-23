@@ -115,14 +115,20 @@
   /** Whether the inspector is folded to a strip, as on the last visit (inspector spec). */
   let collapsed = $state(loadCollapsed());
   $effect(() => saveCollapsed(collapsed));
-  /** The diagram whose source editor is open. */
-  let editorFor: string | null = $state(null);
-  /** Where that diagram was on screen when its editor opened, to open beside it. */
-  let editorNear: Area | null = $state(null);
+  /** The diagram whose source editor is open, where it was on screen then, to open beside it, and where
+   * the double-click was that opened it. */
+  let source: { id: string; near: Area | null; at: { x: number; y: number } | null } | null = $state.raw(null);
+  let sourceEditor: SourceEditor | undefined = $state();
 
-  function openEditor(id: string): void {
-    editorNear = engine?.boxOf([id]) ?? null;
-    editorFor = id;
+  function openEditor(id: string, at: { x: number; y: number } | null = null): void {
+    if (source?.id === id) {
+      sourceEditor?.focus();
+      return;
+    }
+    // Closes the one of another diagram.
+    engine?.finishWriting();
+    if (engineState.diagram?.id !== id) engine?.select([id]);
+    source = { id, near: engine?.boxOf([id]) ?? null, at };
   }
 
   /** The mind map edited on the board, and where the double-click was that opened it. */
@@ -136,16 +142,17 @@
 
   /** Opens the mind map editor, or the source editor for a source that has an error. */
   function openMindmap(id: string, start: { x: number; y: number } | null = null): void {
+    engine?.finishWriting();
     if (engineState.diagram?.id !== id) engine?.select([id]);
-    if (engineState.diagram?.id !== id || engineState.diagram.error) openEditor(id);
+    if (engineState.diagram?.id !== id || engineState.diagram.error) openEditor(id, start);
     else mindmap = { id, start };
   }
 
   /** The editor of a diagram that was double-clicked or inserted. */
   function openDiagram(id: string, start: { x: number; y: number } | null): void {
     types = false;
-    if (engineState.diagram?.id === id && isMindmap(engineState.diagram.source)) openMindmap(id, start);
-    else openEditor(id);
+    if (source?.id !== id && engineState.diagram?.id === id && isMindmap(engineState.diagram.source)) openMindmap(id, start);
+    else openEditor(id, start);
   }
 
   /** Undo or redo from the page's buttons; the mind map editor finishes its own edits first. */
@@ -388,7 +395,8 @@
       rooms.keeper.changed();
       return;
     }
-    // An empty board has nothing to lose.
+    // An empty board has nothing to lose. What is still being typed counts.
+    engine.finishWriting();
     if (unsaved && !isEmpty(engine) && !(await askToReplace(file.name))) return;
     if (engine.busy()) return;
     for (const picture of result.pictures) engine.pictures.add(picture);
@@ -540,7 +548,7 @@
     if (e.shiftKey ? key !== "e" : key !== "s" && key !== "o") return;
     e.preventDefault();
     // A dialog waits for its answer first.
-    if (asking || exporting || editorFor || naming || links || room.phase === "gone" || room.phase === "outdated" || confirming) return;
+    if (asking || exporting || naming || links || room.phase === "gone" || room.phase === "outdated" || confirming) return;
     if (key === "e") openExport();
     else if (key === "s") void save();
     else chooseFile();
@@ -617,6 +625,7 @@
           view: () => ({ ...view }),
           boardChanges: () => boardChanges,
           diagramState: (id: string) => created.diagramState(id),
+          drawing: (id: string) => created.drawingOf(id)?.drawing.svg ?? null,
           noteLayout: (id: string) => created.formattedText(id)?.layout ?? null,
           formattedText: (id: string) => created.formattedText(id),
           connectorLabels: (id: string) => created.connectorLabels(id),
@@ -682,7 +691,7 @@
         {/key}
       {/await}
     {/if}
-    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={openEditor} onconvert={convertFlowchart} ontomermaid={convertToMermaid} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
+    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={(id) => openEditor(id)} onconvert={convertFlowchart} ontomermaid={convertToMermaid} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
     {#if choosingFor}<StyleParts {engine} state={engineState} ids={choosingFor} area={{ w: stageWidth, h: stageHeight }} onclose={() => (choosingFor = null)} />{/if}
     {#if engineState.connecting}<ConnectMenu {engine} end={engineState.connecting} area={{ w: stageWidth, h: stageHeight }} />{/if}
     <MainMenu
@@ -700,6 +709,8 @@
     <Toolbar {engine} state={engineState} {types} ontypes={() => (types = !types)} onpick={() => {
       types = false;
       mindmap = null;
+      // Also for the tool that is active already.
+      if (source) engine?.endEdit();
     }} {recognizing} onrecognize={toggleRecognition} />
     <ToolRow {engine} state={engineState} {types} ontype={(source) => {
       types = false;
@@ -735,7 +746,7 @@
     shortLink={room.shortLink}
     onnew={() => void startNew()}
     bind:collapsed
-    oneditor={openEditor}
+    oneditor={(id) => openEditor(id)}
     onconvert={convertFlowchart}
     inRoom={room.id !== null && room.you !== null}
     people={room.people}
@@ -749,14 +760,10 @@
     onleave={() => rooms.leave()}
   />
 {/if}
-{#if engine && editorFor}
-  <SourceEditor
-    {engine}
-    id={editorFor}
-    near={editorNear}
-    error={engineState.diagram?.id === editorFor ? engineState.diagram.error : null}
-    onclose={() => (editorFor = null)}
-  />
+{#if engine && source && board}
+  {#key source}
+    <SourceEditor bind:this={sourceEditor} {engine} state={engineState} {board} {...source} onclose={() => (source = null)} />
+  {/key}
 {/if}
 <input class="file" type="file" accept=".malzeit" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onFileChosen} />
 {#if confirming}

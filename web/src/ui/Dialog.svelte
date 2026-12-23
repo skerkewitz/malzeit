@@ -10,22 +10,17 @@
     onescape,
     onanswer = () => {},
     class: look = "ui-dialog",
-    element = $bindable(),
-    header,
     children,
   }: {
     title: string;
     onescape?: NoInfer<T>;
     onanswer?: (value: T) => void;
     class?: string;
-    /** The <dialog> itself, for one that moves. */
-    element?: HTMLDialogElement | undefined;
-    /** What stands around the title, such as a bar to move the dialog by; gets the title. */
-    header?: Snippet<[Snippet, (value: T) => void]>;
     children: Snippet<[(value: T) => void]>;
   } = $props();
 
   const id = $props.id();
+  let element: HTMLDialogElement | undefined = $state();
 
   onMount(() => element?.showModal());
 
@@ -40,9 +35,7 @@
   }
 </script>
 
-{#snippet heading()}<h2 id="{id}-title">{title}</h2>{/snippet}
-
 <dialog class={look} bind:this={element} aria-labelledby="{id}-title" oncancel={escape}>
-  {#if header}{@render header(heading, answer)}{:else}{@render heading()}{/if}
+  <h2 id="{id}-title">{title}</h2>
   {@render children(answer)}
 </dialog>

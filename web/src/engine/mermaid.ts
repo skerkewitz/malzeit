@@ -144,6 +144,9 @@ export function worthAsking(text: string): boolean {
 }
 
 async function imageOf(svg: string): Promise<CanvasImageSource | null> {
+  // Not while the page closes with a source still being typed: Chromium takes a picture asked for then
+  // as a request that outlives the page, which the Content Security Policy forbids.
+  await new Promise((resolve) => setTimeout(resolve));
   const image = new Image();
   // A data URL rather than a blob URL: it stays valid and is never a request to anything.
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

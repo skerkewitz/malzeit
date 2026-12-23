@@ -1,7 +1,7 @@
-// Where the nodes are in a drawing of Mermaid's (ADR-6HX1JT4X): each carries the id its parser
+// Where the nodes are in a drawing of Mermaid's (ADR-6HX1JT4X), and what is at a point of it: each carries the id its parser
 // gives it, `data-ast`, and the browser measures its shape.
 import type { DrawnFlowchart } from "../engine";
-import type { Rect } from "./placement";
+import type { Point, Rect } from "./placement";
 
 export interface DrawnNodes {
   /** The box of each node in the drawing's units, by its id. */
@@ -101,4 +101,52 @@ export function drawnFlowchart(svg: string): DrawnFlowchart {
     }
     return { boxes, subgraphs, arrows };
   });
+}
+
+/** What of a drawing can be hit; the rest groups these or only describes how they look. */
+const DRAWN = "path, rect, circle, ellipse, line, polyline, polygon, text";
+const NOT_SHOWN = "defs, clipPath, marker, mask, pattern, symbol, [display=none]";
+
+/** The part of a drawing at `p`, by the id Mermaid's parser gives it; null where none is drawn. The
+ * topmost counts, and a line also within `reach` of it. All in the drawing's units, from its top left
+ * corner. */
+export function partAt(svg: string, p: Point, reach: number): string | null {
+  return measuredIn(svg, (ruler) => {
+    const root = ruler.querySelector("svg")!;
+    const { x, y } = root.viewBox.baseVal;
+    const onPage = root.getScreenCTM();
+    if (!onPage) return null;
+    const at = new DOMPoint(p.x + x, p.y + y).matrixTransform(onPage);
+    for (const e of [...root.querySelectorAll<SVGGraphicsElement>(DRAWN)].reverse()) {
+      if (e.closest(NOT_SHOWN)) continue;
+      const own = e.getScreenCTM();
+      if (!own || !isHit(e, at.matrixTransform(own.inverse()), reach)) continue;
+      const part = partOf(e, root);
+      if (part !== null) return part;
+    }
+    return null;
+  });
+}
+
+function isHit(e: SVGGraphicsElement, at: DOMPoint, reach: number): boolean {
+  if (!(e instanceof SVGGeometryElement)) {
+    const { x, y, width, height } = e.getBBox();
+    return at.x >= x && at.x <= x + width && at.y >= y && at.y <= y + height;
+  }
+  if (!(e instanceof SVGLineElement) && e.closest("[fill]")?.getAttribute("fill") !== "none") return e.isPointInFill(at);
+  e.setAttribute("stroke-width", String(2 * reach));
+  e.setAttribute("stroke-dasharray", "none");
+  return e.isPointInStroke(at);
+}
+
+/** The id of the part `e` belongs to. A diagram inside a box has ids of its own, which the source does
+ * not tell apart from those around it, so there it is the box. */
+function partOf(e: Element, root: SVGSVGElement): string | null {
+  let from: Element | null = e;
+  for (let inner = e.closest("svg"); inner && inner !== root; inner = from?.closest("svg") ?? null) from = inner.parentElement;
+  const known = from?.closest("[data-ast]");
+  // The word on an arrow stands apart from it and has only the name both share.
+  const name = known ? null : from?.closest("[data-id]")?.getAttribute("data-id");
+  const part = known ?? (name ? root.querySelector(`[data-ast][data-id="${CSS.escape(name)}"]`) : null);
+  return part?.getAttribute("data-ast") ?? null;
 }

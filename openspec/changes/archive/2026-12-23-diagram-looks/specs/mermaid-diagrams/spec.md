@@ -6,7 +6,7 @@
 Choosing a look SHALL draw every selected diagram in it as one change, and leave the sources as they are. As with a
 new source (see "Size follows the source"), a diagram SHALL keep its top left corner and its scale and take the size
 Mermaid draws it at in the new look. A diagram whose source has an error SHALL keep its size. Locked diagrams SHALL
-stay as they are.
+stay as they are. An open source editor SHALL stay open, and what is typed in it SHALL reach the board.
 
 #### Scenario: Another look
 - **WHEN** a diagram was resized to twice its drawn size and the user gives it the look Mermaid
@@ -15,6 +15,10 @@ stay as they are.
 #### Scenario: The look of several diagrams
 - **WHEN** a diagram in Board, one in Plain and a rectangle are selected, the user chooses Mermaid and then presses Ctrl+Z
 - **THEN** both diagrams have the look Mermaid after the choice and their own looks again after the undo, and the rectangle never changes
+
+#### Scenario: Another look while editing
+- **WHEN** the user types in the source editor, at once chooses another look and types on
+- **THEN** the editor stays open, the diagram has the new look and all that was typed, and each undo takes back one of the three steps
 
 ### Requirement: Colours of the source win over the look
 A colour that the source of a diagram sets itself, in a style line, a class or its settings, SHALL be drawn as it is

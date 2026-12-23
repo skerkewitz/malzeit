@@ -40,7 +40,7 @@
   import Button from "./Button.svelte";
   import { KEYS } from "./keys";
   import { tooltip } from "./tooltip.svelte";
-  import { enqueue } from "./diagramEdit";
+  import { enqueue, sourceOf } from "./diagramEdit";
   import FrameFields from "./FrameFields.svelte";
   import ImageFields from "./ImageFields.svelte";
   import PeopleRow from "./PeopleRow.svelte";
@@ -119,13 +119,9 @@
   let selectionStyle = $derived(objectsStyle(selected));
   let newStyle = $derived(toolStyle(es));
 
-  // Keep proportions of the selected shapes, images and notes: null when there are none
-  // (inspector spec, "Keep proportions in the inspector").
-  let kept = $derived.by(() => {
-    const takers = selected.filter((o) => o.type === "shape" || o.type === "image" || o.type === "note");
-    if (takers.length === 0) return null;
-    const on = takers.filter((o) => "keepRatio" in o && o.keepRatio === true).length;
-    return { all: on === takers.length, mixed: on > 0 && on < takers.length };
+  let hasConnected = $derived.by(() => {
+    void es;
+    return engine.hasConnected(engine.getSelection());
   });
 
   let copied: string | null = $state(null);
@@ -162,17 +158,26 @@
       shownId = null;
       return;
     }
-    if (editing && diagram.id === shownId) return;
+    if (editing?.open && diagram.id === shownId) return;
     shownId = diagram.id;
     text = diagram.source;
   });
 
   function focus(): void {
-    if (diagram) editing = editSource(engine, diagram.id);
+    if (!diagram) return;
+    editing = editSource(engine, diagram.id);
+    // What the source editor had not sent yet is on the board now.
+    text = sourceOf(engine, diagram.id);
+  }
+
+  function input(): void {
+    // Undo and others end the edit while the box keeps the focus.
+    if (diagram && !editing?.open) editing = editSource(engine, diagram.id);
+    editing?.input(text);
   }
 
   function blur(): void {
-    editing?.end(text);
+    editing?.end();
     editing = null;
   }
 
@@ -224,28 +229,15 @@
           <p class="ui-hint">Locked objects stay as they are until you unlock them.</p>
         </section>
       {:else if count > 0}
-        {#if selectionStyle.kind}
-          <section>
-            <div class="heading">
-              <h3 class="ui-title">Selection</h3>
-              <span class="muted">{count === 1 ? "1 object" : `${count} objects`}</span>
-            </div>
-            <StyleControls
-              choice={selectionStyle}
-              layout="panel"
-              onchange={(changes) => engine.applyStyle(changes)}
-              onpreview={(changes) => engine.previewStyle(changes)}
-            />
-          </section>
-        {/if}
-        {#if kept}
-          <section>
-            <h3 class="ui-title">Size</h3>
-            <label class="check-row" {@attach tooltip(() => ({ label: "Keep proportions", detail: "Width and height keep their ratio when resized" }))}>
-              <input type="checkbox" checked={kept.all} indeterminate={kept.mixed} onchange={(e) => engine.applyStyle({ keepRatio: e.currentTarget.checked })} />
-              Keep proportions
-            </label>
-          </section>
+        {#if selectionStyle.kind || selectionStyle.keepRatio}
+          <StyleControls
+            choice={selectionStyle}
+            layout="panel"
+            title="Selection"
+            about={count === 1 ? "1 object" : `${count} objects`}
+            onchange={(changes) => engine.applyStyle(changes)}
+            onpreview={(changes) => engine.previewStyle(changes)}
+          />
         {/if}
         {#if frame}
           <section>
@@ -274,6 +266,12 @@
             </label>
           </section>
         {/if}
+        {#if hasConnected}
+          <section>
+            <h3 class="ui-title">Connections</h3>
+            <Button class="ui-button" tip={{ label: "Select connected", detail: "Adds everything that lines and arrows connect to the selection" }} icon="connected" iconSize={14} text="Select connected" onclick={() => engine.selectConnected()} takesFocus />
+          </section>
+        {/if}
         {#if mindmap}
           {#await loadMindmapFields() then { default: MindmapFields }}
             {#if diagram}
@@ -296,7 +294,7 @@
                 bind:value={text}
                 onfocus={focus}
                 onblur={blur}
-                oninput={() => editing?.input(text)}
+                oninput={input}
               ></textarea>
               {#if diagram.error}
                 <pre class="error" role="status">{diagram.error}</pre>
@@ -328,13 +326,7 @@
         {/if}
       {:else}
         {#if newStyle.kind}
-          <section>
-            <div class="heading">
-              <h3 class="ui-title">{TOOL_LABELS[es.tool]}</h3>
-              <span class="muted">New objects</span>
-            </div>
-            <StyleControls choice={newStyle} layout="panel" onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
-          </section>
+          <StyleControls choice={newStyle} layout="panel" title={TOOL_LABELS[es.tool]} about="New objects" onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
         {/if}
         {#if inRoom}
           <section>
