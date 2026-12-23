@@ -318,6 +318,15 @@ browser keeps, and in a room. A file with a meaning malzeit does not know SHALL 
 - **WHEN** the user opens a file saved by malzeit 0.7.0 with a diamond
 - **THEN** the inspector shows the plain diamond as chosen
 
+### Requirement: Further shapes in a file
+A file with the further shapes of a flowchart SHALL open with the same shapes. Files are written in format
+version 17 or higher from then on, so that a malzeit that cannot draw these shapes refuses the file as one of a
+newer version.
+
+#### Scenario: Further shapes come back
+- **WHEN** the user saves a board with each of the eight further shapes and opens the file again
+- **THEN** the board has the same shapes with the same text and fill
+
 ### Requirement: Ends at frames and crosses in a file
 A file SHALL hold that an end of a connector sticks to a frame, and a cross as a head. The same SHALL hold on
 the clipboard, in what the browser keeps, and in a room. Connectors of a file saved before format version 17

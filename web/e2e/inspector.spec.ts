@@ -129,14 +129,14 @@ test("every style row of a shape with text fits in the inspector's width", { tag
       return { key: row.children[0].textContent, over: control.scrollWidth - control.clientWidth, right: control.getBoundingClientRect().right - row.getBoundingClientRect().right };
     }),
   );
-  expect(rows.map((r) => r.key)).toEqual(["Happens", "Exists", "Plain", "Colour", "Width", "Outline", "Corners", "Fill", "Text", "Text size", "Text align", "Text fit"]);
+  expect(rows.map((r) => r.key)).toEqual(["Happens", "Exists", "Plain", "More", "Colour", "Width", "Outline", "Corners", "Fill", "Text", "Text size", "Text align", "Text fit"]);
   for (const row of rows) expect(row, row.key ?? "").toMatchObject({ over: 0, right: 0 });
 });
 
 test("The shape tool active: kinds, colours, widths, fills and outlines, and no text fits", async ({ board }) => {
   await board.press("r");
   await expect(inspector(board).getByRole("heading", { name: "Shape" })).toBeVisible();
-  for (const group of ["What happens", "What exists", "Plain shapes", "Outline style", "Fill"]) await expect(inspector(board).getByRole("group", { name: group })).toBeVisible();
+  for (const group of ["What happens", "What exists", "Plain shapes", "More shapes", "Outline style", "Fill"]) await expect(inspector(board).getByRole("group", { name: group })).toBeVisible();
   await expect(inspector(board).getByRole("slider", { name: "Width" })).toBeVisible();
   await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
   await expect(inspector(board).getByRole("group", { name: "Text size" })).toHaveCount(0);

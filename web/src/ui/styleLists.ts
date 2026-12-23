@@ -1,6 +1,6 @@
 // The values the style controls offer, each with its name and icon, for the quick bar's menus,
 // the inspector's rows and the toolbar's row: one list wherever a value can be chosen.
-import { COLORS, DASH_STYLES, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, OUTLINE_STYLES, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES, type HeadShape, type Route, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
+import { COLORS, DASH_STYLES, FILL_COLORS, HEAD_SHAPES, MORE_SHAPES, NOTE_COLORS, OUTLINE_STYLES, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES, type HeadShape, type Route, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
 import type { Choice, ChoiceGroup } from "./choice";
 import type { IconName } from "./icons";
 import { KEYS } from "./keys";
@@ -22,8 +22,9 @@ export const OUTLINES = OUTLINE_STYLES.map((o) => ({ ...o, icon: o.value }));
 const FORM_ICONS: Partial<Record<ShapeEntry, IconName>> = { decision: "diamond", system: "cornersNone", store: "cylinder" };
 /** The icon of a shape: its form; of several that differ, the shape tool's. */
 export const kindIcon = (kind: ShapeEntry | null): IconName => (kind ? (FORM_ICONS[kind] ?? (kind as IconName)) : "shapes");
-/** The shapes as they are offered everywhere: by their meaning first, then the plain ones. */
-export const KIND_GROUPS: readonly ChoiceGroup<ShapeEntry>[] = [...SHAPE_MEANINGS, { name: "Plain shapes", shapes: SHAPE_KINDS as readonly { kind: ShapeEntry; name: string; says?: string }[] }].map((g) => ({
+/** The shapes as they are offered everywhere: by their meaning first, then the plain ones and the
+ * further shapes of a flowchart. */
+export const KIND_GROUPS: readonly ChoiceGroup<ShapeEntry>[] = [...SHAPE_MEANINGS, { name: "Plain shapes", shapes: SHAPE_KINDS as readonly { kind: ShapeEntry; name: string; says?: string }[] }, { name: "More shapes", shapes: MORE_SHAPES }].map((g) => ({
   name: g.name,
   items: g.shapes.map((k) => ({ value: k.kind, name: k.name, icon: kindIcon(k.kind), ...(k.says && { detail: k.says }), ...(k.kind === "ellipse" ? { key: KEYS.ellipse } : {}) })),
 }));

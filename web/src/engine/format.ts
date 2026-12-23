@@ -15,7 +15,8 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * without rounded boxes of their own (ADR-6HVT8MTV), with notes that read Markdown
  * (ADR-6HVXRQRS), and with shapes and texts that read Markdown and shapes with their text aligned
  * left (ADR-6HWXVPPZ), with texts on connectors (ADR-6HXBF8E1), and with shapes that have a meaning
- * (ADR-6HXYHFKM). Version 17 came with 0.11.0:
+ * (ADR-6HXYHFKM). Version 17, of malzeit 0.11.0, adds:
+ * - the further shapes of a flowchart (ADR-6HYD84K8),
  * - connectors that end at a frame or have a cross as a head (ADR-6HYDBT6B).
  * Files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 17;
@@ -146,8 +147,9 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // does the one to version 14: shapes and texts before it have no `markdown` and stay plain, and
   // shapes no `textAlign` and stay centred (ADR-6HWXVPPZ), nor the one to version 15: connectors
   // before it have no texts and no `markdown` (ADR-6HXBF8E1), nor the one to version 16: shapes
-  // before it have no `meaning` (ADR-6HXYHFKM), nor the one to version 17: connectors before it
-  // have no cross and end at no frame (ADR-6HYDBT6B).
+  // before it have no `meaning` (ADR-6HXYHFKM), nor the one to version 17, which only adds:
+  // - kinds of shape (ADR-6HYD84K8),
+  // - ends of connectors at frames, and the cross as a head (ADR-6HYDBT6B).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);
