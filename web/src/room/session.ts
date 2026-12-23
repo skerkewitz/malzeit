@@ -2,7 +2,7 @@
 // others with their work in progress and pointers (design of add-collaboration, "The room
 // module and the transport"). Plain TypeScript between the engine and the transport; the
 // engine knows nothing of rooms, the transport nothing of boards.
-import { applyPatches, checkedEntry, decodePoints, IndexedObjects, isObject, mended, patchedIds, readStored, storedObject, storedPatch, type Area, type BoardEntry, type Engine, type Other, type Patch, type Progress } from "../engine";
+import { applyPatches, checkedEntry, decodePoints, IndexedObjects, isObject, mended, patchedIds, readStored, storedObject, storedPatch, toBase64, type Area, type BoardEntry, type Engine, type Other, type Patch, type Progress, type Shown } from "../engine";
 import type { RoomPictures } from "./pictures";
 import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
 
@@ -47,6 +47,9 @@ export interface Person {
   client: string;
   name: string;
   colour: string;
+  /** When this agent last got a picture of the board, as Date.now() (presence spec, "Who looked at a
+   * picture"). */
+  looked?: number;
 }
 
 export interface RoomListener {
@@ -173,6 +176,7 @@ export class RoomSession {
   /** Changes to send, in order; the pending changes not yet sent. */
   private outbox: Pending[] = [];
   private inFlight = false;
+  private stopped = false;
   private joined = false;
   private state: TransportState = "connecting";
   /** Set while sending fails: no batch goes before this time (Date.now()). */
@@ -241,6 +245,7 @@ export class RoomSession {
   }
 
   stop(): void {
+    this.stopped = true;
     clearInterval(this.timer);
     cancelAnimationFrame(this.frame);
     for (const stop of this.stops) stop();
@@ -449,7 +454,27 @@ export class RoomSession {
         this.peopleChanged();
         return;
       }
+      case "looked": {
+        const other = this.others.get(String(m.from));
+        if (!other) return;
+        other.looked = Date.now();
+        return this.peopleChanged();
+      }
+      case "draw":
+        void this.draw(m);
+        return;
     }
+  }
+
+  /** Draws the picture of the board an agent in the room asked for and sends it (ADR-6HZYZN9P): the
+   * board as the server has confirmed it, since the one on screen stands still in a hidden page. It
+   * goes beside the batches, so that a slow upload holds up no change. */
+  private async draw(m: Incoming): Promise<void> {
+    const shown: Shown = typeof m.frame === "string" ? { frame: m.frame } : isArea(m.area) ? { area: m.area } : null;
+    const drawn = await this.engine.pictureOf(this.confirmed, shown).catch(() => null);
+    const answer = drawn ? { picture: toBase64(drawn.png), area: drawn.area, missing: drawn.missing } : { picture: null };
+    // When it does not arrive, the server asks another page.
+    if (!this.stopped) await this.transport.send([{ type: "drawn", id: m.id, ...answer }]).catch(() => {});
   }
 
   private welcome(m: Incoming): void {
@@ -553,7 +578,7 @@ export class RoomSession {
   }
 
   private list(): Person[] {
-    const others = [...this.others.values()].map(({ client, name, colour }) => ({ client, name, colour }));
+    const others = [...this.others.values()].map(({ client, name, colour, looked }) => ({ client, name, colour, ...(looked !== undefined && { looked }) }));
     return this.you ? [this.you, ...others] : others;
   }
 

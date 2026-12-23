@@ -455,3 +455,61 @@ describe("the limits of a room", () => {
     expect(board).toEqual([note("a"), note("b")]);
   });
 });
+
+describe("a picture of the board for an agent", () => {
+  const area = { x: 0, y: 0, w: 10, h: 10 };
+  const drawnBy = (transport: FakeTransport) => transport.batches.flat().filter((m) => m.type === "drawn");
+
+  it("is drawn from the confirmed board, without the user's change on its way and without a frame", async () => {
+    const { engine, transport } = await join();
+    transport.hold = true;
+    engine.make({ kind: "add", items: [{ object: stroke("mine"), index: 1 }] });
+    transport.deliver(fromStefan([{ add: stroke("theirs") }]));
+    // No `frame()`: in a hidden page none comes. The batch on its way does not hold the picture up.
+    transport.deliver({ type: "draw", id: "q1", area });
+    await settle();
+    expect(engine.pictured).toEqual([{ ids: ["n", "theirs"], shown: { area } }]);
+    expect(drawnBy(transport)).toEqual([{ type: "drawn", id: "q1", picture: "AQID", area, missing: 0 }]);
+  });
+
+  it("can be of a frame or of everything, and a question that makes no sense is of everything", async () => {
+    const { engine, transport } = await join();
+    transport.deliver({ type: "draw", id: "1", frame: "f" });
+    transport.deliver({ type: "draw", id: "2" });
+    transport.deliver({ type: "draw", id: "3", area: { x: "left" } });
+    await settle();
+    expect(engine.pictured.map((p) => p.shown)).toEqual([{ frame: "f" }, null, null]);
+  });
+
+  it("is answered with none when it cannot be drawn, and a failed answer is no refused change", async () => {
+    const { engine, transport, refused } = await join();
+    engine.picture = async () => null;
+    transport.deliver({ type: "draw", id: "1" });
+    await settle();
+    engine.picture = async () => {
+      throw new Error("no canvas");
+    };
+    transport.failWith = 413;
+    transport.deliver({ type: "draw", id: "2" });
+    await settle();
+    expect(drawnBy(transport)).toEqual([{ type: "drawn", id: "1", picture: null }, { type: "drawn", id: "2", picture: null }]);
+    expect(refused).toEqual([]);
+  });
+
+  it("is not sent once the user left", async () => {
+    const { transport, session } = await join();
+    transport.deliver({ type: "draw", id: "1" });
+    session.leave();
+    await settle();
+    expect(drawnBy(transport)).toEqual([]);
+  });
+
+  it("shows at the person who got it", async () => {
+    const { transport, session } = await join();
+    expect(session.people().people[1]).toEqual(stefan);
+    const before = Date.now();
+    transport.deliver({ type: "looked", from: "stefan" });
+    transport.deliver({ type: "looked", from: "nobody" });
+    expect(session.people().people[1]!.looked).toBeGreaterThanOrEqual(before);
+  });
+});
