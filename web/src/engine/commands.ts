@@ -11,7 +11,7 @@ import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { withConnectorText } from "./connectorText";
-import { grown, isShapeEntry, OUTLINE_STYLES, TEXT_SIZES } from "./shapes";
+import { grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
 import { realigned, reconnected, recoloured, refilled, refitted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, rewrapped, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
 import type { BoardEntry, BoardObject, OutlineStyle, ShapeEntry, TextAlign, TextFit } from "./types";
@@ -79,7 +79,7 @@ export function styleAfter(style: Style, changes: StyleChanges, forNotes: boolea
   if (OUTLINE_STYLES.some((o) => o.value === outline)) next.outline = outline!;
   if (shapeKind !== undefined && isShapeEntry(shapeKind)) next.shapeKind = shapeKind;
   if (connector !== undefined) next.connector = { ...style.connector, ...connector };
-  if (TEXT_SIZES.some((s) => s.value === textSize)) next.textSize = textSize!;
+  if (textSize !== undefined) next.textSize = pickedTextSize(textSize) ?? style.textSize;
   if (markdown !== undefined) next[forNotes ? "noteMarkdown" : "textMarkdown"] = markdown;
   return JSON.stringify(next) === JSON.stringify(style) ? style : next;
 }

@@ -50,7 +50,7 @@ describe("restyle", () => {
 
   it("keeps a growing shape as tall as its text needs", () => {
     const objects = [{ ...box("a", 0, 0, 100, 40), text: "one two three four five", fit: "grow" } as BoardObject];
-    const [out] = after(objects, restyle(objects, new Set(["a"]), { textSize: TEXT_SIZES[TEXT_SIZES.length - 1].value }, measure));
+    const [out] = after(objects, restyle(objects, new Set(["a"]), { textSize: TEXT_SIZES[TEXT_SIZES.length - 1] }, measure));
     expect(out.type === "shape" && out.h).toBeGreaterThan(40);
   });
 });
@@ -61,7 +61,7 @@ describe("styleAfter", () => {
   it("takes over what new objects start with, checked and rounded as on objects", () => {
     expect(next({ width: 4.04 })).toEqual({ ...DEFAULT_STYLE, width: 4 });
     expect(next({ fill: "#FFEC99" })).toEqual({ ...DEFAULT_STYLE, fill: "#ffec99" });
-    expect(next({ outline: "dashed", shapeKind: "ellipse", textSize: TEXT_SIZES[0].value })).toEqual({ ...DEFAULT_STYLE, outline: "dashed", shapeKind: "ellipse", textSize: TEXT_SIZES[0].value });
+    expect(next({ outline: "dashed", shapeKind: "ellipse", textSize: TEXT_SIZES[0] })).toEqual({ ...DEFAULT_STYLE, outline: "dashed", shapeKind: "ellipse", textSize: TEXT_SIZES[0] });
     expect(next({ connector: { route: "elbow" } })).toEqual({ ...DEFAULT_STYLE, connector: { ...DEFAULT_STYLE.connector, route: "elbow" } });
     expect(styleAfter({ ...DEFAULT_STYLE, fill: "#ffec99" }, { fill: null }, false).fill).toBeNull();
   });
@@ -79,7 +79,7 @@ describe("styleAfter", () => {
   });
 
   it("gives the same style for what belongs to the objects alone, for no change and for wrong values", () => {
-    for (const changes of [{ radius: 12, textFit: "grow", textAlign: "left", keepRatio: true }, { width: 3, color: DEFAULT_STYLE.color }, { color: "red", width: NaN, fill: "none", outline: "wavy", shapeKind: "star9", textSize: 7 }]) {
+    for (const changes of [{ radius: 12, textFit: "grow", textAlign: "left", keepRatio: true }, { width: 3, color: DEFAULT_STYLE.color }, { color: "red", width: NaN, fill: "none", outline: "wavy", shapeKind: "star9", textSize: NaN }]) {
       expect(next(changes as StyleChanges)).toBe(DEFAULT_STYLE);
     }
   });

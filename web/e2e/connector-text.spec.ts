@@ -206,11 +206,11 @@ test("Colour and size of a connector's text; The text of an arrow in the inspect
   const id = await arrow(board);
   await write(board, 450, 400, "reads");
   await board.click(330, 400);
-  await expect(board.style("Small text")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Text size 16")).toHaveAttribute("aria-pressed", "true");
   await expect(board.style("Markdown")).toHaveAttribute("aria-pressed", "true");
   const small = (await label(board, id)).box.w;
   await board.style("Blue").click();
-  await board.style("Large text").click();
+  await board.style("Text size 36").click();
   await board.press("Escape");
   expect(await object(board, id)).toMatchObject({ color: "#1971c2", textSize: 36 });
   const { box } = await label(board, id);
@@ -328,7 +328,7 @@ test("Connector texts come back: a saved arrow opens with its texts where they w
   await write(board, 500, 400, "**reads**");
   await write(board, 730, 400, "n");
   await board.click(400, 400);
-  await board.style("Large text").click();
+  await board.style("Text size 36").click();
   await board.drag([[500, 400], [560, 400]]);
   const labels = await board.connectorLabels(id);
   expect(labels).toHaveLength(3);

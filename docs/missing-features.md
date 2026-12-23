@@ -22,6 +22,7 @@ certain.
 | Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
 | Arrows that stick to shapes | Yes | Yes | Yes | Yes, anywhere on them, and snapping to the middles of their sides and their centre; to frames at their edge |
 | Next shape from the selected one | Yes, dots around it | Yes | Yes, with Ctrl and an arrow key | Yes: dots around a shape or note, a click for a connected copy, a drag to another object or a menu of what to add, also while writing; no key for it |
+| Text sizes | Yes | Yes, five or a typed number | Yes, four | Yes: 16, 24, 36, 64 and 96, or any typed from 4 to 400, for texts, shapes and connectors; one font (issue #301) |
 | Text on connectors | Yes | Yes | Yes | Yes: one on the line, which can be dragged along it, and one at each end; with Markdown. Seven words are offered for a new arrow (ADR-6HXDHHVG) |
 | Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with nine heads; straight and curved run through control points added by dragging a segment's handle, elbows go round things by dragging their segments |
 | Shape recognition | Yes | Not known | No | **Yes: live, and tidy-up afterwards** |
@@ -40,7 +41,7 @@ certain.
 | Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, and to a grid in three sizes that belongs to the board; not yet to equal gaps |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
 | Search on the board | Yes | Yes | Yes | No |
-| Selection, undo, copy and paste | Yes | Yes | Yes | Yes, with per-person undo in rooms |
+| Selection, undo, copy and paste | Yes | Yes | Yes | Yes, with per-person undo in rooms, and a key that selects everything connected to the selection |
 
 ### Working together
 
@@ -103,7 +104,7 @@ Nothing is left: everything planned for the second version is built.
 |---|---|
 | Shape recognition | Works for lines, arrows, lines with corners, rectangles and ellipses, but not yet for the newer shapes (diamond, cylinder, cloud, rounded box). It can learn them later (issue #94). |
 | Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours but without suggestions (issue #193), but diagrams other than mind maps cannot be styled. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; #95 lists those that may get such an editor later. A flowchart gets none: Convert to shapes adds it as shapes and connectors beside the diagram, edited like everything else on the board (ADR-6HYGENM0); Convert to Mermaid makes a flowchart of any shapes and connectors (ADR-6HYGAVFX); neither has an editor of its own (ADR-6HX9EB3K). |
-| AI | A coding agent joins a room through a command-line tool, reads the board and draws on it; malzeit holds no AI, which would need an outside service (ADR-6HYG7N48). The agent does not see the picture or what is selected, and is asked in its own window, not on the board. |
+| AI | A coding agent joins a room through a command-line tool, reads the board and draws on it; malzeit holds no AI, which would need an outside service (ADR-6HYG7N48). It sees a picture of the board while somebody has the room open in a browser (ADR-6HZYZN9P), but not what is selected, and is asked in its own window, not on the board. |
 
 ### Unclear
 

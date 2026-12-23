@@ -85,7 +85,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HYD84K8 | [The eight flowchart shapes with Mermaid brackets of their own are kinds of shape in the core](adr/6HYD84K8-the-eight-flowchart-shapes-with-mermaid-brackets.md) | Accepted; amends ADR-6HPC35GD | 2026-12-23 |
 | ADR-6HYDBT6B | [Ends of connectors stick to a frame only at its edge and its name, and always lie on the edge](adr/6HYDBT6B-ends-of-connectors-stick-to-a-frame-only-at-its.md) | Accepted | 2026-12-23 |
 | ADR-6HYDD9RB | [Objects hold any colour as a hex value of their own, and the palette is only a choice](adr/6HYDD9RB-objects-hold-any-colour-as-a-hex-value-of-their.md) | Accepted | 2026-12-23 |
-| ADR-6HYG7N48 | [A coding agent joins a room from outside through a command-line tool, and malzeit holds no AI](adr/6HYG7N48-a-coding-agent-joins-a-room-from-outside-through-a.md) | Accepted | 2026-12-23 |
+| ADR-6HYG7N48 | [A coding agent joins a room from outside through a command-line tool, and malzeit holds no AI](adr/6HYG7N48-a-coding-agent-joins-a-room-from-outside-through-a.md) | Accepted; amended by ADR-6HZYZN9P | 2026-12-23 |
 | ADR-6HYG7NQ4 | [An agent in a room is marked by its name, which ends in (AI)](adr/6HYG7NQ4-an-agent-in-a-room-is-marked-by-its-name-which.md) | Accepted | 2026-12-23 |
 | ADR-6HYG7NTD | [What an object can hold is also written as data for the agent's tool, and tests keep it the same as the app](adr/6HYG7NTD-what-an-object-can-hold-is-also-written-as-data.md) | Accepted | 2026-12-23 |
 | ADR-6HYGAVFX | [Shapes become a Mermaid flowchart beside them, and only what Mermaid can hold goes along](adr/6HYGAVFX-shapes-become-a-mermaid-flowchart-beside-them-and.md) | Accepted | 2026-12-23 |
@@ -93,4 +93,5 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HYKMZSK | [The board's palette is an entry with one property per colour](adr/6HYKMZSK-the-board-s-palette-is-an-entry-with-one-property.md) | Accepted | 2026-12-23 |
 | ADR-6HZFWS02 | [A shape's text follows its outline until it is given a colour of its own](adr/6HZFWS02-a-shape-s-text-follows-its-outline-until-it-is.md) | Accepted; amends ADR-6HYGENM0 | 2026-12-23 |
 | ADR-6HZYVT2K | [A Markdown block can span several typed lines, and a layout has panels behind its lines](adr/6HZYVT2K-a-markdown-block-can-span-several-typed-lines-and.md) | Accepted; amends ADR-6HVXRQRS | 2026-12-23 |
+| ADR-6HZYZN9P | [An agent sees a picture of the board that an open tab in the room draws, asked and answered through the room's messages](adr/6HZYZN9P-an-agent-sees-a-picture-of-the-board-that-an-open.md) | Accepted; amends ADR-6HYG7N48 | 2026-12-23 |
 | ADR-6HZZ24D6 | [Long lines of code wrap, unless their object says that they are cut off](adr/6HZZ24D6-long-lines-of-code-wrap-unless-their-object-says.md) | Accepted | 2026-12-23 |

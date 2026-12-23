@@ -130,7 +130,7 @@ style.
 
 #### Scenario: The text tool active
 - **WHEN** nothing is selected and the text tool is active
-- **THEN** the inspector shows the line colours and the text sizes with medium selected, and no width
+- **THEN** the inspector shows the line colours and the text sizes with 24 selected, and no width
 
 ### Requirement: Connectors in the inspector
 When connectors are among the selected objects, the inspector's style section SHALL also show
@@ -240,7 +240,7 @@ pressed, none when they differ. The quick bar SHALL show neither.
 
 #### Scenario: The text of an arrow in the inspector
 - **WHEN** the user selects a new arrow
-- **THEN** the inspector shows the text size with small pressed, and Markdown pressed
+- **THEN** the inspector shows the text size with 16 pressed, and Markdown pressed
 
 ### Requirement: Mind map colours in the inspector
 For one selected mind map the inspector SHALL show, above its source, what its colours tell apart: Off,
