@@ -52,8 +52,8 @@ elbow that turns where the arrow did. An invisible one SHALL be left out.
 
 ### Requirement: Colours of the source
 Colours, line widths and dashes from `style`, `classDef` and `linkStyle` SHALL be taken over exactly, widths at the scale the diagram is shown at. A box's
-line and text SHALL each keep their own colour; a text without one SHALL be black, or white on a dark fill. An arrow
-SHALL have the colour of its line for both.
+line and text SHALL each keep their own colour; a text without one SHALL be dark, or white on a dark fill. An arrow
+SHALL have the colour of its line for both. What the source gives no colour SHALL have that of the diagram's look.
 
 #### Scenario: Colours from classes and styles
 - **WHEN** the user converts a flowchart with a class that fills with #ffd8a8, a `style` with the fill lightblue, and a `linkStyle` with a red line 4px wide
@@ -62,6 +62,10 @@ SHALL have the colour of its line for both.
 #### Scenario: A box with two colours
 - **WHEN** the user converts a flowchart with a `style` with the fill navy, the stroke gold and the colour white
 - **THEN** the shape has a gold outline and white text, and no message appears
+
+#### Scenario: Colours of the look
+- **WHEN** the user converts a flowchart in the look Board with two boxes, one with the line `style B fill:#ffd8a8`
+- **THEN** both shapes have the look's blue outline, the first its light blue fill and the second the fill #ffd8a8
 
 ### Requirement: Labels are text
 Labels SHALL become text and never part of the page: a line break stays one, other HTML tags go, and characters
@@ -74,7 +78,7 @@ written as entities are those characters. A label Mermaid reads as Markdown SHAL
 ### Requirement: Say what is different
 When the shapes do not show everything as the diagram did, one message SHALL say what: how many boxes took the
 nearest shape, how many arrows have one colour for two, that frames lie in frames, and what was left out, such
-as links, icons, pictures, diagrams inside boxes and colours of subgraphs. Otherwise there SHALL be no message.
+as links, icons, pictures, diagrams inside boxes and colours of subgraphs, which every look but Plain gives them. Otherwise there SHALL be no message.
 
 #### Scenario: Told what was left out
 - **WHEN** the user converts a flowchart with a `click` link, an icon in a label and a box of the shape "bolt"
@@ -83,3 +87,7 @@ as links, icons, pictures, diagrams inside boxes and colours of subgraphs. Other
 #### Scenario: Nothing to tell
 - **WHEN** the user converts a flowchart of plain boxes and arrows
 - **THEN** no message appears
+
+#### Scenario: Subgraphs of a look
+- **WHEN** the user converts a flowchart in the look Board with a subgraph
+- **THEN** the message says that the colours of subgraphs were left out

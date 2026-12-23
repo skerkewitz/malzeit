@@ -14,7 +14,8 @@
     "text-fit": ["shrink", "grow", "overflow"],
     "text-align": ["center", "left"],
     "image-fit": ["fit", "crop"],
-    "grid-align": ["stretch", "start", "center", "end"]
+    "grid-align": ["stretch", "start", "center", "end"],
+    "look": ["board", "mermaid", "plain"]
   },
   "limits": {"source": 50000, "frame-name": 200, "image-name": 200, "description": 5000, "groups": 100, "via": 200, "legs": 200, "grids": 20, "bands": 100, "length": 10000, "radius": 9999, "step": 10000},
   "every": {"locked": "switch", "order": "order", "frame": "id", "groups": "groups"},
@@ -41,7 +42,8 @@
     },
     "mermaid": {
       "needs": {"x": "number", "y": "number", "w": "above 0", "h": "above 0", "source": "text source"},
-      "can": {}
+      "can": {"look": "word look"},
+      "defaults": {"look": "board"}
     },
     "frame": {
       "needs": {"x": "number", "y": "number", "w": "above 0", "h": "above 0", "name": "text frame-name"},

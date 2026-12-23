@@ -33,7 +33,7 @@ async function typing(board: Board): Promise<string> {
 
 const more = async (board: Board, item: string) => {
   await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
-  await board.page.getByRole("menuitem", { name: item }).click();
+  await board.page.getByRole("menuitem", { name: item, exact: true }).click();
 };
 
 // --- the page stays usable --------------------------------------------------------------------

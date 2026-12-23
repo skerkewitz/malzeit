@@ -25,6 +25,7 @@ import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
 import { besideOf } from "./beside";
+import { lookOf, type Look } from "./diagramLooks";
 import { flowchartObjects, type DrawnFlowchart, type FlowchartLosses } from "./flowchart";
 import { cssColors } from "./color";
 import { MAX_SOURCE, type Drawing, type DrawingShift } from "./mermaid";
@@ -108,7 +109,9 @@ export interface EngineState {
   selection: { count: number; onlyNotes: boolean; onlyFrames: boolean; contents: boolean; partOfGroup: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean; alignable: number };
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
-  diagram: { id: string; source: string; error: string | null } | null;
+  diagram: { id: string; source: string; look: Look; error: string | null } | null;
+  /** The look the selected diagrams have, "mixed" when they differ, or null without one among them. */
+  diagramLook: Look | "mixed" | null;
   /** The frame when it is the only selected object: its name and its grids (frames spec). */
   frame: { id: string; name: string; grids: readonly LayoutGrid[] } | null;
   /** The image when it is the only selected object, with its picture's size, format and bytes
@@ -394,6 +397,9 @@ export interface Engine {
   editSource(id: string, writer?: SourceWriter): void;
   /** Sets the source of the diagram being edited; the board shows it once Mermaid drew it. */
   setSource(source: string): void;
+  /** Draws the diagrams among the objects `ids`, by default the selected ones, in `look` and at the size
+   * that gives them, as one change; resolves once it is made. */
+  setLook(look: Look, ids?: string[]): Promise<void>;
   /** Sets the source of the diagram being edited once Mermaid drew it, together with its size
    * and place, so that nothing jumps in between: `shift` says how far its corner moves, in the
    * drawing's units, to keep a part of it in place. False when nothing changed, as for a source
@@ -730,10 +736,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   /** What `selected` is, for EngineState and describe(). */
-  function summary(selected: BoardObject[]): Pick<EngineState, "selection" | "diagram" | "image" | "frame"> {
+  function summary(selected: BoardObject[]): Pick<EngineState, "selection" | "diagram" | "diagramLook" | "image" | "frame"> {
     const groups = new Groups(board.objects);
     const units = groups.units(new Set(selected.filter((o) => !isFrame(o)).map((o) => o.id)));
     const only = selected.length === 1 ? selected[0] : null;
+    const [look = null, ...otherLooks] = new Set(selected.flatMap((o) => (o.type === "mermaid" ? [lookOf(o)] : [])));
     const ids = new Set(selected.map((o) => o.id));
     const beyond = (all: Iterable<string>) => [...all].filter((id) => !ids.has(id));
     return {
@@ -750,6 +757,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         alignable: alignable(board.objects, groups, ids).length,
       },
       diagram: only?.type === "mermaid" ? diagrams.info(only) : null,
+      diagramLook: otherLooks.length ? "mixed" : look,
       image: only?.type === "image" ? images.info(only) : null,
       frame: only?.type === "frame" ? { id: only.id, name: only.name, grids: only.grids ?? [] } : null,
     };
@@ -923,6 +931,23 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     emitState();
   }
 
+  /** Gives the objects `ids` what they can take of `given` as one step; diagrams that change their look
+   * are drawn in it first, since their size follows the drawing (mermaid-diagrams spec). An open edit of
+   * a source goes on: what was typed so far is a step of its own before this one. */
+  async function giveStyle(ids: string[], given: CopiedStyle, only?: StyleAttribute[]): Promise<void> {
+    const { look } = given;
+    if (look && (!only || only.includes("look"))) {
+      takeTyped();
+      // The source may change while Mermaid draws, and then has to be drawn as well.
+      for (;;) {
+        const waiting = ids.map(objectById).filter((o) => o?.type === "mermaid").filter((o) => lookOf(o) !== look && !(diagrams.settled(o) && diagrams.settled(o, look)));
+        if (!waiting.length) break;
+        await Promise.all(waiting.flatMap((o) => [diagrams.whenDone(o), diagrams.whenDone(o, look)]));
+      }
+    }
+    run(pasteStyle(board.objects, new Set(ids), given, { measure, resized: diagrams.resized }, only));
+  }
+
   function arrangeObjects(command: ArrangeCommand, ids?: string[]): void {
     const op = arrange(command, board.objects, ids ? new Set(ids) : selection, measure);
     if (!run(op) || !op || ids) return;
@@ -1042,7 +1067,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   const diagrams = createBoardDiagrams({ board, edit, show: liveChange, amend, sceneChanged, stateChanged: emitState });
   /** Resolves once the diagram or image `o` is drawn, or cannot be. */
-  const doneDrawing = (o: MermaidObject | ImageObject): Promise<unknown> => (o.type === "mermaid" ? diagrams.whenDone(o.source) : images.pictures.whenSettled(o.picture));
+  const doneDrawing = (o: MermaidObject | ImageObject): Promise<unknown> => (o.type === "mermaid" ? diagrams.whenDone(o) : images.pictures.whenSettled(o.picture));
   const images = createBoardImages({
     board,
     edit,
@@ -1200,12 +1225,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     await whenFontsReady();
     const o = objectById(id);
     // Someone may have changed or removed it while its source was read.
-    if (!read || before?.type !== "mermaid" || o?.type !== "mermaid" || o.source !== before.source || gesture.kind !== "none") return null;
+    if (!read || before?.type !== "mermaid" || o?.type !== "mermaid" || o.source !== before.source || lookOf(o) !== lookOf(before) || gesture.kind !== "none") return null;
     const shown = diagrams.drawingOf(o);
     if (!shown) return null;
     const { drawing, box } = shown;
     const at = { x: box.x, y: box.y, scale: box.w / drawing.width };
-    const { objects, losses } = flowchartObjects(read.model, drawn, { at, measure, colour: cssColors(measureCtx) });
+    const { objects, losses } = flowchartObjects(read.model, drawn, { at, measure, colour: cssColors(measureCtx), look: lookOf(o) });
     if (!objects.length) return null;
     if (read.themed) losses.leftOut.add("colours of its theme");
     const made = boundsOf(objects, measure)!;
@@ -1457,7 +1482,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return copiedStyle && differences(board.objects, new Set(ids), copiedStyle);
     },
     pasteStyle(ids, only) {
-      if (copiedStyle) run(pasteStyle(board.objects, new Set(ids), copiedStyle, measure, only));
+      if (copiedStyle) void giveStyle(ids, copiedStyle, only);
     },
     previewStyle(changes, ids) {
       layers.showAs(changes && ((o) => restyledObject(o, changes)), ids ?? (selection.size ? selection : editing));
@@ -1701,6 +1726,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return () => targetListeners.delete(listener);
     },
     editSource: (id, by) => beginEdit(id, "mermaid", by),
+    setLook: (look, ids = [...selection]) => giveStyle(ids, { look }),
     setSource: diagrams.setSource,
     drawSource: diagrams.drawSource,
     revertEdit,

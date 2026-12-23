@@ -208,6 +208,8 @@ export interface MermaidObject extends Arranged {
   w: number;
   h: number;
   source: string;
+  /** How the whole diagram looks (diagramLooks.ts); without one it is Plain, black on white. */
+  look?: "board" | "mermaid";
 }
 
 /** An image (images spec): the box on the board its picture is drawn into, and the name of the

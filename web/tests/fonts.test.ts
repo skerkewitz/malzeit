@@ -69,6 +69,12 @@ describe("text in a font", () => {
     expect(widthOf({ ...arrow, font: "hand" })).toBe(2 * widthOf(arrow));
   });
 
+  it("sets the cells of a table, which are as wide as their words in it", () => {
+    const table: TextObject = { ...text, text: "|ab|cd|\n|-|-|\n|ef|gh|", markdown: true };
+    // Four letters, ten wider each in the handwritten font.
+    expect(textBox({ ...table, font: "hand" }, measure).w - textBox(table, measure).w).toBeCloseTo(4 * 10);
+  });
+
   it("falls back to the sans font before the system's, and keeps the system's code apart", () => {
     expect(fontFor(24)).toBe("24px system-ui, sans-serif");
     expect(fontFor(24, { family: "sans", bold: true })).toBe("bold 24px Inter, system-ui, sans-serif");

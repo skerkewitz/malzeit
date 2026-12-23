@@ -6,7 +6,7 @@ import { Board, type BoardObject, expect, test } from "./fixtures";
 import { openFile } from "./files";
 
 type Place = { id: string; x: number; y: number; w: number; h: number };
-type Diagram = BoardObject & Place & { source: string };
+type Diagram = BoardObject & Place & { source: string; look?: string };
 
 const LINE = { color: "#1e1e1e", width: 3 };
 const shape = (id: string, x: number, y: number, text: string, more: object = {}) => ({ id, type: "shape", shape: "rect", x, y, w: 140, h: 80, ...LINE, text, textSize: 16, ...more });
@@ -139,7 +139,7 @@ test("A frame becomes a subgraph: with its boxes, and the arrow points at it", a
 test("A sticky note at an arrow: it is a yellow box, and the other note stays out", async ({ board }) => {
   const [a, n] = [shape("a", 200, 200, "Order"), note("n", 480, 180, "Ask first")];
   const { source } = await converted(board, [a, n, note("m", 480, 400, "Todo"), arrow("1", a, n)]);
-  expect(source.split("\n").slice(1)).toEqual(['  order["Order"]', '  askFirst["Ask first"]', "  order --> askFirst", "  style askFirst fill:#ffec99"]);
+  expect(source.split("\n").slice(1)).toEqual(['  order["Order"]', '  askFirst["Ask first"]', "  order --> askFirst", "  style askFirst fill:#ffec99,stroke:#ffec99"]);
   await expect(notice(board)).toContainText("The diagram leaves out 1 sticky note.");
 });
 
@@ -159,7 +159,7 @@ test("Readable ids: from the words, each once, and no word of Mermaid's", async 
 test("Colours go along: a light red box and a red arrow, and no style for the black box", async ({ board }) => {
   const [a, b] = [shape("a", 200, 200, "Black"), shape("b", 480, 200, "Red", { fill: "#ffe3e3" })];
   const { source } = await converted(board, [a, b, arrow("1", a, b, { color: "#e03131" })]);
-  expect(source.match(/^ {2}(style|linkStyle).*/gm)).toEqual(["  style red fill:#ffe3e3", "  linkStyle 0 stroke:#e03131,color:#e03131"]);
+  expect(source.match(/^ {2}(style|linkStyle).*/gm)).toEqual(["  style red fill:#ffe3e3,stroke:#1e1e1e", "  linkStyle 0 stroke:#e03131,color:#e03131"]);
   const svg = await drawing(board);
   expect(svg).toMatch(/#ffe3e3/i);
   expect(svg).toMatch(/#e03131/i);
@@ -171,6 +171,12 @@ test("Text in a colour of its own: the line is red and the text white", async ({
   const svg = await drawing(board);
   expect(svg).toMatch(/#e03131/i);
   expect(svg).toMatch(/#ffffff|rgb\(255, 255, 255\)/i);
+});
+
+test("A box with a coloured outline alone: it stays white inside", async ({ board }) => {
+  const { source, look } = await converted(board, [shape("a", 200, 200, "Red", { color: "#e03131" })]);
+  expect(source).toContain("  style red fill:#ffffff,stroke:#e03131,color:#e03131");
+  expect(look).toBe("board");
 });
 
 test("Signs that mean something to Mermaid: the diagram shows the texts as typed", async ({ board }) => {

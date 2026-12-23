@@ -1,6 +1,7 @@
 export { ARROW_RULE, ARROW_WORDS } from "./arrowWords";
 export { exampleOfShape, exampleOfWord } from "./legend";
 export { connectorTextSize } from "./connectorText";
+export { LOOKS, type Look } from "./diagramLooks";
 export { DIAGRAM_TYPES } from "./diagramTypes";
 export { MIN_TO_ALIGN, MIN_TO_DISTRIBUTE, type AlignCommand } from "./align";
 export type { ArrangeCommand } from "./arrange";
@@ -50,7 +51,7 @@ export type { ConnectChoice } from "./tools/dots";
 export type { ToolName } from "./tools/tool";
 export type { Drawing } from "./mermaid";
 export type { DrawnFlowchart, FlowchartLosses } from "./flowchart";
-export { canSetColors, isFlowchart, isMindmap, mindmapColors, mindmapPalette, ownColors, setColors, setOwnColors, setPaletteColor, type MindmapColors } from "./mindmapSettings";
+export { canSetColors, isFlowchart, isMindmap, mindmapPalette, ownColors, setColors, setOwnColors, setPaletteColor, shownColors, type MindmapColors } from "./mindmapSettings";
 export { MAX_FRAME_NAME } from "./objects/frame";
 export { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, withKind, type GridAlign, type GridKind, type LayoutGrid } from "./layoutGrid";
 export type { BoardEntry, BoardObject, DashStyle, HeadShape, Route, OutlineStyle, PaletteEntry, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, View } from "./types";

@@ -75,6 +75,8 @@ class HelpersTest(unittest.TestCase):
     def test_defaults_fill_only_what_is_left_out(self):
         note = with_defaults({"type": "note", "w": 90})
         self.assertEqual((note["w"], note["h"], note["color"]), (90, 200, "yellow"))
+        self.assertEqual(with_defaults({"type": "mermaid"})["look"], "board")
+        self.assertEqual(with_defaults({"type": "mermaid", "look": "plain"})["look"], "plain")
 
     def test_new_text_is_in_the_sans_font_unless_another_is_named(self):
         for kind in ("shape", "connector", "text", "note"):
