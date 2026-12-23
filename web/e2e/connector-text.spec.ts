@@ -180,7 +180,8 @@ test("Move a box with a labelled arrow; Stick a labelled end elsewhere: the text
   const before = await middle(board, id, "endText");
   await board.click(350, 290);
   expect(await board.selection()).toEqual([id]);
-  await board.drag([[o.x2, o.y2], [650, 640]]);
+  // By its head, at the left side of the rectangle: the end sticks further in.
+  await board.drag([[598, 415], [650, 640]]);
   o = (await object(board, id)) as BoardObject & Record<string, number>;
   expect(o).toMatchObject({ endText: "n", end: { id: (await board.ids())[2] } });
   const after = await middle(board, id, "endText");
