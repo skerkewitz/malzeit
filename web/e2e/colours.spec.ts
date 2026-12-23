@@ -3,7 +3,6 @@
 import { FORMAT_VERSION } from "../src/engine/format";
 import { readFile } from "node:fs/promises";
 import type { Locator } from "@playwright/test";
-import { FORMAT_VERSION } from "../src/engine/format";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 import { openFile, save } from "./files";
 

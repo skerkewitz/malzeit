@@ -2,7 +2,6 @@
 // frame from either side"), the cross as a head, and both in a file.
 import { FORMAT_VERSION } from "../src/engine/format";
 import { readFile } from "node:fs/promises";
-import { FORMAT_VERSION } from "../src/engine/format";
 import { openFile } from "./files";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 
