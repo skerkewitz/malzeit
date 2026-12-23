@@ -233,8 +233,8 @@ export interface FrameObject extends Arranged {
 
 export type BoardObject = Stroke | ConnectorObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject | FrameObject;
 
-/** The board's grid (grid.ts): the one entry of a board that is no object on the canvas. Its id
- * is always "grid", so a board has one. */
+/** The board's grid (grid.ts): an entry of a board that is no object on the canvas. Its id is
+ * always "grid", so a board has one. */
 export interface GridEntry {
   id: string;
   type: "grid";
@@ -243,8 +243,25 @@ export interface GridEntry {
   step: number;
 }
 
+/** A colour of a board's palette (boardPalette.ts). */
+export interface PaletteColor {
+  /** Empty for a colour without a name. */
+  name: string;
+  /** Where it stands among the colours added to the board. */
+  place?: number;
+}
+
+/** What a board's palette has other than malzeit's: the one other entry that is no object. Its id is
+ * always "palette". Each colour, `#rrggbb`, is a property of its own, so that two people changing
+ * different ones both keep their change; `false` takes one of malzeit's colours out. */
+export interface PaletteEntry {
+  id: string;
+  type: "palette";
+  [color: `#${string}`]: PaletteColor | false;
+}
+
 /** What a board's list holds, in files, in a room and in the shared board. */
-export type BoardEntry = BoardObject | GridEntry;
+export type BoardEntry = BoardObject | GridEntry | PaletteEntry;
 
 /** What part of the canvas the window shows: canvas point p appears at (p - (x, y)) * zoom. */
 export interface View {

@@ -225,14 +225,14 @@
 <style>
   .picker {
     display: grid;
-    gap: 8px;
+    gap: 6px;
   }
 
   .wheel {
     position: relative;
     justify-self: center;
-    width: 136px;
-    height: 136px;
+    width: 120px;
+    height: 120px;
     border-radius: 50%;
     background: radial-gradient(closest-side, #fff, transparent), conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
     cursor: crosshair;

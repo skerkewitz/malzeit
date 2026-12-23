@@ -167,7 +167,14 @@ and fields for hex, RGB and HSL. The hex field also takes `#rgb` and `rgb(…)`,
 value. The loupe beside it takes a colour from the board, also from a screenshot pasted there: it shows the pixels under the
 mouse enlarged, a click takes the one in the middle, and the wheel still zooms. The board shows each colour while you try it. Closing the picker, with Escape or a press
 elsewhere, makes the last one a single change; Ctrl+Z before that takes it back. Lines, fills,
-notes, a mind map's colours and a frame's grids all use this picker. On a dark note the text is white. Boards
+notes, a mind map's colours and a frame's grids all use this picker.
+
+Each board has a palette of its own, saved in its file and the same for everyone in the room. "+" at the
+bottom of the picker adds the colour, with a name if you type one. Edit palette… renames colours and takes
+them out, malzeit's own as well; one button brings those back. Colours you add take the places of the ones
+you take out in the inspector's rows too. What is drawn already keeps its colour, and each change of the palette can be undone.
+
+On a dark note the text is white. Boards
 saved by this version open in malzeit 0.11.0 or later; older versions say that the file is too new.
 
 The

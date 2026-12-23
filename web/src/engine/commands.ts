@@ -5,6 +5,7 @@
 import { colorIn } from "./color";
 import { placesOf, type Change, type Op } from "./board";
 import { isFrame, withContents } from "./frames";
+import { paletteOf } from "./boardPalette";
 import { gridOf, isObject } from "./grid";
 import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
@@ -142,7 +143,7 @@ export function add(objects: readonly BoardObject[], added: readonly BoardObject
   return added.length ? { kind: "add", items: added.map((object, i) => ({ object, index: objects.length + i })) } : null;
 }
 
-/** Puts `fresh` in place of everything on the board, its grid included. */
+/** Puts `fresh` in place of everything on the board, its grid and palette included. */
 export function replaceAll(objects: readonly BoardObject[], fresh: readonly BoardEntry[]): Op {
   return {
     kind: "batch",
@@ -150,6 +151,7 @@ export function replaceAll(objects: readonly BoardObject[], fresh: readonly Boar
       { kind: "remove", items: objects.map((object, index) => ({ object, index })) },
       { kind: "add", items: fresh.filter(isObject).map((object, index) => ({ object, index })) },
       { kind: "grid", changes: gridOf(fresh) },
+      { kind: "palette", to: paletteOf(fresh) },
     ],
   };
 }

@@ -17,7 +17,7 @@
   import ColorMenu from "./ColorMenu.svelte";
   import Icon from "./Icon.svelte";
   import type { StyleChoice } from "./styleChoice";
-  import { ALIGNS, colorName, CORNERS, DASHES, ENDS, FILLS, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, LINE_COLORS, nameOf, NOTE_FILLS, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS, swatchOf } from "./styleLists";
+  import { ALIGNS, colorName, CORNERS, DASHES, ENDS, fills, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS, swatchOf } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -42,7 +42,7 @@
   let connector = $derived(choice.connector);
   let shape = $derived(choice.shape);
   let onNotes = $derived(choice.kind === "note");
-  let colors = $derived(onNotes ? NOTE_FILLS : LINE_COLORS);
+  let colors = $derived(onNotes ? noteFills() : lineColors());
 
   const colorChange = (color: string): StyleChanges => (onNotes ? { noteColor: color } : { color });
   const fillChange = (fill: string): StyleChanges => ({ fill: fill === "none" ? null : fill });
@@ -266,7 +266,7 @@
     {/if}
     <div class="ui-row style-row">
       <span class="ui-key">Fill</span>
-      <ColorChoice label="Fill" more="More fills" items={FILLS} value={shape.fill} none onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} />
+      <ColorChoice label="Fill" more="More fills" items={fills()} value={shape.fill} none onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} />
     </div>
     {#if choice.markdown}
       {@render markdownSwitch("Text", TEXT_MARKDOWN, choice.markdown.on)}

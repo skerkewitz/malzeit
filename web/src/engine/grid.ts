@@ -18,7 +18,7 @@ const MIN_STEP = 1;
 const MAX_STEP = 10_000;
 
 export function isObject(entry: BoardEntry): entry is BoardObject {
-  return entry.type !== "grid";
+  return entry.type !== "grid" && entry.type !== "palette";
 }
 
 export function isStep(v: unknown): v is number {

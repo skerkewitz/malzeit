@@ -2,7 +2,7 @@
 // and its values are named in the list of what a paste would change.
 import type { StyleAttribute, StyleDifference } from "../engine";
 import type { Choice } from "./choice";
-import { colorName, DASHES, ENDS, FILLS, LINE_COLORS, NOTE_FILLS, ROUTE_CHOICES, SIZES, STARTS } from "./styleLists";
+import { colorName, DASHES, ENDS, fills, lineColors, noteFills, ROUTE_CHOICES, SIZES, STARTS } from "./styleLists";
 
 export type StyleAction = "copy" | "paste" | "choose";
 
@@ -28,15 +28,14 @@ const NAMES: Record<StyleAttribute, string> = {
   noteColor: "Note colour",
 };
 const CHOICES: Partial<Record<StyleAttribute, readonly Choice<string | number>[]>> = {
-  color: LINE_COLORS,
   dash: DASHES,
   startHead: STARTS,
   endHead: ENDS,
   route: ROUTE_CHOICES,
-  fill: FILLS,
   textSize: SIZES,
-  noteColor: NOTE_FILLS,
 };
+/** The few colours an attribute is chosen from, whose names go before the palette's. */
+const COLOURS: Partial<Record<StyleAttribute, () => readonly Choice[]>> = { color: lineColors, fill: fills, noteColor: noteFills };
 
 /** A value as the list shows it: its name, and its colour if it is one. */
 export interface ShownValue {
@@ -52,8 +51,9 @@ function shown(name: StyleAttribute, value: StyleDifference["from"]): ShownValue
   if (value === undefined) return { text: "" };
   if (typeof value === "object" && value !== null) return { text: new Set(value).size === 1 ? round(value[0]) : value.map(round).join(", ") };
   const key = value ?? "none";
+  const colours = COLOURS[name];
+  if (colours) return { text: colorName(String(key), colours().map((c) => ({ name: c.name, value: String(c.value) }))), swatch: String(key) };
   const choice = CHOICES[name]?.find((c) => c.value === key);
-  if (name === "color" || name === "fill" || name === "noteColor") return { text: choice?.name ?? colorName(String(key)), swatch: String(key) };
   return { text: choice?.name ?? (typeof key === "number" ? round(key) : key) };
 }
 

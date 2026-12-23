@@ -1,6 +1,7 @@
 // The values the style controls offer, each with its name and icon, for the quick bar's menus,
 // the inspector's rows and the toolbar's row: one list wherever a value can be chosen.
-import { COLORS, DASH_STYLES, FILL_COLORS, HEAD_SHAPES, MORE_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, PALETTE, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES, type HeadShape, type Route, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
+import { COLORS, DASH_STYLES, FILL_COLORS, HEAD_SHAPES, inPaletteOf, MORE_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, ownPaletteColors, paletteRows, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES, type HeadShape, type NamedColor, type Route, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
+import { boardPalette } from "./boardPalette.svelte";
 import type { Choice, ChoiceGroup } from "./choice";
 import type { IconName } from "./icons";
 import { KEYS } from "./keys";
@@ -31,23 +32,24 @@ export const KIND_GROUPS: readonly ChoiceGroup<ShapeEntry>[] = [...SHAPE_MEANING
 export const KINDS = KIND_GROUPS.flatMap((g) => g.items);
 export const CORNERS = RADII.map((r) => ({ ...r, icon: `corners${r.name}` as IconName }));
 
-export const swatches = (colors: readonly { name: string; value: string }[]): Choice[] => colors.map((c) => ({ ...c, swatch: c.value }));
-export const LINE_COLORS = swatches(COLORS);
-export const NOTE_FILLS = swatches(NOTE_COLORS);
-export const FILLS: Choice[] = [{ value: "none", name: "No fill", swatch: "none" }, ...swatches(FILL_COLORS)];
+export const swatches = (colors: readonly NamedColor[]): Choice[] => colors.map((c) => ({ ...c, swatch: c.value }));
+/** The few that stand side by side: those of `colors` the board's palette has, and in the places of
+ * the others the first ones added to it. */
+const few = (colors: readonly NamedColor[]): Choice[] => swatches([...inPaletteOf(boardPalette(), colors), ...ownPaletteColors(boardPalette())].slice(0, colors.length));
+export const lineColors = (): Choice[] => few(COLORS);
+export const noteFills = (): Choice[] => few(NOTE_COLORS);
+export const fills = (): Choice[] => [{ value: "none", name: "No fill", swatch: "none" }, ...few(FILL_COLORS)];
 
-/** The palette in its rows, as every colour button opens it. */
-export const PALETTE_ROWS = PALETTE.map((row) => ({ name: row.name, items: swatches(row.colors) }));
-const inRows = PALETTE.flatMap((row) => row.colors);
-export const inPalette = (color: string): boolean => inRows.some((c) => c.value === color);
+const inRows = (): NamedColor[] => paletteRows(boardPalette()).flatMap((row) => [...row.colors]);
+export const inPalette = (color: string): boolean => inRows().some((c) => c.value === color);
 
 /** The name of a colour: that of `own`, the few it is chosen from, or the palette's, else its hex
  * value, with its opacity where it has one. */
-export function colorName(color: string | null, own: readonly { name: string; value: string }[] = []): string {
+export function colorName(color: string | null, own: readonly NamedColor[] = []): string {
   if (color === null) return "Mixed";
   if (color === "none") return "No fill";
   const solid = opaque(color);
-  const name = [...own, ...inRows].find((c) => c.value === solid)?.name ?? solid;
+  const name = [...own, ...inRows()].find((c) => c.value === solid)?.name ?? solid;
   return color === solid ? name : `${name}, ${Math.round(opacityOf(color) * 100)}%`;
 }
 

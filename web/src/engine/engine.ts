@@ -51,7 +51,7 @@ import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
 import { NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ConnectorObject, OutlineStyle, ShapeEntry, TextPlace, View } from "./types";
+import type { BoardEntry, BoardObject, ImageFit, ConnectorObject, OutlineStyle, PaletteEntry, ShapeEntry, TextPlace, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -86,6 +86,8 @@ export interface EngineState {
   keepFirst: boolean;
   /** The board's grid, the same for everybody in a room. */
   grid: Grid;
+  /** The board's palette (drawing-style spec); the same object for as long as it does not change. */
+  palette: PaletteEntry;
   /** How many objects are selected, and whether all of them are notes. */
   /** `strokes`: the selection holds at least one pen stroke, which Tidy up can turn into a
    * shape (inspector spec). */
@@ -180,6 +182,9 @@ export interface Engine {
   setKeepFirst(on: boolean): void;
   /** Changes the board's grid, as one change that can be undone (layout spec). */
   setGrid(changes: Partial<Grid>): void;
+  /** Makes the board's palette `to`, made from the one in the state, as one change that can be undone
+   * (drawing-style spec). */
+  setPalette(to: PaletteEntry): void;
   /** Gives the frames `ids` a name or a grid of their own as one change (frames spec). */
   setFrame(ids: string[], changes: FrameChanges): void;
   setTool(tool: ToolName): void;
@@ -672,6 +677,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       snapToObjects,
       keepFirst,
       grid: board.grid(),
+      palette: board.palette(),
       canUndo: board.canUndo,
       canRedo: board.canRedo,
       ...summary(board.objects.filter((o) => selection.has(o.id))),
@@ -853,6 +859,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function setGrid(changes: Partial<Grid>): void {
     run({ kind: "grid", changes });
+  }
+
+  function setPalette(to: PaletteEntry): void {
+    run({ kind: "palette", to });
   }
 
   /** Escape: from inside a group back to the whole group, else nothing selected. */
@@ -1495,6 +1505,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setSnapToObjects,
     setKeepFirst,
     setGrid,
+    setPalette,
     setFrame(ids, changes) {
       layers.showAs(null);
       run(reframe(board.objects, new Set(ids), changes));
