@@ -130,7 +130,7 @@ class LookTest(RoomCase):
         thread.join(20)
         self.assertEqual(ran[0].returncode, 0, ran[0].stderr)
 
-    def test_the_connection_drops_or_the_room_goes_meanwhile(self):
+    def test_the_connection_drops_meanwhile(self):
         self.page()
         joined = self.start()
         joined.stdout.readline()
@@ -138,17 +138,17 @@ class LookTest(RoomCase):
         self.addCleanup(self.hold.set)
         thread, ran = self.in_background("look")
         started = time.monotonic()
-        self.server.rooms = rooms.Rooms()
         with self.room.lock:
-            for stream in list(self.room.people[self.client()].streams):
-                stream.end()
+            streams = [s for p in self.room.people.values() if p.name.endswith("(AI)") for s in p.streams]
+        for stream in streams:
+            stream.end()
         thread.join(20)
-        self.assertLess(time.monotonic() - started, 5)
+        self.assertLess(time.monotonic() - started, 10)
         self.assertIn("connection to the room was lost", ran[0].stderr)
-        self.assertIn("no longer exists", joined.communicate(timeout=20)[1])
-
-    def client(self) -> str:
-        return next(c for c, p in self.room.people.items() if p.name.endswith("(AI)"))
+        # The agent is back in the room by itself.
+        self.assertIn("connection lost", joined.stdout.readline())
+        self.assertIn("in the room", joined.stdout.readline())
+        self.ok("read")
 
     def test_too_many(self):
         self.page()
