@@ -81,13 +81,16 @@
       <ChoiceRow look="loose" buttonClass="tool-choice" iconSize={18} items={CONNECTORS} selected={state.connectorKind} onpick={(kind) => engine.setTool(kind)} />
       <span class="divider"></span>
       <ChoiceRow look="loose" buttonClass="tool-choice" iconSize={18} items={ROUTE_CHOICES} selected={state.connector.route} onpick={(route) => engine.applyStyle({ connector: { route } })} />
-      <span class="divider"></span>
-      <span class="words" role="group" aria-label="Words for the new arrow">
-        {#each ARROW_WORDS as { word, says } (word)}
-          <Button class="ui-text-btn" tip={{ label: `Write "${word}" on the arrow`, detail: offered ? `${says}. ${ARROW_RULE}` : wordDetail }} text={word} aria-disabled={!offered} onclick={() => pickWord(word)} />
-        {/each}
-        <Button class="ui-text-btn" tip={{ label: "Write your own word", key: "Enter", detail: wordDetail }} text="Own…" aria-disabled={!offered} onclick={() => engine.writeOffered()} />
-      </span>
+      <!-- Without it Select is active once the arrow is drawn, and its quick bar has the words. -->
+      {#if state.keepTool}
+        <span class="divider"></span>
+        <span class="words" role="group" aria-label="Words for the new arrow">
+          {#each ARROW_WORDS as { word, says } (word)}
+            <Button class="ui-text-btn" tip={{ label: `Write "${word}" on the arrow`, detail: offered ? `${says}. ${ARROW_RULE}` : wordDetail }} text={word} aria-disabled={!offered} onclick={() => pickWord(word)} />
+          {/each}
+          <Button class="ui-text-btn" tip={{ label: "Write your own word", key: "Enter", detail: wordDetail }} text="Own…" aria-disabled={!offered} onclick={() => engine.writeOffered()} />
+        </span>
+      {/if}
     {:else}
       <StyleControls choice={toolStyle(state)} layout="bar" onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
       <span class="divider"></span>

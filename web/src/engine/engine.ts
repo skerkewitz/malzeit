@@ -87,6 +87,8 @@ export interface EngineState {
   snapToObjects: boolean;
   /** Whether aligning leaves the object picked first in place, kept by the UI (layout spec). */
   keepFirst: boolean;
+  /** Whether a tool stays active after it was used, kept by the UI (tool-selection spec). */
+  keepTool: boolean;
   /** The board's grid, the same for everybody in a room. */
   grid: Grid;
   /** The board's palette (drawing-style spec); the same object for as long as it does not change. */
@@ -187,6 +189,8 @@ export interface Engine {
   setSnapToObjects(on: boolean): void;
   /** Switches whether aligning leaves the object picked first in place (layout spec). */
   setKeepFirst(on: boolean): void;
+  /** Switches whether a tool stays active after it was used (tool-selection spec, "Keep the tool"). */
+  setKeepTool(on: boolean): void;
   /** Changes the board's grid, as one change that can be undone (layout spec). */
   setGrid(changes: Partial<Grid>): void;
   /** Makes the board's palette `to`, made from the one in the state, as one change that can be undone
@@ -438,6 +442,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let ownChanges = 0;
   let snapToObjects = true;
   let keepFirst = false;
+  let keepTool = false;
   let style: Style = { ...DEFAULT_STYLE };
   let view: View = { x: 0, y: 0, zoom: 1 };
   const derive = (objects: BoardObject[]) => {
@@ -572,10 +577,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     textConflict(conflict) {
       for (const listener of conflictListeners) listener(conflict);
     },
-    selectNew(id) {
+    used(id) {
+      if (keepTool || toolName === "select") return;
       setTool("select");
+      if (id === null) return;
       selection.clear();
-      selection.pick(new Set([id]));
+      // A text that was emptied is gone.
+      if (objectById(id)) selection.pick(new Set([id]));
       context.selectionChanged();
     },
     openDiagramEditor(id, at) {
@@ -697,6 +705,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       shapeKind,
       snapToObjects,
       keepFirst,
+      keepTool,
       grid: board.grid(),
       palette: board.palette(),
       canUndo: board.canUndo,
@@ -898,6 +907,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function setSnapToObjects(on: boolean): void {
     snapToObjects = on;
+    emitState();
+  }
+
+  function setKeepTool(on: boolean): void {
+    keepTool = on;
     emitState();
   }
 
@@ -1315,6 +1329,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       align: alignObjects,
       insertDiagram: () => void insertDiagram(),
       toggleGrid: () => setGrid({ on: !board.grid().on }),
+      toggleKeepTool: () => setKeepTool(!keepTool),
       writeSelected,
       offering: () => offeredArrow !== null,
       writeOffered,
@@ -1567,6 +1582,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     draw: (objects) => drawPng(objects, measure, "transparent"),
     setSnapToObjects,
     setKeepFirst,
+    setKeepTool,
     setGrid,
     setPalette,
     setFrame(ids, changes) {

@@ -2,6 +2,7 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { FORMAT_VERSION } from "../src/engine/format";
 import { WRITE_DELAY } from "../src/ui/storage";
+import { KEEP_TOOL_KEY } from "../src/ui/switches";
 
 export interface BoardObject {
   id: string;
@@ -389,16 +390,32 @@ export interface FreshBrowser {
   freshBrowser: boolean;
 }
 
-/** Prepares `target`, a page or a browser context, for the option `fresh`. */
-export async function startBoard(target: { addInitScript: Page["addInitScript"] }, fresh: boolean): Promise<void> {
+/** Runs in the page before its scripts: Keep the tool is on, once per tab, so that a test's own
+ * choice outlives a reload. */
+function keptTool(key: string): void {
+  if (sessionStorage.getItem("malzeit.test.tool")) return;
+  sessionStorage.setItem("malzeit.test.tool", "1");
+  localStorage.setItem(key, "on");
+}
+
+/** The option whether a test starts with Keep the tool on, so that it can draw several objects in a
+ * row. With false it is off, as in a new browser (tool-selection spec, "Keep the tool"). */
+export interface KeepTool {
+  keepTool: boolean;
+}
+
+/** Prepares `target`, a page or a browser context, for the options. */
+export async function startBoard(target: { addInitScript: Page["addInitScript"] }, fresh: boolean, keepTool: boolean): Promise<void> {
+  if (keepTool) await target.addInitScript(keptTool, KEEP_TOOL_KEY);
   if (!fresh) await target.addInitScript(keptWithoutGrid, FORMAT_VERSION);
 }
 
 /** Every test checks at its end that the page logged no error, which includes a breach of the
  * Content Security Policy, and asked no other host. */
-export const test = base.extend<{ board: Board } & FreshBrowser>({
+export const test = base.extend<{ board: Board } & FreshBrowser & KeepTool>({
+  keepTool: [true, { option: true }],
   freshBrowser: [false, { option: true }],
-  board: async ({ page, baseURL, freshBrowser }, use) => {
+  board: async ({ page, baseURL, freshBrowser, keepTool }, use) => {
     const errors: string[] = [];
     const foreign: string[] = [];
     const origin = new URL(baseURL!).origin;
@@ -407,7 +424,7 @@ export const test = base.extend<{ board: Board } & FreshBrowser>({
       if (m.type() === "error") errors.push(m.text());
     });
     await page.addInitScript(watchPolicy);
-    await startBoard(page, freshBrowser);
+    await startBoard(page, freshBrowser, keepTool);
     page.on("request", (r) => {
       const url = r.url();
       if (!url.startsWith(origin) && !url.startsWith("data:")) foreign.push(url);

@@ -72,8 +72,10 @@ export interface ToolContext {
   tick(id: string, line: number): void;
   /** The pointer rests on `target` in a formatted text, or on nothing that Ctrl+click acts on. */
   targetHovered(target: TextTarget | null): void;
-  /** Picks the Select tool with only the object `id` selected. */
-  selectNew(id: string): void;
+  /** The active tool did what it was picked for: it made or wrote the object `id`, or null when it
+   * only selected. Goes back to Select, with that object alone selected, unless the user keeps the
+   * tool (tool-selection spec, "Back to Select after use"). */
+  used(id: string | null): void;
   /** Asks the UI to open the editor of the diagram `id` (mermaid-diagrams and mindmap-editor
    * specs), after a double-click at `at` on the board. */
   openDiagramEditor(id: string, at?: Point): void;
