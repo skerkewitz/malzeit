@@ -10,7 +10,7 @@ import { reconnected, reshaped } from "../style";
 import { newId } from "../ids";
 import { squaresGrid } from "../layoutGrid";
 import { drawObject } from "../render";
-import { drawGuides, guidesOf, SNAP_REACH, snapCorner, type SnapTargets } from "../snap";
+import { drawGuides, guidesOf, guidesOfEnd, SNAP_REACH, snapCorner, snapEnd, type SnapTargets } from "../snap";
 import type { Style } from "../style";
 import type { ConnectorObject, FrameObject, ShapeObject } from "../types";
 import { drawPoints, stickAt } from "./dots";
@@ -84,8 +84,6 @@ export class ShapeTool implements Tool {
     if (this.isLine) p = stickAt(this.ctx, p, placesFreely(e) || e.shiftKey).point;
     const startTarget = this.targetAt(p.x, p.y);
     const targets = this.ctx.snapTargets(new Set(), this.kind === "frame");
-    // A line's ends stick to objects instead of lining up with them (connectors spec).
-    if (this.isLine) targets.boxes = [];
     const freely = placesFreely(e);
     const start = startTarget || freely ? p : this.snapped(p, targets);
     this.drag = { id: newId(), pressed: p, start, end: p, shift: e.shiftKey, freely, targets, style: this.ctx.style(), startTarget };
@@ -156,8 +154,9 @@ export class ShapeTool implements Tool {
     if (shape.type === "connector") {
       const target = this.targetAt(shape.x2, shape.y2);
       if (target) drawHighlight(c, target, this.ctx.measure, this.ctx.view().zoom);
+      else if (this.drag && !this.drag.freely && !this.drag.shift) drawGuides(c, guidesOfEnd({ x: shape.x2, y: shape.y2 }, this.drag.targets), this.ctx.view().zoom);
       if (this.drag && !this.drag.shift) drawPoints(c, stickAt(this.ctx, this.drag.end, this.drag.freely), this.ctx.measure, this.ctx.view().zoom);
-    } else if (this.drag && !this.drag.freely) drawGuides(c, guidesOf(shape, this.drag.targets.boxes), this.ctx.view().zoom);
+    } else if (this.drag && !this.drag.freely) drawGuides(c, guidesOf(shape, this.drag.targets), this.ctx.view().zoom);
   }
 
   previewObjects(): (ConnectorObject | ShapeObject | FrameObject)[] {
@@ -176,6 +175,8 @@ export class ShapeTool implements Tool {
   }
 
   private snapped(p: Point, targets: SnapTargets): Point {
+    // A line's ends stick to objects instead of lining up with them (connectors spec).
+    if (this.isLine) return snapEnd(p, targets);
     return snapCorner(p, targets, SNAP_REACH / this.ctx.view().zoom);
   }
 

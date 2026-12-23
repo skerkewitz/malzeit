@@ -13,7 +13,7 @@ import type { DiagramLook } from "./painter";
 import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
 import { drawObject, type PictureLook } from "./render";
 import type { Selection } from "./selection";
-import { drawGrid, gridStep, SNAP_REACH, type GridLines, type GridsAt, type SnapTargets } from "./snap";
+import { drawGrid, gridStep, SNAP_REACH, type BandLine, type GridLines, type GridsAt, type SnapTargets } from "./snap";
 import { rewidened, widthOf } from "./style";
 import type { Measure } from "./text";
 import { drawSelection } from "./tools/handles";
@@ -270,16 +270,25 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
   }
 
   /** The visible grids of `frame` to snap to: its finest squares, from its top left corner, and
-   * the edges of its columns and rows (frames spec). */
+   * the edges and middles of its columns and rows, as far as they show (frames spec). */
   function frameGrids(frame: FrameObject): GridsAt {
     const { zoom } = context.view();
     const grids = shown(frame.grids);
     const steps = grids.flatMap((g) => (g.kind === "squares" ? [g.step] : []));
-    const edges = (kind: "columns" | "rows") =>
-      grids.flatMap((g) => (g.kind === kind ? bands(g, kind === "columns" ? frame.x : frame.y, kind === "columns" ? frame.w : frame.h).flat() : []));
+    const lines = (kind: "columns" | "rows"): BandLine[] => {
+      const { x, y, w, h } = frame;
+      const [start, length, from, to] = kind === "columns" ? [x, w, y, y + h] : [y, h, x, x + w];
+      return grids
+        .flatMap((g) => (g.kind === kind ? bands(g, start, length) : []))
+        .flatMap(([a, b]) => [
+          { at: a, kind: "edge", from, to },
+          { at: (a + b) / 2, kind: "middle", from, to },
+          { at: b, kind: "edge", from, to },
+        ]);
+    };
     return {
       squares: steps.length ? { step: gridStep(Math.min(...steps), zoom), x: frame.x, y: frame.y } : null,
-      lines: { x: edges("columns"), y: edges("rows") },
+      lines: { x: lines("columns"), y: lines("rows") },
       reach: SNAP_REACH / zoom,
     };
   }
