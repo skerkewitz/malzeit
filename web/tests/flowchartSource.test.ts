@@ -1,7 +1,8 @@
 import { parseFlowchart } from "@mermaid-js/diagram-flowchart/language";
 import { describe, expect, it } from "vitest";
 import { FLOWCHART_SHAPES } from "../src/engine/flowchartShapes";
-import { besideOf, flowchartOf, hasFlowchart } from "../src/engine/flowchartSource";
+import { besideOf } from "../src/engine/beside";
+import { flowchartOf, hasFlowchart } from "../src/engine/flowchartSource";
 import { labelOf } from "../src/engine/mermaidLabel";
 import { HEAD_SHAPES } from "../src/engine/palette";
 import { DEFAULT_STYLE, reshaped } from "../src/engine/style";
@@ -174,7 +175,7 @@ describe("arrows", () => {
     expect(link({ startHead: "arrow", endHead: "none" })).toBe("b point normal a");
   });
 
-  it("are thick from twice the usual width, and dotted when dashed or dotted", () => {
+  it("are thick at about twice the width of most lines, and dotted when dashed or dotted", () => {
     expect(link({ width: 4 })).toBe("a point normal b");
     expect(link({ width: 6 })).toBe("a point thick b");
     expect(link({ width: 6, endHead: "none" })).toBe("a open thick b");
@@ -366,12 +367,12 @@ describe("besideOf", () => {
     const left = { x: -150, y: 0, w: 50, h: 50 };
     const above = { x: 0, y: -130, w: 50, h: 50 };
     const at = (...others: (typeof from)[]) => besideOf(from, 200, 60, [from, ...others]);
-    expect(at()).toEqual({ x: 140, y: 20, w: 200, h: 60 });
-    expect(at(right)).toMatchObject({ x: -50, y: 140 });
-    expect(at(right, below)).toMatchObject({ x: -240, y: 20 });
-    expect(at(right, below, left)).toMatchObject({ x: -50, y: -100 });
-    expect(at(right, below, left, above)).toMatchObject({ x: 140, y: 20 });
+    expect(at()).toEqual({ x: 160, y: 20, w: 200, h: 60 });
+    expect(at(right)).toMatchObject({ x: -50, y: 160 });
+    expect(at(right, below)).toMatchObject({ x: -260, y: 20 });
+    expect(at(right, below, left)).toMatchObject({ x: -50, y: -120 });
+    expect(at(right, below, left, above)).toMatchObject({ x: 160, y: 20 });
     // A frame around the shapes does not count.
-    expect(at({ x: -50, y: -50, w: 600, h: 600 })).toMatchObject({ x: 140 });
+    expect(at({ x: -50, y: -50, w: 600, h: 600 })).toMatchObject({ x: 160 });
   });
 });

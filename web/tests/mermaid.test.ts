@@ -95,6 +95,7 @@ function fakeMermaid(log: string[] = []): () => Promise<MermaidApi> {
       if (!text.startsWith("ok")) throw new Error("not a diagram");
       return {};
     },
+    prepare: () => Promise.reject(new Error("not used here")),
   };
   return () => Promise.resolve(api);
 }

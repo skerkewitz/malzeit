@@ -26,6 +26,8 @@
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import SourceEditor from "./SourceEditor.svelte";
   import { boardBlob, boardName, defaultName, download, EXTENSION } from "./files";
+  import { drawnFlowchart } from "./drawnNodes";
+  import { flowchartNotice } from "./flowchartNotice";
   import Notice from "./Notice.svelte";
   import { styleKey, type StyleAction } from "./copiedStyle";
   import StyleParts from "./StyleParts.svelte";
@@ -420,6 +422,16 @@
     else message = leftOutText(made.leftOut);
   }
 
+  /** Adds the flowchart of the diagram `id` as shapes, and says what they do not show as it did. */
+  async function convertFlowchart(id: string): Promise<void> {
+    const shown = engine && !engine.busy() ? engine.drawingOf(id) : null;
+    if (!engine || !shown) return;
+    message = null;
+    const losses = await engine.convertFlowchart(id, drawnFlowchart(shown.drawing.svg));
+    message = losses ? flowchartNotice(losses) : "This flowchart could not be converted. Try again when it is drawn without an error.";
+    if (losses && room.following) rooms.follow(null);
+  }
+
   function exportAs(action: ExportAction | null): void {
     exporting = false;
     const image = action && engine?.exportImage(action === "svg" ? "svg" : "png", background);
@@ -640,7 +652,7 @@
         {/key}
       {/await}
     {/if}
-    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={openEditor} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} onconvert={(ids) => void convertToMermaid(ids)} />
+    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={openEditor} onconvert={convertFlowchart} ontomermaid={convertToMermaid} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
     {#if choosingFor}<StyleParts {engine} state={engineState} ids={choosingFor} area={{ w: stageWidth, h: stageHeight }} onclose={() => (choosingFor = null)} />{/if}
     {#if engineState.connecting}<ConnectMenu {engine} end={engineState.connecting} area={{ w: stageWidth, h: stageHeight }} />{/if}
     <MainMenu
@@ -693,6 +705,7 @@
     onnew={() => void startNew()}
     bind:collapsed
     oneditor={openEditor}
+    onconvert={convertFlowchart}
     inRoom={room.id !== null && room.you !== null}
     people={room.people}
     you={room.you}

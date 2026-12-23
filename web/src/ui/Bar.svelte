@@ -9,7 +9,7 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { ARROW_RULE, ARROW_WORDS, hasStyle, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
+  import { ARROW_RULE, ARROW_WORDS, hasStyle, isFlowchart, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
@@ -40,10 +40,11 @@
     onpinpopover,
     onshowpinned,
     oneditor,
+    onconvert,
     onmindmap,
     onexport,
     onstyle,
-    onconvert,
+    ontomermaid,
   }: {
     engine: Engine;
     state: EngineState;
@@ -67,6 +68,8 @@
     /** Brings the pinned popover of image or frame `id` to the front. */
     onshowpinned: (id: string) => void;
     oneditor: (id: string) => void;
+    /** Adds the flowchart of the diagram `id` as shapes beside it. */
+    onconvert: (id: string) => void;
     /** Opens the mind map editor of the diagram `id`. */
     onmindmap: (id: string) => void;
     /** Opens the export dialog for the selection, as Ctrl+Shift+E does. */
@@ -75,7 +78,7 @@
      * the selection. */
     onstyle: (what: StyleAction, ids: string[]) => void;
     /** Makes a Mermaid flowchart of the objects `ids` beside them. */
-    onconvert: (ids: string[]) => void;
+    ontomermaid: (ids: string[]) => void;
   } = $props();
 
   const POPOVER_WIDTH = 260;
@@ -154,7 +157,7 @@
     const duplicate: MoreItem = { label: "Duplicate", icon: "duplicate", keys: keyLabel("Ctrl+D"), group: 0, run: () => engine.duplicate(ids) };
     const toFile: MoreItem = { label: "Export\u2026", icon: "export", keys: KEYS.export, group: 3, run: exportThese };
     // Both leave the objects as they are, so locked ones have them too.
-    const output: MoreItem[] = engine.hasFlowchart(ids) ? [{ label: "Convert to Mermaid", icon: "mermaid", keys: "", group: 3, run: () => onconvert(ids) }, toFile] : [toFile];
+    const output: MoreItem[] = engine.hasFlowchart(ids) ? [{ label: "Convert to Mermaid", icon: "mermaid", keys: "", group: 3, run: () => ontomermaid(ids) }, toFile] : [toFile];
     const copyStyle: MoreItem[] = objects.some(hasStyle) ? [{ label: "Copy style", icon: "pipette", keys: KEYS.copyStyle, group: 0, run: () => onstyle("copy", ids) }] : [];
     if (locked) return [copy, duplicate, ...copyStyle, { label: "Unlock", icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, ...output];
     const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate, ...copyStyle];
@@ -175,6 +178,7 @@
     }
     if (diagram && isMindmap(diagram.source)) items.push({ label: "Edit mind map", icon: "mermaid", keys: "", group: 1, run: () => onmindmap(diagram.id) });
     if (diagram) items.push({ label: "Edit source", icon: "code", keys: "", group: 1, run: () => oneditor(diagram.id) });
+    if (diagram && !diagram.error && isFlowchart(diagram.source)) items.push({ label: "Convert to shapes", icon: "shapes", keys: "", group: 1, run: () => onconvert(diagram.id) });
     if (frame) items.push({ label: "Rename", icon: "edit", keys: KEYS.rename, group: 1, run: () => engine.writeText(frame.id) });
     if (info.selection.groupable) items.push({ label: "Group", icon: "group", keys: KEYS.group, group: 2, run: arrange("group") });
     if (info.selection.grouped) items.push({ label: "Ungroup", icon: "ungroup", keys: KEYS.ungroup, group: 2, run: arrange("ungroup") });

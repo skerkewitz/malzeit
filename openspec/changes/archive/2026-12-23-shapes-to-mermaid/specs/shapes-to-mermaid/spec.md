@@ -23,7 +23,7 @@ or its source is too long, nothing SHALL be added and a notice SHALL say so.
 ### Requirement: Boxes, arrows and subgraphs
 Shapes SHALL become boxes of the same or the nearest shape, and so SHALL sticky notes with a converted connector.
 A connector stuck to two of the boxes or frames SHALL become an arrow with its text, with the nearest head, dotted
-when dashed or dotted, and thick from twice the usual width. Its only head SHALL be at the end it points to. A
+when dashed or dotted, and thick when about twice as wide as most lines of the selection. Its only head SHALL be at the end it points to. A
 frame SHALL become a subgraph; an empty one only when an arrow is at it.
 
 #### Scenario: A frame becomes a subgraph

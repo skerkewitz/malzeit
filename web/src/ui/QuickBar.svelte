@@ -18,10 +18,11 @@
     height,
     editing,
     oneditor,
+    onconvert,
     onmindmap,
     onexport,
     onstyle,
-    onconvert,
+    ontomermaid,
   }: {
     engine: Engine;
     state: EngineState;
@@ -31,10 +32,12 @@
     /** Whether a mind map is edited on the board, whose bar takes the place of the selection's. */
     editing: boolean;
     oneditor: (id: string) => void;
+    /** Adds the flowchart of the diagram `id` as shapes beside it. */
+    onconvert: (id: string) => void;
     onmindmap: (id: string) => void;
     onexport: () => void;
     onstyle: (what: StyleAction, ids: string[]) => void;
-    onconvert: (ids: string[]) => void;
+    ontomermaid: (ids: string[]) => void;
   } = $props();
 
   interface PinnedBar {
@@ -142,10 +145,11 @@
     onpinpopover={(id, at) => pinPopover(b.key, id, at)}
     onshowpinned={showPinned}
     {oneditor}
+    {onconvert}
     {onmindmap}
     {onexport}
     {onstyle}
-    {onconvert}
+    {ontomermaid}
   />
 {/each}
 {#each popovers as p (p.key)}
@@ -176,8 +180,9 @@
   onpinpopover={(id, at) => pinPopover(null, id, at)}
   onshowpinned={showPinned}
   {oneditor}
+  {onconvert}
   {onmindmap}
   {onexport}
   {onstyle}
-  {onconvert}
+  {ontomermaid}
 />

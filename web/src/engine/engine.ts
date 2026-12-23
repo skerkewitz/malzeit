@@ -11,7 +11,7 @@ import { createBoardDiagrams } from "./boardDiagrams";
 import { createBoardImages } from "./boardImages";
 import { deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, withEndOn } from "./connectors";
 import { EditSession } from "./editSession";
-import { besideOf, flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
+import { flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
 import { isFrame, joins } from "./frames";
 import type { Grid } from "./grid";
 import { Groups } from "./groups";
@@ -21,6 +21,9 @@ import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
+import { besideOf } from "./beside";
+import { flowchartObjects, type DrawnFlowchart, type FlowchartLosses } from "./flowchart";
+import { cssColors } from "./color";
 import { MAX_SOURCE, type Drawing, type DrawingShift } from "./mermaid";
 import { Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import { DEFAULT_RECOGNITION } from "./recognize";
@@ -40,7 +43,7 @@ import { ShapeTool } from "./tools/shape";
 import { ConnectorWriter } from "./tools/connectorText";
 import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
-import { bounds, boundsOf, type Box } from "./transform";
+import { bounds, boundsOf, transform, translation, type Box } from "./transform";
 import { resolvedText, type TextConflict } from "./tools/textWatch";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
@@ -297,6 +300,10 @@ export interface Engine {
    * middle of the board, selects it and asks for its editor (mermaid-diagrams spec, "Insert a
    * diagram"). */
   insertDiagram(source?: string): Promise<void>;
+  /** Adds the flowchart of the diagram `id`, whose drawing is `drawn`, beside it as shapes, connectors
+   * and frames, as one change, and selects them all; the diagram stays. Says what they do not show
+   * as the diagram did; null when nothing was added (flowchart-conversion spec). */
+  convertFlowchart(id: string, drawn: DrawnFlowchart): Promise<FlowchartLosses | null>;
   /** Adds a legend of the meanings on the board below everything on it, as one change, and brings it
    * into view; false when nothing on the board has a meaning (shape-meanings spec, "Insert a legend"). */
   insertLegend(): boolean;
@@ -1016,6 +1023,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.openDiagramEditor(diagram.id);
   }
 
+  /** Where what `from` was converted into goes, as large as `size`. */
+  const placeBeside = (from: Box, { w, h }: { w: number; h: number }) => besideOf(from, w, h, board.objects.map((o) => bounds(o, measure)));
+
   async function convertToMermaid(ids: string[]): Promise<{ leftOut: LeftOut } | { error: string } | null> {
     if (!startNew()) return null;
     const made = flowchartOf(board.objects, ids, measure);
@@ -1024,10 +1034,32 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const diagram = await diagrams.create(0, 0, made.source);
     const { error } = diagrams.info(diagram);
     if (error !== null) return { error };
-    const place = besideOf(made.box, diagram.w, diagram.h, board.objects.map((o) => bounds(o, measure)));
+    const place = placeBeside(made.box, diagram);
     addSelected([{ ...diagram, ...place }]);
     bringIntoView(place);
     return { leftOut: made.leftOut };
+  }
+
+  async function convertFlowchart(id: string, drawn: DrawnFlowchart): Promise<FlowchartLosses | null> {
+    if (!startNew()) return null;
+    const before = objectById(id);
+    const read = before?.type === "mermaid" ? await diagrams.flowchart(before.source) : null;
+    const o = objectById(id);
+    // Someone may have changed or removed it while its source was read.
+    if (!read || before?.type !== "mermaid" || o?.type !== "mermaid" || o.source !== before.source || gesture.kind !== "none") return null;
+    const shown = diagrams.drawingOf(o);
+    if (!shown) return null;
+    const { drawing, box } = shown;
+    const at = { x: box.x, y: box.y, scale: box.w / drawing.width };
+    const { objects, losses } = flowchartObjects(read.model, drawn, { at, measure, colour: cssColors(measureCtx) });
+    if (!objects.length) return null;
+    if (read.themed) losses.leftOut.add("colours of its theme");
+    const made = boundsOf(objects, measure)!;
+    const place = placeBeside(box, made);
+    const by = translation(place.x - made.x, place.y - made.y);
+    addSelected(objects.map((made) => transform(made, by)));
+    bringIntoView(place);
+    return losses;
   }
 
   function showAll(): void {
@@ -1428,6 +1460,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       });
     },
     insertDiagram,
+    convertFlowchart,
     insertLegend() {
       const legend = legendFor(board.objects, measure);
       if (!run(add(board.objects, legend))) return false;

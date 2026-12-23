@@ -221,6 +221,9 @@ line. The editor numbers the lines, marks the one with the cursor and, in red, t
 message names, and colours keywords, names, texts, arrows and brackets, also in a diagram inside
 another one. Every diagram type Mermaid offers works, drawn in black and white in the board's font; a
 mind map can have colours.
+To arrange a flowchart by hand, choose Convert to shapes in the quick bar's More menu or in the
+inspector: its boxes, arrows and subgraphs are added beside the diagram as shapes, connectors and
+frames, with their texts and colours. The diagram stays, and a message says what could not be taken over.
 The inspector shows the source of the one selected diagram, to edit in place, with a button
 that opens the editor. The button in the inspector's header collapses it to a small bar at the
 top right, and the browser remembers that. When a new source draws larger or smaller, the diagram keeps its top left

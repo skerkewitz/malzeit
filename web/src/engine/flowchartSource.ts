@@ -95,8 +95,9 @@ export function flowchartOf(objects: readonly BoardObject[], ids: readonly strin
 
   const at = new Map(written.map((o, i) => [o.id, i]));
   const partOf = (id: string) => written[at.get(id)!];
+  const usual = usualWidth([...nodes.filter((o): o is ShapeObject => o.type === "shape"), ...arrows]);
   const links = arrows
-    .map((o) => arrowOf(o, partOf(o.start.id), partOf(o.end.id)))
+    .map((o) => arrowOf(o, partOf(o.start.id), partOf(o.end.id), usual))
     .sort((a, b) => at.get(a.from.id)! - at.get(b.from.id)! || at.get(a.to.id)! - at.get(b.to.id)!);
   for (const { from, to, link } of links) lines.push(wholeLine(`  ${names.of(from)} ${link} ${names.of(to)}`));
   lines.push(...written.flatMap((o) => styleOf(o, names.of(o))), ...linkStyles(links));
@@ -175,18 +176,28 @@ const HEADS: Record<HeadShape, "" | ">" | "o" | "x"> = {
   cross: "x",
 };
 
-/** From this width a line is a thick one. */
-const THICK = 2 * DEFAULT_WIDTH;
+/** So many times as wide as most lines, a line is a thick one: about twice, as a converted flowchart has it
+ * after its widths were rounded. */
+const THICK = 1.75;
+
+/** The width most outlines and connectors among `some` have, the thinnest of those that are as many;
+ * the default one when there is none. */
+function usualWidth(some: readonly { width: number }[]): number {
+  const counts = new Map<number, number>();
+  for (const { width } of some) counts.set(width, (counts.get(width) ?? 0) + 1);
+  const [width] = [...counts].sort(([a, m], [b, n]) => n - m || a - b)[0] ?? [DEFAULT_WIDTH];
+  return width;
+}
 
 /** Mermaid draws a head at the end of a link, or the same one at both ends. An arrow with its only
  * head at its start is written the other way round; of two different heads the pointed one stays. */
-function arrowOf(o: Joined, start: Part, end: Part): Arrow {
+function arrowOf(o: Joined, start: Part, end: Part, usual: number): Arrow {
   const heads = headsOf(o);
   const [first, last] = [HEADS[heads.start], HEADS[heads.end]];
   const both = first !== "" && first === last;
   const turned = !both && first !== "" && (last === "" || first === ">");
   const head = turned ? first : last;
-  const line = o.dash ? "-.-" : o.width >= THICK ? "==" : "--";
+  const line = o.dash ? "-.-" : o.width >= THICK * usual ? "==" : "--";
   const link = (both ? (head === ">" ? "<" : head) : "") + line + (head || (o.dash ? "" : line[0]));
   const text = o.text?.trim() ? `|${labelOf(o.text, o.markdown)}|` : "";
   const [from, to] = turned ? [end, start] : [start, end];
@@ -258,24 +269,6 @@ function idOf(text: string): string {
   }
   return /^\d/.test(id) ? `n${id}` : id;
 }
-
-// --- where it goes --------------------------------------------------------------------------------
-
-/** The room between the shapes and their diagram, in canvas units. */
-const GAP = 40;
-
-/** Where a diagram w by h goes beside `box`: to the right, or below, to the left or above where that is
- * free of the boxes `others`; to the right when no side is. */
-export function besideOf(box: Box, w: number, h: number, others: readonly Box[]): Box {
-  const middle = { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2 };
-  const right = { x: box.x + box.w + GAP, y: middle.y, w, h };
-  const places = [right, { x: middle.x, y: box.y + box.h + GAP, w, h }, { x: box.x - GAP - w, y: middle.y, w, h }, { x: middle.x, y: box.y - GAP - h, w, h }];
-  // What lies over the shapes, such as a frame around them, is no hindrance.
-  const taken = others.filter((o) => !overlap(o, box));
-  return places.find((place) => !taken.some((o) => overlap(o, place))) ?? right;
-}
-
-const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 // --- what is left out -----------------------------------------------------------------------------
 
