@@ -25,10 +25,11 @@ const placed = (board: Board, id: string): Promise<Placed> =>
   board.page.evaluate((id) => (window as unknown as { malzeit: { formattedText(id: string): Placed } }).malzeit.formattedText(id), id);
 const cells = ({ layout }: Placed) => layout.lines.map((line) => line.runs.map((r) => r.text));
 
-/** Opens a new note in the middle of (400, 400), or a text there, and writes `text`. */
+/** Opens a new note in the middle of (400, 400), or a text further left, so that a wide one stays clear
+ * of the side panel in any font, and writes `text`. */
 async function write(board: Board, text: string, tool: "n" | "t" = "n"): Promise<void> {
   await board.press(tool);
-  await board.click(400, 400);
+  await board.click(tool === "t" ? 60 : 400, 400);
   for (const [i, line] of text.split("\n").entries()) {
     if (i) await board.page.keyboard.press("Shift+Enter");
     await board.page.keyboard.type(line);
@@ -112,6 +113,8 @@ test("A wide table in a text: each row is one line, and the box is as wide as th
   const table = await placed(board, id);
   expect(cells(table)).toEqual([["Who", "What"], ["Anna", "the login page and all of its translations"]]);
   await board.press("v");
+  await board.click(400, 650);
+  expect(await board.selection()).toEqual([]);
   // The end of the last cell belongs to the text.
   await page.mouse.click(table.x + table.layout.width - 8, table.top + table.layout.height - 8);
   expect(await board.selection()).toEqual([id]);
