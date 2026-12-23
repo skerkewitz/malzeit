@@ -30,12 +30,12 @@ others SHALL show.
 ## MODIFIED Requirements
 
 ### Requirement: The controls around the board
-The page SHALL place its controls around the board: the toolbar at the top centre with the
+Except on the viewing page, the page SHALL place its controls around the board: the toolbar at the top centre with the
 active tool's row below it (see `tool-selection`), the menu and the board's name at the top left,
 the view and history controls at the bottom left, and the inspector on the right (see
 `inspector`), as small floating panels. Nothing else SHALL show over the board but the quick bar
 (see `quick-bar`), which shows only with Select and Lasso and so never covers a row, dialogs and
-notices. On a device whose main input is a finger the page SHALL be the viewing page instead (see "The viewing page").
+notices.
 
 #### Scenario: On load
 - **WHEN** malzeit is opened on an empty board
