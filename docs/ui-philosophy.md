@@ -22,6 +22,17 @@ about 95% of the time.
 
 ## Principles
 
+**Show what will happen before it happens.** Where one action can have several outcomes, people see
+which one it will be before they press, drop or confirm, and need not try it and undo. Pointing at a dot
+beside a shape shows the copy a click would add; the object either end of an arrow would stick to is
+highlighted, and so are the frame a dragged object would go into and what a frame being drawn will hold; what the eraser would take is faint. The hint stands where the action is:
+in the mouse pointer, on the handle, or as a faint picture of the result on the board. A tooltip
+explains more, but is not enough alone, since it comes late. A name says what an action reaches: Delete
+frame and contents, Lock group. While files are dragged over the page, a line beside the pointer says what the
+drop will do. Where the outcome is
+clear anyway, there is no hint, so that the board stays quiet. The mouse pointer shows what a drag would do with
+the keys that are held, and "move" only where the whole object moves; the handle it would take is filled.
+
 **Place a control by how often it is used.** What is used all the time is closest to the work:
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
 sits at the edge: zoom and undo at the bottom left, the inspector on the right. What is used a
@@ -37,7 +48,7 @@ The toolbar stays short, and a sketch that needs many boxes of one kind needs on
 **The active tool's choices in a row below the toolbar.** While the pen, the shape tool or the
 connector tool is active, a second row hangs centred below the toolbar, in the look of a
 floating panel, with that tool's choices all visible: the shapes; Line, Arrow, the three
-routes for new connectors and the words for arrows; the pen's six colours, its width and the recognition switch. One
+routes for new connectors and the words for arrows; the pen's six colours with a button for all others, its width and the recognition switch. One
 click picks, the chosen ones look pressed, and the row goes away with another tool. The small
 arrow beside the pen, shape and connector buttons picks the tool and so opens its row; it
 opens no menu. The row is a shortcut to the inspector's tool section, which stays the full
@@ -46,10 +57,12 @@ recognition switch is one switch shown in two places, at the end of the toolbar 
 pen's row.
 
 **Shapes by what they mean, then the plain ones.** Wherever a shape is chosen, the seven with a meaning
-come first, under "What happens" and "What exists", and the plain shapes below. The headings teach the
+come first, under "What happens" and "What exists", then the plain shapes, and last, under "More shapes", the further
+ones of a flowchart. The headings teach the
 difference while people pick. The tool's row and the quick bar's menu write the names out; the inspector and
 the menu at an arrow's end have icons with tooltips, because they have less room. The tooltip of a shape with a meaning says in a sentence
-what it stands for, the same sentence as in the help and in a legend.
+what it stands for, the same sentence as in the help and in a legend. That of a further shape says what it often
+means in a flowchart, which the board does not hold it to.
 
 The words in the connector tool's row are the one part that is about an object already drawn: a click
 puts a word on the arrow drawn last. They are grey while there is none, so that nothing moves when they
@@ -63,8 +76,13 @@ the place of the active tool's row until a type is picked or the row is closed, 
 as it is. `M` adds a flowchart at once, since a key that is learned should not open a choice.
 
 A choice of one value out of a few in the quick bar, such as the shape kind, the fill or the line
-colour, is a button that opens a small menu below it (above it when there is no room below) and
-closes after the pick. The line colour's button shows the colour as a ring and sits right after
+colour, is a button that opens a small panel below it (above it when there is no room below) and
+closes after the pick. A colour's panel is the palette: rows of six colours, the ones used
+last, Custom… for the picker and Edit palette… for the names; both take the palette's place. A pick from the palette is one
+click. The picker stays open for several tries, the board follows, and closing it makes one change
+of them. The loupe is in the picker, beside the hex value, since it is one more way to find a colour there. "+" is below the values, because a colour is found first and
+kept then. Where a few colours stand side by side, one more button after them opens the same palette;
+it shows the colour in use when that is none of the few. The line colour's button shows the colour as a ring and sits right after
 the fill, whose button shows a filled square, so the two are told apart at a glance. The pen's
 row keeps its six colours side by side, since it is there to show all choices at once, and a
 note's quick bar keeps the note colours side by side too: that bar is short, and a note's colour
@@ -100,18 +118,18 @@ and arrows apart (ADR-6HXBGJKS).
 **Two views of the same object: the inspector is the full one, the quick bar the short one.**
 The inspector shows everything about the selection, or about the next object of the active tool
 when nothing is selected. The quick bar holds what is changed most often, the line colour and the width (the text size for texts) or
-the note colours, for shapes also their kind and fill (and the corners when all are rectangles), for connectors their heads, route and word, and leads to the rest through Details or Edit
-source. The quick bar's colours, width, text size, shape kinds, fills, corners, image details and diagram source
-are also in the inspector, where a connector's eight heads stand in two rows of four, and Delete is also the Delete key, so nothing is reachable only from
-the bar; each item of the More menu is also a key, a button on the bar or a double-click on the object. A shape's outline style, a connector's line style, the text size of both and a shape's text fit are changed less
+the note colours, for shapes also their kind and fill, the colour of their text when they have one (and the corners when all are rectangles), for connectors their heads, route and word, and leads to the rest through Details or Edit
+source. The quick bar's colours, width, text size, shape kinds, fills, text colour, corners, image details and diagram source
+are also in the inspector, where a connector's nine heads stand in rows of five and four, and Delete is also the Delete key, so nothing is reachable only from
+the bar; each item of the More menu is also a key, a button on the bar or in the inspector, or a double-click on the object, except Convert to Mermaid, which is used seldom and only in the menu. A shape's outline style, a connector's line style, the text size of both and a shape's text fit are changed less
 often and are only in the inspector. The inspector's Corners row, below the outline, holds the
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
-only four steps. The inspector's shapes stand in two rows of four, as a connector's heads do.
+only four steps. The inspector's shapes stand in two rows of four.
 Keep proportions is a checkbox in a Size section of its own, below the style, since it is shared
 by shapes, images and notes and set seldom; it is not in the quick bar. The Markdown switch,
 two buttons Markdown and Plain, is changed seldom and is only in the inspector too: for notes below
 the note colours, for shapes, connectors and texts with their other text settings. There a shape's text
-alignment, left or centre, stands between the text size and the text fit.
+colour, whose first choice is that of the outline, comes first, and its alignment, left or centre, stands between the text size and the text fit.
 
 **The dots around a shape draw the next one.** A selected shape or note has a dot outside each side, for
 growing a diagram without a change of tool: a click adds a connected copy, a drag a connector. They are on
@@ -122,12 +140,17 @@ at that end, where the hand is, and it goes away with Escape or a press beside i
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
-clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Rename), then
-arranging (Group, Ungroup or Remove frame, the drawing order, Lock), then export, and Delete last. A new action
-on a selection, such as copying a style,
+clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
+arranging (Group, Ungroup or Remove frame, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
+on a selection
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
 Delete and Edit source have. Actions on the board rather than on a selection, such as Paste and
 Select all, stay out of it.
+
+**Pasting a style can show first what it would change.** Paste parts of style… opens a list beside the
+objects with each attribute that would change, its old and its new value, all ticked. It is for the
+moment when a style should be taken only in part, so the plain Paste style stays one key without a
+question. Enter pastes, Escape closes.
 
 **Aligning has a menu of its own.** Its eight ways would double the length of More, so the quick bar
 has Align beside Delete when several objects are selected, a menu of the same look with a key for
@@ -196,6 +219,10 @@ Ask, in this order:
    that loses nothing. A remark about a field being written in, such as "Anna changed this
    text", goes in a line just above the field.
 
+Then ask whether it can do more than one thing, depending on where it is used, what is selected or
+which keys are held. If so, decide how people see which one it will be before they use it (see "Show
+what will happen before it happens").
+
 Build it from the shared components in `web/src/ui/`, so that it behaves like the others:
 
 - `Button.svelte` is every button on the controls: an icon or a text with its tooltip. A click on it
@@ -203,9 +230,16 @@ Build it from the shared components in `web/src/ui/`, so that it behaves like th
 - `ChoiceRow.svelte` is a choice of one value out of a few with all of them in sight, as segments,
   swatches or loose icons. `ChoiceMenu.svelte` is the same choice behind one button. Both take a list
   of `Choice`; the lists of colours, shapes, heads and the other styles are in `styleLists.ts`.
+- `ColorMenu.svelte` is the button of a colour with its palette and picker, and `ColorChoice.svelte` a
+  few colours side by side with that button after them. Every choice of a colour is one of the two.
+  `PaletteAdd.svelte` and `PaletteEditor.svelte` change the board's palette, which `boardPalette.svelte.ts`
+  holds for all of them.
+- `Loupe.svelte` lies over the page while a colour is taken from the board. The picker opens it.
+- `DropHint.svelte` is the line beside the pointer while files are dragged; `dropHint.ts` holds what it says.
 - `Popup.svelte` is whatever drops from a button, such as a menu or the width. It decides whether it
   opens below or above, closes on Escape and on a press elsewhere, and moves through a menu's items
-  with the arrow keys.
+  with the arrow keys. With `floating` it lies over the page, for a button inside a panel that would
+  cut it off, such as the inspector.
 - `Dialog.svelte` is a modal dialog: its title, its opening and closing, and the answer Escape gives.
 
 Every control gets a tooltip, never a `title`: `tip` on a `Button`, and `{@attach tooltip(…)}` from

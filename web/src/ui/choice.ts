@@ -5,7 +5,7 @@ export interface Choice<T extends string | number = string> {
   value: T;
   name: string;
   icon?: IconName;
-  /** A colour shown as a swatch; "none" for a crossed-out one. */
+  /** A colour shown as a swatch; "none" for a crossed-out one, "outline" for a ring. */
   swatch?: string;
   /** Its key: at the end of the line in a menu, in the tooltip in a row. */
   key?: string;

@@ -4,7 +4,7 @@
 import type { AlignCommand } from "./align";
 import type { ArrangeCommand } from "./arrange";
 import { notForBoard } from "./boardEvents";
-import type { Tool, ToolName } from "./tools/tool";
+import { NONE_HELD, type Held, type Tool, type ToolName } from "./tools/tool";
 import type { ShapeEntry } from "./types";
 
 /** The single-letter keys that pick a tool (tool-selection spec). */
@@ -54,6 +54,8 @@ export interface KeyboardContext {
   /** The active tool, which is told of Shift and Alt. */
   tool(): Tool;
   dragging(): boolean;
+  /** Shift, Ctrl or Command was pressed or released: which are held now. */
+  heldChanged(held: Held): void;
   /** Space or Alt was pressed or released. */
   cursorChanged(): void;
   board: KeyCommands;
@@ -144,8 +146,13 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     return altKeys[e.shiftKey ? `shift+${key}` : key];
   }
 
+  function tellHeld(e: KeyboardEvent): void {
+    if (e.key === "Shift" || e.key === "Control" || e.key === "Meta") context.heldChanged({ shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
+  }
+
   function onKeyDown(e: KeyboardEvent): void {
     if (notForBoard(e.target)) return;
+    tellHeld(e);
     if (e.key === "Shift") context.tool().shiftChanged?.(true);
     if (e.key === "Alt") {
       // Keeps Firefox from showing its menu bar when Alt is released.
@@ -185,6 +192,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
   }
 
   function onKeyUp(e: KeyboardEvent): void {
+    tellHeld(e);
     if (e.key === "Shift") context.tool().shiftChanged?.(false);
     if (e.key === "Alt") setAlt(false);
     if (e.code !== "Space") return;
@@ -193,6 +201,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
   }
 
   function onBlur(): void {
+    context.heldChanged(NONE_HELD);
     spaceDown = false;
     context.tool().shiftChanged?.(false);
     setAlt(false);

@@ -13,8 +13,7 @@ import type { DiagramLook } from "./painter";
 import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
 import { drawObject, type PictureLook } from "./render";
 import type { Selection } from "./selection";
-import { drawGrid, gridStep, SNAP_REACH, type GridLines, type GridsAt, type SnapTargets } from "./snap";
-import { rewidened, widthOf } from "./style";
+import { drawGrid, gridStep, SNAP_REACH, type BandLine, type GridLines, type GridsAt, type SnapTargets } from "./snap";
 import type { Measure } from "./text";
 import { drawSelection } from "./tools/handles";
 import type { Tool } from "./tools/tool";
@@ -38,6 +37,9 @@ export interface LayersContext {
   picture: PictureLook;
 }
 
+/** How much of an object shows that a press would remove. */
+const FADED = 0.3;
+
 /** Where the canvas is in the window, in CSS pixels, and how many pixels of the screen one has. */
 export interface CanvasSize {
   left: number;
@@ -58,11 +60,15 @@ export interface Layers {
   liveChanged(): void;
   /** The part of the board the canvas shows. */
   visibleArea(): Area;
+  /** See Engine.pixelsAt. */
+  pixelsAt(x: number, y: number, reach: number): ImageData | null;
   /** The grids to snap to at a point: those of the frame there, or the board's, which is also that
    * of frames themselves (`ofBoard`). */
   gridFor(ofBoard: boolean): SnapTargets["grid"];
-  /** Shows the objects `ids` at `width` without changing them; null ends it. */
-  previewWidth(width: number | null, ids: Iterable<string>): void;
+  /** Shows the objects `ids` as `look` makes them, without changing them; null ends it. */
+  showAs(look: ((o: BoardObject) => BoardObject) | null, ids?: Iterable<string>): void;
+  /** `o` as it shows now: with the look `showAs` gives it. */
+  shown(o: BoardObject): BoardObject;
   setOthers(others: Other[]): void;
   /** Calls `listener` after every frame that drew something. Returns a function to stop. */
   onDrawn(listener: () => void): () => void;
@@ -87,8 +93,10 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
   let sceneDirty = true;
   let liveDirty = true;
   let frame = 0;
-  /** The width the width control shows while it is dragged, and on what. */
-  let widthShown: { width: number; ids: Set<string> } | null = null;
+  /** The look a control shows before it is a change, such as a width while it is dragged, and on what. */
+  let shownAs: { look: (o: BoardObject) => BoardObject; ids: Set<string> } | null = null;
+
+  const shownNow = (o: BoardObject): BoardObject => (shownAs?.ids.has(o.id) ? shownAs.look(o) : o);
 
   const scene = makeCanvas();
   const live = makeCanvas();
@@ -97,6 +105,30 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
   const sceneCtx = scene.getContext("2d")!;
   // desynchronized lowers the delay between drawing and the screen where browsers support it.
   const liveCtx = (live.getContext("2d", { desynchronized: true }) ?? live.getContext("2d"))!;
+
+  /** Where pixels are read, so that reading does not make the scene slow to draw. */
+  let reader: CanvasRenderingContext2D | null = null;
+
+  /** The colour behind the canvas, which itself is see-through where nothing is drawn. */
+  function backdrop(): string {
+    for (let e: Element | null = container; e; e = e.parentElement) {
+      const color = getComputedStyle(e).backgroundColor;
+      if (color && color !== "transparent" && color !== "rgba(0, 0, 0, 0)") return color;
+    }
+    return "#ffffff";
+  }
+
+  function pixelsAt(x: number, y: number, reach: number): ImageData | null {
+    const [px, py] = [Math.floor((x - size.left) * size.dpr), Math.floor((y - size.top) * size.dpr)];
+    if (px < 0 || py < 0 || px >= scene.width || py >= scene.height) return null;
+    const side = 2 * reach + 1;
+    reader ??= Object.assign(document.createElement("canvas"), { width: side, height: side }).getContext("2d", { willReadFrequently: true })!;
+    if (reader.canvas.width !== side) reader.canvas.width = reader.canvas.height = side;
+    reader.fillStyle = backdrop();
+    reader.fillRect(0, 0, side, side);
+    reader.drawImage(scene, reach - px, reach - py);
+    return reader.getImageData(0, 0, side, side);
+  }
 
   function resize(): void {
     const rect = container.getBoundingClientRect();
@@ -149,9 +181,12 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
         board.objects.map((o) => replaced.get(o.id) ?? o).concat([...replaced.values()].filter((o) => !board.objects.some((b) => b.id === o.id))),
         measure,
       );
+      const fading = context.tool().fading?.();
       const drawIt = (shown: BoardObject, withoutText: boolean | Writing = false) => {
-        const o = widthShown && widthShown.ids.has(shown.id) ? rewidened(shown, widthShown.width) : shown;
+        const o = shownNow(shown);
+        sceneCtx.globalAlpha = fading?.has(o.id) ? FADED : 1;
         drawObject(sceneCtx, o, measure, withoutText, context.diagram, context.picture, view.zoom);
+        sceneCtx.globalAlpha = 1;
         if (isFrame(o)) drawFrameGrid(o);
       };
       const drawAll = (objects: readonly BoardObject[]) => {
@@ -179,7 +214,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       liveDirty = false;
       prepare(liveCtx);
       context.tool().preview(liveCtx);
-      drawSelection(liveCtx, board.objects, selection, context.keepFirst() ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom);
+      drawSelection(liveCtx, board.objects, selection, context.keepFirst() ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom, context.tool().hotHandle?.() ?? null);
       drawPointers();
     }
   }
@@ -270,16 +305,25 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
   }
 
   /** The visible grids of `frame` to snap to: its finest squares, from its top left corner, and
-   * the edges of its columns and rows (frames spec). */
+   * the edges and middles of its columns and rows, as far as they show (frames spec). */
   function frameGrids(frame: FrameObject): GridsAt {
     const { zoom } = context.view();
     const grids = shown(frame.grids);
     const steps = grids.flatMap((g) => (g.kind === "squares" ? [g.step] : []));
-    const edges = (kind: "columns" | "rows") =>
-      grids.flatMap((g) => (g.kind === kind ? bands(g, kind === "columns" ? frame.x : frame.y, kind === "columns" ? frame.w : frame.h).flat() : []));
+    const lines = (kind: "columns" | "rows"): BandLine[] => {
+      const { x, y, w, h } = frame;
+      const [start, length, from, to] = kind === "columns" ? [x, w, y, y + h] : [y, h, x, x + w];
+      return grids
+        .flatMap((g) => (g.kind === kind ? bands(g, start, length) : []))
+        .flatMap(([a, b]) => [
+          { at: a, kind: "edge", from, to },
+          { at: (a + b) / 2, kind: "middle", from, to },
+          { at: b, kind: "edge", from, to },
+        ]);
+    };
     return {
       squares: steps.length ? { step: gridStep(Math.min(...steps), zoom), x: frame.x, y: frame.y } : null,
-      lines: { x: edges("columns"), y: edges("rows") },
+      lines: { x: lines("columns"), y: lines("rows") },
       reach: SNAP_REACH / zoom,
     };
   }
@@ -309,13 +353,14 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
     sceneChanged,
     liveChanged,
     visibleArea,
+    pixelsAt,
     gridFor,
-    previewWidth(width, ids) {
-      const next = width === null ? null : widthOf(width);
-      if (next === null && widthShown === null) return;
-      widthShown = next === null ? null : { width: next, ids: new Set(ids) };
+    showAs(look, ids = []) {
+      if (look === null && shownAs === null) return;
+      shownAs = look && { look, ids: new Set(ids) };
       sceneChanged();
     },
+    shown: shownNow,
     setOthers(next) {
       // A pointer that moved redraws only the live layer; the board waits for work in progress.
       if (progressChanged(others, next)) sceneDirty = true;

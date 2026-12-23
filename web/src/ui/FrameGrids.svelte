@@ -7,10 +7,10 @@
   // The layout grids of a frame, to add, change, hide and remove (frames spec, quick-bar spec
   // "Grids popover", inspector spec "Frame details"). Used by the Grids popover and the
   // inspector; each change gives the frame its whole new list, one step in the history.
-  import { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, GRID_STEPS, withKind, type Engine, type GridAlign, type GridKind, type LayoutGrid } from "../engine";
+  import { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, GRID_STEPS, opacityOf, opaque, withKind, withOpacity, type Engine, type GridAlign, type GridKind, type LayoutGrid } from "../engine";
   import Button from "./Button.svelte";
-  import ChoiceRow from "./ChoiceRow.svelte";
-  import { LINE_COLORS } from "./styleLists";
+  import ColorChoice from "./ColorChoice.svelte";
+  import { lineColors } from "./styleLists";
 
   let { engine, frame }: { engine: Engine; frame: { id: string; grids: readonly LayoutGrid[] } } = $props();
 
@@ -32,6 +32,13 @@
 
   function change(i: number, next: LayoutGrid): void {
     setGrids(frame.grids.map((g, j) => (j === i ? next : g)));
+  }
+
+  /** `grid` in `color`; how much that lets through is the grid's own opacity, in whole percent. */
+  const coloured = (grid: LayoutGrid, color: string): LayoutGrid => ({ ...grid, color: opaque(color), opacity: Math.round(opacityOf(color) * 100) / 100 });
+
+  function preview(i: number, color: string | null): void {
+    engine.previewFrame([frame.id], color === null ? null : { grids: frame.grids.map((g, j) => (j === i ? coloured(g, color) : g)) });
   }
 
   function toggle(i: number): void {
@@ -96,7 +103,7 @@
         <Button class="ui-icon-btn ui-small" tip={{ label: "Remove grid" }} icon="minus" iconSize={15} onclick={() => setGrids(frame.grids.filter((_, j) => j !== i))} />
       </div>
       <div class="look">
-        <ChoiceRow look="swatches" label="Grid colour" items={LINE_COLORS} selected={grid.color} onpick={(color) => change(i, { ...grid, color })} />
+        <ColorChoice label="Grid colour" more="More grid colours" opacityApart items={lineColors()} value={withOpacity(grid.color, grid.opacity)} onpick={(color) => change(i, coloured(grid, color))} onpreview={(color) => preview(i, color)} />
         <input class="ui-field opacity" type="number" inputmode="numeric" aria-label="Opacity" value={Math.round(grid.opacity * 100)} onchange={(e) => setOpacity(i, e.currentTarget)} /><span class="unit">%</span>
       </div>
       {#if grid.kind === "squares"}

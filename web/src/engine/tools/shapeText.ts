@@ -82,7 +82,7 @@ export class ShapeWriter implements Tool {
       width: `${area.w * view.zoom}px`,
       height: `${Math.ceil(blockHeight(Math.max(1, lines.length), size) * view.zoom) + 1}px`,
       fontSize: `${size * view.zoom}px`,
-      color: shape.color,
+      color: shape.textColor ?? shape.color,
       textAlign: alignOf(shape),
     });
     editing.field.placed();

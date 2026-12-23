@@ -3,12 +3,13 @@
 // operation is recorded when it closes, so undo sees one step (design of add-sticky-notes).
 import { toScreen } from "../camera";
 import { newId } from "../ids";
-import { fitNote, NOTE_PADDING, NOTE_SIZE } from "../note";
+import { fitNote, noteTextColor, NOTE_PADDING, NOTE_SIZE } from "../note";
 import { snapBox } from "../snap";
 import { remarked } from "../style";
 import { LINE_HEIGHT } from "../text";
 import type { NoteObject } from "../types";
 import { EditField } from "./field";
+import { NEW_NOTE } from "./pointers";
 import { TextWatch } from "./textWatch";
 import type { Point } from "./tool";
 import { WritingTool } from "./writing";
@@ -24,6 +25,12 @@ interface Editing {
 
 export class NoteTool extends WritingTool {
   private editing: Editing | null = null;
+
+  protected readonly newCursor = NEW_NOTE;
+
+  protected openedAt(p: Point): NoteObject | null {
+    return this.topmost("note", p, 0);
+  }
 
   protected writing(): boolean {
     return this.editing !== null;
@@ -89,7 +96,7 @@ export class NoteTool extends WritingTool {
       width: `${(note.w - 2 * NOTE_PADDING) * view.zoom}px`,
       height: `${Math.ceil(blockHeight * view.zoom) + 1}px`,
       fontSize: `${size * view.zoom}px`,
-      color: "#1e1e1e",
+      color: noteTextColor(note),
       // The source of a Markdown note shows aligned left, as its formatted text does.
       textAlign: note.markdown ? "left" : "center",
     });
@@ -99,7 +106,7 @@ export class NoteTool extends WritingTool {
   /** Opens the note at `p`, or a new one there. */
   open(p: Point): void {
     const objects = this.ctx.board.objects;
-    const original = this.topmost("note", p, 0);
+    const original = this.openedAt(p);
     let id: string;
     if (original) {
       id = original.id;

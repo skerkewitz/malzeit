@@ -1,0 +1,79 @@
+# copy-style Specification
+
+## Purpose
+
+Making objects look like another one: copying the style of an object, without its place, size or text, and
+pasting all or parts of it onto others.
+
+## ADDED Requirements
+
+### Requirement: Copy a style
+Ctrl+Shift+C (Command for Ctrl on macOS) and Copy style SHALL keep the style of the selected objects: line
+colour, width, line style, heads, route, fill, corners, text size and note colour, defaults included. Of
+several objects it SHALL keep what those that have an attribute share. The clipboard SHALL stay as it is. The
+style SHALL stay until another is copied or the page is closed. Objects without a style, such as an image,
+SHALL give a notice and leave the style copied before.
+
+#### Scenario: The clipboard stays
+- **WHEN** the user copies a note, then the style of a rectangle, and presses Ctrl+V
+- **THEN** the board has a second note
+
+#### Scenario: Style of several
+- **WHEN** the user copies the style of a red rectangle 3 wide and a red rectangle 8 wide and pastes it onto a black line 1 wide
+- **THEN** the line is red and still 1 wide
+
+#### Scenario: Nothing to copy
+- **WHEN** a frame is selected and the user presses Ctrl+Shift+C
+- **THEN** a notice says that there is no style to copy
+
+### Requirement: Paste a style
+Ctrl+Shift+V and Paste style SHALL give each selected object the copied attributes it has itself and leave out
+the rest, as one change. A connector's line style and a shape's outline style SHALL count as one attribute.
+Locked objects SHALL stay as they are, new objects SHALL look as before, and a shape with a meaning SHALL keep
+its corners. When nothing fits, or no style is copied, a notice SHALL say so.
+
+#### Scenario: From arrow to arrow
+- **WHEN** the user copies the style of a red dashed line 6 wide without heads and pastes it onto a black arrow
+- **THEN** the arrow is red, dashed, 6 wide and has no head, and its text and ends are as before
+
+#### Scenario: From an arrow to a shape
+- **WHEN** the user copies the style of a red dashed arrow and pastes it onto a rectangle filled light blue
+- **THEN** the rectangle's outline is red and dashed, and its fill is still light blue
+
+#### Scenario: Undo a paste
+- **WHEN** the user pastes a style onto three objects and presses Ctrl+Z
+- **THEN** all three look as before
+
+#### Scenario: Nothing fits
+- **WHEN** the user copies the style of a note and pastes it onto an arrow
+- **THEN** the arrow is unchanged, and a notice says that nothing of the style fits
+
+#### Scenario: Nothing copied yet
+- **WHEN** the user presses Ctrl+Shift+V with a rectangle selected before any style was copied
+- **THEN** a notice says how to copy one
+
+#### Scenario: In a text
+- **WHEN** a style is copied and the user presses Ctrl+Shift+V while writing in a note
+- **THEN** the note's colour stays, and the browser pastes the clipboard's text
+
+### Requirement: Choose what to paste
+Ctrl+Shift+Alt+V and Paste parts of style… SHALL list the attributes a paste would change, each with its old
+value, "Mixed" where the objects differ, and its new one, all ticked. Enter or Paste SHALL paste what is ticked
+as one change. Escape, Cancel, a press elsewhere and another selection SHALL close the list and change nothing.
+When nothing would change, a notice SHALL say so.
+
+#### Scenario: Only the colour
+- **WHEN** the user copies the style of a red line 6 wide, opens the list for a black arrow, unticks all but Line colour and presses Enter
+- **THEN** the arrow is red, and its width and head are as before
+
+#### Scenario: What the list shows
+- **WHEN** a red rectangle 6 wide was copied and the list opens for a black rectangle and a blue one, both 6 wide
+- **THEN** it shows Line colour from Mixed to Red, and no width
+
+#### Scenario: Escape closes the list
+- **WHEN** the list is open and the user presses Escape
+- **THEN** it closes, nothing has changed, and the objects are still selected
+
+#### Scenario: Alike already
+- **WHEN** the user opens the list for the object whose style was just copied
+- **THEN** no list opens, and a notice says that it looks like the style already

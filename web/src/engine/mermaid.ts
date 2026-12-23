@@ -5,6 +5,7 @@
 import { FONT_FAMILY } from "./text";
 import type { Box } from "./box";
 import type { MermaidObject } from "./types";
+import type { FlowModel } from "./flowchart";
 import { isMindmap, mindmapColors, paletteVariables } from "./mindmapSettings";
 
 /** The longest source malzeit takes, as long as Mermaid itself draws. */
@@ -70,6 +71,8 @@ export type DiagramState = { kind: "pending" } | { kind: "drawn"; drawing: Drawi
 export interface MermaidApi {
   render(id: string | undefined, text: string, options?: { config?: object }): Promise<{ svg: string }>;
   parse(text: string): Promise<unknown>;
+  /** What the parser of the diagram's type makes of `text`. */
+  prepare(text: string, options?: { config?: object }): Promise<{ parse: unknown; config: { theme?: string } }>;
 }
 
 let loading: Promise<MermaidApi> | null = null;
@@ -177,6 +180,19 @@ export class Diagrams {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  /** What Mermaid's parser reads in the flowchart `source`, and whether it asks for a theme of its own;
+   * null when it cannot be read. */
+  async flowchart(source: string): Promise<{ model: FlowModel; themed: boolean } | null> {
+    try {
+      const mermaid = await this.load();
+      const [{ parse }, said] = await Promise.all([mermaid.prepare(source, { config: configFor(source) }), mermaid.parse(source)]);
+      const { config = {} } = said as { config?: { theme?: unknown; themeVariables?: unknown } };
+      return { model: (parse as { model: FlowModel }).model, themed: config.theme !== undefined || config.themeVariables !== undefined };
+    } catch {
+      return null;
     }
   }
 

@@ -70,6 +70,11 @@ class ReleaseZipTest(unittest.TestCase):
             "server/run.py",
             "server/malzeit_server/__init__.py",
             "server/malzeit_server/rooms.py",
+            "agent/malzeit-room/SKILL.md",
+            "agent/malzeit-room/room.py",
+            "agent/malzeit-room/board.py",
+            "agent/malzeit-room/objects.py",
+            "agent/malzeit-room/objects.json",
             "web/dist/index.html",
             "web/dist/assets/app.js",
         ]:

@@ -1,4 +1,4 @@
-"""Tests that the Python of server/ and dev/ stays inside what Python 3.9 reads (CLAUDE.md,
+"""Tests that the Python of server/, dev/ and agent/ stays inside what Python 3.9 reads (CLAUDE.md,
 "Code layout"), whatever Python runs the tests.
 
 The parser is asked for the grammar of 3.9, which refuses `match`, `except*`, the `type`
@@ -15,7 +15,7 @@ import os
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-FOLDERS = ["server", "dev"]
+FOLDERS = ["server", "dev", "agent"]
 OLDEST = (3, 9)
 
 
@@ -60,6 +60,7 @@ class Python39Test(unittest.TestCase):
         names = [os.path.relpath(path, ROOT).replace(os.sep, "/") for path in python_files()]
         self.assertIn("server/run.py", names)
         self.assertIn("dev/package.py", names)
+        self.assertIn("agent/malzeit-room/room.py", names)
 
     def test_every_file_is_python_3_9_grammar(self):
         for path in python_files():

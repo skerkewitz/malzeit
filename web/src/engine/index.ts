@@ -5,6 +5,8 @@ export { DIAGRAM_TYPES } from "./diagramTypes";
 export { MIN_TO_ALIGN, MIN_TO_DISTRIBUTE, type AlignCommand } from "./align";
 export type { ArrangeCommand } from "./arrange";
 export type { StyleChanges } from "./commands";
+export { hasStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
+export { notForBoard } from "./boardEvents";
 export {
   createEngine,
   type Area,
@@ -30,18 +32,21 @@ export {
   type Picture,
   type PictureSettings,
 } from "./picture";
+export { DEFAULT_PALETTE, inPaletteOf, MAX_COLOR_NAME, MAX_OWN_COLORS, ownPaletteColors, paletteRows, withBuiltIns, withoutPaletteColor, withPaletteColor, type NamedColor } from "./boardPalette";
+export { channelsOf, colorIn, opacityOf, opaque, withOpacity } from "./color";
 export { definitionOf } from "./objects";
 export { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type RecognitionSettings } from "./recognize";
 export { DEFAULT_PEN, PEN_LIMITS, type PenSettings } from "./smoothing";
 export { GRID_STEPS, isObject, newBoard, type Grid } from "./grid";
-export { cornersOf, DEFAULT_TEXT_SIZE, entryOf, FILL_COLORS, MAX_RADIUS, OUTLINE_STYLES, RADII, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES } from "./shapes";
-export { COLORS, DASH_STYLES, DEFAULT_STYLE, HEAD_SHAPES, NOTE_COLORS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS } from "./style";
+export { cornersOf, DEFAULT_TEXT_SIZE, entryOf, MAX_RADIUS, meaningOf, MORE_SHAPES, OUTLINE_STYLES, RADII, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES } from "./shapes";
+export { COLORS, DASH_STYLES, DEFAULT_STYLE, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, TEXT_COLORS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS } from "./style";
 export type { TextConflict } from "./tools/textWatch";
 export type { ConnectChoice } from "./tools/dots";
 export type { ToolName } from "./tools/tool";
 export type { Drawing } from "./mermaid";
-export { canSetColors, isMindmap, mindmapColors, mindmapPalette, ownColors, setColors, setOwnColors, setPaletteColor, type MindmapColors } from "./mindmapSettings";
+export type { DrawnFlowchart, FlowchartLosses } from "./flowchart";
+export { canSetColors, isFlowchart, isMindmap, mindmapColors, mindmapPalette, ownColors, setColors, setOwnColors, setPaletteColor, type MindmapColors } from "./mindmapSettings";
 export { MAX_FRAME_NAME } from "./objects/frame";
 export { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, withKind, type GridAlign, type GridKind, type LayoutGrid } from "./layoutGrid";
-export type { BoardEntry, BoardObject, DashStyle, HeadShape, Route, OutlineStyle, ShapeEntry, ShapeObject, TextAlign, TextFit, View } from "./types";
+export type { BoardEntry, BoardObject, DashStyle, HeadShape, Route, OutlineStyle, PaletteEntry, ShapeEntry, ShapeObject, TextAlign, TextFit, View } from "./types";
 export { IMAGE_FITS } from "./objects/image";

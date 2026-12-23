@@ -82,7 +82,13 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
       case "shape":
         // The left end of the middle line is on the outline of every kind the fixtures have.
         expect(await shows(board, await at(n.x, n.y + n.h / 2), String(o.color)), `${o.shape} ${o.id}`).toBe(true);
-        if (o.fill) expect(await board.colorAt(...(await at(n.x + n.w / 4 + 4, n.y + n.h / 2)), 0), `fill of ${o.id}`).toBe(o.fill);
+        if (o.fill) {
+          const [x, y] = await at(n.x + n.w / 4 + 4, n.y + n.h / 2);
+          // From format 17 a fill can let the board through: then it is only as much ink as its opacity.
+          const fill = String(o.fill);
+          if (fill.length === 9) expect(Math.abs((await board.ink(x, y, 0)) - parseInt(fill.slice(7), 16)), `fill of ${o.id}`).toBeLessThan(8);
+          else expect(await board.colorAt(x, y, 0), `fill of ${o.id}`).toBe(fill);
+        }
         if (o.text) expect(await board.ink(...(await at(n.x + n.w / 2, n.y + n.h / 2)), 12), `text of ${o.id}`).toBeGreaterThan(100);
         break;
       case "text":

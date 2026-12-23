@@ -7,10 +7,11 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 [short links](#short-links-for-a-demo).
 
 **State:** prototype. You can draw with a pen, lines, arrows, text and six plain shapes (rectangle,
-ellipse, diamond, rounded box, cylinder, cloud), seven shapes that say what they stand for (start / end, step,
+ellipse, diamond, rounded box, cylinder, cloud), eight further flowchart shapes such as hexagon, parallelogram and
+trapezoid, seven shapes that say what they stand for (start / end, step,
 decision, person, system, data store, document), squares and circles that keep their proportions,
 with a fill, a dashed or dotted outline, rounded corners of any radius on rectangles, and text inside,
-let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, bend them through as many control points as needed and write on them, select, move, resize, copy
+let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with nine kinds of head and a solid, dashed or dotted line, bend them through as many control points as needed and write on them, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
 contains and what the second will add, `docs/ui-philosophy.md` how its controls are arranged.
@@ -46,8 +47,8 @@ below is for a server that stays up and that a team shares.
 
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
 drag with the left mouse button. A tool stays active until you pick another. While the pen, the
-shape tool or the connector tool is active, a row below the toolbar shows its choices: the six
-colours, the width and the recognition switch for the pen, the shapes, with a meaning and plain, and Line, Arrow
+shape tool or the connector tool is active, a row below the toolbar shows its choices: six
+colours and a button for all others, the width and the recognition switch for the pen, the shapes, with a meaning and plain, and Line, Arrow
 and the three routes for connectors, with seven words to put on the arrow just drawn. The menu at the
 top left opens, saves and exports boards, inserts a legend, explains what shapes mean, starts a new one and shows malzeit's version, next to the board's name; zoom
 undo and the switches for grid and snapping are at the bottom left, and the inspector on the right shows everything about the
@@ -58,13 +59,13 @@ selection.
 | `V` | Select | On an object: moves it, or the whole selection. On empty space: selects what lies inside the box; with Alt held, inside a lasso |
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
-| `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar |
-| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, or Square or Circle, which draw equal sides without Shift; `R` keeps the last one |
+| `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it, and one drawn to the edge or the name of a frame to the frame; what an end will stick to is highlighted, for the start already before you press. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar |
+| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, Square or Circle, which draw equal sides without Shift, or one of eight further shapes for flowcharts; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
 | `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do. After an arrow between two objects, one click in the tool's row puts a word on it, such as "calls" or "reads", and Enter opens it for a word of your own; Word in the quick bar does it for any line or arrow. An arrow starts at whoever acts: "Service reads Database" points to the database |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note. New notes read Markdown: while writing, Ctrl+B and Ctrl+I mark the selection bold or italic, and Enter in a list starts the next item |
-| `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline |
+| `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline. What a click would remove is faint while the pointer is on it |
 
 The switch at the end of the toolbar, also in the pen's row, turns shape recognition on and off; the browser remembers it. While
 it is on, a pen stroke that looks like a line, an arrow, a rectangle or an ellipse becomes that
@@ -78,13 +79,14 @@ you drew it. With pen strokes selected, Tidy up in the inspector turns those tha
 shapes into shapes, as one change, whether recognition is on or not.
 
 To write in a shape, double-click it with Select, or select it and press Enter. The text sits
-in the middle of the shape in its outline colour. In the inspector it can shrink to fit (the
+in the middle of the shape in its outline colour, until you give it one of its own with Text colour in the
+inspector or the quick bar, such as white on a dark fill. In the inspector it can shrink to fit (the
 default), make the shape grow downwards, or run out of the shape. Its text is centred,
 or aligned left when the inspector says so. The inspector and the quick
 bar also change a selected shape's kind and fill; the inspector its outline style and text size.
 Seven shapes have a meaning. Start / end, Step and Decision say what happens; Person, System, Data store and
 Document say what exists. The meaning is saved with the shape and shown when it is selected. Picking a
-plain shape, or other corners, takes it away. A shape needs no meaning: `R` starts with the plain rectangle.
+plain shape, or other corners, takes it away, as the tooltip of the corners says. A shape needs no meaning: `R` starts with the plain rectangle.
 What shapes mean, in the menu at the top left, explains each of them and the words for arrows with an example.
 Insert legend puts a legend of those used on the board below the drawing, for whoever gets the exported
 picture. It is made once: after using another meaning, delete it and insert it again.
@@ -102,13 +104,14 @@ near the middle it snaps there unless Ctrl is held. The texts at the ends place 
 the line. All three share the line's colour, a text size and the Markdown switch in the inspector.
 
 Every board is saved in the newest file format, so an older malzeit may refuse a board a newer one saved:
-0.9.1 and older do not open boards of 0.10.0. A newer malzeit opens the boards of every older one.
+0.10.0 and older do not open boards of 0.11.0. A newer malzeit opens the boards of every older one.
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
 proportions; a text or diagram always keeps them, and so does a shape, image or note with Keep
 proportions ticked in the inspector), or the handle at an end of a single selected line or
-arrow to move that end. Dragging the small handle in the middle of a segment of a selected line or
+arrow to move that end; on an arrow connected to the middle of a shape, take it by its head. A click on a
+connected arrow selects it, and only then does a drag of its line bend it. The mouse pointer shows what a drag would do. Dragging the small handle in the middle of a segment of a selected line or
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
 segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
 so that an elbow can go round something, and lining a segment up with the next parallel one joins
@@ -119,7 +122,10 @@ Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between
 from the Windows clipboard history (Windows+V); a paste lands under the pointer, and text
 from another program becomes a text, or a diagram if Mermaid reads it as one. Ctrl+D
 duplicates the selection: the copies go 40 units to the right of it and are selected, so
-pressing it again makes a row, and the clipboard keeps what it had. The stuck end of a line or arrow follows its object when
+pressing it again makes a row, and the clipboard keeps what it had. Ctrl+Shift+C copies the style
+of the selection, its colours, width, line style, heads and so on, and Ctrl+Shift+V gives other objects as much
+of it as they can take, also of another type; Ctrl+Shift+Alt+V first lists what would change, so that
+you can leave parts out. The stuck end of a line or arrow follows its object when
 that is moved or resized, and lets go when the end is dragged off it or the line is moved with
 other objects but without it. Dragging a stuck line or arrow on its own bends it instead of
 moving it, so a slip of the mouse never tears it off.
@@ -130,7 +136,8 @@ back out. Page Up brings the selection to the front and Page Down sends it to th
 it goes one step, past the next object it overlaps. Ctrl+Shift+L locks the selection: it can then
 not be moved, changed, erased or deleted, and a drag that starts on it draws a selection box, so
 one can work on top of a pasted screenshot. A click still selects a locked object, alone, to unlock
-it with the same key or with Unlock. In a room everyone can unlock.
+it with the same key or with Unlock. A group is locked as a whole, so with one of its objects picked the
+command is called Lock group. In a room everyone can unlock.
 
 What you move, resize or draw as a shape snaps to the edges and middles of the objects in view, and
 thin lines show what is in line. A pen stroke counts as the box around it, and small ones, such as
@@ -143,22 +150,41 @@ Alt+W, V and S for top, middle and bottom. With three or more, Alt+Shift+H and A
 gaps between them equal. With "Keep first in place" switched on there, the object you clicked first
 stays where it is, marked by a thicker frame, and the ones you add with Shift+click come to it. Arrows that stick to something follow.
 
-`F` draws a frame: a named area below everything else that takes in what lies in it. What is put down
+`F` draws a frame: a named area below everything else that takes in what lies in it, highlighted while you draw or resize the frame. What is put down
 with its middle in a frame belongs to it and goes along when the frame is moved, copied, exported or
-deleted. Pick a frame by its title or its edge; inside it you work as on the empty board. A
+deleted; Delete says so in its name. Pick a frame by its title or its edge; inside it you work as on the empty board. A
 double-click on the title or Enter renames it. Remove frame in More, or Ctrl+Shift+G, takes away the
 frame and leaves what was in it. Each frame has layout grids of its own, as in Figma: squares,
-columns and rows, each with its own colour, which can be hidden. Grids in the frame's quick bar, or
+columns and rows, each with its own colour and opacity, which can be hidden. Grids in the frame's quick bar, or
 the inspector, adds and changes them. Inside the frame they replace the board's grid, and what is
-moved, resized or drawn there snaps to the edges of the columns and rows.
+moved, resized or drawn there snaps to the edges of the columns and rows. What you move, and the loose
+end of a connector, also snaps to their middles, so that rows work as lanes.
 
-With a drawing tool active, the inspector shows six colours and the width for what you draw next.
-With objects selected it shows theirs, and picking one changes them and what you draw next. The
+With a drawing tool active, the inspector shows six colours, a button for all others and the width for what you draw next.
+With objects selected it shows theirs, and picking one changes them and what you draw next.
+
+The button after the six colours opens a palette of 18, the colours you used last (they stay in your
+browser) and Custom…, a picker for any colour: a wheel, sliders for the brightness and the opacity,
+and fields for hex, RGB and HSL. The hex field also takes `#rgb` and `rgb(…)`, and a button copies its
+value. The loupe beside it takes a colour from the board, also from a screenshot pasted there: it shows the pixels under the
+mouse enlarged, a click takes the one in the middle, and the wheel still zooms. The board shows each colour while you try it. Closing the picker, with Escape or a press
+elsewhere, makes the last one a single change; Ctrl+Z before that takes it back. Lines, fills,
+notes, a mind map's colours and a frame's grids all use this picker.
+
+Each board has a palette of its own, saved in its file and the same for everyone in the room. "+" at the
+bottom of the picker adds the colour, with a name if you type one. Edit palette… renames colours and takes
+them out, malzeit's own as well; one button brings those back. Colours you add take the places of the ones
+you take out in the inspector's rows too. What is drawn already keeps its colour, and each change of the palette can be undone.
+
+On a dark note the text is white. Boards
+saved by this version open in malzeit 0.11.0 or later; older versions say that the file is too new.
+
+The
 width is a track of ten stops from 1 to 24, with the exact width beside it: click or drag to a
 stop, hold Shift for any width in steps of 0.1, or turn the wheel over it, or type a width from 0.5
 to 50. One drag is one change. Text has a size of its own, small, medium or large. While the note tool is active,
 or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
-green); picking one while a note is open recolours that note. Below them, Markdown and Plain
+green), again with a button for all others; picking one while a note is open recolours that note. Below them, Markdown and Plain
 say whether a note reads its text as Markdown: bold, italic, strikethrough, inline code,
 headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`) and links, aligned left.
 A link is `[text](address)` or a web address written out (`https://…` or `www.…`); only `http`,
@@ -183,7 +209,8 @@ Drag from a dot to another object to connect the two, or to the empty board to c
 at the end: the same again (Enter), a text, a note or a shape; Escape leaves the arrow as it is.
 The dots stay while you write, so you can go on to the next shape without Escape. The arrow looks
 like the last line or arrow you drew. While you drag an end near an object, the middles of its
-sides show, and the end snaps to one that is close; hold Ctrl to put it anywhere.
+sides and its centre show, and the end snaps to one that is close; hold Ctrl to put it anywhere. An
+arrow to the centre points at it from any direction and ends at the outline.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and the width (a text size for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
@@ -205,6 +232,9 @@ line. The editor numbers the lines, marks the one with the cursor and, in red, t
 message names, and colours keywords, names, texts, arrows and brackets, also in a diagram inside
 another one. Every diagram type Mermaid offers works, drawn in black and white in the board's font; a
 mind map can have colours.
+To arrange a flowchart by hand, choose Convert to shapes in the quick bar's More menu or in the
+inspector: its boxes, arrows and subgraphs are added beside the diagram as shapes, connectors and
+frames, with their texts and colours. The diagram stays, and a message says what could not be taken over.
 The inspector shows the source of the one selected diagram, to edit in place, with a button
 that opens the editor. The button in the inspector's header collapses it to a small bar at the
 top right, and the browser remembers that. When a new source draws larger or smaller, the diagram keeps its top left
@@ -212,6 +242,13 @@ corner and the scale you resized it to. Inserting a diagram is one change, and s
 of its source, from opening the editor to closing it. A copied diagram pastes into other
 programs as its source. A diagram loads nothing from outside: an image in a label shows as
 text, and links do nothing.
+
+A flowchart drawn with shapes and connectors becomes a Mermaid diagram with Convert to Mermaid in the
+quick bar's More menu, for a README, a wiki or a pull request. The diagram appears beside the shapes,
+which stay as they are. Mermaid arranges it anew: boxes, arrows, texts and colours are the same, the
+layout is not. Frames become subgraphs, and a sticky note is a box when a connector sticks to it. A
+shape or head Mermaid lacks, such as the cloud, becomes the nearest one. A notice says what was left
+out, for instance connectors that do not join two boxes, or pen strokes.
 
 A mind map is edited on the board, node by node, without touching its source: double-click it, or
 click Edit mind map in its quick bar. Its keys are also shown at the bottom while it is open:
@@ -235,11 +272,12 @@ Drag a node onto another to move it there. The quick bar holds the seven shapes 
 Mermaid still draws the map and decides where the nodes go, so a main branch can change sides when
 the map grows; the root stays where it is. What you do changes only the lines of the source it is
 about, and comments and settings stay. The inspector colours a mind map by depth or by main branch
-and lists the colours in use, to change one by one; they are kept in the diagram's source.
+and lists the colours in use, to change one by one with the same palette and picker; they are kept in the diagram's source.
 
 Ctrl+V with a picture on the clipboard, such as a screenshot, puts it on the board as an
 image under the pointer, at the size it had on screen and at most four fifths of what the
-canvas shows; picture files dropped on the page become images in a row from where they land.
+canvas shows; picture files dropped on the page become images in a row from where they land. While you drag
+files over the page, a line beside the pointer says what the drop will do.
 malzeit stores each picture once, however many images show it: scaled to at most 4 million
 pixels, as a PNG, or as a JPEG when the PNG is over 1 MB and the JPEG is smaller, and refused
 above 4 MB. A pasted picture that says it has more than 100 million pixels is refused before
@@ -325,6 +363,36 @@ the percentage between them to go back to 100%. Add
 `?tune` to the address for a panel that changes how strongly the pen smooths, how closely
 a stroke has to match a shape to be recognised, and how pictures are scaled and encoded, with
 the format and size the last picture got.
+
+## Let a coding agent draw with you
+
+A coding agent such as Claude Code can join a room as one more person. You ask it in its own window, for
+example "draw the states of the selection on the board" or "turn the note about the release into
+Markdown", and everyone in the room sees what it draws. malzeit itself holds no AI
+([ADR-6HYG7N48](docs/adr/6HYG7N48-a-coding-agent-joins-a-room-from-outside-through-a.md)).
+
+The folder `agent/malzeit-room` in the unpacked zip is all it needs, with Python 3.9 or later. For Claude Code, copy
+it to your skills:
+
+```bash
+mkdir -p ~/.claude/skills
+cp -r agent/malzeit-room ~/.claude/skills/
+```
+
+On Windows, copy it to `%USERPROFILE%\.claude\skills\malzeit-room`. Then start Claude Code anywhere, give it the
+room's link and say what you want. For another agent that can run commands, tell it to read `SKILL.md` in that folder.
+After an upgrade of malzeit copy the folder again: a room refuses a tool that is older than its board.
+
+The agent shows as "Claude (AI)" in the row of people. It can take back its own changes, and it leaves when you
+tell it to. Before you use it, know this:
+
+- **The board leaves your machine.** What the agent reads, handwriting and names included, goes to the company that
+  runs its model. It joins only rooms whose link you give it. Ask the others in the room, and
+  at work check that you may.
+- **It can do more than draw.** The tool changes only the board, but the agent runs on your machine with the rights
+  you gave it. Anyone in the room can write on the board, also a text meant to mislead an agent. The skill tells it to
+  take instructions only from you; that is a rule and no guard, so read what it asks permission for.
+- **It does not see the picture**, only the list of objects. Look at what it drew and tell it what to move.
 
 ## Run it as a shared server
 
@@ -489,13 +557,14 @@ MALZEIT_BENCHMARK=1 npx playwright test e2e/benchmark.spec.ts
                         # browser keeps them, panning speed
 cd ..
 python3 -m unittest discover -s server/tests -t server   # server tests
+python3 -m unittest discover -s agent/tests -t agent     # tests of the coding agent's tool
 python3 dev/check_adr.py                                 # decision records
 python3 dev/check_scenarios.py                           # scenarios without a browser test,
                                                          # tests without a scenario
 python3 dev/check_citations.py                           # comments that cite no requirement
 python3 dev/check_licences.py                            # licences of the packages in web/dist
 python3 dev/package.py                                   # the release zip from web/dist
-ruff check server dev                                    # Python lint (ruff.toml), if ruff
+ruff check server dev agent                              # Python lint (ruff.toml), if ruff
                                                          # is installed; CI always runs it
 ```
 
@@ -540,7 +609,9 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `release/` | The release zip `build.sh` packs (not in the repository) |
 | `server/` | The Python server (standard library only) and its tests |
 | `web/` | The browser app: `src/engine/` is the canvas engine in plain TypeScript, `src/ui/` the Svelte components around it, `tests/` the unit tests, `e2e/` the browser tests |
-| `testdata/rooms/` | Cases for the rules of a room as JSON: changes with the board they end with, and messages the server takes or refuses. The server's and the browser's tests both run them |
+| `agent/` | `malzeit-room/`, the tool and skill through which a coding agent joins a room, one folder that works on its own; `tests/`, its tests |
+| `testdata/objects/` | Objects malzeit draws and does not draw, as JSON. The browser's tests and those of the agent's tool both run them |
+| `testdata/rooms/` | Cases for the rules of a room as JSON: changes with the board they end with, and messages the server takes or refuses. The server's tests and the browser's run them, and those of the agent's tool run the changes |
 | `docs/vision.md` | The product: the problem, the users, the first and second version, open questions |
 | `docs/missing-features.md` | What malzeit lacks compared with Miro, Figma and Excalidraw, and what it should get |
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |

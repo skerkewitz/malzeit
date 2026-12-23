@@ -23,13 +23,13 @@ async function select(board: Board, x: number, y: number): Promise<void> {
 }
 
 function menu(board: Board): Locator {
-  return board.page.getByRole("menu", { name: "More" });
+  return board.page.getByRole("menu", { name: "More", exact: true });
 }
 
 /** Opens More in `bar` (the selection's bar by default) and picks `item`. */
 async function choose(board: Board, item: string, bar: Locator = board.quickBar()): Promise<void> {
-  await bar.getByRole("button", { name: "More" }).click();
-  await menu(board).getByRole("menuitem", { name: item }).click();
+  await bar.getByRole("button", { name: "More", exact: true }).click();
+  await menu(board).getByRole("menuitem", { name: item, exact: true }).click();
   await board.frame();
 }
 
@@ -43,17 +43,19 @@ async function lines(board: Board): Promise<string[]> {
 test("The items and their keys: clipboard, editing, arranging, Export… and Delete, in order", async ({ board }) => {
   await rect(board, 300, 300, 400, 400);
   await select(board, 300, 350);
-  await board.quickBar().getByRole("button", { name: "More" }).click();
+  await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
   expect(await lines(board)).toEqual([
     "Copy Ctrl+C",
     "Cut Ctrl+X",
     "Duplicate Ctrl+D",
+    "Copy style Ctrl+Shift+C",
     "Edit text Enter",
     "Bring to front PgUp",
     "Bring forward Shift+PgUp",
     "Send backward Shift+PgDn",
     "Send to back PgDn",
     "Lock Ctrl+Shift+L",
+    "Convert to Mermaid",
     "Export… Ctrl+Shift+E",
     "Delete Delete",
   ]);
@@ -65,7 +67,7 @@ test("Edit the texts of an arrow from the menu: an entry for each of the three",
   await board.press("a");
   await board.drag([[300, 300], [700, 300]]);
   await select(board, 450, 300);
-  await board.quickBar().getByRole("button", { name: "More" }).click();
+  await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
   expect(await lines(board)).toEqual(expect.arrayContaining(["Edit text Enter", "Edit text at start", "Edit text at end"]));
   await menu(board).getByRole("menuitem", { name: "Edit text at start" }).click();
   await page.keyboard.type("1");
@@ -83,7 +85,7 @@ test("Edit source in the menu: a diagram has Edit source and no Edit text, and i
   await expect(editor).toBeVisible();
   await board.press("Escape");
   await expect(editor).toBeHidden();
-  await board.quickBar().getByRole("button", { name: "More" }).click();
+  await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
   expect(await lines(board)).toContain("Edit source");
   expect((await lines(board)).join()).not.toContain("Edit text");
   await menu(board).getByRole("menuitem", { name: "Edit source" }).click();
@@ -178,13 +180,13 @@ test("Close the menu: Escape closes it, and the rectangle stays selected on the 
   await rect(board, 300, 300, 400, 400);
   await select(board, 300, 350);
   const [r] = await board.objects();
-  await board.quickBar().getByRole("button", { name: "More" }).click();
+  await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
   await expect(menu(board)).toBeVisible();
   await board.press("Escape");
   await expect(menu(board)).toHaveCount(0);
   expect(await board.selection()).toEqual([r.id]);
   // A click outside closes it too, without choosing.
-  await board.quickBar().getByRole("button", { name: "More" }).click();
+  await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
   await board.page.getByRole("button", { name: "Main menu" }).click();
   await expect(menu(board)).toHaveCount(0);
   expect(await board.objects()).toHaveLength(1);

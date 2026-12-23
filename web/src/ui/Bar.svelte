@@ -9,7 +9,7 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { ARROW_RULE, ARROW_WORDS, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
+  import { ARROW_RULE, ARROW_WORDS, hasStyle, isFlowchart, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
@@ -19,6 +19,7 @@
   import { KEYS, keyLabel } from "./keys";
   import LinkLine from "./LinkLine.svelte";
   import MoreMenu, { type MoreItem } from "./MoreMenu.svelte";
+  import type { StyleAction } from "./copiedStyle";
   import StyleControls from "./StyleControls.svelte";
   import { objectsStyle } from "./styleChoice";
   import { tooltip } from "./tooltip.svelte";
@@ -39,8 +40,11 @@
     onpinpopover,
     onshowpinned,
     oneditor,
+    onconvert,
     onmindmap,
     onexport,
+    onstyle,
+    ontomermaid,
   }: {
     engine: Engine;
     state: EngineState;
@@ -64,10 +68,17 @@
     /** Brings the pinned popover of image or frame `id` to the front. */
     onshowpinned: (id: string) => void;
     oneditor: (id: string) => void;
+    /** Adds the flowchart of the diagram `id` as shapes beside it. */
+    onconvert: (id: string) => void;
     /** Opens the mind map editor of the diagram `id`. */
     onmindmap: (id: string) => void;
     /** Opens the export dialog for the selection, as Ctrl+Shift+E does. */
     onexport: () => void;
+    /** Copies the style of the objects `ids`, or pastes the copied one onto them, as the keys do for
+     * the selection. */
+    onstyle: (what: StyleAction, ids: string[]) => void;
+    /** Makes a Mermaid flowchart of the objects `ids` beside them. */
+    ontomermaid: (ids: string[]) => void;
   } = $props();
 
   const POPOVER_WIDTH = 260;
@@ -127,7 +138,7 @@
   }
 
   // --- the More menu (quick-bar spec, "The More menu") ---------------------------------------
-  // Clipboard actions first, then editing, then arranging, then export, and Delete last; actions
+  // Clipboard actions first, then editing, then arranging, then Convert to Mermaid and Export…, and Delete last; actions
   // to come on a selection join the group they belong to (ui-philosophy). Locked objects have
   // only what does not change them, and Unlock.
 
@@ -137,6 +148,16 @@
    * selection follows. */
   const arrange = (command: ArrangeCommand) => () => (live ? engine.arrange(command) : engine.arrange(command, ids));
 
+  /** What Delete, Lock and Unlock are called, which says when they reach more than what is selected
+   * (quick-bar spec, "Actions that reach further"). */
+  let deleting = $derived.by(() => {
+    if (!info.selection.contents) return "Delete";
+    if (!info.selection.onlyFrames) return "Delete with frame contents";
+    return objects.length > 1 ? "Delete frames and contents" : "Delete frame and contents";
+  });
+  let locking = $derived(info.selection.partOfGroup ? "Lock group" : "Lock");
+  let unlocking = $derived(info.selection.partOfGroup ? "Unlock group" : "Unlock");
+
   let more: MoreItem[] = $derived.by(() => {
     const only = objects.length === 1 ? objects[0] : null;
     const writable = only && (only.type === "shape" || only.type === "note" || only.type === "text") ? only.id : null;
@@ -145,8 +166,17 @@
     const copy: MoreItem = { label: "Copy", icon: "copy", keys: keyLabel("Ctrl+C"), group: 0, run: () => engine.copyObjects(ids, false) };
     const duplicate: MoreItem = { label: "Duplicate", icon: "duplicate", keys: keyLabel("Ctrl+D"), group: 0, run: () => engine.duplicate(ids) };
     const toFile: MoreItem = { label: "Export\u2026", icon: "export", keys: KEYS.export, group: 3, run: exportThese };
-    if (locked) return [copy, duplicate, { label: "Unlock", icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, toFile];
-    const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate];
+    // Both leave the objects as they are, so locked ones have them too.
+    const output: MoreItem[] = engine.hasFlowchart(ids) ? [{ label: "Convert to Mermaid", icon: "mermaid", keys: "", group: 3, run: () => ontomermaid(ids) }, toFile] : [toFile];
+    const copyStyle: MoreItem[] = objects.some(hasStyle) ? [{ label: "Copy style", icon: "pipette", keys: KEYS.copyStyle, group: 0, run: () => onstyle("copy", ids) }] : [];
+    if (locked) return [copy, duplicate, ...copyStyle, { label: unlocking, icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, ...output];
+    const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate, ...copyStyle];
+    if (copyStyle.length && es.styleCopied) {
+      items.push(
+        { label: "Paste style", icon: "brush", keys: KEYS.pasteStyle, group: 0, run: () => onstyle("paste", ids) },
+        { label: "Paste parts of style\u2026", icon: "listChecks", keys: KEYS.chooseStyle, group: 0, run: () => onstyle("choose", ids) },
+      );
+    }
     if (writable) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(writable) });
     if (only?.type === "connector") {
       const { id } = only;
@@ -158,6 +188,7 @@
     }
     if (diagram && isMindmap(diagram.source)) items.push({ label: "Edit mind map", icon: "mermaid", keys: "", group: 1, run: () => onmindmap(diagram.id) });
     if (diagram) items.push({ label: "Edit source", icon: "code", keys: "", group: 1, run: () => oneditor(diagram.id) });
+    if (diagram && !diagram.error && isFlowchart(diagram.source)) items.push({ label: "Convert to shapes", icon: "shapes", keys: "", group: 1, run: () => onconvert(diagram.id) });
     if (frame) items.push({ label: "Rename", icon: "edit", keys: KEYS.rename, group: 1, run: () => engine.writeText(frame.id) });
     if (info.selection.groupable) items.push({ label: "Group", icon: "group", keys: KEYS.group, group: 2, run: arrange("group") });
     if (info.selection.grouped) items.push({ label: "Ungroup", icon: "ungroup", keys: KEYS.ungroup, group: 2, run: arrange("ungroup") });
@@ -167,9 +198,9 @@
       { label: "Bring forward", icon: "forward", keys: KEYS.forward, group: 2, run: arrange("forward") },
       { label: "Send backward", icon: "backward", keys: KEYS.backward, group: 2, run: arrange("backward") },
       { label: "Send to back", icon: "back", keys: KEYS.back, group: 2, run: arrange("back") },
-      { label: "Lock", icon: "lock", keys: KEYS.lock, group: 2, run: arrange("lock") },
-      toFile,
-      { label: "Delete", icon: "trash", keys: KEYS.delete, group: 4, run: () => engine.deleteObjects(ids) },
+      { label: locking, icon: "lock", keys: KEYS.lock, group: 2, run: arrange("lock") },
+      ...output,
+      { label: deleting, icon: "trash", keys: KEYS.delete, group: 4, run: () => engine.deleteObjects(ids) },
     );
     return items;
   });
@@ -268,9 +299,9 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <span class="ui-grip" {@attach tooltip(() => ({ label: "Drag to move" }))} onpointerdown={(e) => grab(e, bar, area, onmove)}><Icon name="grip" size={14} /></span>
     {#if locked}
-      <Button class="ui-text-btn" tip={{ label: "Unlock", key: KEYS.lock, detail: "Locked objects cannot be changed" }} icon="unlock" iconSize={14} text="Unlock" onclick={arrange("unlock")} />
+      <Button class="ui-text-btn" tip={{ label: unlocking, key: KEYS.lock, detail: "Locked objects cannot be changed" }} icon="unlock" iconSize={14} text={unlocking} onclick={arrange("unlock")} />
     {:else}
-      <StyleControls choice={style} layout="bar" colorMenu onchange={restyle} onpreview={(w) => engine.previewWidth(w, ids)} />
+      <StyleControls choice={style} layout="bar" colorMenu onchange={restyle} onpreview={(changes) => engine.previewStyle(changes, ids)} />
       {#if style.onlyConnectors}
         <ChoiceMenu label="Word" tip={{ label: "Word on the line", detail: ARROW_RULE }} items={words} selected={word} onpick={pickWord} triggerClass="ui-text-btn">
           {#snippet trigger()}Word<Icon name="chevronDown" size={10} />{/snippet}
@@ -327,7 +358,9 @@
       {/if}
       {#if style.kind || info.diagram || image || info.frame}<span class="ui-divider"></span>{/if}
       {#if aligning.length}<MoreMenu items={aligning} option={{ label: KEEP_FIRST.label, on: es.keepFirst, set: (on) => engine.setKeepFirst(on) }} label="Align" icon="align" tip={{ label: "Align", detail: "Lines the objects up or spaces them evenly" }} />{/if}
-      <Button class="ui-icon-btn ui-small" tip={{ label: "Delete", key: KEYS.delete }} icon="trash" iconSize={15} onclick={() => engine.deleteObjects(ids)} />
+      <!-- Spelled out for frames alone, whose bar has the room. -->
+      {const inWords = $derived(info.selection.contents && info.selection.onlyFrames)}
+      <Button class={inWords ? "ui-text-btn" : "ui-icon-btn ui-small"} tip={{ label: deleting, key: KEYS.delete }} icon="trash" iconSize={15} text={inWords ? deleting : undefined} onclick={() => engine.deleteObjects(ids)} />
     {/if}
     <MoreMenu items={more} />
     <Button

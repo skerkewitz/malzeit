@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, realigned, recoloured, refilled, refitted, remarked, reoutlined, reradiused, reshaped, retextSized, rewidened, WIDTH_STOPS, widthOf } from "../src/engine/style";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, realigned, recoloured, refilled, refitted, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, rewritten, WIDTH_STOPS, widthOf } from "../src/engine/style";
 import type { BoardObject } from "../src/engine/types";
 
 describe("style", () => {
@@ -47,6 +47,23 @@ describe("remarked (formatted-text spec, 'Markdown switch')", () => {
   });
 });
 
+describe("rewritten (shape-text spec, 'Text colour')", () => {
+  const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 10, h: 10, width: 3, color: "#1e1e1e" };
+
+  it("gives the text of a shape a colour, leaving the property out for that of the outline", () => {
+    const white = { ...rect, textColor: "#ffffff" } as BoardObject;
+    expect(rewritten(rect, "#ffffff")).toEqual(white);
+    expect(recoloured(white, "#e03131")).toEqual({ ...white, color: "#e03131" });
+    expect(rewritten(white, null)).toEqual(rect);
+  });
+
+  it("leaves other objects as they are, and shapes for what is no colour", () => {
+    const text: BoardObject = { id: "t", type: "text", x: 0, y: 0, text: "a", size: 24, color: "#1e1e1e" };
+    expect(rewritten(text, "#ffffff")).toBe(text);
+    expect(rewritten(rect, "white")).toBe(rect);
+  });
+});
+
 describe("realigned (shape-text spec, 'Text alignment')", () => {
   const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 10, h: 10, width: 3, color: "#1e1e1e" };
 
@@ -75,12 +92,16 @@ describe("recoloured and rewidened (drawing-style spec, 'Style applies to the se
   });
 
   it("gives a note colour to notes only", () => {
-    expect(recoloured(note, "#fcc2d7")).toMatchObject({ color: "#fcc2d7" });
-    expect(recoloured(rect, "#fcc2d7")).toBe(rect);
+    expect(repapered(note, "#e03131")).toMatchObject({ color: "#e03131" });
+    expect(repapered(rect, "#fcc2d7")).toBe(rect);
   });
 
-  it("leaves everything as it is for a colour of neither list", () => {
-    expect(recoloured(rect, "#123456")).toBe(rect);
+  it("takes any colour, and leaves everything as it is for what is none", () => {
+    expect(recoloured(rect, "#7048E880")).toMatchObject({ color: "#7048e880" });
+    for (const bad of ["red", "#123", "#1234567", 'url("x")', "#e03131;x"]) {
+      expect(recoloured(rect, bad)).toBe(rect);
+      expect(repapered(note, bad)).toBe(note);
+    }
   });
 
   it("gives lines and shapes the width, and leaves texts, notes, diagrams and images", () => {

@@ -45,11 +45,11 @@ async function doubleClick(board: Board, x: number, y: number): Promise<void> {
 }
 
 function menu(board: Board): Locator {
-  return board.page.getByRole("menu", { name: "More" });
+  return board.page.getByRole("menu", { name: "More", exact: true });
 }
 
 async function openMore(board: Board, bar: Locator = board.quickBar()): Promise<string[]> {
-  await bar.getByRole("button", { name: "More" }).click();
+  await bar.getByRole("button", { name: "More", exact: true }).click();
   return menu(board).getByRole("menuitem").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!));
 }
 
@@ -363,7 +363,7 @@ test("Click a locked object; A locked note selected; Locked objects in the menu:
   await expect(board.quickBar().getByRole("button", { name: "Unlock" })).toBeVisible();
   await expect(board.quickBar().getByRole("button", { name: "Line colour" })).toHaveCount(0);
   await expect(board.quickBar().getByRole("button", { name: "Delete" })).toHaveCount(0);
-  expect(await openMore(board)).toEqual(["Copy", "Duplicate", "Unlock", "Export…"]);
+  expect(await openMore(board)).toEqual(["Copy", "Duplicate", "Copy style", "Unlock", "Convert to Mermaid", "Export…"]);
   await pick(board, "Unlock");
   expect((await board.objects())[0]).not.toHaveProperty("locked");
   await expect(board.quickBar().getByRole("button", { name: "Line colour" })).toBeVisible();

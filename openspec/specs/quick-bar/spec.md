@@ -140,10 +140,10 @@ opened from it. Pins and places SHALL last for the page visit only.
 
 ### Requirement: Shapes in the quick bar
 When the selection holds only shapes, the quick bar SHALL also hold the shape kind and the fill,
-each as a button that shows the selected shapes' common value and opens the choices in a small
-menu below the button, which closes after a pick (see "Choose the shape" in `shape-tools` and
-"Fill colours" in `drawing-style`). A choice SHALL change the selected shapes and
-become the style for new shapes.
+each as a button that shows the selected shapes' common value. The kind SHALL open the choices in a
+small menu below the button, which closes after a pick (see "Choose the shape" in `shape-tools`),
+the fill the palette (see "The palette" in `drawing-style`). A choice SHALL change the selected
+shapes and become the style for new shapes.
 
 #### Scenario: Two shapes
 - **WHEN** a rectangle and a diamond with a light blue fill are selected
@@ -202,7 +202,7 @@ SHALL act on the bar's objects, also a pinned bar's. Escape or a click elsewhere
 
 #### Scenario: The items and their keys
 - **WHEN** one rectangle is selected and the user opens More in its quick bar
-- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Edit text Enter, Bring to front PgUp, Bring forward Shift+PgUp, Send backward Shift+PgDn, Send to back PgDn, Lock Ctrl+Shift+L, Export… Ctrl+Shift+E and Delete Delete, in that order
+- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Copy style Ctrl+Shift+C, Edit text Enter, Bring to front PgUp, Bring forward Shift+PgUp, Send backward Shift+PgDn, Send to back PgDn, Lock Ctrl+Shift+L, Convert to Mermaid, Export… Ctrl+Shift+E and Delete Delete, in that order
 
 #### Scenario: Edit source in the menu
 - **WHEN** one diagram is selected and the user opens More
@@ -260,11 +260,11 @@ object or group, Ungroup (Ctrl+Shift+G) when they hold a group, Bring to front (
 
 ### Requirement: The quick bar of locked objects
 For locked objects the quick bar SHALL hold only Unlock and More, and More only Copy, Duplicate,
-Unlock (Ctrl+Shift+L) and Export….
+Copy style where they have one, Unlock (Ctrl+Shift+L), Convert to Mermaid where there is something to convert, and Export….
 
 #### Scenario: Locked objects in the menu
 - **WHEN** a locked rectangle is selected and the user opens More
-- **THEN** the menu shows Copy, Duplicate, Unlock and Export…, and choosing Unlock unlocks the rectangle
+- **THEN** the menu shows Copy, Duplicate, Copy style, Unlock, Convert to Mermaid and Export…, and choosing Unlock unlocks the rectangle
 
 ### Requirement: Align in the quick bar
 When at least two of the bar's objects or groups can be aligned (see `layout`), the bar SHALL hold
@@ -303,9 +303,9 @@ can be moved and pinned as every popover can.
 
 ### Requirement: The line colour in the quick bar
 The quick bar's line colour SHALL be one button that shows the colour the objects share as a
-ring, a neutral ring when they differ, and names the colour in its tooltip. It SHALL follow
-directly after the fill, which shows a filled swatch. The note colours SHALL stay side by side,
-a button each.
+ring, a neutral ring when they differ, and names the colour in its tooltip, or its hex value when the
+palette does not have it. It SHALL follow directly after the fill, which shows a filled swatch. The
+note colours SHALL stay side by side, a button each, with the button for all others after them.
 
 #### Scenario: Fill and line colour alike
 - **WHEN** a rectangle drawn in blue with a light blue fill is selected
@@ -313,20 +313,20 @@ a button each.
 
 #### Scenario: Note colours in the bar
 - **WHEN** one note is selected
-- **THEN** the quick bar shows the six note colours side by side, Delete and More, and no Line colour button
+- **THEN** the quick bar shows the six note colours side by side, More colours, Delete and More, and no Line colour button
 
 ### Requirement: The line colour menu
-The line colour button SHALL open the six line colours (see "Six colours" in `drawing-style`)
-with their names in a small menu below it, or above it when there is no room below, with the
-shared colour marked. The menu SHALL close after a pick, on Escape and on a press outside.
+The line colour button SHALL open the palette (see "The palette" in `drawing-style`) below it, or above
+it when there is no room below, with the shared colour marked. It SHALL close after a pick, on Escape
+and on a press outside.
 
 #### Scenario: The line colour menu
 - **WHEN** a red rectangle and a blue stroke are selected and the user opens Line colour in their quick bar
-- **THEN** the button's tooltip says Mixed, and a menu shows black, red, blue, green, orange and grey with their names and none of them marked
+- **THEN** the button's tooltip says Mixed, and the palette shows its three rows with no colour marked
 
 #### Scenario: The menu at the bottom
 - **WHEN** a rectangle at the bottom edge of the board is selected and the user opens Line colour in its quick bar
-- **THEN** the menu opens above the button and is wholly inside the window
+- **THEN** the palette opens above the button and is wholly inside the window
 
 ### Requirement: Corners in the quick bar
 When the selection holds only rectangles, the quick bar SHALL also hold the corners, a button
@@ -373,3 +373,69 @@ view moves.
 #### Scenario: Menu near the edge
 - **WHEN** the user drags an arrow from a dot to 10 pixels from the right edge of the board and releases it
 - **THEN** the whole menu shows inside the board's area
+
+### Requirement: Styles in the More menu
+After Duplicate, More SHALL hold Copy style (Ctrl+Shift+C) when one of the bar's objects has a style, also when
+they are locked, and once a style is copied Paste style (Ctrl+Shift+V) and Paste parts of style…
+(Ctrl+Shift+Alt+V), unless they are locked. The list of parts SHALL open beside the objects, as an image's details do. See
+`copy-style` for what they do.
+
+#### Scenario: Before and after copying
+- **WHEN** a rectangle is selected and the user opens More, chooses Copy style and opens More again
+- **THEN** the first menu has Copy style and no Paste style, and the second has Copy style, Paste style and Paste parts of style…
+
+#### Scenario: Paste style from a pinned bar
+- **WHEN** a style was copied, the quick bar of a rectangle is pinned, an ellipse is selected, and the user chooses Paste style in the pinned bar's More
+- **THEN** the rectangle takes the style and the ellipse does not
+
+#### Scenario: No style for an image
+- **WHEN** an image is selected and the user opens More
+- **THEN** the menu has no Copy style
+
+### Requirement: Convert to shapes in the More menu
+For one Mermaid flowchart whose source has no error, the More menu SHALL hold Convert to shapes after Edit
+source; it converts the flowchart (see `flowchart-conversion`). For diagrams of other types it SHALL NOT.
+
+#### Scenario: Only a flowchart is converted
+- **WHEN** a sequence diagram is selected and the user opens More, and then does the same with a flowchart
+- **THEN** only the flowchart's menu has Convert to shapes
+
+### Requirement: Convert to Mermaid in the More menu
+Before Export…, More SHALL hold Convert to Mermaid when the bar's objects, with what the frames among them hold,
+have a shape or a connector stuck to a note or frame at both ends. It has no key. See `shapes-to-mermaid` for
+what it does.
+
+#### Scenario: Something to convert
+- **WHEN** the user opens More for a rectangle, and then for a pen stroke
+- **THEN** the menu has Convert to Mermaid for the rectangle and not for the pen stroke
+
+### Requirement: Text colour in the quick bar
+When the selection holds only shapes and one of them has text, the quick bar SHALL also hold the text colour after
+the line colour: a button with a letter over a bar in that colour. It SHALL open the palette with As the outline
+first.
+
+#### Scenario: Text colour from the quick bar
+- **WHEN** a rectangle with text is selected and the user opens Text colour in its quick bar and picks White
+- **THEN** its text is white, the palette is closed, and the button's tooltip says White
+
+#### Scenario: No text, no text colour
+- **WHEN** a rectangle without text is selected
+- **THEN** neither the quick bar nor the inspector has a text colour
+
+### Requirement: Actions that reach further
+Where an action reaches more than what is selected, its name SHALL say so, on the button and in More. When only
+frames are selected and hold something that would go with them, Delete SHALL be called Delete frame and contents,
+spelled out on its button; with other objects selected too, Delete with frame contents. For a part of
+a group, Lock and Unlock SHALL be called Lock group and Unlock group.
+
+#### Scenario: Delete a frame that holds something
+- **WHEN** a frame with a rectangle in it is selected, and then an empty frame
+- **THEN** the quick bar and More offer Delete frame and contents for the first, and Delete for the second
+
+#### Scenario: Delete a frame and a note beside it
+- **WHEN** a frame with a rectangle in it and a note outside are selected
+- **THEN** the quick bar and More offer Delete with frame contents
+
+#### Scenario: Lock one of a group
+- **WHEN** the user picks one note of a group of two with a double-click and opens More, and then does the same with the whole group selected
+- **THEN** More offers Lock group first and Lock then

@@ -1,21 +1,21 @@
 // Line, arrow, the shape tool and the frame tool: drag from one point to another (shape-tools and
 // frames specs). The shape tool draws the kind, fill and outline of the style.
-import type { Op } from "../board";
+import type { Change, Op } from "../board";
 import { takesWords } from "../connectorText";
-import { bindTo, STICK_REACH, targetAt, type Target } from "../connectors";
+import { STICK_REACH, targetAt, withEndOn, type Target } from "../connectors";
 import { adopted, nextFrameName } from "../frames";
-import { constrainBox, constrainLine, normaliseBox } from "../geometry";
+import { constrainBox, normaliseBox } from "../geometry";
 import { isEven } from "../shapes";
 import { reconnected, reshaped } from "../style";
 import { newId } from "../ids";
 import { squaresGrid } from "../layoutGrid";
 import { drawObject } from "../render";
-import { drawGuides, guidesOf, SNAP_REACH, snapCorner, type SnapTargets } from "../snap";
+import { drawGuides, guidesOf, SNAP_REACH, snapCorner, snapEnd, type SnapTargets } from "../snap";
 import type { Style } from "../style";
 import type { ConnectorObject, FrameObject, ShapeObject } from "../types";
-import { drawPoints, stickAt } from "./dots";
+import { drawPoints, endingAt, stickAt, type Ending, type Stick } from "./dots";
 import { drawHighlight, SELECTION_COLOR } from "./handles";
-import { placesFreely, type Point, type Tool, type ToolContext } from "./tool";
+import { placesFreely, type Held, type Point, type Tool, type ToolContext } from "./tool";
 
 export type DragKind = "line" | "arrow" | "shape" | "frame";
 
@@ -29,9 +29,9 @@ export function stickTarget(ctx: ToolContext, x: number, y: number): Target | nu
 
 /** `line` with its ends stuck to `start` and `end` where they are given. */
 export function stuck(ctx: ToolContext, line: ConnectorObject, start: Target | null, end: Target | null): ConnectorObject {
-  const out = { ...line };
-  if (start) out.start = bindTo(start, line.x1, line.y1, ctx.measure);
-  if (end) out.end = bindTo(end, line.x2, line.y2, ctx.measure);
+  let out = line;
+  if (start) out = withEndOn(out, "start", start, ctx.measure);
+  if (end) out = withEndOn(out, "end", end, ctx.measure);
   return out;
 }
 
@@ -50,6 +50,11 @@ export class ShapeTool implements Tool {
     style: Style;
     startTarget: Target | null;
   } | null = null;
+
+  /** Where the pointer rests before a line is drawn, and what is marked for it: the object the start
+   * will stick to, and its connection points (connectors spec). */
+  private over: { p: Point; held: Held } | null = null;
+  private marked = "";
 
   /** Owns the field while the text of a new arrow is written. */
   private writing: Tool | null = null;
@@ -80,16 +85,49 @@ export class ShapeTool implements Tool {
 
   down(p: Point, e: PointerEvent): void {
     this.finish();
-    // An end close to a connection point goes onto it (connectors spec).
-    if (this.isLine) p = stickAt(this.ctx, p, placesFreely(e) || e.shiftKey).point;
-    const startTarget = this.targetAt(p.x, p.y);
-    const targets = this.ctx.snapTargets(new Set(), this.kind === "frame");
-    // A line's ends stick to objects instead of lining up with them (connectors spec).
-    if (this.isLine) targets.boxes = [];
     const freely = placesFreely(e);
-    const start = startTarget || freely ? p : this.snapped(p, targets);
-    this.drag = { id: newId(), pressed: p, start, end: p, shift: e.shiftKey, freely, targets, style: this.ctx.style(), startTarget };
+    const { pressed, start, targets, target } = this.startAt(p, { shift: e.shiftKey, ctrl: freely });
+    this.drag = { id: newId(), pressed, start, end: pressed, shift: e.shiftKey, freely, targets, style: this.ctx.style(), startTarget: target };
     this.ctx.previewChanged();
+  }
+
+  /** Where a drag pressed at `p` starts, and for a line what its start sticks to. */
+  private startAt(p: Point, held: Held): { pressed: Point; start: Point; targets: SnapTargets; stick: Stick | null; target: Target | null } {
+    // An end close to a connection point goes onto it (connectors spec).
+    const stick = this.isLine ? stickAt(this.ctx, p, held.ctrl || held.shift) : null;
+    const pressed = stick?.point ?? p;
+    const on = this.targetAt(pressed.x, pressed.y);
+    const targets = this.ctx.snapTargets(new Set(), this.kind === "frame");
+    const start = on || held.ctrl ? pressed : this.snapped(pressed, targets);
+    // The grid can bring it onto something, such as the edge of a frame.
+    return { pressed, start, targets, stick, target: on ?? this.targetAt(start.x, start.y) };
+  }
+
+  hover(p: Point, held: Held): void {
+    if (!this.isLine) return;
+    this.over = { p, held };
+    const { stick, target } = this.startAt(p, held);
+    this.mark([target?.id, stick?.near?.id, stick?.spot].join(" "));
+  }
+
+  leave(): void {
+    this.over = null;
+    this.mark("");
+  }
+
+  private mark(now: string): void {
+    if (now === this.marked) return;
+    this.marked = now;
+    this.ctx.previewChanged();
+  }
+
+  /** Marks what the start of a line will stick to while the pointer rests there. */
+  private previewStart(c: CanvasRenderingContext2D): void {
+    if (!this.over) return;
+    const { stick, target } = this.startAt(this.over.p, this.over.held);
+    const { zoom } = this.ctx.view();
+    if (target) drawHighlight(c, target, this.ctx.measure, zoom);
+    if (stick) drawPoints(c, stick, this.ctx.measure, zoom);
   }
 
   move(points: Point[], e: PointerEvent): void {
@@ -105,12 +143,13 @@ export class ShapeTool implements Tool {
     this.drag.end = p;
     this.drag.shift = e.shiftKey;
     this.drag.freely = placesFreely(e);
+    const target = this.isLine ? this.ending().target : null;
     let shape = this.shape();
     const { pressed, end, startTarget } = this.drag;
     this.drag = null;
     if (shape && shape.type === "connector") {
       // The ends stick to what they were drawn on (connectors spec).
-      shape = stuck(this.ctx, shape, startTarget, this.targetAt(shape.x2, shape.y2));
+      shape = stuck(this.ctx, shape, startTarget, target);
     }
     if (shape && Math.hypot(end.x - pressed.x, end.y - pressed.y) * this.ctx.view().zoom >= MIN_DRAG_PIXELS) {
       if (shape.type === "frame") this.addFrame(shape);
@@ -122,13 +161,17 @@ export class ShapeTool implements Tool {
 
   /** Adds `frame` with what it was drawn around in it, and selects it. */
   private addFrame(frame: FrameObject): void {
-    // An area without a width or a height holds nothing.
     if (frame.w <= 0 || frame.h <= 0) return;
-    const { board, measure } = this.ctx;
-    const items = adopted(frame, board.objects, measure);
+    const { board } = this.ctx;
+    const items = this.adoptedBy(frame);
     const add: Op = { kind: "add", items: [{ object: frame, index: board.objects.length }] };
     this.ctx.commit(items.length ? { kind: "batch", ops: [add, { kind: "update", items }] } : add);
     this.ctx.selectNew(frame.id);
+  }
+
+  /** The changes that put into `frame` what it will hold; an area without a width or a height holds nothing. */
+  private adoptedBy(frame: FrameObject): Change[] {
+    return frame.w > 0 && frame.h > 0 ? adopted(frame, this.ctx.board.objects, this.ctx.measure) : [];
   }
 
   cancel(): void {
@@ -144,7 +187,7 @@ export class ShapeTool implements Tool {
 
   preview(c: CanvasRenderingContext2D): void {
     const shape = this.shape();
-    if (!shape) return;
+    if (!shape) return this.previewStart(c);
     if (shape.type === "frame") {
       // Only its edge: it will lie below what is there.
       c.save();
@@ -152,17 +195,26 @@ export class ShapeTool implements Tool {
       c.lineWidth = 1 / this.ctx.view().zoom;
       c.strokeRect(shape.x, shape.y, shape.w, shape.h);
       c.restore();
+      // What it will hold (frames spec).
+      for (const { before } of this.adoptedBy(shape)) drawHighlight(c, before, this.ctx.measure, this.ctx.view().zoom);
     } else drawObject(c, shape, this.ctx.measure);
     if (shape.type === "connector") {
-      const target = this.targetAt(shape.x2, shape.y2);
-      if (target) drawHighlight(c, target, this.ctx.measure, this.ctx.view().zoom);
-      if (this.drag && !this.drag.shift) drawPoints(c, stickAt(this.ctx, this.drag.end, this.drag.freely), this.ctx.measure, this.ctx.view().zoom);
-    } else if (this.drag && !this.drag.freely) drawGuides(c, guidesOf(shape, this.drag.targets.boxes), this.ctx.view().zoom);
+      const ending = this.ending();
+      for (const target of new Set([this.drag!.startTarget, ending.target])) if (target) drawHighlight(c, target, this.ctx.measure, this.ctx.view().zoom);
+      drawGuides(c, ending.guides, this.ctx.view().zoom);
+      drawPoints(c, ending, this.ctx.measure, this.ctx.view().zoom);
+    } else if (this.drag && !this.drag.freely) drawGuides(c, guidesOf(shape, this.drag.targets), this.ctx.view().zoom);
   }
 
   previewObjects(): (ConnectorObject | ShapeObject | FrameObject)[] {
     const shape = this.shape();
     return shape ? [shape] : [];
+  }
+
+  /** Where the end of the line being drawn goes. */
+  private ending(): Ending {
+    const { start, end, shift, freely, targets } = this.drag!;
+    return endingAt(this.ctx, end, start, shift, freely, () => targets);
   }
 
   /** The object a line's end at (x, y) sticks to; boxes and ellipses have none. */
@@ -176,19 +228,17 @@ export class ShapeTool implements Tool {
   }
 
   private snapped(p: Point, targets: SnapTargets): Point {
+    // A line's ends stick to objects instead of lining up with them (connectors spec).
+    if (this.isLine) return snapEnd(p, targets);
     return snapCorner(p, targets, SNAP_REACH / this.ctx.view().zoom);
   }
 
   /** Where the drag ends on the board: snapped, unless Ctrl is held or it would leave a box
    * without a width or a height. */
   private endPoint(): Point {
-    const { start, end, freely, shift, targets } = this.drag!;
+    if (this.isLine) return this.ending().point;
+    const { start, end, freely, targets } = this.drag!;
     if (freely) return end;
-    if (this.isLine && !shift) {
-      const stick = stickAt(this.ctx, end, freely);
-      if (stick.side) return stick.point;
-    }
-    if (this.isLine) return shift || this.targetAt(end.x, end.y) ? end : this.snapped(end, targets);
     const to = this.snapped(end, targets);
     return { x: to.x === start.x ? end.x : to.x, y: to.y === start.y ? end.y : to.y };
   }
@@ -202,7 +252,6 @@ export class ShapeTool implements Tool {
     let dx = end.x - start.x;
     let dy = end.y - start.y;
     if (this.isLine) {
-      if (shift) [dx, dy] = constrainLine(dx, dy);
       const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width, ...(style.textMarkdown && { markdown: true }) };
       return reconnected(line, style.connector) as ConnectorObject;
     }

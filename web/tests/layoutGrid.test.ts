@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { reframe } from "../src/engine/commands";
 import { checkedObject, FORMAT_VERSION, parseBoard, serializeBoard } from "../src/engine/format";
 import { bands, MAX_GRIDS, newGrid, squaresGrid, withKind, type BandsGrid, type LayoutGrid } from "../src/engine/layoutGrid";
-import { snapBox, snapCorner, type GridsAt } from "../src/engine/snap";
+import { guidesOf, snapBox, snapCorner, snapEnd, type BandLine, type GridsAt } from "../src/engine/snap";
+import type { Box } from "../src/engine/transform";
 import type { FrameObject } from "../src/engine/types";
 
 const RED = "#e03131";
@@ -40,7 +41,9 @@ describe("the check of a frame", () => {
     const bad: unknown[] = [
       Array.from({ length: MAX_GRIDS + 1 }, () => squaresGrid(20)),
       [{ ...squaresGrid(20), kind: "dots" }],
-      [{ ...squaresGrid(20), color: "#123456" }],
+      [{ ...squaresGrid(20), color: "teal" }],
+      // Its opacity is a value of its own.
+      [{ ...squaresGrid(20), color: "#12345680" }],
       [{ ...squaresGrid(20), opacity: 2 }],
       [columns({ count: 0 })],
       [columns({ count: 101 })],
@@ -121,8 +124,10 @@ describe("bands", () => {
 
 describe("snapping to columns and rows", () => {
   // The frame from x 0 to 400 with 4 stretched columns, gutter 20, margin 20.
-  const edges = spans(columns({ count: 4, gutter: 20, margin: 20 }), 400).flat();
-  const at = (squares: number | null = null, lines = edges): { boxes: never[]; grid: () => GridsAt } => ({
+  const edges = spans(columns({ count: 4, gutter: 20, margin: 20 }), 400)
+    .flat()
+    .map((at) => ({ at, kind: "edge" as const, from: 0, to: 300 }));
+  const at = (squares: number | null = null, lines: readonly BandLine[] = edges): { boxes: never[]; grid: () => GridsAt } => ({
     boxes: [],
     grid: () => ({ squares: squares ? { step: squares, x: 0, y: 0 } : null, lines: { x: lines, y: [] }, reach: 6 }),
   });
@@ -149,5 +154,42 @@ describe("snapping to columns and rows", () => {
 
   it("is nothing without columns, hidden or with no room", () => {
     expect(snapBox({ x: 117, y: 50, w: 50, h: 20 }, at(null, []), 6)).toEqual({ x: 0, y: 0 });
+  });
+
+  describe("at their middles", () => {
+    // One column from 100 to 200.
+    const column = [
+      { at: 100, kind: "edge" as const, from: 0, to: 300 },
+      { at: 150, kind: "middle" as const, from: 0, to: 300 },
+      { at: 200, kind: "edge" as const, from: 0, to: 300 },
+    ];
+    const by = (x: number, w: number, boxes: Box[] = []) => snapBox({ x, y: 50, w, h: 20 }, { ...at(null, column), boxes }, 6).x;
+
+    it("takes a middle to the middle, and no edge", () => {
+      expect(by(136, 20)).toBe(4);
+      expect(by(147, 40)).toBe(0);
+    });
+
+    it("takes the nearer of edge and middle", () => {
+      // Both edges are 4 and more from the column's, the middle half a unit; then the left edge is nearest.
+      expect(by(105, 91)).toBe(-0.5);
+      expect(by(101, 94)).toBe(-1);
+    });
+
+    it("goes before an object that is farther away, and not before a nearer one", () => {
+      const neighbour = { x: 143, y: 200, w: 20, h: 20 };
+      expect(by(139, 20, [neighbour])).toBe(1);
+      expect(by(142, 20, [neighbour])).toBe(1);
+    });
+
+    it("takes a loose end to a middle, and the corner of a shape not", () => {
+      expect(snapEnd({ x: 153, y: 50 }, at(null, column))).toEqual({ x: 150, y: 50 });
+      expect(snapCorner({ x: 153, y: 50 }, at(null, column), 6)).toEqual({ x: 153, y: 50 });
+    });
+
+    it("shows a line across the frame for the middle only", () => {
+      expect(guidesOf({ x: 140, y: 50, w: 20, h: 20 }, at(null, column))).toEqual([{ axis: "x", at: 150, from: 0, to: 300 }]);
+      expect(guidesOf({ x: 100, y: 50, w: 20, h: 20 }, at(null, column))).toEqual([]);
+    });
   });
 });

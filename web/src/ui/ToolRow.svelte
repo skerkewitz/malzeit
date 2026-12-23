@@ -1,12 +1,12 @@
 <script lang="ts">
   // The row of choices hanging below the toolbar while the pen, the shape tool or the connector
   // tool is active (tool-selection spec, "A row of choices for the active tool"): the shapes,
-  // with a meaning and plain;
+  // with a meaning, plain, and the further ones of a flowchart;
   // Line, Arrow, the routes of new connectors and the words for the arrow drawn last; the pen's colours, widths (as in the quick bar) and
   // the recognition switch. The Mermaid button opens a row of diagram types in its place. Its buttons call the same engine methods as the inspector, so both show one state.
-  import { ARROW_RULE, ARROW_WORDS, DIAGRAM_TYPES, type Engine, type EngineState } from "../engine";
+  import { ARROW_RULE, ARROW_WORDS, DIAGRAM_TYPES, type Engine, type EngineState, type ShapeEntry } from "../engine";
   import Button from "./Button.svelte";
-  import type { Choice } from "./choice";
+  import type { Choice, ChoiceGroup } from "./choice";
   import ChoiceRow from "./ChoiceRow.svelte";
   import { KEYS } from "./keys";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
@@ -50,6 +50,15 @@
   }
 </script>
 
+{#snippet shapes(group: ChoiceGroup<ShapeEntry>, named: boolean)}
+  <span class="ui-group-title heading" aria-hidden="true">{group.name}</span>
+  <div class="items">
+    <ChoiceRow label={group.name} look="loose" buttonClass={named ? "tool-choice named" : "tool-choice"} iconSize={18} items={group.items} selected={state.shapeKind} onpick={(shapeKind) => engine.applyStyle({ shapeKind })}>
+      {#snippet children(item)}{#if named}<span>{item.name}</span>{/if}{/snippet}
+    </ChoiceRow>
+  </div>
+{/snippet}
+
 {#if types}
   <div class="row ui-panel" role="toolbar" aria-label="Diagram types">
     {#each DIAGRAM_TYPES as t (t.name)}
@@ -59,18 +68,15 @@
 {:else if row}
   <div class={["row ui-panel", { shapes: row === "shape" }]} role="toolbar" aria-label={names[row]}>
     {#if row === "shape"}
-      {#each KIND_GROUPS as group, i (group.name)}
-        {const plain = $derived(i === KIND_GROUPS.length - 1)}
-        {#if i > 0 && !plain}<span class="divider tall"></span>{/if}
-        <div class={{ plain }}>
-          <span class="ui-group-title heading" aria-hidden="true">{group.name}</span>
-          <div class="items">
-            <ChoiceRow label={group.name} look="loose" buttonClass={plain ? "tool-choice" : "tool-choice named"} iconSize={18} items={group.items} selected={state.shapeKind} onpick={(shapeKind) => engine.applyStyle({ shapeKind })}>
-              {#snippet children(item)}{#if !plain}<span>{item.name}</span>{/if}{/snippet}
-            </ChoiceRow>
-          </div>
-        </div>
+      {#each KIND_GROUPS.slice(0, 2) as group, i (group.name)}
+        {#if i > 0}<span class="divider tall"></span>{/if}
+        <div>{@render shapes(group, true)}</div>
       {/each}
+      <div class="forms">
+        {#each KIND_GROUPS.slice(2) as group (group.name)}
+          <div class="plain">{@render shapes(group, false)}</div>
+        {/each}
+      </div>
     {:else if row === "connector"}
       <ChoiceRow look="loose" buttonClass="tool-choice" iconSize={18} items={CONNECTORS} selected={state.connectorKind} onpick={(kind) => engine.setTool(kind)} />
       <span class="divider"></span>
@@ -83,7 +89,7 @@
         <Button class="ui-text-btn" tip={{ label: "Write your own word", key: "Enter", detail: wordDetail }} text="Own…" aria-disabled={!offered} onclick={() => engine.writeOffered()} />
       </span>
     {:else}
-      <StyleControls choice={toolStyle(state)} layout="bar" onchange={(changes) => engine.applyStyle(changes)} onpreview={(w) => engine.previewWidth(w)} />
+      <StyleControls choice={toolStyle(state)} layout="bar" onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
       <span class="divider"></span>
       <RecognitionSwitch {recognizing} {onrecognize} />
     {/if}
@@ -128,7 +134,7 @@
     color: var(--ui-accent);
   }
 
-  /* The two groups with a meaning side by side, the plain shapes below them. As wide as the names are
+  /* The two groups with a meaning side by side, the plain and the further shapes below them. As wide as the names are
      in the system's font: on more lines the row would cover more of the board. */
   .shapes {
     display: grid;
@@ -147,13 +153,20 @@
     gap: 1px;
   }
 
-  .plain {
+  .forms {
     display: flex;
+    flex-wrap: wrap;
     grid-column: 1 / -1;
-    align-items: center;
+    justify-content: space-between;
+    column-gap: 10px;
     margin-top: 5px;
     padding-top: 5px;
     border-top: 1px solid var(--ui-line);
+  }
+
+  .plain {
+    display: flex;
+    align-items: center;
   }
 
   .plain .heading {

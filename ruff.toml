@@ -1,4 +1,4 @@
-# Lint rules for the Python of server/ and dev/: `ruff check` (dev/verify.py runs it when
+# Lint rules for the Python of server/, dev/ and agent/: `ruff check` (dev/verify.py runs it when
 # ruff is installed; CI always does). The server must run on Python 3.9 (CLAUDE.md).
 target-version = "py39"
 

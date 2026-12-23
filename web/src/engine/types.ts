@@ -33,7 +33,7 @@ export interface Binding {
 }
 
 /** The heads a connector's end can have (connectors spec, "Connector heads"). */
-export type HeadShape = "none" | "arrow" | "triangle" | "hollow-triangle" | "diamond" | "hollow-diamond" | "circle" | "bar";
+export type HeadShape = "none" | "arrow" | "triangle" | "hollow-triangle" | "diamond" | "hollow-diamond" | "circle" | "bar" | "cross";
 /** How a connector runs from its start to its end (connectors spec, "Connector routes"). */
 export type Route = "straight" | "elbow" | "curve";
 export type DashStyle = "solid" | "dashed" | "dotted";
@@ -100,8 +100,11 @@ export interface ConnectorObject extends Arranged {
   markdown?: true;
 }
 
-/** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV and ADR-6HXYHFKM). */
-export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document";
+/** The further shapes of a flowchart, each with brackets of its own in Mermaid (ADR-6HYD84K8): in
+ * their order there `{{ }}`, `[/ /]`, `[\ \]`, `[/ \]`, `[\ /]`, `[[ ]]`, `((( )))` and `> ]`. */
+export type FlowKind = "hexagon" | "parallelogram-right" | "parallelogram-left" | "trapezoid" | "trapezoid-down" | "double-box" | "double-circle" | "flag";
+/** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV, ADR-6HXYHFKM and ADR-6HYD84K8). */
+export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document" | FlowKind;
 /** The meanings that draw a form a plain shape has too, so that the shape holds them beside its
  * form (shape-meanings spec). A person and a document have forms of their own, which say it. */
 export type FormMeaning = "start" | "step" | "decision" | "system" | "store";
@@ -139,6 +142,8 @@ export interface ShapeObject extends Arranged {
   fill?: string;
   outline?: "dashed" | "dotted";
   text?: string;
+  /** The colour of the text, as `color`; left out when it is that of the outline (ADR-6HZFWS02). */
+  textColor?: string;
   textSize?: number;
   fit?: "grow" | "overflow";
   textAlign?: "left";
@@ -230,8 +235,8 @@ export interface FrameObject extends Arranged {
 
 export type BoardObject = Stroke | ConnectorObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject | FrameObject;
 
-/** The board's grid (grid.ts): the one entry of a board that is no object on the canvas. Its id
- * is always "grid", so a board has one. */
+/** The board's grid (grid.ts): an entry of a board that is no object on the canvas. Its id is
+ * always "grid", so a board has one. */
 export interface GridEntry {
   id: string;
   type: "grid";
@@ -240,8 +245,25 @@ export interface GridEntry {
   step: number;
 }
 
+/** A colour of a board's palette (boardPalette.ts). */
+export interface PaletteColor {
+  /** Empty for a colour without a name. */
+  name: string;
+  /** Where it stands among the colours added to the board. */
+  place?: number;
+}
+
+/** What a board's palette has other than malzeit's: the one other entry that is no object. Its id is
+ * always "palette". Each colour, `#rrggbb`, is a property of its own, so that two people changing
+ * different ones both keep their change; `false` takes one of malzeit's colours out. */
+export interface PaletteEntry {
+  id: string;
+  type: "palette";
+  [color: `#${string}`]: PaletteColor | false;
+}
+
 /** What a board's list holds, in files, in a room and in the shared board. */
-export type BoardEntry = BoardObject | GridEntry;
+export type BoardEntry = BoardObject | GridEntry | PaletteEntry;
 
 /** What part of the canvas the window shows: canvas point p appears at (p - (x, y)) * zoom. */
 export interface View {

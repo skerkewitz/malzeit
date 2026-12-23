@@ -16,7 +16,7 @@ these tags and keeps a title that says what it checks:
   tests read, or a measurement (the benchmark and the load test).
 
 Scenarios that a browser cannot show are proven elsewhere: those of the capabilities `server`
-and `room-server` by server/tests/, and the ones in ELSEWHERE below by the test named there, or
+and `room-server` by server/tests/, those of `room-agent` by agent/tests/, and the ones in ELSEWHERE below by the test named there, or
 not at all, with the reason. The check fails when an entry of ELSEWHERE names a file that does
 not exist, a scenario that does not exist, or a scenario that a browser test proves by now.
 
@@ -41,8 +41,9 @@ WEB = ROOT / "web"
 # Playwright's list gives the tags without their "@".
 TAGS = {"regression", "internal"}
 
-# Capabilities whose scenarios the server's own tests prove; a browser test may prove one too.
-PROVEN_BY_SERVER_TESTS = {"room-server", "server"}
+# Capabilities whose scenarios Python tests prove, server/tests/ and agent/tests/; a browser test may
+# prove one too.
+PROVEN_BY_PYTHON_TESTS = {"room-agent", "room-server", "server"}
 
 # Scenarios no browser test proves, and why: the test that proves them, or the reason none can.
 ELSEWHERE = {
@@ -145,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
 
     missing = sorted(
         (caps, name) for name, caps in known.items()
-        if name not in proven and name not in ELSEWHERE and not set(caps) <= PROVEN_BY_SERVER_TESTS
+        if name not in proven and name not in ELSEWHERE and not set(caps) <= PROVEN_BY_PYTHON_TESTS
     )
     shared = sorted(name for name, caps in known.items() if len(caps) > 1)
 

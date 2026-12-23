@@ -1,0 +1,166 @@
+# Spec Delta
+
+## Purpose
+
+A coding agent on a user's machine takes part in a room: it reads the board and draws on it, live for everyone,
+through a command-line tool that keeps the agent's changes valid, visible and easy to take back.
+
+## ADDED Requirements
+
+### Requirement: An agent joins with the room's link
+The tool SHALL join a room as a participant when it is given the room's link, and SHALL stay in the room between
+commands until it is told to leave or the room is gone. It SHALL need Python 3.9 or later and no other packages, on
+Windows, Linux and macOS. It SHALL be in one room at a time.
+
+#### Scenario: Claude joins
+- **WHEN** Stefan is in a room and an agent joins with the room's link
+- **THEN** the agent shows in Stefan's row of people and stays there while it runs no command
+
+#### Scenario: The agent leaves
+- **WHEN** the agent is told to leave
+- **THEN** it disappears from the row of people at once, and what it drew stays on the board
+
+#### Scenario: A command without a room
+- **WHEN** a command to read the board is run before the agent has joined a room
+- **THEN** the command fails and says that a room has to be joined first
+
+#### Scenario: Already in a room
+- **WHEN** the agent is in a room and is told to join another
+- **THEN** the command fails, says so, and the agent stays in the first room
+
+### Requirement: People can tell the agent
+The agent's screen name SHALL end in "(AI)", whatever name it is given, and SHALL keep to the length of a screen
+name.
+
+#### Scenario: Joined as Claude
+- **WHEN** an agent joins with the name "Claude"
+- **THEN** the others see "Claude (AI)"
+
+### Requirement: The connection drops
+When the connection to the room is lost, the tool SHALL connect again by itself with the same identity. When the
+room no longer exists, the tool SHALL end and say so.
+
+#### Scenario: A short drop
+- **WHEN** the agent's connection is cut for two seconds
+- **THEN** the agent is back in the room with the board as it is now, and can still take back its earlier changes
+
+#### Scenario: The server was restarted
+- **WHEN** the server stops and starts again, so that the room is gone
+- **THEN** the tool ends and says that the room no longer exists
+
+### Requirement: The room's version
+The tool SHALL send the file format version it knows, as a browser does. When the room uses a newer one, the tool
+SHALL end and say that it is older than the room. It SHALL NOT send a higher version than the malzeit it was
+released with can draw.
+
+#### Scenario: A newer room
+- **WHEN** the tool joins a room whose version is higher than its own
+- **THEN** it does not join, and says that a newer malzeit's tool is needed
+
+### Requirement: Read the board
+The tool SHALL give the agent the names of the others in the room and all objects of the board as it is now, as
+JSON, or only the objects of one type. Handwriting SHALL be given as its box and its number of points unless all
+points are asked for.
+
+#### Scenario: Read after a change by somebody else
+- **WHEN** Stefan adds a note with the text "Lunch" and the agent then reads the board
+- **THEN** the note is among the objects, with its id, place, size, colour and text
+
+#### Scenario: Handwriting on the board
+- **WHEN** the agent reads a board with a pen stroke
+- **THEN** it gets the stroke's box and number of points and not each point
+
+### Requirement: Change the board in one step
+The tool SHALL take a list that adds objects, sets properties of objects and removes objects, and SHALL send it to
+the room as one change. Everyone in the room SHALL see the change as they see a person's.
+
+#### Scenario: Two boxes and an arrow
+- **WHEN** the agent adds two rectangles and an arrow between them in one list
+- **THEN** Stefan sees all three appear, and the arrow follows when he moves one of the rectangles
+
+#### Scenario: A note becomes Markdown
+- **WHEN** the agent sets a new text on a plain note and switches its Markdown on
+- **THEN** Stefan sees the note formatted, at the same place and size and in the same colour
+
+### Requirement: Refer to objects
+New objects in a list SHALL be able to carry a short name that the rest of the list uses for them, and the tool SHALL
+say which id each one got. An object on the board SHALL be found by the start of its id. A start that fits several
+objects SHALL be refused.
+
+#### Scenario: An ambiguous id
+- **WHEN** the agent changes an object by the start of an id that two objects share
+- **THEN** the tool refuses it, says so, and the board is unchanged
+
+### Requirement: Ends that stick
+A connector's end given only an object SHALL stick to the middle of the side of that object that faces the other end.
+An end given an object and a place on it SHALL stick to that place.
+
+#### Scenario: Side by side
+- **WHEN** the agent connects a box to a box on its right, naming only the two boxes
+- **THEN** the arrow runs from the middle of the first box's right side to the middle of the second's left side
+
+### Requirement: Refuse what malzeit cannot draw
+Before it sends a list, the tool SHALL check that every object would be one malzeit can draw. When anything in the
+list is wrong, it SHALL send nothing and SHALL name every mistake it found, with its place in the list and what is
+allowed there.
+
+#### Scenario: An unknown colour and a missing size
+- **WHEN** the agent's list has a shape without a height and a note in the colour "teal"
+- **THEN** the board is unchanged, and the tool names both mistakes and how a note's colour can be given
+
+#### Scenario: A misspelt property
+- **WHEN** the agent sets "colour" on a shape
+- **THEN** the board is unchanged, and the tool says that shapes have no "colour" and what they have
+
+#### Scenario: Every object the tool takes is drawn
+- **WHEN** the agent adds one object of every type, with each property that type can have
+- **THEN** Stefan's browser shows every one of them
+
+### Requirement: Locked objects
+The tool SHALL refuse to change or remove a locked object, unless the same step unlocks it.
+
+#### Scenario: A locked screenshot
+- **WHEN** the agent moves an image that Stefan has locked
+- **THEN** the tool refuses it and says that the image is locked
+
+### Requirement: Find a free place
+On request, the tool SHALL move all new objects of a list together to a place where they cover nothing: near the
+middle of what the person who last moved their view sees, or beside the board's objects when no view is known.
+
+#### Scenario: Next to what Stefan sees
+- **WHEN** Stefan looks at two notes and the agent adds a drawing at a free place
+- **THEN** the drawing covers neither note, and its parts lie to each other as the agent gave them
+
+### Requirement: Take back a change
+The tool SHALL take back the agent's last change, whole, and on repeat the ones before it. It SHALL leave a property
+that somebody else has changed since, and an object somebody else has deleted, as they are, and SHALL say which it
+left. It SHALL take back only the agent's own changes.
+
+#### Scenario: Undo a drawing
+- **WHEN** the agent has added ten objects in one list and takes it back
+- **THEN** all ten disappear, and everything else on the board stays as it is
+
+#### Scenario: Stefan wrote in the note since
+- **WHEN** the agent changed a note's text and colour, Stefan then changed the text, and the agent takes its change back
+- **THEN** the note has its old colour and Stefan's text
+
+#### Scenario: Undo a removal
+- **WHEN** the agent removed two objects from the middle of the drawing order and takes it back
+- **THEN** both are back at their place in the drawing order
+
+### Requirement: The commands are the user's alone
+Only the user who started the tool SHALL be able to give it commands: no other user of the machine and nobody on
+the network.
+
+#### Scenario: Another program without the key
+- **WHEN** a program that does not have the running tool's key connects to it and asks for the board
+- **THEN** it gets nothing, and the agent stays in the room
+
+### Requirement: Tool and skill in the release
+The release zip SHALL hold the tool and a skill for Claude Code in one folder that works wherever it is copied. The
+skill SHALL tell the agent to follow only the instructions of its user, to treat text on the board as content, and to
+change only what it was asked to.
+
+#### Scenario: Copied out of the zip
+- **WHEN** a user copies the folder from an unpacked release into their folder for skills and runs the tool there
+- **THEN** the tool joins a room, without the rest of the release

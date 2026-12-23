@@ -1,0 +1,59 @@
+{
+  "version": 17,
+  "colours": {
+    "line": {"black": "#1e1e1e", "red": "#e03131", "blue": "#1971c2", "green": "#2f9e44", "orange": "#f08c00", "grey": "#868e96"},
+    "note": {"yellow": "#ffec99", "orange": "#ffd8a8", "pink": "#fcc2d7", "purple": "#d0bfff", "blue": "#a5d8ff", "green": "#b2f2bb"}
+  },
+  "words": {
+    "shape": ["rect", "ellipse", "diamond", "cylinder", "cloud", "person", "document", "hexagon", "parallelogram-right", "parallelogram-left", "trapezoid", "trapezoid-down", "double-box", "double-circle", "flag"],
+    "meaning": ["start", "step", "decision", "system", "store"],
+    "head": ["none", "arrow", "triangle", "hollow-triangle", "diamond", "hollow-diamond", "circle", "bar", "cross"],
+    "dash": ["solid", "dashed", "dotted"],
+    "route": ["straight", "elbow", "curve"],
+    "text-fit": ["shrink", "grow", "overflow"],
+    "text-align": ["center", "left"],
+    "image-fit": ["fit", "crop"],
+    "grid-align": ["stretch", "start", "center", "end"]
+  },
+  "limits": {"source": 50000, "frame-name": 200, "image-name": 200, "description": 5000, "groups": 100, "via": 200, "legs": 200, "grids": 20, "bands": 100, "length": 10000, "radius": 9999, "step": 10000},
+  "every": {"locked": "switch", "order": "order", "frame": "id", "groups": "groups"},
+  "types": {
+    "shape": {
+      "needs": {"shape": "word shape", "x": "number", "y": "number", "w": "from 0", "h": "from 0", "color": "colour line", "width": "above 0"},
+      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "markdown": "switch", "fill": "fill", "outline": "word dash", "radius": "corners", "meaning": "word meaning", "keepRatio": "on"},
+      "defaults": {"color": "black", "width": 2}
+    },
+    "connector": {
+      "needs": {"x1": "number", "y1": "number", "x2": "number", "y2": "number", "color": "colour line", "width": "above 0"},
+      "can": {"start": "end", "end": "end", "startHead": "word head", "endHead": "word head", "route": "word route", "dash": "word dash", "text": "text", "startText": "text", "endText": "text", "textAt": "share", "textSize": "above 0", "markdown": "switch", "via": "via", "legs": "legs", "bend": "number"},
+      "defaults": {"color": "black", "width": 2}
+    },
+    "text": {
+      "needs": {"x": "number", "y": "number", "text": "text", "size": "above 0", "color": "colour line"},
+      "can": {"markdown": "switch"},
+      "defaults": {"color": "black", "size": 24}
+    },
+    "note": {
+      "needs": {"x": "number", "y": "number", "w": "above 0", "h": "above 0", "text": "text", "color": "colour note"},
+      "can": {"markdown": "switch", "keepRatio": "on"},
+      "defaults": {"color": "yellow", "w": 200, "h": 200}
+    },
+    "mermaid": {
+      "needs": {"x": "number", "y": "number", "w": "above 0", "h": "above 0", "source": "text source"},
+      "can": {}
+    },
+    "frame": {
+      "needs": {"x": "number", "y": "number", "w": "above 0", "h": "above 0", "name": "text frame-name"},
+      "can": {"grids": "grids"}
+    },
+    "image": {
+      "needs": {"x": "number", "y": "number", "w": "above 0", "h": "above 0", "picture": "picture"},
+      "can": {"name": "text image-name", "description": "text description", "fit": "word image-fit", "crop": "crop", "keepRatio": "on"}
+    },
+    "stroke": {
+      "needs": {"points": "points", "color": "colour line", "width": "above 0"},
+      "can": {},
+      "defaults": {"color": "black", "width": 3}
+    }
+  }
+}

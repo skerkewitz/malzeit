@@ -31,8 +31,8 @@ import type { Engine } from "../src/engine";
 import { checkedObject, FORMAT_VERSION, readStored } from "../src/engine/format";
 import { inOrder } from "../src/engine/order";
 import { applyPatches, type Patch, type Props } from "../src/engine/patch";
-import { DEFAULT_TEXT_SIZE, FILL_COLORS, isShapeKind, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
-import { COLORS, NOTE_COLORS } from "../src/engine/style";
+import { DEFAULT_TEXT_SIZE, isShapeKind, MORE_SHAPES, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
+import { COLORS, FILL_COLORS, NOTE_COLORS } from "../src/engine/style";
 import type { BoardObject, ShapeObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
 import { RESEND_DELAY, RoomSession, SEND_INTERVAL } from "../src/room/session";
@@ -979,7 +979,7 @@ const WIDE = [1.5, 3, 6];
 const SIZES = TEXT_SIZES.map((s) => s.value);
 const SAID = ["todo", "ask Anna", "two\nlines", "- [ ] a\n- [ ] b\n- [x] c", "- [ ] b\n- [ ] a"];
 const WORDS = ["", ...SAID];
-const KINDS_OF_SHAPE = [...SHAPE_KINDS.map((k) => k.kind).filter(isShapeKind), "person" as const, "document" as const];
+const KINDS_OF_SHAPE = [...[...SHAPE_KINDS, ...MORE_SHAPES].map((k) => k.kind).filter(isShapeKind), "person" as const, "document" as const];
 const MEANT = ["start", "step", "decision", "system", "store"] as const;
 const RADII_KEPT: (number | [number, number, number, number])[] = [8, 9999, [0, 30, 0, 30]];
 /** Fills as the page stores them: the ones it offers, and one with transparency. */
@@ -1594,19 +1594,19 @@ describe("a room and a change its browsers cannot draw", () => {
   it("takes a browser of an older version out of the room before a newer one's change reaches it", async () => {
     const end = await played({ board: [note("n")], steps: alone }, [
       // x is a malzeit that draws one version more, which has this colour.
-      { do: "foreign", who: "x", version: FORMAT_VERSION + 1, patches: [{ set: "n", props: { color: "#123456" } }] },
+      { do: "foreign", who: "x", version: FORMAT_VERSION + 1, patches: [{ set: "n", props: { color: "teal" } }] },
       { do: "event", who: "a" },
     ]);
     expect(end.outdated).toEqual(["a"]);
     expect(end.log).toContain("a gets outdated");
     expect(end.log.filter((line) => line.startsWith("a gets change"))).toEqual([]);
-    expect(end.server).toEqual([note("n", { color: "#123456" })]);
+    expect(end.server).toEqual([note("n", { color: "teal" })]);
     expect(end.problems).toEqual([]);
   });
 
   it("refuses a browser of an older version that joins after a newer one", async () => {
     const end = await played({ board: [note("n")], steps: [] }, [
-      { do: "foreign", who: "x", version: FORMAT_VERSION + 1, patches: [{ set: "n", props: { color: "#123456" } }] },
+      { do: "foreign", who: "x", version: FORMAT_VERSION + 1, patches: [{ set: "n", props: { color: "teal" } }] },
       { do: "join", who: "b" },
       { do: "connect", who: "b" },
     ]);
@@ -1621,11 +1621,11 @@ describe("a room and a change its browsers cannot draw", () => {
   // case (ADR-6HR66APX); handling it would take the server knowing what can be drawn.
   it("accepted: a sender that is not malzeit leaves the server, the browsers in the room and a late joiner with three different boards", async () => {
     const end = await played({ board: [note("n")], steps: alone }, [
-      { do: "foreign", who: "x", patches: [{ set: "n", props: { color: "#123456" } }] },
+      { do: "foreign", who: "x", patches: [{ set: "n", props: { color: "teal" } }] },
       { do: "join", who: "b" },
       { do: "connect", who: "b" },
     ]);
-    expect(end.server).toEqual([note("n", { color: "#123456" })]);
+    expect(end.server).toEqual([note("n", { color: "teal" })]);
     expect(end.boards.get("a")).toEqual([note("n")]);
     expect(end.boards.get("b")).toEqual([]);
     expect(end.problems).toEqual(["a's board differs from the server's", "b's board differs from the server's"]);

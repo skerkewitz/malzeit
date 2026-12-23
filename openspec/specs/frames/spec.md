@@ -256,14 +256,18 @@ it is (see "Resize a frame").
 - **THEN** the columns span 20 to 195, 215 to 390, 410 to 585 and 605 to 780, and the objects in the frame are where they were
 
 ### Requirement: How a frame's grids look
-Squares SHALL show as thin lines and columns and rows as filled bands, each in its grid's colour,
-one of the six line colours (see `drawing-style`), and its opacity, 0 to 100%. Later grids in
-the list SHALL show over earlier ones. A new grid of squares SHALL be black at 10%. Grids SHALL
-show only inside their frame.
+Squares SHALL show as thin lines and columns and rows as filled bands, each in its grid's colour, any
+colour (see "The palette" in `drawing-style`), and its opacity, 0 to 100%. The opacity in the colour
+picker SHALL be that same value. Later grids in the list SHALL show over earlier ones. A new grid of
+squares SHALL be black at 10%. Grids SHALL show only inside their frame.
 
 #### Scenario: Red columns
 - **WHEN** a frame has a grid of red columns at 10%
 - **THEN** a column shows light red, a gutter white, and nothing is drawn outside the frame
+
+#### Scenario: A grid in a colour of its own
+- **WHEN** the user opens More grid colours for a grid at 10%, then Custom…, types `#7048e8` into Hex and 40 as the opacity, and closes the picker
+- **THEN** the grid has the colour `#7048e8` and its Opacity field shows 40, as one change
 
 ### Requirement: Hide a grid
 A hidden grid SHALL neither show nor be snapped to, and SHALL keep its values until it is shown
@@ -298,3 +302,37 @@ squares. The pen SHALL ignore columns and rows.
 #### Scenario: Columns over squares
 - **WHEN** the same frame also has a grid of squares of 10, and the user drags the rectangle so that its left edge comes to 113
 - **THEN** its left edge is at 115, the edge of the column, not 110 on the squares
+
+### Requirement: Snap to the middles of columns and rows
+The middle of what is moved in a frame, and a loose end of a connector, SHALL snap to the middle of the
+visible part of a column or row as edges do to its edges; the nearer of edge and middle SHALL win. A
+middle SHALL also win over an object that is farther away. A thin line across the frame SHALL show while
+something lies on a middle. Shapes being drawn or resized SHALL not snap to middles.
+
+#### Scenario: Centre in a row
+- **WHEN** a frame from y 0 to 300 has 3 stretched rows without gutter and margin, and the user drags a rectangle 40 high in it so that its middle comes to 154
+- **THEN** its middle is at 150, and a line shows across the frame until the button is released
+
+#### Scenario: A neighbour off the middle
+- **WHEN** in the same frame a rectangle has its middle at 155, and the user drags another so that its middle comes to 151
+- **THEN** its middle is at 150
+
+#### Scenario: A line along a lane
+- **WHEN** in the same frame the user draws an arrow from a place at y 147 to one at y 154, both on nothing
+- **THEN** both its ends are at 150
+
+#### Scenario: Shapes are not drawn to middles
+- **WHEN** in the same frame the user draws a rectangle that ends at y 153
+- **THEN** it ends at 153
+
+### Requirement: Show what a frame will hold
+While a frame is drawn or resized, every object that it would hold if the user let go there SHALL be
+highlighted, and no other.
+
+#### Scenario: Draw a frame around one of two
+- **WHEN** the user draws a frame over the middle of one rectangle and only over the edge of another, and has not released yet
+- **THEN** the first is highlighted and the second is not
+
+#### Scenario: Make a frame smaller and see what leaves
+- **WHEN** a frame holds two rectangles side by side and the user drags its bottom right corner to between them
+- **THEN** both are highlighted when the drag begins, and only the left one before the release

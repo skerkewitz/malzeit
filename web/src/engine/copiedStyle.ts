@@ -1,0 +1,137 @@
+// Copying the style of objects and pasting it onto others (copy-style spec, ADR-6HYAVKDV): a copied
+// style is a set of attributes, and each object takes those it has. The commands that change one
+// attribute are style.ts's; what is particular here is which attributes there are and how one
+// object's attribute becomes another's.
+import type { Change, Op } from "./board";
+import { connectorTextSize } from "./connectorText";
+import { headsOf, routeOf } from "./connectorPath";
+import { Groups } from "./groups";
+import { definitionOf } from "./objects";
+import { cornersOf, grown, meaningOf, textSizeOf } from "./shapes";
+import { reconnected, recoloured, refilled, reoutlined, repapered, reradiused, retextSizedTo, rewidened, rewritten } from "./style";
+import type { Measure } from "./text";
+import type { BoardObject, DashStyle, HeadShape, Route } from "./types";
+
+/** What a style can hold; the values as the objects keep them, with "no fill" and a text in the
+ * colour of the outline as null. */
+export interface CopiedStyle {
+  color?: string;
+  width?: number;
+  /** A connector's line style and a shape's outline style. */
+  dash?: DashStyle;
+  startHead?: HeadShape;
+  endHead?: HeadShape;
+  route?: Route;
+  fill?: string | null;
+  corners?: readonly number[];
+  textSize?: number;
+  /** The colour of the text in a shape. */
+  textColor?: string | null;
+  noteColor?: string;
+}
+export type StyleAttribute = keyof CopiedStyle;
+
+type Value<K extends StyleAttribute> = NonNullable<CopiedStyle[K]> | (K extends "fill" | "textColor" ? null : never);
+interface Attribute<K extends StyleAttribute> {
+  /** The value `o` has, or undefined when it has no such attribute. */
+  of(o: BoardObject): Value<K> | undefined;
+  /** `o` with the value; only for objects that have the attribute. */
+  on(o: BoardObject, value: Value<K>): BoardObject;
+  /** Whether `o` keeps its own value although it has the attribute. */
+  keeps?(o: BoardObject): boolean;
+}
+
+const isLine = (o: BoardObject) => definitionOf(o).look === "line";
+
+/** Every attribute, in the order they are listed in. Markdown, the kind of a shape and Keep proportions
+ * are no part of the look. */
+const ATTRIBUTES: { [K in StyleAttribute]-?: Attribute<K> } = {
+  color: { of: (o) => (isLine(o) && "color" in o ? o.color : undefined), on: recoloured },
+  width: { of: (o) => (isLine(o) && "width" in o ? o.width : undefined), on: rewidened },
+  dash: {
+    of: (o) => (o.type === "connector" ? (o.dash ?? "solid") : o.type === "shape" ? (o.outline ?? "solid") : undefined),
+    on: (o, dash) => (o.type === "shape" ? reoutlined(o, dash) : reconnected(o, { dash })),
+  },
+  startHead: { of: (o) => (o.type === "connector" ? headsOf(o).start : undefined), on: (o, startHead) => reconnected(o, { startHead }) },
+  endHead: { of: (o) => (o.type === "connector" ? headsOf(o).end : undefined), on: (o, endHead) => reconnected(o, { endHead }) },
+  route: { of: (o) => (o.type === "connector" ? routeOf(o) : undefined), on: (o, route) => reconnected(o, { route }) },
+  fill: { of: (o) => (o.type === "shape" ? (o.fill ?? null) : undefined), on: refilled },
+  corners: {
+    of: (o) => (o.type === "shape" && o.shape === "rect" ? cornersOf(o) : undefined),
+    on: reradiused,
+    // Its corners are part of what a shape with a meaning is known by, and others would take the
+    // meaning away (shape-meanings spec).
+    keeps: (o) => o.type === "shape" && meaningOf(o) !== null,
+  },
+  textSize: {
+    of: (o) => (o.type === "text" ? o.size : o.type === "shape" ? textSizeOf(o) : o.type === "connector" ? connectorTextSize(o) : undefined),
+    on: retextSizedTo,
+  },
+  textColor: { of: (o) => (o.type === "shape" ? (o.textColor ?? null) : undefined), on: rewritten },
+  noteColor: { of: (o) => (o.type === "note" ? o.color : undefined), on: repapered },
+};
+const NAMES = Object.keys(ATTRIBUTES) as StyleAttribute[];
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const valueOf = (o: BoardObject, name: StyleAttribute) => ATTRIBUTES[name].of(o);
+
+/** Whether `o` has a style to copy or change: images, frames and diagrams have none. */
+export const hasStyle = (o: BoardObject): boolean => definitionOf(o).look !== "own";
+
+/** The style of `objects`: each attribute that all of them that have it share; null for none. */
+export function styleOf(objects: readonly BoardObject[]): CopiedStyle | null {
+  const out: Record<string, unknown> = {};
+  for (const name of NAMES) {
+    const values = objects.map((o) => valueOf(o, name)).filter((v) => v !== undefined);
+    if (values.length && values.every((v) => same(v, values[0]))) out[name] = values[0];
+  }
+  return Object.keys(out).length ? (out as CopiedStyle) : null;
+}
+
+/** Whether `o` takes the attribute `name` of `style`. */
+function takes(o: BoardObject, style: CopiedStyle, name: StyleAttribute): boolean {
+  return style[name] !== undefined && valueOf(o, name) !== undefined && !ATTRIBUTES[name].keeps?.(o);
+}
+
+function withAttribute<K extends StyleAttribute>(o: BoardObject, style: CopiedStyle, name: K): BoardObject {
+  return (ATTRIBUTES[name] as Attribute<K>).on(o, style[name] as Value<K>);
+}
+
+/** One attribute a paste would change: from what the objects have, "mixed" when they differ, to
+ * what was copied. */
+export interface StyleDifference {
+  name: StyleAttribute;
+  from: CopiedStyle[StyleAttribute] | "mixed";
+  to: CopiedStyle[StyleAttribute];
+}
+
+/** What a paste of `style` onto the objects `ids` would do: whether anything of it fits one of
+ * them, and the attributes it would change. Locked objects are left out. */
+export function differences(objects: readonly BoardObject[], ids: ReadonlySet<string>, style: CopiedStyle): { fits: boolean; changes: StyleDifference[] } {
+  const free = new Groups(objects).free(ids);
+  const targets = objects.filter((o) => free.has(o.id));
+  let fits = false;
+  const changes: StyleDifference[] = [];
+  for (const name of NAMES) {
+    const values = targets.filter((o) => takes(o, style, name)).map((o) => valueOf(o, name));
+    if (values.length) fits = true;
+    if (values.every((v) => same(v, style[name]))) continue;
+    changes.push({ name, from: values.every((v) => same(v, values[0])) ? values[0] : "mixed", to: style[name] });
+  }
+  return { fits, changes };
+}
+
+/** Gives the objects `ids` what they can take of `style`, or of its attributes `only`. */
+export function pasteStyle(objects: readonly BoardObject[], ids: ReadonlySet<string>, style: CopiedStyle, measure: Measure, only: readonly StyleAttribute[] = NAMES): Op | null {
+  const free = new Groups(objects).free(ids);
+  const items: Change[] = [];
+  for (const before of objects) {
+    if (!free.has(before.id)) continue;
+    let after = before;
+    for (const name of only) if (takes(before, style, name) && !same(valueOf(after, name), style[name])) after = withAttribute(after, style, name);
+    if (after === before) continue;
+    // A shape that grows stays as tall as its text needs, as after any change of style.
+    items.push({ before, after: after.type === "shape" ? grown(after, measure) : after });
+  }
+  return items.length ? { kind: "update", items } : null;
+}

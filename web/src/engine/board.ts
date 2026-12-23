@@ -1,11 +1,12 @@
 // The board's objects as an ordered list (drawing order), changed only through operations.
 // Tools describe their changes as operations; the board turns them into patches (patch.ts),
 // which the history keeps and a room sends to the others.
-import { gridEntry, gridOf, isObject, type Grid } from "./grid";
+import { checkedPalette, DEFAULT_PALETTE, PALETTE_ID, paletteOf } from "./boardPalette";
+import { GRID_ID, gridEntry, gridOf, isObject, type Grid } from "./grid";
 import { inOrder } from "./order";
 import { applyPatches, patchedIds, patchesOf, type Patch } from "./patch";
 import { reticked, tickAt, withTick } from "./ticks";
-import type { BoardEntry, BoardObject } from "./types";
+import type { BoardEntry, BoardObject, PaletteEntry } from "./types";
 
 export interface Placed {
   object: BoardObject;
@@ -23,6 +24,8 @@ export type Op =
   | { kind: "update"; items: Change[] }
   /** Changes the grid, which is on the shared board only: no gesture shows another. */
   | { kind: "grid"; changes: Partial<Grid> }
+  /** Makes the palette `to`, made from the one the board has; on the shared board only, as the grid. */
+  | { kind: "palette"; to: PaletteEntry }
   /** Several operations as one step: applied in order, undone in reverse order. */
   | { kind: "batch"; ops: Op[] };
 
@@ -49,6 +52,7 @@ export function applyOp(objects: BoardObject[], op: Op): void {
       }
       return;
     case "grid":
+    case "palette":
       return;
     case "batch":
       for (const part of op.ops) applyOp(objects, part);
@@ -60,9 +64,13 @@ export function applyOp(objects: BoardObject[], op: Op): void {
 export function touchedIds(op: Op, into: Set<string> = new Set()): Set<string> {
   if (op.kind === "batch") for (const inner of op.ops) touchedIds(inner, into);
   else if (op.kind === "update") for (const c of op.items) into.add(c.after.id);
-  else if (op.kind !== "grid") for (const p of op.items) into.add(p.object.id);
+  else if (op.kind === "add" || op.kind === "remove") for (const p of op.items) into.add(p.object.id);
   return into;
 }
+
+/** `inverse` without what would take the grid's or the palette's entry off the board: undoing the change
+ * that made it takes back what that change set, and not what others set since. */
+const ownInverse = (inverse: Patch[]): Patch[] => inverse.filter((p) => !("remove" in p && (p.remove === GRID_ID || p.remove === PALETTE_ID)));
 
 /** Where each object stands in `objects`, for an op that removes them. */
 export function placesOf(objects: readonly BoardObject[], ids: Iterable<string>): Placed[] {
@@ -124,7 +132,7 @@ export class Board {
     const ids = touchedIds(op);
     if (patches.length) {
       const { inverse } = applyPatches(this.shared, patches);
-      this.undoStack.push(inverse);
+      this.undoStack.push(ownInverse(inverse));
       this.redoStack.length = 0;
       for (const id of patchedIds(patches)) ids.add(id);
       for (const id of this.follow()) ids.add(id);
@@ -164,7 +172,7 @@ export class Board {
   private take(patches: readonly Patch[], to: Patch[][]): Patch[] {
     const before = [...this.shared];
     const { applied, inverse } = applyPatches(this.shared, reticked(this.shared, patches));
-    if (applied.length) to.push(inverse);
+    if (applied.length) to.push(ownInverse(inverse));
     this.follow();
     this.rebuild(before);
     return applied;
@@ -190,10 +198,18 @@ export class Board {
     return gridOf(this.shared);
   }
 
+  /** The board's palette; the same object for as long as it does not change. */
+  palette(): PaletteEntry {
+    return paletteOf(this.shared);
+  }
+
   /** What a file, the browser's storage or a new room holds of the board on screen. */
   entries(): BoardEntry[] {
-    const grid = this.shared.find((e) => !isObject(e));
-    return grid ? [gridEntry(this.grid()), ...this.objects] : [...this.objects];
+    const settings: BoardEntry[] = [];
+    if (this.shared.some((e) => e.type === "grid")) settings.push(gridEntry(this.grid()));
+    const palette = checkedPalette({ ...this.palette() });
+    if (palette && Object.keys(palette).length > Object.keys(DEFAULT_PALETTE).length) settings.push(palette);
+    return [...settings, ...this.objects];
   }
 
   /** Puts `entries` in place of everything on the board and forgets the history. */

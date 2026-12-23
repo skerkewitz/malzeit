@@ -1,12 +1,9 @@
 // The checks of fields from outside that types of objects share (board-files spec, ADR-6HK9Y5RS).
 import type { Box } from "../box";
-import { COLORS, NOTE_COLORS } from "../palette";
+import { colorIn } from "../color";
 
 /** An object from outside of which only the id is checked. */
 export type Raw = Record<string, unknown> & { id: string };
-
-const LINE_COLORS: ReadonlySet<unknown> = new Set(COLORS.map((c) => c.value));
-const PAPER_COLORS: ReadonlySet<unknown> = new Set(NOTE_COLORS.map((c) => c.value));
 
 export function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -20,18 +17,11 @@ export function numbers<K extends string>(o: Record<string, unknown>, keys: K[])
   return keys.every((k) => isNumber(o[k]));
 }
 
-export function isLineColor(v: unknown): v is string {
-  return LINE_COLORS.has(v);
-}
-
-export function isPaperColor(v: unknown): v is string {
-  return PAPER_COLORS.has(v);
-}
-
 /** The colour and width of `raw`, or null when it has none a line can have. */
 export function lineOf(raw: Raw): { color: string; width: number } | null {
-  const { color, width } = raw;
-  return isLineColor(color) && isNumber(width) && width > 0 ? { color, width } : null;
+  const { width } = raw;
+  const color = colorIn(raw.color);
+  return color && isNumber(width) && width > 0 ? { color, width } : null;
 }
 
 /** The box of `raw`, or null when it has none; with `flat`, its sides may be 0. */

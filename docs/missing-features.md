@@ -17,13 +17,13 @@ certain.
 | Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
 |---|---|---|---|---|
 | Pen ready at once, smoothed | Pen, behind a tool | Marker | Yes | **Yes, pen ready on load** |
-| Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow, and Square and Circle as presets; seven shapes with a meaning, person and document among them, with a help dialog and a legend to insert; rectangles take any corner radius, for all corners or each; shapes, images and notes can keep their proportions |
-| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Six light fills, dashed and dotted outlines and connectors, 6 colours, widths from 0.5 to 50 with ten stops; no opacity control |
+| Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow, and Square and Circle as presets; eight further flowchart shapes (hexagon, parallelograms, trapezoids, double-sided box, double circle, notched flag); seven shapes with a meaning, person and document among them, with a help dialog and a legend to insert; rectangles take any corner radius, for all corners or each; shapes, images and notes can keep their proportions |
+| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Any colour with any opacity for lines, fills, notes and the text in shapes, from the board's own palette, a picker or the board itself with a loupe; dashed and dotted outlines and connectors, widths from 0.5 to 50 with ten stops. |
 | Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
-| Arrows that stick to shapes | Yes | Yes | Yes | Yes, anywhere on them, and snapping to the middles of their sides |
+| Arrows that stick to shapes | Yes | Yes | Yes | Yes, anywhere on them, and snapping to the middles of their sides and their centre; to frames at their edge |
 | Next shape from the selected one | Yes, dots around it | Yes | Yes, with Ctrl and an arrow key | Yes: dots around a shape or note, a click for a connected copy, a drag to another object or a menu of what to add, also while writing; no key for it |
 | Text on connectors | Yes | Yes | Yes | Yes: one on the line, which can be dragged along it, and one at each end; with Markdown. Seven words are offered for a new arrow (ADR-6HXDHHVG) |
-| Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with eight heads; straight and curved run through control points added by dragging a segment's handle, elbows go round things by dragging their segments |
+| Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with nine heads; straight and curved run through control points added by dragging a segment's handle, elbows go round things by dragging their segments |
 | Shape recognition | Yes | Not known | No | **Yes: live, and tidy-up afterwards** |
 | Eraser | Yes | Yes | Yes | Yes, whole objects |
 | Mermaid | Through apps or AI | Through plugins | One-way conversion into shapes | **Live block, source stays editable** |
@@ -53,7 +53,7 @@ certain.
 | Voting, timer, stamps | Yes | Yes | No | No |
 | Presentation from frames | Yes | Separate product | Paid plan | No |
 | Version history | Yes | Yes | Paid plan | Files only; undo lasts for the page visit |
-| AI | A lot | Yes | Text to diagram | No |
+| AI | A lot | Yes | Text to diagram | None built in; a coding agent can join a room (0.11.0) |
 
 ### Files and running it
 
@@ -102,13 +102,13 @@ Nothing is left: everything planned for the second version is built.
 | Feature | Notes |
 |---|---|
 | Shape recognition | Works for lines, arrows, lines with corners, rectangles and ellipses, but not yet for the newer shapes (diamond, cylinder, cloud, rounded box). It can learn them later (issue #94). |
-| Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours but without suggestions (issue #193), but diagrams other than mind maps cannot be styled. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; #95 lists those that may get such an editor later. A flowchart gets none: it is to be converted into shapes and connectors (issue #96), edited like everything else on the board, and converted back into Mermaid source when wanted (#211) (ADR-6HX9EB3K). The labels of its arrows become the text on a connector's line, which is built (ADR-6HXBF8E1). |
+| Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours but without suggestions (issue #193), but diagrams other than mind maps cannot be styled. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; #95 lists those that may get such an editor later. A flowchart gets none: Convert to shapes adds it as shapes and connectors beside the diagram, edited like everything else on the board (ADR-6HYGENM0); Convert to Mermaid makes a flowchart of any shapes and connectors (ADR-6HYGAVFX); neither has an editor of its own (ADR-6HX9EB3K). |
+| AI | A coding agent joins a room through a command-line tool, reads the board and draws on it; malzeit holds no AI, which would need an outside service (ADR-6HYG7N48). The agent does not see the picture or what is selected, and is asked in its own window, not on the board. |
 
 ### Unclear
 
 | Feature | Notes |
 |---|---|
-| AI | No use case yet. AI built into malzeit would need an outside service, against ADR-6HK9Y204. One idea that fits: a CLI or MCP tool on the local server through which coding agents read and write boards. |
 | Saving to the file automatically | The browser already keeps the board and brings it back. Writing to the `.malzeit` file needs the File System Access API, which only Chrome and Edge have, and only in a secure context: at `localhost`, not at a colleague's network address. |
 | Components, variants, auto layout | Possibly, but what it would mean for malzeit needs specifying first. |
 

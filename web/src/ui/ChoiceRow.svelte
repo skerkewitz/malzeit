@@ -5,6 +5,7 @@
   import type { Snippet } from "svelte";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
+  import { swatchLook, swatchOf } from "./styleLists";
 
   let {
     label,
@@ -24,9 +25,9 @@
     /** The chosen value; null when the objects differ. */
     selected: T | null;
     onpick: (value: T) => void;
-    /** Joined segments, in one row or in rows of four; colour swatches; or loose buttons in the
+    /** Joined segments, in one row or in rows of four or five; colour swatches; or loose buttons in the
      * row around them, with a look of their own. */
-    look?: "segments" | "fours" | "swatches" | "loose";
+    look?: "segments" | "fours" | "fives" | "swatches" | "loose";
     buttonClass?: string;
     iconSize?: number;
     disabled?: boolean;
@@ -35,7 +36,7 @@
     children?: Snippet<[Choice<T>]>;
   } = $props();
 
-  const LOOKS = { segments: "ui-segments", fours: "ui-segments ui-fours", swatches: "ui-swatches", loose: "ui-loose" } as const;
+  const LOOKS = { segments: "ui-segments", fours: "ui-segments ui-fours", fives: "ui-segments ui-fives", swatches: "ui-swatches", loose: "ui-loose" } as const;
 </script>
 
 <div class={LOOKS[look]} role={label ? "group" : undefined} aria-label={label}>
@@ -52,7 +53,7 @@
       onclick={() => onpick(item.value)}
     >
       {#if item.swatch !== undefined}
-        <span class={["ui-color", { "ui-none": item.swatch === "none" }]} style:background={item.swatch === "none" ? undefined : item.swatch}></span>
+        <span class={["ui-color", swatchLook(item.swatch)]} style:background={swatchOf(item.swatch)}></span>
       {:else if children}
         {@render children(item)}
       {:else if !item.icon}

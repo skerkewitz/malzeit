@@ -24,6 +24,11 @@ export function placed({ x, y, w, h }: Box, t: Transform): Box {
   return { x: x * t.sx + t.tx, y: y * t.sy + t.ty, w: w * t.sx, h: h * t.sy };
 }
 
+/** `box` with `room` more on every side. */
+export function around({ x, y, w, h }: Box, room: number): Box {
+  return { x: x - room, y: y - room, w: w + 2 * room, h: h + 2 * room };
+}
+
 /** The smallest box around the points of a flat list. */
 export function boxOf(points: number[]): Box {
   let minX = Infinity;

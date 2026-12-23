@@ -32,13 +32,13 @@ plain shape SHALL have these forms.
 - **THEN** the text stands below the head, and the arrow sticks to both and ends at their outlines
 
 ### Requirement: Groups in the chooser
-Wherever the kind of a shape can be chosen, the shapes SHALL stand in three groups: "What happens" with
-start / end, step and decision; "What exists" with person, system, data store and document; and "Plain
-shapes". The tool's row and the quick bar's menu SHALL show the names of the seven.
+Wherever the kind of a shape can be chosen, the shapes SHALL stand in four groups: "What happens" with
+start / end, step and decision; "What exists" with person, system, data store and document; "Plain
+shapes"; and "More shapes". The tool's row and the quick bar's menu SHALL show the names of the seven.
 
 #### Scenario: The row of the shape tool
 - **WHEN** the user presses R
-- **THEN** the row shows the three groups with their headings, and the rectangle under "Plain shapes" is pressed
+- **THEN** the row shows the four groups with their headings, and the rectangle under "Plain shapes" is pressed
 
 #### Scenario: A meaning at the end of an arrow
 - **WHEN** the user drags an arrow from a dot of a step to the empty board and picks Decision
@@ -155,3 +155,11 @@ view SHALL show all objects. Otherwise the view SHALL stay.
 #### Scenario: A legend with room
 - **WHEN** a system stands in the upper half of the window and the user inserts a legend
 - **THEN** the view stays as it was
+
+### Requirement: Say that other corners take the meaning away
+While a rectangle with a meaning is selected, the tooltips of the corners in the quick bar and of the radius
+fields in the inspector SHALL say that other corners take the meaning away.
+
+#### Scenario: The corners of a step
+- **WHEN** a step is selected and the pointer rests on Corners in its quick bar, and then the same for a plain rectangle
+- **THEN** the first tooltip says that other corners take the meaning away, and the second does not

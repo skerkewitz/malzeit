@@ -89,8 +89,8 @@ change, in this order, because each builds on the ones before:
 
 | Area | Second version |
 |---|---|
-| Shapes | More shapes (diamond, cylinder, cloud, rounded box), fill, dashed and dotted outlines, text inside shapes. Built; from 0.10.0 a shape can have a meaning, such as step, decision or system, with a help dialog and a legend for exported pictures |
-| Connectors | Line and arrow become one connector: an optional head at either end in eight shapes, solid, dashed or dotted, straight, as an elbow or curved. Built; in 0.3.1 straight and curved connectors run through any number of control points, and dragging a stuck connector reshapes it instead of tearing it off; from 0.3.2 every segment of an elbow can be moved, so that it goes round things; from 0.9.0 a connector carries a text on its line and one at each end, and seven words such as "calls" and "reads" are offered for a new arrow, so that it says what it means (ADR-6HXDHHVG); dots around the selected shape or note add the next one with its arrow in one click or drag, and ends snap to the middles of an object's sides (ADR-6HXW913W) |
+| Shapes | More shapes (diamond, cylinder, cloud, rounded box), fill, dashed and dotted outlines, text inside shapes. Built; from 0.10.0 a shape can have a meaning, such as step, decision or system, with a help dialog and a legend for exported pictures, and from 0.11.0 there are eight further flowchart shapes, such as hexagon and parallelogram |
+| Connectors | Line and arrow become one connector: an optional head at either end in eight shapes, solid, dashed or dotted, straight, as an elbow or curved. Built; in 0.3.1 straight and curved connectors run through any number of control points, and dragging a stuck connector reshapes it instead of tearing it off; from 0.3.2 every segment of an elbow can be moved, so that it goes round things; from 0.9.0 a connector carries a text on its line and one at each end, and seven words such as "calls" and "reads" are offered for a new arrow, so that it says what it means (ADR-6HXDHHVG); dots around the selected shape or note add the next one with its arrow in one click or drag, and ends snap to the middles of an object's sides (ADR-6HXW913W) and to its centre (ADR-6HY9VH73) |
 | Arranging | Group, lock, bring to front or back. Built |
 | Layout | Align, distribute, snap, grid. Built |
 | Frames | Named areas that hold the objects inside them, each with layout grids of its own: squares, columns and rows. Built |
@@ -101,6 +101,9 @@ search. UI design means sketching screens with
 low-fidelity pieces from such a library. Designing them in full (components, auto layout,
 clickable prototypes, hand-off to developers) is left to tools such as Figma.
 
+From 0.11.0 a coding agent such as Claude Code can join a room and draw with the people there. It comes
+from outside, through a command-line tool; malzeit itself holds no AI (ADR-6HYG7N48).
+
 ## Open questions
 
 - Can colleagues reach a server running on a laptop at all? Company firewalls and VPNs often
@@ -110,6 +113,5 @@ clickable prototypes, hand-off to developers) is left to tools such as Figma.
   which other machines cannot reach. If the test fails, malzeit has to run on a server at
   work.
 - Ideas raised but not decided: image exports that carry the board's JSON so they can be
-  opened again; a CLI or MCP tool on the local server through which coding agents read and
-  write boards; saving to the board's file automatically, which only Chrome and Edge can do,
+  opened again; saving to the board's file automatically, which only Chrome and Edge can do,
   and only at `localhost`.

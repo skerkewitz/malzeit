@@ -1,19 +1,21 @@
 // A sticky note.
-import { noteFormatted, noteLayout, noteTextTop, NOTE_TEXT_COLOR } from "../note";
+import { colorIn } from "../color";
+import { noteFormatted, noteLayout, noteTextColor, noteTextTop } from "../note";
 import { drawRich } from "../richText";
 import type { NoteObject } from "../types";
 import { boxed } from "./boxed";
-import { boxIn, isPaperColor, keptIn, markdownIn } from "./checks";
+import { boxIn, keptIn, markdownIn } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 export const note: ObjectDefinition<NoteObject> = {
   ...boxed,
   check(raw) {
-    const { id, color, text } = raw;
+    const { id, text } = raw;
+    const color = colorIn(raw.color);
     const box = boxIn(raw);
     const kept = keptIn(raw);
     const marked = markdownIn(raw);
-    if (!box || !kept || !marked || !isPaperColor(color) || typeof text !== "string") return null;
+    if (!box || !kept || !marked || !color || typeof text !== "string") return null;
     return { id, type: "note", ...box, text, color, ...kept, ...marked };
   },
   draw(painter, o, measure, withoutText) {
@@ -22,11 +24,11 @@ export const note: ObjectDefinition<NoteObject> = {
     if (withoutText || o.text === "") return;
     const formatted = noteFormatted(o, measure);
     if (formatted) {
-      drawRich(painter, formatted, NOTE_TEXT_COLOR);
+      drawRich(painter, formatted, noteTextColor(o));
       return;
     }
     const { size, lines } = noteLayout(o, measure);
-    painter.text({ lines, x: x + w / 2, top: noteTextTop(o, size, lines.length), size, color: NOTE_TEXT_COLOR, centred: true, within: { x, y, w, h } });
+    painter.text({ lines, x: x + w / 2, top: noteTextTop(o, size, lines.length), size, color: noteTextColor(o), centred: true, within: { x, y, w, h } });
   },
   formatted(o, measure) {
     const formatted = noteFormatted(o, measure);

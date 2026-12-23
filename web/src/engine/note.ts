@@ -1,5 +1,6 @@
 // How a sticky note's text is laid out: wrapped to the note and as large as fits
 // (sticky-notes spec, design of add-sticky-notes), with the layout shapes use too.
+import { isDark } from "./color";
 import { parseMarkdown } from "./markdown";
 import { layoutRich, type PlacedText, type RichLayout } from "./richText";
 import { LINE_HEIGHT, type Measure } from "./text";
@@ -12,7 +13,10 @@ export const NOTE_SIZE = 200;
 /** Room between the note's edge and its text, in canvas units. */
 export const NOTE_PADDING = 16;
 export const NOTE_MAX_FONT = 32;
-export const NOTE_TEXT_COLOR = "#1e1e1e";
+const NOTE_TEXT_COLOR = "#1e1e1e";
+
+/** The colour of a note's text: white on a dark note (sticky-notes spec, "Text on a dark note"). */
+export const noteTextColor = (note: Pick<NoteObject, "color">): string => (isDark(note.color) ? "#ffffff" : NOTE_TEXT_COLOR);
 
 export type NoteLayout = TextLayout;
 

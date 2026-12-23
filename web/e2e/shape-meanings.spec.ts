@@ -24,7 +24,7 @@ async function draw(board: Board, name: string, x = 300, y = 300): Promise<void>
 
 /** Expects the inspector to show `name`, and no other shape, as chosen. */
 async function shown(board: Board, name: string, group: string): Promise<void> {
-  const chosen = board.inspector().locator("[role=group]:is([aria-label='What happens'], [aria-label='What exists'], [aria-label='Plain shapes']) [aria-pressed=true]");
+  const chosen = board.inspector().locator("[role=group]:is([aria-label='What happens'], [aria-label='What exists'], [aria-label='Plain shapes'], [aria-label='More shapes']) [aria-pressed=true]");
   await expect(chosen).toHaveCount(1);
   await expect(board.inspector().getByRole("group", { name: group }).getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
 }
@@ -79,12 +79,12 @@ test("Text and an arrow: a person's text is below its head, and the arrow ends a
   expect(await board.ink(650, 363, 4)).toBe(0);
 });
 
-test("The row of the shape tool: three groups with their headings, the rectangle pressed", async ({ board }) => {
+test("The row of the shape tool: four groups with their headings, the rectangle pressed", async ({ board }) => {
   await board.press("r");
   const row = board.toolRow("Shapes");
   const groups = await row.getByRole("group").evaluateAll((els) => els.map((el) => [el.getAttribute("aria-label"), el.querySelectorAll("button").length]));
-  expect(groups).toEqual([["What happens", 3], ["What exists", 4], ["Plain shapes", 8]]);
-  for (const name of ["What happens", "What exists", "Plain shapes", "Start / end", "Data store"]) await expect(row.getByText(name, { exact: true })).toBeVisible();
+  expect(groups).toEqual([["What happens", 3], ["What exists", 4], ["Plain shapes", 8], ["More shapes", 8]]);
+  for (const name of ["What happens", "What exists", "Plain shapes", "More shapes", "Start / end", "Data store"]) await expect(row.getByText(name, { exact: true })).toBeVisible();
   await expect(row.locator("[aria-pressed=true]")).toHaveCount(1);
   await expect(row.getByRole("group", { name: "Plain shapes" }).getByRole("button", { name: "Rectangle" })).toHaveAttribute("aria-pressed", "true");
 });
@@ -185,4 +185,16 @@ test("the row of shapes stays two lines high with a wide system font @regression
   const top = async (name: string) => (await board.toolRow("Shapes").getByRole("button", { name }).boundingBox())!.y;
   expect(await top("Document")).toBe(await top("Step"));
   expect((await board.toolRow("Shapes").boundingBox())!.height).toBeLessThan(120);
+});
+
+test("The corners of a step: the tooltips say that other corners take the meaning away, for a plain rectangle not", async ({ board, page }) => {
+  await draw(board, "Step");
+  const corners = board.quickBar().getByRole("button", { name: "Corners", exact: true });
+  const radius = board.inspector().getByRole("spinbutton", { name: "Corner radius" });
+  expect(await board.tip(corners)).toBe("Corners 16. Other corners take the meaning away");
+  expect(await board.tip(radius)).toBe("Corner radius Other corners take the meaning away");
+  await corners.click();
+  await page.getByRole("menuitemradio", { name: "None", exact: true }).click();
+  expect((await board.objects())[0]!.meaning).toBeUndefined();
+  expect(await board.tip(corners)).toBe("Corners None");
 });

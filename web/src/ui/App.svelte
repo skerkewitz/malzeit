@@ -3,7 +3,9 @@
   import {
     createEngine,
     FORMAT_VERSION,
+    notForBoard,
     PICTURE_FILE_TYPES,
+    DEFAULT_PALETTE,
     DEFAULT_STYLE,
     boardData,
     isMindmap,
@@ -19,13 +21,20 @@
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
   import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed } from "./Inspector.svelte";
+  import { onPaletteChange, showPalette } from "./boardPalette.svelte";
   import BottomBar from "./BottomBar.svelte";
+  import DropHintLabel from "./DropHint.svelte";
+  import { dropHint, type DropHint } from "./dropHint";
   import ConnectMenu from "./ConnectMenu.svelte";
   import QuickBar from "./QuickBar.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import SourceEditor from "./SourceEditor.svelte";
   import { boardBlob, boardName, defaultName, download, EXTENSION } from "./files";
+  import { drawnFlowchart } from "./drawnNodes";
+  import { flowchartNotice } from "./flowchartNotice";
   import Notice from "./Notice.svelte";
+  import { styleKey, type StyleAction } from "./copiedStyle";
+  import StyleParts from "./StyleParts.svelte";
   import ReplaceDialog from "./ReplaceDialog.svelte";
   import TextConflictDialog from "./TextConflictDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
@@ -38,6 +47,7 @@
   import { RoomController, type RoomState } from "../room/controller";
   import { loadName, roomIdFromPath, saveName } from "../room/requests";
   import { SseTransport } from "../room/transport";
+  import { leftOutText } from "./leftOut";
   import { loadPenSettings } from "./penSettings";
   import { loadPictureSettings } from "./pictureSettings";
   import { loadKeepFirst, loadSnapToObjects, saveKeepFirst, saveSnapToObjects } from "./snapping";
@@ -45,13 +55,15 @@
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
   import TuningPanel from "./TuningPanel.svelte";
+  import { provideLoupe } from "./Loupe.svelte";
   import MainMenu from "./MainMenu.svelte";
   import { nextZoom } from "./zoomSteps";
   import { tipAt } from "./tooltip.svelte";
-  import { keyLabel } from "./keys";
+  import { KEYS, keyLabel } from "./keys";
 
   let board: HTMLDivElement | undefined = $state();
   let engine: Engine | undefined = $state();
+  provideLoupe((x, y, reach) => engine?.pixelsAt(x, y, reach) ?? null);
   // Live shape recognition, kept in the browser (shape-recognition spec).
   let recognizing = $state(loadRecognizing());
 
@@ -79,14 +91,16 @@
     snapToObjects: loadSnapToObjects(),
     keepFirst: loadKeepFirst(),
     grid: { on: false, step: 20 },
+    palette: DEFAULT_PALETTE,
     canUndo: false,
     canRedo: false,
-    selection: { count: 0, onlyNotes: false, onlyFrames: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0 },
+    selection: { count: 0, onlyNotes: false, onlyFrames: false, contents: false, partOfGroup: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0 },
     diagram: null,
     image: null,
     frame: null,
     lastPicture: null,
     offeredArrow: null,
+    styleCopied: false,
     connecting: null,
   });
   const params = new URLSearchParams(location.search);
@@ -262,14 +276,17 @@
   });
   let room: RoomState = $state.raw(rooms.state);
 
+  /** Whether the board has nothing to lose: no objects, and malzeit's palette (board-files spec, "The
+   * palette in a file"). */
+  const isEmpty = (of: Engine) => of.getEntries().every((e) => e.type === "grid");
+
   /** The inspector's New button: a new board, or in a room a new room (board-files spec,
    * "Start a new board"; rooms spec, "Start a new room"). */
   async function startNew(): Promise<void> {
     if (!engine || engine.busy() || asking || exporting || confirming || naming) return;
     engine.finishWriting();
     if (room.id) return rooms.startNew();
-    const empty = engine.getObjectIds().length === 0;
-    if (!empty && !(await confirmFirst("Start a new board?", "Everything on the board that is not saved to a file is lost.", "New board"))) return;
+    if (!isEmpty(engine) && !(await confirmFirst("Start a new board?", "Everything on the board that is not saved to a file is lost.", "New board"))) return;
     if (!engine || engine.busy() || room.id) return;
     engine.load(newBoard());
     engine.setView({ x: 0, y: 0, zoom: 1 });
@@ -370,7 +387,7 @@
       return;
     }
     // An empty board has nothing to lose.
-    if (unsaved && engine.getObjectIds().length > 0 && !(await askToReplace(file.name))) return;
+    if (unsaved && !isEmpty(engine) && !(await askToReplace(file.name))) return;
     if (engine.busy()) return;
     for (const picture of result.pictures) engine.pictures.add(picture);
     engine.load(result.objects);
@@ -405,6 +422,26 @@
     else if (room.following) rooms.follow(null);
   }
 
+  /** Makes a Mermaid flowchart of the objects `ids` (shapes-to-mermaid spec). */
+  async function convertToMermaid(ids: string[]): Promise<void> {
+    if (!engine || engine.busy()) return;
+    const made = await engine.convertToMermaid(ids);
+    if (!made) return;
+    if (room.following) rooms.follow(null);
+    if ("error" in made) message = made.error === "too long" ? "This is too much for one Mermaid diagram. Select a part of it." : `Mermaid cannot draw this selection: ${made.error}`;
+    else message = leftOutText(made.leftOut);
+  }
+
+  /** Adds the flowchart of the diagram `id` as shapes, and says what they do not show as it did. */
+  async function convertFlowchart(id: string): Promise<void> {
+    const shown = engine && !engine.busy() ? engine.drawingOf(id) : null;
+    if (!engine || !shown) return;
+    message = null;
+    const losses = await engine.convertFlowchart(id, drawnFlowchart(shown.drawing.svg));
+    message = losses ? flowchartNotice(losses) : "This flowchart could not be converted. Try again when it is drawn without an error.";
+    if (losses && room.following) rooms.follow(null);
+  }
+
   function exportAs(action: ExportAction | null): void {
     exporting = false;
     const image = action && engine?.exportImage(action === "svg" ? "svg" : "png", background);
@@ -431,16 +468,28 @@
 
   const carriesFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
 
+  /** What a drop here will do, while files are dragged over the page. */
+  let dropping: { hint: DropHint; x: number; y: number } | null = $state.raw(null);
+
   // A file dropped anywhere on the page opens, instead of the browser showing it.
   function onDragOver(e: DragEvent): void {
     if (!carriesFiles(e)) return;
     e.preventDefault();
     e.dataTransfer!.dropEffect = "copy";
+    if (!engine || asking || exporting) return;
+    const types = [...e.dataTransfer!.items].filter((i) => i.kind === "file").map((i) => i.type);
+    dropping = { hint: dropHint(types, room.id ? "room" : isEmpty(engine) ? "empty" : "own"), x: e.clientX, y: e.clientY };
+  }
+
+  /** The files left the window, or the drag was given up; between two parts of the page there is a next one. */
+  function onDragLeave(e: DragEvent): void {
+    if (!e.relatedTarget) dropping = null;
   }
 
   // Picture files become images where they are dropped; any other file is opened as a board
   // (board-files spec, "Open a file"; images spec, "Drop a picture").
   function onDrop(e: DragEvent): void {
+    dropping = null;
     if (!carriesFiles(e)) return;
     e.preventDefault();
     const files = [...e.dataTransfer!.files];
@@ -452,9 +501,38 @@
     if (files[0]) void open(files[0]);
   }
 
+  /** The objects whose parts of the copied style are being chosen, or null. */
+  let choosingFor: string[] | null = $state.raw(null);
+
+  /** Copies the style of `ids` or pastes the copied one onto them, and says so when nothing comes of
+   * it (copy-style spec). */
+  function onStyle(what: StyleAction, ids: string[]): void {
+    if (!engine || !ids.length || engine.busy()) return;
+    choosingFor = null;
+    if (what === "copy") {
+      if (!engine.copyStyle(ids)) message = "What is selected has no style to copy.";
+      return;
+    }
+    const found = engine.styleChanges(ids);
+    if (!found) message = `No style is copied yet. Select an object and press ${KEYS.copyStyle} first.`;
+    else if (engine.describe(ids).selection.locked) message = "Locked objects keep their style.";
+    else if (!found.fits) message = "Nothing of the copied style fits what is selected.";
+    else if (what === "paste") engine.pasteStyle(ids);
+    else if (!found.changes.length) message = "What is selected looks like the copied style already.";
+    else choosingFor = ids;
+  }
+
   // In the capture phase, so the keys work while a field has the focus, before the browser
   // saves or opens a page of its own.
   function onKeyDown(e: KeyboardEvent): void {
+    const style = styleKey(e);
+    if (style) {
+      // A field keeps the browser's own keys, such as Ctrl+Shift+V for pasting without the format.
+      if (notForBoard(e.target) || mindmap) return;
+      e.preventDefault();
+      if (engine) onStyle(style, engine.getSelection());
+      return;
+    }
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const key = e.key.toLowerCase();
     if (e.shiftKey ? key !== "e" : key !== "s" && key !== "o") return;
@@ -500,10 +578,12 @@
       zoom = view.zoom;
       rooms.keeper.viewChanged();
     });
+    onPaletteChange((to) => created.setPalette(to));
     const stopState = created.onStateChange((next) => {
       // The bar and the inspector both switch it in the engine.
       if (next.keepFirst !== engineState.keepFirst) saveKeepFirst(next.keepFirst);
       engineState = next;
+      showPalette(next.palette);
     });
     const stopEditor = created.onOpenDiagramEditor(openDiagram);
     const stopTargets = created.onTargetHover((hover) => {
@@ -566,6 +646,7 @@
   }}
   onpointerdowncapture={closeTypesOnPress}
   ondragover={onDragOver}
+  ondragleave={onDragLeave}
   ondrop={onDrop}
   onpagehide={onPageHide}
   onpageshow={onPageShow}
@@ -596,7 +677,8 @@
         {/key}
       {/await}
     {/if}
-    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={openEditor} onmindmap={openMindmap} onexport={openExport} />
+    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={openEditor} onconvert={convertFlowchart} ontomermaid={convertToMermaid} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
+    {#if choosingFor}<StyleParts {engine} state={engineState} ids={choosingFor} area={{ w: stageWidth, h: stageHeight }} onclose={() => (choosingFor = null)} />{/if}
     {#if engineState.connecting}<ConnectMenu {engine} end={engineState.connecting} area={{ w: stageWidth, h: stageHeight }} />{/if}
     <MainMenu
       {name}
@@ -624,6 +706,7 @@
       onstep={zoomStep}
       canUndo={engineState.canUndo}
       canRedo={engineState.canRedo}
+      inRoom={room.id !== null}
       onundo={() => inHistory(() => engine?.undo())}
       onredo={() => inHistory(() => engine?.redo())}
       grid={engineState.grid}
@@ -648,6 +731,7 @@
     onnew={() => void startNew()}
     bind:collapsed
     oneditor={openEditor}
+    onconvert={convertFlowchart}
     inRoom={room.id !== null && room.you !== null}
     people={room.people}
     you={room.you}
@@ -709,6 +793,7 @@
 {#if exporting}
   <ExportDialog selected={engineState.selection.count} bind:background canCopy={canCopyImage} onanswer={exportAs} />
 {/if}
+{#if dropping}<DropHintLabel {...dropping} />{/if}
 {#if message}
   <Notice {message} ondismiss={() => (message = null)} />
 {/if}

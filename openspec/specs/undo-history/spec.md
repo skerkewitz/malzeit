@@ -249,3 +249,23 @@ Adding an object and the connector to it, by a click on a dot or from the menu a
 #### Scenario: Undo a connected copy
 - **WHEN** the user clicks a dot of a rectangle, types "Two", presses Escape and then Ctrl+Z twice
 - **THEN** the first Ctrl+Z empties the copy, and the second takes away the copy and its connector together
+
+### Requirement: Palette changes in the history
+Adding a colour to the palette, giving one another name, taking one out and bringing back malzeit's colours SHALL
+each be one change that can be undone. In a room, undo SHALL take back only the user's own changes of the palette
+and leave what others changed since.
+
+#### Scenario: Undo a colour taken out
+- **WHEN** the user takes Red out of the palette, closes the panel and presses Ctrl+Z
+- **THEN** the palette has Red again, and Ctrl+Y takes it out
+
+#### Scenario: Undo beside a colleague's colour
+- **WHEN** Anna adds Brand to the palette, Stefan adds Teal after it, and Anna presses Ctrl+Z
+- **THEN** both palettes have Teal and no Brand
+
+### Requirement: Say whose changes undo takes back
+In a room, the tooltips of the undo and the redo button SHALL say that they act only on what the user changed.
+
+#### Scenario: The tooltip of undo in a room
+- **WHEN** the pointer rests on the undo button before the board is shared, and then in the room
+- **THEN** the tooltip shows only the name and the key first, and then also that only one's own changes are taken back

@@ -4,8 +4,8 @@
   // come alone. Shapes add their kind, fill and outline style, and on the board their text size
   // and fit and the corners of rectangles; the quick bar shows only the kind and the fill, as
   // menus, when only shapes are selected, and the corners when only rectangles are (quick-bar
-  // spec, "Shapes in the quick bar", "Corners in the quick bar"). The quick bar shows the line
-  // colours as one button with a menu (`colorMenu`), right after the fill; the pen's row, which
+  // spec, "Shapes in the quick bar", "Text colour in the quick bar", "Corners in the quick bar"). The quick bar shows the line
+  // colour as one button that opens the palette (`colorMenu`), right after the fill; the pen's row, which
   // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
   // quick bar").
   import { MAX_RADIUS, type StyleChanges } from "../engine";
@@ -13,9 +13,12 @@
   import type { Choice } from "./choice";
   import ChoiceMenu from "./ChoiceMenu.svelte";
   import ChoiceRow from "./ChoiceRow.svelte";
+  import ColorChoice from "./ColorChoice.svelte";
+  import ColorMenu from "./ColorMenu.svelte";
   import Icon from "./Icon.svelte";
   import type { StyleChoice } from "./styleChoice";
-  import { ALIGNS, CORNERS, DASHES, ENDS, FILLS, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, LINE_COLORS, nameOf, NOTE_FILLS, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS } from "./styleLists";
+  import { tooltip } from "./tooltip.svelte";
+  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -24,21 +27,29 @@
     layout,
     colorMenu = false,
     onchange,
-    onpreview = () => {},
+    onpreview,
   }: {
     choice: StyleChoice;
     layout: "bar" | "panel";
-    /** Line colours as one button with a menu, for the quick bar; note colours stay swatches. */
+    /** The line colour as one button, for the quick bar; note colours stay swatches. */
     colorMenu?: boolean;
     /** What the user picked. */
     onchange: (changes: StyleChanges) => void;
-    /** Shows a width on the objects while the width control is dragged; null ends it. */
-    onpreview?: (value: number | null) => void;
+    /** Shows a style on the objects while the width control is dragged or the colour picker is open;
+     * null ends it. */
+    onpreview: (changes: StyleChanges | null) => void;
   } = $props();
 
   let connector = $derived(choice.connector);
   let shape = $derived(choice.shape);
-  let colors = $derived(choice.kind === "note" ? NOTE_FILLS : LINE_COLORS);
+  let onNotes = $derived(choice.kind === "note");
+  let colors = $derived(onNotes ? noteFills() : lineColors());
+
+  const colorChange = (color: string): StyleChanges => (onNotes ? { noteColor: color } : { color });
+  const fillChange = (fill: string): StyleChanges => ({ fill: fill === NO_FILL.value ? null : fill });
+  const textChange = (color: string): StyleChanges => ({ textColor: color === AS_OUTLINE.value ? null : color });
+  const preview = (change: (value: string) => StyleChanges) => (value: string | null) => onpreview(value === null ? null : change(value));
+  const previewWidth = (width: number | null) => onpreview(width === null ? null : { width });
 
   /** The Markdown switch, and the tooltips it has for shapes and texts. */
   const markdown = (formatted: string, typed: string): Choice[] => [
@@ -52,12 +63,12 @@
   /** The line colour follows the fill, in the shapes' group, when there is one. */
   let colorFirst = $derived(lineMenu && !!shape && choice.onlyShapes);
 
-  const pickFill = (value: string) => onchange({ fill: value === "none" ? null : value });
-
   const CORNER_NAMES = ["Top left", "Top right", "Bottom right", "Bottom left"];
   /** The radius of all corners, null when the corners or the rectangles differ. */
   const allCorners = (corners: (number | null)[]) => (corners.every((c) => c !== null && c === corners[0]) ? corners[0] : null);
   let eachCorner = $state(false);
+  const LOSES_MEANING = "Other corners take the meaning away";
+  const cornersTip = (label: string) => (shape?.cornersMean ? { label, detail: LOSES_MEANING } : undefined);
 
   /** The radius typed into `field`, kept between 0 and MAX_RADIUS, or null for what is no number;
    * a field left empty or wrong shows its value again. */
@@ -86,17 +97,16 @@
     e.stopPropagation();
     if (e.key === "Enter") e.currentTarget.blur();
   }
-  const fillName = (fill: string | null) => (fill === null ? "Mixed" : FILLS.find((c) => c.value === fill)?.name ?? "Other fill");
 </script>
 
 {#snippet colorSwatches()}
-  <ChoiceRow look="swatches" items={colors} selected={choice.color} onpick={(color) => onchange({ color })} />
+  <ColorChoice more="More colours" items={colors} value={choice.color} onpick={(color) => onchange(colorChange(color))} onpreview={preview(colorChange)} />
 {/snippet}
 
 {#snippet colorButton()}
-  <ChoiceMenu label="Line colour" tip={{ label: "Line colour", detail: nameOf(LINE_COLORS, choice.color) }} items={LINE_COLORS} selected={choice.color} onpick={(color) => onchange({ color })} triggerClass="ui-icon-btn ui-small menu-btn">
-    {#snippet trigger()}<span class={["ring", { mixed: choice.color === null }]} style:border-color={choice.color ?? undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
-  </ChoiceMenu>
+  <ColorMenu label="Line colour" tip={{ label: "Line colour", detail: colorName(choice.color) }} value={choice.color} onpick={(color) => onchange({ color })} onpreview={preview(colorChange)} triggerClass="ui-icon-btn ui-small menu-btn">
+    {#snippet trigger(now)}<span class={["ring", { mixed: now === null }]} style:border-color={now ?? undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
+  </ColorMenu>
 {/snippet}
 
 {#snippet sizeLetter(size: number)}
@@ -124,15 +134,20 @@
     <ChoiceMenu label="Shape" tip={{ label: "Shape", detail: nameOf(KINDS, shape.kind) }} groups={KIND_GROUPS} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<Icon name={kindIcon(shape?.kind ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
-    {const fill = $derived(shape.fill)}
-    <ChoiceMenu label="Fill" tip={{ label: "Fill", detail: fillName(fill) }} items={FILLS} selected={fill} onpick={pickFill} triggerClass="ui-icon-btn ui-small menu-btn">
-      {#snippet trigger()}<span class={["ui-color fill", { "ui-none": fill === "none", "ui-mixed": fill === null }]} style:background={fill && fill !== "none" ? fill : undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
-    </ChoiceMenu>
+    <ColorMenu label="Fill" tip={{ label: "Fill", detail: colorName(shape.fill) }} value={shape.fill} none={NO_FILL} onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} triggerClass="ui-icon-btn ui-small menu-btn">
+      {#snippet trigger(now)}<span class={["ui-color fill", swatchLook(now)]} style:background={swatchOf(now)}></span><Icon name="chevronDown" size={10} />{/snippet}
+    </ColorMenu>
     {#if colorFirst}{@render colorButton()}{/if}
+    {#if shape.textColor}
+      {const value = $derived(shape.textColor.value)}
+      <ColorMenu label="Text colour" tip={{ label: "Text colour", detail: colorName(value) }} {value} none={AS_OUTLINE} onpick={(color) => onchange(textChange(color))} onpreview={preview(textChange)} triggerClass="ui-icon-btn ui-small menu-btn">
+        {#snippet trigger(now)}<span class={["letter", { mixed: now === null }]} style:--ink={now === AS_OUTLINE.value ? (choice.color ?? undefined) : swatchOf(now)}>A</span><Icon name="chevronDown" size={10} />{/snippet}
+      </ColorMenu>
+    {/if}
     {#if shape.corners && shape.onlyRects}
       {const all = $derived(allCorners(shape.corners))}
       {const preset = $derived(CORNERS.find((c) => c.value === all))}
-      <ChoiceMenu label="Corners" tip={{ label: "Corners", detail: preset?.name ?? (all === null ? "Mixed" : String(all)) }} items={CORNERS} selected={preset?.value ?? null} onpick={(radius) => onchange({ radius })} triggerClass="ui-icon-btn ui-small menu-btn">
+      <ChoiceMenu label="Corners" tip={{ label: "Corners", detail: [preset?.name ?? (all === null ? "Mixed" : String(all)), ...(shape.cornersMean ? [LOSES_MEANING] : [])].join(". ") }} items={CORNERS} selected={preset?.value ?? null} onpick={(radius) => onchange({ radius })} triggerClass="ui-icon-btn ui-small menu-btn">
         {#snippet trigger()}<Icon name={preset?.icon ?? "roundrect"} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
       </ChoiceMenu>
     {/if}
@@ -157,7 +172,7 @@
   {/if}
   {#if choice.kind === "line" && choice.widths}
     <span class="ui-divider"></span>
-    <WidthMenu value={choice.width} onwidth={(width) => onchange({ width })} {onpreview} />
+    <WidthMenu value={choice.width} onwidth={(width) => onchange({ width })} onpreview={previewWidth} />
   {:else if choice.kind === "line" && choice.texts}
     {const size = $derived(choice.texts.size)}
     <span class="ui-divider"></span>
@@ -169,7 +184,7 @@
   {#if shape}
     {#each KIND_GROUPS as group, i (group.name)}
       <div class="ui-row style-row">
-        <span class="ui-key">{["Happens", "Exists", "Plain"][i]}</span>
+        <span class="ui-key">{["Happens", "Exists", "Plain", "More"][i]}</span>
         <ChoiceRow label={group.name} look="fours" iconSize={15} items={group.items} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} />
       </div>
     {/each}
@@ -184,7 +199,7 @@
   {#if choice.kind === "line" && choice.widths}
     <div class="ui-row style-row">
       <span class="ui-key">Width</span>
-      <WidthControl value={choice.width} onwidth={(width) => onchange({ width })} {onpreview} />
+      <WidthControl value={choice.width} onwidth={(width) => onchange({ width })} onpreview={previewWidth} />
     </div>
   {/if}
   {#if choice.texts && !shape?.text}
@@ -196,11 +211,11 @@
   {#if connector}
     <div class="ui-row style-row">
       <span class="ui-key">Start</span>
-      <ChoiceRow label="Start head" look="fours" items={STARTS} selected={connector.startHead} onpick={(startHead) => onchange({ connector: { startHead } })} />
+      <ChoiceRow label="Start head" look="fives" items={STARTS} selected={connector.startHead} onpick={(startHead) => onchange({ connector: { startHead } })} />
     </div>
     <div class="ui-row style-row">
       <span class="ui-key">End</span>
-      <ChoiceRow label="End head" look="fours" items={ENDS} selected={connector.endHead} onpick={(endHead) => onchange({ connector: { endHead } })} />
+      <ChoiceRow label="End head" look="fives" items={ENDS} selected={connector.endHead} onpick={(endHead) => onchange({ connector: { endHead } })} />
     </div>
     <div class="ui-row style-row">
       <span class="ui-key">Line</span>
@@ -227,6 +242,7 @@
             type="number"
             inputmode="decimal"
             aria-label="Corner radius"
+            {@attach tooltip(() => cornersTip("Corner radius"))}
             min="0"
             max={MAX_RADIUS}
             value={all ?? ""}
@@ -247,6 +263,7 @@
                 type="number"
                 inputmode="decimal"
                 aria-label="{CORNER_NAMES[i]} radius"
+                {@attach tooltip(() => cornersTip(`${CORNER_NAMES[i]} radius`))}
                 min="0"
                 max={MAX_RADIUS}
                 value={corners[i] ?? ""}
@@ -261,12 +278,18 @@
     {/if}
     <div class="ui-row style-row">
       <span class="ui-key">Fill</span>
-      <ChoiceRow label="Fill" look="swatches" items={FILLS} selected={shape.fill} onpick={pickFill} />
+      <ColorChoice label="Fill" more="More fills" items={fills()} value={shape.fill} none={NO_FILL} onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} />
     </div>
     {#if choice.markdown}
       {@render markdownSwitch("Text", TEXT_MARKDOWN, choice.markdown.on)}
     {/if}
     {#if shape.text}
+      {#if shape.textColor}
+        <div class="ui-row style-row">
+          <span class="ui-key">Text colour</span>
+          <ColorChoice label="Text colour" more="More text colours" items={textColors()} value={shape.textColor.value} none={AS_OUTLINE} onpick={(color) => onchange(textChange(color))} onpreview={preview(textChange)} />
+        </div>
+      {/if}
       {@render textSizes(shape.text.size)}
       <div class="ui-row style-row">
         <span class="ui-key">Text align</span>
@@ -288,12 +311,9 @@
     grid-template-columns: 58px 1fr;
   }
 
-  .style-row :global(.ui-swatches) {
-    gap: 0;
-  }
-
-  .style-row :global(.ui-swatch) {
-    width: 22px;
+  .style-row {
+    --swatch: 22px;
+    --swatch-gap: 0;
   }
 
   .style-row :global(.ui-segments button) {
@@ -336,6 +356,28 @@
   /* Line colours that differ: a neutral dashed ring. */
   .ring.mixed {
     border: 2px dashed var(--ui-text-3);
+  }
+
+  /** The colour of a text: a letter over a bar in that colour, which white can be seen in. */
+  .letter {
+    display: grid;
+    justify-items: center;
+    width: 16px;
+    font: 600 11px/11px system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  .letter::after {
+    content: "";
+    width: 16px;
+    height: 5px;
+    box-sizing: border-box;
+    border: 1px solid var(--ui-text-3);
+    border-radius: 2px;
+    background: var(--ink, transparent);
+  }
+
+  .letter.mixed::after {
+    border-style: dashed;
   }
 
   :global(.menu-btn) {

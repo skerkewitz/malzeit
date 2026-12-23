@@ -1,6 +1,7 @@
 // The values the style controls offer, each with its name and icon, for the quick bar's menus,
 // the inspector's rows and the toolbar's row: one list wherever a value can be chosen.
-import { COLORS, DASH_STYLES, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, OUTLINE_STYLES, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES, type HeadShape, type Route, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
+import { COLORS, DASH_STYLES, FILL_COLORS, HEAD_SHAPES, inPaletteOf, MORE_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, ownPaletteColors, paletteRows, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_COLORS, TEXT_FITS, TEXT_SIZES, type HeadShape, type NamedColor, type Route, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
+import { boardPalette } from "./boardPalette.svelte";
 import type { Choice, ChoiceGroup } from "./choice";
 import type { IconName } from "./icons";
 import { KEYS } from "./keys";
@@ -22,18 +23,57 @@ export const OUTLINES = OUTLINE_STYLES.map((o) => ({ ...o, icon: o.value }));
 const FORM_ICONS: Partial<Record<ShapeEntry, IconName>> = { decision: "diamond", system: "cornersNone", store: "cylinder" };
 /** The icon of a shape: its form; of several that differ, the shape tool's. */
 export const kindIcon = (kind: ShapeEntry | null): IconName => (kind ? (FORM_ICONS[kind] ?? (kind as IconName)) : "shapes");
-/** The shapes as they are offered everywhere: by their meaning first, then the plain ones. */
-export const KIND_GROUPS: readonly ChoiceGroup<ShapeEntry>[] = [...SHAPE_MEANINGS, { name: "Plain shapes", shapes: SHAPE_KINDS as readonly { kind: ShapeEntry; name: string; says?: string }[] }].map((g) => ({
+/** The shapes as they are offered everywhere: by their meaning first, then the plain ones and the
+ * further shapes of a flowchart. */
+export const KIND_GROUPS: readonly ChoiceGroup<ShapeEntry>[] = [...SHAPE_MEANINGS, { name: "Plain shapes", shapes: SHAPE_KINDS as readonly { kind: ShapeEntry; name: string; says?: string }[] }, { name: "More shapes", shapes: MORE_SHAPES }].map((g) => ({
   name: g.name,
   items: g.shapes.map((k) => ({ value: k.kind, name: k.name, icon: kindIcon(k.kind), ...(k.says && { detail: k.says }), ...(k.kind === "ellipse" ? { key: KEYS.ellipse } : {}) })),
 }));
 export const KINDS = KIND_GROUPS.flatMap((g) => g.items);
 export const CORNERS = RADII.map((r) => ({ ...r, icon: `corners${r.name}` as IconName }));
 
-const swatches = (colors: readonly { name: string; value: string }[]): Choice[] => colors.map((c) => ({ ...c, swatch: c.value }));
-export const LINE_COLORS = swatches(COLORS);
-export const NOTE_FILLS = swatches(NOTE_COLORS);
-export const FILLS: Choice[] = [{ value: "none", name: "No fill", swatch: "none" }, ...swatches(FILL_COLORS)];
+export const swatches = (colors: readonly NamedColor[]): Choice[] => colors.map((c) => ({ ...c, swatch: c.value }));
+/** The few that stand side by side: those of `colors` the board's palette has, and in the places of
+ * the others the first ones added to it. */
+const few = (colors: readonly NamedColor[]): Choice[] => swatches([...inPaletteOf(boardPalette(), colors), ...ownPaletteColors(boardPalette())].slice(0, colors.length));
+export const lineColors = (): Choice[] => few(COLORS);
+export const noteFills = (): Choice[] => few(NOTE_COLORS);
+/** What stands before the colours where an object can do without one of its own, and its value for the
+ * controls, which is no colour: a shape without a fill, and a text in the colour of the outline. */
+export const NO_FILL: Choice = { value: "none", name: "No fill", swatch: "none" };
+export const AS_OUTLINE: Choice = { value: "outline", name: "As the outline", swatch: "outline" };
+/** Whether `value` of a colour control is a colour. */
+export const isColor = (value: string | null): value is string => value !== null && value !== NO_FILL.value && value !== AS_OUTLINE.value;
+
+export const textColors = (): Choice[] => [{ ...AS_OUTLINE, spoken: "Text as the outline" }, ...few(TEXT_COLORS).map((c) => ({ ...c, spoken: `${c.name} text` }))];
+export const fills = (): Choice[] => [NO_FILL, ...few(FILL_COLORS)];
+
+const inRows = (): NamedColor[] => paletteRows(boardPalette()).flatMap((row) => [...row.colors]);
+export const inPalette = (color: string): boolean => inRows().some((c) => c.value === color);
+
+/** The name of a colour: that of `own`, the few it is chosen from, or the palette's, else its hex
+ * value, with its opacity where it has one. */
+export function colorName(color: string | null, own: readonly NamedColor[] = []): string {
+  if (color === null) return "Mixed";
+  if (!isColor(color)) return color === NO_FILL.value ? NO_FILL.name : AS_OUTLINE.name;
+  const solid = opaque(color);
+  const name = [...own, ...inRows()].find((c) => c.value === solid)?.name ?? solid;
+  return color === solid ? name : `${name}, ${Math.round(opacityOf(color) * 100)}%`;
+}
+
+/** The opacity that stays when another colour is picked in place of `color`: its own, but not that of
+ * a colour nobody can see. */
+export const keptOpacity = (color: string | null): number => (isColor(color) ? opacityOf(color) || 1 : 1);
+
+/** The background of a swatch in `color`: over a chequered one when it is see-through, and none for what
+ * is no colour, which `swatchLook` draws. */
+export function swatchOf(color: string | null): string | undefined {
+  if (!isColor(color)) return undefined;
+  return color === opaque(color) ? color : `linear-gradient(${color}, ${color}), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 8px 8px`;
+}
+
+/** The class of a swatch for what is no colour, null for colours that differ. */
+export const swatchLook = (color: string | null): string | false => !isColor(color) && `ui-${color ?? "mixed"}`;
 
 export const SIZES: Choice<number>[] = TEXT_SIZES.map((t) => ({ ...t, spoken: `${t.name} text` }));
 export const ALIGNS: Choice<TextAlign>[] = TEXT_ALIGNS.map((a) => ({ ...a, icon: a.value === "left" ? "textLeft" : "textCenter", spoken: `Text ${a.name.toLowerCase()}` }));

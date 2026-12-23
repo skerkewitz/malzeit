@@ -21,7 +21,30 @@ export const NOTE_COLORS = [
   { name: "Green", value: "#b2f2bb" },
 ] as const;
 
-/** The eight heads, in the order the inspector and the quick bar offer them. */
+/** The fills of shapes besides none (drawing-style spec, "Fill colours"): the lightest shades of the
+ * line colours, so outlines and text stay readable on them. */
+export const FILL_COLORS = [
+  { name: "White", value: "#ffffff" },
+  { name: "Light grey", value: "#f1f3f5" },
+  { name: "Light red", value: "#ffe3e3" },
+  { name: "Light blue", value: "#d0ebff" },
+  { name: "Light green", value: "#d3f9d8" },
+  { name: "Light orange", value: "#ffe8cc" },
+] as const;
+
+/** The colours of the text in a shape besides that of its outline: white for dark fills, then the
+ * line colours that are read best. */
+export const TEXT_COLORS = [FILL_COLORS[0], COLORS[0], COLORS[1], COLORS[2], COLORS[3], COLORS[5]] as const;
+
+/** The palette every colour button opens, in rows (drawing-style spec, "The palette"): strong colours,
+ * which suit lines and text, then light ones, which suit fills and notes. */
+export const PALETTE: readonly { name: string; colors: readonly { name: string; value: string }[] }[] = [
+  { name: "Strong colours", colors: COLORS },
+  { name: "Light colours", colors: FILL_COLORS },
+  { name: "Note colours", colors: NOTE_COLORS.map((c) => ({ name: `Note ${c.name.toLowerCase()}`, value: c.value })) },
+];
+
+/** The nine heads, in the order the inspector and the quick bar offer them. */
 export const HEAD_SHAPES: { value: HeadShape; name: string }[] = [
   { value: "none", name: "No head" },
   { value: "arrow", name: "Arrow" },
@@ -31,6 +54,7 @@ export const HEAD_SHAPES: { value: HeadShape; name: string }[] = [
   { value: "hollow-diamond", name: "Hollow diamond" },
   { value: "circle", name: "Circle" },
   { value: "bar", name: "Bar" },
+  { value: "cross", name: "Cross" },
 ];
 
 export function isHeadShape(v: unknown): v is HeadShape {

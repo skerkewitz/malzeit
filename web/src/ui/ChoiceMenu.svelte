@@ -6,6 +6,7 @@
   import Button from "./Button.svelte";
   import type { Choice, ChoiceGroup } from "./choice";
   import Popup from "./Popup.svelte";
+  import { swatchLook, swatchOf } from "./styleLists";
   import type { Tip } from "./tooltip.svelte";
 
   let {
@@ -23,7 +24,7 @@
     /** What the button chooses, with the current choice. */
     tip: Tip;
     items?: readonly Choice<T>[];
-    /** The choices under headings, in place of `items`: the first two side by side, the last below. */
+    /** The choices under headings, in place of `items`: the first two side by side, the others below. */
     groups?: readonly ChoiceGroup<T>[];
     selected: T | null;
     onpick: (value: T) => void;
@@ -60,7 +61,7 @@
 {#snippet choice(item: Choice<T>)}
   <Button role="menuitemradio" aria-checked={selected === item.value} name={item.name} icon={item.icon} iconSize={18} onclick={() => pick(item.value)}>
     {#if item.swatch !== undefined}
-      <span class={["ui-color", { "ui-none": item.swatch === "none" }]} style:background={item.swatch === "none" ? undefined : item.swatch}></span>
+      <span class={["ui-color", swatchLook(item.swatch)]} style:background={swatchOf(item.swatch)}></span>
     {/if}
     <span class="name">{item.name}</span>
     {#if item.key}<span class="key">{item.key}</span>{/if}
@@ -83,7 +84,7 @@
     column-gap: 4px;
   }
 
-  .group:nth-child(3) {
+  .group:nth-child(n + 3) {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;

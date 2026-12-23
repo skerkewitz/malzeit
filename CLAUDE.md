@@ -36,6 +36,12 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
   `X | Y` outside annotations, `from __future__ import annotations` where annotations use
   newer syntax. `server/tests/test_python_version.py` checks the grammar on any Python, and
   `ruff.toml` holds the lint rules.
+- `agent/malzeit-room/`: the tool and skill through which a coding agent joins a room (ADR-6HYG7N48), one
+  folder that works on its own: standard library, Python 3.9, nothing imported from `server/`. Its
+  tests are in `agent/tests/` (`unittest`). What an object can hold is also written there, in
+  `objects.json`: change it with every change of an object's properties, words, limits or the file format, and add
+  cases to `testdata/objects/`, which the app's tests run too (ADR-6HYG7NTD). `SKILL.md` names what
+  malzeit cannot draw yet; take a line out when it can.
 - `web/`: the browser app. `web/src/engine/` is the canvas engine (no Svelte, no imports from
   `ui/`; `web/tests/engine-boundary.test.ts` checks it), with one file per
   type of object in `web/src/engine/objects/` (ADR-6HV0BV6Y). `web/src/room/` is the room's
@@ -99,6 +105,7 @@ When a change touches what a document describes, update that document in the sam
 | `README.md` | What the repository is, its state, how to run and build it, the layout | A command, a top folder or the state changes |
 | `docs/vision.md` | The product: the problem, the users, the first and second version, open questions | The scope changes or an open question is answered |
 | `docs/missing-features.md` | What malzeit lacks compared with similar tools, and what it should get when | A missing feature is built, or its priority changes |
+| `agent/malzeit-room/SKILL.md` | How a coding agent works in a room: the commands, the objects, what malzeit cannot draw yet | One of those changes |
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes | A control is added or moved, or the look changes |
 | `web/CLAUDE.md` | What work in `web/` needs to know: how the browser tests read the board, their port, the dev server, the load test, the checks | One of those changes |
 | `openspec/specs/` | What malzeit does, per capability | Archiving an OpenSpec change, in the same pull request |
@@ -121,7 +128,7 @@ The steps are the `sker-pr` skill. For this project:
   `./apmw install` and `cd web && npm ci` in it.
 - Verify: `python3 dev/verify.py`. It runs what CI runs (`.github/workflows/check.yml`), in
   CI's order, and stops at the first failure: the decision records, OpenSpec in CI's version,
-  the requirements that comments cite (`dev/check_citations.py`), ruff, the server tests, and in `web/` the types, dead code (knip), duplicate code (jscpd),
+  the requirements that comments cite (`dev/check_citations.py`), ruff, the server tests, the tests of the agent's tool, and in `web/` the types, dead code (knip), duplicate code (jscpd),
   the scenarios without a browser test (`dev/check_scenarios.py`),
   the build, the licences of the packages in it (`dev/check_licences.py`), the unit tests, the
   release zip and the browser tests. It takes about a minute and a half, a minute of it the

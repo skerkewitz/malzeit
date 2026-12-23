@@ -54,10 +54,14 @@ function dominant(dx: number, dy: number): Vec {
   return Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx) || 1, y: 0 } : { x: 0, y: Math.sign(dy) || 1 };
 }
 
-/** The outline of the object each end sticks to, as a closed polygon (flat list), or null. */
+/** The outline of the object each end sticks to, as a closed polygon (flat list), or null, and how
+ * wide it is painted along that polygon, 0 when left out. `open` for a frame, of which only the edge
+ * is in the way: a connector comes to it from inside as well as from outside (ADR-6HYDBT6B). */
 export interface Outlines {
   start: number[] | null;
   end: number[] | null;
+  widths?: { start: number; end: number };
+  open?: { start: boolean; end: boolean };
 }
 
 const NO_OUTLINES: Outlines = { start: null, end: null };
@@ -97,6 +101,13 @@ function inside(x: number, y: number, loop: number[]): boolean {
   return result;
 }
 
+/** Whether (x, y) is inside the box around `loop` and not on its edge. */
+function isWithin(x: number, y: number, loop: readonly number[]): boolean {
+  const [xs, ys] = [loop.filter((_, i) => i % 2 === 0), loop.filter((_, i) => i % 2 === 1)];
+  const e = 1e-6;
+  return x > Math.min(...xs) + e && x < Math.max(...xs) - e && y > Math.min(...ys) + e && y < Math.max(...ys) - e;
+}
+
 /** How far from (x, y), inside `loop`, a ray along d leaves it; 0 when it starts outside. */
 function exitDistance(x: number, y: number, d: Vec, loop: number[] | null): number {
   if (!loop || loop.length < 6 || !inside(x, y, loop)) return 0;
@@ -104,6 +115,42 @@ function exitDistance(x: number, y: number, d: Vec, loop: number[] | null): numb
   const t = crossing(x, y, x + d.x * far, y + d.y * far, loop);
   return t === null ? 0 : t * far;
 }
+
+/** Whether an end bound at `b` sticks to the centre of its target. */
+const isCentre = (b: Binding) => Math.abs(b.fx - 0.5) < 1e-6 && Math.abs(b.fy - 0.5) < 1e-6;
+
+/** The outline whose inside an elbow has to get out of at an end: a frame's is no obstacle. */
+const solid = (outlines: Outlines, which: "start" | "end") => (outlines.open?.[which] ? null : outlines[which]);
+
+/** The side an elbow leaves its target by at an end that sticks to it, null for a free end. At the
+ * edge of a frame it is inwards when the other end is inside the frame. From
+ * the centre, which is as far from every side, it is the one that faces the other end: with the
+ * more room between the outline and that end. */
+function leaving(o: ConnectorObject, which: "start" | "end", outlines: Outlines): Vec | null {
+  const binding = o[which];
+  if (!binding) return null;
+  const [x, y, tx, ty] = which === "start" ? [o.x1, o.y1, o.x2, o.y2] : [o.x2, o.y2, o.x1, o.y1];
+  const loop = outlines[which];
+  if (outlines.open?.[which] && loop) {
+    const side = sideOf(binding);
+    return isWithin(tx, ty, loop) ? { x: -side.x || 0, y: -side.y || 0 } : side;
+  }
+  if (!isCentre(binding)) return sideOf(binding);
+  const across = { x: Math.sign(tx - x) || 1, y: 0 };
+  const along = { x: 0, y: Math.sign(ty - y) || 1 };
+  const room = (length: number, d: Vec) => Math.abs(length) - exitDistance(x, y, d, outlines[which]);
+  return room(tx - x, across) >= room(ty - y, along) ? across : along;
+}
+
+/** How far the tip of a head keeps from the middle of its target's outline, so that its painted
+ * end just touches the outline's outer edge; 0 for an end without a head, which joins the outline. */
+function gapOf(o: ConnectorObject, which: "start" | "end", outlines: Outlines): number {
+  return headsOf(o)[which] === "none" ? 0 : (o.width + (outlines.widths?.[which] ?? 0)) / 2;
+}
+
+/** `least`, or more for a head that ends farther from the outline, so that an elbow turns only
+ * behind its tip. */
+const beyondTip = (least: number, gap: number) => Math.max(least, gap && gap + 1);
 
 interface Elbow {
   points: number[];
@@ -138,11 +185,10 @@ function legPlace(o: ConnectorObject, leg: ElbowLeg): number {
 /** How an end that sticks leaves its target: the side as a unit vector, its axis, and how far
  * along it the outline is; null for a free end. */
 function exitOf(o: ConnectorObject, which: "start" | "end", outlines: Outlines): { d: Vec; axis: Axis; out: number } | null {
-  const binding = o[which];
-  if (!binding) return null;
-  const d = sideOf(binding);
+  const d = leaving(o, which, outlines);
+  if (!d) return null;
   const [x, y] = which === "start" ? [o.x1, o.y1] : [o.x2, o.y2];
-  return { d, axis: d.x !== 0 ? "x" : "y", out: exitDistance(x, y, d, outlines[which]) };
+  return { d, axis: d.x !== 0 ? "x" : "y", out: exitDistance(x, y, d, solid(outlines, which)) };
 }
 
 /** The point of an elbow with legs at one end and those that lead from there to the leg next to
@@ -153,12 +199,13 @@ function endOf(o: ConnectorObject, which: "start" | "end", leg: ElbowLeg, outlin
   const exit = exitOf(o, which, outlines);
   let place = legPlace(o, leg);
   if (!exit) return { points: [p], place };
+  const gap = gapOf(o, which, outlines);
   if (exit.axis !== leg.axis) {
-    const s = exit.out + ELBOW_STUB;
+    const s = exit.out + beyondTip(ELBOW_STUB, gap);
     return { points: [p, { x: p.x + exit.d.x * s, y: p.y + exit.d.y * s }], place };
   }
   const sign = exit.d[exit.axis];
-  const nearest = p[exit.axis] + sign * (exit.out + LEG_CLEARANCE);
+  const nearest = p[exit.axis] + sign * (exit.out + beyondTip(LEG_CLEARANCE, gap));
   if (clear && (place - nearest) * sign < 0) place = nearest;
   return { points: [p], place };
 }
@@ -185,10 +232,10 @@ function elbow(o: ConnectorObject, outlines: Outlines): Elbow {
   if (o.legs?.length) return { points: leggedElbow(o, o.legs, outlines), middle: null };
   const dx = o.x2 - o.x1;
   const dy = o.y2 - o.y1;
-  const d1 = o.start ? sideOf(o.start) : dominant(dx, dy);
-  const d2 = o.end ? sideOf(o.end) : dominant(-dx, -dy);
-  const s1 = o.start ? exitDistance(o.x1, o.y1, d1, outlines.start) + ELBOW_STUB : 0;
-  const s2 = o.end ? exitDistance(o.x2, o.y2, d2, outlines.end) + ELBOW_STUB : 0;
+  const d1 = leaving(o, "start", outlines) ?? dominant(dx, dy);
+  const d2 = leaving(o, "end", outlines) ?? dominant(-dx, -dy);
+  const s1 = o.start ? exitDistance(o.x1, o.y1, d1, solid(outlines, "start")) + beyondTip(ELBOW_STUB, gapOf(o, "start", outlines)) : 0;
+  const s2 = o.end ? exitDistance(o.x2, o.y2, d2, solid(outlines, "end")) + beyondTip(ELBOW_STUB, gapOf(o, "end", outlines)) : 0;
   const a = { x: o.x1 + d1.x * s1, y: o.y1 + d1.y * s1 };
   const b = { x: o.x2 + d2.x * s2, y: o.y2 + d2.y * s2 };
   const bend = o.bend ?? 0;
@@ -305,9 +352,90 @@ function fullPath(o: ConnectorObject, outlines: Outlines): number[] {
   return joined(spans(o));
 }
 
-/** `points` from its start up to where it first leaves `loop`, if it starts inside it. */
-function cutStart(points: number[], loop: number[] | null): number[] {
-  if (!loop || loop.length < 6 || !inside(points[0], points[1], loop)) return points;
+/** The part [from, to] of the way p + t * r that is within `gap` of the segment from a to b, or
+ * null. What is within reach of a segment has no dents, so it is one part. */
+function within(p: Vec, r: Vec, a: Vec, b: Vec, gap: number): [number, number] | null {
+  let from = Infinity;
+  let to = -Infinity;
+  const add = (t0: number, t1: number) => {
+    if (t0 > t1) return;
+    from = Math.min(from, t0);
+    to = Math.max(to, t1);
+  };
+  const rr = r.x * r.x + r.y * r.y;
+  // Around each end.
+  for (const q of [a, b]) {
+    const [qx, qy] = [p.x - q.x, p.y - q.y];
+    const half = (qx * r.x + qy * r.y) / rr;
+    const root = half * half - (qx * qx + qy * qy - gap * gap) / rr;
+    if (root >= 0) add(-half - Math.sqrt(root), -half + Math.sqrt(root));
+  }
+  // Beside it: 0 to its length along it, and up to the gap across it.
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  if (length > 0) {
+    const [ux, uy] = [(b.x - a.x) / length, (b.y - a.y) / length];
+    let [t0, t1] = [-Infinity, Infinity];
+    const slab = (at: number, by: number, low: number, high: number) => {
+      if (Math.abs(by) < 1e-12) {
+        if (at < low || at > high) t1 = -Infinity;
+        return;
+      }
+      const [s0, s1] = [(low - at) / by, (high - at) / by];
+      t0 = Math.max(t0, Math.min(s0, s1));
+      t1 = Math.min(t1, Math.max(s0, s1));
+    };
+    slab((p.x - a.x) * ux + (p.y - a.y) * uy, r.x * ux + r.y * uy, 0, length);
+    slab((p.y - a.y) * ux - (p.x - a.x) * uy, r.y * ux - r.x * uy, -gap, gap);
+    add(t0, t1);
+  }
+  return from <= to ? [from, to] : null;
+}
+
+/** `points` from where it is first `gap` away from `loop`, measured across the outline and not
+ * along the way; null when it is nowhere, or first inside the loop unless that is `open`. */
+function clearOf(points: number[], loop: number[], gap: number, open: boolean): number[] | null {
+  const corner = (list: number[], i: number): Vec => ({ x: list[i], y: list[i + 1] });
+  for (let i = 0; i + 3 < points.length; i += 2) {
+    const p = corner(points, i);
+    const r = { x: points[i + 2] - p.x, y: points[i + 3] - p.y };
+    if (Math.hypot(r.x, r.y) < 1e-9) continue;
+    const near: [number, number][] = [];
+    for (let k = 0; k < loop.length; k += 2) {
+      const part = within(p, r, corner(loop, k), corner(loop, (k + 2) % loop.length), gap);
+      if (part && part[1] > 0 && part[0] < 1) near.push(part);
+    }
+    near.sort((a, b) => a[0] - b[0]);
+    let t = 0;
+    for (const [from, to] of near) {
+      if (from > t + 1e-9) break;
+      t = Math.max(t, to);
+    }
+    if (t >= 1 - 1e-9) continue;
+    const at = { x: p.x + r.x * t, y: p.y + r.y * t };
+    return !open && inside(at.x, at.y, loop) ? null : [at.x, at.y, ...points.slice(i + 2)];
+  }
+  return null;
+}
+
+/** `points`, a way or a part of it that begins at the start of `o`, as drawn from there: from where
+ * it leaves the outline of the object it sticks to and is as far away as its head needs. Where there
+ * is no room for that, or the way comes through the object to an end on its far side, it is only cut
+ * at the outline. The end at a frame is on its edge already. */
+function cutAt(o: ConnectorObject, which: "start" | "end", points: number[], outlines: Outlines): number[] {
+  const loop = outlines[which];
+  if (!o[which] || !loop || loop.length < 6) return points;
+  const open = outlines.open?.[which] ?? false;
+  const gap = gapOf(o, which, outlines);
+  const cut = open ? points : leavingAt(points, loop);
+  return (gap > 0 && clearOf(cut, loop, gap, open)) || cut;
+}
+
+const cutStart = (o: ConnectorObject, points: number[], outlines: Outlines) => cutAt(o, "start", points, outlines);
+const cutEnd = (o: ConnectorObject, points: number[], outlines: Outlines) => reversed(cutAt(o, "end", reversed(points), outlines));
+
+/** `points` from where it first leaves `loop`, if it starts inside it. */
+function leavingAt(points: number[], loop: number[]): number[] {
+  if (!inside(points[0], points[1], loop)) return points;
   for (let i = 0; i + 3 < points.length; i += 2) {
     const t = crossing(points[i], points[i + 1], points[i + 2], points[i + 3], loop);
     if (t === null) continue;
@@ -347,7 +475,8 @@ export interface Head {
 }
 
 /** How far back from its tip a head reaches along the line; the line ends there for heads that
- * are closed, so a hollow head shows the board (connectors spec, "Connector heads"). */
+ * are closed, so a hollow head shows the board (connectors spec, "Connector heads"), and in the
+ * middle of a cross. */
 function headDepth(shape: HeadShape, width: number): number {
   const L = arrowHeadLength(width);
   switch (shape) {
@@ -359,6 +488,8 @@ function headDepth(shape: HeadShape, width: number): number {
       return L;
     case "circle":
       return (2 * L) / 3;
+    case "cross":
+      return L / 3;
     default:
       return 0;
   }
@@ -366,6 +497,7 @@ function headDepth(shape: HeadShape, width: number): number {
 
 /** How far a head reaches along the line from its tip, whether or not the line ends at its back. */
 export function headLength(shape: HeadShape | undefined, width: number): number {
+  if (shape === "cross") return (2 * arrowHeadLength(width)) / 3;
   return shape === "arrow" ? arrowHeadLength(width) * Math.cos(ARROW_HEAD_ANGLE) : headDepth(shape ?? "none", width);
 }
 
@@ -397,6 +529,11 @@ function head(shape: HeadShape, x: number, y: number, ux: number, uy: number, wi
     }
     case "bar":
       return { points: [...at(0, L / 2), ...at(0, -L / 2)], closed: false, filled: false };
+    case "cross": {
+      // Both strokes in one line, which runs back to the middle between them.
+      const r = L / 3;
+      return { points: [...at(2 * r, r), ...at(0, -r), ...at(r, 0), ...at(0, r), ...at(2 * r, -r)], closed: false, filled: false };
+    }
   }
 }
 
@@ -424,9 +561,9 @@ export interface ConnectorGeometry {
 /** How `o` is drawn, with the outlines of the objects its ends stick to. */
 export function connectorGeometry(o: ConnectorObject, outlines: Outlines = NO_OUTLINES): ConnectorGeometry {
   let path = fullPath(o, outlines);
-  // Ends that stick to an object are drawn up to its outline (connectors spec).
-  if (o.start) path = cutStart(path, outlines.start);
-  if (o.end) path = reversed(cutStart(reversed(path), outlines.end));
+  // Ends that stick to an object are drawn up to its outline, with a head that just touches it
+  // (connectors spec, "Ends drawn up to the outline").
+  path = cutEnd(o, cutStart(o, path, outlines), outlines);
   const shapes = headsOf(o);
   const heads: Head[] = [];
   const [sx, sy] = outward(path);
@@ -498,8 +635,8 @@ export function segmentHandles(o: ConnectorObject, outlines: Outlines = NO_OUTLI
   const parts = spans(o);
   return parts.map((span, k) => {
     let drawn = span;
-    if (k === 0 && o.start) drawn = cutStart(drawn, outlines.start);
-    if (k === parts.length - 1 && o.end) drawn = reversed(cutStart(reversed(drawn), outlines.end));
+    if (k === 0) drawn = cutStart(o, drawn, outlines);
+    if (k === parts.length - 1) drawn = cutEnd(o, drawn, outlines);
     const length = lengthOf(drawn);
     return { ...along(drawn, length / 2), length, segment: k };
   });
@@ -526,8 +663,8 @@ export function elbowHandles(o: ConnectorObject, outlines: Outlines = NO_OUTLINE
     let drawn = p.slice(2 * k, 2 * k + 4);
     const axis: Axis = Math.abs(drawn[0] - drawn[2]) < Math.abs(drawn[1] - drawn[3]) ? "x" : "y";
     const place = axis === "x" ? drawn[0] : drawn[1];
-    if (k === 0 && o.start) drawn = cutStart(drawn, outlines.start);
-    if (k === count - 1 && o.end) drawn = reversed(cutStart(reversed(drawn), outlines.end));
+    if (k === 0) drawn = cutStart(o, drawn, outlines);
+    if (k === count - 1) drawn = cutEnd(o, drawn, outlines);
     const length = lengthOf(drawn);
     out.push({ ...along(drawn, length / 2), length, segment: k, axis, place, adds: k === 0 || k === count - 1 });
   }
@@ -709,12 +846,12 @@ export function nearestOn(span: readonly number[], p: Vec): { along: number; dis
 }
 
 /** The segment of a straight or curved connector nearest to `p`, and the share of the way
- * along it of the place nearest to `p`. */
-export function nearestOnLine(o: ConnectorObject, p: Vec): { segment: number; f: number } {
-  let best = { segment: 0, f: 0.5, distance: Infinity };
+ * along it of the place nearest to `p`, which is `at`. */
+export function nearestOnLine(o: ConnectorObject, p: Vec): { segment: number; f: number; at: Vec } {
+  let best = { segment: 0, f: 0.5, distance: Infinity, at: p };
   spans(o).forEach((span, segment) => {
     const near = nearestOn(span, p);
-    if (near.distance < best.distance) best = { segment, f: near.along / (lengthOf(span) || 1), distance: near.distance };
+    if (near.distance < best.distance) best = { segment, f: near.along / (lengthOf(span) || 1), distance: near.distance, at: along(span, near.along) };
   });
-  return { segment: best.segment, f: best.f };
+  return { segment: best.segment, f: best.f, at: best.at };
 }

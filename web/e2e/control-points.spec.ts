@@ -185,7 +185,10 @@ test("Move the arrow alone: selected on its own and dragged 60 pixels up, it sta
   await board.drag([[450, 250], [450, 190]]);
   const shaped = await at(board, c.id);
   expect(shaped).toMatchObject({ x1: 250, y1: 250, x2: 650, y2: 250, start: c.start, end: c.end });
-  expect(pointsOf(shaped)).toEqual([[450, 190]]);
+  // The handle is halfway along what is drawn, which ends a little before the box because of the head.
+  const [[x, y], ...more] = pointsOf(shaped);
+  expect(Math.abs(x - 450)).toBeLessThanOrEqual(2);
+  expect([y, more]).toEqual([190, []]);
 });
 
 test("A slip on a connected arrow; Undo a slip: 5 pixels make a corner, the ends stay, Ctrl+Z makes it straight", async ({ board }) => {

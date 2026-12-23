@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { applyOp, Board, type Change, type Op } from "../src/engine/board";
-import { bindTo, boundPoint, followUps, placeBoundEnds, targetAt, touchedIds } from "../src/engine/connectors";
+import { bindTo, boundPoint, followUps, onEdge, placeBoundEnds, targetAt, touchedIds, withEndOn } from "../src/engine/connectors";
 import { applyPatches, type Patch } from "../src/engine/patch";
 import type { Measure } from "../src/engine/text";
-import type { BoardObject, ConnectorObject, ShapeObject } from "../src/engine/types";
+import type { BoardObject, ConnectorObject, FrameObject, ShapeObject } from "../src/engine/types";
 
 const measure: Measure = (line, size) => line.length * size * 0.5;
 const c = { color: "#1e1e1e" };
@@ -54,6 +54,25 @@ describe("targetAt", () => {
     expect(targetAt([rect, over], 50, 25, 6, measure)?.id).toBe("over");
     expect(targetAt([stroke], 250, 250, 6, measure)).toBeNull();
     expect(targetAt([rect, over], 50, 25, 6, measure, new Set(["over"]))?.id).toBe("r");
+  });
+});
+
+describe("frames (connectors spec, 'Ends stick to a frame\'s edge')", () => {
+  const frame: FrameObject = { id: "f", type: "frame", x: 0, y: 0, w: 400, h: 200, name: "F" };
+
+  it("are targets at their edge only, below what lies there", () => {
+    expect(targetAt([frame], 4, 60, 6, measure)?.id).toBe("f");
+    expect(targetAt([frame], -4, 60, 6, measure)?.id).toBe("f");
+    expect(targetAt([frame], 200, 100, 6, measure)).toBeNull();
+    expect(targetAt([frame, rect], 2, 20, 6, measure)?.id).toBe("r");
+  });
+
+  it("take an end onto the nearest place of the edge", () => {
+    expect(onEdge(frame, 4, 60)).toEqual({ x: 0, y: 60 });
+    expect(onEdge(frame, 100, 204)).toEqual({ x: 100, y: 200 });
+    expect(onEdge(frame, -3, -2)).toEqual({ x: 0, y: 0 });
+    const line = withEndOn({ ...arrow, x2: 397, y2: 50 }, "end", frame, measure);
+    expect(line).toMatchObject({ x2: 400, y2: 50, end: { id: "f", fx: 1, fy: 0.25 } });
   });
 });
 

@@ -317,3 +317,72 @@ browser keeps, and in a room. A file with a meaning malzeit does not know SHALL 
 #### Scenario: An old diamond
 - **WHEN** the user opens a file saved by malzeit 0.7.0 with a diamond
 - **THEN** the inspector shows the plain diamond as chosen
+
+### Requirement: Further shapes in a file
+A file with the further shapes of a flowchart SHALL open with the same shapes. Files are written in format
+version 17 or higher from then on, so that a malzeit that cannot draw these shapes refuses the file as one of a
+newer version.
+
+#### Scenario: Further shapes come back
+- **WHEN** the user saves a board with each of the eight further shapes and opens the file again
+- **THEN** the board has the same shapes with the same text and fill
+
+### Requirement: Ends at frames and crosses in a file
+A file SHALL hold that an end of a connector sticks to a frame, and a cross as a head. The same SHALL hold on
+the clipboard, in what the browser keeps, and in a room. Connectors of a file saved before format version 17
+SHALL open as they were, stuck to no frame.
+
+#### Scenario: An arrow at a frame comes back
+- **WHEN** the user saves a board with an arrow stuck to a frame with a cross at its end, opens the file again and moves the frame
+- **THEN** the arrow has its cross and its end moves with the frame
+
+#### Scenario: Copy a frame with an arrow to it
+- **WHEN** a frame holds a rectangle with an arrow from it to the frame's edge, and the user copies and pastes the frame
+- **THEN** the pasted arrow sticks to the pasted rectangle and the pasted frame
+
+### Requirement: Colours in a file
+A file SHALL hold the colour of each object as `#rrggbb` or `#rrggbbaa`, and that of a frame's grid as
+`#rrggbb` beside its opacity. Files saved before format version 17 hold only the colours malzeit offered
+then and SHALL open unchanged. A malzeit that knows no higher version than 16 SHALL refuse the file, as any
+file of a newer malzeit.
+
+#### Scenario: Save and open free colours
+- **WHEN** the user saves a board with a line in `#7048e880` and a note in `#5f3dc4`, starts a new board and opens the file
+- **THEN** both have their colours again
+
+### Requirement: The palette in a file
+A file SHALL hold what the board's palette has other than malzeit's: the colours added, with their names and their
+order, those taken out and those with another name. Opening a file SHALL bring its palette in place of the one
+before, also in a room. A file without a palette, such as one of an older malzeit, SHALL open with malzeit's
+colours. A board whose palette was changed SHALL NOT count as empty when another is about to take its place.
+
+#### Scenario: The palette comes back
+- **WHEN** the user adds `#7048e8` as "Brand", takes Red out, saves the board, starts a new board and opens the file
+- **THEN** the palette has Brand and no Red
+
+#### Scenario: Only the palette to lose
+- **WHEN** the user adds Brand on an empty board and opens a file
+- **THEN** malzeit asks whether to replace the unsaved changes
+
+#### Scenario: A file without a palette
+- **WHEN** the palette has Brand and the user opens a file saved by malzeit 0.10.0
+- **THEN** the palette has malzeit's eighteen colours and no others
+
+### Requirement: Say what a drop will do
+While files are dragged over the page, a line beside the pointer SHALL say what a drop does: that a picture is
+added there, that a board file replaces the board, in a room for everyone, or that malzeit cannot open such a
+file. Where the browser does not tell the kind of file, the line SHALL name what happens to a board file and to a
+picture. While a board would be replaced, an edge SHALL show around the window. Both SHALL go with the drop and
+when the files leave the window.
+
+#### Scenario: Drag a picture over the board
+- **WHEN** the user drags a PNG file over the board
+- **THEN** the line says that the picture is added here, without an edge around the window
+
+#### Scenario: Drag a board file over the board
+- **WHEN** the board has a stroke and the user drags a `.malzeit` file over it and out of the window again
+- **THEN** the line says that a board file replaces this board and the edge shows, and both are gone afterwards
+
+#### Scenario: Drag a board file in a room
+- **WHEN** the user is in a room and drags a `.malzeit` file over the board
+- **THEN** the line says that a board file replaces the board for everyone in the room
