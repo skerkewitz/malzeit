@@ -107,3 +107,18 @@ describe("connectors in the quick bar and the inspector (quick-bar and inspector
     expect(objectsStyle([straight, large])).toMatchObject({ texts: { size: null }, markdown: { on: null } });
   });
 });
+
+describe("what the inspector's groups need (inspector spec, 'Groups in the inspector')", () => {
+  const stroke: BoardObject = { id: "s", type: "stroke", points: [0, 0, 9, 9], color: red, width: 3 };
+
+  it("tells whether lines are among the objects or are what the tool draws", () => {
+    expect(objectsStyle([rect, stroke]).lines).toBe(true);
+    expect(objectsStyle([rect, text, image]).lines).toBe(false);
+  });
+
+  it("shares Keep proportions of shapes, images and notes, also where no style is offered", () => {
+    expect(objectsStyle([note, { ...rect, keepRatio: true }])).toMatchObject({ kind: null, keepRatio: { on: null } });
+    expect(objectsStyle([{ ...image, keepRatio: true }, stroke]).keepRatio).toEqual({ on: true });
+    expect(objectsStyle([stroke, text]).keepRatio).toBeNull();
+  });
+});

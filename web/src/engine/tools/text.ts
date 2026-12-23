@@ -59,6 +59,7 @@ export class TextTool extends WritingTool {
     if (!editing) return;
     this.editing = null;
     const { field, original, watch } = editing;
+    this.written = original?.id ?? null;
     field.close();
     const text = field.value;
     const empty = text.trim() === "";
@@ -84,6 +85,7 @@ export class TextTool extends WritingTool {
       const { x, y, size, color, markdown } = editing;
       const object: TextObject = { id: newId(), type: "text", x, y, text, size, color, ...(markdown && { markdown: true }) };
       this.ctx.commit({ kind: "add", items: [{ object, index: this.ctx.board.objects.length }] });
+      this.written = object.id;
     }
   }
 
