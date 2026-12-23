@@ -30,6 +30,21 @@ describe("EraserTool", () => {
     expect(zoomed.ids()).toEqual(["a"]);
   });
 
+  it("tells what a press would remove, all of it, and asks for a new picture only when that changes", () => {
+    const ctx = fakeToolContext([segment("a", 0, 0, 100, 0), segment("b", 50, -50, 50, 50), { ...segment("c", 0, 1, 100, 1), locked: true }]);
+    const eraser = new EraserTool(ctx);
+    eraser.hover({ x: 10, y: 2 });
+    eraser.hover({ x: 20, y: 2 });
+    expect([...eraser.fading()]).toEqual(["a"]);
+    expect(ctx.calls.scene).toBe(1);
+    eraser.hover({ x: 50, y: 2 });
+    expect([...eraser.fading()]).toEqual(["a", "b"]);
+    eraser.leave();
+    expect([...eraser.fading()]).toEqual([]);
+    expect(ctx.calls.scene).toBe(3);
+    expect(ctx.ids()).toEqual(["a", "b", "c"]);
+  });
+
   it("does not jump over a thin line when the pointer moves fast", () => {
     const ctx = fakeToolContext([segment("a", 50, -100, 50, 100)]);
     // One move from one side of the line to the other.

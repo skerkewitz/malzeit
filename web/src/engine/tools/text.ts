@@ -6,6 +6,7 @@ import { LINE_HEIGHT, splitLines } from "../text";
 import type { TextObject } from "../types";
 import { ERASER_REACH } from "./eraser";
 import { EditField } from "./field";
+import { NEW_TEXT } from "./pointers";
 import { TextWatch } from "./textWatch";
 import type { Point } from "./tool";
 import { WritingTool } from "./writing";
@@ -26,6 +27,12 @@ interface Editing {
 
 export class TextTool extends WritingTool {
   private editing: Editing | null = null;
+
+  protected readonly newCursor = NEW_TEXT;
+
+  protected openedAt(p: Point): TextObject | null {
+    return this.topmost("text", p, ERASER_REACH / this.ctx.view().zoom);
+  }
 
   protected writing(): boolean {
     return this.editing !== null;
@@ -82,8 +89,7 @@ export class TextTool extends WritingTool {
 
   /** Opens the text at `p`, or a new one there. */
   open(p: Point): void {
-    const reach = ERASER_REACH / this.ctx.view().zoom;
-    const original = this.topmost("text", p, reach);
+    const original = this.openedAt(p);
     const { color, textSize, textMarkdown } = this.ctx.style();
     const field = new EditField(this.ctx.container, this, { label: "Text", wrap: false, markdownKeys: () => this.editing?.markdown === true });
     this.editing = original

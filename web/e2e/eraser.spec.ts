@@ -80,3 +80,41 @@ test("Over a shape's text: a drag across the text of an outlined rectangle leave
   await board.drag([[260, 250], [340, 250]]);
   expect(await board.objects()).toEqual([expect.objectContaining({ text: "API" })]);
 });
+
+test("Point at a line before erasing: it is faint while the pointer is on it, and stays", async ({ board, page }) => {
+  await board.press("l");
+  await board.drag([[200, 200], [500, 200]]);
+  await board.press("e");
+  await page.mouse.move(700, 500);
+  await expect.poll(() => board.ink(300, 200)).toBe(255);
+  await page.mouse.move(400, 203);
+  await expect.poll(() => board.ink(300, 200)).toBeLessThan(120);
+  expect(await board.ink(300, 200)).toBeGreaterThan(40);
+  await page.mouse.move(700, 500);
+  await expect.poll(() => board.ink(300, 200)).toBe(255);
+  // Another tool leaves nothing faint behind.
+  await page.mouse.move(400, 203);
+  await expect.poll(() => board.ink(300, 200)).toBeLessThan(120);
+  await board.press("v");
+  await expect.poll(() => board.ink(300, 200)).toBe(255);
+  expect(await board.objects()).toHaveLength(1);
+});
+
+test("Point at what the eraser passes over: a locked outline and the inside of an unfilled shape look as before", async ({ board, page }) => {
+  await board.press("r");
+  await board.drag([[200, 200], [400, 400]]);
+  await board.press("e");
+  await page.mouse.move(300, 300);
+  await board.frame();
+  expect(await board.ink(200, 300)).toBe(255);
+  // Not locked, its outline would be faint.
+  await page.mouse.move(200, 350);
+  await expect.poll(() => board.ink(200, 300)).toBeLessThan(120);
+  await board.press("v");
+  await board.click(200, 350);
+  await board.press("Control+Shift+l");
+  await board.press("e");
+  await page.mouse.move(200, 351);
+  await board.frame();
+  expect(await board.ink(200, 300)).toBe(255);
+});

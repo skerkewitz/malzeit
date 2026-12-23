@@ -128,7 +128,9 @@ export interface Tool {
   hover?(p: Point, held: Held): void;
   /** The handle of the selection that is under the pointer or dragged, which shows larger. */
   hotHandle?(): Point | null;
-  /** The pointer left the canvas. */
+  /** The objects a press would remove, which the scene shows faint. */
+  fading?(): ReadonlySet<string>;
+  /** The pointer left the canvas, or another tool becomes active. */
   leave?(): void;
   /** A double-click on the canvas. */
   doubleClick?(p: Point): void;

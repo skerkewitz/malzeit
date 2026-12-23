@@ -83,6 +83,25 @@ describe("ShapeTool", () => {
     expect(ctx.board.objects[2]).toMatchObject({ type: "connector", endHead: "arrow", start: { id: "a", fx: 0.5, fy: 0.5 }, end: { id: "b", fx: 0.5, fy: 0.5 } });
   });
 
+  it("marks what the start will stick to before the press, and asks for a new picture only when that changes", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), box("b", 300, 0)]);
+    const arrow = new ShapeTool(ctx, "arrow");
+    const strokes = () => {
+      const { ctx: canvas, calls } = countingContext();
+      arrow.preview(canvas);
+      return calls.filter((c) => c === "stroke").length;
+    };
+    const none = { shift: false, ctrl: false };
+    arrow.hover({ x: 200, y: 300 }, none);
+    expect([strokes(), ctx.calls.preview]).toEqual([0, 1]);
+    arrow.hover({ x: 30, y: 30 }, none);
+    arrow.hover({ x: 32, y: 31 }, none);
+    expect(strokes()).toBeGreaterThan(0);
+    expect(ctx.calls.preview).toBe(2);
+    arrow.leave();
+    expect(strokes()).toBe(0);
+  });
+
   it("reports a new arrow between two objects, and neither a loose one nor a line without a head", () => {
     const ctx = fakeToolContext([box("a", 0, 0), box("b", 300, 0)]);
     const between = [{ x: 50, y: 50 }, { x: 350, y: 50 }];

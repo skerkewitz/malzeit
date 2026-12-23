@@ -273,6 +273,43 @@ test("Make a frame smaller: only what is still inside moves along, and nothing w
   expect(await at(board, b)).toEqual([400, 300]);
 });
 
+/** Whether the rectangle whose left side is at `x` is highlighted, at y = 330. */
+const highlighted = async (board: Board, x: number) => (await board.selectionPixels(x, 330, 4, 60)) > 5;
+
+test("Draw a frame around one of two: what it will hold is highlighted before the release", async ({ board, page }) => {
+  await draw(board, "r", 200, 300, 300, 360);
+  await draw(board, "r", 400, 300, 500, 360);
+  await board.press("f");
+  await page.keyboard.down("Control");
+  await page.mouse.move(150, 250);
+  await page.mouse.down();
+  await page.mouse.move(420, 450, { steps: 4 });
+  await expect.poll(() => highlighted(board, 200)).toBe(true);
+  expect(await highlighted(board, 400)).toBe(false);
+  await page.mouse.up();
+  await page.keyboard.up("Control");
+  await expect.poll(() => highlighted(board, 200)).toBe(false);
+});
+
+test("Make a frame smaller and see what leaves: only what will still be in it stays highlighted", async ({ board, page }) => {
+  await draw(board, "r", 200, 300, 300, 360);
+  await draw(board, "r", 400, 300, 500, 360);
+  await draw(board, "f", 150, 250, 550, 450);
+  await page.keyboard.down("Control");
+  // The handle is 4 pixels outside the frame.
+  await page.mouse.move(554, 454);
+  await page.mouse.down();
+  await page.mouse.move(549, 449, { steps: 2 });
+  await expect.poll(() => highlighted(board, 200)).toBe(true);
+  expect(await highlighted(board, 400)).toBe(true);
+  await page.mouse.move(354, 454, { steps: 4 });
+  await expect.poll(() => highlighted(board, 400)).toBe(false);
+  expect(await highlighted(board, 200)).toBe(true);
+  await page.mouse.up();
+  await page.keyboard.up("Control");
+  await expect.poll(() => highlighted(board, 200)).toBe(false);
+});
+
 // --- names -----------------------------------------------------------------------------------
 
 test("Rename by double-click; An empty name: the title is written where it stands, and an empty one is not taken", async ({ board, page }) => {

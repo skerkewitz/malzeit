@@ -206,7 +206,8 @@ export function drawNewCorner(ctx: CanvasRenderingContext2D, p: Point, zoom: num
   ctx.restore();
 }
 
-/** Marks the object an end of a line or arrow would stick to (connectors spec). */
+/** Marks an object that takes part in what the drag will do, such as the one an end of an arrow would
+ * stick to (connectors spec) or one that will be in a frame (frames spec). */
 export function drawHighlight(ctx: CanvasRenderingContext2D, target: BoardObject, measure: Measure, zoom: number): void {
   const points = outlinePoints(target, measure);
   ctx.save();
@@ -217,7 +218,8 @@ export function drawHighlight(ctx: CanvasRenderingContext2D, target: BoardObject
   ctx.beginPath();
   ctx.moveTo(points[0], points[1]);
   for (let i = 2; i + 1 < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
-  ctx.closePath();
+  // What is only a line has no side that closes it.
+  if (target.type !== "stroke" && target.type !== "connector") ctx.closePath();
   ctx.stroke();
   ctx.restore();
 }

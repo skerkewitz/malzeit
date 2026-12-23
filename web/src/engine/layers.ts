@@ -37,6 +37,9 @@ export interface LayersContext {
   picture: PictureLook;
 }
 
+/** How much of an object shows that a press would remove. */
+const FADED = 0.3;
+
 /** Where the canvas is in the window, in CSS pixels, and how many pixels of the screen one has. */
 export interface CanvasSize {
   left: number;
@@ -178,9 +181,12 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
         board.objects.map((o) => replaced.get(o.id) ?? o).concat([...replaced.values()].filter((o) => !board.objects.some((b) => b.id === o.id))),
         measure,
       );
+      const fading = context.tool().fading?.();
       const drawIt = (shown: BoardObject, withoutText: boolean | Writing = false) => {
         const o = shownNow(shown);
+        sceneCtx.globalAlpha = fading?.has(o.id) ? FADED : 1;
         drawObject(sceneCtx, o, measure, withoutText, context.diagram, context.picture, view.zoom);
+        sceneCtx.globalAlpha = 1;
         if (isFrame(o)) drawFrameGrid(o);
       };
       const drawAll = (objects: readonly BoardObject[]) => {

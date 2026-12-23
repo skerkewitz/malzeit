@@ -24,8 +24,8 @@ about 95% of the time.
 
 **Show what will happen before it happens.** Where one action can have several outcomes, people see
 which one it will be before they press, drop or confirm, and need not try it and undo. Pointing at a dot
-beside a shape shows the copy a click would add; the object an arrow's end would stick to is
-highlighted, and so is the frame a dragged object would go into. The hint stands where the action is:
+beside a shape shows the copy a click would add; the object either end of an arrow would stick to is
+highlighted, and so are the frame a dragged object would go into and what a frame being drawn will hold; what the eraser would take is faint. The hint stands where the action is:
 in the mouse pointer, on the handle, or as a faint picture of the result on the board. A tooltip
 explains more, but is not enough alone, since it comes late. Where the outcome is
 clear anyway, there is no hint, so that the board stays quiet. The mouse pointer shows what a drag would do with

@@ -612,6 +612,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (!(name in tools) || name === toolName) return;
     if (gesture.kind === "tool") return;
     tool.finish?.();
+    tool.leave?.();
     context.targetHovered(null);
     toolName = name;
     offeredArrow = null;

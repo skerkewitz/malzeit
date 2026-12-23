@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyOp, type Op } from "../src/engine/board";
 import { copiesAt } from "../src/engine/clipboard";
-import { adopted, frameAt, joins, nextFrameName, withContents } from "../src/engine/frames";
+import { adopted, frameAt, heldAfter, joins, nextFrameName, withContents } from "../src/engine/frames";
 import { inOrder } from "../src/engine/order";
 import type { BoardObject, FrameObject } from "../src/engine/types";
 import { box, measure } from "./fakeToolContext";
@@ -67,6 +67,19 @@ describe("frames", () => {
     const objects = [frame("f", 0, 0), box("a", 300, 0), inside(box("b", 20, 20), "f")];
     expect(after(objects, set(objects, { id: "f", w: 500 }))).toBe("a:f b:f");
     expect(after(objects, set(objects, { id: "f", w: 10 }))).toBe("a:- b:-");
+  });
+
+  it("say what they will hold before that is so", () => {
+    const objects = [frame("f", 0, 0), box("a", 300, 0), inside(box("b", 20, 20), "f")];
+    const held = (w: number) => {
+      const op = set(objects, { id: "f", w });
+      const now = structuredClone(objects);
+      applyOp(now, op);
+      return heldAfter(now, new Set(["f"]), op, measure).map((o) => o.id);
+    };
+    expect(held(210)).toEqual(["b"]);
+    expect(held(500)).toEqual(["a", "b"]);
+    expect(held(10)).toEqual([]);
   });
 
   it("copy with what they hold, which then belongs to the copy", () => {

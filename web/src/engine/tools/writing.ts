@@ -10,13 +10,22 @@ import type { Point, Tool, ToolContext } from "./tool";
 export abstract class WritingTool implements Tool, FieldOwner {
   /** A press while writing only finishes it. */
   get cursor(): string {
-    return this.writing() ? "default" : this.idleCursor();
+    if (this.writing()) return "default";
+    return this.onOne ? "text" : this.newCursor;
   }
 
-  /** The pointer while no field is open. */
-  protected idleCursor(): string {
-    return "text";
+  /** The pointer where a click adds a new object. */
+  protected abstract readonly newCursor: string;
+
+  /** Whether the pointer is on an object that a click opens; elsewhere it adds one. */
+  private onOne = false;
+
+  hover(p: Point): void {
+    this.onOne = this.openedAt(p) !== null;
   }
+
+  /** The object that a click at `p` opens for writing, or null where it adds one. */
+  protected abstract openedAt(p: Point): BoardObject | null;
 
   /** Where the pointer went down, or null when that press finished the open field. */
   private pressed: Point | null = null;

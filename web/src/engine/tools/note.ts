@@ -26,15 +26,10 @@ interface Editing {
 export class NoteTool extends WritingTool {
   private editing: Editing | null = null;
 
-  /** Whether the pointer is on a note, which a click opens; elsewhere it adds one. */
-  private onNote = false;
+  protected readonly newCursor = NEW_NOTE;
 
-  hover(p: Point): void {
-    this.onNote = this.topmost("note", p, 0) !== null;
-  }
-
-  protected override idleCursor(): string {
-    return this.onNote ? "text" : NEW_NOTE;
+  protected openedAt(p: Point): NoteObject | null {
+    return this.topmost("note", p, 0);
   }
 
   protected writing(): boolean {
@@ -111,7 +106,7 @@ export class NoteTool extends WritingTool {
   /** Opens the note at `p`, or a new one there. */
   open(p: Point): void {
     const objects = this.ctx.board.objects;
-    const original = this.topmost("note", p, 0);
+    const original = this.openedAt(p);
     let id: string;
     if (original) {
       id = original.id;

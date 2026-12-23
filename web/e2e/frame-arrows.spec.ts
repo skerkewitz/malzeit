@@ -111,6 +111,8 @@ test("From a box to its own frame: an elbow reaches the edge from inside and mov
   const a = await arrow(board, [[548, 280], [700, 400], [797, 420]]);
   expect(a).toMatchObject({ x2: 800, y2: 420, start: { id: r.id }, end: { id: f.id, fx: 1 } });
   await board.press("Escape");
+  // Away from the frame, which is highlighted under the pointer.
+  await board.page.mouse.move(1000, 650);
   await board.frame();
   expect(await board.seenAt(790, 420, 0)).toBe("#1e1e1e");
   for (const x of [802, 806, 812, 824]) expect(await board.ink(x, 420, 1), `at ${x}`).toBe(0);
