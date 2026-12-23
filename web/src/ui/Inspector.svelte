@@ -29,20 +29,21 @@
   // The properties panel on the right edge of the window (inspector spec). Its header holds the
   // people in the room, Share and the collapse button. Below come sections that depend on what
   // is going on: the style of the selection and what the selected object has (a diagram's
-  // source, an image's name and description, Tidy up for pen strokes); the style of new
+  // look and source, an image's name and description, Tidy up for pen strokes); the style of new
   // objects while a drawing tool is active; and the room when nothing is selected. The board's
   // name is at the top left of the board, beside the menu (page-layout spec).
-  import { isFlowchart, isMindmap, MIN_TO_ALIGN, type Engine, type EngineState, type ToolName } from "../engine";
+  import { isFlowchart, isMindmap, LOOKS, MIN_TO_ALIGN, type Engine, type EngineState, type ToolName } from "../engine";
   import type { Person } from "../room/session";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
+  import ChoiceRow from "./ChoiceRow.svelte";
   import { copyText } from "./copy";
   import Button from "./Button.svelte";
   import { KEYS } from "./keys";
   import { tooltip } from "./tooltip.svelte";
+  import { enqueue, sourceOf } from "./diagramEdit";
   import FrameFields from "./FrameFields.svelte";
   import ImageFields from "./ImageFields.svelte";
   import PeopleRow from "./PeopleRow.svelte";
-  import { sourceOf } from "./diagramEdit";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import SelectionHeading from "./SelectionHeading.svelte";
   import StyleControls from "./StyleControls.svelte";
@@ -282,24 +283,27 @@
             {/if}
           {/await}
         {/if}
-        {#if diagram}
+        {#if es.diagramLook}
           <section>
             <h3 class="ui-title">Diagram</h3>
-            <textarea
-              class="code"
-              aria-label="Mermaid source"
-              spellcheck="false"
-              bind:value={text}
-              onfocus={focus}
-              onblur={blur}
-              oninput={input}
-            ></textarea>
-            {#if diagram.error}
-              <pre class="error" role="status">{diagram.error}</pre>
-            {/if}
-            <Button class="ui-button" tip={{ label: "Open editor", detail: "Edits the source in a larger window" }} icon="edit" iconSize={14} text="Open editor" onclick={() => diagram && oneditor(diagram.id)} takesFocus />
-            {#if isFlowchart(diagram.source) && !diagram.error}
-              <Button class="ui-button" tip={{ label: "Convert to shapes", detail: "Adds the flowchart as shapes and connectors beside the diagram, which stays" }} icon="shapes" iconSize={14} text="Convert to shapes" onclick={() => diagram && onconvert(diagram.id)} takesFocus />
+            <ChoiceRow label="Look" items={LOOKS} selected={es.diagramLook === "mixed" ? null : es.diagramLook} onpick={(look) => enqueue(() => engine.setLook(look))} takesFocus />
+            {#if diagram}
+              <textarea
+                class="code"
+                aria-label="Mermaid source"
+                spellcheck="false"
+                bind:value={text}
+                onfocus={focus}
+                onblur={blur}
+                oninput={input}
+              ></textarea>
+              {#if diagram.error}
+                <pre class="error" role="status">{diagram.error}</pre>
+              {/if}
+              <Button class="ui-button" tip={{ label: "Open editor", detail: "Edits the source in a larger window" }} icon="edit" iconSize={14} text="Open editor" onclick={() => diagram && oneditor(diagram.id)} takesFocus />
+              {#if isFlowchart(diagram.source) && !diagram.error}
+                <Button class="ui-button" tip={{ label: "Convert to shapes", detail: "Adds the flowchart as shapes and connectors beside the diagram, which stays" }} icon="shapes" iconSize={14} text="Convert to shapes" onclick={() => diagram && onconvert(diagram.id)} takesFocus />
+              {/if}
             {/if}
           </section>
         {:else if image}

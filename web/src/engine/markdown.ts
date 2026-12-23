@@ -2,9 +2,10 @@
 // "Marks inside a line" and "Headings and lists"; ADR-6HVXRQRS). Written here rather than taken from a library: it reads
 // only the marks a note shows, and nothing is loaded from outside (ADR-6HK9Y204). Each typed
 // line stays a line of its own, as in the note's plain text: a note is too small for Markdown's
-// paragraphs that join lines. Only a block that is found first, a code block between its fences,
-// takes several lines ("Code blocks"; ADR-6HZYVT2K). Links are read too, and only to addresses that allowedLink lets
+// paragraphs that join lines. Only a block that is found first takes several lines: a code block
+// between its fences ("Code blocks"; ADR-6HZYVT2K) and a table (markdownTable.ts; "Tables"). Links are read too, and only to addresses that allowedLink lets
 // through (formatted-text spec, "Links in formatted text" and "Allowed addresses").
+import { cellTexts, tableAt, type TypedTable } from "./markdownTable";
 import { splitLines } from "./text";
 import type { Block, Marker, RichText, Span, SpanStyle } from "./richText";
 
@@ -85,6 +86,22 @@ export function fencedIn(lines: readonly string[]): Fenced[] {
   return found;
 }
 
+/** The tables in `lines`, whose code blocks are `fenced`. */
+export function tablesIn(lines: readonly string[], fenced: readonly Fenced[]): TypedTable[] {
+  const found: TypedTable[] = [];
+  let start = 0;
+  for (const { from: end, to } of [...fenced, { from: lines.length, to: lines.length }]) {
+    for (let line = start; line < end; line++) {
+      const table = tableAt(lines, line, end, (l) => HEADING.test(l) || ITEM.test(l));
+      if (!table) continue;
+      found.push(table);
+      line = table.to - 1;
+    }
+    start = to + 1;
+  }
+  return found;
+}
+
 /** Whether `text` has a code block. */
 export const hasCodeBlock = (text: string): boolean => text.includes("```") && fencedIn(splitLines(text)).length > 0;
 
@@ -96,11 +113,13 @@ function codeLine(source: string, indent: number): string {
   return line.slice(Math.min(indent, /^ */.exec(line)![0].length));
 }
 
-/** The blocks of `text`: a code block for the lines between two fences, one for each other line. */
+/** The blocks of `text`: a code block for the lines between two fences, a table for its rows, one for
+ * each other line. */
 export function parseMarkdown(text: string): RichText {
   const blocks: Block[] = [];
   const lines = splitLines(text);
   const fenced = fencedIn(lines);
+  const tables = tablesIn(lines, fenced);
   // The indents of the list levels open above this line, the outermost first.
   let levels: number[] = [];
   for (let line = 0; line < lines.length; line++) {
@@ -110,6 +129,15 @@ export function parseMarkdown(text: string): RichText {
       blocks.push({ kind: "code", line, language, lines: lines.slice(line + 1, to).map((l) => codeLine(l, indent)) });
       levels = [];
       line = to;
+      continue;
+    }
+    if (tables[0]?.from === line) {
+      const { to, aligns } = tables.shift()!;
+      const typed = lines.slice(line, to);
+      const rows = typed.filter((_, i) => i !== 1).map((l) => cellTexts(l).slice(0, aligns.length).map(parseInline));
+      blocks.push({ kind: "table", line, aligns, rows, typed });
+      levels = [];
+      line = to - 1;
       continue;
     }
     const item = ITEM.exec(source);

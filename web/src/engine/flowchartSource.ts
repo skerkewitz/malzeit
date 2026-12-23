@@ -206,16 +206,17 @@ function arrowOf(o: Joined, start: Part, end: Part, usual: number): Arrow {
 
 // --- colours --------------------------------------------------------------------------------------
 
-/** The style of `o` where it does not look like the diagrams of the board, which are black on white. */
+/** The style of `o`. A box with colours of its own has its fill and its outline there, so that the look of
+ * the diagram gives it neither; a black one on white takes the look's (mermaid-diagrams spec). */
 function styleOf(o: Part, name: string): string[] {
   const styles: string[] = [];
   if (o.type === "note") {
-    styles.push(`fill:${o.color}`);
+    styles.push(`fill:${o.color}`, `stroke:${o.color}`);
     const color = noteTextColor(o);
     if (color !== DEFAULT_STYLE.color) styles.push(`color:${color}`);
   } else if (o.type === "shape") {
-    if (o.fill && o.fill !== "#ffffff") styles.push(`fill:${o.fill}`);
-    if (o.color !== DEFAULT_STYLE.color) styles.push(`stroke:${o.color}`);
+    const fill = o.fill ?? "#ffffff";
+    if (fill !== "#ffffff" || o.color !== DEFAULT_STYLE.color) styles.push(`fill:${fill}`, `stroke:${o.color}`);
     const color = o.textColor ?? o.color;
     if (color !== DEFAULT_STYLE.color) styles.push(`color:${color}`);
   }

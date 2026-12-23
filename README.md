@@ -192,10 +192,12 @@ the field beside them. While the note tool is active,
 or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
 green), again with a button for all others; picking one while a note is open recolours that note. Below them, Markdown and Plain
 say whether a note reads its text as Markdown: bold, italic, strikethrough, inline code,
-headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`), code blocks and links, aligned left.
+headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`), code blocks, tables and links, aligned left.
 Lines between two lines of three backticks are a code block: monospaced, with their spaces, and with no
 Markdown read in them. A language after the first backticks is not shown. In a block Enter keeps the indent,
 and Tab and Shift+Tab change it. Long lines of code wrap; with Cut off in the inspector they end at the edge.
+A table is written as on GitHub, with pipes between the cells and a line of hyphens below the header, where
+colons align a column (`:--`, `:-:`, `--:`). Its columns follow their content and wrap where there is no room.
 A link is `[text](address)` or a web address written out (`https://…` or `www.…`); only `http`,
 `https` and `mailto` addresses become links, underlined, and Ctrl+click (Command+click on macOS)
 opens one in a new tab. An SVG export keeps them clickable. The same click on a box of a
@@ -242,8 +244,11 @@ cursor at its place in the source, or double-click it to open the editor there. 
 has an error, the board keeps the last drawing and the editor shows Mermaid's message with the
 line. The editor numbers the lines, marks the one with the cursor and, in red, the one Mermaid's
 message names, and colours keywords, names, texts, arrows and brackets, also in a diagram inside
-another one. Every diagram type Mermaid offers works, drawn in black and white in the board's font; a
-mind map can have colours.
+another one. Every diagram type Mermaid offers works, drawn in the board's font.
+The inspector gives the selected diagrams one of three looks: Board, which new diagrams have, with
+malzeit's colours; Mermaid, with those of Mermaid's website; and Plain, black on white. A diagram
+from an older malzeit is Plain until you change it. To colour a single part, write a style line into
+the source, such as `style A fill:#ffd8a8`; it wins over the look. Copy style takes the look along.
 To arrange a flowchart by hand, choose Convert to shapes in the quick bar's More menu or in the
 inspector: its boxes, arrows and subgraphs are added beside the diagram as shapes, connectors and
 frames, with their texts and colours. The diagram stays, and a message says what could not be taken over.
@@ -283,7 +288,7 @@ brackets, quotes, `<` or `>` in it.
 Drag a node onto another to move it there. The quick bar holds the seven shapes a node can have.
 Mermaid still draws the map and decides where the nodes go, so a main branch can change sides when
 the map grows; the root stays where it is. What you do changes only the lines of the source it is
-about, and comments and settings stay. The inspector colours a mind map by depth or by main branch
+about, and comments and settings stay. The inspector colours a mind map by depth or by main branch, or in Plain not at all,
 and lists the colours in use, to change one by one with the same palette and picker; they are kept in the diagram's source.
 
 Ctrl+V with a picture on the clipboard, such as a screenshot, puts it on the board as an
