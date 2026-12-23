@@ -1,25 +1,27 @@
 <script lang="ts">
-  // The source editor (mermaid-diagrams spec, "Source editor"): a modal dialog, so the browser
-  // dims the page, keeps it from reacting and shows only one; moved by its title bar, resized
-  // at its corner. The whole edit, from opening to closing, is one step in the history. It
-  // opens beside the diagram when there is room, so that the diagram stays in sight.
-  import { onMount } from "svelte";
-  import type { Area, Engine } from "../engine";
-  import Dialog from "./Dialog.svelte";
+  // The source editor (mermaid-diagrams spec, "Source editor"): a panel over the page, which stays
+  // usable (ADR-6HZZE9HR); moved by its title bar, resized at its corner. The whole edit, from opening to
+  // closing, is one step in the history, and whatever ends the edit closes the panel. It opens
+  // beside the diagram when there is room, so that the diagram stays in sight. A <dialog> that is
+  // not modal, so that its keys are not the board's (boardEvents.ts).
+  import { onDestroy, onMount, untrack } from "svelte";
+  import type { Area, Engine, EngineState } from "../engine";
+  import { sourceOf } from "./diagramEdit";
   import { popoverPlace } from "./placement";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import SourceField from "./SourceField.svelte";
 
   let {
     engine,
+    state: es,
     id,
-    error,
     near = null,
     onclose,
   }: {
     engine: Engine;
+    state: EngineState;
+    /** The diagram; it is the one selected object. */
     id: string;
-    error: string | null;
     /** The diagram on screen, in pixels from the window's top left corner, to open beside. */
     near?: Area | null;
     onclose: () => void;
@@ -27,16 +29,14 @@
 
   let dialog: HTMLDialogElement | undefined = $state();
   let field: SourceField | undefined = $state();
-  let text = $state(sourceOf());
+  let shown = untrack(() => sourceOf(engine, id));
+  let text = $state(shown);
   let editing: SourceEditing | null = null;
-
-  function sourceOf(): string {
-    const diagram = engine.objectsOf([id])[0];
-    return diagram?.type === "mermaid" ? diagram.source : "";
-  }
+  const error = $derived(es.diagram?.id === id ? es.diagram.error : null);
+  const tool = untrack(() => es.tool);
 
   onMount(() => {
-    editing = editSource(engine, id);
+    editing = editSource(engine, id, onclose);
     if (dialog && near) {
       const rect = dialog.getBoundingClientRect();
       const room = { w: window.innerWidth, h: window.innerHeight };
@@ -45,17 +45,43 @@
       const covers = at.x < near.x + near.w && at.x + rect.width > near.x && at.y < near.y + near.h && at.y + rect.height > near.y;
       if (!covers) Object.assign(dialog.style, { margin: "0", left: `${at.x}px`, top: `${at.y}px` });
     }
-    // Last: the dialog, open by now, puts the focus on its first button.
     field?.focusEnd();
   });
 
-  function close(): void {
-    editing?.end(text);
-    editing = null;
-    onclose();
+  const close = () => editing?.end();
+  onDestroy(close);
+
+  // Something else was selected, such as by a click beside the diagram, or another tool picked.
+  $effect(() => {
+    if (es.diagram?.id !== id || es.selection.locked || es.tool !== tool) close();
+  });
+
+  // Someone else in the room changed the source, with nothing typed here that would replace it.
+  $effect(() => {
+    const now = es.diagram?.id === id ? es.diagram.source : shown;
+    if (now === shown) return;
+    shown = now;
+    if (!editing?.waiting) text = now;
+  });
+
+  function onKey(e: KeyboardEvent): void {
+    if (e.key !== "Escape" || e.isComposing) return;
+    e.preventDefault();
+    close();
   }
 
-  // Moving by the title bar: the dialog leaves its centred place for a fixed one.
+  export function focus(): void {
+    field?.focus();
+  }
+
+  /** A click on the diagram or on a button takes the focus; it comes back, so that the next keys are
+   * not the board's. */
+  function refocus(): void {
+    const now = document.activeElement;
+    if (now === document.body || (now instanceof HTMLButtonElement && !now.closest("dialog"))) field?.focus();
+  }
+
+  // Moving by the title bar: the panel leaves its centred place for a fixed one.
   let drag: { dx: number; dy: number; pointerId: number } | null = null;
 
   function startDrag(e: PointerEvent): void {
@@ -79,23 +105,28 @@
   }
 </script>
 
-<Dialog title="Mermaid source" class="source-editor" bind:element={dialog} onescape={null} onanswer={close}>
-  {#snippet header(title, answer)}
-    <!-- The title bar moves the dialog by pointer only; the keyboard needs no moving. -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <header onpointerdown={startDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}>
-      {@render title()}
-      <button type="button" onclick={() => answer(null)}>Close</button>
-    </header>
-  {/snippet}
+<svelte:window onclick={refocus} />
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<dialog class="source-editor" open bind:this={dialog} aria-labelledby="source-editor-title" onkeydown={onKey}>
+  <!-- The title bar moves the panel by pointer only; the keyboard needs no moving. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <header onpointerdown={startDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}>
+    <h2 id="source-editor-title">Mermaid source</h2>
+    <button type="button" onclick={close}>Close</button>
+  </header>
   <SourceField bind:this={field} bind:value={text} {error} oninput={() => editing?.input(text)} />
   {#if error}
     <pre class="error" role="status">{error}</pre>
   {/if}
-</Dialog>
+</dialog>
 
 <style>
-  :global(.source-editor) {
+  .source-editor {
+    position: fixed;
+    inset: 0;
+    /* Below the menus that open over the board. */
+    z-index: 4;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -105,6 +136,7 @@
     min-height: 200px;
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
+    margin: auto;
     box-sizing: border-box;
     padding: 0 16px 16px;
     border: 1px solid var(--ui-line);
@@ -113,14 +145,6 @@
     font-size: 14px;
     resize: both;
     overflow: hidden;
-  }
-
-  :global(.source-editor:not([open])) {
-    display: none;
-  }
-
-  :global(.source-editor::backdrop) {
-    background: var(--ui-backdrop);
   }
 
   header {
@@ -133,7 +157,7 @@
     touch-action: none;
   }
 
-  header :global(h2) {
+  h2 {
     margin: 0;
     font-size: 16px;
   }

@@ -68,6 +68,15 @@ export function touchedIds(op: Op, into: Set<string> = new Set()): Set<string> {
   return into;
 }
 
+/** The objects an operation removes or changes, as they were before it, by id. */
+export function beforesOf(op: Op, into: Map<string, BoardObject> = new Map()): Map<string, BoardObject> {
+  const keep = (o: BoardObject) => into.has(o.id) || into.set(o.id, o);
+  if (op.kind === "batch") for (const inner of op.ops) beforesOf(inner, into);
+  else if (op.kind === "update") for (const c of op.items) keep(c.before);
+  else if (op.kind === "remove") for (const p of op.items) keep(p.object);
+  return into;
+}
+
 /** `inverse` without what would take the grid's or the palette's entry off the board: undoing the change
  * that made it takes back what that change set, and not what others set since. */
 const ownInverse = (inverse: Patch[]): Patch[] => inverse.filter((p) => !("remove" in p && (p.remove === GRID_ID || p.remove === PALETTE_ID)));

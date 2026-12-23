@@ -43,6 +43,10 @@
     );
   });
 
+  export function focus(): void {
+    area?.focus();
+  }
+
   /** Puts the cursor behind the last letter. */
   export function focusEnd(): void {
     area?.focus();

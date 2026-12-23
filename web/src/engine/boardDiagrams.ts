@@ -25,6 +25,8 @@ export interface BoardDiagrams {
   look: DiagramLook;
   /** A diagram's source, and Mermaid's error while it cannot be drawn. */
   info(o: MermaidObject): { id: string; source: string; error: string | null };
+  /** `o` with `source`, or as it is when that is too long for malzeit. */
+  withSource(o: BoardObject, source: string): BoardObject;
   /** See Engine. */
   setSource(source: string): void;
   drawSource(source: string, shift: DrawingShift): Promise<boolean>;
@@ -88,10 +90,14 @@ export function createBoardDiagrams(context: BoardDiagramsContext): BoardDiagram
     else sceneChanged();
   }
 
+  function withSource<T extends BoardObject>(o: T, source: string): T {
+    return o.type !== "mermaid" || o.source === source || source.length > MAX_SOURCE ? o : { ...o, source };
+  }
+
   function setSource(source: string): void {
     const o = edit.object("mermaid");
-    if (!o || o.source === source || source.length > MAX_SOURCE) return;
-    const next = { ...o, source };
+    const next = o && withSource(o, source);
+    if (!next || next === o) return;
     context.show(next);
     sizeToDrawing(next);
   }
@@ -117,6 +123,7 @@ export function createBoardDiagrams(context: BoardDiagramsContext): BoardDiagram
   return {
     look,
     info,
+    withSource,
     setSource,
     drawSource,
     drawingOf(o) {

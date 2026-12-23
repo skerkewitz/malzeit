@@ -1,6 +1,6 @@
 // Editing fields of one object, such as a diagram's source or an image's name: the board shows
 // each change at once, and the whole edit is one step in the history (undo-history spec).
-import { applyOp, type Change, type Op } from "./board";
+import { applyOp, beforesOf, type Change, type Op } from "./board";
 import { followUps } from "./connectors";
 import type { Measure } from "./text";
 import type { BoardObject } from "./types";
@@ -52,6 +52,26 @@ export class EditSession {
       const at = this.objects.findIndex((o) => o.id === id);
       if (at >= 0) this.objects[at] = before;
     }
+  }
+
+  /** What the edit did before `op`, which changed its object as well and is applied already, or null
+   * for nothing. The edit goes on from there. `finish` gives the edited object what the edit had
+   * still to bring. */
+  split(op: Op, finish: (o: BoardObject) => BoardObject): Op | null {
+    if (!this.open) return null;
+    const { id, befores } = this.open;
+    const now = new Map(this.objects.map((o) => [o.id, o] as [string, BoardObject]));
+    const reached = new Map([...now, ...beforesOf(op)]);
+    const items: Change[] = [];
+    for (const key of new Set([id, ...befores.keys()])) {
+      const o = reached.get(key);
+      if (!o) continue;
+      const before = befores.get(key) ?? o;
+      const after = key === id ? finish(o) : o;
+      if (after !== before) items.push({ before, after });
+    }
+    befores.clear();
+    return items.length ? { kind: "update", items } : null;
   }
 
   /** Ends the edit: what it changed as one operation, already applied, or null for nothing. */

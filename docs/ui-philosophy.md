@@ -101,7 +101,10 @@ the panels: colour would look like a state.
 
 **Never cover what is being edited.** The quick bar goes above the selection, below it when
 there is no room above, and inside the board in any case. Popovers and the Mermaid source
-editor open beside their object, to the right, else the left, else below. While something is
+editor open beside their object, to the right, else the left, else below. The source editor leaves
+the board usable: a click beside its diagram or another tool closes it, as with the mind map editor, and
+the text is kept (ADR-6HZZE9HR). After a click on the diagram or on a button the keys go on into its text, so that no
+letter picks a tool by accident. While something is
 drawn, moved, written or the board is panned, the quick bar hides. The quick bar shows only with
 Select and Lasso, which have no row, so it never ends up under the active tool's row.
 
@@ -240,7 +243,8 @@ Build it from the shared components in `web/src/ui/`, so that it behaves like th
   opens below or above, closes on Escape and on a press elsewhere, and moves through a menu's items
   with the arrow keys. With `floating` it lies over the page, for a button inside a panel that would
   cut it off, such as the inspector.
-- `Dialog.svelte` is a modal dialog: its title, its opening and closing, and the answer Escape gives.
+- `Dialog.svelte` is a modal dialog: its title, its opening and closing, and the answer Escape gives. An editor
+  that leaves the page usable, as `SourceEditor.svelte`, is a `<dialog>` that is not modal: its keys are not the board's either.
 
 Every control gets a tooltip, never a `title`: `tip` on a `Button`, and `{@attach tooltip(…)}` from
 `web/src/ui/tooltip.svelte.ts` on what is no button.
