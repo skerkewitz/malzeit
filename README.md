@@ -104,7 +104,7 @@ near the middle it snaps there unless Ctrl is held. The texts at the ends place 
 the line. All three share the line's colour, a text size and the Markdown switch in the inspector.
 
 Every board is saved in the newest file format, so an older malzeit may refuse a board a newer one saved:
-0.10.0 and older do not open boards of 0.11.0. A newer malzeit opens the boards of every older one.
+0.11.0 and older do not open boards of 0.12.0. A newer malzeit opens the boards of every older one.
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
@@ -177,7 +177,7 @@ them out, malzeit's own as well; one button brings those back. Colours you add t
 you take out in the inspector's rows too. What is drawn already keeps its colour, and each change of the palette can be undone.
 
 On a dark note the text is white. Boards
-saved by this version open in malzeit 0.11.0 or later; older versions say that the file is too new.
+saved by this version open in malzeit 0.12.0 or later; older versions say that the file is too new.
 
 The
 width is a track of ten stops from 1 to 24, with the exact width beside it: click or drag to a
@@ -186,7 +186,10 @@ to 50. One drag is one change. Text has a size of its own, small, medium or larg
 or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
 green), again with a button for all others; picking one while a note is open recolours that note. Below them, Markdown and Plain
 say whether a note reads its text as Markdown: bold, italic, strikethrough, inline code,
-headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`) and links, aligned left.
+headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`), code blocks and links, aligned left.
+Lines between two lines of three backticks are a code block: monospaced, with their spaces, and with no
+Markdown read in them. A language after the first backticks is not shown. In a block Enter keeps the indent,
+and Tab and Shift+Tab change it. Long lines of code wrap; with Cut off in the inspector they end at the edge.
 A link is `[text](address)` or a web address written out (`https://…` or `www.…`); only `http`,
 `https` and `mailto` addresses become links, underlined, and Ctrl+click (Command+click on macOS)
 opens one in a new tab. An SVG export keeps them clickable. The same click on a box of a

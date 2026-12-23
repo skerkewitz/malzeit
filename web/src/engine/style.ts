@@ -4,6 +4,7 @@ import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, 
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { CONNECTOR_TEXT_SIZE } from "./connectorText";
 import { colorIn } from "./color";
+import { hasCodeBlock } from "./markdown";
 import { definitionOf } from "./objects";
 import { COLORS, isHeadShape, NOTE_COLORS } from "./palette";
 import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeEntry, TextAlign, TextFit } from "./types";
@@ -134,6 +135,24 @@ export function remarked(object: BoardObject, on: boolean): BoardObject {
   const next = { ...object };
   if (on) next.markdown = true;
   else delete next.markdown;
+  return next;
+}
+
+/** Whether the long lines of code in `object` wrap; null when it shows no code block that they could
+ * be long for: the lines of a text never wrap. */
+export function wrapsCode(object: BoardObject): boolean | null {
+  if ((object.type !== "note" && object.type !== "shape" && object.type !== "connector") || !object.markdown) return null;
+  const texts = object.type === "connector" ? [object.text, object.startText, object.endText] : [object.text];
+  return texts.some((text) => text && hasCodeBlock(text)) ? !object.cutCode : null;
+}
+
+/** A note, shape or connector whose long lines of code wrap, or are cut off; anything else is left
+ * as it is (formatted-text spec, "Long lines of code"). */
+export function rewrapped(object: BoardObject, wrap: boolean): BoardObject {
+  if ((object.type !== "note" && object.type !== "shape" && object.type !== "connector") || !object.cutCode === wrap) return object;
+  const next = { ...object };
+  if (wrap) delete next.cutCode;
+  else next.cutCode = true;
   return next;
 }
 

@@ -95,6 +95,8 @@ class SvgPainter implements Painter {
   readonly defs: string[] = [];
   readonly body: string[] = [];
   private papers = 0;
+  /** The ids of the clip paths so far. */
+  private readonly clips = new Set<string>();
   private throughs = 0;
 
   constructor(
@@ -171,7 +173,10 @@ class SvgPainter implements Painter {
 
   /** The attribute that cuts what is drawn to `within`, the clip path made for the last note. */
   private clip(within: Box): string {
-    const id = `note-clip-${this.papers}`;
+    const base = `note-clip-${this.papers}`;
+    let id = base;
+    for (let n = 2; this.clips.has(id); n++) id = `${base}-${n}`;
+    this.clips.add(id);
     this.defs.push(`<clipPath id="${id}"><rect ${boxAttributes(within)}/></clipPath>`);
     return ` clip-path="url(#${id})"`;
   }

@@ -118,3 +118,72 @@ describe("checkAt", () => {
     expect(checkAt({ layout: l, x: 100, top: 0, within: { x: 100, y: 0, w: 50, h: y } }, 104, y)).toBeNull();
   });
 });
+
+describe("code blocks", () => {
+  const MONO = { mono: true };
+
+  it("lie on a panel as wide as the area, in monospaced letters with their spaces", () => {
+    const l = layout("a\n```\nif x\n    y\n```\nb", 200);
+    expect(texts(l)).toEqual(["a", "if x", "    y", "b"]);
+    const [a, first, second, b] = l.lines;
+    expect([first.size, first.runs[0].font, first.runs[0].x]).toEqual([8.5, MONO, 4]);
+    expect(first.runs[0].code).toBeUndefined();
+    const [panel] = l.panels;
+    expect(panel).toMatchObject({ x: 0, w: 200 });
+    // A gap above and below the panel, and room inside it.
+    expect(panel.top).toBeCloseTo(a.height + 2);
+    expect(first.top).toBeCloseTo(panel.top + 4);
+    expect(panel.top + panel.h).toBeCloseTo(second.top + second.height + 4);
+    expect(b.top).toBeCloseTo(panel.top + panel.h + 2);
+    expect(l.height).toBeCloseTo(b.top + b.height);
+  });
+
+  it("wrap a long line a little further in than it starts, and lose nothing", () => {
+    // 92 wide inside the padding: 21 characters of 4.25.
+    const l = layout("```\n  one two three four five six\n```", 100);
+    expect(texts(l)).toEqual(["  one two three four", "five six"]);
+    expect(l.lines[1].runs[0].x).toBeCloseTo(4 + 2 * 4.25 + 1.2 * 8.5);
+    const word = "x".repeat(70);
+    const long = layout("```\n" + word + "\n```", 100);
+    expect(texts(long).join("")).toBe(word);
+    for (const line of long.lines) for (const run of line.runs) expect(run.x + run.width).toBeLessThanOrEqual(96 + 1e-9);
+  });
+
+  it("stay aligned left where the text is centred", () => {
+    const l = layoutRich(parseMarkdown("ab\n```\nx\n```"), 100, 1000, 10, "grow", measure, "center");
+    expect(l.lines.map((line) => [line.runs[0].x, line.centred])).toEqual([[45, true], [4, undefined]]);
+    expect(l.panels[0]).toMatchObject({ x: 0, w: 100 });
+  });
+
+  it("run out of the area where they are cut off, without making anything smaller or wider", () => {
+    const text = parseMarkdown("```\nshort\n" + "x".repeat(70) + "\n```");
+    const l = layoutRich(text, 100, 100, 10, "shrink", measure, "left", true);
+    expect(l.size).toBe(10);
+    expect(l.lines.map((line) => [line.runs[0].text.length, line.cut])).toEqual([[5, undefined], [70, true]]);
+    expect([l.width, l.panels[0].w]).toEqual([100, 100]);
+    // Words outside of code wrap as ever.
+    expect(texts(layoutRich(parseMarkdown("aaaaaa bbbbbb"), 50, 100, 10, "shrink", measure, "left", true))).toEqual(["aaaaaa", "bbbbbb"]);
+  });
+
+  it("reach as far as the widest line where nothing wraps", () => {
+    const l = layoutRich(parseMarkdown("a much longer line\n```\nx\n```"), Infinity, Infinity, 10, "overflow", measure);
+    expect([l.width, l.panels[0].w]).toEqual([90, 90]);
+    const alone = layoutRich(parseMarkdown("```\nabcd\n```"), Infinity, Infinity, 10, "overflow", measure);
+    expect(alone.width).toBeCloseTo(4 * 4.25 + 8);
+    expect(alone.panels[0].w).toBe(alone.width);
+  });
+
+  it("shrink with the text until all of it fits", () => {
+    const text = parseMarkdown("```\n" + "a line\n".repeat(12) + "```");
+    const l = layoutRich(text, 168, 168, 32, "shrink", measure);
+    expect(l.size).toBeLessThan(32);
+    expect(l.height).toBeLessThanOrEqual(168);
+    expect(l.height).toBeGreaterThan(160);
+  });
+
+  it("show one empty line when they hold none", () => {
+    const l = layout("```");
+    expect(texts(l)).toEqual([""]);
+    expect(l.panels[0].h).toBeCloseTo(8.5 * LINE_HEIGHT + 8);
+  });
+});

@@ -7,7 +7,7 @@ import type { Painter } from "../painter";
 import { drawRich, type PlacedText } from "../richText";
 import { LINE_HEIGHT } from "../text";
 import type { ShapeObject } from "../types";
-import { boxIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
+import { boxIn, cutCodeIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 /** The box of `o` with its text, which may stick out at the top and bottom and, a long word, at the
@@ -43,8 +43,9 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const box = boxIn(raw, true);
     const kept = keptIn(raw);
     const marked = markdownIn(raw);
-    if (!line || !box || !kept || !marked || !isShapeKind(kind)) return null;
-    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked };
+    const cut = cutCodeIn(raw);
+    if (!line || !box || !kept || !marked || !cut || !isShapeKind(kind)) return null;
+    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked, ...cut };
     const { meaning, fill, outline, text, textColor, textSize, fit, textAlign } = raw;
     const radius = old && raw.radius === undefined ? cornerRadius(box.w, box.h) : checkedCorners(raw.radius);
     if (radius === null) return null;

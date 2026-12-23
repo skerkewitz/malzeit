@@ -91,10 +91,10 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `fill` (`#rrggbb`), `outline` (`dashed`, `dotted`), `radius` (only `rect`), `color`, `width` |
-| `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `markdown`, `color`, `width` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill` (`#rrggbb`), `outline` (`dashed`, `dotted`), `radius` (only `rect`), `color`, `width` |
+| `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `markdown`, `cutCode`, `color`, `width` |
 | `text` | `x y`, `text` | `size` (24), `markdown`, `color` |
-| `note` | `x y`, `text` | `w h` (200), `markdown`, `color` |
+| `note` | `x y`, `text` | `w h` (200), `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | |
 | `frame` | `x y w h`, `name` | `grids` |
 | `image` | only copies of images on the board | |
@@ -111,6 +111,10 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
   `"textColor": "#ffffff"`, or it cannot be read. A note's text is white on dark paper by itself.
 - Good light fills are the colours of notes: `#ffec99`, `#ffd8a8`, `#fcc2d7`, `#d0bfff`, `#a5d8ff` and
   `#b2f2bb`.
+- With `"markdown": true` a text may hold code between two lines of three backticks. It keeps its spaces
+  and shows monospaced on a background; a language after the first fence is not shown. Lines too long for
+  the object wrap, or are cut off with `"cutCode": true`. Give code a wide note, or a `text`, which never
+  wraps.
 - A connector sticks to what its ends name and follows it. It takes the sides that face each other;
   `fx` and `fy` choose another place, from 0, 0 (top left) to 1, 1. An end cannot stick to a connector or
   to handwriting.

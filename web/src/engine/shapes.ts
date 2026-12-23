@@ -626,7 +626,7 @@ export function shapeFormatted(o: ShapeObject, measure: Measure): PlacedText | n
   if (placed === undefined) {
     const rich = formattedText(o.text);
     const area = textArea(o);
-    const layout = rich && layoutRich(rich, area.w, area.h, textSizeOf(o), fitOf(o), measure, alignOf(o));
+    const layout = rich && layoutRich(rich, area.w, area.h, textSizeOf(o), fitOf(o), measure, alignOf(o), o.cutCode);
     placed = layout && { layout, x: area.x, top: area.y + (area.h - layout.height) / 2 };
     formatted.set(o, placed);
   }
@@ -654,7 +654,7 @@ export function grownHeight(o: ShapeObject, measure: Measure, source?: string): 
   if (fitOf(o) !== "grow" || text.trim() === "") return o.h;
   const size = textSizeOf(o);
   const rich = source === undefined && o.markdown ? formattedText(text) : null;
-  const heightIn = (area: Box) => (rich ? layoutRich(rich, area.w, area.h, size, "grow", measure).height : blockHeight(layoutText(text, area.w, area.h, size, "grow", measure).lines.length, size));
+  const heightIn = (area: Box) => (rich ? layoutRich(rich, area.w, area.h, size, "grow", measure, "left", o.cutCode).height : blockHeight(layoutText(text, area.w, area.h, size, "grow", measure).lines.length, size));
   const widthAt = widthFor(o);
   const fits = (h: number): boolean => {
     const area = textArea({ ...o, h, w: widthAt(h) });

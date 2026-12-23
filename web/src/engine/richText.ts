@@ -24,12 +24,15 @@ export interface Span extends SpanStyle {
 /** What starts a list item: a bullet, the number as typed ("3." or "3)"), or a checkbox. */
 export type Marker = { kind: "bullet" } | { kind: "number"; label: string } | { kind: "check"; checked: boolean };
 
-/** One line of the text as typed, `line` counting from 0: a paragraph, a heading of level 1 to 6,
- * or a list item at `depth`, 0 for the outermost. An empty line is a paragraph without spans. */
+/** A part of the text, `line` being its first line as typed, from 0. A paragraph, a heading of level 1
+ * to 6 and a list item at `depth`, 0 for the outermost, are one line each; an empty line is a
+ * paragraph without spans. A code block spans several (ADR-6HZYVT2K): `line` is that of its opening
+ * fence, `lines` hold the code between the fences, and `language` is the word after the first, or "". */
 export type Block =
   | { kind: "paragraph"; line: number; spans: Span[] }
   | { kind: "heading"; line: number; level: number; spans: Span[] }
-  | { kind: "item"; line: number; depth: number; marker: Marker; spans: Span[] };
+  | { kind: "item"; line: number; depth: number; marker: Marker; spans: Span[] }
+  | { kind: "code"; line: number; language: string; lines: string[] };
 
 export interface RichText {
   blocks: Block[];
@@ -40,6 +43,15 @@ const HEADING_SCALE = [1.6, 1.35, 1.15, 1, 1, 1];
 /** How far each list level is indented, and the room for a bullet or a box, in font sizes. */
 const LEVEL_INDENT = 1.2;
 const MARKER_ROOM = 1.2;
+/** Code in a block, in font sizes: a little smaller than the text, as its letters are wide. */
+const CODE_SCALE = 0.85;
+/** The room between a code block's edge and its code, and between it and the text above and below. */
+const CODE_PADDING = 0.4;
+const CODE_GAP = 0.2;
+/** How much further than its own indent a line of code goes on when it wraps, in its font size, and
+ * at most how far that is, as a share of the block. */
+const CODE_HANG = 1.2;
+const MAX_HANG = 0.5;
 /** The floor of the size search; text that does not fit even here is cut off when drawn. */
 const MIN_FONT = 1;
 const ROUNDS = 10;
@@ -66,14 +78,26 @@ export interface LaidLine {
   size: number;
   runs: LaidRun[];
   marker?: LineMarker;
+  /** Whether it is code too long for its panel, and cut off at the panel's right edge. */
+  cut?: true;
   /** Whether the line is centred on its own, as a paragraph of centred text is. */
   centred?: true;
+}
+
+/** What lies behind several lines, as the background of a code block: `x` from the area's left edge,
+ * `top` below the text's top. */
+export interface Panel {
+  x: number;
+  top: number;
+  w: number;
+  h: number;
 }
 
 export interface RichLayout {
   /** The size of body text; headings are larger. */
   size: number;
   lines: LaidLine[];
+  panels: Panel[];
   /** The right end of the widest line, from the area's left edge. */
   width: number;
   height: number;
@@ -89,7 +113,8 @@ export interface PlacedText {
 }
 
 /** How lines lie in the area: "center" centres paragraphs and headings line by line, and each run
- * of list items as one block whose lines stay aligned left. */
+ * of list items as one block whose lines stay aligned left. Code is always aligned left, in a block as
+ * wide as the area. */
 export type RichAlign = "left" | "center";
 
 /** A piece of a word or a space, in one style. */
@@ -100,9 +125,10 @@ interface Piece {
   width: number;
 }
 
-function fontOf(style: SpanStyle, heading: boolean): FontStyle {
-  const font: FontStyle = {};
-  if (style.bold || heading) font.bold = true;
+/** The font of a span in a line whose text is set in `base`. */
+function fontOf(style: SpanStyle, base: FontStyle): FontStyle {
+  const font: FontStyle = { ...base };
+  if (style.bold) font.bold = true;
   if (style.italic) font.italic = true;
   if (style.code) font.mono = true;
   return font;
@@ -110,11 +136,11 @@ function fontOf(style: SpanStyle, heading: boolean): FontStyle {
 
 /** The words of `spans`, each a list of pieces, with the spaces between them as words of their
  * own. A word can run across spans, as in "**bo**ld". */
-function wordsOf(spans: readonly Span[], heading: boolean, size: number, measure: Measure): Piece[][] {
+function wordsOf(spans: readonly Span[], base: FontStyle, size: number, measure: Measure): Piece[][] {
   const words: Piece[][] = [];
   let word: Piece[] = [];
   for (const span of spans) {
-    const font = fontOf(span, heading);
+    const font = fontOf(span, base);
     for (const part of span.text.split(/( +)/)) {
       if (part === "") continue;
       const piece = { text: part, font, span, width: measure(part, size, font) };
@@ -133,17 +159,20 @@ const widthOf = (word: readonly Piece[]) => word.reduce((sum, p) => sum + p.widt
 const isSpace = (word: readonly Piece[]) => word.length === 1 && word[0].text.startsWith(" ");
 
 /** The lines `spans` wrap into at `width`: they break at spaces, a space at the start of a line
- * that wrapped is dropped, and a word longer than a line is broken between characters. */
-function wrapPieces(spans: readonly Span[], width: number, heading: boolean, size: number, measure: Measure): Piece[][] {
+ * that wrapped is dropped, and a word longer than a line is broken between characters. The lines
+ * after the first are narrower by `hang`. */
+function wrapPieces(spans: readonly Span[], full: number, base: FontStyle, size: number, measure: Measure, hang = 0): Piece[][] {
   const lines: Piece[][] = [];
   let line: Piece[] = [];
   let used = 0;
+  let width = full;
   const breakLine = () => {
     lines.push(line);
+    width = full - hang;
     line = [];
     used = 0;
   };
-  for (const word of wordsOf(spans, heading, size, measure)) {
+  for (const word of wordsOf(spans, base, size, measure)) {
     if (isSpace(word)) {
       if (line.length || !lines.length) {
         line.push(word[0]);
@@ -208,8 +237,9 @@ function shift(lines: readonly LaidLine[], by: number): void {
 }
 
 /** The lines of `text` at body size `size` in an area `width` wide. */
-function layoutAt(text: RichText, width: number, size: number, align: RichAlign, measure: Measure): RichLayout {
+function layoutAt(text: RichText, width: number, size: number, align: RichAlign, measure: Measure, cutCode: boolean): RichLayout {
   const lines: LaidLine[] = [];
+  const panels: Panel[] = [];
   let top = 0;
   let widest = 0;
   // The list items since the last other block, and the width they share when centred.
@@ -224,6 +254,16 @@ function layoutAt(text: RichText, width: number, size: number, align: RichAlign,
   };
   for (const block of text.blocks) {
     if (block.kind !== "item") closeList();
+    if (block.kind === "code") {
+      if (block !== text.blocks[0]) top += CODE_GAP * size;
+      const laid = codeAt(block.lines, top, width, size, measure, cutCode);
+      lines.push(...laid.lines);
+      panels.push(laid.panel);
+      widest = Math.max(widest, laid.panel.w);
+      top += laid.panel.h;
+      if (block !== text.blocks[text.blocks.length - 1]) top += CODE_GAP * size;
+      continue;
+    }
     const heading = block.kind === "heading";
     const lineSize = heading ? size * HEADING_SCALE[block.level - 1] : size;
     let indent = 0;
@@ -241,7 +281,7 @@ function layoutAt(text: RichText, width: number, size: number, align: RichAlign,
       }
     }
     const height = LINE_HEIGHT * lineSize;
-    wrapPieces(block.spans, Math.max(1, width - indent), heading, lineSize, measure).forEach((pieces, i) => {
+    wrapPieces(block.spans, Math.max(1, width - indent), heading ? { bold: true } : {}, lineSize, measure).forEach((pieces, i) => {
       const line: LaidLine = { top, height, size: lineSize, runs: runsOf(pieces, indent) };
       if (i === 0 && marker) line.marker = marker;
       const right = indent + widthOf(pieces);
@@ -258,33 +298,66 @@ function layoutAt(text: RichText, width: number, size: number, align: RichAlign,
     });
   }
   closeList();
-  return { size, lines, width: widest, height: top };
+  // Where lines never wrap, as in a text, the area ends at the widest one.
+  for (const panel of panels) panel.w = Number.isFinite(width) ? width : widest;
+  return { size, lines, panels, width: widest, height: top };
+}
+
+/** A code block at `top` in an area `width` wide, `size` being that of the text around it. Its spaces
+ * stay, and a line that wraps goes on a little further in than it starts; with `cut` none wraps. The
+ * panel is as wide as the code needs, and at most the area. */
+function codeAt(code: readonly string[], top: number, width: number, size: number, measure: Measure, cut: boolean): { lines: LaidLine[]; panel: Panel } {
+  const codeSize = CODE_SCALE * size;
+  const height = LINE_HEIGHT * codeSize;
+  const padding = CODE_PADDING * size;
+  const font: FontStyle = { mono: true };
+  const room = Math.max(1, width - 2 * padding);
+  const lines: LaidLine[] = [];
+  let widest = 0;
+  let y = top + padding;
+  // A block without a line shows as an empty one.
+  for (const text of code.length ? code : [""]) {
+    const indent = measure(/^ */.exec(text)![0], codeSize, font);
+    const hang = Math.min(indent + CODE_HANG * codeSize, MAX_HANG * room);
+    wrapPieces([{ text }], cut ? Infinity : room, font, codeSize, measure, hang).forEach((pieces, i) => {
+      const x = i ? hang : 0;
+      const line: LaidLine = { top: y, height, size: codeSize, runs: runsOf(pieces, padding + x) };
+      const right = x + widthOf(pieces);
+      if (cut && padding + right > width) line.cut = true;
+      lines.push(line);
+      widest = Math.max(widest, right);
+      y += height;
+    });
+  }
+  return { lines, panel: { x: 0, top, w: Math.min(width, widest + 2 * padding), h: y + padding - top } };
 }
 
 /**
  * The layout of `text` in an area `w` by `h`: with `shrink`, at the largest body size up to
- * `size` at which it fits; otherwise at `size`, however tall it becomes.
+ * `size` at which it fits; otherwise at `size`, however tall it becomes. Lines of code too long for
+ * the area wrap, or are cut off with `cutCode` (ADR-6HZZ24D6).
  */
-export function layoutRich(text: RichText, w: number, h: number, size: number, fit: TextFit, measure: Measure, align: RichAlign = "left"): RichLayout {
+export function layoutRich(text: RichText, w: number, h: number, size: number, fit: TextFit, measure: Measure, align: RichAlign = "left", cutCode = false): RichLayout {
   const width = Math.max(1, w);
-  const largest = layoutAt(text, width, size, align, measure);
+  const largest = layoutAt(text, width, size, align, measure, cutCode);
   if (fit !== "shrink") return largest;
   const height = Math.max(1, h);
   if (largest.height <= height) return largest;
   // Wrapping changes with the size, so search: `low` always fits or is the floor.
-  let low = layoutAt(text, width, MIN_FONT, align, measure);
+  let low = layoutAt(text, width, MIN_FONT, align, measure, cutCode);
   let high = size;
   for (let i = 0; i < ROUNDS; i++) {
-    const middle = layoutAt(text, width, (low.size + high) / 2, align, measure);
+    const middle = layoutAt(text, width, (low.size + high) / 2, align, measure, cutCode);
     if (middle.height <= height) low = middle;
     else high = middle.size;
   }
   return low;
 }
 
-/** The background of inline code: the text's colour, faint. */
+/** The background of code: the text's colour, faint. */
 export const CODE_BACKGROUND = "#00000014";
 const CODE_BACKGROUND_ON_DARK = "#ffffff33";
+const codeBackground = (color: string): string => (color === "#ffffff" ? CODE_BACKGROUND_ON_DARK : CODE_BACKGROUND);
 
 /**
  * Draws a placed text in `color`. Text sticking out of `within` is cut off; markers, boxes and
@@ -292,20 +365,28 @@ const CODE_BACKGROUND_ON_DARK = "#ffffff33";
  */
 export function drawRich(painter: Painter, { layout, x, top, within }: PlacedText, color: string): void {
   const runs: TextRun[] = [];
+  const cut: TextRun[] = [];
   const bottom = within ? within.y + within.h : Infinity;
+  for (const panel of layout.panels) {
+    const y = top + panel.top;
+    const h = Math.min(panel.h, bottom - y);
+    if (h > 0) painter.path(polySegs(boxCorners(x + panel.x, y, panel.w, h), true), { fill: codeBackground(color) });
+  }
   for (const line of layout.lines) {
     const y = top + line.top;
     const size = line.size;
     const shown = y + line.height <= bottom + 1e-6;
     if (shown && line.marker) drawMarker(painter, line.marker, x, y, size, color, runs);
     for (const run of line.runs) {
-      if (run.code && shown) painter.path(polySegs(boxCorners(x + run.x - 0.15 * size, y + 0.1 * line.height, run.width + 0.3 * size, 0.8 * line.height), true), { fill: color === "#ffffff" ? CODE_BACKGROUND_ON_DARK : CODE_BACKGROUND });
-      if (run.text.trim() !== "") runs.push({ text: run.text, x: x + run.x, top: y, size, font: run.font, ...(run.link ? { link: run.link } : {}), ...(line.centred && line.runs.length === 1 ? { middle: x + run.x + run.width / 2 } : {}) });
+      if (run.code && shown) painter.path(polySegs(boxCorners(x + run.x - 0.15 * size, y + 0.1 * line.height, run.width + 0.3 * size, 0.8 * line.height), true), { fill: codeBackground(color) });
+      if (run.text.trim() !== "") (line.cut ? cut : runs).push({ text: run.text, x: x + run.x, top: y, size, font: run.font, ...(run.link ? { link: run.link } : {}), ...(line.centred && line.runs.length === 1 ? { middle: x + run.x + run.width / 2 } : {}) });
       if (run.strike && shown) underline(painter, x + run.x, y, run.width, size, STRIKE_AT, color);
       if (run.link && shown) underline(painter, x + run.x, y, run.width, size, UNDERLINE_AT, color);
     }
   }
   painter.runs(runs, color, within);
+  // Every panel ends where the area does.
+  if (cut.length) painter.runs(cut, color, { x, y: top, w: layout.panels[0].w, h: Math.min(layout.height, bottom - top) });
 }
 
 /** Where a strikethrough line and a link's underline lie below the top of the glyphs, in font
