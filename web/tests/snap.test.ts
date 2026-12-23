@@ -39,7 +39,7 @@ it("the grid's squares double until they can be seen", () => {
 });
 
 it("a guide runs along all boxes on its line", () => {
-  expect(guidesOf({ x: 100, y: 300, w: 10, h: 20 }, [target, { x: 500, y: 0, w: 1, h: 1 }])).toEqual([{ axis: "x", at: 100, from: 100, to: 320 }]);
+  expect(guidesOf({ x: 100, y: 300, w: 10, h: 20 }, { boxes: [target, { x: 500, y: 0, w: 1, h: 1 }], grid: lines(null) })).toEqual([{ axis: "x", at: 100, from: 100, to: 320 }]);
 });
 
 describe("snapBoxes", () => {

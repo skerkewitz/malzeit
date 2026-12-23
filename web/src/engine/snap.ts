@@ -37,11 +37,12 @@ export interface GridLines {
 }
 
 /** The grids at a point: the squares to round to, the board's or the finest of the frame there,
- * or null for none; and the edges of the frame's columns (x) and rows (y), which pull what comes
- * within `reach` canvas units of them (frames spec, "Snap to columns and rows"). */
+ * or null for none; and the edges and middles of the frame's columns (x) and rows (y), which pull
+ * what comes within `reach` canvas units of them (frames spec, "Snap to columns and rows" and
+ * "Snap to the middles of columns and rows"). */
 export interface GridsAt {
   squares: GridLines | null;
-  lines: { x: readonly number[]; y: readonly number[] };
+  lines: { x: readonly BandLine[]; y: readonly BandLine[] };
   reach: number;
 }
 
@@ -57,6 +58,11 @@ interface Line {
   at: number;
   kind: Kind;
 }
+/** An edge or the middle of a column or row, which runs across its frame from `from` to `to`. */
+export interface BandLine extends Line {
+  from: number;
+  to: number;
+}
 
 const SIZE = { x: "w", y: "h" } as const;
 const OTHER = { x: "y", y: "x" } as const;
@@ -70,17 +76,15 @@ function linesOf(box: Box, axis: "x" | "y"): Line[] {
   ];
 }
 
-/** How far to move `lines` so that the one nearest to a line of `boxes` lies on it; null when
+/** How far to move `lines` so that the one nearest to a target of its kind lies on it; null when
  * none is within `reach`. */
-function toObjects(lines: Line[], boxes: readonly Box[], axis: "x" | "y", reach: number): number | null {
+function toLines(lines: readonly Line[], targets: readonly Line[], reach: number): number | null {
   let best: number | null = null;
-  for (const box of boxes) {
-    for (const target of linesOf(box, axis)) {
-      for (const line of lines) {
-        if (line.kind !== target.kind) continue;
-        const by = target.at - line.at;
-        if (Math.abs(by) <= reach && (best === null || Math.abs(by) < Math.abs(best))) best = by;
-      }
+  for (const target of targets) {
+    for (const line of lines) {
+      if (line.kind !== target.kind) continue;
+      const by = target.at - line.at;
+      if (Math.abs(by) <= reach && (best === null || Math.abs(by) < Math.abs(best))) best = by;
     }
   }
   return best;
@@ -88,43 +92,55 @@ function toObjects(lines: Line[], boxes: readonly Box[], axis: "x" | "y", reach:
 
 const toGrid = (at: number, axis: "x" | "y", grid: GridLines | null) => (grid ? Math.round((at - grid[axis]) / grid.step) * grid.step + grid[axis] - at : 0);
 
-/** How far to move the edges `at` so that the one nearest to a column or row edge lies on it;
- * null when none is within the grids' reach. */
-function toBands(at: readonly number[], axis: "x" | "y", grids: GridsAt): number | null {
-  let best: number | null = null;
-  for (const line of grids.lines[axis]) {
-    for (const a of at) {
-      const by = line - a;
-      if (Math.abs(by) <= grids.reach && (best === null || Math.abs(by) < Math.abs(best))) best = by;
-    }
-  }
-  return best;
+/** How far to move `lines`, of which `corner` goes onto the squares: to an object, unless the
+ * middle of a column or row is nearer, so that a neighbour slightly off the middle does not keep
+ * the next object off it; else to a column or row, else onto the squares. */
+function toAny(lines: readonly Line[], corner: number, axis: "x" | "y", { boxes }: SnapTargets, grids: GridsAt, reach: number): number {
+  const object = toLines(lines, boxes.flatMap((b) => linesOf(b, axis)), reach);
+  const bands = grids.lines[axis];
+  if (object === null) return toLines(lines, bands, grids.reach) ?? toGrid(corner, axis, grids.squares);
+  const middle = toLines(lines.filter((l) => l.kind === "middle"), bands, grids.reach);
+  return middle !== null && Math.abs(middle) < Math.abs(object) ? middle : object;
 }
 
-/** How far to move `box` further so that it snaps, within `reach` canvas units of an object:
- * to an object, else to a column or row, else onto the squares. */
+/** How far to move `box` further so that it snaps, within `reach` canvas units of an object. */
 export function snapBox(box: Box, targets: SnapTargets, reach: number): { x: number; y: number } {
   const grids = targets.grid(box.x + box.w / 2, box.y + box.h / 2);
-  const by = (axis: "x" | "y") =>
-    toObjects(linesOf(box, axis), targets.boxes, axis, reach) ?? toBands([box[axis], box[axis] + box[SIZE[axis]]], axis, grids) ?? toGrid(box[axis], axis, grids.squares);
+  const by = (axis: "x" | "y") => toAny(linesOf(box, axis), box[axis], axis, targets, grids, reach);
   return { x: by("x"), y: by("y") };
 }
 
 /** Where the corner (x, y) of something being drawn or resized snaps to. */
 export function snapCorner(p: { x: number; y: number }, targets: SnapTargets, reach: number): { x: number; y: number } {
   const grids = targets.grid(p.x, p.y);
-  const to = (axis: "x" | "y") =>
-    p[axis] + (toObjects([{ at: p[axis], kind: "edge" }], targets.boxes, axis, reach) ?? toBands([p[axis]], axis, grids) ?? toGrid(p[axis], axis, grids.squares));
+  const to = (axis: "x" | "y") => p[axis] + toAny([{ at: p[axis], kind: "edge" }], p[axis], axis, targets, grids, reach);
   return { x: to("x"), y: to("y") };
 }
 
-/** The lines `box` shares with `boxes`, each as long as the boxes on it reach. */
-export function guidesOf(box: Box, boxes: readonly Box[]): Guide[] {
+/** Where a connector's loose end at `p` snaps to: to the edges and middles of columns and rows
+ * and onto the squares, but to no object, since it sticks to those instead. */
+export function snapEnd(p: { x: number; y: number }, targets: SnapTargets): { x: number; y: number } {
+  const by = snapBox({ ...p, w: 0, h: 0 }, { ...targets, boxes: [] }, 0);
+  return { x: p.x + by.x, y: p.y + by.y };
+}
+
+/** The line across the frame for each middle of a column or row that the loose end at `p` is on. */
+export function guidesOfEnd(p: { x: number; y: number }, targets: SnapTargets): Guide[] {
+  return guidesOf({ x: p.x, y: p.y, w: 0, h: 0 }, { ...targets, boxes: [] });
+}
+
+const same = (a: Line, b: Line) => a.kind === b.kind && Math.abs(a.at - b.at) < 1e-3;
+
+/** The lines `box` shares with the objects of `targets`, each as long as the boxes on it reach,
+ * and the middles of columns and rows it lies on, across the frame. */
+export function guidesOf(box: Box, { boxes, grid }: SnapTargets): Guide[] {
   const guides: Guide[] = [];
+  const { lines } = grid(box.x + box.w / 2, box.y + box.h / 2);
   for (const axis of ["x", "y"] as const) {
     const along = OTHER[axis];
     for (const line of linesOf(box, axis)) {
-      const on = boxes.filter((b) => linesOf(b, axis).some((l) => l.kind === line.kind && Math.abs(l.at - line.at) < 1e-3));
+      const on = boxes.filter((b) => linesOf(b, axis).some((l) => same(l, line)));
+      if (line.kind === "middle") for (const { at, from, to } of lines[axis].filter((l) => same(l, line))) guides.push({ axis, at, from, to });
       if (on.length === 0) continue;
       const all = [box, ...on];
       guides.push({ axis, at: line.at, from: Math.min(...all.map((b) => b[along])), to: Math.max(...all.map((b) => b[along] + b[SIZE[along]])) });

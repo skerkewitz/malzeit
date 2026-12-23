@@ -13,7 +13,7 @@ import { onTitle } from "../objects/frame";
 import { windowed } from "../objects/image";
 import { checkAt, linkAt } from "../richText";
 import { grown } from "../shapes";
-import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
+import { drawGuides, guidesOf, guidesOfEnd, SNAP_REACH, snapBox, snapCorner, snapEnd, type Guide, type SnapTargets } from "../snap";
 import { placed } from "../box";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
 import type { BoardObject, ConnectorObject, FrameObject, TextPlace } from "../types";
@@ -830,8 +830,8 @@ export class SelectTool implements Tool {
 
   private showGuides(originals: readonly BoardObject[], targets: SnapTargets): void {
     const ids = new Set(originals.map((o) => o.id));
-    const box = !this.freely && targets.boxes.length > 0 && boundsOf(selectedObjects(this.ctx.board.objects, ids), this.ctx.measure);
-    this.guides = box ? guidesOf(box, targets.boxes) : [];
+    const box = !this.freely && boundsOf(selectedObjects(this.ctx.board.objects, ids), this.ctx.measure);
+    this.guides = box ? guidesOf(box, targets) : [];
   }
 
   private resizeTo(): void {
@@ -884,7 +884,12 @@ export class SelectTool implements Tool {
     const { target } = drag.stick;
     ({ x, y } = drag.stick.point);
     // An end that sticks to nothing goes onto the grid (layout spec).
-    if (!target && !drag.shift && !this.freely) ({ x, y } = snapCorner({ x, y }, { ...this.ctx.snapTargets(new Set()), boxes: [] }, 0));
+    this.guides = [];
+    if (!target && !drag.shift && !this.freely) {
+      const targets = this.ctx.snapTargets(new Set());
+      ({ x, y } = snapEnd({ x, y }, targets));
+      this.guides = guidesOfEnd({ x, y }, targets);
+    }
     const binding = target && bindTo(target, x, y, this.ctx.measure);
     const moved = drag.which === 1 ? { ...o, x1: x, y1: y } : { ...o, x2: x, y2: y };
     this.put([withBinding(moved, drag.which === 1 ? "start" : "end", binding)]);

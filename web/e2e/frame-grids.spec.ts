@@ -364,6 +364,63 @@ test("Draw on the columns: the rectangle's sides are on the columns' edges", asy
   expect([r.x, r.x + r.w]).toEqual([120, 195]);
 });
 
+/** The frame from y 200 to 500 with three rows of 100 and nothing between them: middles at 250, 350, 450. */
+async function lanes(board: Board): Promise<void> {
+  await frameAt100(board);
+  await openGrids(board);
+  const grid = await addGrid(board);
+  await choose(grid, "Kind", "Rows");
+  await fill(grid, "Count", 3);
+  await fill(grid, "Gutter", 0);
+  await fill(grid, "Margin", 0);
+  await board.press("Escape");
+}
+
+/** Whether the line that shows a middle runs through (x, y) on the live canvas. */
+async function guided(board: Board, x: number, y: number): Promise<boolean> {
+  return board.page.evaluate(
+    ([px, py]) => {
+      const c = [...document.querySelectorAll("canvas")].at(-1)!;
+      const r = c.getBoundingClientRect();
+      const s = c.width / r.width;
+      const d = c.getContext("2d")!.getImageData((px - r.x) * s, (py - r.y - 2) * s, 1, 4 * s).data;
+      return [...d.keys()].some((i) => i % 4 === 0 && d[i] > 200 && d[i + 1] < 110 && d[i + 3] > 100);
+    },
+    [x, y],
+  );
+}
+
+test("Centre in a row; A neighbour off the middle: the middle goes onto the row's middle, with a line across the frame", async ({ board, page }) => {
+  await lanes(board);
+  const r = await draw(board, "r", 200, 300, 250, 340);
+  await page.keyboard.press("v");
+  await page.mouse.move(225, 300);
+  await page.mouse.down();
+  await page.mouse.move(225, 320);
+  await page.mouse.move(225, 334);
+  await expect.poll(() => guided(board, 450, 350)).toBe(true);
+  await page.mouse.up();
+  await expect.poll(() => guided(board, 450, 350)).toBe(false);
+  expect((await get<Boxed>(board, r)).y).toBe(330);
+  // Its middle at 355, by hand; the next one comes to 351.
+  await board.press("Delete");
+  await draw(board, "r", 200, 335, 250, 375);
+  const next = await draw(board, "r", 350, 300, 400, 340);
+  await move(board, 375, 300, 0, 31);
+  expect((await get<Boxed>(board, next)).y).toBe(330);
+});
+
+test("A line along a lane; Shapes are not drawn to middles: only an arrow's loose ends go onto the row's middle", async ({ board }) => {
+  await lanes(board);
+  await board.press("a");
+  await board.drag([[150, 347], [400, 354]]);
+  expect((await board.objects()).at(-1)).toMatchObject({ y1: 350, y2: 350 });
+  await board.press("r");
+  await board.drag([[200, 220], [260, 253]]);
+  const r = (await board.objects()).at(-1) as Boxed;
+  expect(r.y + r.h).toBe(253);
+});
+
 // --- files and export ------------------------------------------------------------------------
 
 test("Save and open grids: a hidden grid of squares and blue columns come back", async ({ board, page }) => {

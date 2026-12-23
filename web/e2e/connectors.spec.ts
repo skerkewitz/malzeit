@@ -176,14 +176,14 @@ test.describe("connection points", () => {
   }
   const last = async (board: Board) => (await board.objects()).at(-1)!;
 
-  test("Near a rectangle: its four points show, none filled, and close to one that is", async ({ board, page }) => {
+  test("Near a rectangle: its four points and its centre show, none filled, and close to one that is", async ({ board, page }) => {
     await target(board);
     await board.press("a");
     await page.mouse.move(200, 600);
     await page.mouse.down();
     await page.mouse.move(380, 380, { steps: 4 });
     await board.frame();
-    const middles: [number, number][] = [[500, 300], [600, 380], [500, 460], [400, 380]];
+    const middles: [number, number][] = [[500, 300], [600, 380], [500, 460], [400, 380], [500, 380]];
     for (const [x, y] of middles) expect(await board.seenAt(x, y, 1)).toBe("#ffffff");
     await page.mouse.move(392, 380);
     await board.frame();
@@ -203,7 +203,7 @@ test.describe("connection points", () => {
     expect(end.id).toBe(cloud.id);
     expect(y2).toBe(380);
     expect(x2).toBeGreaterThan(400.5);
-    // Without the arrow, the cloud's own line is where its tip was.
+    // Without the arrow, the cloud's own line is where its end was.
     await board.press("Control+z");
     expect(await board.objects()).toHaveLength(1);
     expect(await board.ink(x2, y2, 1)).toBeGreaterThan(200);
@@ -216,6 +216,67 @@ test.describe("connection points", () => {
     const arrows = (await board.objects()).slice(1);
     expect(arrows).toHaveLength(3);
     for (const a of arrows) expect(a).toMatchObject({ x2: 400, y2: 380, end: { id, fx: 0, fy: 0.5 } });
+  });
+
+  test("Arrows at a circle: from three places they stick to its centre and end around it", async ({ board }) => {
+    const id = await target(board, "o");
+    await board.press("a");
+    for (const [x, y] of [[150, 380], [500, 650], [800, 200]]) await board.drag([[x, y], [450, 400], [506, 385]]);
+    const arrows = (await board.objects()).slice(1);
+    expect(arrows).toHaveLength(3);
+    for (const a of arrows) expect(a).toMatchObject({ x2: 500, y2: 380, end: { id, fx: 0.5, fy: 0.5 } });
+    // Nothing of them is drawn inside, and the first one's head is left of the circle.
+    await board.press("Escape");
+    expect(await board.ink(470, 380, 8)).toBe(0);
+    expect(await board.ink(392, 380, 1)).toBeGreaterThan(200);
+  });
+
+  test("A small circle: an end near its middle sticks to the centre", async ({ board, page }) => {
+    await board.press("o");
+    await page.keyboard.down("Control");
+    await board.drag([[500, 300], [520, 320]]);
+    await page.keyboard.up("Control");
+    await board.press("a");
+    await board.drag([[200, 310], [400, 310], [507, 310]]);
+    expect(await last(board)).toMatchObject({ x2: 510, y2: 310, end: { fx: 0.5, fy: 0.5 } });
+  });
+
+  test("An elbow from the centre: it leaves a wide rectangle by its lower side", async ({ board }) => {
+    await target(board);
+    await board.press("a");
+    await board.style("Elbow").click();
+    await board.drag([[498, 382], [560, 650]]);
+    await board.press("Escape");
+    expect(await board.ink(500, 480, 2)).toBeGreaterThan(200);
+    expect(await board.ink(620, 380, 4)).toBe(0);
+  });
+
+  /** Draws a rectangle with a red outline 4 wide, and an arrow of `width` along `way` to it. */
+  async function wideArrow(board: Board, width: number, way: [number, number][]): Promise<void> {
+    await board.press("r");
+    await board.style("Red").click();
+    await board.width(4);
+    await board.drag([[400, 300], [600, 460]]);
+    await board.press("a");
+    await board.style("Black").click();
+    await board.width(width);
+    await board.drag(way);
+    await board.press("Escape");
+    await board.frame();
+    // The whole left side of the outline is still to be seen.
+    for (let y = 310; y <= 450; y += 4) expect(await board.seenAt(399, y, 0), `at ${y}`).toBe("#e03131");
+  }
+
+  test("A wide arrow at an outline: its head touches the outline and covers nothing of it", async ({ board }) => {
+    await wideArrow(board, 24, [[150, 380], [300, 380], [398, 380]]);
+    expect(await board.seenAt(396, 380, 0)).toBe("#1e1e1e");
+  });
+
+  test("At a slant: the head does not reach into the outline", async ({ board }) => {
+    await wideArrow(board, 12, [[270, 120], [420, 380]]);
+    const dark = [];
+    for (let y = 310; y <= 350; y += 2) dark.push(await board.seenAt(396, y, 0));
+    expect(dark).toContain("#1e1e1e");
   });
 
   test("Away from the points: the arrow sticks exactly where it is dropped", async ({ board }) => {

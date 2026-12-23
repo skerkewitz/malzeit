@@ -153,7 +153,8 @@ double-click on the title or Enter renames it. Remove frame in More, or Ctrl+Shi
 frame and leaves what was in it. Each frame has layout grids of its own, as in Figma: squares,
 columns and rows, each with its own colour, which can be hidden. Grids in the frame's quick bar, or
 the inspector, adds and changes them. Inside the frame they replace the board's grid, and what is
-moved, resized or drawn there snaps to the edges of the columns and rows.
+moved, resized or drawn there snaps to the edges of the columns and rows. What you move, and the loose
+end of a connector, also snaps to their middles, so that rows work as lanes.
 
 With a drawing tool active, the inspector shows six colours and the width for what you draw next.
 With objects selected it shows theirs, and picking one changes them and what you draw next. The
@@ -186,7 +187,8 @@ Drag from a dot to another object to connect the two, or to the empty board to c
 at the end: the same again (Enter), a text, a note or a shape; Escape leaves the arrow as it is.
 The dots stay while you write, so you can go on to the next shape without Escape. The arrow looks
 like the last line or arrow you drew. While you drag an end near an object, the middles of its
-sides show, and the end snaps to one that is close; hold Ctrl to put it anywhere.
+sides and its centre show, and the end snaps to one that is close; hold Ctrl to put it anywhere. An
+arrow to the centre points at it from any direction and ends at the outline.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and the width (a text size for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
