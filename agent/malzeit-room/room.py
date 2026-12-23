@@ -39,7 +39,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from board import Refused, apply_patches, in_order, prepare, shown, steps_of, taking_back
+from board import Refused, apply_patches, in_order, named, prepare, shown, steps_of, taking_back
 from objects import TYPES, VERSION
 
 LINK = re.compile(r"(https?://[^/?#\s]+)/r/([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})/?(?:[?#].*)?")
@@ -94,7 +94,10 @@ class Session:
         self.views: dict[str, dict[str, float]] = {}
         """What each person sees, whoever moved last at the end."""
         self.applied: set[str] = set()
-        self.history: list[list[Any]] = []
+        self.names: dict[str, str] = {}
+        """The id of each object the agent gave a name, by the name. They never leave the tool."""
+        self.history: list[tuple[list[Any], dict[str, str]]] = []
+        """The agent's changes: what each did to the objects, and the ids that its names had before."""
         self.connected = False
         self.drops = 0
         """How often the connection was lost."""
@@ -239,23 +242,37 @@ class Session:
             board, people = self.board, self.others()
         held = {o["id"]: o for o in board}
         wanted = request.get("type")
-        return {"people": people, "objects": [shown(o, held, bool(request.get("full"))) for o in in_order(board) if wanted in (None, o["type"])]}
+        names = {i: name for name, i in self.names.items()}
+
+        def seen(obj: dict[str, Any]) -> dict[str, Any]:
+            name = {"goes_by": names[obj["id"]]} if obj["id"] in names else {}
+            return {"id": obj["id"], **name, **shown(obj, held, bool(request.get("full")))}
+
+        return {"people": people, "objects": [seen(o) for o in in_order(board) if wanted in (None, o["type"])]}
 
     def change(self, request: dict[str, Any]) -> dict[str, Any]:
         with self.changed:
             board = self.board
             view = list(self.views.values())[-1] if self.views else None
-        prepared = prepare(board, request.get("patches"), view, bool(request.get("free")))
+        prepared = prepare(board, request.get("patches"), view, bool(request.get("free")), self.names)
         steps = steps_of(board, apply_patches(board, prepared.patches))
+        made = {s.id for s in steps if s.before is None}
+        added = {name: i for name, i in prepared.names.items() if i in made}
+        # Without those the tool made up for objects without a name, such as "#2".
+        given = {p["add"].get("id") for p in request["patches"] if "add" in p}
+        moved = {name: self.names[name] for name in added if name in self.names and name in given}
         if steps:
             self.send(prepared.patches)
-            self.history.append(steps)
-        made = {s.id for s in steps if s.before is None}
-        return {
-            "added": {name: i for name, i in prepared.names.items() if i in made},
+            self.history.append((steps, moved))
+            self.names.update({name: i for name, i in added.items() if name in given})
+        answer = {
+            "added": added,
             "changed": [s.id for s in steps if s.before is not None and s.after is not None],
             "removed": [s.id for s in steps if s.after is None],
         }
+        if moved:
+            answer["names_moved_from"] = moved
+        return answer
 
     def look(self, request: dict[str, Any]) -> dict[str, Any]:
         """Saves a picture of the board that an open malzeit tab in the room draws (room-agent spec, "See
@@ -266,7 +283,7 @@ class Session:
             raise Refused("the board is empty, so there is no picture of it")
         what: dict[str, Any] = {}
         if request.get("frame") is not None:
-            what["frame"] = frame_named(board, request["frame"])
+            what["frame"] = frame_named(board, request["frame"], self.names)
         elif request.get("area") is not None:
             what["area"] = dict(zip("xywh", request["area"]))
         if not self.looking.acquire(blocking=False):
@@ -337,10 +354,12 @@ class Session:
             raise Refused("there is no change of yours to take back")
         with self.changed:
             board = self.board
-        patches, left = taking_back(board, self.history[-1])
+        steps, moved = self.history[-1]
+        patches, left = taking_back(board, steps)
         if patches:
             self.send(patches)
         self.history.pop()
+        self.names.update(moved)
         return {"taken_back": len(patches), "left_as_it_is": left, "more_to_undo": len(self.history)}
 
     def leave(self, request: dict[str, Any]) -> dict[str, Any]:
@@ -350,10 +369,14 @@ class Session:
         return {"left": True}
 
 
-def frame_named(board: list[dict[str, Any]], wanted: str) -> str:
-    """The id of the frame `wanted` stands for: its name, its id or the start of its id."""
+def frame_named(board: list[dict[str, Any]], wanted: str, names: dict[str, str]) -> str:
+    """The id of the frame `wanted` stands for: its id, the name the agent gave it, its title or the
+    start of its id."""
     frames = [o for o in board if o["type"] == "frame"]
-    found = [o["id"] for o in frames if o["id"] == wanted] or [o["id"] for o in frames if o["name"] == wanted or (wanted and o["id"].startswith(wanted))]
+    found = [o["id"] for o in frames if o["id"] == wanted] or [o["id"] for o in frames if o["id"] == names.get(wanted)]
+    found = found or [o["id"] for o in frames if o["name"] == wanted or (wanted and wanted not in names and o["id"].startswith(wanted))]
+    if not found:
+        named(wanted, names, {o["id"]: o for o in board})  # says so when the agent's frame is gone
     if len(found) != 1:
         raise Refused("%s has the name %r or an id that starts with it" % ("more than one frame" if found else "no frame", wanted))
     return found[0]
@@ -500,7 +523,7 @@ def main(argv: list[str] | None = None) -> int:
     p = commands.add_parser("look", help="save a picture of the board, which an open malzeit tab in the room draws")
     p.add_argument("file", nargs="?", help="where to save the PNG; without it, a file that goes when you leave")
     part = p.add_mutually_exclusive_group()
-    part.add_argument("--frame", help="only this frame: its name, or the start of its id")
+    part.add_argument("--frame", help="only this frame: its title, the name you gave it, or the start of its id")
     part.add_argument("--area", nargs=4, type=float, metavar=("X", "Y", "W", "H"), help="only this part of the board")
     commands.add_parser("undo", help="take back your last change")
     commands.add_parser("leave", help="leave the room")

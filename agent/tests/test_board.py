@@ -122,6 +122,38 @@ class PrepareTest(unittest.TestCase):
     def test_a_whole_id_wins_over_a_longer_one(self):
         self.assertEqual([o["id"] for o in changed([box("a"), box("ab")], [{"remove": "a"}])[0]], ["ab"])
 
+    def test_a_name_of_an_earlier_change(self):
+        frame = {"id": "f0", "type": "frame", "x": 0, "y": 0, "w": 900, "h": 900, "name": "Lane"}
+        known = {"web": "a1", "lane": "f0"}
+        after, names = changed([box("a1"), box("b2", x=300), frame], [
+            {"set": "web", "props": {"y": 40, "frame": "lane"}},
+            {"add": {"type": "connector", "start": "web", "end": {"id": "b2", "fx": 0, "fy": 0}, "frame": "lane"}},
+        ], known=known)
+        self.assertEqual((find(after, "a1")["y"], find(after, "a1")["frame"]), (40, "f0"))
+        line = find(after, names["#1"])
+        self.assertEqual((line["start"]["id"], line["frame"]), ("a1", "f0"))
+        self.assertEqual([o["id"] for o in changed([box("a1"), box("b2")], [{"remove": "web"}], known=known)[0]], ["b2"])
+
+    def test_what_a_name_wins_over(self):
+        board = [box("a1"), box("abc9"), box("whole")]
+        known = {"abc": "a1", "whole": "a1"}
+        self.assertEqual(find(changed(board, [{"set": "abc", "props": {"x": 7}}], known=known)[0], "a1")["x"], 7)
+        self.assertEqual(find(changed(board, [{"set": "whole", "props": {"x": 7}}], known=known)[0], "whole")["x"], 7)
+
+    def test_a_name_whose_object_is_gone(self):
+        # "abc" is also the start of an id, which the name must not fall back to.
+        for patch in ({"set": "abc", "props": {"x": 1}}, {"remove": "abc"}, {"add": {"type": "connector", "start": "abc", "end": "abc9"}}):
+            with self.assertRaisesRegex(Refused, "you named 'abc' is no longer on the board"):
+                prepare([box("abc9")], [patch], known={"abc": "a1"})
+
+    def test_one_list_replaces_an_object_by_its_name(self):
+        after, names = changed([box("a1"), box("b2", x=300)], [
+            {"set": "web", "props": {"text": "old"}}, {"remove": "web"}, {"add": box("web", y=200)}, {"set": "web", "props": {"text": "new"}},
+            {"add": {"type": "connector", "start": "web", "end": "b2"}},
+        ], known={"web": "a1"})
+        self.assertEqual([o["id"] for o in after], ["b2", names["web"], names["#4"]])
+        self.assertEqual((find(after, names["web"])["text"], find(after, names["#4"])["start"]["id"]), ("new", names["web"]))
+
     def test_an_objects_id_and_type_stay(self):
         self.assertIn("cannot be changed", self.refused([box("a")], [{"set": "a", "props": {"type": "note"}}]))
 
