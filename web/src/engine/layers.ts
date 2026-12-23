@@ -57,6 +57,8 @@ export interface Layers {
   liveChanged(): void;
   /** The part of the board the canvas shows. */
   visibleArea(): Area;
+  /** See Engine.pixelsAt. */
+  pixelsAt(x: number, y: number, reach: number): ImageData | null;
   /** The grids to snap to at a point: those of the frame there, or the board's, which is also that
    * of frames themselves (`ofBoard`). */
   gridFor(ofBoard: boolean): SnapTargets["grid"];
@@ -100,6 +102,30 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
   const sceneCtx = scene.getContext("2d")!;
   // desynchronized lowers the delay between drawing and the screen where browsers support it.
   const liveCtx = (live.getContext("2d", { desynchronized: true }) ?? live.getContext("2d"))!;
+
+  /** Where pixels are read, so that reading does not make the scene slow to draw. */
+  let reader: CanvasRenderingContext2D | null = null;
+
+  /** The colour behind the canvas, which itself is see-through where nothing is drawn. */
+  function backdrop(): string {
+    for (let e: Element | null = container; e; e = e.parentElement) {
+      const color = getComputedStyle(e).backgroundColor;
+      if (color && color !== "transparent" && color !== "rgba(0, 0, 0, 0)") return color;
+    }
+    return "#ffffff";
+  }
+
+  function pixelsAt(x: number, y: number, reach: number): ImageData | null {
+    const [px, py] = [Math.floor((x - size.left) * size.dpr), Math.floor((y - size.top) * size.dpr)];
+    if (px < 0 || py < 0 || px >= scene.width || py >= scene.height) return null;
+    const side = 2 * reach + 1;
+    reader ??= Object.assign(document.createElement("canvas"), { width: side, height: side }).getContext("2d", { willReadFrequently: true })!;
+    if (reader.canvas.width !== side) reader.canvas.width = reader.canvas.height = side;
+    reader.fillStyle = backdrop();
+    reader.fillRect(0, 0, side, side);
+    reader.drawImage(scene, reach - px, reach - py);
+    return reader.getImageData(0, 0, side, side);
+  }
 
   function resize(): void {
     const rect = container.getBoundingClientRect();
@@ -321,6 +347,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
     sceneChanged,
     liveChanged,
     visibleArea,
+    pixelsAt,
     gridFor,
     showAs(look, ids = []) {
       if (look === null && shownAs === null) return;

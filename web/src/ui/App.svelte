@@ -50,6 +50,7 @@
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
   import TuningPanel from "./TuningPanel.svelte";
+  import { provideLoupe } from "./Loupe.svelte";
   import MainMenu from "./MainMenu.svelte";
   import { nextZoom } from "./zoomSteps";
   import { tipAt } from "./tooltip.svelte";
@@ -57,6 +58,7 @@
 
   let board: HTMLDivElement | undefined = $state();
   let engine: Engine | undefined = $state();
+  provideLoupe((x, y, reach) => engine?.pixelsAt(x, y, reach) ?? null);
   // Live shape recognition, kept in the browser (shape-recognition spec).
   let recognizing = $state(loadRecognizing());
 

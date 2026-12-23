@@ -6,6 +6,7 @@
   import { untrack } from "svelte";
   import { channelsOf, opacityOf, opaque, withOpacity } from "../engine";
   import Button from "./Button.svelte";
+  import Loupe, { loupePixels } from "./Loupe.svelte";
   import { hexOfRgb, hslOfRgb, hsvOfRgb, rgbOfHsl, rgbOfHsv, typedColor, type Triple } from "./colorModels";
   import { copyText } from "./copy";
   import { tooltip } from "./tooltip.svelte";
@@ -18,6 +19,9 @@
   /** What is being typed into the hex field, which is not tidied up before it is left. */
   let typing: string | null = $state(null);
   let copied = $state(false);
+  const pixels = loupePixels();
+  /** The loupe is over the board. */
+  let looking = $state(false);
   let hexField: HTMLInputElement | undefined = $state();
 
   let rgb = $derived(rgbOfHsv(hsv));
@@ -207,9 +211,15 @@
       {@attach tooltip(() => ({ label: "Hex", detail: "Also takes #rgb and rgb(…)" }))}
     />
     <Button class="ui-icon-btn ui-small" tip={{ label: copied ? "Copied" : "Copy the hex value" }} name="Copy the hex value" icon={copied ? "check" : "copy"} iconSize={14} onclick={copy} />
+    {#if pixels}
+      <Button class="ui-icon-btn ui-small" tip={{ label: "Take a colour from the board" }} icon="pipette" iconSize={14} aria-pressed={looking} onclick={() => (looking = !looking)} />
+    {/if}
   </div>
   {@render numbers("rgb", rgb)}
   {@render numbers("hsl", hsl)}
+  {#if looking && pixels}
+    <Loupe {pixels} onpick={(color) => pickRgb(channelsOf(color))} onend={() => (looking = false)} />
+  {/if}
 </div>
 
 <style>
@@ -286,7 +296,12 @@
   }
 
   .line.hex {
-    grid-template-columns: 28px minmax(0, 1fr) auto;
+    grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  }
+
+  .hex :global(.ui-icon-btn[aria-pressed="true"]) {
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent);
   }
 
   .hex input {
