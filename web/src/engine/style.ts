@@ -89,7 +89,7 @@ export function reconnected(object: BoardObject, changes: Partial<ConnectorStyle
   return next;
 }
 
-export { COLORS, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, PALETTE } from "./palette";
+export { COLORS, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS } from "./palette";
 
 export interface Style {
   color: string;

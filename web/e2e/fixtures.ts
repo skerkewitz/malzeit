@@ -159,7 +159,7 @@ export class Board {
         this.page.evaluate((key) => {
           try {
             const kept = JSON.parse(localStorage.getItem(key) ?? "null") as Record<string, unknown> & { objects: { id: string; type: string }[] };
-            return { ...kept, objects: kept.objects.filter((o) => o.type !== "grid").map((o) => o.id) };
+            return { ...kept, objects: kept.objects.filter((o) => o.type !== "grid" && o.type !== "palette").map((o) => o.id) };
           } catch {
             return null;
           }

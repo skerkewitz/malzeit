@@ -10,7 +10,7 @@
   import { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, GRID_STEPS, opacityOf, opaque, withKind, withOpacity, type Engine, type GridAlign, type GridKind, type LayoutGrid } from "../engine";
   import Button from "./Button.svelte";
   import ColorChoice from "./ColorChoice.svelte";
-  import { LINE_COLORS } from "./styleLists";
+  import { lineColors } from "./styleLists";
 
   let { engine, frame }: { engine: Engine; frame: { id: string; grids: readonly LayoutGrid[] } } = $props();
 
@@ -103,7 +103,7 @@
         <Button class="ui-icon-btn ui-small" tip={{ label: "Remove grid" }} icon="minus" iconSize={15} onclick={() => setGrids(frame.grids.filter((_, j) => j !== i))} />
       </div>
       <div class="look">
-        <ColorChoice label="Grid colour" more="More grid colours" opacityApart items={LINE_COLORS} value={withOpacity(grid.color, grid.opacity)} onpick={(color) => change(i, coloured(grid, color))} onpreview={(color) => preview(i, color)} />
+        <ColorChoice label="Grid colour" more="More grid colours" opacityApart items={lineColors()} value={withOpacity(grid.color, grid.opacity)} onpick={(color) => change(i, coloured(grid, color))} onpreview={(color) => preview(i, color)} />
         <input class="ui-field opacity" type="number" inputmode="numeric" aria-label="Opacity" value={Math.round(grid.opacity * 100)} onchange={(e) => setOpacity(i, e.currentTarget)} /><span class="unit">%</span>
       </div>
       {#if grid.kind === "squares"}

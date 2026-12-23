@@ -9,6 +9,7 @@ from typing import Any
 
 from tests import ROOT
 
+from board import NOT_OBJECTS
 from objects import COLOURS, TYPES, box_of, decode_points, encode_points, mistakes, properties, with_colour, with_defaults
 
 CASES = ROOT / "testdata" / "objects"
@@ -55,7 +56,7 @@ class RulesTest(unittest.TestCase):
         # A change of the format adds a board that uses it, so a new property fails here.
         for board in newest_boards():
             for obj in board["objects"]:
-                if obj["type"] != "grid":
+                if obj["type"] not in NOT_OBJECTS:
                     with self.subTest(type=obj["type"], id=obj["id"]):
                         self.assertEqual(mistakes(obj), {})
 

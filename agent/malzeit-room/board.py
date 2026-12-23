@@ -19,7 +19,9 @@ GEOMETRY = ("x", "y", "w", "h", "x1", "y1", "x2", "y2", "start", "end", "size", 
 """An object's place and size: one property as far as changes meeting go, as in web/src/engine/patch.ts."""
 FREE_GAP = 60
 """How far from other objects a free place keeps."""
-HOLDS_NO_ENDS = ("connector", "stroke", "grid")
+NOT_OBJECTS = ("grid", "palette")
+"""The entries of a board that are settings of it and nothing on it (web/src/engine/grid.ts)."""
+HOLDS_NO_ENDS = ("connector", "stroke", *NOT_OBJECTS)
 """The types a connector's end cannot stick to."""
 
 
@@ -56,9 +58,9 @@ def apply_patches(board: list[Object], patches: list[Patch]) -> list[Object]:
 
 
 def in_order(board: list[Object]) -> list[Object]:
-    """The objects as they are drawn, the lowest first (web/src/engine/order.ts), without the entry
-    of the board's grid."""
-    objects = [o for o in board if o.get("type") != "grid"]
+    """The objects as they are drawn, the lowest first (web/src/engine/order.ts), without the entries
+    of the board's grid and palette."""
+    objects = [o for o in board if o.get("type") not in NOT_OBJECTS]
 
     # Python's sort is stable, as the browser's is: objects without a key keep their order.
     def place(obj: Object) -> tuple[bool, str, str]:

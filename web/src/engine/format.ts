@@ -1,5 +1,6 @@
 // The board format: the version and the check every object from outside passes, for files,
 // the clipboard and the browser's storage (board-files spec, ADR-6HK9Y5RS).
+import { checkedPalette, PALETTE_ID } from "./boardPalette";
 import { inFrame } from "./frames";
 import { GRID_ID, gridEntry, isObject, isStep } from "./grid";
 import { MAX_GROUPS } from "./groups";
@@ -18,7 +19,8 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * (ADR-6HXYHFKM). Version 17, of malzeit 0.11.0, adds:
  * - the further shapes of a flowchart (ADR-6HYD84K8),
  * - connectors that end at a frame or have a cross as a head (ADR-6HYDBT6B),
- * - any colour for lines, texts, notes and grids (ADR-6HYDD9RB).
+ * - any colour for lines, texts, notes and grids (ADR-6HYDD9RB),
+ * - the board's palette (ADR-6HYKMZSK).
  * Files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 17;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
@@ -30,8 +32,8 @@ const FIRST_VERSION = 1;
 
 export type BoardError = "not-malzeit" | "newer" | "invalid";
 
-/** What a board's text holds: its objects, with the grid's entry if it has one, and the
- * pictures of its images. */
+/** What a board's text holds: its objects, with the entries of the grid and the palette if it has
+ * them, and the pictures of its images. */
 export interface BoardContent {
   objects: BoardEntry[];
   pictures: Picture[];
@@ -151,7 +153,8 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // before it have no `meaning` (ADR-6HXYHFKM), nor the one to version 17, which only adds:
   // - kinds of shape (ADR-6HYD84K8),
   // - ends of connectors at frames, and the cross as a head (ADR-6HYDBT6B),
-  // - colours: those from the fixed lists are colours like any other (ADR-6HYDD9RB).
+  // - colours: those from the fixed lists are colours like any other (ADR-6HYDD9RB),
+  // - the palette's entry: a board without one has malzeit's colours (ADR-6HYKMZSK).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);
@@ -164,6 +167,7 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
     objects.push(o);
   }
   ids.delete(GRID_ID);
+  ids.delete(PALETTE_ID);
   return { objects: objects.map((o) => withoutLoose(o, ids)), pictures: [...pictures.values()].filter((p) => used.has(p.name)) };
 }
 
@@ -208,10 +212,11 @@ function arranged(raw: Record<string, unknown>): Arranged | null {
   return out;
 }
 
-/** A clean copy of `raw`, an object or the grid's entry, or null if it is neither. Only the grid
- * has the grid's id. */
+/** A clean copy of `raw`, an object or the entry of the grid or the palette, or null if it is none of
+ * them. Only those two have their ids. */
 export function checkedEntry(raw: unknown): BoardEntry | null {
-  if (!isRecord(raw) || (raw.type === "grid") !== (raw.id === GRID_ID)) return null;
+  if (!isRecord(raw) || (raw.type === "grid") !== (raw.id === GRID_ID) || (raw.type === "palette") !== (raw.id === PALETTE_ID)) return null;
+  if (raw.type === "palette") return checkedPalette(raw);
   if (raw.type !== "grid") return checkedObject(raw);
   return typeof raw.on === "boolean" && isStep(raw.step) ? gridEntry({ on: raw.on, step: raw.step }) : null;
 }

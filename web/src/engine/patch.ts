@@ -2,6 +2,7 @@
 // (design of add-collaboration, "Changes as patches, ordered by the server"). A `set` names
 // only the properties that changed, so two people changing different properties of one object
 // both keep their change, and the last change of one property wins.
+import { DEFAULT_PALETTE, PALETTE_ID } from "./boardPalette";
 import { DEFAULT_GRID, GRID_ID, gridEntry } from "./grid";
 import type { Op } from "./board";
 import type { Tick } from "./ticks";
@@ -132,10 +133,12 @@ export class IndexedObjects {
     return { set: patch.set, props: back, ...(patch.tick && { tick: { ...patch.tick, checked: !patch.tick.checked } }) };
   }
 
-  /** Where the object at `index` among the objects stands in the list, which may hold the grid's
-   * entry before it. */
+  /** Where the object at `index` among the objects stands in the list, which may hold the entries of
+   * the grid and the palette before it. */
   listed(index: number): number {
-    return this.byId.has(GRID_ID) && this.position(GRID_ID) <= index ? index + 1 : index;
+    const others = [GRID_ID, PALETTE_ID].filter((id) => this.byId.has(id)).map((id) => this.position(id));
+    for (const at of others.sort((a, b) => a - b)) if (at <= index) index++;
+    return index;
   }
 
   private position(id: string): number {
@@ -192,6 +195,16 @@ export function patchesOf(op: Op, base: readonly BoardEntry[]): Patch[] {
   // The place an object just left: on screen, where the tool sees it, and in the list, where the
   // patch must put what comes in its stead. The two differ once objects have an order key.
   let left: { shown: number; listed: number } | null = null;
+  /** Changes the grid's or the palette's entry, `now` as it is where the board has none. */
+  const change = (now: BoardEntry, props: Props): void => {
+    if (Object.keys(props).length === 0) return;
+    const patches: Patch[] = [{ set: now.id, props }];
+    // Added at its default and then set: when two people do it at once, the second add does
+    // not apply, but what they chose does.
+    if (!work.get(now.id)) patches.unshift({ add: now });
+    for (const patch of patches) work.apply(patch);
+    out.push(...patches);
+  };
   const walk = (part: Op): void => {
     switch (part.kind) {
       case "batch":
@@ -218,14 +231,12 @@ export function patchesOf(op: Op, base: readonly BoardEntry[]): Patch[] {
         return;
       case "grid": {
         const now = work.get(GRID_ID) ?? gridEntry(DEFAULT_GRID);
-        const props = diff(now, { ...now, ...part.changes } as BoardEntry);
-        if (Object.keys(props).length === 0) return;
-        const patches: Patch[] = [{ set: GRID_ID, props }];
-        // Added at its default and then set: when two people do it at once, the second add does
-        // not apply, but what they chose does.
-        if (!work.get(GRID_ID)) patches.unshift({ add: now });
-        for (const patch of patches) work.apply(patch);
-        out.push(...patches);
+        change(now, diff(now, { ...now, ...part.changes } as BoardEntry));
+        return;
+      }
+      case "palette": {
+        const now = work.get(PALETTE_ID) ?? DEFAULT_PALETTE;
+        change(now, diff(now, part.to));
         return;
       }
       case "update":

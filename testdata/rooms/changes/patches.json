@@ -356,5 +356,18 @@
     "board_after": [
       {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
     ]
+  },
+  {
+    "name": "Two people add the first colours to the palette at once, and one takes one out",
+    "note": "The second add of the entry does not apply; the colours, each a property of its own, all do.",
+    "board": [],
+    "changes": [
+      {"patches": [{"add": {"id": "palette", "type": "palette"}}, {"set": "palette", "props": {"#7048e8": {"name": "Brand", "place": 1}}}]},
+      {"patches": [{"add": {"id": "palette", "type": "palette"}}, {"set": "palette", "props": {"#0ca678": {"name": "", "place": 1}, "#e03131": false}}]},
+      {"patches": [{"set": "palette", "props": {"#7048e8": null}}]}
+    ],
+    "board_after": [
+      {"id": "palette", "type": "palette", "#0ca678": {"name": "", "place": 1}, "#e03131": false}
+    ]
   }
 ]

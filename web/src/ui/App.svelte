@@ -5,6 +5,7 @@
     FORMAT_VERSION,
     notForBoard,
     PICTURE_FILE_TYPES,
+    DEFAULT_PALETTE,
     DEFAULT_STYLE,
     boardData,
     isMindmap,
@@ -20,6 +21,7 @@
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
   import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed } from "./Inspector.svelte";
+  import { onPaletteChange, showPalette } from "./boardPalette.svelte";
   import BottomBar from "./BottomBar.svelte";
   import ConnectMenu from "./ConnectMenu.svelte";
   import QuickBar from "./QuickBar.svelte";
@@ -87,6 +89,7 @@
     snapToObjects: loadSnapToObjects(),
     keepFirst: loadKeepFirst(),
     grid: { on: false, step: 20 },
+    palette: DEFAULT_PALETTE,
     canUndo: false,
     canRedo: false,
     selection: { count: 0, onlyNotes: false, onlyFrames: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0 },
@@ -271,14 +274,17 @@
   });
   let room: RoomState = $state.raw(rooms.state);
 
+  /** Whether the board has nothing to lose: no objects, and malzeit's palette (board-files spec, "The
+   * palette in a file"). */
+  const isEmpty = (of: Engine) => of.getEntries().every((e) => e.type === "grid");
+
   /** The inspector's New button: a new board, or in a room a new room (board-files spec,
    * "Start a new board"; rooms spec, "Start a new room"). */
   async function startNew(): Promise<void> {
     if (!engine || engine.busy() || asking || exporting || confirming || naming) return;
     engine.finishWriting();
     if (room.id) return rooms.startNew();
-    const empty = engine.getObjectIds().length === 0;
-    if (!empty && !(await confirmFirst("Start a new board?", "Everything on the board that is not saved to a file is lost.", "New board"))) return;
+    if (!isEmpty(engine) && !(await confirmFirst("Start a new board?", "Everything on the board that is not saved to a file is lost.", "New board"))) return;
     if (!engine || engine.busy() || room.id) return;
     engine.load(newBoard());
     engine.setView({ x: 0, y: 0, zoom: 1 });
@@ -379,7 +385,7 @@
       return;
     }
     // An empty board has nothing to lose.
-    if (unsaved && engine.getObjectIds().length > 0 && !(await askToReplace(file.name))) return;
+    if (unsaved && !isEmpty(engine) && !(await askToReplace(file.name))) return;
     if (engine.busy()) return;
     for (const picture of result.pictures) engine.pictures.add(picture);
     engine.load(result.objects);
@@ -558,10 +564,12 @@
       zoom = view.zoom;
       rooms.keeper.viewChanged();
     });
+    onPaletteChange((to) => created.setPalette(to));
     const stopState = created.onStateChange((next) => {
       // The bar and the inspector both switch it in the engine.
       if (next.keepFirst !== engineState.keepFirst) saveKeepFirst(next.keepFirst);
       engineState = next;
+      showPalette(next.palette);
     });
     const stopEditor = created.onOpenDiagramEditor(openDiagram);
     const stopTargets = created.onTargetHover((hover) => {

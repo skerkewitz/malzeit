@@ -5,14 +5,17 @@
   // (`onpick`), whatever closes it: a press elsewhere, Escape or a key for the board. Ctrl+Z takes
   // back what the picker shows and closes it.
   import type { Snippet } from "svelte";
-  import { opaque, withOpacity } from "../engine";
+  import { opaque, paletteRows, withOpacity } from "../engine";
+  import { boardPalette } from "./boardPalette.svelte";
   import Button from "./Button.svelte";
   import ChoiceRow from "./ChoiceRow.svelte";
   import ColorPicker from "./ColorPicker.svelte";
   import Icon from "./Icon.svelte";
+  import PaletteAdd from "./PaletteAdd.svelte";
+  import PaletteEditor from "./PaletteEditor.svelte";
   import Popup from "./Popup.svelte";
   import { recentColors, rememberColor } from "./recentColors.svelte";
-  import { colorName, inPalette, keptOpacity, PALETTE_ROWS, swatchOf, swatches } from "./styleLists";
+  import { colorName, inPalette, keptOpacity, swatchOf, swatches } from "./styleLists";
   import type { Tip } from "./tooltip.svelte";
 
   let {
@@ -47,15 +50,19 @@
     takesFocus?: boolean;
   } = $props();
 
+  /** What the picker shows first where there is no colour. */
+  const FIRST = "#1971c2";
+
   let open = $state(false);
-  let picking = $state(false);
+  let shown = $state<"palette" | "picker" | "editor">("palette");
+  let picking = $derived(shown === "picker");
   /** The picker's colour before it is a change. */
   let draft: string | null = $state(null);
   /** The colour before the picker's first: `value` follows the picker. */
   let before: string | null = null;
   let panel: HTMLElement | undefined = $state();
   let now = $derived(draft ?? value);
-  let recent = $derived(recentColors().filter((c) => opacity || c === opaque(c)));
+  let recent = $derived(recentColors().filter((c) => (opacity || c === opaque(c)) && !inPalette(c)));
   /** The colour in use when the palette has none like it. */
   let own = $derived(now && now !== "none" && !inPalette(now) ? now : null);
 
@@ -63,7 +70,7 @@
   function finish(drop = false): void {
     const color = draft;
     draft = null;
-    picking = false;
+    shown = "palette";
     if (color === null) return;
     if (drop || color === before) {
       onpreview(null);
@@ -110,32 +117,38 @@
 
 <svelte:window onkeydowncapture={boardKey} />
 
-<Popup {label} role="dialog" floating content={picking} panelClass="ui-panel colors" bind:open={() => open, setOpen}>
+<Popup {label} role="dialog" floating content={shown} panelClass="ui-panel colors" bind:open={() => open, setOpen}>
   {#snippet button(opener)}
     <Button {...opener} class={triggerClass} {tip} name={label} aria-pressed={pressed} {takesFocus}>{@render trigger(now)}</Button>
   {/snippet}
   <div bind:this={panel}>
-    {#if picking}
+    {#if shown !== "palette"}
       <div class="head">
-        <Button class="ui-icon-btn ui-small back" tip={{ label: "Back to the palette" }} icon="chevronDown" iconSize={12} onclick={() => (picking = false)} />
-        <h3 class="ui-title">{label}</h3>
+        <Button class="ui-icon-btn ui-small back" tip={{ label: "Back to the palette" }} icon="chevronDown" iconSize={12} onclick={() => (shown = "palette")} />
+        <h3 class="ui-title">{picking ? label : "Palette of this board"}</h3>
       </div>
-      <ColorPicker value={now && now !== "none" ? now : "#1971c2"} {opacity} onpick={show} />
+    {/if}
+    {#if picking}
+      <ColorPicker value={now && now !== "none" ? now : FIRST} {opacity} onpick={show} />
+      <PaletteAdd color={opaque(now && now !== "none" ? now : FIRST)} />
+    {:else if shown === "editor"}
+      <PaletteEditor />
     {:else}
       {#if none}
         <Button class="ui-text-btn wide" aria-pressed={now === "none"} onclick={() => pick("none")}><span class="ui-color ui-none"></span>No fill</Button>
       {/if}
-      {#each PALETTE_ROWS as row (row.name)}
-        <ChoiceRow look="swatches" label={row.name} items={row.items} selected={now && opaque(now)} onpick={(color) => pick(opacity ? withOpacity(color, keptOpacity(now)) : color)} />
+      {#each paletteRows(boardPalette()) as row (row.name)}
+        <ChoiceRow look="swatches" label={row.name} items={swatches(row.colors)} selected={now && opaque(now)} onpick={(color) => pick(opacity ? withOpacity(color, keptOpacity(now)) : color)} />
       {/each}
       {#if recent.length}
         <span class="ui-group-title" aria-hidden="true">Recently used</span>
         <div class="recent"><ChoiceRow look="swatches" label="Recently used" items={swatches(recent.map((c) => ({ name: colorName(c), value: c })))} selected={now} onpick={pick} /></div>
       {/if}
       {#if own}
-        <Button class="ui-text-btn wide" tip={{ label: "Change this colour" }} name="Current colour {colorName(own)}" onclick={() => (picking = true)}><span class="ui-color" style:background={swatchOf(own)}></span>{colorName(own)}</Button>
+        <Button class="ui-text-btn wide" tip={{ label: "Change this colour" }} name="Current colour {colorName(own)}" onclick={() => (shown = "picker")}><span class="ui-color" style:background={swatchOf(own)}></span>{colorName(own)}</Button>
       {/if}
-      <Button class="ui-text-btn wide" onclick={() => (picking = true)}><span class="ui-color any"></span>Custom…<span class="ahead"><Icon name="chevronDown" size={12} /></span></Button>
+      <Button class="ui-text-btn wide" onclick={() => (shown = "picker")}><span class="ui-color any"></span>Custom…<span class="ahead"><Icon name="chevronDown" size={12} /></span></Button>
+      <Button class="ui-text-btn wide" onclick={() => (shown = "editor")}><Icon name="edit" size={14} />Edit palette…<span class="ahead"><Icon name="chevronDown" size={12} /></span></Button>
     {/if}
   </div>
 </Popup>

@@ -90,3 +90,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HYG7NTD | [What an object can hold is also written as data for the agent's tool, and tests keep it the same as the app](adr/6HYG7NTD-what-an-object-can-hold-is-also-written-as-data.md) | Accepted | 2026-12-23 |
 | ADR-6HYGAVFX | [Shapes become a Mermaid flowchart beside them, and only what Mermaid can hold goes along](adr/6HYGAVFX-shapes-become-a-mermaid-flowchart-beside-them-and.md) | Accepted | 2026-12-23 |
 | ADR-6HYGENM0 | [A converted flowchart keeps Mermaid's places and turns and stands beside its diagram, selected and not grouped](adr/6HYGENM0-a-converted-flowchart-keeps-mermaid-s-places-and.md) | Accepted | 2026-12-23 |
+| ADR-6HYKMZSK | [The board's palette is an entry with one property per colour](adr/6HYKMZSK-the-board-s-palette-is-an-entry-with-one-property.md) | Accepted | 2026-12-23 |

@@ -47,7 +47,7 @@ class ApplyTest(unittest.TestCase):
 
     def test_objects_are_read_in_the_order_they_are_drawn(self):
         frame = {"id": "f", "type": "frame", "x": 0, "y": 0, "w": 9, "h": 9, "name": ""}
-        board = [box("top", order="a1"), {"id": "grid", "type": "grid", "on": True, "step": 40}, box("a"), box("low", order="Zz"), box("b"), frame]
+        board = [box("top", order="a1"), {"id": "grid", "type": "grid", "on": True, "step": 40}, box("a"), {"id": "palette", "type": "palette", "#e03131": False}, box("low", order="Zz"), box("b"), frame]
         self.assertEqual([o["id"] for o in in_order(board)], ["f", "low", "a", "b", "top"])
 
 
