@@ -136,19 +136,23 @@ function boardVariables(source: string): Record<string, unknown> {
   return {};
 }
 
+/** Whether `source` is a diagram of the type `name`, whose keyword may end in "-beta". */
+const isType = (source: string, name: string): boolean => (keywordOf(source) ?? "").startsWith(name);
+
 /** Whether Board gives the nodes of `source` colours by their names, which Mermaid's own colours for
  * them need: they are the same in every theme. */
-export const needsNodeColors = (source: string, look: Look): boolean => look === "board" && (keywordOf(source) ?? "").startsWith("sankey");
+export const needsNodeColors = (source: string, look: Look): boolean => look === "board" && isType(source, "sankey");
 
 /** Board's colours for the nodes `ids` of a Sankey diagram. */
 export const nodeColors = (ids: readonly string[]): Record<string, string> => Object.fromEntries(ids.map((id, i) => [id, AREAS[i % AREAS.length]]));
 
 /** The square under Mermaid's own icons in an architecture diagram, as Mermaid writes it: fixed in every
- * theme. Nothing in a source is drawn as this element, so a colour of the user's is never taken for it. */
+ * theme. An architecture diagram draws nothing else as this element, and its source can set no colours for
+ * parts, so a colour of the user's is never taken for it. */
 const ICON = '<rect width="80" height="80" fill="#087ebf" stroke-width="0"';
 
-/** Mermaid's drawing `svg` with the icons in the colour of `look`. */
-export const withIcons = (svg: string, look: Look): string => (look === "board" ? svg.replaceAll(ICON, ICON.replace("#087ebf", LINES[0])) : svg);
+/** Mermaid's drawing `svg` of `source` with the icons in the colour of `look`. */
+export const withIcons = (svg: string, source: string, look: Look): string => (look === "board" && isType(source, "architecture") ? svg.replaceAll(ICON, ICON.replace("#087ebf", LINES[0])) : svg);
 
 // --- Mermaid: what its own site shows --------------------------------------------------------------
 

@@ -41,8 +41,9 @@ describe("what a look sets", () => {
   it("replaces only the square of Mermaid's icons, and only in Board", () => {
     const icon = '<rect width="80" height="80" fill="#087ebf" stroke-width="0"/>';
     const own = '<rect width="90" height="80" fill="#087ebf"/>';
-    expect(withIcons(icon + own, "board")).toBe(icon.replace("#087ebf", "#1971c2") + own);
-    expect(withIcons(icon, "mermaid")).toBe(icon);
+    expect(withIcons(icon + own, "architecture-beta", "board")).toBe(icon.replace("#087ebf", "#1971c2") + own);
+    expect(withIcons(icon, "architecture-beta", "mermaid")).toBe(icon);
+    expect(withIcons(icon, "flowchart LR", "board")).toBe(icon);
     expect([needsNodeColors("sankey-beta", "board"), needsNodeColors("sankey", "mermaid"), needsNodeColors("graph", "board")]).toEqual([true, false, false]);
   });
 });

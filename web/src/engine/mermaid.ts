@@ -236,7 +236,7 @@ export class Diagrams {
       const { svg } = await mermaid.render(undefined, source, { config });
       const size = drawnSize(svg);
       if (!size) return { kind: "failed", error: "Mermaid drew this diagram without a size." };
-      const sized = withRootAttributes(withIcons(svg, look), { width: size.width, height: size.height });
+      const sized = withRootAttributes(withIcons(svg, source, look), { width: size.width, height: size.height });
       return { kind: "drawn", drawing: { svg: sized, ...size, image: await this.image(sized) } };
     } catch (e) {
       return { kind: "failed", error: e instanceof Error ? e.message : String(e) };
