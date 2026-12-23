@@ -31,7 +31,7 @@ import type { Engine } from "../src/engine";
 import { checkedObject, FORMAT_VERSION, readStored } from "../src/engine/format";
 import { inOrder } from "../src/engine/order";
 import { applyPatches, type Patch, type Props } from "../src/engine/patch";
-import { DEFAULT_TEXT_SIZE, isShapeKind, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
+import { DEFAULT_TEXT_SIZE, isShapeKind, MORE_SHAPES, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
 import { COLORS, FILL_COLORS, NOTE_COLORS } from "../src/engine/style";
 import type { BoardObject, ShapeObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
@@ -979,7 +979,7 @@ const WIDE = [1.5, 3, 6];
 const SIZES = TEXT_SIZES.map((s) => s.value);
 const SAID = ["todo", "ask Anna", "two\nlines", "- [ ] a\n- [ ] b\n- [x] c", "- [ ] b\n- [ ] a"];
 const WORDS = ["", ...SAID];
-const KINDS_OF_SHAPE = [...SHAPE_KINDS.map((k) => k.kind).filter(isShapeKind), "person" as const, "document" as const];
+const KINDS_OF_SHAPE = [...[...SHAPE_KINDS, ...MORE_SHAPES].map((k) => k.kind).filter(isShapeKind), "person" as const, "document" as const];
 const MEANT = ["start", "step", "decision", "system", "store"] as const;
 const RADII_KEPT: (number | [number, number, number, number])[] = [8, 9999, [0, 30, 0, 30]];
 /** Fills as the page stores them: the ones it offers, and one with transparency. */

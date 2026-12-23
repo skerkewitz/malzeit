@@ -7,10 +7,11 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 [short links](#short-links-for-a-demo).
 
 **State:** prototype. You can draw with a pen, lines, arrows, text and six plain shapes (rectangle,
-ellipse, diamond, rounded box, cylinder, cloud), seven shapes that say what they stand for (start / end, step,
+ellipse, diamond, rounded box, cylinder, cloud), eight further flowchart shapes such as hexagon, parallelogram and
+trapezoid, seven shapes that say what they stand for (start / end, step,
 decision, person, system, data store, document), squares and circles that keep their proportions,
 with a fill, a dashed or dotted outline, rounded corners of any radius on rectangles, and text inside,
-let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with eight kinds of head and a solid, dashed or dotted line, bend them through as many control points as needed and write on them, select, move, resize, copy
+let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with nine kinds of head and a solid, dashed or dotted line, bend them through as many control points as needed and write on them, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
 contains and what the second will add, `docs/ui-philosophy.md` how its controls are arranged.
@@ -58,8 +59,8 @@ selection.
 | `V` | Select | On an object: moves it, or the whole selection. On empty space: selects what lies inside the box; with Alt held, inside a lasso |
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
-| `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar |
-| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, or Square or Circle, which draw equal sides without Shift; `R` keeps the last one |
+| `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it, and one drawn to the edge or the name of a frame to the frame. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar |
+| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, Square or Circle, which draw equal sides without Shift, or one of eight further shapes for flowcharts; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
 | `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do. After an arrow between two objects, one click in the tool's row puts a word on it, such as "calls" or "reads", and Enter opens it for a word of your own; Word in the quick bar does it for any line or arrow. An arrow starts at whoever acts: "Service reads Database" points to the database |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |

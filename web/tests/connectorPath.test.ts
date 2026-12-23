@@ -7,7 +7,7 @@ import { SHAPE_KINDS, SHAPE_MEANINGS } from "../src/engine/shapes";
 import { reshaped } from "../src/engine/style";
 import type { Measure } from "../src/engine/text";
 import { bounds, outlinePoints, transform } from "../src/engine/transform";
-import type { BoardObject, ConnectorObject, ShapeObject } from "../src/engine/types";
+import type { BoardObject, ConnectorObject, FrameObject, ShapeObject } from "../src/engine/types";
 
 const c = { color: "#1e1e1e", width: 3 };
 const measure: Measure = (text, size) => text.length * size * 0.5;
@@ -72,17 +72,56 @@ describe("connector heads (connectors spec, 'Connector heads')", () => {
     expect(g.line[2]).toBeCloseTo(200 - L * Math.cos(Math.PI / 6));
   });
 
-  it("has eight shapes, each a head but none", () => {
-    for (const head of ["arrow", "triangle", "hollow-triangle", "diamond", "hollow-diamond", "circle", "bar"] as const) {
+  it("has nine shapes, each a head but none", () => {
+    for (const head of ["arrow", "triangle", "hollow-triangle", "diamond", "hollow-diamond", "circle", "bar", "cross"] as const) {
       expect(connectorGeometry(line({ endHead: head })).heads).toHaveLength(1);
     }
     expect(connectorGeometry(line({ endHead: "none" })).heads).toHaveLength(0);
+  });
+
+  it("draws a cross with both strokes over the line's end, and no line beyond their middle", () => {
+    const g = connectorGeometry(line({ endHead: "cross" }));
+    const r = arrowHeadLength(3) / 3;
+    expect(g.line.at(-2)).toBeCloseTo(200 - r);
+    const [x1, y1, x2, y2, mx, my, x3, y3, x4, y4] = g.heads[0]!.points as [number, number, number, number, number, number, number, number, number, number];
+    expect([x1 + x2, y1 + y2, x3 + x4, y3 + y4].map((v) => v / 2)).toEqual([mx, my, mx, my].map((v) => expect.closeTo(v, 6)));
+    expect(Math.max(...g.outline.filter((_, i) => i % 2 === 0))).toBeCloseTo(200);
   });
 
   it("calls a straight connector without heads a line", () => {
     expect(isPlainLine(line())).toBe(true);
     expect(isPlainLine(line({ endHead: "arrow" }))).toBe(false);
     expect(isPlainLine(line({ route: "curve" }))).toBe(false);
+  });
+});
+
+describe("ends at a frame (connectors spec, 'Connectors come to a frame from either side')", () => {
+  const frame: FrameObject = { id: "f", type: "frame", x: 0, y: 0, w: 400, h: 300, name: "F" };
+  const drawn = (props: Partial<ConnectorObject>, ...others: BoardObject[]) => {
+    const o = line({ endHead: "arrow", ...props });
+    deriveConnectors([frame, ...others, o], measure);
+    return geometryOf(o).path;
+  };
+  const right = { id: "f", fx: 1, fy: 0.5 };
+  const left = { id: "f", fx: 0, fy: 0.5 };
+
+  it("stops the head on the side it comes from", () => {
+    // Half of the arrow, 3 wide.
+    expect(drawn({ x1: 200, y1: 150, x2: 400, y2: 150, end: right }).slice(-2)).toEqual([398.5, 150]);
+    expect(drawn({ x1: 600, y1: 150, x2: 400, y2: 150, end: right }).slice(-2)).toEqual([401.5, 150]);
+  });
+
+  it("is drawn across the frame to its far edge", () => {
+    expect(drawn({ x1: 600, y1: 150, x2: 0, y2: 150, end: left })).toEqual([600, 150, 1.5, 150]);
+  });
+
+  it("runs an elbow to the edge from inside when the other end is inside", () => {
+    const a = box("a", 50, 20);
+    expect(drawn({ x1: 150, y1: 70, x2: 400, y2: 150, route: "elbow", start: { id: "a", fx: 1, fy: 0.5 }, end: right }, a)).toEqual([150, 70, 275, 70, 275, 150, 398.5, 150]);
+  });
+
+  it("runs an elbow to the edge from outside when the other end is outside", () => {
+    expect(drawn({ x1: 500, y1: 70, x2: 400, y2: 150, route: "elbow", end: right }).slice(-4)).toEqual([462, 150, 401.5, 150]);
   });
 });
 

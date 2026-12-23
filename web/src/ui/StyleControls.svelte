@@ -174,7 +174,7 @@
   {#if shape}
     {#each KIND_GROUPS as group, i (group.name)}
       <div class="ui-row style-row">
-        <span class="ui-key">{["Happens", "Exists", "Plain"][i]}</span>
+        <span class="ui-key">{["Happens", "Exists", "Plain", "More"][i]}</span>
         <ChoiceRow label={group.name} look="fours" iconSize={15} items={group.items} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} />
       </div>
     {/each}
@@ -201,11 +201,11 @@
   {#if connector}
     <div class="ui-row style-row">
       <span class="ui-key">Start</span>
-      <ChoiceRow label="Start head" look="fours" items={STARTS} selected={connector.startHead} onpick={(startHead) => onchange({ connector: { startHead } })} />
+      <ChoiceRow label="Start head" look="fives" items={STARTS} selected={connector.startHead} onpick={(startHead) => onchange({ connector: { startHead } })} />
     </div>
     <div class="ui-row style-row">
       <span class="ui-key">End</span>
-      <ChoiceRow label="End head" look="fours" items={ENDS} selected={connector.endHead} onpick={(endHead) => onchange({ connector: { endHead } })} />
+      <ChoiceRow label="End head" look="fives" items={ENDS} selected={connector.endHead} onpick={(endHead) => onchange({ connector: { endHead } })} />
     </div>
     <div class="ui-row style-row">
       <span class="ui-key">Line</span>

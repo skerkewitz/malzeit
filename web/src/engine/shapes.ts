@@ -8,7 +8,7 @@ import { polySegs, sample, type Seg } from "./path";
 import { layoutRich, type PlacedText } from "./richText";
 import { LINE_HEIGHT, type Measure } from "./text";
 import { blockHeight, layoutText, type TextLayout } from "./textLayout";
-import type { Corners, FormMeaning, ShapeEntry, ShapeKind, ShapeObject, TextAlign, TextFit } from "./types";
+import type { Corners, FlowKind, FormMeaning, ShapeEntry, ShapeKind, ShapeObject, TextAlign, TextFit } from "./types";
 
 /** The plain entries of the chooser in the order it shows them; the rounded box and Square are
  * rectangles, Circle an ellipse (shape-tools spec, "Square and Circle"). */
@@ -21,6 +21,19 @@ export const SHAPE_KINDS: readonly { kind: ShapeEntry; name: string }[] = [
   { kind: "roundrect", name: "Rounded box" },
   { kind: "cylinder", name: "Cylinder" },
   { kind: "cloud", name: "Cloud" },
+];
+
+/** The other shapes of a flowchart, under "More shapes" (shape-tools spec, "More shapes"); each
+ * sentence says what it usually stands for there, which the board does not hold it to. */
+export const MORE_SHAPES: readonly { kind: FlowKind; name: string; says?: string }[] = [
+  { kind: "hexagon", name: "Hexagon", says: "In a flowchart often a preparation" },
+  { kind: "parallelogram-right", name: "Parallelogram right", says: "In a flowchart often input or output" },
+  { kind: "parallelogram-left", name: "Parallelogram left", says: "In a flowchart often input or output" },
+  { kind: "trapezoid", name: "Trapezoid", says: "In a flowchart often a priority" },
+  { kind: "trapezoid-down", name: "Trapezoid upside down", says: "In a flowchart often a manual step" },
+  { kind: "double-box", name: "Double-sided box", says: "In a flowchart often a subprocess, described elsewhere" },
+  { kind: "double-circle", name: "Double circle", says: "In a flowchart often the end" },
+  { kind: "flag", name: "Notched flag" },
 ];
 
 /** A shape in the help, with the text in it. */
@@ -90,7 +103,7 @@ export function meaningOf(o: Pick<ShapeObject, "shape" | "radius" | "meaning">):
   return o.shape === shape && (shape !== "rect" || cornersOf(o).every((r) => r === radius)) ? o.meaning : null;
 }
 
-const ENTRIES: ReadonlySet<unknown> = new Set([...SHAPE_KINDS, ...SHAPE_MEANINGS.flatMap((m) => m.shapes)].map((k) => k.kind));
+const ENTRIES: ReadonlySet<unknown> = new Set([...SHAPE_KINDS, ...MORE_SHAPES, ...SHAPE_MEANINGS.flatMap((m) => m.shapes)].map((k) => k.kind));
 
 export function isShapeEntry(v: unknown): v is ShapeEntry {
   return ENTRIES.has(v);
@@ -112,7 +125,7 @@ export function kindOf(entry: ShapeEntry): ShapeKind {
 
 /** The entries that draw a shape that keeps its proportions, with equal sides. */
 export function isEven(entry: ShapeEntry): boolean {
-  return entry === "square" || entry === "circle";
+  return entry === "square" || entry === "circle" || entry === "double-circle";
 }
 
 /** How far apart two sides may be and still count as equal: scaling leaves rounding. */
@@ -289,6 +302,22 @@ function waveHeight(w: number, h: number): number {
   return Math.min(w / 10, h / 12);
 }
 
+/** How far the sloped sides of the flowchart shapes run sideways: a hexagon's tips, a
+ * parallelogram's lean, a trapezoid's shorter edge and a flag's notch. */
+function slant(w: number, h: number): number {
+  return Math.min(w, h) / 4;
+}
+
+/** From the sides of a double-sided box to its inner lines. */
+function doubleSide(w: number, h: number): number {
+  return Math.min(w, h) / 8;
+}
+
+/** From the outer circle of a double circle to the inner one. */
+function ringGap(w: number, h: number): number {
+  return Math.min(w, h) / 12;
+}
+
 interface Cloud {
   /** The outline in the unit box, 0 to 1 on both axes. */
   outline: Seg[];
@@ -437,6 +466,45 @@ export function shapePaths(o: ShapeBox): ShapePaths {
         detail: [],
       };
     }
+    case "hexagon": {
+      const s = slant(w, h);
+      return { outline: polySegs([x + s, y, x + w - s, y, x + w, cy, x + w - s, y + h, x + s, y + h, x, cy], true), detail: [] };
+    }
+    case "parallelogram-right": {
+      const s = slant(w, h);
+      return { outline: polySegs([x + s, y, x + w, y, x + w - s, y + h, x, y + h], true), detail: [] };
+    }
+    case "parallelogram-left": {
+      const s = slant(w, h);
+      return { outline: polySegs([x, y, x + w - s, y, x + w, y + h, x + s, y + h], true), detail: [] };
+    }
+    case "trapezoid": {
+      const s = slant(w, h);
+      return { outline: polySegs([x + s, y, x + w - s, y, x + w, y + h, x, y + h], true), detail: [] };
+    }
+    case "trapezoid-down": {
+      const s = slant(w, h);
+      return { outline: polySegs([x, y, x + w, y, x + w - s, y + h, x + s, y + h], true), detail: [] };
+    }
+    case "flag":
+      return { outline: polySegs([x, y, x + w, y, x + w, y + h, x, y + h, x + slant(w, h), cy], true), detail: [] };
+    case "double-box": {
+      const s = doubleSide(w, h);
+      // Down on the left and up on the right: the hit test joins the two lines, and this way along
+      // the lower edge, where a line is anyway.
+      const detail = [...polySegs([x + s, y, x + s, y + h]), ...polySegs([x + w - s, y + h, x + w - s, y])];
+      return { outline: polySegs([x, y, x + w, y, x + w, y + h, x, y + h], true), detail };
+    }
+    case "double-circle": {
+      const g = ringGap(w, h);
+      const out: Seg[] = [];
+      arc(out, cx, cy, w / 2, h / 2, 0, Math.PI * 2, true);
+      out.push({ op: "Z" });
+      const detail: Seg[] = [];
+      arc(detail, cx, cy, w / 2 - g, h / 2 - g, 0, Math.PI * 2, true);
+      detail.push({ op: "Z" });
+      return { outline: out, detail };
+    }
   }
 }
 
@@ -500,6 +568,32 @@ export function textArea(o: ShapeBox): Box {
     case "document":
       area = { x, y, w, h: h - 2 * waveHeight(w, h) };
       break;
+    case "hexagon":
+    case "parallelogram-right":
+    case "parallelogram-left":
+    case "trapezoid":
+    case "trapezoid-down": {
+      // The slope itself leaves room beside most lines, so half the margin is enough.
+      const s = Math.max(0, slant(w, h) - TEXT_MARGIN / 2);
+      area = { x: x + s, y, w: w - 2 * s, h };
+      break;
+    }
+    case "flag": {
+      const s = slant(w, h);
+      area = { x: x + s, y, w: w - s, h };
+      break;
+    }
+    case "double-box": {
+      const s = doubleSide(w, h);
+      area = { x: x + s, y, w: w - 2 * s, h };
+      break;
+    }
+    case "double-circle": {
+      const g = ringGap(w, h);
+      const [iw, ih] = [(w - 2 * g) / Math.SQRT2, (h - 2 * g) / Math.SQRT2];
+      area = { x: x + w / 2 - iw / 2, y: y + h / 2 - ih / 2, w: iw, h: ih };
+      break;
+    }
   }
   return {
     x: area.x + TEXT_MARGIN,

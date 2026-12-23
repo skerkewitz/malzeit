@@ -33,7 +33,7 @@ export interface Binding {
 }
 
 /** The heads a connector's end can have (connectors spec, "Connector heads"). */
-export type HeadShape = "none" | "arrow" | "triangle" | "hollow-triangle" | "diamond" | "hollow-diamond" | "circle" | "bar";
+export type HeadShape = "none" | "arrow" | "triangle" | "hollow-triangle" | "diamond" | "hollow-diamond" | "circle" | "bar" | "cross";
 /** How a connector runs from its start to its end (connectors spec, "Connector routes"). */
 export type Route = "straight" | "elbow" | "curve";
 export type DashStyle = "solid" | "dashed" | "dotted";
@@ -100,8 +100,11 @@ export interface ConnectorObject extends Arranged {
   markdown?: true;
 }
 
-/** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV and ADR-6HXYHFKM). */
-export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document";
+/** The further shapes of a flowchart, each with brackets of its own in Mermaid (ADR-6HYD84K8): in
+ * their order there `{{ }}`, `[/ /]`, `[\ \]`, `[/ \]`, `[\ /]`, `[[ ]]`, `((( )))` and `> ]`. */
+export type FlowKind = "hexagon" | "parallelogram-right" | "parallelogram-left" | "trapezoid" | "trapezoid-down" | "double-box" | "double-circle" | "flag";
+/** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV, ADR-6HXYHFKM and ADR-6HYD84K8). */
+export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document" | FlowKind;
 /** The meanings that draw a form a plain shape has too, so that the shape holds them beside its
  * form (shape-meanings spec). A person and a document have forms of their own, which say it. */
 export type FormMeaning = "start" | "step" | "decision" | "system" | "store";

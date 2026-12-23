@@ -55,10 +55,12 @@ recognition switch is one switch shown in two places, at the end of the toolbar 
 pen's row.
 
 **Shapes by what they mean, then the plain ones.** Wherever a shape is chosen, the seven with a meaning
-come first, under "What happens" and "What exists", and the plain shapes below. The headings teach the
+come first, under "What happens" and "What exists", then the plain shapes, and last, under "More shapes", the further
+ones of a flowchart. The headings teach the
 difference while people pick. The tool's row and the quick bar's menu write the names out; the inspector and
 the menu at an arrow's end have icons with tooltips, because they have less room. The tooltip of a shape with a meaning says in a sentence
-what it stands for, the same sentence as in the help and in a legend.
+what it stands for, the same sentence as in the help and in a legend. That of a further shape says what it often
+means in a flowchart, which the board does not hold it to.
 
 The words in the connector tool's row are the one part that is about an object already drawn: a click
 puts a word on the arrow drawn last. They are grey while there is none, so that nothing moves when they
@@ -115,11 +117,11 @@ The inspector shows everything about the selection, or about the next object of 
 when nothing is selected. The quick bar holds what is changed most often, the line colour and the width (the text size for texts) or
 the note colours, for shapes also their kind and fill (and the corners when all are rectangles), for connectors their heads, route and word, and leads to the rest through Details or Edit
 source. The quick bar's colours, width, text size, shape kinds, fills, corners, image details and diagram source
-are also in the inspector, where a connector's eight heads stand in two rows of four, and Delete is also the Delete key, so nothing is reachable only from
+are also in the inspector, where a connector's nine heads stand in rows of five and four, and Delete is also the Delete key, so nothing is reachable only from
 the bar; each item of the More menu is also a key, a button on the bar or a double-click on the object. A shape's outline style, a connector's line style, the text size of both and a shape's text fit are changed less
 often and are only in the inspector. The inspector's Corners row, below the outline, holds the
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
-only four steps. The inspector's shapes stand in two rows of four, as a connector's heads do.
+only four steps. The inspector's shapes stand in two rows of four.
 Keep proportions is a checkbox in a Size section of its own, below the style, since it is shared
 by shapes, images and notes and set seldom; it is not in the quick bar. The Markdown switch,
 two buttons Markdown and Plain, is changed seldom and is only in the inspector too: for notes below
