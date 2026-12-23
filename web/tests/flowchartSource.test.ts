@@ -267,6 +267,11 @@ describe("texts", () => {
     expect(labelOf("**Run**\n```\n# all\n  1. a *b*\n- c\n---\n<x>\n```", true)).toBe('"`**Run**<br>#35; all<br>1#46; a #42;b#42;<br>#45; c<br>#45;--<br>#lt;x>`"');
   });
 
+  it("hold a table as typed", () => {
+    expect(labelOf("|a|b|\n|-|:-:|\n|1|**2**|", true)).toBe('"|a|b|<br>|-|:-:|<br>|1|**2**|"');
+    expect(labelOf("**Plan**\n|a|b|\n|-|-|\n|1|*2*|", true)).toBe('"`**Plan**<br>#124;a|b|<br>#124;-|-|<br>#124;1|#42;2#42;|`"');
+  });
+
   it("of marks and signs together stay one label", () => {
     for (const text of ['**"** `"`', "**a** \\`x\\` ] \"", "*%%{x}%%* direction LR", "- [ ] **`**", '**style: "x"**']) {
       const { source } = convert([box("a", 0, 0, { text, markdown: true }), box("b", 300, 0)])!;

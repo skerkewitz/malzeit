@@ -98,3 +98,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HZZE9HR | [The Mermaid source editor is a panel beside a usable page, and the engine asks it for typed text before it ends the edit](adr/6HZZE9HR-the-mermaid-source-editor-is-a-panel-beside-a.md) | Accepted; amends ADR-6HKVVH0Q | 2026-12-23 |
 | ADR-6HZZWB72 | [A tool goes back to Select after one use, unless the lock in the toolbar keeps it](adr/6HZZWB72-a-tool-goes-back-to-select-after-one-use-unless.md) | Accepted; amends ADR-6HXDHHVG | 2026-12-23 |
 | ADR-6J002XBZ | [A diagram has a look as a property of the object, and Board is the look of new ones](adr/6J002XBZ-a-diagram-has-a-look-as-a-property-of-the-object.md) | Accepted; amends ADR-6HKVVHXA, ADR-6HYAVKDV | 2026-12-23 |
+| ADR-6J02JGMT | [A table's lines run across all its columns, and its text shrinks before a word breaks](adr/6J02JGMT-a-table-s-lines-run-across-all-its-columns-and-its.md) | Accepted | 2026-12-23 |
