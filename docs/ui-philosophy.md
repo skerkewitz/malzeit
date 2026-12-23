@@ -149,7 +149,7 @@ heading then shows its values; that is the only way a setting is hidden, and not
 user collapses it. A group of one row has its heading as the row's label and does not collapse. A new setting
 goes into the group of what it changes, after the row it belongs to: one entry in the list `rows` of
 `StyleControls.svelte`, with what the collapsed heading shows of it. The groups are listed in
-`styleGroups.svelte.ts`. What is no style of an object, such as Align, Diagram, Image or Frame, has a section of its own
+`inspectorGroups.svelte.ts`. What is no style of an object, such as Align, Diagram, Image or Frame, has a section of its own
 below the groups.
 
 **The dots around a shape draw the next one.** A selected shape or note has a dot outside each side, for

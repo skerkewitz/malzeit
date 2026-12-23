@@ -4,7 +4,7 @@
   // the row's label and stays open. "Collapse all" beside the title reaches every group.
   import Button from "./Button.svelte";
   import Icon from "./Icon.svelte";
-  import { inGroups, isCollapsed, setCollapsed, type StyleRow } from "./styleGroups.svelte";
+  import { inGroups, isCollapsed, setCollapsed, type StyleRow } from "./inspectorGroups.svelte";
 
   let { title, about, rows }: { title: string; /** What the title is about, such as "2 objects". */ about: string; rows: readonly StyleRow[] } = $props();
 

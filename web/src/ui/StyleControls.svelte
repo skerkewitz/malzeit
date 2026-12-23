@@ -19,7 +19,7 @@
   import Icon from "./Icon.svelte";
   import type { StyleChoice } from "./styleChoice";
   import StyleGroups from "./StyleGroups.svelte";
-  import type { GroupId, StyleRow } from "./styleGroups.svelte";
+  import type { GroupId, StyleRow } from "./inspectorGroups.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
@@ -88,7 +88,7 @@
 
   /** The inspector's rows. "Outline and line" has room for colour and width only when it is collapsed; its
    * tooltip says the rest. A new row goes here, after the row of its group it follows; the groups and
-   * their order are in styleGroups.svelte.ts. */
+   * their order are in inspectorGroups.svelte.ts. */
   let rows: StyleRow[] = $derived([
     ...when(shape, (s): StyleRow[] => [
       { group: "shape", label: "Happens", control: happens, brief: kindBrief, says: nameOf(KINDS, s.kind) },

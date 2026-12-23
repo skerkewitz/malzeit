@@ -31,5 +31,5 @@ None.
 ## Impact
 
 - `web/src/ui/StyleControls.svelte`, `styleChoice.ts` and `Inspector.svelte`; new `StyleGroups.svelte` and
-  `styleGroups.svelte.ts`.
+  `inspectorGroups.svelte.ts`.
 - `docs/ui-philosophy.md`.
