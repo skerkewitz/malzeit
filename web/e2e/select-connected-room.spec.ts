@@ -15,7 +15,7 @@ test("Connected while selected: Ben's arrow brings the button into Anna's inspec
   await anna.press("v");
   await anna.click(200, 345);
   const button = anna.inspector().getByRole("button", { name: "Select connected", exact: true });
-  await expect(anna.inspector().getByRole("heading", { name: "Selection" })).toBeVisible();
+  await expect(anna.inspector().getByRole("heading", { name: "Rectangle", exact: true })).toBeVisible();
   await expect(button).toHaveCount(0);
   await ben.press("a");
   await ben.drag([[280, 330], [500, 330]]);
