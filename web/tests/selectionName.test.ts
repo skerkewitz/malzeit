@@ -61,12 +61,12 @@ describe("the name of a Mermaid diagram", () => {
     expect(names("sequenceDiagram\n  A->>B: hi")).toBe("Sequence diagram (Mermaid)");
     expect(names("C4Context\n  title x")).toBe("C4 diagram (Mermaid)");
     expect(names("stateDiagram-v2\n  [*] --> A")).toBe("State diagram (Mermaid)");
-    expect(names("gitGraph:\n  commit")).toBe("Git graph (Mermaid)");
+    expect(names(["gitGraph:", "  commit"].join("\n"))).toBe("Git graph (Mermaid)");
     expect(DIAGRAM_TYPES.map((t) => names(t.source))).not.toContain("Mermaid diagram");
   });
 
   it("is read after settings, directives and comments, as Mermaid does", () => {
-    for (const before of ["---\ntitle: Plan\n---\n", "\n  %% a remark\n%% graph TD\n", '%%{init: {"theme": "dark"}}%%\n', "---\r\nconfig:\r\n  theme: dark\r\n---\r\n%% a remark\r\n\r\n"]) {
+    for (const before of ["---\ntitle: Plan\n---\n", "\n  %% a remark\n%% graph TD\n", '%%{init: {"theme": "dark"}}%%\n', ["---", "config:", "  theme: dark", "---", "%% a remark", "", ""].join("\r\n")]) {
       const source = `${before}sequenceDiagram\n  A->>B: hi`;
       expect(mermaid.detectType(source)).toBe("sequence");
       expect(names(source), before).toBe("Sequence diagram (Mermaid)");
