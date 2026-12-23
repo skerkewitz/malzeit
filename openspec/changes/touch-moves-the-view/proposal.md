@@ -24,8 +24,8 @@ None.
 
 ### Modified Capabilities
 
-- `canvas-navigation`: "Move the view with fingers" is new.
-- `page-layout`: "The viewing page" is new; "The controls around the board" names it as the exception.
+- `canvas-navigation`: "Move the view with fingers" and "Fingers do not change the board" are new.
+- `page-layout`: "The viewing page" and "The viewing page does not change the board" are new; "The controls around the board" names it as the exception.
 
 ## Impact
 
