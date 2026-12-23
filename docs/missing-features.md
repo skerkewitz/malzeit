@@ -20,10 +20,10 @@ certain.
 | Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow, and Square and Circle as presets; seven shapes with a meaning, person and document among them, with a help dialog and a legend to insert; rectangles take any corner radius, for all corners or each; shapes, images and notes can keep their proportions |
 | Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Six light fills, dashed and dotted outlines and connectors, 6 colours, widths from 0.5 to 50 with ten stops; no opacity control |
 | Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
-| Arrows that stick to shapes | Yes | Yes | Yes | Yes, anywhere on them, and snapping to the middles of their sides and their centre |
+| Arrows that stick to shapes | Yes | Yes | Yes | Yes, anywhere on them, and snapping to the middles of their sides and their centre; to frames at their edge |
 | Next shape from the selected one | Yes, dots around it | Yes | Yes, with Ctrl and an arrow key | Yes: dots around a shape or note, a click for a connected copy, a drag to another object or a menu of what to add, also while writing; no key for it |
 | Text on connectors | Yes | Yes | Yes | Yes: one on the line, which can be dragged along it, and one at each end; with Markdown. Seven words are offered for a new arrow (ADR-6HXDHHVG) |
-| Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with eight heads; straight and curved run through control points added by dragging a segment's handle, elbows go round things by dragging their segments |
+| Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with nine heads; straight and curved run through control points added by dragging a segment's handle, elbows go round things by dragging their segments |
 | Shape recognition | Yes | Not known | No | **Yes: live, and tidy-up afterwards** |
 | Eraser | Yes | Yes | Yes | Yes, whole objects |
 | Mermaid | Through apps or AI | Through plugins | One-way conversion into shapes | **Live block, source stays editable** |

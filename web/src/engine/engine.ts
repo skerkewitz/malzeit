@@ -9,7 +9,7 @@ import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
 import { createBoardDiagrams } from "./boardDiagrams";
 import { createBoardImages } from "./boardImages";
-import { bindTo, deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt } from "./connectors";
+import { deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, withEndOn } from "./connectors";
 import { EditSession } from "./editSession";
 import { isFrame, joins } from "./frames";
 import type { Grid } from "./grid";
@@ -855,11 +855,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool.finish?.();
     const reach = STICK_REACH / view.zoom;
     const stick = (line: ConnectorObject): ConnectorObject => {
-      const out = { ...line };
+      let out = line;
       const start = targetAt(board.objects, line.x1, line.y1, reach, measure, editing);
       const end = targetAt(board.objects, line.x2, line.y2, reach, measure, editing);
-      if (start) out.start = bindTo(start, line.x1, line.y1, measure);
-      if (end) out.end = bindTo(end, line.x2, line.y2, measure);
+      if (start) out = withEndOn(out, "start", start, measure);
+      if (end) out = withEndOn(out, "end", end, measure);
       return out;
     };
     const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick, style.textMarkdown);

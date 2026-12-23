@@ -196,11 +196,11 @@
   {#if connector}
     <div class="ui-row style-row">
       <span class="ui-key">Start</span>
-      <ChoiceRow label="Start head" look="fours" items={STARTS} selected={connector.startHead} onpick={(startHead) => onchange({ connector: { startHead } })} />
+      <ChoiceRow label="Start head" look="fives" items={STARTS} selected={connector.startHead} onpick={(startHead) => onchange({ connector: { startHead } })} />
     </div>
     <div class="ui-row style-row">
       <span class="ui-key">End</span>
-      <ChoiceRow label="End head" look="fours" items={ENDS} selected={connector.endHead} onpick={(endHead) => onchange({ connector: { endHead } })} />
+      <ChoiceRow label="End head" look="fives" items={ENDS} selected={connector.endHead} onpick={(endHead) => onchange({ connector: { endHead } })} />
     </div>
     <div class="ui-row style-row">
       <span class="ui-key">Line</span>

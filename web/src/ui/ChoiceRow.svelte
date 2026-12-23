@@ -24,9 +24,9 @@
     /** The chosen value; null when the objects differ. */
     selected: T | null;
     onpick: (value: T) => void;
-    /** Joined segments, in one row or in rows of four; colour swatches; or loose buttons in the
+    /** Joined segments, in one row or in rows of four or five; colour swatches; or loose buttons in the
      * row around them, with a look of their own. */
-    look?: "segments" | "fours" | "swatches" | "loose";
+    look?: "segments" | "fours" | "fives" | "swatches" | "loose";
     buttonClass?: string;
     iconSize?: number;
     disabled?: boolean;
@@ -35,7 +35,7 @@
     children?: Snippet<[Choice<T>]>;
   } = $props();
 
-  const LOOKS = { segments: "ui-segments", fours: "ui-segments ui-fours", swatches: "ui-swatches", loose: "ui-loose" } as const;
+  const LOOKS = { segments: "ui-segments", fours: "ui-segments ui-fours", fives: "ui-segments ui-fives", swatches: "ui-swatches", loose: "ui-loose" } as const;
 </script>
 
 <div class={LOOKS[look]} role={label ? "group" : undefined} aria-label={label}>

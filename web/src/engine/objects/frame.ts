@@ -64,7 +64,8 @@ export const frame: ObjectDefinition<FrameObject> = {
     if (!withoutText) painter.text(titleOf(o, measure, painter.pixel));
   },
   look: "own",
-  holdsEnds: false,
+  // At its edge and its title only (connectors spec, "Ends stick to a frame's edge").
+  holdsEnds: true,
   keepsRatio: false,
   opens: true,
   words: (o) => o.name,

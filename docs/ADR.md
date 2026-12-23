@@ -82,3 +82,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HXZYKRE | [A legend is made once from the board and is then an ordinary group](adr/6HXZYKRE-a-legend-is-made-once-from-the-board-and-is-then.md) | Accepted | 2026-12-22 |
 | ADR-6HY9VH73 | [Ends of connectors also snap to the centre of an object, and heads just touch its outline](adr/6HY9VH73-ends-of-connectors-also-snap-to-the-centre-of-an.md) | Accepted; amends ADR-6HXW913W | 2026-12-22 |
 | ADR-6HYAVKDV | [A copied style is a set of attributes kept apart from the clipboard, and each object takes those it has](adr/6HYAVKDV-a-copied-style-is-a-set-of-attributes-kept-apart.md) | Accepted | 2026-12-22 |
+| ADR-6HYDBT6B | [Ends of connectors stick to a frame only at its edge and its name, and always lie on the edge](adr/6HYDBT6B-ends-of-connectors-stick-to-a-frame-only-at-its.md) | Accepted | 2026-12-23 |

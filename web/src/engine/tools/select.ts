@@ -5,7 +5,6 @@ import { elbowSegmentAt, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay,
 import { labelAt, placeToWrite, withTextAt } from "../connectorText";
 import { bindTo, followUps, heldOutside, outlinesIn, withBinding } from "../connectors";
 import { isFrame, joins, withContents } from "../frames";
-import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
 import { definitionOf, keepsRatio } from "../objects";
@@ -13,13 +12,13 @@ import { onTitle } from "../objects/frame";
 import { windowed } from "../objects/image";
 import { checkAt, linkAt } from "../richText";
 import { grown } from "../shapes";
-import { drawGuides, guidesOf, guidesOfEnd, SNAP_REACH, snapBox, snapCorner, snapEnd, type Guide, type SnapTargets } from "../snap";
+import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
 import { placed } from "../box";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
 import type { BoardObject, ConnectorObject, FrameObject, TextPlace } from "../types";
 import { cornerCursor, Cropping, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
-import { dotAt, dotSource, drawPoints, stickAt, type ConnectChoice, type Side, type Source, type Stick } from "./dots";
+import { dotAt, dotSource, drawPoints, endingAt, type ConnectChoice, type Side, type Source, type Stick } from "./dots";
 import { ERASER_REACH } from "./eraser";
 import { connectorHandles, cornersOf, drawHighlight, FRAME_GAP, HANDLE_REACH, MIN_SIZE, selectedObjects, singleLine, widen } from "./handles";
 import { placesFreely, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
@@ -873,23 +872,13 @@ export class SelectTool implements Tool {
     const o = drag.original;
     const [fx, fy] = drag.which === 1 ? [o.x2, o.y2] : [o.x1, o.y1];
     const [ex, ey] = drag.which === 1 ? [o.x1, o.y1] : [o.x2, o.y2];
-    // The end keeps its offset from the pointer, so it does not jump when grabbed.
-    let dx = ex + drag.last.x - drag.start.x - fx;
-    let dy = ey + drag.last.y - drag.start.y - fy;
-    if (drag.shift) [dx, dy] = constrainLine(dx, dy);
-    let [x, y] = [fx + dx, fy + dy];
-    // The end sticks to what it is dropped on, at a connection point close by, or to nothing
-    // (connectors spec).
-    drag.stick = stickAt(this.ctx, { x, y }, this.freely || drag.shift);
-    const { target } = drag.stick;
-    ({ x, y } = drag.stick.point);
-    // An end that sticks to nothing goes onto the grid (layout spec).
-    this.guides = [];
-    if (!target && !drag.shift && !this.freely) {
-      const targets = this.ctx.snapTargets(new Set());
-      ({ x, y } = snapEnd({ x, y }, targets));
-      this.guides = guidesOfEnd({ x, y }, targets);
-    }
+    // The end keeps its offset from the pointer, so it does not jump when grabbed. It sticks to what
+    // it is dropped on, at a connection point close by, or to nothing (connectors spec).
+    const at = { x: ex + drag.last.x - drag.start.x, y: ey + drag.last.y - drag.start.y };
+    const stick = endingAt(this.ctx, at, { x: fx, y: fy }, drag.shift, this.freely, () => this.ctx.snapTargets(new Set()));
+    drag.stick = stick;
+    this.guides = stick.guides;
+    const { target, point: { x, y } } = stick;
     const binding = target && bindTo(target, x, y, this.ctx.measure);
     const moved = drag.which === 1 ? { ...o, x1: x, y1: y } : { ...o, x2: x, y2: y };
     this.put([withBinding(moved, drag.which === 1 ? "start" : "end", binding)]);
