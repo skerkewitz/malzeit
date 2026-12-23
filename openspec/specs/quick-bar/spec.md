@@ -202,7 +202,7 @@ SHALL act on the bar's objects, also a pinned bar's. Escape or a click elsewhere
 
 #### Scenario: The items and their keys
 - **WHEN** one rectangle is selected and the user opens More in its quick bar
-- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Edit text Enter, Bring to front PgUp, Bring forward Shift+PgUp, Send backward Shift+PgDn, Send to back PgDn, Lock Ctrl+Shift+L, Export… Ctrl+Shift+E and Delete Delete, in that order
+- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Copy style Ctrl+Shift+C, Edit text Enter, Bring to front PgUp, Bring forward Shift+PgUp, Send backward Shift+PgDn, Send to back PgDn, Lock Ctrl+Shift+L, Export… Ctrl+Shift+E and Delete Delete, in that order
 
 #### Scenario: Edit source in the menu
 - **WHEN** one diagram is selected and the user opens More
@@ -260,11 +260,11 @@ object or group, Ungroup (Ctrl+Shift+G) when they hold a group, Bring to front (
 
 ### Requirement: The quick bar of locked objects
 For locked objects the quick bar SHALL hold only Unlock and More, and More only Copy, Duplicate,
-Unlock (Ctrl+Shift+L) and Export….
+Copy style where they have one, Unlock (Ctrl+Shift+L) and Export….
 
 #### Scenario: Locked objects in the menu
 - **WHEN** a locked rectangle is selected and the user opens More
-- **THEN** the menu shows Copy, Duplicate, Unlock and Export…, and choosing Unlock unlocks the rectangle
+- **THEN** the menu shows Copy, Duplicate, Copy style, Unlock and Export…, and choosing Unlock unlocks the rectangle
 
 ### Requirement: Align in the quick bar
 When at least two of the bar's objects or groups can be aligned (see `layout`), the bar SHALL hold
@@ -373,3 +373,21 @@ view moves.
 #### Scenario: Menu near the edge
 - **WHEN** the user drags an arrow from a dot to 10 pixels from the right edge of the board and releases it
 - **THEN** the whole menu shows inside the board's area
+
+### Requirement: Styles in the More menu
+After Duplicate, More SHALL hold Copy style (Ctrl+Shift+C) when one of the bar's objects has a style, also when
+they are locked, and once a style is copied Paste style (Ctrl+Shift+V) and Paste parts of style…
+(Ctrl+Shift+Alt+V), unless they are locked. The list of parts SHALL open beside the objects, as an image's details do. See
+`copy-style` for what they do.
+
+#### Scenario: Before and after copying
+- **WHEN** a rectangle is selected and the user opens More, chooses Copy style and opens More again
+- **THEN** the first menu has Copy style and no Paste style, and the second has Copy style, Paste style and Paste parts of style…
+
+#### Scenario: Paste style from a pinned bar
+- **WHEN** a style was copied, the quick bar of a rectangle is pinned, an ellipse is selected, and the user chooses Paste style in the pinned bar's More
+- **THEN** the rectangle takes the style and the ellipse does not
+
+#### Scenario: No style for an image
+- **WHEN** an image is selected and the user opens More
+- **THEN** the menu has no Copy style

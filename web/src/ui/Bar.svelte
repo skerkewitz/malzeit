@@ -9,7 +9,7 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { ARROW_RULE, ARROW_WORDS, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
+  import { ARROW_RULE, ARROW_WORDS, hasStyle, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
@@ -19,6 +19,7 @@
   import { KEYS, keyLabel } from "./keys";
   import LinkLine from "./LinkLine.svelte";
   import MoreMenu, { type MoreItem } from "./MoreMenu.svelte";
+  import type { StyleAction } from "./copiedStyle";
   import StyleControls from "./StyleControls.svelte";
   import { objectsStyle } from "./styleChoice";
   import { tooltip } from "./tooltip.svelte";
@@ -41,6 +42,7 @@
     oneditor,
     onmindmap,
     onexport,
+    onstyle,
   }: {
     engine: Engine;
     state: EngineState;
@@ -68,6 +70,9 @@
     onmindmap: (id: string) => void;
     /** Opens the export dialog for the selection, as Ctrl+Shift+E does. */
     onexport: () => void;
+    /** Copies the style of the objects `ids`, or pastes the copied one onto them, as the keys do for
+     * the selection. */
+    onstyle: (what: StyleAction, ids: string[]) => void;
   } = $props();
 
   const POPOVER_WIDTH = 260;
@@ -145,8 +150,15 @@
     const copy: MoreItem = { label: "Copy", icon: "copy", keys: keyLabel("Ctrl+C"), group: 0, run: () => engine.copyObjects(ids, false) };
     const duplicate: MoreItem = { label: "Duplicate", icon: "duplicate", keys: keyLabel("Ctrl+D"), group: 0, run: () => engine.duplicate(ids) };
     const toFile: MoreItem = { label: "Export\u2026", icon: "export", keys: KEYS.export, group: 3, run: exportThese };
-    if (locked) return [copy, duplicate, { label: "Unlock", icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, toFile];
-    const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate];
+    const copyStyle: MoreItem[] = objects.some(hasStyle) ? [{ label: "Copy style", icon: "pipette", keys: KEYS.copyStyle, group: 0, run: () => onstyle("copy", ids) }] : [];
+    if (locked) return [copy, duplicate, ...copyStyle, { label: "Unlock", icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, toFile];
+    const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate, ...copyStyle];
+    if (copyStyle.length && es.styleCopied) {
+      items.push(
+        { label: "Paste style", icon: "brush", keys: KEYS.pasteStyle, group: 0, run: () => onstyle("paste", ids) },
+        { label: "Paste parts of style\u2026", icon: "listChecks", keys: KEYS.chooseStyle, group: 0, run: () => onstyle("choose", ids) },
+      );
+    }
     if (writable) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(writable) });
     if (only?.type === "connector") {
       const { id } = only;

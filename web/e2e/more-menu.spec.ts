@@ -29,7 +29,7 @@ function menu(board: Board): Locator {
 /** Opens More in `bar` (the selection's bar by default) and picks `item`. */
 async function choose(board: Board, item: string, bar: Locator = board.quickBar()): Promise<void> {
   await bar.getByRole("button", { name: "More" }).click();
-  await menu(board).getByRole("menuitem", { name: item }).click();
+  await menu(board).getByRole("menuitem", { name: item, exact: true }).click();
   await board.frame();
 }
 
@@ -48,6 +48,7 @@ test("The items and their keys: clipboard, editing, arranging, Export… and Del
     "Copy Ctrl+C",
     "Cut Ctrl+X",
     "Duplicate Ctrl+D",
+    "Copy style Ctrl+Shift+C",
     "Edit text Enter",
     "Bring to front PgUp",
     "Bring forward Shift+PgUp",

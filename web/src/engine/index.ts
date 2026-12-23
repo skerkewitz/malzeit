@@ -5,6 +5,8 @@ export { DIAGRAM_TYPES } from "./diagramTypes";
 export { MIN_TO_ALIGN, MIN_TO_DISTRIBUTE, type AlignCommand } from "./align";
 export type { ArrangeCommand } from "./arrange";
 export type { StyleChanges } from "./commands";
+export { hasStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
+export { notForBoard } from "./boardEvents";
 export {
   createEngine,
   type Area,

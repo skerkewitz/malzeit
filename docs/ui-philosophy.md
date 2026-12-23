@@ -131,12 +131,17 @@ at that end, where the hand is, and it goes away with Escape or a press beside i
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
-clipboard actions first (Copy, Cut, Duplicate), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Rename), then
+clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Rename), then
 arranging (Group, Ungroup or Remove frame, the drawing order, Lock), then export, and Delete last. A new action
-on a selection, such as copying a style,
+on a selection
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
 Delete and Edit source have. Actions on the board rather than on a selection, such as Paste and
 Select all, stay out of it.
+
+**Pasting a style can show first what it would change.** Paste parts of style… opens a list beside the
+objects with each attribute that would change, its old and its new value, all ticked. It is for the
+moment when a style should be taken only in part, so the plain Paste style stays one key without a
+question. Enter pastes, Escape closes.
 
 **Aligning has a menu of its own.** Its eight ways would double the length of More, so the quick bar
 has Align beside Delete when several objects are selected, a menu of the same look with a key for

@@ -363,7 +363,7 @@ test("Click a locked object; A locked note selected; Locked objects in the menu:
   await expect(board.quickBar().getByRole("button", { name: "Unlock" })).toBeVisible();
   await expect(board.quickBar().getByRole("button", { name: "Line colour" })).toHaveCount(0);
   await expect(board.quickBar().getByRole("button", { name: "Delete" })).toHaveCount(0);
-  expect(await openMore(board)).toEqual(["Copy", "Duplicate", "Unlock", "Export…"]);
+  expect(await openMore(board)).toEqual(["Copy", "Duplicate", "Copy style", "Unlock", "Export…"]);
   await pick(board, "Unlock");
   expect((await board.objects())[0]).not.toHaveProperty("locked");
   await expect(board.quickBar().getByRole("button", { name: "Line colour" })).toBeVisible();
