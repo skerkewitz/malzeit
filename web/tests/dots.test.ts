@@ -45,20 +45,28 @@ describe("stickAt (connectors spec, 'Ends snap to connection points')", () => {
   const ctx = fakeToolContext([shape("a", 100, 100)]);
 
   it("goes onto a point within 12 pixels, also from outside", () => {
-    expect(stickAt(ctx, { x: 89, y: 130 }, false)).toMatchObject({ point: { x: 100, y: 130 }, target: { id: "a" }, side: "left" });
-    expect(stickAt(ctx, { x: 87, y: 130 }, false)).toMatchObject({ point: { x: 87, y: 130 }, target: null, near: { id: "a" }, side: null });
+    expect(stickAt(ctx, { x: 89, y: 130 }, false)).toMatchObject({ point: { x: 100, y: 130 }, target: { id: "a" }, spot: "left" });
+    expect(stickAt(ctx, { x: 87, y: 130 }, false)).toMatchObject({ point: { x: 87, y: 130 }, target: null, near: { id: "a" }, spot: null });
+  });
+
+  it("goes onto the centre, or a connection point that is nearer", () => {
+    expect(stickAt(ctx, { x: 143, y: 137 }, false)).toMatchObject({ point: { x: 150, y: 130 }, target: { id: "a" }, spot: "centre" });
+    expect(stickAt(ctx, { x: 143, y: 137 }, true)).toMatchObject({ point: { x: 143, y: 137 }, spot: null });
+    const small = fakeToolContext([shape("a", 100, 100, 20, 20, "ellipse")]);
+    expect(stickAt(small, { x: 113, y: 110 }, false).spot).toBe("centre");
+    expect(stickAt(small, { x: 116, y: 110 }, false).spot).toBe("right");
   });
 
   it("leaves an end elsewhere on the object where it is", () => {
-    expect(stickAt(ctx, { x: 120, y: 120 }, false)).toMatchObject({ point: { x: 120, y: 120 }, target: { id: "a" }, side: null });
+    expect(stickAt(ctx, { x: 120, y: 120 }, false)).toMatchObject({ point: { x: 120, y: 120 }, target: { id: "a" }, spot: null });
   });
 
   it("does not snap freely, nor far away, and counts screen pixels", () => {
     expect(stickAt(ctx, { x: 105, y: 130 }, true)).toMatchObject({ point: { x: 105, y: 130 }, target: { id: "a" }, near: null });
     expect(stickAt(ctx, { x: 70, y: 130 }, false).near).toBeNull();
     const close = fakeToolContext([shape("a", 100, 100)], { x: 0, y: 0, zoom: 4 });
-    expect(stickAt(close, { x: 95, y: 130 }, false).side).toBeNull();
-    expect(stickAt(close, { x: 98, y: 130 }, false).side).toBe("left");
+    expect(stickAt(close, { x: 95, y: 130 }, false).spot).toBeNull();
+    expect(stickAt(close, { x: 98, y: 130 }, false).spot).toBe("left");
   });
 });
 

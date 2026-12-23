@@ -13,7 +13,7 @@ When a line or arrow is drawn, an end that is placed on a shape of any kind, a n
 Mermaid diagram or image SHALL stick to it. On means inside it or within 6 screen pixels of its
 outline, for shapes with and without a fill. Where such objects overlap, the end SHALL stick to
 the one drawn last. The end SHALL stay where the user put it, not jump to another point of the
-object, unless it is close to a connection point (see "Ends snap to connection points").
+object, unless it snaps (see "Ends snap to connection points" and "Ends snap to the centre").
 
 #### Scenario: Arrow between two notes
 - **WHEN** the user draws an arrow from inside one note to inside another
@@ -37,8 +37,8 @@ object, unless it is close to a connection point (see "Ends snap to connection p
 
 ### Requirement: Show where an end will stick
 While the user drags the end of a line or arrow, the object it would stick to SHALL be
-highlighted, and the connection points of an object within 24 screen pixels of the end SHALL show, with
-the one the end would snap to filled.
+highlighted, and the connection points and the centre of an object within 24 screen pixels of the end
+SHALL show, with the one the end would snap to filled.
 
 #### Scenario: Over a rectangle
 - **WHEN** the user is drawing an arrow and the pointer is over a rectangle
@@ -46,7 +46,7 @@ the one the end would snap to filled.
 
 #### Scenario: Near a rectangle
 - **WHEN** the user is drawing an arrow and its end is 20 pixels from a rectangle's left side
-- **THEN** the rectangle shows its four connection points, and none is filled
+- **THEN** the rectangle shows its four connection points and its centre, and none is filled
 
 ### Requirement: Stuck ends follow
 When an object is moved or resized, every end stuck to it SHALL move with it and keep its place
@@ -181,10 +181,11 @@ to that end along the connector.
 - **THEN** both control points are 100 pixels further right as well
 
 ### Requirement: Ends drawn up to the outline
-A connector end that sticks to an object SHALL be drawn only up to that object's outline, where
-the connector's way to the place it sticks to crosses the outline, with its head there. Where the
-end sticks SHALL stay as the user put it. An end outside the object, within reach of its
-outline, SHALL be drawn where it is.
+A connector end that sticks to an object SHALL be drawn only up to that object's outline, where the
+connector's way to the place it sticks to crosses it, and that place SHALL stay as the user put it. The
+painted tip of a head SHALL end at the outline's outer edge, whatever the widths, also at a connection
+point. An end outside the object, within reach of its outline, SHALL be drawn where it is, unless its
+head would reach into the outline.
 
 #### Scenario: Arrow into a box
 - **WHEN** the user draws an arrow from empty space to the middle of a rectangle
@@ -193,6 +194,14 @@ outline, SHALL be drawn where it is.
 #### Scenario: The place it sticks to stays
 - **WHEN** an arrow ends inside a rectangle near its top, and the rectangle is made twice as tall
 - **THEN** the arrow is aimed at the same place relative to the rectangle and still ends at its outline
+
+#### Scenario: A wide arrow at an outline
+- **WHEN** an arrow 24 wide ends at the left connection point of a rectangle with an outline 4 wide
+- **THEN** the head's painted tip touches the outline from outside and covers nothing of it
+
+#### Scenario: At a slant
+- **WHEN** an arrow meets the side of a rectangle at an angle of 30 degrees
+- **THEN** its head's painted tip touches the outline and does not reach into it
 
 ### Requirement: Control points and the route
 Changing a connector between straight and curve SHALL keep its control points. An elbow SHALL
@@ -253,3 +262,20 @@ macOS), or with Shift, which keeps the line's angle, an end SHALL not snap to th
 #### Scenario: Move an end to a point
 - **WHEN** the user drags the end handle of an arrow to 8 pixels from the top connection point of an ellipse
 - **THEN** the arrow sticks to the ellipse at that point
+
+### Requirement: Ends snap to the centre
+The centre of an object's box SHALL attract ends as its connection points do, and of the five the nearest to
+the end SHALL win. An end there SHALL be drawn up to the outline as any other. An elbow SHALL leave the centre
+by the side that has the most room between the outline and its other end.
+
+#### Scenario: Arrows at a circle
+- **WHEN** the user draws arrows from three places around a circle to within 10 pixels of its middle
+- **THEN** all three stick to its centre, point at it and end at the outline in different places
+
+#### Scenario: A small circle
+- **WHEN** the user draws an arrow to 3 pixels from the middle of a circle 20 pixels wide
+- **THEN** the arrow sticks to the centre and not to a connection point
+
+#### Scenario: An elbow from the centre
+- **WHEN** an elbow runs from the centre of a wide rectangle to an object below it and a little to the right
+- **THEN** it leaves the rectangle by its lower side

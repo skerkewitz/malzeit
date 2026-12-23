@@ -141,9 +141,12 @@ export { touchedIds } from "./board";
 export function outlinesOf(o: ConnectorObject, byId: ReadonlyMap<string, BoardObject>, measure: Measure): Outlines {
   const outline = (binding: Binding | undefined) => {
     const target = binding && byId.get(binding.id);
-    return target && isTarget(target) ? outlinePoints(target, measure) : null;
+    if (!target || !isTarget(target)) return { points: null, width: 0 };
+    // Only shapes have a line around them; the others end at the edge of their box.
+    return { points: outlinePoints(target, measure), width: target.type === "shape" ? target.width : 0 };
   };
-  return { start: outline(o.start), end: outline(o.end) };
+  const [start, end] = [outline(o.start), outline(o.end)];
+  return { start: start.points, end: end.points, widths: { start: start.width, end: end.width } };
 }
 
 /** Derives how every connector of `objects` is drawn, cut at the outlines of the objects its

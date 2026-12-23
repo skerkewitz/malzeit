@@ -187,7 +187,7 @@ export class ShapeTool implements Tool {
     if (freely) return end;
     if (this.isLine && !shift) {
       const stick = stickAt(this.ctx, end, freely);
-      if (stick.side) return stick.point;
+      if (stick.spot) return stick.point;
     }
     if (this.isLine) return shift || this.targetAt(end.x, end.y) ? end : this.snapped(end, targets);
     const to = this.snapped(end, targets);

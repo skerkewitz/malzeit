@@ -184,7 +184,8 @@ Drag from a dot to another object to connect the two, or to the empty board to c
 at the end: the same again (Enter), a text, a note or a shape; Escape leaves the arrow as it is.
 The dots stay while you write, so you can go on to the next shape without Escape. The arrow looks
 like the last line or arrow you drew. While you drag an end near an object, the middles of its
-sides show, and the end snaps to one that is close; hold Ctrl to put it anywhere.
+sides and its centre show, and the end snaps to one that is close; hold Ctrl to put it anywhere. An
+arrow to the centre points at it from any direction and ends at the outline.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and the width (a text size for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
