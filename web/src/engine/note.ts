@@ -44,7 +44,7 @@ const richCache = new WeakMap<NoteObject, RichLayout>();
 function noteRichLayout(note: NoteObject, measure: Measure): RichLayout {
   let layout = richCache.get(note);
   if (!layout) {
-    layout = layoutRich(parseMarkdown(note.text), note.w - 2 * NOTE_PADDING, note.h - 2 * NOTE_PADDING, NOTE_MAX_FONT, "shrink", measure);
+    layout = layoutRich(parseMarkdown(note.text), note.w - 2 * NOTE_PADDING, note.h - 2 * NOTE_PADDING, NOTE_MAX_FONT, "shrink", measure, "left", note.cutCode);
     richCache.set(note, layout);
   }
   return layout;

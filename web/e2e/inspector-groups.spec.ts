@@ -33,6 +33,8 @@ const groups = (board: Board) =>
 const heading = (board: Board, name: string) => board.inspector().getByRole("heading", { level: 4 }).getByRole("button", { name, exact: true });
 const all = (board: Board, what: "Collapse" | "Expand") => board.inspector().getByRole("button", { name: `${what} all`, exact: true });
 
+const textSize = (board: Board) => board.inspector().getByRole("group", { name: "Text size" });
+
 const SHAPE = ["Shape", "Happens", "Exists", "Plain", "More"];
 
 test("A shape's settings in groups: every row under its heading, and in the inspector's width", async ({ board }) => {
@@ -88,7 +90,7 @@ test("A collapsed group stays collapsed: for the next object and after a reload"
   await expect(heading(board, "Text")).toHaveAttribute("aria-expanded", "true");
   await heading(board, "Text").click();
   await expect(heading(board, "Text")).toHaveAttribute("aria-expanded", "false");
-  await expect(board.style("Medium text")).toHaveCount(0);
+  await expect(textSize(board)).toHaveCount(0);
   await expect(board.style("Solid")).toBeVisible();
   expect(await board.selection()).toEqual(["a"]);
   await pick(board, "b");
@@ -101,7 +103,7 @@ test("A collapsed group stays collapsed: for the next object and after a reload"
   await expect(heading(board, "Text")).toHaveAttribute("aria-expanded", "false");
   await expect(heading(board, "Outline")).toHaveAttribute("aria-expanded", "true");
   await heading(board, "Text").click();
-  await expect(board.style("Medium text")).toBeVisible();
+  await expect(textSize(board)).toBeVisible();
 });
 
 test("Read a collapsed group: the heading shows the values, and its tooltip says them", async ({ board }) => {
@@ -109,10 +111,10 @@ test("Read a collapsed group: the heading shows the values, and its tooltip says
   await all(board, "Collapse").click();
   await expect(heading(board, "Outline")).toHaveText(/Outline\s*6/);
   await expect(heading(board, "Outline").locator(".ring")).toHaveCSS("border-color", "rgb(224, 49, 49)");
-  await expect(heading(board, "Text")).toContainText("Medium");
+  await expect(heading(board, "Text")).toContainText("24");
   expect(await board.tip(heading(board, "Outline"))).toBe("Expand Outline Red, width 6, Dashed");
   expect(await board.tip(heading(board, "Shape"))).toBe("Expand Shape Rectangle, corners 0");
-  expect(await board.tip(heading(board, "Text"))).toBe("Expand Text As the outline, Medium, Centre, Shrink, Plain");
+  expect(await board.tip(heading(board, "Text"))).toBe("Expand Text As the outline, size 24, Centre, Shrink, Plain");
 });
 
 test("A group of one setting: Fill has no button, and stays after Collapse all", async ({ board }) => {
@@ -169,6 +171,19 @@ test("Collapse the last open group: the button offers Expand all", async ({ boar
   await expect(all(board, "Collapse")).toBeVisible();
   await heading(board, "Text").click();
   await expect(all(board, "Expand")).toBeVisible();
+});
+
+test("the switch for long lines of code is in Text, which can collapse then for a note", { tag: "@regression" }, async ({ board }) => {
+  const code = "```\nlet a = 1\n```";
+  await open(board, shape("a", 100, { text: code, markdown: true }));
+  expect((await groups(board)).at(-1)).toEqual(["Text", "Colour", "Size", "Align", "Fit", "Format", "Code"]);
+  await openFile(board, "n.malzeit", JSON.stringify({ malzeit: 17, objects: [{ ...NOTE, text: code, markdown: true }] }));
+  await expect.poll(async () => (await board.objects()).map((o) => o.id)).toEqual(["note"]);
+  await board.press("Control+a");
+  expect(await groups(board)).toEqual([["Fill"], ["Text", "Format", "Code"], ["Size"]]);
+  await heading(board, "Text").click();
+  await expect(heading(board, "Text")).toContainText("Markdown");
+  expect(await board.tip(heading(board, "Text"))).toBe("Expand Text Markdown, code wrap");
 });
 
 test("groups collapse in a browser that keeps nothing", { tag: "@regression" }, async ({ board, page }) => {

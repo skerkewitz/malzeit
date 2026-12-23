@@ -93,7 +93,14 @@ describe("connectors in the quick bar and the inspector (quick-bar and inspector
     expect(toolStyle({ tool: "pen", ...style }).connector).toBeNull();
   });
 
-  it("shows the size and Markdown of connectors' texts, small without one of their own", () => {
+  it("shows the size that shapes share with the texts and connectors selected with them", () => {
+    const box: BoardObject = { id: "b", type: "shape", shape: "rect", x: 0, y: 0, w: 9, h: 9, color: red, width: 3 };
+    expect(objectsStyle([box, text]).shape?.text?.size).toBe(24);
+    expect(objectsStyle([box, { ...text, size: 64 }]).shape?.text?.size).toBeNull();
+    expect(objectsStyle([box, straight]).shape?.text?.size).toBeNull();
+  });
+
+  it("shows the size and Markdown of connectors' texts, 16 without one of their own", () => {
     const large: BoardObject = { ...straight, id: "g", textSize: 36, markdown: true };
     expect(objectsStyle([straight])).toMatchObject({ texts: { size: 16 }, markdown: { on: false } });
     expect(objectsStyle([large])).toMatchObject({ texts: { size: 36 }, markdown: { on: true } });

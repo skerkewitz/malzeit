@@ -3,8 +3,8 @@
 ### Requirement: Groups in the inspector
 The inspector SHALL show the style settings of the selection, and those of the active tool for new objects, in
 groups in this order: Shape (kinds, corners, Keep proportions), Fill, Outline or, for connectors and pen strokes,
-Line (colour, width, style, route, heads), Text (colour, size, alignment, fit, Markdown or plain) and Size (Keep
-proportions where the group Shape does not show). Only groups and settings that apply SHALL show.
+Line (colour, width, style, route, heads), Text (colour, size, alignment, fit, Markdown or plain, long lines of
+code) and Size (Keep proportions where the group Shape does not show). Only groups and settings that apply SHALL show.
 
 #### Scenario: A shape's settings in groups
 - **WHEN** the user selects a rectangle with text

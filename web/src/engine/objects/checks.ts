@@ -38,6 +38,12 @@ export function markdownIn(raw: Raw): { markdown?: true } | null {
   return raw.markdown ? { markdown: true } : {};
 }
 
+/** Whether long lines of code in `raw` are cut off, as markdownIn (ADR-6HZZ24D6). */
+export function cutCodeIn(raw: Raw): { cutCode?: true } | null {
+  if (raw.cutCode !== undefined && typeof raw.cutCode !== "boolean") return null;
+  return raw.cutCode ? { cutCode: true } : {};
+}
+
 /** Keep proportions as `raw` holds it: `{ keepRatio: true }` when on, `{}` when off, or null for
  * a value it cannot have (move-and-resize spec, "Keep proportions"; ADR-6HVWHX3F). */
 export function keptIn(raw: Raw): { keepRatio?: true } | null {

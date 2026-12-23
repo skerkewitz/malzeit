@@ -35,11 +35,11 @@ the shape's fill, in the colour of its outline unless it has one of its own (see
 - **THEN** the sentence wraps to the diamond's inner area and does not cross its outline
 
 ### Requirement: Text size
-A shape's text SHALL have a size of 16, 24 or 36 board units, small, medium or large; new shapes
+A shape's text SHALL have a size from 4 to 400 board units, chosen as `drawing-style` says; new shapes
 SHALL get 24. How the size is used depends on how the text fits.
 
 #### Scenario: Large text
-- **WHEN** the user sets the text size of a large rectangle holding "API" to large
+- **WHEN** the user sets the text size of a large rectangle holding "API" to 36
 - **THEN** "API" is 36 units high
 
 ### Requirement: How the text fits

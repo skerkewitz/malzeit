@@ -39,17 +39,42 @@ export function pngScale(area: Box): number {
   return Math.min(PNG_SCALE, PNG_MAX_SIDE / Math.max(area.w, area.h));
 }
 
-/** A canvas with `objects` drawn as the board draws them, or null for none. */
-export function drawPng(
+/** The longest side of a picture of the board for an agent, in pixels (room-agent spec, "What a
+ * picture shows"); the server takes no larger one. */
+export const PICTURE_SIDE = 1568;
+
+/** What a picture of the board shows: a frame, by its id, or a part of the board; null for all of it. */
+export type Shown = { frame: string } | { area: Box } | null;
+
+/** The part of the board a picture of `shown` holds, or null for an empty board or a frame that is not
+ * there. */
+export function pictureArea(objects: BoardObject[], shown: Shown, measure: Measure): Box | null {
+  if (shown && "area" in shown) return shown.area;
+  const box = boundsOf(shown ? objects.filter((o) => o.type === "frame" && o.id === shown.frame) : objects, measure);
+  if (!box) return null;
+  // The title above a frame keeps its size in pixels, so on a picture made smaller it takes more units.
+  const longest = Math.max(box.w, box.h);
+  const margin = Math.max(EXPORT_MARGIN, (EXPORT_MARGIN * longest) / (PICTURE_SIDE - 2 * EXPORT_MARGIN));
+  return { x: box.x - margin, y: box.y - margin, w: box.w + 2 * margin, h: box.h + 2 * margin };
+}
+
+/** Pixels per board unit for a picture of `area`. */
+export function pictureScale(area: Box): number {
+  return Math.min(PNG_SCALE, PICTURE_SIDE / Math.max(area.w, area.h));
+}
+
+/** A canvas that shows `area` with `objects` drawn as the board draws them, at `scale` pixels per board
+ * unit. At `zoom`, the titles of frames are as large as on a board zoomed to it. */
+export function drawArea(
   objects: BoardObject[],
+  area: Box,
+  scale: number,
   measure: Measure,
   background: Background,
   look?: DiagramLook,
   picture?: PictureLook,
-): HTMLCanvasElement | null {
-  const area = exportArea(objects, measure);
-  if (!area) return null;
-  const scale = pngScale(area);
+  zoom = 1,
+): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.min(PNG_MAX_SIDE, Math.round(area.w * scale)));
   canvas.height = Math.max(1, Math.min(PNG_MAX_SIDE, Math.round(area.h * scale)));
@@ -59,8 +84,20 @@ export function drawPng(
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   ctx.setTransform(scale, 0, 0, scale, -area.x * scale, -area.y * scale);
-  for (const o of objects) drawObject(ctx, o, measure, false, look, picture);
+  for (const o of objects) drawObject(ctx, o, measure, false, look, picture, zoom);
   return canvas;
+}
+
+/** A canvas with `objects` drawn as the board draws them, or null for none. */
+export function drawPng(
+  objects: BoardObject[],
+  measure: Measure,
+  background: Background,
+  look?: DiagramLook,
+  picture?: PictureLook,
+): HTMLCanvasElement | null {
+  const area = exportArea(objects, measure);
+  return area && drawArea(objects, area, pngScale(area), measure, background, look, picture);
 }
 
 /** An SVG document of `objects` in board units, or null for none. `look` gives the drawings of
@@ -95,6 +132,8 @@ class SvgPainter implements Painter {
   readonly defs: string[] = [];
   readonly body: string[] = [];
   private papers = 0;
+  /** The ids of the clip paths so far. */
+  private readonly clips = new Set<string>();
   private throughs = 0;
 
   constructor(
@@ -171,7 +210,10 @@ class SvgPainter implements Painter {
 
   /** The attribute that cuts what is drawn to `within`, the clip path made for the last note. */
   private clip(within: Box): string {
-    const id = `note-clip-${this.papers}`;
+    const base = `note-clip-${this.papers}`;
+    let id = base;
+    for (let n = 2; this.clips.has(id); n++) id = `${base}-${n}`;
+    this.clips.add(id);
     this.defs.push(`<clipPath id="${id}"><rect ${boxAttributes(within)}/></clipPath>`);
     return ` clip-path="url(#${id})"`;
   }

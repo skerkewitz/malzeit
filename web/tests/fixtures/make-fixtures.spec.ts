@@ -315,7 +315,7 @@ test("make the fixtures of this version", async ({ page }) => {
       await frame(page);
     }
     await page.mouse.click(240, 80);
-    await press(page, "Medium text");
+    if (!(await press(page, "Medium text"))) await press(page, "Text size 24");
     await drag(page, [[360, 80], [440, 80]]);
     await page.keyboard.press("Escape");
   }
@@ -344,6 +344,23 @@ test("make the fixtures of this version", async ({ page }) => {
     await page.keyboard.press("v");
     await page.mouse.click(100, 640);
     await colour("More colours", "#5f3dc4");
+    await page.keyboard.press("Escape");
+  }
+  // From format 18: a rectangle on the corners of the grid with a line of code that is cut off, typed without a closing fence.
+  await page.keyboard.press("r");
+  if (await inspector.getByRole("button", { name: "Markdown", exact: true }).isVisible()) {
+    await page.getByRole("button", { name: "Rectangle", exact: true }).first().click();
+    await press(page, "Black");
+    await press(page, "No fill");
+    await drag(page, [[720, 280], [800, 360]]);
+    await page.keyboard.press("v");
+    await page.mouse.dblclick(760, 320);
+    await page.keyboard.type("```sql");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("select name from people");
+    await page.keyboard.press("Escape");
+    await page.mouse.click(720, 320);
+    await press(page, "Cut off");
     await page.keyboard.press("Escape");
   }
   await page.keyboard.press("v");

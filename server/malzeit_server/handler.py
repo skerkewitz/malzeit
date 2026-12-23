@@ -275,7 +275,7 @@ class AppHandler(SimpleHTTPRequestHandler):
             room = self._room(room_id)
             client = query.get("client", [""])[0]
             version = version_from_query(query.get("version", [""])[0])
-            stream = room.join(client, query.get("name", [""])[0], version)
+            stream = room.join(client, query.get("name", [""])[0], version, draws=query.get("draws") == ["1"])
         except MessageError as error:
             return self.send_error(error.status, str(error))
         self.send_response(200)

@@ -7,7 +7,7 @@ import { isHeadShape } from "../palette";
 import { polySegs } from "../path";
 import { drawRich } from "../richText";
 import type { Binding, ConnectorObject, ElbowLeg, HeadShape, TextPlace, ViaPoint } from "../types";
-import { isNumber, isRecord, lineOf, markdownIn, numbers, type Raw } from "./checks";
+import { cutCodeIn, isNumber, isRecord, lineOf, markdownIn, numbers, type Raw } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 /** The most control points a connector may have. */
@@ -59,10 +59,11 @@ const PLACES: readonly TextPlace[] = ["startText", "text", "endText"];
 
 /** The texts of `raw` and how they are set, each left out at its default, or null for a value one
  * cannot have (ADR-6HXBF8E1). */
-function textsIn(raw: Raw): Pick<ConnectorObject, TextPlace | "textAt" | "textSize" | "markdown"> | null {
+function textsIn(raw: Raw): Pick<ConnectorObject, TextPlace | "textAt" | "textSize" | "markdown" | "cutCode"> | null {
   const marked = markdownIn(raw);
-  if (!marked) return null;
-  const out: Pick<ConnectorObject, TextPlace | "textAt" | "textSize" | "markdown"> = { ...marked };
+  const cut = cutCodeIn(raw);
+  if (!marked || !cut) return null;
+  const out: Pick<ConnectorObject, TextPlace | "textAt" | "textSize" | "markdown" | "cutCode"> = { ...marked, ...cut };
   for (const place of PLACES) {
     const text = raw[place];
     if (text === undefined) continue;

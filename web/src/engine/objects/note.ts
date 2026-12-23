@@ -4,7 +4,7 @@ import { noteFormatted, noteLayout, noteTextColor, noteTextTop } from "../note";
 import { drawRich } from "../richText";
 import type { NoteObject } from "../types";
 import { boxed } from "./boxed";
-import { boxIn, keptIn, markdownIn } from "./checks";
+import { boxIn, cutCodeIn, keptIn, markdownIn } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 export const note: ObjectDefinition<NoteObject> = {
@@ -15,8 +15,9 @@ export const note: ObjectDefinition<NoteObject> = {
     const box = boxIn(raw);
     const kept = keptIn(raw);
     const marked = markdownIn(raw);
-    if (!box || !kept || !marked || !color || typeof text !== "string") return null;
-    return { id, type: "note", ...box, text, color, ...kept, ...marked };
+    const cut = cutCodeIn(raw);
+    if (!box || !kept || !marked || !cut || !color || typeof text !== "string") return null;
+    return { id, type: "note", ...box, text, color, ...kept, ...marked, ...cut };
   },
   draw(painter, o, measure, withoutText) {
     const { x, y, w, h } = o;

@@ -1,9 +1,10 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
-import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, ROUNDED_RADIUS, storedCorners, TEXT_SIZES } from "./shapes";
+import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, pickedTextSize, ROUNDED_RADIUS, storedCorners } from "./shapes";
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { CONNECTOR_TEXT_SIZE } from "./connectorText";
 import { colorIn } from "./color";
+import { hasCodeBlock } from "./markdown";
 import { definitionOf } from "./objects";
 import { COLORS, isHeadShape, NOTE_COLORS } from "./palette";
 import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeEntry, TextAlign, TextFit } from "./types";
@@ -107,7 +108,7 @@ export interface Style {
   shapeKind: ShapeEntry;
   connector: ConnectorStyle;
   connectorKind: "line" | "arrow";
-  /** The size of new texts, one of TEXT_SIZES. */
+  /** The size of new texts. */
   textSize: number;
 }
 
@@ -134,6 +135,24 @@ export function remarked(object: BoardObject, on: boolean): BoardObject {
   const next = { ...object };
   if (on) next.markdown = true;
   else delete next.markdown;
+  return next;
+}
+
+/** Whether the long lines of code in `object` wrap; null when it shows no code block that they could
+ * be long for: the lines of a text never wrap. */
+export function wrapsCode(object: BoardObject): boolean | null {
+  if ((object.type !== "note" && object.type !== "shape" && object.type !== "connector") || !object.markdown) return null;
+  const texts = object.type === "connector" ? [object.text, object.startText, object.endText] : [object.text];
+  return texts.some((text) => text && hasCodeBlock(text)) ? !object.cutCode : null;
+}
+
+/** A note, shape or connector whose long lines of code wrap, or are cut off; anything else is left
+ * as it is (formatted-text spec, "Long lines of code"). */
+export function rewrapped(object: BoardObject, wrap: boolean): BoardObject {
+  if ((object.type !== "note" && object.type !== "shape" && object.type !== "connector") || !object.cutCode === wrap) return object;
+  const next = { ...object };
+  if (wrap) delete next.cutCode;
+  else next.cutCode = true;
   return next;
 }
 
@@ -234,13 +253,14 @@ export function reoutlined(object: BoardObject, outline: OutlineStyle): BoardObj
   return next;
 }
 
-/** A text, or a shape or connector whose text has the size `size`, one of TEXT_SIZES; anything else is left as
- * it is. */
+/** A text, or a shape or connector whose text has the size `size`, kept within the limits for a picked
+ * one; anything else is left as it is, and so is everything for what is no size. */
 export function retextSized(object: BoardObject, size: number): BoardObject {
-  return TEXT_SIZES.some((s) => s.value === size) ? retextSizedTo(object, size) : object;
+  const next = pickedTextSize(size);
+  return next === null ? object : retextSizedTo(object, next);
 }
 
-/** The same at any size, such as that of a text that was made larger by its handles. */
+/** The same at exactly `size`, such as that of a text that was made larger by its handles. */
 export function retextSizedTo(object: BoardObject, size: number): BoardObject {
   if (object.type === "text") return { ...object, size };
   if (object.type !== "shape" && object.type !== "connector") return object;

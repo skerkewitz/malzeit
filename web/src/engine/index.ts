@@ -18,7 +18,8 @@ export {
 } from "./engine";
 export { TOOL_KEYS } from "./keyboard";
 export { PICTURE_FILE_TYPES } from "./boardClipboard";
-export type { Background } from "./export";
+export type { BoardPicture } from "./boardPicture";
+export type { Background, Shown } from "./export";
 export { boardData, checkedEntry, FORMAT_VERSION, parseBoard, readStored, storedForm, storedObject, storedPatch, type BoardError } from "./format";
 export { applyPatches, IndexedObjects, patchedIds, type Patch } from "./patch";
 export { decodePoints } from "./strokes";
@@ -27,6 +28,7 @@ export {
   DEFAULT_PICTURE_SETTINGS,
   PICTURE_LIMITS,
   pictureFrom,
+  toBase64,
   Pictures,
   type EncodeReport,
   type Picture,
@@ -38,8 +40,8 @@ export { definitionOf } from "./objects";
 export { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type RecognitionSettings } from "./recognize";
 export { DEFAULT_PEN, PEN_LIMITS, type PenSettings } from "./smoothing";
 export { GRID_STEPS, isObject, newBoard, type Grid } from "./grid";
-export { cornersOf, DEFAULT_TEXT_SIZE, entryOf, MAX_RADIUS, meaningOf, MORE_SHAPES, OUTLINE_STYLES, RADII, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES } from "./shapes";
-export { COLORS, DASH_STYLES, DEFAULT_STYLE, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, TEXT_COLORS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS } from "./style";
+export { cornersOf, DEFAULT_TEXT_SIZE, entryOf, MAX_RADIUS, MAX_TEXT_SIZE, meaningOf, MIN_TEXT_SIZE, MORE_SHAPES, OUTLINE_STYLES, RADII, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES } from "./shapes";
+export { COLORS, DASH_STYLES, DEFAULT_STYLE, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, TEXT_COLORS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS, wrapsCode } from "./style";
 export type { TextConflict } from "./tools/textWatch";
 export type { ConnectChoice } from "./tools/dots";
 export type { ToolName } from "./tools/tool";

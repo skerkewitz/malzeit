@@ -197,13 +197,19 @@ export const OUTLINE_STYLES = [
   { value: "dotted", name: "Dotted" },
 ] as const;
 
-/** The sizes of a shape's text (shape-text spec, "Text size"). */
-export const TEXT_SIZES = [
-  { name: "Small", value: 16 },
-  { name: "Medium", value: 24 },
-  { name: "Large", value: 36 },
-] as const;
+/** The sizes of text to pick from (drawing-style spec, "Text size"); any other from MIN_TEXT_SIZE to
+ * MAX_TEXT_SIZE can be typed. */
+export const TEXT_SIZES = [16, 24, 36, 64, 96] as const;
 export const DEFAULT_TEXT_SIZE = 24;
+export const MIN_TEXT_SIZE = 4;
+export const MAX_TEXT_SIZE = 400;
+
+/** `value` as a text size: rounded to a tenth and kept between MIN_TEXT_SIZE and MAX_TEXT_SIZE; null
+ * for what is no number. */
+export function pickedTextSize(value: number): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return Math.min(MAX_TEXT_SIZE, Math.max(MIN_TEXT_SIZE, Math.round(value * 10) / 10));
+}
 
 export const TEXT_FITS = [
   { value: "shrink", name: "Shrink" },
@@ -626,7 +632,7 @@ export function shapeFormatted(o: ShapeObject, measure: Measure): PlacedText | n
   if (placed === undefined) {
     const rich = formattedText(o.text);
     const area = textArea(o);
-    const layout = rich && layoutRich(rich, area.w, area.h, textSizeOf(o), fitOf(o), measure, alignOf(o));
+    const layout = rich && layoutRich(rich, area.w, area.h, textSizeOf(o), fitOf(o), measure, alignOf(o), o.cutCode);
     placed = layout && { layout, x: area.x, top: area.y + (area.h - layout.height) / 2 };
     formatted.set(o, placed);
   }
@@ -654,7 +660,7 @@ export function grownHeight(o: ShapeObject, measure: Measure, source?: string): 
   if (fitOf(o) !== "grow" || text.trim() === "") return o.h;
   const size = textSizeOf(o);
   const rich = source === undefined && o.markdown ? formattedText(text) : null;
-  const heightIn = (area: Box) => (rich ? layoutRich(rich, area.w, area.h, size, "grow", measure).height : blockHeight(layoutText(text, area.w, area.h, size, "grow", measure).lines.length, size));
+  const heightIn = (area: Box) => (rich ? layoutRich(rich, area.w, area.h, size, "grow", measure, "left", o.cutCode).height : blockHeight(layoutText(text, area.w, area.h, size, "grow", measure).lines.length, size));
   const widthAt = widthFor(o);
   const fits = (h: number): boolean => {
     const area = textArea({ ...o, h, w: widthAt(h) });

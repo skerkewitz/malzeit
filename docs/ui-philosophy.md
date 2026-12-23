@@ -89,7 +89,9 @@ note's quick bar keeps the note colours side by side too: that bar is short, and
 is what is changed most often. The width is a button too, showing
 the width as a line; it opens the width control, a track of ten stops with the exact width beside
 it, which stays open for several tries and closes on Escape or a press elsewhere. The inspector shows
-the same control in its Width row, so one control sets a width everywhere; a popover beside the
+the same control in its Width row, so one control sets a width everywhere. The text size works the same way:
+its button shows the number, and its control has five sizes and a field for any other. Sizes are called by
+their number, since one between the five has no name. A popover beside the
 selection is for things that stay open, such as an image's details.
 
 **Show the keys.** Every tool button shows its key, and the menus show the keys of their items.
@@ -111,7 +113,8 @@ the app's, not the board's: exports are white or transparent. The controls aroun
 grey and flat, in one look shared through the custom properties in `web/src/ui/global.css`;
 the dialogs share its `.ui-dialog` class as well, and a floating panel `.ui-panel`.
 Nothing is coloured to draw attention: Share is a plain button in the inspector's header, not
-a call to action. Colour on the controls means a state, such as the active tool or a pinned
+a call to action. That a coding agent looked at the board shows as a small eye at its avatar, which goes by itself; the
+avatar's tooltip keeps the time. Colour on the controls means a state, such as the active tool or a pinned
 panel. The text in the Mermaid source editor is the exception: its colours tell keywords, names
 and arrows apart (ADR-6HXBGJKS).
 
@@ -128,7 +131,8 @@ only four steps. The inspector's shapes stand in two rows of four.
 Keep proportions is a checkbox at the end of the group Shape, and for notes and images in a group Size of its own
 at the end, since it is set seldom; it is not in the quick bar. The Markdown switch,
 two buttons Markdown and Plain, is changed seldom and is only in the inspector too: for notes below
-the note colours, for shapes, connectors and texts with their other text settings. There a shape's text
+the note colours, for shapes, connectors and texts with their other text settings. Right below it stand Wrap and Cut off for
+long lines of code, only while something selected shows a code block. There a shape's text
 colour, whose first choice is that of the outline, comes first, and its alignment, left or centre, stands between the text size and the text fit.
 
 **The inspector's settings stand in groups by what they are about.** The groups keep one order for every
@@ -139,7 +143,7 @@ selection and every tool, so that a setting is always looked for in the same pla
 | Shape | The kinds of shapes, the corners, Keep proportions |
 | Fill | The fill, or a note's colour |
 | Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads |
-| Text | Colour, size, alignment, fit, Markdown or plain |
+| Text | Colour, size, alignment, fit, Markdown or plain, long lines of code |
 | Size | Keep proportions of notes and images |
 
 The heading says what a setting is about, so its label is short: Colour under Text, not Text colour. Shapes
@@ -162,7 +166,7 @@ at that end, where the hand is, and it goes away with Escape or a press beside i
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
 clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
-arranging (Group, Ungroup or Remove frame, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
+arranging (Select connected when lines or arrows lead to more, Group, Ungroup or Remove frame, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
 on a selection
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
 Delete and Edit source have. Actions on the board rather than on a selection, such as Paste and

@@ -130,7 +130,7 @@ style.
 
 #### Scenario: The text tool active
 - **WHEN** nothing is selected and the text tool is active
-- **THEN** the inspector shows the line colours and the text sizes with medium selected, and no width
+- **THEN** the inspector shows the line colours and the text sizes with 24 selected, and no width
 
 ### Requirement: Connectors in the inspector
 When connectors are among the selected objects, the inspector's style section SHALL also show
@@ -240,7 +240,7 @@ pressed, none when they differ. The quick bar SHALL show neither.
 
 #### Scenario: The text of an arrow in the inspector
 - **WHEN** the user selects a new arrow
-- **THEN** the inspector shows the text size with small pressed, and Markdown pressed
+- **THEN** the inspector shows the text size with 16 pressed, and Markdown pressed
 
 ### Requirement: Mind map colours in the inspector
 For one selected mind map the inspector SHALL show, above its source, what its colours tell apart: Off,
@@ -299,8 +299,8 @@ nothing when they differ.
 ### Requirement: Groups in the inspector
 The inspector SHALL show the style settings of the selection, and those of the active tool for new objects, in
 groups in this order: Shape (kinds, corners, Keep proportions), Fill, Outline or, for connectors and pen strokes,
-Line (colour, width, style, route, heads), Text (colour, size, alignment, fit, Markdown or plain) and Size (Keep
-proportions where the group Shape does not show). Only groups and settings that apply SHALL show.
+Line (colour, width, style, route, heads), Text (colour, size, alignment, fit, Markdown or plain, long lines of
+code) and Size (Keep proportions where the group Shape does not show). Only groups and settings that apply SHALL show.
 
 #### Scenario: A shape's settings in groups
 - **WHEN** the user selects a rectangle with text
@@ -363,3 +363,13 @@ offer to expand all groups instead. Without a group in sight that can collapse t
 #### Scenario: Collapse the last open group
 - **WHEN** an arrow is selected and the user collapses Line and then Text
 - **THEN** the button offers Expand all
+
+### Requirement: Long lines of code in the inspector
+Below the Markdown switch the inspector SHALL show for the selected notes, shapes and connectors whether
+long lines of code wrap (see "Long lines of code" in `formatted-text`), as two buttons, Wrap and Cut off,
+while one of them shows a code block. The one they share SHALL be pressed, and neither when they differ.
+The quick bar SHALL NOT show it.
+
+#### Scenario: The switch for long lines
+- **WHEN** the user selects a note without a code block, and then two notes with one, of which one cuts its lines off
+- **THEN** the inspector shows no Wrap and Cut off for the first, and for the two both with neither pressed, and picking Cut off sets both notes

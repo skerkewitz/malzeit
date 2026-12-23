@@ -20,8 +20,10 @@
   import type { StyleChoice } from "./styleChoice";
   import StyleGroups from "./StyleGroups.svelte";
   import type { GroupId, StyleRow } from "./inspectorGroups.svelte";
+  import TextSizeControl from "./TextSizeControl.svelte";
+  import TextSizeMenu from "./TextSizeMenu.svelte";
   import { tooltip } from "./tooltip.svelte";
-  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS, swatchLook, swatchOf, textColors } from "./styleLists";
+  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -67,6 +69,11 @@
   const TEXT_MARKDOWN = markdown("Bold, headings, lists, checkboxes and links", "The text as typed");
   const NOTE_MARKDOWN = markdown("Bold, lists and checkboxes, aligned left", "The text as typed, centred");
 
+  const CODE_LINES: Choice[] = [
+    { value: "wrap", name: "Wrap", detail: "Long lines of code go on below" },
+    { value: "cut", name: "Cut off", detail: "Long lines of code end at the edge" },
+  ];
+
   let lineMenu = $derived(colorMenu && choice.kind === "line");
   /** The line colour follows the fill, in the shapes' group, when there is one. */
   let colorFirst = $derived(lineMenu && !!shape && choice.onlyShapes);
@@ -81,6 +88,7 @@
   let following = $derived(both ? "As the outline or line" : shape ? "As the outline" : "As the line");
   let size = $derived(shape?.text ? shape.text.size : (choice.texts?.size ?? null));
   let format = $derived(!choice.markdown || choice.markdown.on === null ? null : choice.markdown.on ? "markdown" : "plain");
+  let code = $derived(!choice.wrapCode || choice.wrapCode.on === null ? null : choice.wrapCode.on ? "wrap" : "cut");
 
   /** What stands in the heading of Outline or Line alone. */
   const apart = (brief: Snippet) => (both ? {} : { brief });
@@ -112,12 +120,13 @@
     ]),
     ...when(shape?.textColor, (t): StyleRow[] => [{ group: "text", label: "Colour", control: textColorsOfShapes, brief: textColorBrief, says: colorName(t.value) }]),
     ...when(choice.texts && !ofTexts && !shape?.textColor, (): StyleRow[] => [{ group: "text", label: "Colour", control: follows, brief: followsBrief, says: following }]),
-    ...when(shape?.text ?? choice.texts, (): StyleRow[] => [{ group: "text", label: "Size", control: textSizes, brief: sizeBrief, says: nameOf(SIZES, size) }]),
+    ...when(shape?.text ?? choice.texts, (): StyleRow[] => [{ group: "text", label: "Size", control: textSizes, brief: sizeBrief, says: `size ${shownSize(size) || "mixed"}` }]),
     ...when(shape?.text, (t): StyleRow[] => [
       { group: "text", label: "Align", control: aligns, brief: alignBrief, says: nameOf(ALIGNS, t.align) },
       { group: "text", label: "Fit", control: fits, brief: fitBrief, says: nameOf(FITS, t.fit) },
     ]),
-    ...when(choice.markdown, (): StyleRow[] => [{ group: "text", label: "Format", control: formats, says: nameOf(TEXT_MARKDOWN, format) }]),
+    ...when(choice.markdown, (): StyleRow[] => [{ group: "text", label: "Format", control: formats, ...(onNotes && { brief: formatBrief }), says: nameOf(TEXT_MARKDOWN, format) }]),
+    ...when(choice.wrapCode, (): StyleRow[] => [{ group: "text", label: "Code", control: codeLines, says: `code ${nameOf(CODE_LINES, code).toLowerCase()}` }]),
   ]);
 
   const CORNER_NAMES = ["Top left", "Top right", "Bottom right", "Bottom left"];
@@ -172,15 +181,7 @@
   </ColorMenu>
 {/snippet}
 
-{#snippet sizeLetter(size: number)}
-  <span class="size" style:font-size="{size / 2.4}px">A</span>
-{/snippet}
-
-{#snippet textSizes()}
-  <ChoiceRow label="Text size" items={SIZES} selected={size} onpick={(textSize) => onchange({ textSize })}>
-    {#snippet children(t)}{@render sizeLetter(t.value)}{/snippet}
-  </ChoiceRow>
-{/snippet}
+{#snippet textSizes()}<TextSizeControl value={size} onsize={(textSize) => onchange({ textSize })} />{/snippet}
 
 {#snippet textLetter(now: string | null)}
   <span class={["letter", { mixed: now === null }]} style:--ink={now === AS_OUTLINE.value ? (choice.color ?? undefined) : swatchOf(now)}>A</span>
@@ -278,7 +279,7 @@
 {#snippet textColorBrief()}{@render textLetter(shape!.textColor!.value === AS_OUTLINE.value ? choice.color : shape!.textColor!.value)}{/snippet}
 {#snippet follows()}<span class="follows">{following}</span>{/snippet}
 {#snippet followsBrief()}{@render textLetter(choice.color)}{/snippet}
-{#snippet sizeBrief()}<span>{nameOf(SIZES, size)}</span>{/snippet}
+{#snippet sizeBrief()}<span>{shownSize(size) || "Mixed"}</span>{/snippet}
 {#snippet aligns()}<ChoiceRow label="Text alignment" iconSize={15} items={ALIGNS} selected={shape!.text!.align} onpick={(textAlign) => onchange({ textAlign })} />{/snippet}
 {#snippet alignBrief()}{const align = $derived(ALIGNS.find((a) => a.value === shape!.text!.align))}{#if align?.icon}<Icon name={align.icon} size={15} />{/if}{/snippet}
 {#snippet fits()}<ChoiceRow label="Text fit" items={FITS} selected={shape!.text!.fit} onpick={(textFit) => onchange({ textFit })} />{/snippet}
@@ -286,6 +287,9 @@
 {#snippet formats()}
   <ChoiceRow label={onNotes ? "Note text" : "Text format"} items={onNotes ? NOTE_MARKDOWN : TEXT_MARKDOWN} selected={format} onpick={(v) => onchange({ markdown: v === "markdown" })} />
 {/snippet}
+
+{#snippet formatBrief()}<span>{nameOf(TEXT_MARKDOWN, format)}</span>{/snippet}
+{#snippet codeLines()}<ChoiceRow label="Long lines of code" items={CODE_LINES} selected={code} onpick={(v) => onchange({ wrapCode: v === "wrap" })} />{/snippet}
 
 {#if choice.kind && layout === "bar"}
   {#if shape && choice.onlyShapes}
@@ -334,9 +338,7 @@
   {:else if choice.kind === "line" && choice.texts}
     {const size = $derived(choice.texts.size)}
     <span class="ui-divider"></span>
-    <ChoiceMenu label="Text size" tip={{ label: "Text size", detail: nameOf(SIZES, size) }} items={SIZES} selected={size} onpick={(textSize) => onchange({ textSize })} triggerClass="ui-icon-btn ui-small menu-btn">
-      {#snippet trigger()}{@render sizeLetter(size ?? 24)}<Icon name="chevronDown" size={10} />{/snippet}
-    </ChoiceMenu>
+    <TextSizeMenu value={size} onsize={(textSize) => onchange({ textSize })} />
   {/if}
 {:else if layout === "panel"}
   <StyleGroups {title} {about} {rows} />
@@ -424,11 +426,5 @@
     gap: 1px;
     width: auto !important;
     padding: 0 3px !important;
-  }
-
-  .size {
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    font-weight: 600;
-    line-height: 1;
   }
 </style>

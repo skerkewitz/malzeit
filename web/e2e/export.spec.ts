@@ -390,6 +390,40 @@ test("A Markdown note in an SVG: the bold word is bold text, without the stars",
   ]);
 });
 
+/** Types `text` into the open field, its lines broken with Shift+Enter. */
+async function writeLines(board: Board, text: string): Promise<void> {
+  for (const [i, line] of text.split("\n").entries()) {
+    if (i) await board.page.keyboard.press("Shift+Enter");
+    await board.page.keyboard.type(line);
+  }
+}
+
+test("A code block in an SVG: both lines are monospaced text with their spaces, without backticks", async ({ board }) => {
+  await board.press("n");
+  await board.click(400, 400);
+  await writeLines(board, "```\nif x\n    y\n```");
+  await board.press("Escape");
+  const svg = await exportSvg(board);
+  expect(svg).not.toContain("`");
+  const found = [...svg.matchAll(/<text [^>]*font-family="ui-monospace[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+  expect(found).toEqual(["if x", "    y"]);
+});
+
+test("A cut off line in an SVG: it ends at the edge of the background", async ({ board }) => {
+  await board.press("n");
+  await board.click(400, 400);
+  await writeLines(board, "```\n" + "x".repeat(60) + "\n```");
+  await board.press("Escape");
+  await board.press("v");
+  await board.click(400, 305);
+  await board.style("Cut off").click();
+  const svg = await exportSvg(board);
+  const [, clip] = /<g [^>]*clip-path="url\(#([^)]+)\)"[^>]*>\s*<text [^>]*>x{60}<\/text>/.exec(svg)!;
+  const boxes = [...svg.matchAll(new RegExp(`<clipPath id="${clip}"><rect x="([\\d.]+)" y="[\\d.]+" width="([\\d.]+)"`, "g"))];
+  // One path of that id, from the note's padding to the other side's.
+  expect(boxes.map((m) => [Number(m[1]), Number(m[2])])).toEqual([[316, 168]]);
+});
+
 test("A Markdown shape in an SVG: the word is bold text in the middle of the rectangle, without stars", async ({ board, page }) => {
   await board.press("r");
   await board.drag([[300, 300], [500, 400]]);
