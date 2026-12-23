@@ -130,6 +130,9 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
   and shows monospaced on a background; a language after the first fence is not shown. Lines too long for
   the object wrap, or are cut off with `"cutCode": true`. Give code a wide note, or a `text`, which never
   wraps.
+- With `"markdown": true` a text may also hold a table as on GitHub: `| Who | What |`, below it `|---|---|`, then
+  the rows. `:-:` centres a column and `--:` aligns it right. Leave an empty line after it, or the next line becomes
+  a row. Give three columns or more a wide note, or the text gets small.
 - A connector sticks to what its ends name and follows it. It takes the sides that face each other;
   `fx` and `fy` choose another place, from 0, 0 (top left) to 1, 1. An end cannot stick to a connector or
   to handwriting.
@@ -147,5 +150,6 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 
 - Text on a connector in another colour than its line.
 - Icons: put a simple one together from small shapes and lines, and group them.
-- Tables and swimlanes: large rectangles added first, as a background. Offer to lock it.
+- Swimlanes, and tables with other objects in their cells: large rectangles added first, as a background. Offer
+  to lock it. A table of words is Markdown, see above.
 - Turned text, text aligned right, shapes without an outline, and elbows with round corners.
