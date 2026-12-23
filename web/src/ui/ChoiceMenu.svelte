@@ -23,7 +23,7 @@
     /** What the button chooses, with the current choice. */
     tip: Tip;
     items?: readonly Choice<T>[];
-    /** The choices under headings, in place of `items`: the first two side by side, the last below. */
+    /** The choices under headings, in place of `items`: the first two side by side, the others below. */
     groups?: readonly ChoiceGroup<T>[];
     selected: T | null;
     onpick: (value: T) => void;
@@ -83,7 +83,7 @@
     column-gap: 4px;
   }
 
-  .group:nth-child(3) {
+  .group:nth-child(n + 3) {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;

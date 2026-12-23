@@ -143,7 +143,7 @@ export function rewidened(object: BoardObject, width: number): BoardObject {
  * anything else is left as it is (shape-tools spec, "Change a shape's kind"). The rounded box is
  * a rectangle with ROUNDED_RADIUS, unless it is a rectangle with round corners already; every
  * other plain entry has sharp corners (ADR-6HVT8MTV). An entry with a meaning gives its form and is
- * kept as the meaning; a plain one takes the meaning away (shape-meanings spec). Square and Circle make both sides the shorter
+ * kept as the meaning; a plain one takes the meaning away (shape-meanings spec). Square, Circle and the double circle make both sides the shorter
  * one, about the centre, and keep the proportions; the other rectangles and the ellipse
  * do not keep them; the other kinds leave that as it is ("Square or Circle for a selected
  * shape"). */
