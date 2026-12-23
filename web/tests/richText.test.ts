@@ -248,7 +248,7 @@ describe("tables", () => {
 
   it("finds the link in the cell under the point, also in the second column", () => {
     const l = layout("|a|b|\n|-|-|\n|[x](https://a.example/)|[y](https://b.example/)|", 200);
-    const placed = { layout: l, x: 100, top: 100 };
+    const placed = { layout: l, family: undefined, x: 100, top: 100 };
     const [x, y] = l.lines[1].runs;
     const at = 100 + l.lines[1].top + 5;
     expect(linkAt(placed, 100 + x.x + 1, at)?.href).toBe("https://a.example/");
