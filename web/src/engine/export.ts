@@ -2,6 +2,7 @@
 // the board's own drawing code, and an SVG written from the same geometry, with each Mermaid
 // diagram as the SVG Mermaid drew.
 import type { Box } from "./box";
+import { opacityOf, opaque } from "./color";
 import { fitInto, withRootAttributes } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
@@ -94,6 +95,7 @@ class SvgPainter implements Painter {
   readonly defs: string[] = [];
   readonly body: string[] = [];
   private papers = 0;
+  private throughs = 0;
 
   constructor(
     private readonly ascent: Ascent,
@@ -105,8 +107,8 @@ class SvgPainter implements Painter {
    * such. */
   path(segs: readonly Seg[], { fill, line, as }: Paint): void {
     const dash = line?.dash?.length ? ` stroke-dasharray="${line.dash.map(n).join(" ")}"` : "";
-    const stroke = line ? ` stroke="${attr(line.color)}" stroke-width="${n(line.width)}" stroke-linecap="round" stroke-linejoin="round"${dash}` : "";
-    const paint = `fill="${fill ? attr(fill) : "none"}"${stroke}`;
+    const stroke = line ? ` ${colored("stroke", line.color)} stroke-width="${n(line.width)}" stroke-linecap="round" stroke-linejoin="round"${dash}` : "";
+    const paint = `${fill ? colored("fill", fill) : 'fill="none"'}${stroke}`;
     if (as?.kind === "rect") this.body.push(`<rect ${boxAttributes(as.box)} ${paint}/>`);
     else if (as?.kind === "ellipse") {
       const { x, y, w, h } = as.box;
@@ -115,7 +117,13 @@ class SvgPainter implements Painter {
   }
 
   dot(x: number, y: number, radius: number, color: string): void {
-    this.body.push(`<circle cx="${n(x)}" cy="${n(y)}" r="${n(radius)}" fill="${attr(color)}"/>`);
+    this.body.push(`<circle cx="${n(x)}" cy="${n(y)}" r="${n(radius)}" ${colored("fill", color)}/>`);
+  }
+
+  faded(opacity: number, _box: Box, draw: (painter: Painter) => void): void {
+    if (opacity < 1) this.body.push(`<g opacity="${n(opacity)}">`);
+    draw(this);
+    if (opacity < 1) this.body.push("</g>");
   }
 
   paper(box: Box, color: string): void {
@@ -125,14 +133,25 @@ class SvgPainter implements Painter {
           '<feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.18"/></filter>',
       );
     }
-    this.body.push(`<rect ${boxAttributes(box)} fill="${attr(color)}" filter="url(#note-shadow)"/>`);
+    if (opacityOf(color) === 1) {
+      this.body.push(`<rect ${boxAttributes(box)} ${colored("fill", color)} filter="url(#note-shadow)"/>`);
+      return;
+    }
+    // The shadow alone, cut out where the paper is, and then the paper.
+    if (this.throughs++ === 0) {
+      this.defs.push(
+        '<filter id="note-shadow-around" x="-20%" y="-20%" width="140%" height="140%">' +
+          '<feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.18"/><feComposite in2="SourceAlpha" operator="out"/></filter>',
+      );
+    }
+    this.body.push(`<rect ${boxAttributes(box)} fill="${opaque(color)}" filter="url(#note-shadow-around)"/>`, `<rect ${boxAttributes(box)} ${colored("fill", color)}/>`);
   }
 
   text(block: TextBlock): void {
     const { lines, x, size, color, centred, within } = block;
     const clip = within ? this.clip(within) : "";
     const placed = lines.map((t, i) => ({ text: t, x, y: glyphTop(block, i) + this.ascent(size) }));
-    this.body.push(...textGroup(`fill="${attr(color)}"${centred ? ' text-anchor="middle"' : ""}${clip}`, size, placed));
+    this.body.push(...textGroup(`${colored("fill", color)}${centred ? ' text-anchor="middle"' : ""}${clip}`, size, placed));
   }
 
   /** One `text` element per run, each with its own font, in a group that carries the colour. */
@@ -140,7 +159,7 @@ class SvgPainter implements Painter {
     const shown = runs.filter((r) => r.text !== "");
     if (shown.length === 0) return;
     this.body.push(
-      `<g fill="${attr(color)}"${within ? this.clip(within) : ""} font-family="${attr(FONT_FAMILY)}">`,
+      `<g ${colored("fill", color)}${within ? this.clip(within) : ""} font-family="${attr(FONT_FAMILY)}">`,
       ...shown.map((r) => {
         const font = `${r.font.bold ? ' font-weight="bold"' : ""}${r.font.italic ? ' font-style="italic"' : ""}${r.font.mono ? ` font-family="${attr(MONO_FAMILY)}"` : ""}`;
         const element = `<text x="${n(r.middle ?? r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size))}" font-size="${n(r.size)}"${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
@@ -188,6 +207,13 @@ class SvgPainter implements Painter {
     const inner = boxAttributes({ x: at.x - o.x, y: at.y - o.y, w: at.w, h: at.h });
     this.body.push(`<svg ${boxAttributes(o)} overflow="hidden"><image ${inner} preserveAspectRatio="none" xlink:href="${dataUrl(picture)}"/></svg>`);
   }
+}
+
+/** The attributes that paint with `color`, its opacity apart: programs that know only SVG 1.1 read no
+ * "#rrggbbaa". */
+function colored(what: "fill" | "stroke", color: string): string {
+  const opacity = opacityOf(color);
+  return `${what}="${attr(opaque(color))}"${opacity < 1 ? ` ${what}-opacity="${n(opacity)}"` : ""}`;
 }
 
 function boxAttributes({ x, y, w, h }: Box): string {

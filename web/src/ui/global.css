@@ -188,6 +188,11 @@ body {
   box-shadow: var(--ui-edge);
 }
 
+/* What shows through: a chequered ground under `--ui-through`. */
+.ui-checked {
+  background: var(--ui-through), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 8px 8px;
+}
+
 /* No fill: a white swatch crossed out. */
 .ui-color.ui-none {
   background: linear-gradient(to top right, transparent calc(50% - 1px), var(--ui-error) calc(50% - 1px), var(--ui-error) calc(50% + 1px), transparent calc(50% + 1px)), #fff;

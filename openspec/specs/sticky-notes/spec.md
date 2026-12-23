@@ -63,9 +63,8 @@ text SHALL reach outside the note.
 malzeit SHALL offer six note colours in place of the line colours while the note tool is active
 and while only notes are selected (where, see "Style in the inspector" in `inspector` and "What
 the quick bar holds" in `quick-bar`): yellow `#ffec99`, orange `#ffd8a8`, pink `#fcc2d7`, purple
-`#d0bfff`, blue `#a5d8ff` and green `#b2f2bb`. Yellow SHALL be selected when the page loads. No
-widths SHALL be offered for notes. The text in a note SHALL be dark (`#1e1e1e`) in every note
-colour.
+`#d0bfff`, blue `#a5d8ff` and green `#b2f2bb`, and all others behind a button (see "The palette" in
+`drawing-style`). Yellow SHALL be selected when the page loads. No widths SHALL be offered for notes.
 
 #### Scenario: Pick a note colour
 - **WHEN** the note tool is active and the user clicks pink in the inspector, then places a note
@@ -119,3 +118,11 @@ text. Its body text SHALL be at most as large as a plain note's; headings may be
 #### Scenario: A Markdown note is aligned left
 - **WHEN** the user writes "a" and "longer line" on two lines of a new note and presses Escape
 - **THEN** both lines start at the same distance from the note's left edge
+
+### Requirement: Text on a dark note
+The text in a note SHALL be dark (`#1e1e1e`), and white on a dark colour, also while it is written. A see-through
+colour SHALL count as it looks on white.
+
+#### Scenario: A dark note
+- **WHEN** a note with the text "API" is selected and the user types `#5f3dc4` into the picker's Hex
+- **THEN** the note is dark violet and its text is white, and dark again after the user picks yellow

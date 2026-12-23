@@ -284,6 +284,7 @@ export function layoutRich(text: RichText, w: number, h: number, size: number, f
 
 /** The background of inline code: the text's colour, faint. */
 export const CODE_BACKGROUND = "#00000014";
+const CODE_BACKGROUND_ON_DARK = "#ffffff33";
 
 /**
  * Draws a placed text in `color`. Text sticking out of `within` is cut off; markers, boxes and
@@ -298,7 +299,7 @@ export function drawRich(painter: Painter, { layout, x, top, within }: PlacedTex
     const shown = y + line.height <= bottom + 1e-6;
     if (shown && line.marker) drawMarker(painter, line.marker, x, y, size, color, runs);
     for (const run of line.runs) {
-      if (run.code && shown) painter.path(polySegs(boxCorners(x + run.x - 0.15 * size, y + 0.1 * line.height, run.width + 0.3 * size, 0.8 * line.height), true), { fill: CODE_BACKGROUND });
+      if (run.code && shown) painter.path(polySegs(boxCorners(x + run.x - 0.15 * size, y + 0.1 * line.height, run.width + 0.3 * size, 0.8 * line.height), true), { fill: color === "#ffffff" ? CODE_BACKGROUND_ON_DARK : CODE_BACKGROUND });
       if (run.text.trim() !== "") runs.push({ text: run.text, x: x + run.x, top: y, size, font: run.font, ...(run.link ? { link: run.link } : {}), ...(line.centred && line.runs.length === 1 ? { middle: x + run.x + run.width / 2 } : {}) });
       if (run.strike && shown) underline(painter, x + run.x, y, run.width, size, STRIKE_AT, color);
       if (run.link && shown) underline(painter, x + run.x, y, run.width, size, UNDERLINE_AT, color);

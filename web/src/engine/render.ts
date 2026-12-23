@@ -1,5 +1,6 @@
 // Draws board objects on a 2D context whose transform maps canvas units (ADR-6HKC2RSF).
 import type { Box } from "./box";
+import { opacityOf, opaque } from "./color";
 import type { Writing } from "./connectorText";
 import { fitInto } from "./mermaid";
 import { definitionOf } from "./objects";
@@ -22,6 +23,19 @@ export function sizeOf(image: CanvasImageSource): [number, number] {
   return [typeof width === "number" ? width : width.baseVal.value, typeof height === "number" ? height : height.baseVal.value];
 }
 const SOLID: number[] = [];
+
+let sheet: CanvasRenderingContext2D | null = null;
+
+/** An empty canvas of at least `w` by `h` pixels for `faded`, the same one every time: what is
+ * faded holds nothing faded itself. */
+function sheetOf(w: number, h: number): CanvasRenderingContext2D {
+  sheet ??= document.createElement("canvas").getContext("2d")!;
+  const { canvas } = sheet;
+  if (canvas.width < w || canvas.height < h) Object.assign(canvas, { width: Math.max(canvas.width, w), height: Math.max(canvas.height, h) });
+  sheet.setTransform(1, 0, 0, 1, 0, 0);
+  sheet.clearRect(0, 0, w, h);
+  return sheet;
+}
 
 /** Draws `o`. `withoutText` leaves out the text that is being written in the field; `look` says what each diagram shows and `picture` what each image shows, a grey box
  * without them. At `zoom`, a frame's title and line are as large on screen as at 100%. */
@@ -71,17 +85,52 @@ class CanvasPainter implements Painter {
     ctx.fill();
   }
 
+  /** Drawn on a canvas of its own as large as the part in view, then put on this one. */
+  faded(opacity: number, box: Box, draw: (painter: Painter) => void): void {
+    if (opacity >= 1) {
+      draw(this);
+      return;
+    }
+    const { ctx } = this;
+    const { a: scale, e, f } = ctx.getTransform();
+    const left = Math.max(0, Math.floor(box.x * scale + e) - 1);
+    const top = Math.max(0, Math.floor(box.y * scale + f) - 1);
+    const w = Math.min(ctx.canvas.width, Math.ceil((box.x + box.w) * scale + e) + 1) - left;
+    const h = Math.min(ctx.canvas.height, Math.ceil((box.y + box.h) * scale + f) + 1) - top;
+    if (w <= 0 || h <= 0) return;
+    const sheet = sheetOf(w, h);
+    sheet.setTransform(scale, 0, 0, scale, e - left, f - top);
+    draw(new CanvasPainter(sheet, this.pixel, this.look, this.picture));
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha *= opacity;
+    ctx.drawImage(sheet.canvas, 0, 0, w, h, left, top, w, h);
+    ctx.restore();
+  }
+
   paper({ x, y, w, h }: Box, color: string): void {
     const { ctx } = this;
+    const through = opacityOf(color) < 1;
     // Shadows are in device pixels and ignore the transform: scale them by hand.
     const scale = ctx.getTransform().a;
     ctx.save();
+    if (through) {
+      // Only around the paper: everything but the paper is left to draw on.
+      const far = 40;
+      ctx.beginPath();
+      ctx.rect(x - far, y - far, w + 2 * far, h + 2 * far);
+      ctx.rect(x, y, w, h);
+      ctx.clip("evenodd");
+    }
     ctx.shadowColor = "rgba(0, 0, 0, 0.18)";
     ctx.shadowBlur = 6 * scale;
     ctx.shadowOffsetY = 2 * scale;
-    ctx.fillStyle = color;
+    ctx.fillStyle = opaque(color);
     ctx.fillRect(x, y, w, h);
     ctx.restore();
+    if (!through) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
   }
 
   text(block: TextBlock): void {

@@ -46,7 +46,7 @@ The toolbar stays short, and a sketch that needs many boxes of one kind needs on
 **The active tool's choices in a row below the toolbar.** While the pen, the shape tool or the
 connector tool is active, a second row hangs centred below the toolbar, in the look of a
 floating panel, with that tool's choices all visible: the shapes; Line, Arrow, the three
-routes for new connectors and the words for arrows; the pen's six colours, its width and the recognition switch. One
+routes for new connectors and the words for arrows; the pen's six colours with a button for all others, its width and the recognition switch. One
 click picks, the chosen ones look pressed, and the row goes away with another tool. The small
 arrow beside the pen, shape and connector buttons picks the tool and so opens its row; it
 opens no menu. The row is a shortcut to the inspector's tool section, which stays the full
@@ -74,8 +74,12 @@ the place of the active tool's row until a type is picked or the row is closed, 
 as it is. `M` adds a flowchart at once, since a key that is learned should not open a choice.
 
 A choice of one value out of a few in the quick bar, such as the shape kind, the fill or the line
-colour, is a button that opens a small menu below it (above it when there is no room below) and
-closes after the pick. The line colour's button shows the colour as a ring and sits right after
+colour, is a button that opens a small panel below it (above it when there is no room below) and
+closes after the pick. A colour's panel is the palette: three rows of six colours, the ones used
+last, and Custom… for the picker, which takes the palette's place. A pick from the palette is one
+click. The picker stays open for several tries, the board follows, and closing it makes one change
+of them. Where a few colours stand side by side, one more button after them opens the same palette;
+it shows the colour in use when that is none of the few. The line colour's button shows the colour as a ring and sits right after
 the fill, whose button shows a filled square, so the two are told apart at a glance. The pen's
 row keeps its six colours side by side, since it is there to show all choices at once, and a
 note's quick bar keeps the note colours side by side too: that bar is short, and a note's colour
@@ -223,9 +227,12 @@ Build it from the shared components in `web/src/ui/`, so that it behaves like th
 - `ChoiceRow.svelte` is a choice of one value out of a few with all of them in sight, as segments,
   swatches or loose icons. `ChoiceMenu.svelte` is the same choice behind one button. Both take a list
   of `Choice`; the lists of colours, shapes, heads and the other styles are in `styleLists.ts`.
+- `ColorMenu.svelte` is the button of a colour with its palette and picker, and `ColorChoice.svelte` a
+  few colours side by side with that button after them. Every choice of a colour is one of the two.
 - `Popup.svelte` is whatever drops from a button, such as a menu or the width. It decides whether it
   opens below or above, closes on Escape and on a press elsewhere, and moves through a menu's items
-  with the arrow keys.
+  with the arrow keys. With `floating` it lies over the page, for a button inside a panel that would
+  cut it off, such as the inspector.
 - `Dialog.svelte` is a modal dialog: its title, its opening and closing, and the answer Escape gives.
 
 Every control gets a tooltip, never a `title`: `tip` on a `Button`, and `{@attach tooltip(…)}` from

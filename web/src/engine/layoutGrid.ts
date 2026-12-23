@@ -3,14 +3,15 @@
 // for drawing, for snapping and for the tests alike.
 import { isStep } from "./grid";
 import { COLORS } from "./palette";
-import { isLineColor, isNumber, isRecord } from "./objects/checks";
+import { colorIn, opaque } from "./color";
+import { isNumber, isRecord } from "./objects/checks";
 
 export type GridKind = "squares" | "columns" | "rows";
 /** Stretch fills the frame less the margins; start is left or top, end right or bottom. */
 export type GridAlign = "stretch" | "start" | "center" | "end";
 
 interface GridLook {
-  /** One of the six line colours (drawing-style spec). */
+  /** Any colour, "#rrggbb"; what it lets through is `opacity`. */
   color: string;
   /** From 0 to 1. */
   opacity: number;
@@ -68,8 +69,9 @@ const isLength = (v: unknown): v is number => isNumber(v) && v >= 0 && v <= MAX_
 /** A clean copy of `raw` as a layout grid, or null when it is none malzeit draws. */
 export function checkedGrid(raw: unknown): LayoutGrid | null {
   if (!isRecord(raw)) return null;
-  const { kind, color, opacity, hidden } = raw;
-  if (!isLineColor(color) || !isNumber(opacity) || opacity < 0 || opacity > 1) return null;
+  const { kind, opacity, hidden } = raw;
+  const color = colorIn(raw.color);
+  if (!color || color !== opaque(color) || !isNumber(opacity) || opacity < 0 || opacity > 1) return null;
   if (hidden !== undefined && typeof hidden !== "boolean") return null;
   const look: GridLook = { color, opacity, ...(hidden && { hidden: true as const }) };
   if (kind === "squares") {

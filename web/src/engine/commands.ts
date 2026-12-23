@@ -2,6 +2,7 @@
 // or null when there is nothing to do, as tidy.ts does. The engine runs what they return as one
 // step (`run` in engine.ts), so a new command is a function here and a key or a method there.
 // Locked objects are left as they are (arranging spec, "Locked objects stay as they are").
+import { colorIn } from "./color";
 import { placesOf, type Change, type Op } from "./board";
 import { isFrame, withContents } from "./frames";
 import { gridOf, isObject } from "./grid";
@@ -9,15 +10,18 @@ import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { withConnectorText } from "./connectorText";
-import { FILL_PATTERN, grown, isShapeEntry, OUTLINE_STYLES, TEXT_SIZES } from "./shapes";
-import { COLORS, NOTE_COLORS, realigned, reconnected, recoloured, refilled, refitted, rekept, remarked, reoutlined, reradiused, reshaped, retextSized, rewidened, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
+import { grown, isShapeEntry, OUTLINE_STYLES, TEXT_SIZES } from "./shapes";
+import { realigned, reconnected, recoloured, refilled, refitted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
 import type { BoardEntry, BoardObject, OutlineStyle, ShapeEntry, TextAlign, TextFit } from "./types";
 
 /** What a change of style sets; what is left out stays. Values an object cannot take leave it
  * as it is. */
 export interface StyleChanges {
+  /** The colour of lines, outlines and text. */
   color?: string;
+  /** The colour of notes. */
+  noteColor?: string;
   width?: number;
   /** null for no fill. */
   fill?: string | null;
@@ -35,9 +39,11 @@ export interface StyleChanges {
   keepRatio?: boolean;
 }
 
-function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
-  const { color, width, fill, outline, shapeKind, radius, connector, textSize, textFit, textAlign, markdown, keepRatio } = changes;
+/** `o` after `changes`, also for showing a style before it is one. */
+export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
+  const { color, noteColor, width, fill, outline, shapeKind, radius, connector, textSize, textFit, textAlign, markdown, keepRatio } = changes;
   let out = color === undefined ? o : recoloured(o, color);
+  if (noteColor !== undefined) out = repapered(out, noteColor);
   if (width !== undefined) out = rewidened(out, width);
   if (fill !== undefined) out = refilled(out, fill);
   if (outline !== undefined) out = reoutlined(out, outline);
@@ -57,14 +63,12 @@ function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
  * alignment and Keep proportions belong to the objects they are set on, and no new object starts
  * with them. */
 export function styleAfter(style: Style, changes: StyleChanges, forNotes: boolean): Style {
-  const { color, width, fill, outline, shapeKind, connector, textSize, markdown } = changes;
+  const { width, fill, outline, shapeKind, connector, textSize, markdown } = changes;
   const next: Style = { ...style };
-  // The two lists share no value, so the colour says which one it is.
-  if (NOTE_COLORS.some((c) => c.value === color)) next.noteColor = color!;
-  else if (COLORS.some((c) => c.value === color)) next.color = color!;
+  next.color = colorIn(changes.color) ?? style.color;
+  next.noteColor = colorIn(changes.noteColor) ?? style.noteColor;
   if (width !== undefined) next.width = widthOf(width) ?? style.width;
-  if (fill === null) next.fill = null;
-  else if (fill !== undefined && FILL_PATTERN.test(fill)) next.fill = fill.toLowerCase();
+  next.fill = fill === null ? null : (colorIn(fill) ?? style.fill);
   if (OUTLINE_STYLES.some((o) => o.value === outline)) next.outline = outline!;
   if (shapeKind !== undefined && isShapeEntry(shapeKind)) next.shapeKind = shapeKind;
   if (connector !== undefined) next.connector = { ...style.connector, ...connector };
@@ -115,19 +119,22 @@ export interface FrameChanges {
 }
 
 /** Gives the frames `ids` a name or a grid (frames spec). An empty name is none. */
-export function reframe(objects: readonly BoardObject[], ids: ReadonlySet<string>, { name, grids }: FrameChanges): Op | null {
+export function reframe(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: FrameChanges): Op | null {
+  return updated(objects, ids, (before) => reframed(before, changes));
+}
+
+/** `o` after `changes` when it is a frame. */
+export function reframed(o: BoardObject, { name, grids }: FrameChanges): BoardObject {
+  if (!isFrame(o)) return o;
   const text = name?.trim().slice(0, MAX_FRAME_NAME);
-  return updated(objects, ids, (before) => {
-    if (!isFrame(before)) return before;
-    const after = { ...before };
-    if (text) after.name = text;
-    if (grids) {
-      const checked = checkedGrids({ grids });
-      if (checked?.length) after.grids = checked;
-      else if (checked) delete after.grids;
-    }
-    return after;
-  });
+  const after = { ...o };
+  if (text) after.name = text;
+  if (grids) {
+    const checked = checkedGrids({ grids });
+    if (checked?.length) after.grids = checked;
+    else if (checked) delete after.grids;
+  }
+  return after;
 }
 
 /** Adds `added` on top of the board. */
