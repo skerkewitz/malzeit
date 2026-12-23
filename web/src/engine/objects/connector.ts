@@ -3,6 +3,7 @@ import { opacityOf, opaque } from "../color";
 import { around, boxOf, distanceToBox, distanceToPolyline, pointInLoop } from "../box";
 import { connectorDash, geometryOf } from "../connectorPath";
 import { CONNECTOR_TEXT_SIZE, connectorTexts, labelCorners } from "../connectorText";
+import { kindName } from "../kindNames";
 import { isHeadShape } from "../palette";
 import { polySegs } from "../path";
 import { drawRich } from "../richText";
@@ -168,5 +169,6 @@ export const connector: ObjectDefinition<ConnectorObject> = {
   holdsEnds: false,
   keepsRatio: false,
   opens: false,
+  name: (o) => kindName(o.startHead || o.endHead ? "arrow" : "line"),
   words: (o) => PLACES.flatMap((place) => o[place] ?? []).join("\n"),
 };

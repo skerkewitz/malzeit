@@ -31,8 +31,7 @@
     choice,
     layout,
     colorMenu = false,
-    title = "",
-    about = "",
+    heading,
     onchange,
     onpreview,
   }: {
@@ -40,9 +39,8 @@
     layout: "bar" | "panel";
     /** The line colour as one button, for the quick bar; note colours stay swatches. */
     colorMenu?: boolean;
-    /** The panel's heading, and what it is about, such as "2 objects". */
-    title?: string;
-    about?: string;
+    /** What stands above the panel's groups; the bar has none. */
+    heading?: Snippet;
     /** What the user picked. */
     onchange: (changes: StyleChanges) => void;
     /** Shows a style on the objects while the width control is dragged or the colour picker is open;
@@ -340,8 +338,8 @@
     <span class="ui-divider"></span>
     <TextSizeMenu value={size} onsize={(textSize) => onchange({ textSize })} />
   {/if}
-{:else if layout === "panel"}
-  <StyleGroups {title} {about} {rows} />
+{:else if heading}
+  <StyleGroups {heading} {rows} />
 {/if}
 
 <style>

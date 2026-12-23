@@ -1,6 +1,7 @@
 // An image: the box its picture is drawn into (picture.ts holds the pictures), and how the picture
 // sits in it: Fill, Fit or Crop (images spec, "How a picture sits in its box").
 import type { Box, Transform } from "../box";
+import { kindName } from "../kindNames";
 import { isPictureName } from "../picture";
 import type { ImageFit, ImageObject } from "../types";
 import { boxed } from "./boxed";
@@ -80,5 +81,6 @@ export const image: ObjectDefinition<ImageObject> = {
   look: "own",
   keepsRatio: false,
   opens: false,
+  name: () => kindName("image"),
   words: () => "",
 };

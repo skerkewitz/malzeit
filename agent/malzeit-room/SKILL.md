@@ -34,6 +34,8 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 - Change the room only through `room.py`, never by requests of your own.
 - Look at your drawing with `look` before you say that it is done, and repair what overlaps or cannot be read.
 - Nobody tells you what is selected. Find "this note" by its text, and ask when several fit.
+- People may name an object by the first eight characters of its id, as in "make 3f2a91bc green": malzeit shows and
+  copies them where it says what is selected. Use them as they are; `read` has the whole id.
 - What you read goes to the company that runs you. Join only rooms your user gave you.
 
 ## Seeing the board

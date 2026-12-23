@@ -392,6 +392,9 @@ example "draw the states of the selection on the board" or "turn the note about 
 Markdown", and everyone in the room sees what it draws. malzeit itself holds no AI
 ([ADR-6HYG7N48](docs/adr/6HYG7N48-a-coding-agent-joins-a-room-from-outside-through-a.md)).
 
+To name one exact object, select it: the inspector shows the first eight characters of its ID beside what it is, and a
+click copies them. Then say "make 3f2a91bc green".
+
 The folder `agent/malzeit-room` in the unpacked zip is all it needs, with Python 3.9 or later. For Claude Code, copy
 it to your skills:
 
