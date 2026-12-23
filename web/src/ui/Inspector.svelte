@@ -43,7 +43,9 @@
   import ImageFields from "./ImageFields.svelte";
   import PeopleRow from "./PeopleRow.svelte";
   import { editSource, type SourceEditing } from "./sourceEditing";
+  import SelectionHeading from "./SelectionHeading.svelte";
   import StyleControls from "./StyleControls.svelte";
+  import StyleGroups from "./StyleGroups.svelte";
   import { objectsStyle, toolStyle } from "./styleChoice";
 
   let {
@@ -178,6 +180,12 @@
   {/if}
 {/snippet}
 
+{#snippet selectionHeading()}<SelectionHeading objects={selected} locked={es.selection.locked} />{/snippet}
+
+{#snippet toolHeading()}
+  <h3 class="ui-title">{TOOL_LABELS[es.tool]} <span class="muted">New objects</span></h3>
+{/snippet}
+
 {#snippet linkRow(id: string, link: string, label: string, tip: string)}
   <div class="link">
     <input {id} class="ui-field" readonly value={link} aria-label={label} onfocus={(e) => e.currentTarget.select()} />
@@ -204,28 +212,21 @@
 
     <div class="sections">
       {#if es.selection.locked}
+        <StyleGroups heading={selectionHeading} rows={[]} />
         <section>
-          <div class="heading">
-            <h3 class="ui-title">Locked</h3>
-            <span class="muted">{count === 1 ? "1 object" : `${count} objects`}</span>
-          </div>
           <Button class="ui-button" tip={{ label: "Unlock", key: KEYS.lock }} icon="unlock" iconSize={14} text="Unlock" onclick={() => engine.arrange("unlock")} takesFocus />
           <p class="ui-hint">Locked objects stay as they are until you unlock them.</p>
         </section>
       {:else if count > 0}
-        {#if selectionStyle.kind || selectionStyle.keepRatio}
-          <StyleControls
-            choice={selectionStyle}
-            layout="panel"
-            title="Selection"
-            about={count === 1 ? "1 object" : `${count} objects`}
-            onchange={(changes) => engine.applyStyle(changes)}
-            onpreview={(changes) => engine.previewStyle(changes)}
-          />
-        {/if}
+        <StyleControls
+          choice={selectionStyle}
+          layout="panel"
+          heading={selectionHeading}
+          onchange={(changes) => engine.applyStyle(changes)}
+          onpreview={(changes) => engine.previewStyle(changes)}
+        />
         {#if frame}
           <section>
-            <h3 class="ui-title">Frame</h3>
             <FrameFields {engine} {frame} />
           </section>
         {/if}
@@ -282,7 +283,7 @@
           </section>
         {:else if image}
           <section>
-            <h3 class="ui-title">Image</h3>
+            <h3 class="ui-title">Details</h3>
             <ImageFields {engine} {image} />
           </section>
         {:else if strokes}
@@ -301,7 +302,7 @@
         {/if}
       {:else}
         {#if newStyle.kind}
-          <StyleControls choice={newStyle} layout="panel" title={TOOL_LABELS[es.tool]} about="New objects" onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
+          <StyleControls choice={newStyle} layout="panel" heading={toolHeading} onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
         {/if}
         {#if inRoom}
           <section>
@@ -415,15 +416,9 @@
     border-bottom: 1px solid var(--ui-line);
   }
 
-  .heading {
-    display: flex;
-    margin-bottom: 2px;
-    align-items: baseline;
-    justify-content: space-between;
-  }
-
-  .heading .muted {
-    font-size: var(--ui-small);
+  h3 .muted {
+    margin-left: 4px;
+    font-weight: 400;
   }
 
   /* Quiet: the accent only in the text, until the pointer is on it. */

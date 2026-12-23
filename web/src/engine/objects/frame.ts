@@ -1,6 +1,7 @@
 // A frame: a named area that holds objects (frames.ts says which). Its title stands above it and
 // is as large on the screen at every zoom.
 import { distanceToPolyline } from "../box";
+import { kindName } from "../kindNames";
 import type { Painter, TextBlock } from "../painter";
 import { checkedGrids } from "../layoutGrid";
 import { polySegs } from "../path";
@@ -68,5 +69,6 @@ export const frame: ObjectDefinition<FrameObject> = {
   holdsEnds: true,
   keepsRatio: false,
   opens: true,
+  name: () => kindName("frame"),
   words: (o) => o.name,
 };

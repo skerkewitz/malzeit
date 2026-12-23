@@ -1,4 +1,5 @@
 // A Mermaid diagram: its source, and the box its drawing is fitted into.
+import { diagramName } from "../kindNames";
 import { MAX_SOURCE } from "../mermaid";
 import type { MermaidObject } from "../types";
 import { boxed } from "./boxed";
@@ -16,5 +17,6 @@ export const mermaid: ObjectDefinition<MermaidObject> = {
   look: "own",
   keepsRatio: true,
   opens: true,
+  name: (o) => diagramName(o.source),
   words: (o) => o.source,
 };

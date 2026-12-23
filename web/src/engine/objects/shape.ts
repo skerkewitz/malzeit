@@ -2,7 +2,7 @@
 // kinds).
 import { colorIn, opacityOf, opaque } from "../color";
 import { around, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
-import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, isFilled, isFormMeaning, isShapeKind, shapeFormatted, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout } from "../shapes";
+import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isShapeKind, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout } from "../shapes";
 import type { Painter } from "../painter";
 import { drawRich, type PlacedText } from "../richText";
 import { LINE_HEIGHT } from "../text";
@@ -131,5 +131,6 @@ export const shape: ObjectDefinition<ShapeObject> = {
   holdsEnds: true,
   keepsRatio: false,
   opens: true,
+  name: (o) => shapeName(entryOf(o)),
   words: (o) => o.text ?? "",
 };

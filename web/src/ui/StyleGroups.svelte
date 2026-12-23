@@ -1,12 +1,14 @@
 <script lang="ts">
   // The inspector's style rows in their groups (inspector spec, "Groups in the inspector"). The heading of
   // a group is a button that collapses it and then shows its values; a group of one row has its heading as
-  // the row's label and stays open. "Collapse all" beside the title reaches every group.
+  // the row's label and stays open. "Collapse all" in the heading above them reaches every group.
+  import type { Snippet } from "svelte";
   import Button from "./Button.svelte";
   import Icon from "./Icon.svelte";
   import { inGroups, isCollapsed, setCollapsed, type StyleRow } from "./inspectorGroups.svelte";
+  import { ownKeys } from "./keepFocus";
 
-  let { title, about, rows }: { title: string; /** What the title is about, such as "2 objects". */ about: string; rows: readonly StyleRow[] } = $props();
+  let { heading, rows }: { /** What the settings are for. */ heading: Snippet; rows: readonly StyleRow[] } = $props();
 
   let groups = $derived(inGroups(rows));
   let folding = $derived(groups.filter((g) => g.rows.length > 1));
@@ -20,17 +22,11 @@
     if (field instanceof HTMLInputElement && root?.contains(field)) field.blur();
     setCollapsed(on, group);
   }
-
-  /** Enter and Space press the button and do not reach the board. */
-  function ownKeys(e: KeyboardEvent): void {
-    if (e.key === "Enter" || e.key === " ") e.stopPropagation();
-  }
 </script>
 
 <section bind:this={root}>
   <div class="heading">
-    <h3 class="ui-title">{title}</h3>
-    <span class="about">{about}</span>
+    {@render heading()}
     {#if folding.length}
       <Button class="all" text={allCollapsed ? "Expand all" : "Collapse all"} tip={{ label: allCollapsed ? "Expand all groups" : "Collapse all groups" }} onclick={() => fold(!allCollapsed)} onkeydown={ownKeys} />
     {/if}
@@ -81,13 +77,14 @@
     padding: 8px 8px 6px 12px;
   }
 
-  .about {
-    color: var(--ui-text-3);
-    font-size: var(--ui-small);
+  /* A long name takes a second line; what stands beside it keeps its width. */
+  .heading :global(h3) {
+    flex: 1;
+    min-width: 0;
   }
 
   .heading :global(.all) {
-    margin-left: auto;
+    flex: none;
     padding: 2px 4px;
     border: 0;
     border-radius: 4px;

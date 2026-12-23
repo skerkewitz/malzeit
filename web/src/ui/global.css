@@ -302,6 +302,16 @@ body {
   font-weight: 600;
 }
 
+/* For screen readers only. */
+.ui-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* A text field in a panel. */
 .ui-field {
   box-sizing: border-box;
