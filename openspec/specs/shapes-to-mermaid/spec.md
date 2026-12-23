@@ -46,8 +46,7 @@ frame SHALL become a subgraph; an empty one only when an arrow is at it.
 ### Requirement: The source
 The same objects SHALL give the same source: boxes in reading order, then arrows, then colours. The direction
 SHALL be left to right when most arrows go across, else top down. An id SHALL be made from the first words of the
-box's text, be unique and never a word of Mermaid's. Line, text and fill colours SHALL go along only where they
-differ from black on white; a note SHALL keep its colour.
+box's text, be unique and never a word of Mermaid's. Colours SHALL go along as "Colours in the source" says.
 
 #### Scenario: Readable ids
 - **WHEN** three boxes "Check order", "End" and "End" are converted
@@ -55,7 +54,7 @@ differ from black on white; a note SHALL keep its colour.
 
 #### Scenario: Colours go along
 - **WHEN** a black box without a fill, a box with a light red fill and a red arrow between them are converted
-- **THEN** the diagram shows a light red box and a red arrow, and the source has no style for the black box
+- **THEN** the diagram shows a light red box with a black outline and a red arrow, and the source has no style for the black box
 
 #### Scenario: Text in a colour of its own
 - **WHEN** a red box with a dark fill and white text is converted
@@ -82,3 +81,20 @@ Mermaid diagrams. When nothing is left out, there SHALL be no notice.
 #### Scenario: Something is left out
 - **WHEN** a box, an arrow from it to nothing and a pen stroke are converted
 - **THEN** the diagram has only the box, and one notice says that it leaves out 1 connector and 1 pen stroke
+
+### Requirement: Colours in the source
+A black box with black text and no fill or a white one SHALL have no style in the source, so that it takes the look
+of the diagram. A box with another line or fill SHALL have both there, white for no fill. A text and an arrow SHALL
+have their colour there when it is not black, and a note SHALL have its colour as fill and outline.
+
+#### Scenario: A box with a coloured outline alone
+- **WHEN** a red box without a fill is converted
+- **THEN** the diagram shows it with a red outline and white inside, not with the fill of the look
+
+### Requirement: Tables in a converted flowchart
+A table in a text read as Markdown SHALL be in the diagram as typed, with its pipes and marks, since Mermaid has no
+tables in its texts.
+
+#### Scenario: A table goes along as typed
+- **WHEN** a box with Markdown on and the lines "| a | b |", "|---|---|" and "| 1 | 2 |" is converted
+- **THEN** the diagram shows the three lines as typed

@@ -35,8 +35,9 @@ drawn where it should be.
 | develop-218 | the change of issue #218 before its merge into `develop`, 2026-12-22 | 16 | as develop-210, and a decision and a person |
 | develop-264 | the change of issue #264 before its merge into `develop`, 2026-12-23 | 17 | as develop-218, a violet rectangle with a see-through fill, and a dark note |
 | develop-185 | the change of issue #185 before its merge into `develop`, 2026-12-23 | 18 | as develop-264, and a rectangle with a line of code that is cut off |
+| develop-196 | the change of issue #196 before its merge into `develop`, 2026-12-23 | 18 | as develop-185, the diagram in the look Board |
 
-All but the last twelve, five of 2026-12-21, five of 2026-12-22 and two of 2026-12-23, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
+All but the last thirteen, made from 2026-12-21 to 2026-12-23, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
 pixel, with the script `make-fixtures.spec.ts` in this folder. It uses only Playwright and the `?test` hook, so it runs
 against old versions as well, and skips what a version does not have (images before 0.2.0, the
 shape chooser before develop, the connector chooser before develop-77), and gives what a later version added in the way that version has it. The picture is 48 × 32 pixels, drawn in the page, so the files

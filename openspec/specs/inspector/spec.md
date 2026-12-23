@@ -247,7 +247,7 @@ For one selected mind map the inspector SHALL show, above its source, what its c
 By depth or By branch, also while the mind map editor is open. It SHALL list the colours in use: the
 root's, then one for each level, or for each main branch with its name, at most eleven. A click on one
 SHALL open the palette and the picker of `drawing-style`, without an opacity, and the board SHALL follow
-the picker. On a dark colour the text SHALL be white.
+the picker. On a dark colour the text SHALL be white, but not in the look Mermaid.
 
 #### Scenario: Colours of a mind map by depth
 - **WHEN** the user selects a mind map with three levels below the root, coloured by depth
@@ -272,12 +272,12 @@ branch again during the same visit SHALL bring the user's colours back.
 - **THEN** the source's settings name that colour for the second level, and the title is unchanged
 
 #### Scenario: Colours off and on again
-- **WHEN** the user changed the colour of Level 1, chooses Off and then By depth
+- **WHEN** the user changed the colour of Level 1 of a mind map in Plain, chooses Off and then By depth
 - **THEN** the map is grey after Off, and has the user's colour for Level 1 again after By depth
 
 #### Scenario: Reset the colours
 - **WHEN** a mind map sets a colour of its own and the user clicks Reset colours
-- **THEN** the map has malzeit's colours, and the source's other settings are unchanged
+- **THEN** the map has the colours of its look, and the source's other settings are unchanged
 
 ### Requirement: Convert a flowchart from the inspector
 For one Mermaid flowchart whose source has no error, the inspector SHALL show a button Convert to shapes below
@@ -295,6 +295,18 @@ nothing when they differ.
 #### Scenario: Texts that differ
 - **WHEN** a rectangle with white text and one whose text is as the outline are selected
 - **THEN** no text colour is pressed, and picking As the outline makes both texts follow their outlines
+
+### Requirement: Select connected in the inspector
+When Select connected would add something to the selection, the inspector SHALL show a button for it, as
+the More menu does (see `quick-bar`). See `selection` for what it adds.
+
+#### Scenario: Select connected in the inspector
+- **WHEN** an arrow goes from one rectangle to another, and the user selects the first and presses Select connected in the inspector
+- **THEN** both rectangles and the arrow are selected, and the inspector no longer has the button
+
+#### Scenario: Connected while selected
+- **WHEN** a rectangle nothing is connected to is selected, and another person in the room draws an arrow from it to another rectangle
+- **THEN** the inspector shows Select connected
 
 ### Requirement: Groups in the inspector
 The inspector SHALL show the style settings of the selection, and those of the active tool for new objects, in
@@ -373,3 +385,24 @@ The quick bar SHALL NOT show it.
 #### Scenario: The switch for long lines
 - **WHEN** the user selects a note without a code block, and then two notes with one, of which one cuts its lines off
 - **THEN** the inspector shows no Wrap and Cut off for the first, and for the two both with neither pressed, and picking Cut off sets both notes
+
+### Requirement: The look in the inspector
+When the selection holds at least one diagram, the inspector SHALL show the looks Board, Mermaid and Plain (see
+`mermaid-diagrams`), with the one that all selected diagrams share pressed. A click SHALL give it to all of them.
+
+#### Scenario: Diagrams of two looks
+- **WHEN** the user selects a diagram in Board, one in Plain and a rectangle
+- **THEN** the inspector shows the looks with none pressed, and no source
+
+### Requirement: Mind map colours in each look
+The colours the inspector lists for a mind map SHALL be those it is drawn with; in the look Mermaid these are the
+outlines, and the inside stays light. Off SHALL be offered only in Plain, since the other looks have no grey map:
+there a map whose source does not ask for colours SHALL show By branch.
+
+#### Scenario: Colours in the look Mermaid
+- **WHEN** the user gives a mind map coloured by depth the look Mermaid and picks `#7048e8` for Level 1
+- **THEN** the first level has an outline in that colour, a light inside and dark text
+
+#### Scenario: No Off outside Plain
+- **WHEN** a mind map in Board whose source does not ask for colours is selected
+- **THEN** By branch is pressed and there is no Off, and after choosing Plain there is, pressed

@@ -4,7 +4,7 @@
   // settings of the diagram's own source. Inspector.svelte loads this file, and Mermaid's parser
   // with it, only for a mind map.
   import { onDestroy } from "svelte";
-  import { canSetColors, mindmapColors, mindmapPalette, ownColors, setPaletteColor, type Engine, type MindmapColors } from "../engine";
+  import { canSetColors, mindmapPalette, ownColors, setPaletteColor, shownColors, type Engine, type Look, type MindmapColors } from "../engine";
   import { mindmapNodes } from "../engine/mindmap";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
@@ -13,7 +13,7 @@
   import { DiagramEdit } from "./diagramEdit";
   import { hexOf, resetColors, switchColors } from "./mindmapColors";
 
-  let { engine, diagram }: { engine: Engine; diagram: { id: string; source: string } } = $props();
+  let { engine, diagram }: { engine: Engine; diagram: { id: string; source: string; look: Look } } = $props();
 
   const CHOICES: Choice<MindmapColors>[] = [
     { value: "none", name: "Off", detail: "Grey, like the other diagrams" },
@@ -22,9 +22,11 @@
   ];
 
   const source = $derived(diagram.source);
-  const colors = $derived(mindmapColors(source));
+  const colors = $derived(shownColors(source, diagram.look));
+  /** Off is grey, which only Plain draws: the other looks have the colours of the main branches instead. */
+  const choices = $derived(diagram.look === "plain" ? CHOICES : CHOICES.slice(1));
   const changeable = $derived(canSetColors(source));
-  const palette = $derived(mindmapPalette(source, hexOf));
+  const palette = $derived(mindmapPalette(source, hexOf, diagram.look));
   const changed = $derived(Object.keys(ownColors(source)).length > 0);
 
   /** The names of the colours in use: the root's, then each level's or each main branch's. */
@@ -65,7 +67,7 @@
 </script>
 
 <div class="switch">
-  <ChoiceRow label="Mind map colours" items={CHOICES} selected={colors} onpick={(value) => change((now) => switchColors(diagram.id, now, value))} disabled={!changeable} takesFocus>
+  <ChoiceRow label="Mind map colours" items={choices} selected={colors} onpick={(value) => change((now) => switchColors(diagram.id, now, value))} disabled={!changeable} takesFocus>
     {#snippet children(c)}{c.name}{/snippet}
   </ChoiceRow>
 </div>

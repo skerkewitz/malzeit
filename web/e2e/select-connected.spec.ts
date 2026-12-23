@@ -1,4 +1,5 @@
-// selection, "Select connected", and quick-bar, "Select connected in the More menu".
+// selection, "Select connected"; quick-bar, "Select connected in the More menu"; and inspector,
+// "Select connected in the inspector".
 import type { Locator } from "@playwright/test";
 import { type Board, expect, test } from "./fixtures";
 
@@ -47,6 +48,8 @@ async function selects(board: Board, ...ids: string[]): Promise<void> {
   expect((await board.selection()).sort()).toEqual(ids.sort());
 }
 
+/** Select connected in the inspector. */
+const button = (board: Board) => board.inspector().getByRole("button", { name: "Select connected", exact: true });
 const item = (board: Board) => board.page.getByRole("menuitem", { name: "Select connected", exact: true });
 
 async function openMore(board: Board, bar: Locator = board.quickBar()): Promise<void> {
@@ -54,7 +57,7 @@ async function openMore(board: Board, bar: Locator = board.quickBar()): Promise<
   await expect(board.page.getByRole("menuitem", { name: "Copy", exact: true })).toBeVisible();
 }
 
-test("A whole diagram: the key takes every box and arrow, against the arrows too, and nothing between them", async ({ board }) => {
+test("A whole diagram: the command takes every box and arrow, against the arrows too, and nothing between them", async ({ board }) => {
   const a = await draw(board, "r", 200, 300, 280, 360);
   const b = await draw(board, "r", 500, 300, 580, 360);
   const c = await draw(board, "r", 800, 300, 880, 360);
@@ -64,7 +67,7 @@ test("A whole diagram: the key takes every box and arrow, against the arrows too
   const before = await board.boardChanges();
   await select(board, [200, 345]);
   await selects(board, a);
-  await board.press("c");
+  await button(board).click();
   await selects(board, a, b, c, ab, cb);
   expect(await board.boardChanges()).toBe(before);
 });
@@ -78,7 +81,7 @@ test("Two diagrams: one box of each selects both", async ({ board }) => {
   const cd = await draw(board, "a", 280, 430, 500, 430);
   await select(board, [200, 250], [500, 450]);
   await selects(board, a, d);
-  await board.press("c");
+  await button(board).click();
   await selects(board, a, b, ab, c, d, cd);
 });
 
@@ -93,7 +96,7 @@ test("A group in the diagram: it is taken whole, and what is connected to its ot
   const second = await draw(board, "a", 500, 480, 750, 480);
   await select(board, [150, 345]);
   await selects(board, r);
-  await board.press("c");
+  await button(board).click();
   await selects(board, r, n1, n2, e, first, second);
 });
 
@@ -106,7 +109,7 @@ test("A locked object in between: it stays out, and so does what is behind it", 
   await select(board, [500, 350]);
   await board.press("Control+Shift+l");
   await select(board, [200, 345]);
-  await board.press("c");
+  await button(board).click();
   await selects(board, a, ab);
 });
 
@@ -117,31 +120,28 @@ test("An arrow to a frame: the frame is selected and the note in it is not", asy
   const arrow = await draw(board, "a", 230, 330, 450, 330);
   expect((await board.objects()).find((o) => o.id === n)).toMatchObject({ frame: f });
   await select(board, [150, 345]);
-  await board.press("c");
+  await button(board).click();
   await selects(board, r, f, arrow);
 });
 
-test("Select connected from the menu: the item shows its key, selects both boxes and the arrow, and is gone then", async ({ board }) => {
+test("Select connected from the menu: the item selects both boxes and the arrow, and is gone then", async ({ board }) => {
   const a = await draw(board, "r", 200, 300, 280, 360);
   const b = await draw(board, "r", 500, 300, 580, 360);
   const ab = await draw(board, "a", 280, 330, 500, 330);
   await select(board, [200, 345]);
   await openMore(board);
-  await expect(item(board)).toContainText("C");
   await item(board).click();
   await selects(board, a, b, ab);
   await openMore(board);
   await expect(item(board)).toHaveCount(0);
 });
 
-test("Nothing connected: More has no Select connected, and the key keeps the selection", async ({ board }) => {
-  const a = await draw(board, "r", 200, 300, 280, 360);
+test("Nothing connected: neither More nor the inspector has Select connected", async ({ board }) => {
+  await draw(board, "r", 200, 300, 280, 360);
   await select(board, [200, 345]);
   await openMore(board);
   await expect(item(board)).toHaveCount(0);
-  await board.press("Escape");
-  await board.press("c");
-  await selects(board, a);
+  await expect(button(board)).toHaveCount(0);
 });
 
 test("Select connected from a pinned bar: the bar's diagram is selected in place of the ellipse", async ({ board }) => {
@@ -158,18 +158,43 @@ test("Select connected from a pinned bar: the bar's diagram is selected in place
   await selects(board, a, b, ab);
 });
 
-test("with a drawing tool and nothing selected the key does nothing, and from the lasso it goes to Select", { tag: "@regression" }, async ({ board }) => {
+test("Select connected in the inspector: the button selects both boxes and the arrow, and is gone then", async ({ board }) => {
   const a = await draw(board, "r", 200, 300, 280, 360);
   const b = await draw(board, "r", 500, 300, 580, 360);
   const ab = await draw(board, "a", 280, 330, 500, 330);
-  await board.press("p");
-  const pen = await board.tool();
-  await board.press("c");
-  await selects(board);
-  expect(await board.tool()).toBe(pen);
   await select(board, [200, 345]);
+  expect(await board.tip(button(board))).toBe("Select connected Adds everything that lines and arrows connect to the selection");
+  await button(board).click();
+  await selects(board, a, b, ab);
+  await expect(button(board)).toHaveCount(0);
+});
+
+test("the button follows undo and redo of the arrow, and the lasso gives way to Select", { tag: "@regression" }, async ({ board }) => {
+  const a = await draw(board, "r", 200, 300, 280, 360);
+  const b = await draw(board, "r", 500, 300, 580, 360);
+  const ab = await draw(board, "a", 280, 330, 500, 330);
+  await select(board, [200, 345]);
+  await expect(button(board)).toBeVisible();
+  await board.press("Control+z");
+  await expect(button(board)).toHaveCount(0);
+  await board.press("Control+y");
+  await expect(button(board)).toBeVisible();
   await board.press("s");
-  await board.press("c");
+  await button(board).click();
   await selects(board, a, b, ab);
   expect(await board.tool()).toBe("Select");
+});
+
+test("C is no key: the selection and the tool stay as they are", { tag: "@regression" }, async ({ board }) => {
+  const a = await draw(board, "r", 200, 300, 280, 360);
+  await draw(board, "r", 500, 300, 580, 360);
+  await draw(board, "a", 280, 330, 500, 330);
+  await select(board, [200, 345]);
+  for (const key of ["c", "Shift+C"]) {
+    await board.press(key);
+    await selects(board, a);
+    expect(await board.tool()).toBe("Select");
+  }
+  await openMore(board);
+  expect((await item(board).textContent())!.trim()).toBe("Select connected");
 });

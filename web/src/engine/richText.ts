@@ -3,6 +3,8 @@
 import type { Box } from "./box";
 import { CODE_COLORS, CODE_PAPER, type CodeInk } from "./codeColors";
 import { colouredCode } from "./codeTokens";
+import { opacityOf, withOpacity } from "./color";
+import { layoutTable, type CellAlign } from "./markdownTable";
 import type { Painter, TextRun } from "./painter";
 import { polySegs } from "./path";
 import { LINE_HEIGHT, type FontStyle, type Measure } from "./text";
@@ -31,12 +33,15 @@ export type Marker = { kind: "bullet" } | { kind: "number"; label: string } | { 
 /** A part of the text, `line` being its first line as typed, from 0. A paragraph, a heading of level 1
  * to 6 and a list item at `depth`, 0 for the outermost, are one line each; an empty line is a
  * paragraph without spans. A code block spans several (ADR-6HZYVT2K): `line` is that of its opening
- * fence, `lines` hold the code between the fences, and `language` is the word after the first, or "". */
+ * fence, `lines` hold the code between the fences, and `language` is the word after the first, or "".
+ * A table spans several too: `rows` hold the spans of its cells, the header first, at most as many as
+ * `aligns` but maybe fewer, and `typed` are its lines as typed. */
 export type Block =
   | { kind: "paragraph"; line: number; spans: Span[] }
   | { kind: "heading"; line: number; level: number; spans: Span[] }
   | { kind: "item"; line: number; depth: number; marker: Marker; spans: Span[] }
-  | { kind: "code"; line: number; language: string; lines: string[] };
+  | { kind: "code"; line: number; language: string; lines: string[] }
+  | { kind: "table"; line: number; aligns: CellAlign[]; rows: Span[][][]; typed: string[] };
 
 export interface RichText {
   blocks: Block[];
@@ -52,6 +57,9 @@ const CODE_SCALE = 0.85;
 /** The room between a code block's edge and its code, and between it and the text above and below. */
 const CODE_PADDING = 0.4;
 const CODE_GAP = 0.2;
+/** The room between a table and the text above and below, and how much of the text's colour its lines have. */
+const TABLE_GAP = 0.25;
+const RULE_OPACITY = 0.4;
 /** How much further than its own indent a line of code goes on when it wraps, in its font size, and
  * at most how far that is, as a share of the block. */
 const CODE_HANG = 1.2;
@@ -105,6 +113,10 @@ export interface RichLayout {
   size: number;
   lines: LaidLine[];
   panels: Panel[];
+  /** The lines of the grids of tables, as thin boxes from the area's left edge and the text's top. */
+  rules: Box[];
+  /** Whether a table has too little room for its words, and breaks them. */
+  tight?: true;
   /** The right end of the widest line, from the area's left edge. */
   width: number;
   height: number;
@@ -120,7 +132,7 @@ export interface PlacedText {
 }
 
 /** How lines lie in the area: "center" centres paragraphs and headings line by line, and each run
- * of list items as one block whose lines stay aligned left. Code is always aligned left, in a block as
+ * of list items as one block whose lines stay aligned left. A table is centred as a block too. Code is always aligned left, in a block as
  * wide as the area. */
 export type RichAlign = "left" | "center";
 
@@ -249,6 +261,8 @@ function shift(lines: readonly LaidLine[], by: number): void {
 function layoutAt(text: RichText, width: number, size: number, align: RichAlign, measure: Measure, cutCode: boolean): RichLayout {
   const lines: LaidLine[] = [];
   const panels: Panel[] = [];
+  const rules: Box[] = [];
+  let tight = false;
   let top = 0;
   let widest = 0;
   // The list items since the last other block, and the width they share when centred.
@@ -271,6 +285,22 @@ function layoutAt(text: RichText, width: number, size: number, align: RichAlign,
       widest = Math.max(widest, laid.panel.w);
       top += laid.panel.h;
       if (block !== text.blocks[text.blocks.length - 1]) top += CODE_GAP * size;
+      continue;
+    }
+    if (block.kind === "table") {
+      if (block !== text.blocks[0]) top += TABLE_GAP * size;
+      const table = layoutTable(block.rows, block.aligns, width, size, (spans, room, bold) =>
+        wrapPieces(spans, room, bold ? { bold: true } : {}, size, measure).map((pieces) => ({ runs: runsOf(pieces, 0), width: widthOf(pieces) })),
+      );
+      const left = align === "center" ? (width - table.width) / 2 : 0;
+      const laid = table.lines.map((line): LaidLine => ({ top: top + line.top, height: LINE_HEIGHT * size, size, runs: line.runs }));
+      shift(laid, left);
+      lines.push(...laid);
+      rules.push(...table.rules.map((r) => ({ ...r, x: r.x + left, y: r.y + top })));
+      tight ||= table.tight;
+      widest = Math.max(widest, left + table.width);
+      top += table.height;
+      if (block !== text.blocks[text.blocks.length - 1]) top += TABLE_GAP * size;
       continue;
     }
     const heading = block.kind === "heading";
@@ -309,7 +339,7 @@ function layoutAt(text: RichText, width: number, size: number, align: RichAlign,
   closeList();
   // Where lines never wrap, as in a text, the area ends at the widest one.
   for (const panel of panels) panel.w = Number.isFinite(width) ? width : widest;
-  return { size, lines, panels, width: widest, height: top };
+  return { size, lines, panels, rules, ...(tight ? { tight } : {}), width: widest, height: top };
 }
 
 type CodeBlock = Extract<Block, { kind: "code" }>;
@@ -355,7 +385,7 @@ function codeAt(block: CodeBlock, top: number, width: number, size: number, meas
 
 /**
  * The layout of `text` in an area `w` by `h`: with `shrink`, at the largest body size up to
- * `size` at which it fits; otherwise at `size`, however tall it becomes. Lines of code too long for
+ * `size` at which it fits and the words of tables do; otherwise at `size`, however tall it becomes. Lines of code too long for
  * the area wrap, or are cut off with `cutCode` (ADR-6HZZ24D6).
  */
 export function layoutRich(text: RichText, w: number, h: number, size: number, fit: TextFit, measure: Measure, align: RichAlign = "left", cutCode = false): RichLayout {
@@ -363,13 +393,14 @@ export function layoutRich(text: RichText, w: number, h: number, size: number, f
   const largest = layoutAt(text, width, size, align, measure, cutCode);
   if (fit !== "shrink") return largest;
   const height = Math.max(1, h);
-  if (largest.height <= height) return largest;
+  const fits = (layout: RichLayout) => layout.height <= height && !layout.tight;
+  if (fits(largest)) return largest;
   // Wrapping changes with the size, so search: `low` always fits or is the floor.
   let low = layoutAt(text, width, MIN_FONT, align, measure, cutCode);
   let high = size;
   for (let i = 0; i < ROUNDS; i++) {
     const middle = layoutAt(text, width, (low.size + high) / 2, align, measure, cutCode);
-    if (middle.height <= height) low = middle;
+    if (fits(middle)) low = middle;
     else high = middle.size;
   }
   return low;
@@ -393,6 +424,13 @@ export function drawRich(painter: Painter, { layout, x, top, within }: PlacedTex
     const h = Math.min(panel.h, bottom - y);
     if (h > 0) painter.path(polySegs(boxCorners(x + panel.x, y, panel.w, h), true), { fill: panel.coloured ? CODE_PAPER : codeBackground(color) });
   }
+  // One path, so that a see-through line is no darker where it crosses another.
+  const grid = layout.rules.flatMap((rule) => {
+    const y = top + rule.y;
+    const h = Math.min(rule.h, bottom - y);
+    return h > 0 ? polySegs(boxCorners(x + rule.x, y, rule.w, h), true) : [];
+  });
+  if (grid.length) painter.path(grid, { fill: withOpacity(color, RULE_OPACITY * opacityOf(color)) });
   for (const line of layout.lines) {
     const y = top + line.top;
     const size = line.size;

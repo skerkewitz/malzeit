@@ -1,7 +1,7 @@
 // Copying a style and pasting it onto others (copy-style spec), without a browser.
 import { describe, expect, it } from "vitest";
 import { differences, hasStyle, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute } from "../src/engine/copiedStyle";
-import type { BoardObject, ConnectorObject, NoteObject, ShapeObject, TextObject } from "../src/engine/types";
+import type { BoardObject, ConnectorObject, MermaidObject, NoteObject, ShapeObject, TextObject } from "../src/engine/types";
 import { measure } from "./fakeToolContext";
 
 const shape = (props: Partial<ShapeObject> = {}): ShapeObject => ({ id: "s", type: "shape", shape: "rect", x: 0, y: 0, w: 100, h: 60, color: "#1e1e1e", width: 3, ...props });
@@ -9,13 +9,17 @@ const line = (props: Partial<ConnectorObject> = {}): ConnectorObject => ({ id: "
 const text = (props: Partial<TextObject> = {}): TextObject => ({ id: "t", type: "text", x: 0, y: 0, text: "hello", size: 20, color: "#1e1e1e", ...props });
 const note: NoteObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "hi", color: "#a5d8ff" };
 const stroke = { id: "p", type: "stroke", points: [0, 0, 10, 10], color: "#2f9e44", width: 8 } as BoardObject;
+const diagram: MermaidObject = { id: "d", type: "mermaid", x: 0, y: 0, w: 100, h: 60, source: "graph" };
 const image = { id: "i", type: "image", x: 0, y: 0, w: 80, h: 40, picture: "p" } as BoardObject;
 
 /** `target` after a paste of the style of `source`. */
 function pasted(source: BoardObject, target: BoardObject, only?: StyleAttribute[]): BoardObject {
-  const op = pasteStyle([target], new Set([target.id]), styleOf([source])!, measure, only);
+  const op = pasteStyle([target], new Set([target.id]), styleOf([source])!, context, only);
   return op?.kind === "update" ? op.items[0].after : target;
 }
+
+/** A diagram in another look is drawn half as large again here. */
+const context = { measure, resized: (_: MermaidObject, after: MermaidObject) => ({ ...after, w: 150 }) };
 
 describe("styleOf", () => {
   it("holds the attributes an object has, defaults included", () => {
@@ -25,11 +29,12 @@ describe("styleOf", () => {
     expect(styleOf([note])).toEqual({ noteColor: "#a5d8ff" });
     expect(styleOf([stroke])).toEqual({ color: "#2f9e44", width: 8 });
     expect(styleOf([text()])).toEqual({ color: "#1e1e1e", textSize: 20 });
+    expect(styleOf([diagram])).toEqual({ look: "plain" });
   });
 
   it("is null for what has no style, and holds what several share", () => {
     expect(styleOf([image])).toBeNull();
-    expect([hasStyle(image), hasStyle(note)]).toEqual([false, true]);
+    expect([hasStyle(image), hasStyle(note), hasStyle(diagram)]).toEqual([false, true, true]);
     expect(styleOf([])).toBeNull();
     expect(styleOf([stroke, { ...stroke, id: "q", color: "#e03131" } as BoardObject])).toEqual({ width: 8 });
     expect(styleOf([note, stroke, image])).toEqual({ noteColor: "#a5d8ff", color: "#2f9e44", width: 8 });
@@ -74,12 +79,20 @@ describe("pasteStyle", () => {
 
   it("changes only the attributes asked for, and no locked object", () => {
     expect(pasted(line({ color: "#e03131", width: 6 }), shape(), ["color"])).toEqual(shape({ color: "#e03131" }));
-    expect(pasteStyle([shape({ locked: true })], new Set(["s"]), { color: "#e03131" }, measure)).toBeNull();
+    expect(pasteStyle([shape({ locked: true })], new Set(["s"]), { color: "#e03131" }, context)).toBeNull();
+  });
+
+  it("takes the look of a diagram, with the size that gives it, and Plain too", () => {
+    const board: MermaidObject = { ...diagram, look: "board" };
+    expect(pasted(board, diagram)).toEqual({ ...board, w: 150 });
+    expect(pasted(diagram, board)).toEqual({ ...diagram, w: 150 });
+    expect(pasted(board, { ...board, id: "e" })).toEqual({ ...board, id: "e" });
+    expect(pasted(board, shape())).toEqual(shape());
   });
 
   it("does nothing where nothing fits or changes", () => {
-    expect(pasteStyle([line()], new Set(["c"]), styleOf([note])!, measure)).toBeNull();
-    expect(pasteStyle([line()], new Set(["c"]), styleOf([line()])!, measure)).toBeNull();
+    expect(pasteStyle([line()], new Set(["c"]), styleOf([note])!, context)).toBeNull();
+    expect(pasteStyle([line()], new Set(["c"]), styleOf([line()])!, context)).toBeNull();
   });
 
   it("lets a shape that grows grow with its text", () => {

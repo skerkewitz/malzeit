@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMarkdown } from "../src/engine/markdown";
+import { columnWidths } from "../src/engine/markdownTable";
 import { checkAt, layoutRich, linkAt, type RichLayout } from "../src/engine/richText";
 import { LINE_HEIGHT, type Measure } from "../src/engine/text";
 
@@ -214,5 +215,107 @@ describe("code blocks", () => {
     const l = layout("```");
     expect(texts(l)).toEqual([""]);
     expect(l.panels[0].h).toBeCloseTo(8.5 * LINE_HEIGHT + 8);
+  });
+});
+
+describe("tables", () => {
+  // At size 10 a plain character is 5 wide and a bold one 6, and a cell has 4 beside its text on each side.
+  const small = "|a|bb|\n|-|-:|\n|cccc|d|";
+
+  it("makes columns as wide as their content, and sets each line across all of them", () => {
+    const l = layout(small, 200);
+    expect(l.lines.map((line) => line.runs.map((r) => [r.text, r.x, !!r.font.bold]))).toEqual([
+      [["a", 4, true], ["bb", 32, true]],
+      [["cccc", 4, false], ["d", 39, false]],
+    ]);
+    expect(l.width).toBe(48);
+    expect(l.height).toBeCloseTo(2 * (12.5 + 3));
+    // Three lines across, three down, that below the header the thickest.
+    expect(l.rules).toHaveLength(6);
+    const [above, below, last] = l.rules;
+    expect(below.h).toBeGreaterThan(above.h);
+    expect(last.y + last.h / 2).toBeCloseTo(l.height);
+  });
+
+  it("centres the table as a block, and the cells as their column says", () => {
+    const l = layoutRich(parseMarkdown("|aaaa|\n|:-:|\n|b|"), 100, 1000, 10, "grow", measure, "center");
+    expect(l.lines[0].runs[0].x).toBe(38);
+    expect(l.lines[1].runs[0].x).toBe(47.5);
+    expect(l.lines[0].centred).toBeUndefined();
+  });
+
+  it("wraps in the cells when the content is wider than the area, and keeps narrow columns", () => {
+    const l = layout("|n|text|\n|-|-|\n|1|one two three four five|", 80);
+    expect(l.width).toBeCloseTo(80);
+    expect(l.lines.length).toBeGreaterThan(2);
+    expect(l.lines[1].runs.map((r) => r.text)).toEqual(["1", "one two"]);
+    for (const line of l.lines) for (const run of line.runs) expect(run.x + run.width).toBeLessThanOrEqual(76.1);
+    for (const [i, line] of l.lines.entries()) if (i) expect(line.top).toBeGreaterThanOrEqual(l.lines[i - 1].top + l.lines[i - 1].height - 1e-9);
+  });
+
+  it("shrinks before it breaks a word, but not for a very long one", () => {
+    const words = layoutRich(parseMarkdown("|Person|Work|\n|-|-|\n|Alexander|Deployment|"), 60, 1000, 10, "shrink", measure);
+    expect(words.size).toBeLessThan(10);
+    expect(words.size).toBeGreaterThan(5);
+    expect(texts(words)).toEqual(["PersonWork", "AlexanderDeployment"]);
+    const long = layoutRich(parseMarkdown("|a|\n|-|\n|" + "x".repeat(60) + "|"), 120, 1000, 10, "shrink", measure);
+    expect(long.size).toBe(10);
+    expect(long.lines.length).toBeGreaterThan(2);
+  });
+
+  it("breaks words where the size is fixed, and stays inside the area", () => {
+    const l = layout("|Person|Work|\n|-|-|\n|Alexander|Deployment|", 60);
+    expect(l.size).toBe(10);
+    expect(l.width).toBeCloseTo(60);
+  });
+
+  it("never wraps in a text, and survives a row without cells and an area without room", () => {
+    const l = layoutRich(parseMarkdown("|a|b|\n|-|-|\n|" + "word ".repeat(40) + "|x|"), Infinity, Infinity, 10, "overflow", measure);
+    expect(l.lines).toHaveLength(2);
+    expect(layout("|a|b|\n|-|-|\n|\n|x|", 3).lines.length).toBeGreaterThan(2);
+  });
+
+  it("finds the link in the cell under the point, also in the second column", () => {
+    const l = layout("|a|b|\n|-|-|\n|[x](https://a.example/)|[y](https://b.example/)|", 200);
+    const placed = { layout: l, x: 100, top: 100 };
+    const [x, y] = l.lines[1].runs;
+    const at = 100 + l.lines[1].top + 5;
+    expect(linkAt(placed, 100 + x.x + 1, at)?.href).toBe("https://a.example/");
+    expect(linkAt(placed, 100 + y.x + 1, at)?.href).toBe("https://b.example/");
+  });
+});
+
+describe("columnWidths", () => {
+  it("shares the room in proportion, never below the least a column needs", () => {
+    expect(columnWidths([10, 20], [5, 5], 40)).toEqual({ widths: [10, 20], tight: false });
+    expect(columnWidths([100, 300], [5, 5], 200)).toEqual({ widths: [50, 150], tight: false });
+    expect(columnWidths([20, 180], [20, 5], 100)).toEqual({ widths: [20, 80], tight: false });
+    expect(columnWidths([100, 300], [100, 100], 100)).toEqual({ widths: [50, 50], tight: true });
+  });
+});
+
+describe("a table and code in one text", () => {
+  const code = "```java\nreturn 1;\n```";
+  const table = "| ab | c |\n|----|---|\n| de | `return` |";
+
+  it("keep their own look, whichever comes first", () => {
+    for (const text of [`${code}\n${table}`, `${table}\n\n${code}`]) {
+      const l = layout(text, 300);
+      const inks = l.lines.flatMap((line) => line.runs.map((r) => [r.text, r.ink]));
+      // The code of a cell belongs to no block, so it has no colours.
+      expect(inks).toContainEqual(["return ", "keyword"]);
+      expect(inks).toContainEqual(["return", undefined]);
+      expect(l.panels.map((p) => p.coloured)).toEqual([true]);
+      const [panel] = l.panels;
+      expect(l.rules.length).toBeGreaterThan(0);
+      for (const rule of l.rules) expect(rule.y + rule.h <= panel.top || rule.y >= panel.top + panel.h).toBe(true);
+    }
+  });
+
+  it("shrink together until both fit", () => {
+    const l = layoutRich(parseMarkdown(`${code}\n${table}\n\n${code}\n${table}`), 168, 168, 32, "shrink", measure);
+    expect(l.size).toBeLessThan(32);
+    expect(l.height).toBeLessThanOrEqual(168);
+    expect(l.panels.map((p) => p.coloured)).toEqual([true, true]);
   });
 });

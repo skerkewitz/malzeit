@@ -4,6 +4,7 @@
 import { pointInLoop, type Box } from "./box";
 import { colorIn, isDark } from "./color";
 import { bindTo, withBinding, withEndOn } from "./connectors";
+import { FLOWCHART_COLORS, PAPER, type Look } from "./diagramLooks";
 import { FLOWCHART_SHAPES } from "./flowchartShapes";
 import { newId } from "./ids";
 import { MAX_FRAME_NAME } from "./objects/frame";
@@ -46,13 +47,11 @@ export interface FlowchartLosses {
   leftOut: Set<"links" | "icons" | "pictures" | "diagrams inside boxes" | "colours of subgraphs" | "colours of its theme" | "some styles">;
 }
 
-/** The font size of Mermaid's drawing in malzeit's look. */
+/** The font size of Mermaid's drawing on the board. */
 const FONT_SIZE = 16;
 /** The widths of a line and of a thick one. */
 const WIDTH = 2;
 const THICK = 4;
-const INK = "#1e1e1e";
-const PAPER = "#ffffff";
 
 /** The names `@{ shape: … }` takes for the shapes malzeit has, beside those of the brackets. */
 const SAME: Partial<Record<ShapeEntry, string>> = {
@@ -164,6 +163,8 @@ export interface ConversionOptions {
   at: { x: number; y: number; scale: number };
   measure: Measure;
   colour: ColorReader;
+  /** The look the diagram is drawn in, for what has no style of its own; Plain without one. */
+  look?: Look;
 }
 
 /** `shape` larger about its middle until its text fits at its size without breaking a word: malzeit
@@ -265,9 +266,10 @@ function depths(subgraphs: FlowModel["subgraphs"]): Map<string, number> {
 
 /** The objects for `model` as `drawn`: the frames first, the outer before the inner, then the shapes,
  * then the connectors. What the drawing does not show, such as an invisible arrow, is left out. */
-export function flowchartObjects(model: FlowModel, drawn: DrawnFlowchart, { at, measure, colour }: ConversionOptions): { objects: BoardObject[]; losses: FlowchartLosses } {
+export function flowchartObjects(model: FlowModel, drawn: DrawnFlowchart, { at, measure, colour, look = "plain" }: ConversionOptions): { objects: BoardObject[]; losses: FlowchartLosses } {
   const losses: FlowchartLosses = { nearest: 0, oneColour: 0, nested: false, leftOut: new Set() };
   const { leftOut } = losses;
+  const usual = FLOWCHART_COLORS[look];
   if (model.links.length || model.callbacks.length) leftOut.add("links");
   const classes = new Map(model.classes.map((c) => [c.id, c.styles]));
   const ofClasses = (names: readonly string[]) => names.map((c) => classes.get(c));
@@ -283,7 +285,7 @@ export function flowchartObjects(model: FlowModel, drawn: DrawnFlowchart, { at, 
     const box = drawn.subgraphs.get(s.id);
     if (!box) continue;
     if (depth.get(s.id)) losses.nested = true;
-    if (s.classes.length || styled.get(s.id)?.styles.length) leftOut.add("colours of subgraphs");
+    if (look !== "plain" || s.classes.length || styled.get(s.id)?.styles.length) leftOut.add("colours of subgraphs");
     const name = textOf(s.title, "text", losses).replace(/\s+/g, " ").slice(0, MAX_FRAME_NAME);
     targets.set(s.id, { id: newId(), type: "frame", ...placed(box), name });
   }
@@ -302,11 +304,11 @@ export function flowchartObjects(model: FlowModel, drawn: DrawnFlowchart, { at, 
     const [stroke, words] = [read(styles.get("stroke")), read(styles.get("color"))];
     const solid = SOLID.has(type);
     const none = ["none", "transparent"].includes(styles.get("fill") ?? "");
-    const fill = none ? null : (read(styles.get("fill")) ?? (solid ? (stroke ?? INK) : PAPER));
+    const fill = none ? null : (read(styles.get("fill")) ?? (solid ? (stroke ?? usual.arrow) : usual.fill));
     const text = box.text ? textOf(v.text, v.labelType, losses) : "";
-    const color = stroke ?? INK;
+    const color = stroke ?? usual.line;
     // Mermaid writes in black on a dark fill too, where white can be read.
-    const textColor = words ?? (fill && isDark(fill) ? PAPER : INK);
+    const textColor = words ?? (fill && isDark(fill) ? PAPER : usual.text);
     let shape: ShapeObject = { id: newId(), type: "shape", shape: kindOf(entry), ...placed(box), color, width: wide(widthIn(styles, WIDTH)) };
     if (fill) shape.fill = fill;
     if (text) shape.text = text;
@@ -327,7 +329,7 @@ export function flowchartObjects(model: FlowModel, drawn: DrawnFlowchart, { at, 
     const styles = stylesOf([model.defaultStyle, ...ofClasses(e.classes), e.style], losses);
     const [stroke, words] = [read(styles.get("stroke")), read(styles.get("color"))];
     const text = textOf(e.text, e.labelType, losses);
-    const color = stroke ?? INK;
+    const color = stroke ?? usual.arrow;
     if (text && words && words !== color) losses.oneColour++;
     const n = way.length;
     let line: ConnectorObject = { id: newId(), type: "connector", x1: way[0], y1: way[1], x2: way[n - 2], y2: way[n - 1], color, width: wide(widthIn(styles, e.stroke === "thick" ? THICK : WIDTH)) };

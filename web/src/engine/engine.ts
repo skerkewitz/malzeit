@@ -1,6 +1,6 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
-import { applyOp, Board, touchedIds, type Change, type Op } from "./board";
+import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
 import { add, type FrameChanges, label, reframe, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
@@ -9,7 +9,7 @@ import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
 import { createBoardDiagrams } from "./boardDiagrams";
 import { createBoardImages } from "./boardImages";
-import { connected } from "./connected";
+import { connected, ConnectedCheck } from "./connected";
 import { deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, withEndOn } from "./connectors";
 import { EditSession } from "./editSession";
 import { flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
@@ -23,6 +23,7 @@ import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
 import { besideOf } from "./beside";
+import { lookOf, type Look } from "./diagramLooks";
 import { flowchartObjects, type DrawnFlowchart, type FlowchartLosses } from "./flowchart";
 import { cssColors } from "./color";
 import { MAX_SOURCE, type Drawing, type DrawingShift } from "./mermaid";
@@ -104,7 +105,9 @@ export interface EngineState {
   selection: { count: number; onlyNotes: boolean; onlyFrames: boolean; contents: boolean; partOfGroup: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean; alignable: number };
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
-  diagram: { id: string; source: string; error: string | null } | null;
+  diagram: { id: string; source: string; look: Look; error: string | null } | null;
+  /** The look the selected diagrams have, "mixed" when they differ, or null without one among them. */
+  diagramLook: Look | "mixed" | null;
   /** The frame when it is the only selected object: its name and its grids (frames spec). */
   frame: { id: string; name: string; grids: readonly LayoutGrid[] } | null;
   /** The image when it is the only selected object, with its picture's size, format and bytes
@@ -166,6 +169,16 @@ export interface Area {
   y: number;
   w: number;
   h: number;
+}
+
+/** Who writes the source being edited. What was typed reaches the board after a pause, so the engine
+ * asks for the rest before anything reads the board or ends the edit. */
+export interface SourceWriter {
+  /** Hands over the text the board does not have yet, once; null when it has all of it. */
+  take(): string | null;
+  /** The edit is over, whatever ended it, with all that was typed on the board; also when the
+   * diagram cannot be edited. */
+  ended(): void;
 }
 
 type DiagramEditorListener = (id: string, at: Point | null) => void;
@@ -250,7 +263,7 @@ export interface Engine {
   /** Selects the objects `ids` that are on the board, alone, with the Select tool. */
   select(ids: string[]): void;
   /** Whether anything not among the objects `ids` is connected to them, so that selectConnected would
-   * add it. Goes through the whole board: for a menu that opens, not for every frame. */
+   * add it. Searches again only after a change to the board or for other objects. */
   hasConnected(ids: string[]): boolean;
   /** Adds everything that connectors link to the selection to it, with the Select tool, or selects
    * the objects `ids` and what is linked to those (selection spec, "Select connected"). */
@@ -374,10 +387,15 @@ export interface Engine {
    * coordinates, or null when it leaves it, for the tooltip (formatted-text spec, "Opening a
    * link" and "What the pointer shows on a box"). */
   onTargetHover(listener: (hover: TargetHover | null) => void): () => void;
-  /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. */
-  editSource(id: string): void;
+  /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. Undo,
+   * exporting, a new object and others end the edit too, which `writer` is told. A change to the
+   * diagram itself meanwhile, such as moving it, stands between two steps of the edit. */
+  editSource(id: string, writer?: SourceWriter): void;
   /** Sets the source of the diagram being edited; the board shows it once Mermaid drew it. */
   setSource(source: string): void;
+  /** Draws the diagrams among the objects `ids`, by default the selected ones, in `look` and at the size
+   * that gives them, as one change; resolves once it is made. */
+  setLook(look: Look, ids?: string[]): Promise<void>;
   /** Sets the source of the diagram being edited once Mermaid drew it, together with its size
    * and place, so that nothing jumps in between: `shift` says how far its corner moves, in the
    * drawing's units, to keep a part of it in place. False when nothing changed, as for a source
@@ -713,10 +731,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   /** What `selected` is, for EngineState and describe(). */
-  function summary(selected: BoardObject[]): Pick<EngineState, "selection" | "diagram" | "image" | "frame"> {
+  function summary(selected: BoardObject[]): Pick<EngineState, "selection" | "diagram" | "diagramLook" | "image" | "frame"> {
     const groups = new Groups(board.objects);
     const units = groups.units(new Set(selected.filter((o) => !isFrame(o)).map((o) => o.id)));
     const only = selected.length === 1 ? selected[0] : null;
+    const [look = null, ...otherLooks] = new Set(selected.flatMap((o) => (o.type === "mermaid" ? [lookOf(o)] : [])));
     const ids = new Set(selected.map((o) => o.id));
     const beyond = (all: Iterable<string>) => [...all].filter((id) => !ids.has(id));
     return {
@@ -733,6 +752,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         alignable: alignable(board.objects, groups, ids).length,
       },
       diagram: only?.type === "mermaid" ? diagrams.info(only) : null,
+      diagramLook: otherLooks.length ? "mixed" : look,
       image: only?.type === "image" ? images.info(only) : null,
       frame: only?.type === "frame" ? { id: only.id, name: only.name, grids: only.grids ?? [] } : null,
     };
@@ -757,9 +777,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** Records `op`, already applied, and tells everyone. */
   function record(op: Op): void {
+    // Recording shows the shared object again, so the open edit of the same one is recorded first.
+    if (edit.id !== null && touchedIds(op).has(edit.id)) {
+      const typed = writer?.take() ?? null;
+      const soFar = edit.split(op, (o) => (typed === null ? o : diagrams.withSource(o, typed)));
+      if (soFar) changed(board.record(soFar));
+    }
     changed(board.record(op));
     boardChanged();
     notifyBoard();
+    if (edit.id !== null && !objectById(edit.id)) endEdit();
   }
 
   /** The add `op` with a place above every object that was brought to the front, so that what
@@ -804,6 +831,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** After a change to the board: drop selected ids that are gone, redraw, report. */
   function boardChanged(): void {
+    connectedCheck.boardChanged();
     const present = new Set(board.objects.map((o) => o.id));
     for (const id of selection) if (!present.has(id)) selection.delete(id);
     lastConnector = context.lastConnector();
@@ -835,9 +863,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.selectionChanged();
   }
 
-  function selectConnected(ids?: string[]): false | void {
+  const connectedCheck = new ConnectedCheck(board.objects);
+
+  function selectConnected(ids?: string[]): void {
     const all = connected(board.objects, ids ?? selection);
-    if (gesture.kind !== "none" || all.size === 0) return false;
+    if (gesture.kind !== "none" || all.size === 0) return;
     endCrop();
     setTool("select");
     // The selection only grows, so the object picked first stays the first.
@@ -869,6 +899,23 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     style = next;
     tool.styleChanged?.();
     emitState();
+  }
+
+  /** Gives the objects `ids` what they can take of `given` as one step; diagrams that change their look
+   * are drawn in it first, since their size follows the drawing (mermaid-diagrams spec). An open edit of
+   * a source goes on: what was typed so far is a step of its own before this one. */
+  async function giveStyle(ids: string[], given: CopiedStyle, only?: StyleAttribute[]): Promise<void> {
+    const { look } = given;
+    if (look && (!only || only.includes("look"))) {
+      takeTyped();
+      // The source may change while Mermaid draws, and then has to be drawn as well.
+      for (;;) {
+        const waiting = ids.map(objectById).filter((o) => o?.type === "mermaid").filter((o) => lookOf(o) !== look && !(diagrams.settled(o) && diagrams.settled(o, look)));
+        if (!waiting.length) break;
+        await Promise.all(waiting.flatMap((o) => [diagrams.whenDone(o), diagrams.whenDone(o, look)]));
+      }
+    }
+    run(pasteStyle(board.objects, new Set(ids), given, { measure, resized: diagrams.resized }, only));
   }
 
   function arrangeObjects(command: ArrangeCommand, ids?: string[]): void {
@@ -985,10 +1032,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** The edit of a diagram's source or an image's name and description. */
   const edit = new EditSession(board.objects, measure);
+  /** Who writes the source being edited, when it is typed. */
+  let writer: SourceWriter | null = null;
 
-  const diagrams = createBoardDiagrams({ board, edit, show: liveChange, sceneChanged, stateChanged: emitState });
+  const diagrams = createBoardDiagrams({ board, edit, show: liveChange, amend, sceneChanged, stateChanged: emitState });
   /** Resolves once the diagram or image `o` is drawn, or cannot be. */
-  const doneDrawing = (o: MermaidObject | ImageObject): Promise<unknown> => (o.type === "mermaid" ? diagrams.whenDone(o.source) : images.pictures.whenSettled(o.picture));
+  const doneDrawing = (o: MermaidObject | ImageObject): Promise<unknown> => (o.type === "mermaid" ? diagrams.whenDone(o) : images.pictures.whenSettled(o.picture));
   const images = createBoardImages({
     board,
     edit,
@@ -1016,13 +1065,32 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     emitState();
   }
 
+  /** Records `change` as a part of `step`, recorded earlier. */
+  function amend(step: Step, change: Change): void {
+    const patches = board.amend(step, { kind: "update", items: [change] });
+    if (!patches.length) return;
+    changed(patches);
+    boardChanged();
+    notifyBoard();
+  }
+
   /** Starts editing the fields of the object `id`, when it is of type `type`. */
-  function beginEdit(id: string, type: BoardObject["type"]): void {
-    if (edit.id === id) return;
+  function beginEdit(id: string, type: BoardObject["type"], by: SourceWriter | null = null): void {
+    if (edit.id === id && !writer && !by) return;
     endEdit();
-    if (objectById(id)?.type !== type || new Groups(board.objects).locked(id)) return;
+    if (objectById(id)?.type !== type || new Groups(board.objects).locked(id)) {
+      by?.ended();
+      return;
+    }
     tool.finish?.();
     edit.begin(id);
+    writer = by;
+  }
+
+  /** Puts what was typed into the source being edited on the board, without waiting for the pause. */
+  function takeTyped(): void {
+    const typed = writer?.take() ?? null;
+    if (typed !== null) diagrams.setSource(typed);
   }
 
   function revertEdit(): void {
@@ -1035,17 +1103,24 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function endEdit(): void {
     if (edit.id === null) return;
+    takeTyped();
+    const by = writer;
+    writer = null;
+    const sizeLater = diagrams.sizeLater();
     const op = edit.end();
     diagrams.dropUnused();
-    if (!op) {
-      settle();
-      return;
-    }
-    record(op);
+    if (op) {
+      record(op);
+      const step = board.lastStep();
+      if (step) sizeLater?.(step);
+    } else settle();
+    by?.ended();
   }
 
   /** Adds `added` at the end of the board as one step and selects only them, with Select. */
   function addSelected(added: BoardObject[]): void {
+    // The new selection closes the source editor; its step comes before this one.
+    if (writer) endEdit();
     setTool("select");
     // Not through `run`: a paste that had to wait for Mermaid lands also while a drag goes on.
     const op = add(board.objects, added);
@@ -1064,6 +1139,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     style: () => style,
     dragging: () => gesture.kind !== "none",
     finishWriting: () => tool.finish?.(),
+    takeTyped,
     placeFor,
     addSelected,
     addFiles: images.addFiles,
@@ -1117,12 +1193,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const read = before?.type === "mermaid" ? await diagrams.flowchart(before.source) : null;
     const o = objectById(id);
     // Someone may have changed or removed it while its source was read.
-    if (!read || before?.type !== "mermaid" || o?.type !== "mermaid" || o.source !== before.source || gesture.kind !== "none") return null;
+    if (!read || before?.type !== "mermaid" || o?.type !== "mermaid" || o.source !== before.source || lookOf(o) !== lookOf(before) || gesture.kind !== "none") return null;
     const shown = diagrams.drawingOf(o);
     if (!shown) return null;
     const { drawing, box } = shown;
     const at = { x: box.x, y: box.y, scale: box.w / drawing.width };
-    const { objects, losses } = flowchartObjects(read.model, drawn, { at, measure, colour: cssColors(measureCtx) });
+    const { objects, losses } = flowchartObjects(read.model, drawn, { at, measure, colour: cssColors(measureCtx), look: lookOf(o) });
     if (!objects.length) return null;
     if (read.themed) losses.leftOut.add("colours of its theme");
     const made = boundsOf(objects, measure)!;
@@ -1302,7 +1378,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       selected: () => selection.size > 0,
       locked: () => state().selection.locked,
       selectAll,
-      selectConnected,
       selectOutwards,
       deleteSelection,
       duplicate: () => clipboard.duplicate([...selection]),
@@ -1374,7 +1449,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return copiedStyle && differences(board.objects, new Set(ids), copiedStyle);
     },
     pasteStyle(ids, only) {
-      if (copiedStyle) run(pasteStyle(board.objects, new Set(ids), copiedStyle, measure, only));
+      if (copiedStyle) void giveStyle(ids, copiedStyle, only);
     },
     previewStyle(changes, ids) {
       layers.showAs(changes && ((o) => restyledObject(o, changes)), ids ?? (selection.size ? selection : editing));
@@ -1497,13 +1572,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       for (const id of ids) if (objectById(id)) selection.add(id);
       context.selectionChanged();
     },
-    hasConnected(ids) {
-      const known = new Set(ids);
-      return [...connected(board.objects, ids)].some((id) => !known.has(id));
-    },
-    selectConnected(ids) {
-      selectConnected(ids);
-    },
+    hasConnected: (ids) => connectedCheck.adds(ids),
+    selectConnected,
     writing() {
       return editing.size > 0;
     },
@@ -1622,7 +1692,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       targetListeners.add(listener);
       return () => targetListeners.delete(listener);
     },
-    editSource: (id) => beginEdit(id, "mermaid"),
+    editSource: (id, by) => beginEdit(id, "mermaid", by),
+    setLook: (look, ids = [...selection]) => giveStyle(ids, { look }),
     setSource: diagrams.setSource,
     drawSource: diagrams.drawSource,
     revertEdit,
