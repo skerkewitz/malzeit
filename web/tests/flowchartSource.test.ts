@@ -357,6 +357,11 @@ describe("colours", () => {
     expect(model.vertices.map((v) => v.styles)).toEqual([[], ["fill:#ffe3e380", "stroke:#e03131", "color:#e03131"], ["fill:#1e1e1e", "color:#ffffff"]]);
     expect(model.edges.map((e) => e.style?.[0])).toEqual(["stroke:#e03131", undefined, "stroke:#e03131"]);
   });
+
+  it("of a text go along where it has its own", () => {
+    const { source } = convert([box("a", 0, 0, { fill: "#1971c2", color: "#e03131", textColor: "#ffffff" }), box("b", 200, 0, { color: "#e03131", textColor: INK })])!;
+    expect(source.split("\n").slice(-2)).toEqual(["  style a fill:#1971c2,stroke:#e03131,color:#ffffff", "  style b stroke:#e03131"]);
+  });
 });
 
 describe("besideOf", () => {

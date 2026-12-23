@@ -79,7 +79,8 @@ you drew it. With pen strokes selected, Tidy up in the inspector turns those tha
 shapes into shapes, as one change, whether recognition is on or not.
 
 To write in a shape, double-click it with Select, or select it and press Enter. The text sits
-in the middle of the shape in its outline colour. In the inspector it can shrink to fit (the
+in the middle of the shape in its outline colour, until you give it one of its own with Text colour in the
+inspector or the quick bar, such as white on a dark fill. In the inspector it can shrink to fit (the
 default), make the shape grow downwards, or run out of the shape. Its text is centred,
 or aligned left when the inspector says so. The inspector and the quick
 bar also change a selected shape's kind and fill; the inspector its outline style and text size.

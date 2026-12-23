@@ -20,7 +20,7 @@
   "types": {
     "shape": {
       "needs": {"shape": "word shape", "x": "number", "y": "number", "w": "from 0", "h": "from 0", "color": "colour line", "width": "above 0"},
-      "can": {"text": "text", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "markdown": "switch", "fill": "fill", "outline": "word dash", "radius": "corners", "meaning": "word meaning", "keepRatio": "on"},
+      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "markdown": "switch", "fill": "fill", "outline": "word dash", "radius": "corners", "meaning": "word meaning", "keepRatio": "on"},
       "defaults": {"color": "black", "width": 2}
     },
     "connector": {

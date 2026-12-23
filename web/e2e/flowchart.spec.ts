@@ -118,6 +118,12 @@ test("Colours from classes and styles", async ({ board }) => {
   expect(line.width / byText(made, "a").width).toBeCloseTo(2, 0);
 });
 
+test("A box with two colours: a gold outline and white text, and no message", async ({ board }) => {
+  const [box] = await convert(board, "flowchart LR\n  A[a]\n  style A fill:navy,stroke:gold,color:white");
+  expect(box).toMatchObject({ fill: "#000080", color: "#ffd700", textColor: "#ffffff" });
+  await expect(board.page.getByRole("alert")).toHaveCount(0);
+});
+
 test("HTML in a label: it is text, and nothing is requested, a picture in a box neither", async ({ board, page }) => {
   await open(board, 'flowchart LR\n  A["one<br>&lt;img src=x&gt; <b>two</b>"]\n  B@{ img: "/picture-x", label: "pic", w: 60, h: 60 }');
   const requests: string[] = [];
@@ -174,6 +180,8 @@ test("there and back: a flowchart made into shapes and those into a flowchart ke
   rings --> flag
   inner --> flag
   style square fill:#ffd8a8,stroke:#e03131,color:#e03131
+  style round fill:#1971c2,color:#ffffff
+  style stadium stroke:#e03131
   linkStyle 1 stroke:#e03131,color:#e03131`;
   /** The source that the shapes of the diagram `from` give. */
   const back = async (from: string, size: [number, number], answer?: "Replace"): Promise<string> => {

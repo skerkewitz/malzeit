@@ -8,6 +8,7 @@
   import { opaque, paletteRows, withOpacity } from "../engine";
   import { boardPalette } from "./boardPalette.svelte";
   import Button from "./Button.svelte";
+  import type { Choice } from "./choice";
   import ChoiceRow from "./ChoiceRow.svelte";
   import ColorPicker from "./ColorPicker.svelte";
   import Icon from "./Icon.svelte";
@@ -15,14 +16,14 @@
   import PaletteEditor from "./PaletteEditor.svelte";
   import Popup from "./Popup.svelte";
   import { recentColors, rememberColor } from "./recentColors.svelte";
-  import { colorName, inPalette, keptOpacity, swatchOf, swatches } from "./styleLists";
+  import { colorName, inPalette, isColor, keptOpacity, swatchLook, swatchOf, swatches } from "./styleLists";
   import type { Tip } from "./tooltip.svelte";
 
   let {
     label,
     tip,
     value,
-    none = false,
+    none,
     opacity = true,
     onpick,
     onpreview,
@@ -33,10 +34,10 @@
   }: {
     label: string;
     tip: Tip;
-    /** The colour the objects share, "none" for no fill, null when they differ. */
+    /** The colour the objects share, the value of `none`, or null when they differ. */
     value: string | null;
-    /** Offers no fill as well. */
-    none?: boolean;
+    /** What the objects can have in place of a colour of their own, such as no fill. */
+    none?: Choice | undefined;
     /** Whether the colour can let something through. */
     opacity?: boolean;
     onpick: (value: string) => void;
@@ -64,7 +65,7 @@
   let now = $derived(draft ?? value);
   let recent = $derived(recentColors().filter((c) => (opacity || c === opaque(c)) && !inPalette(c)));
   /** The colour in use when the palette has none like it. */
-  let own = $derived(now && now !== "none" && !inPalette(now) ? now : null);
+  let own = $derived(isColor(now) && !inPalette(now) ? now : null);
 
   /** Ends the picker: what it shows becomes a change, or goes with `drop`. */
   function finish(drop = false): void {
@@ -129,13 +130,13 @@
       </div>
     {/if}
     {#if picking}
-      <ColorPicker value={now && now !== "none" ? now : FIRST} {opacity} onpick={show} />
-      <PaletteAdd color={opaque(now && now !== "none" ? now : FIRST)} />
+      <ColorPicker value={isColor(now) ? now : FIRST} {opacity} onpick={show} />
+      <PaletteAdd color={opaque(isColor(now) ? now : FIRST)} />
     {:else if shown === "editor"}
       <PaletteEditor />
     {:else}
       {#if none}
-        <Button class="ui-text-btn wide" aria-pressed={now === "none"} onclick={() => pick("none")}><span class="ui-color ui-none"></span>No fill</Button>
+        <Button class="ui-text-btn wide" aria-pressed={now === none.value} onclick={() => pick(none.value)}><span class={["ui-color", swatchLook(none.value)]}></span>{none.name}</Button>
       {/if}
       {#each paletteRows(boardPalette()) as row (row.name)}
         <ChoiceRow look="swatches" label={row.name} items={swatches(row.colors)} selected={now && opaque(now)} onpick={(color) => pick(opacity ? withOpacity(color, keptOpacity(now)) : color)} />

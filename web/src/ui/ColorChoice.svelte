@@ -5,14 +5,14 @@
   import type { Choice } from "./choice";
   import ChoiceRow from "./ChoiceRow.svelte";
   import ColorMenu from "./ColorMenu.svelte";
-  import { colorName, keptOpacity, swatchOf } from "./styleLists";
+  import { colorName, isColor, keptOpacity, swatchOf } from "./styleLists";
 
   let {
     label,
     more,
     items,
     value,
-    none = false,
+    none,
     opacityApart = false,
     onpick,
     onpreview,
@@ -23,7 +23,8 @@
     more: string;
     items: readonly Choice[];
     value: string | null;
-    none?: boolean;
+    /** What stands before the colours, as in ColorMenu.svelte. */
+    none?: Choice;
     /** The opacity has a field of its own beside these, so the button does not show it. */
     opacityApart?: boolean;
     onpick: (value: string) => void;
@@ -36,7 +37,7 @@
 </script>
 
 <div class="choice" style:--count={items.length + 1}>
-  <ChoiceRow {...label && { label }} look="swatches" {items} selected={value && opaque(value)} onpick={(color) => onpick(color === "none" ? color : withOpacity(color, keptOpacity(value)))} />
+  <ChoiceRow {...label && { label }} look="swatches" {items} selected={value && opaque(value)} onpick={(color) => onpick(!isColor(color) ? color : withOpacity(color, keptOpacity(value)))} />
   <ColorMenu label={more} tip={{ label: more, ...(other(value) && { detail: colorName(value) }) }} {value} {none} {onpick} {onpreview} triggerClass="ui-swatch" pressed={value !== null && !few(opaque(value))}>
     {#snippet trigger(now)}<span class={["ui-color", { any: !other(now) }]} style:background={now && other(now) ? swatchOf(now) : undefined}></span>{/snippet}
   </ColorMenu>

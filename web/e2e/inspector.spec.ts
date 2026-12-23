@@ -129,7 +129,7 @@ test("every style row of a shape with text fits in the inspector's width", { tag
       return { key: row.children[0].textContent, over: control.scrollWidth - control.clientWidth, right: control.getBoundingClientRect().right - row.getBoundingClientRect().right };
     }),
   );
-  expect(rows.map((r) => r.key)).toEqual(["Happens", "Exists", "Plain", "More", "Colour", "Width", "Outline", "Corners", "Fill", "Text", "Text size", "Text align", "Text fit"]);
+  expect(rows.map((r) => r.key)).toEqual(["Happens", "Exists", "Plain", "More", "Colour", "Width", "Outline", "Corners", "Fill", "Text", "Text colour", "Text size", "Text align", "Text fit"]);
   for (const row of rows) expect(row, row.key ?? "").toMatchObject({ over: 0, right: 0 });
 });
 

@@ -89,7 +89,7 @@ export function reconnected(object: BoardObject, changes: Partial<ConnectorStyle
   return next;
 }
 
-export { COLORS, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS } from "./palette";
+export { COLORS, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, TEXT_COLORS } from "./palette";
 
 export interface Style {
   color: string;
@@ -210,6 +210,18 @@ export function refilled(object: BoardObject, fill: string | null): BoardObject 
   const next = { ...object };
   if (color === undefined) delete next.fill;
   else next.fill = color;
+  return next;
+}
+
+/** A shape whose text has the colour `textColor`, or that of its outline for null; anything else is
+ * left as it is (shape-text spec, "Text colour"). */
+export function rewritten(object: BoardObject, textColor: string | null): BoardObject {
+  if (object.type !== "shape") return object;
+  const color = textColor === null ? undefined : colorIn(textColor);
+  if (color === null) return object;
+  const next = { ...object };
+  if (color === undefined) delete next.textColor;
+  else next.textColor = color;
   return next;
 }
 

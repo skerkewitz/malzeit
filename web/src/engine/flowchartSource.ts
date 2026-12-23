@@ -215,7 +215,9 @@ function styleOf(o: Part, name: string): string[] {
     if (color !== DEFAULT_STYLE.color) styles.push(`color:${color}`);
   } else if (o.type === "shape") {
     if (o.fill && o.fill !== "#ffffff") styles.push(`fill:${o.fill}`);
-    if (o.color !== DEFAULT_STYLE.color) styles.push(`stroke:${o.color}`, `color:${o.color}`);
+    if (o.color !== DEFAULT_STYLE.color) styles.push(`stroke:${o.color}`);
+    const color = o.textColor ?? o.color;
+    if (color !== DEFAULT_STYLE.color) styles.push(`color:${color}`);
   }
   return styles.length ? [`  style ${name} ${styles.join(",")}`] : [];
 }

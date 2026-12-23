@@ -91,7 +91,7 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textSize` (24), `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `fill` (`#rrggbb`), `outline` (`dashed`, `dotted`), `radius` (only `rect`), `color`, `width` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `fill` (`#rrggbb`), `outline` (`dashed`, `dotted`), `radius` (only `rect`), `color`, `width` |
 | `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `markdown`, `color`, `width` |
 | `text` | `x y`, `text` | `size` (24), `markdown`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `markdown`, `color` |
@@ -107,7 +107,10 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
   connector is a plain line.
 - `color` is any `#rrggbb`, or `#rrggbbaa` to let things show through. Some have names: black, red, blue,
   green, orange and grey; for a note yellow, orange, pink, purple, blue and green. `fill` takes no names.
-  A shape's text has the colour of its outline. A note's text is white on dark paper by itself.
+  A shape's text has the colour of its outline unless `textColor` gives it another: on a dark fill set
+  `"textColor": "#ffffff"`, or it cannot be read. A note's text is white on dark paper by itself.
+- Good light fills are the colours of notes: `#ffec99`, `#ffd8a8`, `#fcc2d7`, `#d0bfff`, `#a5d8ff` and
+  `#b2f2bb`.
 - A connector sticks to what its ends name and follows it. It takes the sides that face each other;
   `fx` and `fy` choose another place, from 0, 0 (top left) to 1, 1. An end cannot stick to a connector or
   to handwriting.
@@ -121,9 +124,7 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 
 ## What malzeit cannot draw yet
 
-- White text on a dark fill with an outline in another colour: the outline would be white too. A light
-  fill avoids it. Good ones are the colours of notes, `#ffec99`, `#ffd8a8`, `#fcc2d7`, `#d0bfff`, `#a5d8ff`
-  and `#b2f2bb`.
+- Text on a connector in another colour than its line.
 - Icons: put a simple one together from small shapes and lines, and group them.
 - Tables and swimlanes: large rectangles added first, as a background. Offer to lock it.
 - Turned text, text aligned right, shapes without an outline, and elbows with round corners.

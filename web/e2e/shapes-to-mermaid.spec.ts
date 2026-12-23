@@ -165,6 +165,14 @@ test("Colours go along: a light red box and a red arrow, and no style for the bl
   expect(svg).toMatch(/#e03131/i);
 });
 
+test("Text in a colour of its own: the line is red and the text white", async ({ board }) => {
+  const { source } = await converted(board, [shape("a", 200, 200, "Dark", { fill: "#1971c2", color: "#e03131", textColor: "#ffffff" })]);
+  expect(source).toContain("  style dark fill:#1971c2,stroke:#e03131,color:#ffffff");
+  const svg = await drawing(board);
+  expect(svg).toMatch(/#e03131/i);
+  expect(svg).toMatch(/#ffffff|rgb\(255, 255, 255\)/i);
+});
+
 test("Signs that mean something to Mermaid: the diagram shows the texts as typed", async ({ board }) => {
   const nasty = '"end"]; %% #35; <b>';
   const [a, b] = [shape("a", 200, 200, nasty, { w: 200 }), shape("b", 560, 200, "go direction LR")];

@@ -5,7 +5,7 @@
   import type { Snippet } from "svelte";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
-  import { swatchOf } from "./styleLists";
+  import { swatchLook, swatchOf } from "./styleLists";
 
   let {
     label,
@@ -53,7 +53,7 @@
       onclick={() => onpick(item.value)}
     >
       {#if item.swatch !== undefined}
-        <span class={["ui-color", { "ui-none": item.swatch === "none" }]} style:background={item.swatch === "none" ? undefined : swatchOf(item.swatch)}></span>
+        <span class={["ui-color", swatchLook(item.swatch)]} style:background={swatchOf(item.swatch)}></span>
       {:else if children}
         {@render children(item)}
       {:else if !item.icon}

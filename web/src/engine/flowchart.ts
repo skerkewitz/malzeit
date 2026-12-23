@@ -38,7 +38,7 @@ export interface DrawnFlowchart {
 export interface FlowchartLosses {
   /** How many boxes have a shape malzeit has not, and took the nearest one. */
   nearest: number;
-  /** How many boxes and arrows have a text in another colour than their line; malzeit keeps one for both. */
+  /** How many arrows have a text in another colour than their line; a connector has one for both. */
   oneColour: number;
   /** Whether a frame lies in another one, which does not take it along. */
   nested: boolean;
@@ -303,14 +303,14 @@ export function flowchartObjects(model: FlowModel, drawn: DrawnFlowchart, { at, 
     const solid = SOLID.has(type);
     const none = ["none", "transparent"].includes(styles.get("fill") ?? "");
     const fill = none ? null : (read(styles.get("fill")) ?? (solid ? (stroke ?? INK) : PAPER));
-    // One colour for the line and the text: the text's, which has to be read on the fill.
-    const legible = stroke && isDark(stroke) !== isDark(fill ?? PAPER) ? stroke : null;
     const text = box.text ? textOf(v.text, v.labelType, losses) : "";
-    const color = words ?? (text ? legible : stroke) ?? (text && fill && isDark(fill) ? PAPER : INK);
-    if (text && stroke && stroke !== words) losses.oneColour++;
+    const color = stroke ?? INK;
+    // Mermaid writes in black on a dark fill too, where white can be read.
+    const textColor = words ?? (fill && isDark(fill) ? PAPER : INK);
     let shape: ShapeObject = { id: newId(), type: "shape", shape: kindOf(entry), ...placed(box), color, width: wide(widthIn(styles, WIDTH)) };
     if (fill) shape.fill = fill;
     if (text) shape.text = text;
+    if (text && textColor !== color) shape.textColor = textColor;
     if (text && size !== DEFAULT_TEXT_SIZE) shape.textSize = size;
     if (text && v.labelType === "markdown") shape.markdown = true;
     shape = reshaped(shape, entry) as ShapeObject;

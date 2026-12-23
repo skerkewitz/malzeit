@@ -32,6 +32,10 @@ export const FILL_COLORS = [
   { name: "Light orange", value: "#ffe8cc" },
 ] as const;
 
+/** The colours of the text in a shape besides that of its outline: white for dark fills, then the
+ * line colours that are read best. */
+export const TEXT_COLORS = [FILL_COLORS[0], COLORS[0], COLORS[1], COLORS[2], COLORS[3], COLORS[5]] as const;
+
 /** The palette every colour button opens, in rows (drawing-style spec, "The palette"): strong colours,
  * which suit lines and text, then light ones, which suit fills and notes. */
 export const PALETTE: readonly { name: string; colors: readonly { name: string; value: string }[] }[] = [

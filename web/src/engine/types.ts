@@ -142,6 +142,8 @@ export interface ShapeObject extends Arranged {
   fill?: string;
   outline?: "dashed" | "dotted";
   text?: string;
+  /** The colour of the text, as `color`; left out when it is that of the outline (ADR-6HZFWS02). */
+  textColor?: string;
   textSize?: number;
   fit?: "grow" | "overflow";
   textAlign?: "left";
