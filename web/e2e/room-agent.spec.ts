@@ -50,7 +50,16 @@ test("A note becomes Markdown: it is formatted, in its place, size and colour", 
   const { added } = await agent.run<Changed>(["change", "-"], [{ add: { ...note, id: "n" } }]);
   const text = "# Release\n\n- [x] arrows";
   await agent.run(["change", "-"], [{ set: added.n, props: { text, markdown: true } }]);
-  await expect.poll(() => find(stefan, added.n)).toEqual({ ...note, id: added.n, text, markdown: true });
+  await expect.poll(() => find(stefan, added.n)).toEqual({ ...note, id: added.n, text, markdown: true, font: "sans" });
+});
+
+test("An agent adds a note: it is in Sans, or in the font the agent names", async ({ people, agent }) => {
+  const stefan = await people.open("Stefan");
+  await agent.join(await stefan.share());
+  const note = { type: "note", x: 0, y: 0, w: 200, h: 200, text: "Lunch" };
+  const { added } = await agent.run<Changed>(["change", "-"], [{ add: { ...note, id: "a" } }, { add: { ...note, id: "b", x: 300, font: "hand" } }]);
+  await expect.poll(() => find(stefan, added.a)).toHaveProperty("font", "sans");
+  await expect.poll(() => find(stefan, added.b)).toHaveProperty("font", "hand");
 });
 
 test("Every object the tool takes is drawn: with all its properties, as the person's browser holds it", async ({ people, agent }) => {

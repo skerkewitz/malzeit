@@ -1,7 +1,7 @@
 // malzeit's own fonts (drawing-style, formatted-text, quick-bar, copy-style and board-export specs).
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { openFile } from "./files";
+import { openFile, save } from "./files";
 import { type Board, type BoardObject, expect, test, toolbar } from "./fixtures";
 import { FORMAT_VERSION } from "../src/engine/format";
 
@@ -163,6 +163,43 @@ test("Code in an object with a font: malzeit's mono, and without one the system'
   };
   expect(await ratio("a")).toBeCloseTo(await measured(page, "iiiiii", '"JetBrains Mono"'), -1);
   expect(await ratio("b")).toBeCloseTo(await measured(page, "iiiiii", "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"), -1);
+});
+
+test("Objects in different fonts: the inspector shows the font of one, and none for two", async ({ board }) => {
+  await open(board, [
+    { ...OLD, id: "a", font: "serif" },
+    { ...OLD, id: "b", y: 320, font: "sans" },
+    { id: "n", type: "note", x: 600, y: 200, w: 160, h: 160, text: "Plan", color: "#ffec99", font: "mono" },
+  ]);
+  await pick(board, "a");
+  await expect(pressed(board)).toHaveAccessibleName("Serif font");
+  await pick(board, "n");
+  await expect(pressed(board)).toHaveAccessibleName("Mono font");
+  await pick(board, "a");
+  const b = await object(board, "b");
+  const view = await board.view();
+  await board.page.keyboard.down("Shift");
+  await board.click((Number(b.x) - view.x) * view.zoom + 6, (Number(b.y) - view.y) * view.zoom + 14);
+  await board.page.keyboard.up("Shift");
+  expect(await board.selection()).toHaveLength(2);
+  await expect(font(board, "Serif")).toBeVisible();
+  await expect(pressed(board)).toHaveCount(0);
+});
+
+test("A font comes back: a handwritten note is one again when its file is opened", async ({ board }) => {
+  await board.press("n");
+  await board.click(500, 300);
+  await board.page.keyboard.type("Lunch");
+  await board.press("Escape");
+  await board.press("v");
+  const [note] = await board.ids();
+  await pick(board, note);
+  await font(board, "Handwritten").click();
+  const { data } = await save(board);
+  expect(data.objects[0]).toMatchObject({ type: "note", font: "hand" });
+  await font(board, "Mono").click();
+  await openFile(board, "back.malzeit", JSON.stringify(data), { answer: "Replace" });
+  expect(await object(board, note)).toMatchObject({ text: "Lunch", font: "hand" });
 });
 
 test("Paste a font: a copied style sets it", async ({ board }) => {

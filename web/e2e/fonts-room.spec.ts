@@ -8,9 +8,10 @@ test("Point at a font in a room: the others do not see it until it is picked", a
   await anna.page.keyboard.type("Quarterly plan");
   await anna.press("Escape");
   await anna.press("v");
-  await anna.click(410, 314);
   const ben = await people.join("Ben", await anna.share());
   const id = (await anna.ids())[0];
+  await anna.click(410, 314);
+  expect(await anna.selection()).toEqual([id]);
   const seen = () => ben.page.evaluate(() => document.querySelector("canvas")!.toDataURL());
   const before = await seen();
   const mono = anna.inspector().getByRole("button", { name: "Mono font", exact: true });

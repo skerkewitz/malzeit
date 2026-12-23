@@ -95,5 +95,5 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HZYVT2K | [A Markdown block can span several typed lines, and a layout has panels behind its lines](adr/6HZYVT2K-a-markdown-block-can-span-several-typed-lines-and.md) | Accepted; amends ADR-6HVXRQRS | 2026-12-23 |
 | ADR-6HZYZN9P | [An agent sees a picture of the board that an open tab in the room draws, asked and answered through the room's messages](adr/6HZYZN9P-an-agent-sees-a-picture-of-the-board-that-an-open.md) | Accepted; amends ADR-6HYG7N48 | 2026-12-23 |
 | ADR-6HZZ24D6 | [Long lines of code wrap, unless their object says that they are cut off](adr/6HZZ24D6-long-lines-of-code-wrap-unless-their-object-says.md) | Accepted | 2026-12-23 |
-| ADR-6J02RJ9Y | [New text is set in one of four fonts malzeit brings along](adr/6J02RJ9Y-new-text-is-set-in-one-of-four-fonts-malzeit.md) | Accepted | 2026-12-23 |
 | ADR-6HZZWB72 | [A tool goes back to Select after one use, unless the lock in the toolbar keeps it](adr/6HZZWB72-a-tool-goes-back-to-select-after-one-use-unless.md) | Accepted; amends ADR-6HXDHHVG | 2026-12-23 |
+| ADR-6J02RJ9Y | [New text is set in one of four fonts malzeit brings along](adr/6J02RJ9Y-new-text-is-set-in-one-of-four-fonts-malzeit.md) | Accepted | 2026-12-23 |
