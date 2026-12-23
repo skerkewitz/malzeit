@@ -6,8 +6,8 @@ const PLAIN = "flowchart LR\n  A[Start] --> B[End]";
 type Any = BoardObject & Record<string, any>;
 
 /** Opens a board with one diagram of `source`, drawn and selected. */
-async function open(board: Board, source: string): Promise<void> {
-  await openFile(board, "b.malzeit", JSON.stringify({ malzeit: 1, objects: [{ id: "d", type: "mermaid", x: 100, y: 150, w: 400, h: 300, source }] }));
+async function open(board: Board, source: string, [w, h] = [400, 300], answer?: "Replace"): Promise<void> {
+  await openFile(board, "b.malzeit", JSON.stringify({ malzeit: 1, objects: [{ id: "d", type: "mermaid", x: 100, y: 150, w, h, source }] }), answer ? { answer } : {});
   await expect.poll(() => board.page.evaluate(() => (window as unknown as { malzeit: { diagramState(id: string): string } }).malzeit.diagramState("d"))).toBe("drawn");
   await board.press("v");
   await board.press("Control+a");
@@ -20,8 +20,8 @@ async function openMore(board: Board): Promise<void> {
 const item = (board: Board) => board.page.getByRole("menuitem", { name: "Convert to shapes", exact: true });
 
 /** Converts `source` and gives what came of it, without the diagram. */
-async function convert(board: Board, source: string): Promise<Any[]> {
-  await open(board, source);
+async function convert(board: Board, source: string, size?: [number, number], answer?: "Replace"): Promise<Any[]> {
+  await open(board, source, size, answer);
   await openMore(board);
   await item(board).click();
   await expect.poll(async () => (await board.objects()).length).toBeGreaterThan(1);
@@ -137,4 +137,56 @@ test("Told what was left out: links, icons and the nearest shape in one message"
   await convert(board, 'flowchart LR\n  A[fa:fa-car Drive] --> B@{ shape: bolt, label: "Zap" }\n  click A "https://example.com"');
   await expect(notice(board)).toHaveCount(1);
   await expect(notice(board)).toContainText("1 box took the nearest shape malzeit has. Left out: links, icons.");
+});
+
+test("there and back: a flowchart made into shapes and those into a flowchart keeps its boxes, arrows, texts and colours", { tag: "@regression" }, async ({ board }) => {
+  const source = `flowchart TB
+  square["Square"]
+  round("Round")
+  stadium(["Stadium"])
+  cylinder[("Cylinder")]
+  circle(("Circle"))
+  ellipse(-"Ellipse"-)
+  subgraph inner ["Inner"]
+    diamond{"Diamond?"}
+    hexagon{{"Hexagon"}}
+    leanRight[/"Lean right"/]
+    leanLeft[\\"Lean left"\\]
+  end
+  trapezoid[/"Trapezoid"\\]
+  inverse[\\"Inverse"/]
+  double[["Double"]]
+  rings((("Rings")))
+  flag>"Flag"]
+  square -->|"yes & no"| round
+  round ==> stadium
+  stadium -.-> cylinder
+  cylinder --- circle
+  circle --x ellipse
+  ellipse --o diamond
+  diamond <--> hexagon
+  hexagon --> leanRight
+  leanRight --> leanLeft
+  leanLeft --> trapezoid
+  trapezoid --> inverse
+  inverse --> double
+  double --> rings
+  rings --> flag
+  inner --> flag
+  style square fill:#ffd8a8,stroke:#e03131,color:#e03131
+  linkStyle 1 stroke:#e03131,color:#e03131`;
+  /** The source that the shapes of the diagram `from` give. */
+  const back = async (from: string, size: [number, number], answer?: "Replace"): Promise<string> => {
+    await convert(board, from, size, answer);
+    await openMore(board);
+    await board.page.getByRole("menuitem", { name: "Convert to Mermaid", exact: true }).click();
+    const sources = async () => (await board.objects()).filter((o) => o.type === "mermaid").map((o) => o.source as string);
+    await expect.poll(async () => (await sources()).length).toBe(2);
+    return (await sources())[1];
+  };
+  const lines = (s: string) => s.split("\n").map((l) => l.trim()).sort();
+  // At about the size Mermaid draws it, and larger.
+  const first = await back(source, [700, 1900]);
+  expect(lines(first)).toEqual(lines(source));
+  expect(lines(await back(first, [1400, 3800], "Replace"))).toEqual(lines(first));
 });

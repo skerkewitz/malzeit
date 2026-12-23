@@ -202,7 +202,7 @@ SHALL act on the bar's objects, also a pinned bar's. Escape or a click elsewhere
 
 #### Scenario: The items and their keys
 - **WHEN** one rectangle is selected and the user opens More in its quick bar
-- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Copy style Ctrl+Shift+C, Edit text Enter, Bring to front PgUp, Bring forward Shift+PgUp, Send backward Shift+PgDn, Send to back PgDn, Lock Ctrl+Shift+L, Export… Ctrl+Shift+E and Delete Delete, in that order
+- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Copy style Ctrl+Shift+C, Edit text Enter, Bring to front PgUp, Bring forward Shift+PgUp, Send backward Shift+PgDn, Send to back PgDn, Lock Ctrl+Shift+L, Convert to Mermaid, Export… Ctrl+Shift+E and Delete Delete, in that order
 
 #### Scenario: Edit source in the menu
 - **WHEN** one diagram is selected and the user opens More
@@ -260,11 +260,11 @@ object or group, Ungroup (Ctrl+Shift+G) when they hold a group, Bring to front (
 
 ### Requirement: The quick bar of locked objects
 For locked objects the quick bar SHALL hold only Unlock and More, and More only Copy, Duplicate,
-Copy style where they have one, Unlock (Ctrl+Shift+L) and Export….
+Copy style where they have one, Unlock (Ctrl+Shift+L), Convert to Mermaid where there is something to convert, and Export….
 
 #### Scenario: Locked objects in the menu
 - **WHEN** a locked rectangle is selected and the user opens More
-- **THEN** the menu shows Copy, Duplicate, Copy style, Unlock and Export…, and choosing Unlock unlocks the rectangle
+- **THEN** the menu shows Copy, Duplicate, Copy style, Unlock, Convert to Mermaid and Export…, and choosing Unlock unlocks the rectangle
 
 ### Requirement: Align in the quick bar
 When at least two of the bar's objects or groups can be aligned (see `layout`), the bar SHALL hold
@@ -399,3 +399,12 @@ source; it converts the flowchart (see `flowchart-conversion`). For diagrams of 
 #### Scenario: Only a flowchart is converted
 - **WHEN** a sequence diagram is selected and the user opens More, and then does the same with a flowchart
 - **THEN** only the flowchart's menu has Convert to shapes
+
+### Requirement: Convert to Mermaid in the More menu
+Before Export…, More SHALL hold Convert to Mermaid when the bar's objects, with what the frames among them hold,
+have a shape or a connector stuck to a note or frame at both ends. It has no key. See `shapes-to-mermaid` for
+what it does.
+
+#### Scenario: Something to convert
+- **WHEN** the user opens More for a rectangle, and then for a pen stroke
+- **THEN** the menu has Convert to Mermaid for the rectangle and not for the pen stroke

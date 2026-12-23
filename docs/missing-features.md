@@ -102,7 +102,7 @@ Nothing is left: everything planned for the second version is built.
 | Feature | Notes |
 |---|---|
 | Shape recognition | Works for lines, arrows, lines with corners, rectangles and ellipses, but not yet for the newer shapes (diamond, cylinder, cloud, rounded box). It can learn them later (issue #94). |
-| Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours but without suggestions (issue #193), but diagrams other than mind maps cannot be styled. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; #95 lists those that may get such an editor later. A flowchart gets none: Convert to shapes adds it as shapes and connectors beside the diagram, edited like everything else on the board (ADR-6HYGENM0); converting shapes back into Mermaid source is still to come (#211) (ADR-6HX9EB3K). |
+| Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours but without suggestions (issue #193), but diagrams other than mind maps cannot be styled. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; #95 lists those that may get such an editor later. A flowchart gets none: Convert to shapes adds it as shapes and connectors beside the diagram, edited like everything else on the board (ADR-6HYGENM0); Convert to Mermaid makes a flowchart of any shapes and connectors (ADR-6HYGAVFX); neither has an editor of its own (ADR-6HX9EB3K). |
 
 ### Unclear
 

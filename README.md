@@ -233,6 +233,13 @@ of its source, from opening the editor to closing it. A copied diagram pastes in
 programs as its source. A diagram loads nothing from outside: an image in a label shows as
 text, and links do nothing.
 
+A flowchart drawn with shapes and connectors becomes a Mermaid diagram with Convert to Mermaid in the
+quick bar's More menu, for a README, a wiki or a pull request. The diagram appears beside the shapes,
+which stay as they are. Mermaid arranges it anew: boxes, arrows, texts and colours are the same, the
+layout is not. Frames become subgraphs, and a sticky note is a box when a connector sticks to it. A
+shape or head Mermaid lacks, such as the cloud, becomes the nearest one. A notice says what was left
+out, for instance connectors that do not join two boxes, or pen strokes.
+
 A mind map is edited on the board, node by node, without touching its source: double-click it, or
 click Edit mind map in its quick bar. Its keys are also shown at the bottom while it is open:
 
