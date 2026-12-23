@@ -441,8 +441,8 @@ a group, Lock and Unlock SHALL be called Lock group and Unlock group.
 - **THEN** More offers Lock group first and Lock then
 
 ### Requirement: Select connected in the More menu
-Before the other arranging items, More SHALL hold Select connected (`C`) when it would add something to
-the bar's objects. From a pinned bar it SHALL select the bar's objects and what is connected to them, in
+Before the other arranging items, More SHALL hold Select connected, without a key, when it would add
+something to the bar's objects. From a pinned bar it SHALL select the bar's objects and what is connected to them, in
 place of the selection. See `selection` for what it adds.
 
 #### Scenario: Select connected from the menu

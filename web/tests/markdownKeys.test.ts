@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 import { applyEdit, keyEdit, type TextEdit, writingKey, type WritingKey } from "../src/engine/markdownKeys";
 
 /** The text after `key`, with the selection shown as « and » (or | for a caret). `before`
- * marks its selection the same way. */
-function press(before: string, key: WritingKey): string | null {
-  const caret = before.indexOf("|");
+ * marks its selection the same way; `sign` stands for the caret where the text holds pipes. */
+function press(before: string, key: WritingKey, sign = "|"): string | null {
+  const caret = before.indexOf(sign);
   const [start, end] = caret >= 0 ? [caret, caret] : [before.indexOf("«"), before.indexOf("»") - 1];
-  const text = before.replace(/[|«»]/g, "");
+  const text = before.replaceAll(sign, "").replace(/[«»]/g, "");
   const edit = keyEdit(text, start, end, key);
   if (!edit) return null;
   const after = text.slice(0, edit.from) + edit.insert + text.slice(edit.to);
-  if (edit.selStart === edit.selEnd) return `${after.slice(0, edit.selStart)}|${after.slice(edit.selStart)}`;
+  if (edit.selStart === edit.selEnd) return `${after.slice(0, edit.selStart)}${sign}${after.slice(edit.selStart)}`;
   return `${after.slice(0, edit.selStart)}«${after.slice(edit.selStart, edit.selEnd)}»${after.slice(edit.selEnd)}`;
 }
 
@@ -207,5 +207,23 @@ describe("in a code block", () => {
       expect(press(text, "indent")).toBeNull();
       expect(press(text, "outdent")).toBeNull();
     }
+  });
+});
+
+describe("in a table", () => {
+  const rows = "|a|b|\n|-|-|\n";
+
+  it("marks cell by cell, without the pipes and the line of hyphens", () => {
+    expect(press(rows + "|«one»|two|", "bold", "^")).toBe(rows + "|**«one»**|two|");
+    expect(press(rows + "|«one | two»|", "bold", "^")).toBe(rows + "|«**one** | **two**»|");
+    expect(press(rows + "«| **one** | **two** |»", "bold", "^")).toBe(rows + "«| one | two |»");
+    expect(press("«|a|b|\n|-|-|\n|c||»", "italic", "^")).toBe("«|*a*|*b*|\n|-|-|\n|*c*||»");
+    expect(press("|a|b|\n«|-|-|»\n", "bold", "^")).toBeNull();
+    expect(press("|a|b|\n|-|-^|\n", "bold", "^")).toBeNull();
+  });
+
+  it("starts a plain line on Enter and keeps Tab as it is", () => {
+    expect(press(rows + "|1|2|^", "enter", "^")).toBeNull();
+    expect(press(rows + "|^x", "indent", "^")).toBeNull();
   });
 });

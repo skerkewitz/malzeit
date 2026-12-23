@@ -82,3 +82,11 @@ Mermaid diagrams. When nothing is left out, there SHALL be no notice.
 #### Scenario: Something is left out
 - **WHEN** a box, an arrow from it to nothing and a pen stroke are converted
 - **THEN** the diagram has only the box, and one notice says that it leaves out 1 connector and 1 pen stroke
+
+### Requirement: Tables in a converted flowchart
+A table in a text read as Markdown SHALL be in the diagram as typed, with its pipes and marks, since Mermaid has no
+tables in its texts.
+
+#### Scenario: A table goes along as typed
+- **WHEN** a box with Markdown on and the lines "| a | b |", "|---|---|" and "| 1 | 2 |" is converted
+- **THEN** the diagram shows the three lines as typed
