@@ -26,6 +26,8 @@
 
   /** The width while the user is changing it, before it is a change on the board. */
   let draft: number | null = $state(null);
+  /** The width before the first one shown: `value` follows what is shown. */
+  let before: number | null = null;
   let dragging = false;
   let burst: ReturnType<typeof setTimeout> | undefined;
   let track: HTMLElement | undefined = $state();
@@ -59,6 +61,7 @@
   }
 
   function show(w: number): void {
+    if (draft === null) before = value;
     draft = w;
     onpreview(w);
   }
@@ -70,7 +73,7 @@
     const w = draft;
     draft = null;
     if (w === null) return;
-    if (w === value) onpreview(null);
+    if (w === before) onpreview(null);
     else onwidth(w);
   }
 

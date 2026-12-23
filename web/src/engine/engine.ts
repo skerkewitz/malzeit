@@ -1227,6 +1227,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     previewStyle(changes, ids) {
       layers.showAs(changes && ((o) => restyledObject(o, changes)), ids ?? (selection.size ? selection : editing));
+      // The controls show the style the objects have now.
+      emitState();
     },
     previewFrame(ids, changes) {
       layers.showAs(changes && ((o) => reframed(o, changes)), ids);
@@ -1251,7 +1253,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     objectsOf(ids) {
       const wanted = new Set(ids);
-      return structuredClone(board.objects.filter((o) => wanted.has(o.id)));
+      return structuredClone(board.objects.filter((o) => wanted.has(o.id)).map(layers.shown));
     },
     getObjectIds() {
       return board.objects.map((o) => o.id);

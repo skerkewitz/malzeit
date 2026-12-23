@@ -62,6 +62,8 @@ export interface Layers {
   gridFor(ofBoard: boolean): SnapTargets["grid"];
   /** Shows the objects `ids` as `look` makes them, without changing them; null ends it. */
   showAs(look: ((o: BoardObject) => BoardObject) | null, ids?: Iterable<string>): void;
+  /** `o` as it shows now: with the look `showAs` gives it. */
+  shown(o: BoardObject): BoardObject;
   setOthers(others: Other[]): void;
   /** Calls `listener` after every frame that drew something. Returns a function to stop. */
   onDrawn(listener: () => void): () => void;
@@ -88,6 +90,8 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
   let frame = 0;
   /** The look a control shows before it is a change, such as a width while it is dragged, and on what. */
   let shownAs: { look: (o: BoardObject) => BoardObject; ids: Set<string> } | null = null;
+
+  const shownNow = (o: BoardObject): BoardObject => (shownAs?.ids.has(o.id) ? shownAs.look(o) : o);
 
   const scene = makeCanvas();
   const live = makeCanvas();
@@ -149,7 +153,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
         measure,
       );
       const drawIt = (shown: BoardObject, withoutText: boolean | Writing = false) => {
-        const o = shownAs?.ids.has(shown.id) ? shownAs.look(shown) : shown;
+        const o = shownNow(shown);
         drawObject(sceneCtx, o, measure, withoutText, context.diagram, context.picture, view.zoom);
         if (isFrame(o)) drawFrameGrid(o);
       };
@@ -323,6 +327,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       shownAs = look && { look, ids: new Set(ids) };
       sceneChanged();
     },
+    shown: shownNow,
     setOthers(next) {
       // A pointer that moved redraws only the live layer; the board waits for work in progress.
       if (progressChanged(others, next)) sceneDirty = true;

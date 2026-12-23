@@ -144,6 +144,13 @@ export const connector: ObjectDefinition<ConnectorObject> = {
     const color = opaque(o.color);
     const writing = typeof withoutText === "object" ? withoutText : null;
     const { line, labels } = connectorTexts(o, measure, writing);
+    // Parts of one stroke that overlap look like one, so the usual see-through arrow needs no
+    // `faded`, which is slow.
+    if (opacityOf(o.color) < 1 && !labels.length && !connectorDash(o).length && !heads.some((h) => h.filled)) {
+      const parts = [...line.map((part) => polySegs(part)), ...heads.map((h) => polySegs(h.points, h.closed))];
+      painter.path(parts.flat(), { line: { color: o.color, width } });
+      return;
+    }
     painter.faded(opacityOf(o.color), around(connector.bounds(o, measure), width), (p) => {
       p.path(line.flatMap((part) => polySegs(part)), { line: { color, width, dash: connectorDash(o) } });
       // The heads are solid whatever the line's dash.

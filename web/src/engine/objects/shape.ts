@@ -93,6 +93,11 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const apart = opacity < 1 && o.fill;
     if (apart) painter.path(paths.outline, { fill: o.fill!, ...as });
     const text = withoutText || !o.text ? null : (shapeFormatted(o, measure) ?? shapeTextLayout(o, measure));
+    // One stroke needs no `faded`, which is slow (connector.ts).
+    if (opacity < 1 && !text) {
+      painter.path([...paths.outline, ...paths.detail], { line: { ...line, color: o.color }, ...(!paths.detail.length && as) });
+      return;
+    }
     painter.faded(opacity, around(text ? withText(o, text) : o, o.width), (p) => {
       p.path(paths.outline, { ...(o.fill && !apart && { fill: o.fill }), line, ...as });
       if (paths.detail.length) p.path(paths.detail, { line });

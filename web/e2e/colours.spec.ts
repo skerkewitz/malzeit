@@ -403,3 +403,21 @@ test("A see-through arrow as SVG: one colour in line and head", async ({ board }
 test("A see-through arrow as PNG: one colour in line and head", async ({ board }) => {
   for (const color of await along(board, "PNG")) expect(apart(color, "#8cb8e0")).toBeLessThan(4);
 });
+
+test("the controls show the colour that is being picked, and Ctrl+Z puts the old one back", { tag: "@regression" }, async ({ board }) => {
+  const id = await shape(board, "r", 300, 300, 500, 400);
+  await board.style("More colours").click();
+  const panel = board.colours("More colours");
+  await panel.getByRole("button", { name: "Custom…" }).click();
+  const hex = panel.getByRole("textbox", { name: "Hex" });
+  await hex.fill("#7048e8");
+  const ring = board.quickBar().getByRole("button", { name: "Line colour", exact: true });
+  const drawn = async () => (await ring.innerHTML()).includes("#7048e8") || (await ring.innerHTML()).includes("rgb(112, 72, 232)");
+  await expect.poll(drawn).toBe(true);
+  await expect(board.style("Black")).toHaveAttribute("aria-pressed", "false");
+  expect((await at(board, id)).color).toBe("#1e1e1e");
+  await hex.blur();
+  await board.press("Control+z");
+  await expect.poll(drawn).toBe(false);
+  expect((await at(board, id)).color).toBe("#1e1e1e");
+});

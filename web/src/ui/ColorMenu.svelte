@@ -51,7 +51,7 @@
   let picking = $state(false);
   /** The picker's colour before it is a change. */
   let draft: string | null = $state(null);
-  /** The colour before the picker's first; a mind map's own already follows the picker. */
+  /** The colour before the picker's first: `value` follows the picker. */
   let before: string | null = null;
   let panel: HTMLElement | undefined = $state();
   let now = $derived(draft ?? value);

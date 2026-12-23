@@ -116,7 +116,7 @@ describe("toSvg", () => {
     const shape = { id: "s", type: "shape", shape: "rect", x: 0, y: 0, w: 100, h: 50, width: 3 } as const;
     expect(svg([{ ...shape, color: "#1e1e1e", fill: "#1971c240" }])).toContain('<rect x="0" y="0" width="100" height="50" fill="#1971c2" fill-opacity="0.25" stroke="#1e1e1e"');
     expect(svg([{ ...shape, color: "#1e1e1e80", fill: "#ffe3e3" }])).toContain(
-      '<rect x="0" y="0" width="100" height="50" fill="#ffe3e3"/>\n<g opacity="0.5">\n<rect x="0" y="0" width="100" height="50" fill="none" stroke="#1e1e1e"',
+      '<rect x="0" y="0" width="100" height="50" fill="#ffe3e3"/>\n<rect x="0" y="0" width="100" height="50" fill="none" stroke="#1e1e1e" stroke-opacity="0.5"',
     );
   });
 
