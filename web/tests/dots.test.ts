@@ -7,7 +7,7 @@ import { ShapeTool } from "../src/engine/tools/shape";
 import { hits } from "../src/engine/hit";
 import { DEFAULT_STYLE } from "../src/engine/style";
 import { bounds } from "../src/engine/transform";
-import type { BoardObject, ConnectorObject, ImageObject, NoteObject, ShapeKind, ShapeObject, TextObject } from "../src/engine/types";
+import type { BoardObject, ConnectorObject, FrameObject, ImageObject, NoteObject, ShapeKind, ShapeObject, TextObject } from "../src/engine/types";
 import { drag, fakeToolContext, measure, pointer } from "./fakeToolContext";
 
 const SIDES: Side[] = ["top", "right", "bottom", "left"];
@@ -67,6 +67,37 @@ describe("stickAt (connectors spec, 'Ends snap to connection points')", () => {
     const close = fakeToolContext([shape("a", 100, 100)], { x: 0, y: 0, zoom: 4 });
     expect(stickAt(close, { x: 95, y: 130 }, false).spot).toBeNull();
     expect(stickAt(close, { x: 98, y: 130 }, false).spot).toBe("left");
+  });
+});
+
+describe("stickAt at a frame (connectors spec, 'Ends stick to a frame's edge')", () => {
+  const frame: FrameObject = { id: "f", type: "frame", x: 100, y: 100, w: 400, h: 200, name: "Frame" };
+  const ctx = fakeToolContext([frame]);
+
+  it("goes onto the edge from both sides, or a middle of a side", () => {
+    expect(stickAt(ctx, { x: 104, y: 150 }, false)).toMatchObject({ point: { x: 100, y: 150 }, target: { id: "f" }, spot: null });
+    expect(stickAt(ctx, { x: 96, y: 150 }, true)).toMatchObject({ point: { x: 100, y: 150 }, target: { id: "f" } });
+    expect(stickAt(ctx, { x: 109, y: 195 }, false)).toMatchObject({ point: { x: 100, y: 200 }, target: { id: "f" }, spot: "left" });
+  });
+
+  it("leaves ends inside it alone, at its centre too", () => {
+    expect(stickAt(ctx, { x: 300, y: 200 }, false)).toMatchObject({ point: { x: 300, y: 200 }, target: null, near: null });
+    expect(stickAt(ctx, { x: 120, y: 150 }, false)).toMatchObject({ point: { x: 120, y: 150 }, target: null });
+  });
+
+  it("goes from the name down to the edge, except with Ctrl", () => {
+    expect(stickAt(ctx, { x: 115, y: 88 }, false)).toMatchObject({ point: { x: 115, y: 100 }, target: { id: "f" } });
+    expect(stickAt(ctx, { x: 115, y: 88 }, true).target).toBeNull();
+  });
+
+  it("goes first to the points of what lies beside the edge", () => {
+    const beside = fakeToolContext([frame, shape("a", 110, 170)]);
+    expect(stickAt(beside, { x: 102, y: 201 }, false)).toMatchObject({ target: { id: "a" }, spot: "left" });
+  });
+
+  it("keeps the angle of a line from the other end, and lets one beside the edge go", () => {
+    expect(stickAt(ctx, { x: 97, y: 147 }, true, undefined, { x: 0, y: 50 })).toMatchObject({ point: { x: 100, y: 150 }, target: { id: "f" } });
+    expect(stickAt(ctx, { x: 97, y: 180 }, true, undefined, { x: 97, y: 0 })).toMatchObject({ point: { x: 97, y: 180 }, target: null });
   });
 });
 

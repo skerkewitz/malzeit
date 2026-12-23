@@ -235,13 +235,16 @@ function sidesOf(u: Vec): Vec[] {
 function besideAt(way: Way, places: readonly number[], w: number, h: number, taken: readonly Box[]): Box {
   const { geometry, length, pad } = way;
   const { path, heads, outlines } = geometry;
-  const loops = [outlines.start, outlines.end].filter((loop): loop is number[] => loop !== null && loop.length >= 6);
+  const hasArea = (loop: number[] | null): loop is number[] => loop !== null && loop.length >= 6;
+  const loops = [outlines.start, outlines.end].filter(hasArea);
+  // Inside a frame there is room for a text.
+  const solid = [outlines.open?.start ? null : outlines.start, outlines.open?.end ? null : outlines.end].filter(hasArea);
   const closed = loops.map((loop) => [...loop, loop[0], loop[1]]);
   const isFree = (box: Box) =>
     !crosses(path, box) &&
     !heads.some((head) => crosses(head.points, box)) &&
     !closed.some((loop) => crosses(loop, box)) &&
-    !loops.some((loop) => pointInLoop(box.x + box.w / 2, box.y + box.h / 2, loop)) &&
+    !solid.some((loop) => pointInLoop(box.x + box.w / 2, box.y + box.h / 2, loop)) &&
     !taken.some((other) => overlap(other, box));
   let fallback: Box | null = null;
   for (let ring = 0; ring < 3; ring++) {
