@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, realigned, recoloured, refilled, refitted, remarked, reoutlined, reradiused, reshaped, retextSized, rewidened, WIDTH_STOPS, widthOf } from "../src/engine/style";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, realigned, recoloured, refilled, refitted, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, WIDTH_STOPS, widthOf } from "../src/engine/style";
 import type { BoardObject } from "../src/engine/types";
 
 describe("style", () => {
@@ -75,12 +75,16 @@ describe("recoloured and rewidened (drawing-style spec, 'Style applies to the se
   });
 
   it("gives a note colour to notes only", () => {
-    expect(recoloured(note, "#fcc2d7")).toMatchObject({ color: "#fcc2d7" });
-    expect(recoloured(rect, "#fcc2d7")).toBe(rect);
+    expect(repapered(note, "#e03131")).toMatchObject({ color: "#e03131" });
+    expect(repapered(rect, "#fcc2d7")).toBe(rect);
   });
 
-  it("leaves everything as it is for a colour of neither list", () => {
-    expect(recoloured(rect, "#123456")).toBe(rect);
+  it("takes any colour, and leaves everything as it is for what is none", () => {
+    expect(recoloured(rect, "#7048E880")).toMatchObject({ color: "#7048e880" });
+    for (const bad of ["red", "#123", "#1234567", 'url("x")', "#e03131;x"]) {
+      expect(recoloured(rect, bad)).toBe(rect);
+      expect(repapered(note, bad)).toBe(note);
+    }
   });
 
   it("gives lines and shapes the width, and leaves texts, notes, diagrams and images", () => {

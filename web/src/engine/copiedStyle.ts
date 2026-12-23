@@ -8,7 +8,7 @@ import { headsOf, routeOf } from "./connectorPath";
 import { Groups } from "./groups";
 import { definitionOf } from "./objects";
 import { cornersOf, grown, meaningOf, textSizeOf } from "./shapes";
-import { reconnected, recoloured, refilled, reoutlined, reradiused, retextSizedTo, rewidened } from "./style";
+import { reconnected, recoloured, refilled, reoutlined, repapered, reradiused, retextSizedTo, rewidened } from "./style";
 import type { Measure } from "./text";
 import type { BoardObject, DashStyle, HeadShape, Route } from "./types";
 
@@ -64,7 +64,7 @@ const ATTRIBUTES: { [K in StyleAttribute]-?: Attribute<K> } = {
     of: (o) => (o.type === "text" ? o.size : o.type === "shape" ? textSizeOf(o) : o.type === "connector" ? connectorTextSize(o) : undefined),
     on: retextSizedTo,
   },
-  noteColor: { of: (o) => (o.type === "note" ? o.color : undefined), on: recoloured },
+  noteColor: { of: (o) => (o.type === "note" ? o.color : undefined), on: repapered },
 };
 const NAMES = Object.keys(ATTRIBUTES) as StyleAttribute[];
 

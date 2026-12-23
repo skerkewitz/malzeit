@@ -3,7 +3,7 @@
 // operation is recorded when it closes, so undo sees one step (design of add-sticky-notes).
 import { toScreen } from "../camera";
 import { newId } from "../ids";
-import { fitNote, NOTE_PADDING, NOTE_SIZE } from "../note";
+import { fitNote, noteTextColor, NOTE_PADDING, NOTE_SIZE } from "../note";
 import { snapBox } from "../snap";
 import { remarked } from "../style";
 import { LINE_HEIGHT } from "../text";
@@ -89,7 +89,7 @@ export class NoteTool extends WritingTool {
       width: `${(note.w - 2 * NOTE_PADDING) * view.zoom}px`,
       height: `${Math.ceil(blockHeight * view.zoom) + 1}px`,
       fontSize: `${size * view.zoom}px`,
-      color: "#1e1e1e",
+      color: noteTextColor(note),
       // The source of a Markdown note shows aligned left, as its formatted text does.
       textAlign: note.markdown ? "left" : "center",
     });

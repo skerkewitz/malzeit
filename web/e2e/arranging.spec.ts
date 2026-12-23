@@ -45,11 +45,11 @@ async function doubleClick(board: Board, x: number, y: number): Promise<void> {
 }
 
 function menu(board: Board): Locator {
-  return board.page.getByRole("menu", { name: "More" });
+  return board.page.getByRole("menu", { name: "More", exact: true });
 }
 
 async function openMore(board: Board, bar: Locator = board.quickBar()): Promise<string[]> {
-  await bar.getByRole("button", { name: "More" }).click();
+  await bar.getByRole("button", { name: "More", exact: true }).click();
   return menu(board).getByRole("menuitem").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!));
 }
 

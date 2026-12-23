@@ -17,7 +17,8 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * left (ADR-6HWXVPPZ), with texts on connectors (ADR-6HXBF8E1), and with shapes that have a meaning
  * (ADR-6HXYHFKM). Version 17, of malzeit 0.11.0, adds:
  * - the further shapes of a flowchart (ADR-6HYD84K8),
- * - connectors that end at a frame or have a cross as a head (ADR-6HYDBT6B).
+ * - connectors that end at a frame or have a cross as a head (ADR-6HYDBT6B),
+ * - any colour for lines, texts, notes and grids (ADR-6HYDD9RB).
  * Files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 17;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
@@ -149,7 +150,8 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // before it have no texts and no `markdown` (ADR-6HXBF8E1), nor the one to version 16: shapes
   // before it have no `meaning` (ADR-6HXYHFKM), nor the one to version 17, which only adds:
   // - kinds of shape (ADR-6HYD84K8),
-  // - ends of connectors at frames, and the cross as a head (ADR-6HYDBT6B).
+  // - ends of connectors at frames, and the cross as a head (ADR-6HYDBT6B),
+  // - colours: those from the fixed lists are colours like any other (ADR-6HYDD9RB).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);

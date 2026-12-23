@@ -9,6 +9,7 @@
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
   import ChoiceRow from "./ChoiceRow.svelte";
+  import ColorMenu from "./ColorMenu.svelte";
   import { DiagramEdit } from "./diagramEdit";
   import { hexOf, resetColors, switchColors } from "./mindmapColors";
 
@@ -48,6 +49,11 @@
     picking = null;
   }
 
+  function takeBack(): void {
+    picking?.takeBack();
+    picked();
+  }
+
   function change(how: (source: string) => string): void {
     picked();
     const edit = new DiagramEdit(engine, diagram.id);
@@ -68,11 +74,13 @@
 {:else if colors !== "none"}
   <div class="colors">
     {#each names as name, i (i)}
-      <label>
-        <input type="color" aria-label="Colour of {name}" value={palette[i]} oninput={(e) => pick(i, e.currentTarget.value)} onchange={picked} />
-        <span class="name">{name}</span>
-        <code>{palette[i]}</code>
-      </label>
+      <ColorMenu label="Colour of {name}" tip={{ label: `Colour of ${name}`, detail: palette[i] }} value={palette[i]} opacity={false} onpick={(color) => { pick(i, color); picked(); }} onpreview={(color) => (color === null ? takeBack() : pick(i, color))} triggerClass="ui-text-btn level" takesFocus>
+        {#snippet trigger(now)}
+          <span class="ui-color" style:background={now}></span>
+          <span class="name">{name}</span>
+          <code>{now}</code>
+        {/snippet}
+      </ColorMenu>
     {/each}
   </div>
 {/if}
@@ -97,12 +105,15 @@
     margin: 6px 0;
   }
 
-  label {
-    display: flex;
-    align-items: center;
+  .colors :global(.level) {
     gap: 8px;
-    min-height: 26px;
-    cursor: pointer;
+    width: 100%;
+    padding: 0 4px;
+    text-align: left;
+  }
+
+  .colors > :global(.ui-popup) {
+    min-width: 0;
   }
 
   .name {
@@ -115,24 +126,5 @@
   code {
     color: var(--ui-text-2);
     font: var(--ui-small) var(--ui-mono);
-  }
-
-  input {
-    width: 26px;
-    height: 20px;
-    padding: 0;
-    border: 1px solid var(--ui-edge-strong);
-    border-radius: 4px;
-    background: none;
-    cursor: pointer;
-  }
-
-  input::-webkit-color-swatch-wrapper {
-    padding: 0;
-  }
-
-  input::-webkit-color-swatch {
-    border: 0;
-    border-radius: 3px;
   }
 </style>

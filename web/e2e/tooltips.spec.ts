@@ -22,7 +22,7 @@ test("Name and key: one control of each bar", async ({ board, page }) => {
   expect(await board.tip(board.toolRow("Shapes").getByRole("button", { name: "Ellipse" }))).toBe("Ellipse [O]");
   await rectangle(board);
   expect(await board.tip(board.quickBar().getByRole("button", { name: "Delete" }))).toBe("Delete [Delete]");
-  expect(await board.tip(board.quickBar().getByRole("button", { name: "More" }))).toBe("More actions");
+  expect(await board.tip(board.quickBar().getByRole("button", { name: "More", exact: true }))).toBe("More actions");
   expect(await board.tip(board.inspector().getByRole("button", { name: "Dashed" }))).toBe("Dashed");
 });
 

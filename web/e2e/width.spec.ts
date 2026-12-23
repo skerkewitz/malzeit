@@ -176,7 +176,7 @@ test("A text alone: the line colour red and Text size in the quick bar, no width
   await expect(bar.getByRole("button", { name: "Text size" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Width" })).toHaveCount(0);
   await expect(bar.getByRole("button", { name: "Delete" })).toBeVisible();
-  await expect(bar.getByRole("button", { name: "More" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "More", exact: true })).toBeVisible();
 });
 
 test("Text size in the quick bar: Small makes the text 16", async ({ board, page }) => {

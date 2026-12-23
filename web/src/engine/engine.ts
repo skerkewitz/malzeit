@@ -3,7 +3,7 @@
 import { applyOp, Board, touchedIds, type Change, type Op } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
-import { add, type FrameChanges, label, reframe, remove, replaceAll, restyle, styleAfter, type StyleChanges } from "./commands";
+import { add, type FrameChanges, label, reframe, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
@@ -192,9 +192,12 @@ export interface Engine {
   /** Gives the objects `ids` what they can take of the copied style, or of its attributes `only`, as
    * one change. New objects keep their style. */
   pasteStyle(ids: string[], only?: StyleAttribute[]): void;
-  /** Shows the selected lines and shapes, or the objects `ids`, at `width` without changing
-   * them, as while the width control is dragged; null ends it. */
-  previewWidth(width: number | null, ids?: string[]): void;
+  /** Shows the selected objects, else the ones being written in, or the objects `ids`, in the style
+   * of `changes` without changing them, as while the width control is dragged or a colour is picked;
+   * null ends it. */
+  previewStyle(changes: StyleChanges | null, ids?: string[]): void;
+  /** The same for the name and grids of the frames `ids`. */
+  previewFrame(ids: string[], changes: FrameChanges | null): void;
   undo(): void;
   redo(): void;
   /** Sets the zoom back to 100% around the centre of the window. */
@@ -781,7 +784,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let copiedStyle: CopiedStyle | null = null;
 
   function applyStyle(changes: StyleChanges, ids?: string[]): void {
-    if (changes.width !== undefined) layers.previewWidth(null, []);
+    layers.showAs(null);
     const forNotes = selection.size ? selectedObjects().every((o) => o.type === "note") : toolName === "note";
     run(restyle(board.objects, ids ? new Set(ids) : selection, changes, measure));
     if (ids) return;
@@ -1222,8 +1225,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     pasteStyle(ids, only) {
       if (copiedStyle) run(pasteStyle(board.objects, new Set(ids), copiedStyle, measure, only));
     },
-    previewWidth(width, ids) {
-      layers.previewWidth(width, ids ?? selection);
+    previewStyle(changes, ids) {
+      layers.showAs(changes && ((o) => restyledObject(o, changes)), ids ?? (selection.size ? selection : editing));
+      // The controls show the style the objects have now.
+      emitState();
+    },
+    previewFrame(ids, changes) {
+      layers.showAs(changes && ((o) => reframed(o, changes)), ids);
     },
     undo,
     redo,
@@ -1245,7 +1253,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     objectsOf(ids) {
       const wanted = new Set(ids);
-      return structuredClone(board.objects.filter((o) => wanted.has(o.id)));
+      return structuredClone(board.objects.filter((o) => wanted.has(o.id)).map(layers.shown));
     },
     getObjectIds() {
       return board.objects.map((o) => o.id);
@@ -1404,6 +1412,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setKeepFirst,
     setGrid,
     setFrame(ids, changes) {
+      layers.showAs(null);
       run(reframe(board.objects, new Set(ids), changes));
     },
     tidyUp,

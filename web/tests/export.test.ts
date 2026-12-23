@@ -108,6 +108,32 @@ describe("toSvg", () => {
     expect(out).toContain('<path d="M0 0 L5 0 Q10 0 10 5 L10 10" fill="none" stroke="#2f9e44" stroke-width="3"');
   });
 
+  it("draws a see-through arrow opaque in one group, so that its head and line do not add up", () => {
+    const out = svg([{ id: "a", type: "connector", x1: 0, y1: 0, x2: 100, y2: 0, color: "#7048e880", width: 6, endHead: "triangle", text: "calls" }]);
+    const group = /<g opacity="0\.5">([\s\S]*)<\/g>\n<\/svg>/.exec(out)![1];
+    expect(group.match(/<path /g)).toHaveLength(2);
+    expect(group).toContain('stroke="#7048e8"');
+    expect(group).toContain(">calls</text>");
+    expect(out).not.toMatch(/7048e880|(stroke|fill)-opacity/);
+  });
+
+  it("gives the fill and the line of a shape their own opacity", () => {
+    const shape = { id: "s", type: "shape", shape: "rect", x: 0, y: 0, w: 100, h: 50, width: 3 } as const;
+    expect(svg([{ ...shape, color: "#1e1e1e", fill: "#1971c240" }])).toContain('<rect x="0" y="0" width="100" height="50" fill="#1971c2" fill-opacity="0.25" stroke="#1e1e1e"');
+    expect(svg([{ ...shape, color: "#1e1e1e80", fill: "#ffe3e3" }])).toContain(
+      '<rect x="0" y="0" width="100" height="50" fill="#ffe3e3"/>\n<rect x="0" y="0" width="100" height="50" fill="none" stroke="#1e1e1e" stroke-opacity="0.5"',
+    );
+  });
+
+  it("writes white on a dark note, and keeps the shadow from under a see-through one", () => {
+    const note = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "Login" } as const;
+    expect(svg([{ ...note, color: "#5f3dc4" }])).toContain('<g fill="#ffffff" text-anchor="middle"');
+    const out = svg([{ ...note, color: "#5f3dc433" }]);
+    expect(out).toContain('<g fill="#1e1e1e" text-anchor="middle"');
+    expect(out).toContain('operator="out"');
+    expect(out).toContain('<rect x="0" y="0" width="200" height="200" fill="#5f3dc4" fill-opacity="0.2"/>');
+  });
+
   it("draws a dot as a circle", () => {
     const out = svg([{ id: "d", type: "stroke", points: [5, 5, 5, 5], color: "#1e1e1e", width: 6 }]);
     expect(out).toContain('<circle cx="5" cy="5" r="3" fill="#1e1e1e"/>');

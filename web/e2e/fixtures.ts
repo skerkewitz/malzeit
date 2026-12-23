@@ -298,7 +298,21 @@ export class Board {
    * "Blue" (quick-bar spec, "The line colour menu"). */
   async lineColour(name: string, bar: Locator = this.quickBar()): Promise<void> {
     await bar.getByRole("button", { name: "Line colour", exact: true }).click();
-    await this.page.getByRole("menu", { name: "Line colour" }).getByRole("menuitemradio", { name, exact: true }).click();
+    await this.colours("Line colour").getByRole("button", { name, exact: true }).click();
+  }
+
+  /** The open palette or picker of a colour button, such as "Line colour" or "More fills"
+   * (drawing-style spec, "The palette"). */
+  colours(name: string) {
+    return this.page.getByRole("dialog", { name, exact: true });
+  }
+
+  /** Opens the picker of the inspector's colour button `name`. */
+  async picker(name: string): Promise<Locator> {
+    await this.style(name).click();
+    const panel = this.colours(name);
+    await panel.getByRole("button", { name: "Custom…" }).click();
+    return panel;
   }
 
   /** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */

@@ -191,20 +191,6 @@ export function drawnCorners(o: Pick<ShapeObject, "w" | "h" | "radius">): Four {
   return [tl * f, tr * f, br * f, bl * f];
 }
 
-/** The fills the page offers besides none (drawing-style spec, "Fill colours"): the lightest
- * shades of the line colours' palette, so outlines and text stay readable on them. */
-export const FILL_COLORS = [
-  { name: "White", value: "#ffffff" },
-  { name: "Light grey", value: "#f1f3f5" },
-  { name: "Light red", value: "#ffe3e3" },
-  { name: "Light blue", value: "#d0ebff" },
-  { name: "Light green", value: "#d3f9d8" },
-  { name: "Light orange", value: "#ffe8cc" },
-] as const;
-
-/** A fill a shape can hold: any colour, with or without transparency. */
-export const FILL_PATTERN = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
-
 export const OUTLINE_STYLES = [
   { value: "solid", name: "Solid" },
   { value: "dashed", name: "Dashed" },

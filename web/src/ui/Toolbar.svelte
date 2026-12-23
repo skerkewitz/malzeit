@@ -6,11 +6,11 @@
   // (ToolRow.svelte), as are the diagram types the Mermaid button opens. Colours and widths are
   // also in the quick bar and the inspector; files in the menu at the top left, zoom, undo and
   // redo at the bottom left.
-  import { COLORS, NOTE_COLORS, TEXT_SIZES, TOOL_KEYS, type Engine, type EngineState, type ShapeEntry, type ToolName } from "../engine";
+  import { NOTE_COLORS, TEXT_SIZES, TOOL_KEYS, type Engine, type EngineState, type ShapeEntry, type ToolName } from "../engine";
   import Button from "./Button.svelte";
   import type { IconName } from "./icons";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
-  import { kindIcon, KINDS, nameOf } from "./styleLists";
+  import { colorName, kindIcon, KINDS, nameOf } from "./styleLists";
 
   let {
     engine,
@@ -61,9 +61,9 @@
   function settingOf(name: ToolName): string | undefined {
     if (name === "shape") return nameOf(KINDS, state.shapeKind);
     if (name === "arrow") return state.connectorKind === "line" ? "Line" : "Arrow";
-    if (name === "pen") return [nameIn(COLORS, state.color), `width ${state.width}`].filter(Boolean).join(", ");
-    if (name === "text") return [nameIn(COLORS, state.color), nameIn(TEXT_SIZES, state.textSize)?.toLowerCase()].filter(Boolean).join(", ");
-    if (name === "note") return nameIn(NOTE_COLORS, state.noteColor);
+    if (name === "pen") return [colorName(state.color), `width ${state.width}`].filter(Boolean).join(", ");
+    if (name === "text") return [colorName(state.color), nameIn(TEXT_SIZES, state.textSize)?.toLowerCase()].filter(Boolean).join(", ");
+    if (name === "note") return colorName(state.noteColor, NOTE_COLORS);
     return undefined;
   }
 
