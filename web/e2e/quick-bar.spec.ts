@@ -461,6 +461,8 @@ test.describe("The line colour in the quick bar", () => {
 });
 
 test.describe("Actions that reach further", () => {
+  test.use({ keepTool: false });
+
   /** The names of the items in More, which is closed again. */
   async function more(board: Board): Promise<string[]> {
     await board.quickBar().getByRole("button", { name: "More", exact: true }).click();

@@ -28,6 +28,7 @@ export const KEYS = {
   chooseStyle: keyLabel("Ctrl+Shift+Alt+V"),
   connected: "C",
   grid: "G",
+  keepTool: "Q",
   rename: "Enter",
   ellipse: "O",
   line: "L",
