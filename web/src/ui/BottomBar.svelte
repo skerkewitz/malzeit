@@ -15,6 +15,7 @@
     onstep,
     canUndo,
     canRedo,
+    inRoom,
     onundo,
     onredo,
     grid,
@@ -27,6 +28,8 @@
     onstep: (direction: 1 | -1) => void;
     canUndo: boolean;
     canRedo: boolean;
+    /** In a room undo and redo leave alone what the others did, and say so. */
+    inRoom: boolean;
     onundo: () => void;
     onredo: () => void;
     grid: Grid;
@@ -34,6 +37,8 @@
     snapToObjects: boolean;
     onsnaptoobjects: (on: boolean) => void;
   } = $props();
+
+  let whose = $derived(inRoom ? "Only what you changed yourself" : undefined);
 </script>
 
 <div class="corner">
@@ -43,8 +48,8 @@
     <Button class="ui-icon-btn" tip={{ label: "Zoom in" }} icon="plus" iconSize={14} onclick={() => onstep(1)} />
   </div>
   <div class="group ui-panel" role="group" aria-label="History">
-    <Button class="ui-icon-btn" tip={{ label: "Undo", key: KEYS.undo }} icon="undo" disabled={!canUndo} onclick={onundo} />
-    <Button class="ui-icon-btn" tip={{ label: "Redo", key: KEYS.redo }} icon="redo" disabled={!canRedo} onclick={onredo} />
+    <Button class="ui-icon-btn" tip={{ label: "Undo", key: KEYS.undo, detail: whose }} icon="undo" disabled={!canUndo} onclick={onundo} />
+    <Button class="ui-icon-btn" tip={{ label: "Redo", key: KEYS.redo, detail: whose }} icon="redo" disabled={!canRedo} onclick={onredo} />
   </div>
   <div class="group ui-panel" role="group" aria-label="Snapping">
     <Button

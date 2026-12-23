@@ -12,7 +12,7 @@ import { createBoardImages } from "./boardImages";
 import { deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, withEndOn } from "./connectors";
 import { EditSession } from "./editSession";
 import { flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
-import { isFrame, joins } from "./frames";
+import { isFrame, joins, withContents } from "./frames";
 import type { Grid } from "./grid";
 import { Groups } from "./groups";
 import { createKeyboard } from "./keyboard";
@@ -94,8 +94,10 @@ export interface EngineState {
   /** `locked`: the selection is locked; `groupable`: it is more than one object or group;
    * `grouped`: it holds a group (arranging spec). `alignable`: how many objects and groups in
    * it align and distribute can move (layout spec). */
-  /** `onlyFrames`: it is nothing but frames, which Ungroup removes. */
-  selection: { count: number; onlyNotes: boolean; onlyFrames: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean; alignable: number };
+  /** `onlyFrames`: it is nothing but frames, which Ungroup removes. `contents`: deleting it also
+   * deletes objects in its frames that are not selected. `partOfGroup`: locking it locks more than it, the
+   * rest of a group. */
+  selection: { count: number; onlyNotes: boolean; onlyFrames: boolean; contents: boolean; partOfGroup: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean; alignable: number };
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
   diagram: { id: string; source: string; error: string | null } | null;
@@ -693,16 +695,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const groups = new Groups(board.objects);
     const units = groups.units(new Set(selected.filter((o) => !isFrame(o)).map((o) => o.id)));
     const only = selected.length === 1 ? selected[0] : null;
+    const ids = new Set(selected.map((o) => o.id));
+    const beyond = (all: Iterable<string>) => [...all].filter((id) => !ids.has(id));
     return {
       selection: {
         count: selected.length,
         onlyNotes: selected.length > 0 && selected.every((o) => o.type === "note"),
         onlyFrames: selected.length > 0 && selected.every(isFrame),
+        contents: beyond(withContents(board.objects, ids)).some((id) => !groups.locked(id)),
+        partOfGroup: selected.some((o) => beyond(groups.unit(o.id)).length > 0),
         strokes: selected.some((o) => o.type === "stroke"),
         locked: selected.some((o) => groups.locked(o.id)),
         groupable: units.length > 1,
         grouped: units.some((u) => u.size > 1),
-        alignable: alignable(board.objects, groups, new Set(selected.map((o) => o.id))).length,
+        alignable: alignable(board.objects, groups, ids).length,
       },
       diagram: only?.type === "mermaid" ? diagrams.info(only) : null,
       image: only?.type === "image" ? images.info(only) : null,

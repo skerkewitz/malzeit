@@ -34,3 +34,19 @@ export async function openFile(
 export function question(board: Board) {
   return board.page.getByRole("dialog", { name: "Replace the board?" });
 }
+
+/** Drags files over the page at (x, y), or away from it, without dropping them. */
+export async function dragFiles(board: Board, event: "dragover" | "dragleave", files: { name: string; type: string }[], x = 600, y = 400): Promise<void> {
+  await board.page.evaluate(
+    ([event, files, x, y]) => {
+      const data = new DataTransfer();
+      for (const { name, type } of files) data.items.add(new File(["x"], name, { type }));
+      document.elementFromPoint(x, y)!.dispatchEvent(new DragEvent(event, { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: data }));
+    },
+    [event, files, x, y] as const,
+  );
+}
+
+/** The line beside the pointer that says what a drop will do, and the edge around the window. */
+export const dropLine = (board: Board) => board.page.locator(".hint[role=status]");
+export const dropEdge = (board: Board) => board.page.locator(".edge");

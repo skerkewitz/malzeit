@@ -1,7 +1,7 @@
 // board-files, and opening in undo-history.
 import { createHash } from "node:crypto";
 import { Board, expect, test, toolbar, kindOf, type BoardObject } from "./fixtures";
-import { openFile, question, save } from "./files";
+import { dragFiles, dropEdge, dropLine, openFile, question, save } from "./files";
 import { images, pastePicture } from "./pictures";
 import { FORMAT_VERSION, storedObject } from "../src/engine/format";
 import type { BoardObject as EngineObject } from "../src/engine/types";
@@ -197,6 +197,38 @@ test("Open with Ctrl+O: it works as the first thing on a page just opened", asyn
 test("Drop a file: a file dropped on the canvas opens", async ({ board }) => {
   await dropFile(board, "two.malzeit", twoNotes, 600, 500);
   expect((await board.objects()).map((o) => o.id)).toEqual(["n1", "n2"]);
+});
+
+test("Drag a picture over the board: the line says that it is added, beside the pointer", async ({ board }) => {
+  await board.drag([[100, 600], [200, 650]]);
+  await dragFiles(board, "dragover", [{ name: "shot.png", type: "image/png" }], 600, 400);
+  await expect(dropLine(board)).toHaveText("Add the picture here");
+  await expect(dropEdge(board)).toHaveCount(0);
+  const at = (await dropLine(board).boundingBox())!;
+  expect(at.x).toBeGreaterThan(600);
+  expect(at.x).toBeLessThan(630);
+  // At the right side of the window it goes to the left of the pointer.
+  const { width } = board.page.viewportSize()!;
+  await dragFiles(board, "dragover", [{ name: "shot.png", type: "image/png" }], width - 20, 400);
+  await expect.poll(async () => (await dropLine(board).boundingBox())!.x + (await dropLine(board).boundingBox())!.width).toBeLessThan(width - 20);
+});
+
+test("Drag a board file over the board: the line and the edge say that it is replaced, until the file leaves", async ({ board }) => {
+  await dragFiles(board, "dragover", [{ name: "two.malzeit", type: "" }]);
+  await expect(dropLine(board)).toHaveText("A board file opens here");
+  await expect(dropEdge(board)).toHaveCount(0);
+  await dragFiles(board, "dragleave", []);
+  await board.drag([[100, 600], [200, 650]]);
+  await dragFiles(board, "dragover", [{ name: "two.malzeit", type: "" }]);
+  await expect(dropLine(board)).toHaveText("A board file replaces this board");
+  await expect(dropEdge(board)).toBeVisible();
+  await dragFiles(board, "dragleave", []);
+  await expect(dropLine(board)).toHaveCount(0);
+  await expect(dropEdge(board)).toHaveCount(0);
+  // A drop takes them away too.
+  await dropFile(board, "two.malzeit", twoNotes, 600, 500);
+  await expect(question(board)).toBeVisible();
+  await expect(dropLine(board)).toHaveCount(0);
 });
 
 test("Everything comes back: a saved board comes back whole in another browser", async ({ board, browser, baseURL }) => {

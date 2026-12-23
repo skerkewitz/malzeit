@@ -2,6 +2,7 @@
 // opening a file in a room, pointers and following (shared-board, undo-history, board-files
 // and presence specs).
 import { expect, test, type Person } from "./room";
+import { dragFiles, dropLine } from "./files";
 import { kindOf } from "./fixtures";
 import type { People } from "./room";
 
@@ -223,6 +224,21 @@ test.describe("the same board for everyone", () => {
 });
 
 test.describe("undo in a room", () => {
+  test("The tooltip of undo in a room: it says that only one's own changes are taken back", async ({ people }) => {
+    const anna = await people.open("Anna");
+    expect(await anna.tip(anna.history("Undo"))).toBe("Undo [Ctrl+Z]");
+    await anna.share();
+    expect(await anna.tip(anna.history("Undo"))).toBe("Undo [Ctrl+Z] Only what you changed yourself");
+    expect(await anna.tip(anna.history("Redo"))).toBe("Redo [Ctrl+Y] Only what you changed yourself");
+  });
+
+  test("Drag a board file in a room: the line says that it replaces the board for everyone", async ({ people }) => {
+    const anna = await people.open("Anna");
+    await anna.share();
+    await dragFiles(anna, "dragover", [{ name: "two.malzeit", type: "" }]);
+    await expect(dropLine(anna)).toHaveText("A board file replaces the board for everyone in the room");
+  });
+
   test("Only my own stroke: undo takes back the user's own change only", async ({ people }) => {
     const { stefan, anna } = await pair(people);
     await anna.press("p");

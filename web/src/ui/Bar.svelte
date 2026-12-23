@@ -148,6 +148,16 @@
    * selection follows. */
   const arrange = (command: ArrangeCommand) => () => (live ? engine.arrange(command) : engine.arrange(command, ids));
 
+  /** What Delete, Lock and Unlock are called, which says when they reach more than what is selected
+   * (quick-bar spec, "Actions that reach further"). */
+  let deleting = $derived.by(() => {
+    if (!info.selection.contents) return "Delete";
+    if (!info.selection.onlyFrames) return "Delete with frame contents";
+    return objects.length > 1 ? "Delete frames and contents" : "Delete frame and contents";
+  });
+  let locking = $derived(info.selection.partOfGroup ? "Lock group" : "Lock");
+  let unlocking = $derived(info.selection.partOfGroup ? "Unlock group" : "Unlock");
+
   let more: MoreItem[] = $derived.by(() => {
     const only = objects.length === 1 ? objects[0] : null;
     const writable = only && (only.type === "shape" || only.type === "note" || only.type === "text") ? only.id : null;
@@ -159,7 +169,7 @@
     // Both leave the objects as they are, so locked ones have them too.
     const output: MoreItem[] = engine.hasFlowchart(ids) ? [{ label: "Convert to Mermaid", icon: "mermaid", keys: "", group: 3, run: () => ontomermaid(ids) }, toFile] : [toFile];
     const copyStyle: MoreItem[] = objects.some(hasStyle) ? [{ label: "Copy style", icon: "pipette", keys: KEYS.copyStyle, group: 0, run: () => onstyle("copy", ids) }] : [];
-    if (locked) return [copy, duplicate, ...copyStyle, { label: "Unlock", icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, ...output];
+    if (locked) return [copy, duplicate, ...copyStyle, { label: unlocking, icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, ...output];
     const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate, ...copyStyle];
     if (copyStyle.length && es.styleCopied) {
       items.push(
@@ -188,9 +198,9 @@
       { label: "Bring forward", icon: "forward", keys: KEYS.forward, group: 2, run: arrange("forward") },
       { label: "Send backward", icon: "backward", keys: KEYS.backward, group: 2, run: arrange("backward") },
       { label: "Send to back", icon: "back", keys: KEYS.back, group: 2, run: arrange("back") },
-      { label: "Lock", icon: "lock", keys: KEYS.lock, group: 2, run: arrange("lock") },
+      { label: locking, icon: "lock", keys: KEYS.lock, group: 2, run: arrange("lock") },
       ...output,
-      { label: "Delete", icon: "trash", keys: KEYS.delete, group: 4, run: () => engine.deleteObjects(ids) },
+      { label: deleting, icon: "trash", keys: KEYS.delete, group: 4, run: () => engine.deleteObjects(ids) },
     );
     return items;
   });
@@ -289,7 +299,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <span class="ui-grip" {@attach tooltip(() => ({ label: "Drag to move" }))} onpointerdown={(e) => grab(e, bar, area, onmove)}><Icon name="grip" size={14} /></span>
     {#if locked}
-      <Button class="ui-text-btn" tip={{ label: "Unlock", key: KEYS.lock, detail: "Locked objects cannot be changed" }} icon="unlock" iconSize={14} text="Unlock" onclick={arrange("unlock")} />
+      <Button class="ui-text-btn" tip={{ label: unlocking, key: KEYS.lock, detail: "Locked objects cannot be changed" }} icon="unlock" iconSize={14} text={unlocking} onclick={arrange("unlock")} />
     {:else}
       <StyleControls choice={style} layout="bar" colorMenu onchange={restyle} onpreview={(changes) => engine.previewStyle(changes, ids)} />
       {#if style.onlyConnectors}
@@ -348,7 +358,9 @@
       {/if}
       {#if style.kind || info.diagram || image || info.frame}<span class="ui-divider"></span>{/if}
       {#if aligning.length}<MoreMenu items={aligning} option={{ label: KEEP_FIRST.label, on: es.keepFirst, set: (on) => engine.setKeepFirst(on) }} label="Align" icon="align" tip={{ label: "Align", detail: "Lines the objects up or spaces them evenly" }} />{/if}
-      <Button class="ui-icon-btn ui-small" tip={{ label: "Delete", key: KEYS.delete }} icon="trash" iconSize={15} onclick={() => engine.deleteObjects(ids)} />
+      <!-- Spelled out for frames alone, whose bar has the room. -->
+      {const inWords = $derived(info.selection.contents && info.selection.onlyFrames)}
+      <Button class={inWords ? "ui-text-btn" : "ui-icon-btn ui-small"} tip={{ label: deleting, key: KEYS.delete }} icon="trash" iconSize={15} text={inWords ? deleting : undefined} onclick={() => engine.deleteObjects(ids)} />
     {/if}
     <MoreMenu items={more} />
     <Button

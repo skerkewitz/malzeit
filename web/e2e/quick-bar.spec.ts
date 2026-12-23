@@ -459,3 +459,61 @@ test.describe("The line colour in the quick bar", () => {
     await board.colours("Line colour").getByRole("button", { name: "Black", exact: true }).click();
   });
 });
+
+test.describe("Actions that reach further", () => {
+  /** The names of the items in More, which is closed again. */
+  async function more(board: Board): Promise<string[]> {
+    await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
+    const names = await board.page.getByRole("menu", { name: "More", exact: true }).getByRole("menuitem").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!));
+    await board.press("Escape");
+    return names;
+  }
+
+  async function frame(board: Board, x1: number, y1: number, x2: number, y2: number): Promise<void> {
+    await board.press("f");
+    await board.drag([[x1, y1], [x2, y2]]);
+  }
+
+  test("Delete a frame that holds something: the button says so in words, and an empty frame has the plain name", async ({ board }) => {
+    await rect(board, 300, 300, 400, 380);
+    await frame(board, 250, 250, 500, 450);
+    const button = board.quickBar().getByRole("button", { name: "Delete frame and contents" });
+    await expect(button).toHaveText("Delete frame and contents");
+    expect(await more(board)).toContain("Delete frame and contents");
+    await button.click();
+    expect(await board.objects()).toEqual([]);
+    await frame(board, 250, 250, 500, 450);
+    expect(await buttons(board.quickBar())).toContain("Delete");
+    expect((await more(board)).at(-1)).toBe("Delete");
+  });
+
+  test("Delete a frame and a note beside it", async ({ board }) => {
+    await rect(board, 300, 300, 400, 380);
+    await frame(board, 250, 250, 500, 450);
+    await rect(board, 600, 300, 700, 380);
+    await select(board, 600, 340);
+    await board.page.keyboard.down("Shift");
+    await board.click(250, 400);
+    await board.page.keyboard.up("Shift");
+    expect(await board.selection()).toHaveLength(2);
+    expect(await buttons(board.quickBar())).toContain("Delete with frame contents");
+    expect((await more(board)).at(-1)).toBe("Delete with frame contents");
+  });
+
+  test("Lock one of a group: Lock group for one member, Lock for the whole group, and Unlock group in a bar pinned to one", async ({ board, page }) => {
+    await rect(board, 300, 300, 400, 380);
+    await rect(board, 500, 300, 600, 380);
+    await board.press("v");
+    await board.press("Control+a");
+    await board.press("Control+g");
+    expect(await more(board)).toContain("Lock");
+    await page.mouse.dblclick(300, 340);
+    expect(await board.selection()).toHaveLength(1);
+    expect(await more(board)).toContain("Lock group");
+    await board.quickBar().getByRole("button", { name: "Pin the quick bar" }).click();
+    await board.press("Control+Shift+l");
+    expect((await board.objects()).every((o) => o.locked)).toBe(true);
+    await pinnedBar(board).getByRole("button", { name: "Unlock group" }).click();
+    expect((await board.objects()).some((o) => o.locked)).toBe(false);
+  });
+});

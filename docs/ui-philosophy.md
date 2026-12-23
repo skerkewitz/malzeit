@@ -27,7 +27,9 @@ which one it will be before they press, drop or confirm, and need not try it and
 beside a shape shows the copy a click would add; the object an arrow's end would stick to is
 highlighted, and so is the frame a dragged object would go into. The hint stands where the action is:
 in the mouse pointer, on the handle, or as a faint picture of the result on the board. A tooltip
-explains more, but is not enough alone, since it comes late. Where the outcome is
+explains more, but is not enough alone, since it comes late. A name says what an action reaches: Delete
+frame and contents, Lock group. While files are dragged over the page, a line beside the pointer says what the
+drop will do. Where the outcome is
 clear anyway, there is no hint, so that the board stays quiet. The mouse pointer shows what a drag would do with
 the keys that are held, and "move" only where the whole object moves; the handle it would take is filled.
 
@@ -233,6 +235,7 @@ Build it from the shared components in `web/src/ui/`, so that it behaves like th
   `PaletteAdd.svelte` and `PaletteEditor.svelte` change the board's palette, which `boardPalette.svelte.ts`
   holds for all of them.
 - `Loupe.svelte` lies over the page while a colour is taken from the board. The picker opens it.
+- `DropHint.svelte` is the line beside the pointer while files are dragged; `dropHint.ts` holds what it says.
 - `Popup.svelte` is whatever drops from a button, such as a menu or the width. It decides whether it
   opens below or above, closes on Escape and on a press elsewhere, and moves through a menu's items
   with the arrow keys. With `floating` it lies over the page, for a button inside a panel that would

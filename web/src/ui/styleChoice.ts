@@ -1,6 +1,6 @@
 // Which colours, widths and shape controls the quick bar and the inspector offer, and which of
 // them look selected (drawing-style, sticky-notes, shape-tools, shape-text and quick-bar specs).
-import { connectorTextSize, cornersOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit } from "../engine";
+import { connectorTextSize, cornersOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, meaningOf, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit } from "../engine";
 
 /** What the connector controls show; null for a value the connectors do not share. */
 export interface ConnectorChoice {
@@ -39,6 +39,8 @@ export interface ShapeChoice {
   /** The rectangles' corners, top left first and clockwise, each null where they differ; for
    * rectangles on the board only. */
   corners: (number | null)[] | null;
+  /** Whether one of those rectangles has a meaning, which other corners take away (shape-meanings spec). */
+  cornersMean: boolean;
   /** Whether every shape is a rectangle, which the quick bar's corners need. */
   onlyRects: boolean;
 }
@@ -84,6 +86,7 @@ function shapesChoice(shapes: ShapeObject[]): ShapeChoice | null {
     text: { size: shared(shapes.map((s) => s.textSize ?? DEFAULT_TEXT_SIZE)), fit: shared(shapes.map((s) => s.fit ?? "shrink")), align: shared(shapes.map((s) => s.textAlign ?? "center")) },
     textColor: written.length ? { value: shared(written.map((s) => s.textColor ?? "outline")) } : null,
     corners: rects.length ? [0, 1, 2, 3].map((i) => shared(rects.map((r) => cornersOf(r)[i]))) : null,
+    cornersMean: rects.some((r) => meaningOf(r) !== null),
     onlyRects: rects.length === shapes.length,
   };
 }
@@ -125,7 +128,7 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
 export function toolStyle(state: Pick<EngineState, "tool" | "color" | "width" | "textSize" | "noteColor" | "noteMarkdown" | "textMarkdown" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
   if (state.tool === "note") return { ...NOTHING, kind: "note", color: state.noteColor, markdown: { on: state.noteMarkdown } };
   if (!STYLED_TOOLS.has(state.tool)) return NOTHING;
-  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline: state.outline, text: null, textColor: null, corners: null, onlyRects: false } : null;
+  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline: state.outline, text: null, textColor: null, corners: null, cornersMean: false, onlyRects: false } : null;
   const connector = state.tool === "line" || state.tool === "arrow" ? { ...state.connector } : null;
   const text = state.tool === "text";
   return { ...NOTHING, kind: "line", color: state.color, widths: !text, width: text ? null : state.width, texts: text ? { size: state.textSize } : null, markdown: text || shape || connector ? { on: state.textMarkdown } : null, shape, onlyShapes: shape !== null, connector, onlyConnectors: connector !== null };
