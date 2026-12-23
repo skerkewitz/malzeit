@@ -42,7 +42,7 @@ jobs:
         run: python3 dev/check_citations.py
       # The rules are in ruff.toml. The runner has pipx; the Python containers below do not.
       - name: Python lint (ruff)
-        run: pipx run ruff==0.17.8 check server dev
+        run: pipx run ruff==0.17.8 check server dev agent
 
   server:
     runs-on: ubuntu-latest
@@ -58,6 +58,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Server tests
         run: python -m unittest discover -s server/tests -t server -v
+      - name: Tests of the coding agent's tool
+        run: python -m unittest discover -s agent/tests -t agent -v
 
   web:
     runs-on: ubuntu-latest
@@ -159,6 +161,8 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Server tests
         run: python -m unittest discover -s server/tests -t server -v
+      - name: Tests of the coding agent's tool
+        run: python -m unittest discover -s agent/tests -t agent -v
       # npm ci, the build and dev/package.py, as a Windows user runs them.
       - name: Build and release zip (build.cmd)
         shell: cmd

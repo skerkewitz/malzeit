@@ -1,0 +1,410 @@
+#!/usr/bin/env python3
+"""Take part in a malzeit room from the command line: made for a coding agent (room-agent spec).
+
+    python3 room.py join <room link> --name Claude     stays in the room; run it in the background
+    python3 room.py read [--type note] [--full]        the people and the board as JSON
+    python3 room.py change <file or -> [--free]        add, set and remove objects, as one step
+    python3 room.py undo                               take back the last change
+    python3 room.py leave
+
+SKILL.md beside this file says how an agent uses it. Python 3.9 or later, nothing else.
+
+`join` holds the connection to the room. The other commands reach it at a port of this machine,
+which it writes into a file only this user can read, with a key that every command has to send.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hmac
+import json
+import os
+import re
+import secrets
+import signal
+import socket
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from pathlib import Path
+from typing import Any
+
+from board import Refused, apply_patches, in_order, prepare, shown, steps_of, taking_back
+from objects import TYPES, VERSION
+
+LINK = re.compile(r"(https?://[^/?#\s]+)/r/([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})/?(?:[?#].*)?")
+MARK = " (AI)"
+MAX_NAME = 40
+"""The most characters of a screen name (rooms spec, "Screen names and colours")."""
+SILENCE = 40.0
+"""Seconds without a byte after which the connection counts as lost: the server sends a line
+every 15."""
+WAIT = 10.0
+"""Seconds a command waits for the room: to be connected, and to see its own change come back."""
+RETRY = (0.5, 1.0, 2.0, 5.0, 10.0)
+"""Seconds between the tries to connect again; the last one repeats."""
+MAX_COMMAND = 8 * 1024 * 1024
+"""The largest command in bytes: above the largest request a room takes."""
+
+# A room is on this machine or in the network, never behind the proxy for the internet.
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def screen_name(name: str) -> str:
+    """`name` marked as an AI's, within the length of a screen name (room-agent spec, "People can
+    tell the agent")."""
+    name = name.strip()
+    if name.endswith(MARK.strip()):
+        name = name[: -len(MARK.strip())].strip()
+    return (name or "Agent")[: MAX_NAME - len(MARK)].rstrip() + MARK
+
+
+def say(text: str) -> None:
+    print(text, flush=True)
+
+
+class Session:
+    """The agent's place in a room: the connection, the board as it is, and its own changes."""
+
+    def __init__(self, link: str, name: str):
+        match = LINK.fullmatch(link.strip())
+        if not match:
+            raise Refused("this is no room link; it looks like http://<address>/r/<id> (Share in malzeit shows it)")
+        self.api = "%s/api/rooms/%s" % (match.group(1), match.group(2).lower())
+        self.name = screen_name(name)
+        self.client = str(uuid.uuid4())
+        self.board: list[dict[str, Any]] = []
+        self.people: dict[str, str] = {}
+        self.views: dict[str, dict[str, float]] = {}
+        """What each person sees, whoever moved last at the end."""
+        self.applied: set[str] = set()
+        self.history: list[list[Any]] = []
+        self.connected = False
+        self.over: str | None = None
+        """Why the stay ended, "" when the agent left; None while it lasts."""
+        self.changed = threading.Condition()
+        self.command = threading.Lock()
+
+    # --- the connection ------------------------------------------------------------------
+
+    def end(self, why: str) -> None:
+        with self.changed:
+            if self.over is None:
+                self.over = why
+            self.connected = False
+            self.changed.notify_all()
+
+    def listen(self) -> None:
+        """Follows the room until the stay is over, and connects again after a drop."""
+        tries = 0
+        joined = False
+        while self.over is None:
+            try:
+                query = urllib.parse.urlencode({"client": self.client, "name": self.name, "version": VERSION})
+                with OPENER.open("%s/events?%s" % (self.api, query), timeout=SILENCE) as stream:
+                    for line in stream:
+                        if line.startswith(b"data: "):
+                            self.take(json.loads(line[6:].decode("utf-8")))
+                            joined, tries = True, 0
+                        if self.over is not None:
+                            return
+                why = "the server closed the connection"
+            except urllib.error.HTTPError as error:
+                error.close()
+                if error.code == 404:
+                    return self.end("the room no longer exists" if joined else "there is no room at this link (any more)")
+                if error.code == 409:
+                    return self.end(self.too_old())
+                why = "the server answered %d" % error.code
+                if not joined and error.code < 500:
+                    return self.end(why)
+            except (OSError, ValueError) as error:
+                why = str(getattr(error, "reason", error))
+                if not joined:
+                    return self.end("the server cannot be reached: %s" % why)
+            with self.changed:
+                lost, self.connected = self.connected, False
+            if lost:
+                say("connection lost (%s); trying again" % why)
+            time.sleep(RETRY[min(tries, len(RETRY) - 1)])
+            tries += 1
+
+    @staticmethod
+    def too_old() -> str:
+        return "the room uses a newer malzeit than this tool (file format %d); take the tool from that malzeit's release" % VERSION
+
+    def take(self, event: dict[str, Any]) -> None:
+        """Takes one event of the room."""
+        kind = event.get("type")
+        if kind == "outdated":
+            return self.end(self.too_old())
+        with self.changed:
+            if kind == "welcome":
+                self.board = event["objects"]
+                self.people = {p["client"]: p["name"] for p in event["people"]}
+                self.views = {c: v for c, v in self.views.items() if c in self.people}
+                self.applied.update(event["applied"])
+                self.connected = True
+                others = ", ".join(self.others()) or "nobody else"
+                say("in the room as %s, with %s; %d objects on the board" % (self.name, others, len(in_order(self.board))))
+            elif kind == "change":
+                self.board = apply_patches(self.board, event["patches"])
+                if event["from"] == self.client:
+                    self.applied.add(event["id"])
+            elif kind == "joined":
+                self.people[event["client"]] = event["name"]
+            elif kind == "left":
+                self.people.pop(event["client"], None)
+                self.views.pop(event["client"], None)
+            elif kind == "presence" and event.get("view") and event["view"] != self.views.get(event["from"]):
+                self.views.pop(event["from"], None)
+                self.views[event["from"]] = event["view"]
+            self.changed.notify_all()
+
+    def others(self) -> list[str]:
+        return [name for client, name in self.people.items() if client != self.client]
+
+    def post(self, message: dict[str, Any]) -> None:
+        body = json.dumps({"client": self.client, "version": VERSION, "messages": [message]}).encode("utf-8")
+        request = urllib.request.Request(self.api + "/messages", body, {"Content-Type": "application/json"})
+        try:
+            OPENER.open(request, timeout=WAIT).close()
+        except urllib.error.HTTPError as error:
+            error.close()
+            raise Refused("the room refused it: %s (%d)" % (error.reason, error.code)) from None
+        except OSError as error:
+            raise Refused("the room cannot be reached: %s" % getattr(error, "reason", error)) from None
+
+    def send(self, patches: list[dict[str, Any]]) -> None:
+        """Sends `patches` as one change and waits until the room has put it into its order."""
+        change = str(uuid.uuid4())
+        self.post({"type": "change", "id": change, "patches": patches})
+        with self.changed:
+            if not self.changed.wait_for(lambda: change in self.applied or self.over is not None, WAIT) or change not in self.applied:
+                raise Refused("the change was sent, but the room did not confirm it; read the board before trying again")
+
+    # --- the commands --------------------------------------------------------------------
+
+    def answer(self, request: dict[str, Any]) -> Any:
+        if request.get("do") == "here":
+            return True  # also while the connection is down: the stay goes on
+        commands = {"read": self.read, "change": self.change, "undo": self.undo, "leave": self.leave}
+        with self.command:
+            command = commands.get(request.get("do", ""))
+            if command is None:
+                raise Refused("the `join` that runs does not know this command; leave and join again")
+            with self.changed:
+                self.changed.wait_for(lambda: self.connected or self.over is not None, WAIT)
+                if not self.connected and command != self.leave:
+                    raise Refused("there is no connection to the room at the moment; try again")
+            return command(request)
+
+    def read(self, request: dict[str, Any]) -> dict[str, Any]:
+        with self.changed:
+            board, people = self.board, self.others()
+        held = {o["id"]: o for o in board}
+        wanted = request.get("type")
+        return {"people": people, "objects": [shown(o, held, bool(request.get("full"))) for o in in_order(board) if wanted in (None, o["type"])]}
+
+    def change(self, request: dict[str, Any]) -> dict[str, Any]:
+        with self.changed:
+            board = self.board
+            view = list(self.views.values())[-1] if self.views else None
+        prepared = prepare(board, request.get("patches"), view, bool(request.get("free")))
+        steps = steps_of(board, apply_patches(board, prepared.patches))
+        if steps:
+            self.send(prepared.patches)
+            self.history.append(steps)
+        made = {s.id for s in steps if s.before is None}
+        return {
+            "added": {name: i for name, i in prepared.names.items() if i in made},
+            "changed": [s.id for s in steps if s.before is not None and s.after is not None],
+            "removed": [s.id for s in steps if s.after is None],
+        }
+
+    def undo(self, request: dict[str, Any]) -> dict[str, Any]:
+        if not self.history:
+            raise Refused("there is no change of yours to take back")
+        with self.changed:
+            board = self.board
+        patches, left = taking_back(board, self.history[-1])
+        if patches:
+            self.send(patches)
+        self.history.pop()
+        return {"taken_back": len(patches), "left_as_it_is": left, "more_to_undo": len(self.history)}
+
+    def leave(self, request: dict[str, Any]) -> dict[str, Any]:
+        with contextlib.suppress(Refused):  # a room that is gone or out of reach is left as well
+            self.post({"type": "leave"})
+        self.end("")
+        return {"left": True}
+
+
+# --- how the commands reach the one that joined ------------------------------------------------
+
+
+def state_folder() -> Path:
+    """The user's own folder for the file that says where the running `join` listens."""
+    given = os.environ.get("MALZEIT_AGENT_DIR")
+    if given:
+        return Path(given)
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "malzeit-agent"
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "malzeit-agent"
+
+
+def ask(request: dict[str, Any]) -> Any:
+    """Sends a command to the running `join` and returns its answer."""
+    nobody = Refused("not in a room; first run `join <room link>` in the background")
+    try:
+        state = json.loads((state_folder() / "room.json").read_text(encoding="utf-8"))
+        line = socket.create_connection(("127.0.0.1", state["port"]), timeout=4 * WAIT)
+    except (OSError, ValueError, KeyError, TypeError):
+        raise nobody from None
+    with line:
+        try:
+            line.sendall(json.dumps({**request, "key": state["key"]}).encode("utf-8") + b"\n")
+            with line.makefile("rb") as reader:
+                answer = json.loads(reader.readline().decode("utf-8"))
+        except (OSError, ValueError):
+            # Nothing, or no answer of ours: another program has the port of a `join` that crashed.
+            raise nobody from None
+    if "refused" in answer:
+        raise Refused(answer["refused"])
+    return answer["ok"]
+
+
+class Desk:
+    """Takes the commands for a session at a port of this machine (room-agent spec, "The commands
+    are the user's alone")."""
+
+    def __init__(self, session: Session):
+        self.session = session
+        self.key = secrets.token_hex(32)
+        self.listener = socket.create_server(("127.0.0.1", 0))
+        self.file = state_folder() / "room.json"
+
+    def open(self) -> None:
+        folder = self.file.parent
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        # mkstemp makes a file only this user can read; it then takes the place of an old one.
+        handle, name = tempfile.mkstemp(dir=str(folder))
+        with os.fdopen(handle, "w", encoding="utf-8") as file:
+            json.dump({"port": self.listener.getsockname()[1], "key": self.key}, file)
+        os.replace(name, str(self.file))
+        threading.Thread(target=self.take_all, daemon=True).start()
+
+    def close(self) -> None:
+        self.listener.close()
+        with contextlib.suppress(OSError, ValueError):
+            if json.loads(self.file.read_text(encoding="utf-8"))["key"] == self.key:
+                self.file.unlink()
+
+    def take_all(self) -> None:
+        while True:
+            try:
+                line, _ = self.listener.accept()
+            except OSError:
+                return
+            threading.Thread(target=self.take, args=(line,), daemon=True).start()
+
+    def take(self, line: socket.socket) -> None:
+        with line, contextlib.suppress(OSError):
+            line.settimeout(WAIT)
+            with line.makefile("rb") as reader:
+                text = reader.readline(MAX_COMMAND)
+            try:
+                request = json.loads(text.decode("utf-8"))
+                known = hmac.compare_digest(str(request["key"]).encode("utf-8", "replace"), self.key.encode("utf-8"))
+            except (ValueError, KeyError, TypeError):
+                return
+            if not known:
+                return
+            try:
+                answer = {"ok": self.session.answer(request)}
+            except Refused as refused:
+                answer = {"refused": str(refused)}
+            except Exception as error:  # a fault in one command must not end the stay in the room
+                answer = {"refused": "the tool failed: %s: %s" % (type(error).__name__, error)}
+            line.sendall(json.dumps(answer).encode("utf-8") + b"\n")
+
+
+def join(link: str, name: str) -> int:
+    """Joins the room and stays until the agent leaves or the room is gone."""
+    session = Session(link, name)
+    try:
+        ask({"do": "here"})
+    except Refused:
+        pass
+    else:
+        raise Refused("already in a room; `leave` it first")
+    desk = Desk(session)
+    desk.open()
+    # A session that ends takes its `join` along; the others then see the agent leave at once.
+    signal.signal(signal.SIGTERM, lambda *_: session.end("stopped"))
+    threading.Thread(target=session.listen, daemon=True).start()
+    try:
+        with session.changed:
+            while session.over is None:
+                session.changed.wait(1.0)  # with a limit, or Windows takes no Ctrl+C
+    except KeyboardInterrupt:
+        session.end("stopped")
+    finally:
+        desk.close()
+    if session.over == "":
+        time.sleep(0.2)  # the answer to `leave` is on its way
+        say("left the room")
+        return 0
+    if session.over == "stopped":
+        with contextlib.suppress(Refused):
+            session.post({"type": "leave"})
+        return 130
+    print("room.py: %s" % session.over, file=sys.stderr, flush=True)
+    return 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="room.py", description="Take part in a malzeit room from the command line.")
+    commands = parser.add_subparsers(dest="do", required=True, metavar="command")
+    p = commands.add_parser("join", help="join a room and stay in it; run it in the background")
+    p.add_argument("link", help="the room's link, as Share in malzeit shows it")
+    p.add_argument("--name", default="Agent", help='the name the others see, with "(AI)" after it')
+    p = commands.add_parser("read", help="the people in the room and the objects of the board, as JSON")
+    p.add_argument("--type", choices=sorted(TYPES), help="only the objects of this type")
+    p.add_argument("--full", action="store_true", help="with every point of the handwriting")
+    p = commands.add_parser("change", help="add, set and remove objects in one step")
+    p.add_argument("file", help="a file with the JSON list of patches, or - for standard input")
+    p.add_argument("--free", action="store_true", help="move the new objects together to a free place")
+    commands.add_parser("undo", help="take back your last change")
+    commands.add_parser("leave", help="leave the room")
+    args = vars(parser.parse_args(argv))
+    # Windows would read and write its own old encoding otherwise.
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        with contextlib.suppress(AttributeError):
+            stream.reconfigure(encoding="utf-8")
+    try:
+        if args["do"] == "join":
+            return join(args["link"], args["name"])
+        if args["do"] == "change":
+            file = args.pop("file")
+            try:
+                args["patches"] = json.loads(sys.stdin.read() if file == "-" else Path(file).read_text(encoding="utf-8"))
+            except OSError as error:
+                raise Refused("%s cannot be read: %s" % (file, error.strerror)) from None
+            except ValueError as error:
+                raise Refused("the list is not JSON: %s" % error) from None
+        print(json.dumps(ask(args), ensure_ascii=False, indent=1))
+        return 0
+    except Refused as refused:
+        print("room.py: %s" % refused, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

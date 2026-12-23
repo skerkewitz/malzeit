@@ -1,0 +1,262 @@
+"""What an object on the board may hold. objects.json says it for each type; this file reads it.
+
+The app has the same rules in web/src/engine/objects/. The server takes nearly anything, and a
+browser leaves out what it cannot draw without a word, so a mistake has to be found here, before
+it is sent. testdata/objects/ holds cases both sides are tested with.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from pathlib import Path
+from typing import Any, Callable
+
+RULES = json.loads((Path(__file__).resolve().parent / "objects.json").read_text(encoding="utf-8"))
+VERSION: int = RULES["version"]
+"""The file format these rules are of. A room is told it, as a browser tells its own (ADR-6HR66APX)."""
+TYPES: dict[str, Any] = RULES["types"]
+WORDS: dict[str, list[str]] = RULES["words"]
+COLOURS: dict[str, dict[str, str]] = RULES["colours"]
+LIMITS: dict[str, int] = RULES["limits"]
+
+FILL = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+PICTURE = re.compile(r"sha256-[0-9a-f]{64}")
+
+DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+MAX_SAFE = 2**53 - 1
+
+MIDDLE = "a0"
+"""Where the objects without an order key stand among the keys (web/src/engine/order.ts)."""
+
+
+# --- strokes: rooms and files hold their points as compact text (ADR-6HRH9JCS) ---------------
+
+
+def decode_points(text: str) -> list[float] | None:
+    """The points of a stroke's compact text, or None when it is none (web/src/engine/strokes.ts)."""
+    tenths: list[int] = []
+    value = shift = 0
+    for c in text:
+        digit = DIGITS.find(c)
+        if digit < 0 or shift >= 55:
+            return None
+        value |= (digit & 31) << shift
+        shift += 5
+        if digit & 32:
+            continue
+        step = -((value + 1) >> 1) if value & 1 else value >> 1
+        at = tenths[-2] + step if len(tenths) >= 2 else step
+        if abs(at) > MAX_SAFE:
+            return None
+        tenths.append(at)
+        value = shift = 0
+    if shift or len(tenths) % 2:
+        return None
+    return [t / 10 for t in tenths]
+
+
+def encode_points(points: list[float]) -> str:
+    """The compact text of a stroke's points, on the tenth of a unit."""
+    tenths = [math.floor(v * 10 + 0.5) for v in points]
+    out = []
+    for i, at in enumerate(tenths):
+        step = at - tenths[i - 2] if i >= 2 else at
+        value = -2 * step - 1 if step < 0 else 2 * step
+        while value > 31:
+            out.append(DIGITS[value & 31 | 32])
+            value >>= 5
+        out.append(DIGITS[value])
+    return "".join(out)
+
+
+# --- the checks ----------------------------------------------------------------------------
+
+
+def is_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def is_whole(v: Any) -> bool:
+    return is_number(v) and v == int(v)
+
+
+def between(v: Any, low: float, high: float) -> bool:
+    return is_number(v) and low <= v <= high
+
+
+def length(text: str) -> int:
+    """How long a browser counts `text`: a character beyond the first 65,536 is two."""
+    return len(text) + sum(c > "\uffff" for c in text)
+
+
+def has_numbers(v: Any, keys: str) -> bool:
+    return isinstance(v, dict) and all(is_number(v.get(k)) for k in keys.split())
+
+
+def _is_end(v: Any) -> bool:
+    return has_numbers(v, "fx fy") and isinstance(v.get("id"), str) and len(v) == 3
+
+
+def _is_via(v: Any) -> bool:
+    if not isinstance(v, list) or len(v) > LIMITS["via"] or not all(has_numbers(p, "t dx dy") for p in v):
+        return False
+    shares = [p["t"] for p in v]
+    return all(0 < t < 1 for t in shares) and shares == sorted(shares)
+
+
+def _are_legs(v: Any) -> bool:
+    if not isinstance(v, list) or len(v) > LIMITS["legs"] or not all(has_numbers(leg, "t d") and between(leg["t"], 0, 1) for leg in v):
+        return False
+    axes = [leg.get("axis") for leg in v]
+    return all(a in ("x", "y") for a in axes) and all(axes[i] != axes[i + 1] for i in range(len(axes) - 1))
+
+
+def _is_radius(v: Any) -> bool:
+    return between(v, 0, LIMITS["radius"])
+
+
+def _are_corners(v: Any) -> bool:
+    return _is_radius(v) or (isinstance(v, list) and len(v) == 4 and all(map(_is_radius, v)))
+
+
+def _are_points(v: Any) -> bool:
+    if isinstance(v, str):
+        v = decode_points(v)
+    return isinstance(v, list) and len(v) >= 2 and len(v) % 2 == 0 and all(map(is_number, v))
+
+
+def _are_groups(v: Any) -> bool:
+    if not isinstance(v, list) or len(v) > LIMITS["groups"]:
+        return False
+    return all(isinstance(g, str) and 0 < length(g) <= 100 for g in v) and len(set(v)) == len(v)
+
+
+def _is_order(v: Any) -> bool:
+    """An order key: a whole number, whose first letter says how long it is, and a fraction."""
+    if not isinstance(v, str) or len(v) > 1000 or not re.fullmatch(r"[A-Za-z][0-9A-Za-z]+", v):
+        return False
+    whole = ord(v[0]) - ord("a") + 2 if v[0] >= "a" else ord("Z") - ord(v[0]) + 2
+    return len(v) >= whole and not (len(v) > whole and v.endswith("0")) and v not in (MIDDLE, "A" + "0" * 26)
+
+
+def _is_grid(v: Any) -> bool:
+    if not isinstance(v, dict) or v.get("color") not in COLOURS["line"].values() or not between(v.get("opacity"), 0, 1):
+        return False
+    if not isinstance(v.get("hidden", False), bool):
+        return False
+    if v.get("kind") == "squares":
+        return between(v.get("step"), 1, LIMITS["step"])
+    most = LIMITS["length"]
+    return (
+        v.get("kind") in ("columns", "rows") and v.get("align") in WORDS["grid-align"]
+        and is_whole(v.get("count")) and between(v["count"], 1, LIMITS["bands"])
+        and between(v.get("size"), 1, most) and all(between(v.get(k), 0, most) for k in ("gutter", "margin", "offset"))
+    )
+
+
+def _are_grids(v: Any) -> bool:
+    return isinstance(v, list) and len(v) <= LIMITS["grids"] and all(map(_is_grid, v))
+
+
+Check = Callable[[Any], bool]
+KINDS: dict[str, tuple[Check, str]] = {
+    "number": (is_number, "a number"),
+    "from 0": (lambda v: is_number(v) and v >= 0, "a number from 0"),
+    "above 0": (lambda v: is_number(v) and v > 0, "a number above 0"),
+    "share": (lambda v: between(v, 0, 1), "a number from 0 to 1"),
+    "switch": (lambda v: isinstance(v, bool), "true or false"),
+    "on": (lambda v: v is True, "true, or null for off"),
+    "id": (lambda v: isinstance(v, str) and v != "", "the id of a frame"),
+    "fill": (lambda v: isinstance(v, str) and FILL.fullmatch(v) is not None, "#rrggbb or #rrggbbaa"),
+    "picture": (lambda v: isinstance(v, str) and PICTURE.fullmatch(v) is not None, "the picture of an image on the board"),
+    "crop": (lambda v: has_numbers(v, "x y w h") and v["w"] > 0 and v["h"] > 0, "{x, y, w, h}"),
+    "end": (_is_end, "an object's id, {id}, or {id, fx, fy}"),
+    "via": (_is_via, "a list of at most %d {t, dx, dy} in the order of t, each t between 0 and 1" % LIMITS["via"]),
+    "legs": (_are_legs, "a list of at most %d {axis, t, d} whose axes x and y take turns" % LIMITS["legs"]),
+    "corners": (_are_corners, "a number from 0 to %d, or four of them" % LIMITS["radius"]),
+    "points": (_are_points, "a flat list x0, y0, x1, y1, ..."),
+    "groups": (_are_groups, "a list of different names, the innermost group first"),
+    "order": (_is_order, "an order key; leave it out to lie on top"),
+    "grids": (_are_grids, "a list of layout grids; copy one from a frame that has it"),
+}
+
+
+def _rule(kind: str) -> tuple[Check, str]:
+    """The check of a kind of value objects.json names, and what it allows in words."""
+    if kind in KINDS:
+        return KINDS[kind]
+    family, _, which = kind.partition(" ")
+    if family == "word":
+        return (lambda v: isinstance(v, str) and v in WORDS[which]), "one of " + ", ".join(WORDS[which])
+    if family == "colour":
+        return (lambda v: isinstance(v, str) and v in COLOURS[which].values()), "one of " + ", ".join(COLOURS[which])
+    most = LIMITS.get(which)
+    if most is None:
+        return (lambda v: isinstance(v, str)), "text"
+    return (lambda v: isinstance(v, str) and length(v) <= most), "text of at most %d characters" % most
+
+
+def properties(kind: str) -> dict[str, str]:
+    """The properties an object of the type `kind` can have, each with its kind of value."""
+    every = RULES["every"]
+    if kind == "frame":
+        # A frame is in no group and in no frame (web/src/engine/frames.ts).
+        every = {k: v for k, v in every.items() if k not in ("groups", "frame")}
+    return {**TYPES[kind]["needs"], **TYPES[kind]["can"], **every}
+
+
+def mistakes(obj: dict[str, Any]) -> dict[str, str]:
+    """What keeps malzeit from drawing `obj` as it is: by property, what is wrong with it."""
+    kind = obj.get("type")
+    if not isinstance(kind, str) or kind not in TYPES:
+        return {"type": "type has to be one of %s" % ", ".join(TYPES)}
+    known = properties(kind)
+    out = {key: "%s is missing" % key for key in TYPES[kind]["needs"] if key not in obj}
+    for key, value in obj.items():
+        if key in ("id", "type"):
+            continue
+        if key not in known:
+            out[key] = "a %s has no %s; it can have %s" % (kind, json.dumps(key), ", ".join(known))
+            continue
+        check, allowed = _rule(known[key])
+        if not check(value):
+            out[key] = "%s has to be %s" % (key, allowed)
+    if kind == "image" and obj.get("fit") == "crop" and "crop" not in obj:
+        out["crop"] = "crop is missing"
+    return out
+
+
+def with_defaults(obj: dict[str, Any]) -> dict[str, Any]:
+    """`obj` with the defaults of its type for what it leaves out."""
+    kind = obj.get("type")
+    return {**(TYPES[kind].get("defaults", {}) if isinstance(kind, str) and kind in TYPES else {}), **obj}
+
+
+def with_colour(props: dict[str, Any], kind: Any) -> dict[str, Any]:
+    """`props` of an object of the type `kind`, with a colour given by its name as its value."""
+    colour = props.get("color")
+    if not isinstance(colour, str):
+        return props
+    return {**props, "color": COLOURS["note" if kind == "note" else "line"].get(colour, colour)}
+
+
+def box_of(obj: dict[str, Any]) -> tuple[float, float, float, float] | None:
+    """The box of `obj` as x, y, w, h, or None when it has none that can be told. A text's is a
+    guess: only a browser measures text."""
+    kind = obj.get("type")
+    if kind == "text" and has_numbers(obj, "x y size") and isinstance(obj.get("text"), str):
+        lines = obj["text"].split("\n")
+        return obj["x"], obj["y"], max(map(len, lines)) * obj["size"] * 0.55, len(lines) * obj["size"] * 1.25
+    if has_numbers(obj, "x y w h"):
+        return obj["x"], obj["y"], obj["w"], obj["h"]
+    points = obj.get("points")
+    if kind == "connector" and has_numbers(obj, "x1 y1 x2 y2"):
+        points = [obj["x1"], obj["y1"], obj["x2"], obj["y2"]]
+    elif isinstance(points, str):
+        points = decode_points(points)
+    if not points or not _are_points(points):
+        return None
+    xs, ys = points[::2], points[1::2]
+    return min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)

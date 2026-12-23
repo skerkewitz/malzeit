@@ -1,0 +1,428 @@
+"""What a change of the agent does to a board: applying patches, checking and completing what the
+agent asks for, and working out how to take a change back. Nothing here talks to the room.
+
+Boards are lists of objects in the order the room holds them, as in the welcome a room sends.
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any, NamedTuple
+
+from objects import MIDDLE, TYPES, box_of, decode_points, encode_points, is_number, mistakes, with_colour, with_defaults
+
+Object = dict[str, Any]
+Patch = dict[str, Any]
+Box = tuple[float, float, float, float]
+
+GEOMETRY = ("x", "y", "w", "h", "x1", "y1", "x2", "y2", "start", "end", "size", "points")
+"""An object's place and size: one property as far as changes meeting go, as in web/src/engine/patch.ts."""
+FREE_GAP = 60
+"""How far from other objects a free place keeps."""
+HOLDS_NO_ENDS = ("connector", "stroke", "grid")
+"""The types a connector's end cannot stick to."""
+
+
+class Refused(Exception):
+    """What the agent asked for cannot be done; the message says why."""
+
+
+# --- the room's rules (shared-board spec), as in web/src/engine/patch.ts ----------------------
+
+
+def with_props(obj: Object, props: dict[str, Any]) -> Object:
+    """`obj` with `props` set, null removing a property; its id and type never change."""
+    merged = {**obj, **{k: v for k, v in props.items() if k not in ("id", "type")}}
+    return {k: v for k, v in merged.items() if v is not None or k not in props}
+
+
+def apply_patches(board: list[Object], patches: list[Patch]) -> list[Object]:
+    """The board after `patches`, leaving out those that do not apply: an add of an id that is
+    there, a set or remove of one that is not."""
+    ids = [o["id"] for o in board]
+    held = {o["id"]: o for o in board}
+    for patch in patches:
+        if "add" in patch:
+            obj, index = patch["add"], patch.get("index")
+            if obj["id"] not in held:
+                held[obj["id"]] = obj
+                ids.insert(len(ids) if index is None else index, obj["id"])
+        elif "remove" in patch:
+            if held.pop(patch["remove"], None) is not None:
+                ids.remove(patch["remove"])
+        elif patch["set"] in held:
+            held[patch["set"]] = with_props(held[patch["set"]], patch["props"])
+    return [held[i] for i in ids]
+
+
+def in_order(board: list[Object]) -> list[Object]:
+    """The objects as they are drawn, the lowest first (web/src/engine/order.ts), without the entry
+    of the board's grid."""
+    objects = [o for o in board if o.get("type") != "grid"]
+
+    # Python's sort is stable, as the browser's is: objects without a key keep their order.
+    def place(obj: Object) -> tuple[bool, str, str]:
+        key = obj.get("order")
+        return obj.get("type") != "frame", key or MIDDLE, obj["id"] if key else ""
+
+    return sorted(objects, key=place)
+
+
+def locked_ids(board: list[Object]) -> set[str]:
+    """The ids of the locked objects: those that are, and all that share a group with one."""
+    locked = {o["id"] for o in board if o.get("locked")}
+    grouped = [(o["id"], set(o["groups"])) for o in board if o.get("groups")]
+    groups = {g for i, inside in grouped if i in locked for g in inside}
+    size = -1
+    while size != len(groups):
+        size = len(groups)
+        for _, inside in grouped:
+            if inside & groups:
+                groups |= inside
+    return locked | {i for i, inside in grouped if inside & groups}
+
+
+# --- places --------------------------------------------------------------------------------
+
+
+def side_towards(box: Box, x: float, y: float) -> tuple[float, float]:
+    """The middle of the side of `box` that faces (x, y), as shares of the box."""
+    left, top, w, h = box
+    dx, dy = x - (left + w / 2), y - (top + h / 2)
+    # Compared as shares of the box, so that the corners part the sides, whatever its form.
+    if abs(dx) * (h or 1) >= abs(dy) * (w or 1):
+        return (1, 0.5) if dx >= 0 else (0, 0.5)
+    return (0.5, 1) if dy >= 0 else (0.5, 0)
+
+
+def _held_box(end: Any, held: dict[str, Object]) -> Box | None:
+    target = held.get(end["id"]) if isinstance(end, dict) and isinstance(end.get("id"), str) else None
+    return box_of(target) if target and target.get("type") not in HOLDS_NO_ENDS and not mistakes(target) else None
+
+
+def place_ends(line: Object, held: dict[str, Object]) -> Object:
+    """`line` with each end that sticks to one of `held` where it belongs. An end given without a
+    place goes to the middle of the side that faces the other end. Every browser puts bound ends
+    in their place as well (ADR-6HRMMRE9), so where a text's box is only a guess, no harm is done."""
+    line = dict(line)
+    boxes = {end: _held_box(line.get(end), held) for end in ("start", "end")}
+
+    def middle(end: str, x: str, y: str) -> tuple[Any, Any]:
+        box = boxes[end]
+        return (box[0] + box[2] / 2, box[1] + box[3] / 2) if box else (line.get(x), line.get(y))
+
+    facing = {"start": middle("end", "x2", "y2"), "end": middle("start", "x1", "y1")}
+    for end, x, y in (("start", "x1", "y1"), ("end", "x2", "y2")):
+        box = boxes[end]
+        if not box:
+            continue
+        if "fx" not in line[end] and "fy" not in line[end] and all(map(is_number, facing[end])):
+            fx, fy = side_towards(box, *facing[end])
+            line[end] = {**line[end], "fx": fx, "fy": fy}
+        fx, fy = line[end].get("fx"), line[end].get("fy")
+        if is_number(fx) and is_number(fy):
+            line[x], line[y] = box[0] + fx * box[2], box[1] + fy * box[3]
+    return line
+
+
+def free_place(boxes: list[Box], view: dict[str, float] | None, w: float, h: float) -> tuple[float, float]:
+    """Where a box of w x h covers none of `boxes`: in the middle of `view`, or right of what is in
+    the way there. Without a view, right of everything."""
+    if view is None:
+        if not boxes:
+            return -w / 2, -h / 2
+        return max(b[0] + b[2] for b in boxes) + FREE_GAP, min(b[1] for b in boxes)
+    x, y = view["x"] + (view["w"] - w) / 2, view["y"] + (view["h"] - h) / 2
+    rows = [b for b in boxes if b[1] < y + h + FREE_GAP and b[1] + b[3] + FREE_GAP > y]
+    while True:
+        hit = [b for b in rows if b[0] < x + w + FREE_GAP and b[0] + b[2] + FREE_GAP > x]
+        if not hit:
+            return x, y
+        x = max(b[0] + b[2] for b in hit) + FREE_GAP
+
+
+def moved(obj: Object, dx: float, dy: float) -> Object:
+    """`obj` moved by (dx, dy)."""
+    out = dict(obj)
+    for keys, by in ((("x", "x1", "x2"), dx), (("y", "y1", "y2"), dy)):
+        for key in keys:
+            if key in out:
+                out[key] += by
+    if isinstance(out.get("points"), str):
+        out["points"] = encode_points([v + (dy if i % 2 else dx) for i, v in enumerate(decode_points(out["points"]) or [])])
+    return out
+
+
+def key_on_top(top: str, index: int) -> str:
+    """An order key above `top`, higher for a higher `index`: a longer fraction of the same number."""
+    digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+    place = ""
+    for _ in range(3):
+        index, digit = divmod(index, len(digits))
+        place = digits[digit] + place
+    return top + "V" + place + "V"
+
+
+# --- what the agent asks for ----------------------------------------------------------------
+
+
+class Prepared(NamedTuple):
+    patches: list[Patch]
+    """What to send to the room."""
+    names: dict[str, str]
+    """The id each new object got, by the name the agent gave it."""
+
+
+class _Request:
+    """One list of the agent, turned into patches (room-agent spec, "Change the board in one step")."""
+
+    def __init__(self, board: list[Object], asked: list[Any], view: dict[str, float] | None, free: bool):
+        self.board, self.asked, self.view, self.free = board, asked, view, free
+        self.held = {o["id"]: o for o in board}
+        self.locked = locked_ids(board)
+        self.pictures = {o.get("picture") for o in board if o.get("type") == "image"}
+        self.wrong: list[tuple[int, str]] = []
+        self.names: dict[str, str] = {}
+        self.plan: list[tuple[int, str, str, dict[str, Any]]] = []
+
+    def result(self) -> Prepared:
+        self.name_new()
+        for at, patch in enumerate(self.asked):
+            try:
+                self.take(at, patch)
+            except Refused as refused:
+                self.wrong.append((at, str(refused)))
+        self.finish()
+        if self.wrong:
+            # In the order of the list, each once: several patches can meet on one object.
+            lines = dict.fromkeys("  %d: %s" % mistake for mistake in sorted(self.wrong, key=lambda m: m[0]))
+            raise Refused("nothing was changed; counting the list from 0:\n" + "\n".join(lines))
+        return Prepared(self.patches(), self.names)
+
+    def name_new(self) -> None:
+        for at, patch in enumerate(self.asked):
+            obj = patch.get("add") if isinstance(patch, dict) else None
+            if isinstance(obj, dict):
+                name = obj.get("id", "#%d" % at)
+                if isinstance(name, str) and name and name not in self.names and name not in self.held:
+                    self.names[name] = str(uuid.uuid4())
+
+    def find(self, name: Any) -> str:
+        """The id `name` stands for: a new object's name, or the start of an id on the board."""
+        if not isinstance(name, str) or not name:
+            raise Refused("an object goes by its id, as text")
+        if name in self.names:
+            return self.names[name]
+        # The whole id wins: it can be the start of another.
+        found = [name] if name in self.held else [i for i in self.held if i.startswith(name) and i not in self.names.values()]
+        if len(found) != 1:
+            raise Refused("%s has an id that starts with %r" % ("more than one object" if found else "no object", name))
+        return found[0]
+
+    def linked(self, props: dict[str, Any]) -> dict[str, Any]:
+        """`props` with whole ids, and points as a room holds them."""
+        props = dict(props)
+        if isinstance(props.get("frame"), str):
+            props["frame"] = self.find(props["frame"])
+        for end in ("start", "end"):
+            value = props.get(end)
+            if isinstance(value, str):
+                props[end] = {"id": self.find(value)}
+            elif isinstance(value, dict) and "id" in value:
+                props[end] = {**value, "id": self.find(value["id"])}
+        points = props.get("points")
+        if isinstance(points, list) and points and len(points) % 2 == 0 and all(map(is_number, points)):
+            props["points"] = encode_points(points)
+        return props
+
+    def take(self, at: int, patch: Any) -> None:
+        keys = set(patch) if isinstance(patch, dict) else set()
+        if keys == {"add"} and isinstance(patch["add"], dict):
+            obj = patch["add"]
+            name = obj.get("id", "#%d" % at)
+            if not isinstance(name, str) or name not in self.names or self.names[name] in self.held:
+                raise Refused("the id %r is taken, or no text" % (name,))
+            new = {**with_defaults(obj), "id": self.names[name]}
+            self.held[new["id"]] = with_colour(self.linked(new), new.get("type"))
+            self.plan.append((at, "add", new["id"], {}))
+        elif keys == {"set", "props"} and isinstance(patch["props"], dict):
+            object_id = self.find(patch["set"])
+            old = self.held.get(object_id)
+            if old is None:
+                raise Refused("%r is not on the board at this place of the list" % patch["set"])
+            props = with_colour(self.linked(patch["props"]), old.get("type"))
+            if props.keys() & {"id", "type"}:
+                raise Refused("an object's id and type cannot be changed")
+            if old.get("type") not in TYPES:
+                raise Refused("a %s cannot be changed" % old.get("type"))
+            unlocks = "locked" in props and not props["locked"] and old.get("locked")
+            self.refuse_locked(object_id, patch["set"], bool(unlocks))
+            self.held[object_id] = with_props(old, props)
+            self.plan.append((at, "set", object_id, props))
+        elif keys == {"remove"}:
+            object_id = self.find(patch["remove"])
+            if object_id not in self.held:
+                raise Refused("%r is not on the board at this place of the list" % patch["remove"])
+            self.refuse_locked(object_id, patch["remove"], False)
+            del self.held[object_id]
+            self.plan.append((at, "remove", object_id, {}))
+        else:
+            raise Refused('a patch is {"add": object}, {"set": id, "props": {...}} or {"remove": id}')
+
+    def refuse_locked(self, object_id: str, name: str, unlocks: bool) -> None:
+        if unlocks:
+            before = [o for i, o in self.held.items() if i != object_id]
+            self.locked = locked_ids([*before, with_props(self.held[object_id], {"locked": None})])
+        if object_id in self.locked:
+            kind = self.held[object_id].get("type")
+            raise Refused("the %s %r is locked, or grouped with an object that is" % (kind, name))
+
+    def finish(self) -> None:
+        """Completes the objects and checks each as it is after the whole list."""
+        added = [i for _, kind, i, _ in self.plan if kind == "add" and i in self.held]
+        tops = [o["order"] for o in self.board if isinstance(o.get("order"), str)]
+        if tops and max(tops) > MIDDLE:
+            for n, object_id in enumerate(added):
+                self.held[object_id].setdefault("order", key_on_top(max(tops), n))
+        if self.free and not self.wrong:
+            self.move_free(added)
+        before = {o["id"]: o for o in self.board}
+        for at, kind, object_id, props in self.plan:
+            obj = self.held.get(object_id)
+            if kind == "remove" or obj is None:
+                continue
+            if obj.get("type") == "connector" and (kind == "add" or props.keys() & set(GEOMETRY)):
+                obj = self.held[object_id] = place_ends(obj, self.held)
+            # What was wrong before is not the agent's; the property may have come from a newer malzeit.
+            old = mistakes(before[object_id]) if object_id in before else {}
+            self.wrong += [(at, text) for key, text in mistakes(obj).items() if key in props or old.get(key) != text]
+            self.wrong += [(at, text) for text in self.loose(obj)]
+
+    def loose(self, obj: Object) -> list[str]:
+        """What `obj` refers to that cannot be what it refers to it as."""
+        out = []
+        for end in ("start", "end"):
+            value = obj.get(end)
+            target = self.held.get(value["id"]) if isinstance(value, dict) and isinstance(value.get("id"), str) else None
+            if target and target.get("type") in HOLDS_NO_ENDS:
+                out.append("%s cannot stick to a %s" % (end, target.get("type")))
+        frame = self.held.get(obj["frame"]) if isinstance(obj.get("frame"), str) else None
+        if frame and frame.get("type") != "frame":
+            out.append("frame is the id of a %s, not of a frame" % frame.get("type"))
+        if obj.get("type") == "image" and "picture" not in mistakes(obj) and obj["picture"] not in self.pictures:
+            out.append("the room does not have this picture; only pictures of images on the board can be used")
+        return out
+
+    def move_free(self, added: list[str]) -> None:
+        """Moves the new objects together to where they cover nothing (room-agent spec, "Find a
+        free place")."""
+        new = {i: self.held[i] for i in added}
+        # A connector between other objects has no place of its own until they have theirs.
+        boxes = [b for b in (box_of(o) for o in new.values() if not mistakes(place_ends(o, self.held) if o.get("type") == "connector" else o)
+                             and not (o.get("start") or o.get("end"))) if b]
+        if not boxes:
+            return
+        left, top = min(b[0] for b in boxes), min(b[1] for b in boxes)
+        w, h = max(b[0] + b[2] for b in boxes) - left, max(b[1] + b[3] for b in boxes) - top
+        others = [b for b in (box_of(o) for i, o in self.held.items() if i not in new) if b]
+        x, y = free_place(others, self.view, w, h)
+        for object_id, obj in new.items():
+            if all(is_number(obj[k]) for k in ("x", "y", "x1", "y1", "x2", "y2") if k in obj):
+                self.held[object_id] = moved(obj, round(x - left), round(y - top))
+
+    def patches(self) -> list[Patch]:
+        out: list[Patch] = []
+        for _, kind, object_id, props in self.plan:
+            obj = self.held.get(object_id)
+            if kind == "remove":
+                out.append({"remove": object_id})
+            elif obj is None:
+                continue  # added or set, and removed again further down the list
+            elif kind == "add":
+                out.append({"add": obj})
+            else:
+                # As the object is in the end; a new place travels whole, so that two moves by two
+                # people never mix (shared-board spec, "Both drag the same note").
+                keys = set(props) | ({k for k in GEOMETRY if k in obj} if props.keys() & set(GEOMETRY) else set())
+                out.append({"set": object_id, "props": {k: obj.get(k) for k in sorted(keys)}})
+        added = {p["add"]["id"] for p in out if "add" in p}
+        gone = {i for _, kind, i, _ in self.plan if kind == "add"} - added
+        return [p for p in out if p.get("remove") not in gone]
+
+
+def prepare(board: list[Object], asked: Any, view: dict[str, float] | None = None, free: bool = False) -> Prepared:
+    """The patches that do what the agent asks for on `board`, whole and valid. `view` is what
+    somebody sees, for `free`, which moves all new objects to a free place. Raises Refused with
+    every mistake in the list (room-agent spec, "Refuse what malzeit cannot draw")."""
+    if not isinstance(asked, list) or not asked:
+        raise Refused("a change is a list of patches, with at least one")
+    return _Request(board, asked, view, free).result()
+
+
+# --- taking back ----------------------------------------------------------------------------
+
+
+class Step(NamedTuple):
+    """What a change of the agent did to one object: None where it was not there."""
+
+    id: str
+    before: Object | None
+    after: Object | None
+    index: int
+    """Where the object was in the board's list before."""
+
+
+def steps_of(before: list[Object], after: list[Object]) -> list[Step]:
+    """What differs between two boards, object by object."""
+    old = {o["id"]: (n, o) for n, o in enumerate(before)}
+    new = {o["id"]: o for o in after}
+    changed = [Step(i, o, new.get(i), n) for i, (n, o) in old.items() if new.get(i) != o]
+    return changed + [Step(i, None, o, -1) for i, o in new.items() if i not in old]
+
+
+def taking_back(board: list[Object], steps: list[Step]) -> tuple[list[Patch], list[str]]:
+    """The patches that take `steps` back on `board` as it is now, and what stays because somebody
+    else changed or deleted it since (room-agent spec, "Take back a change")."""
+    now = {o["id"]: o for o in board}
+    locked = locked_ids(board)
+    patches: list[Patch] = []
+    left: list[str] = []
+    for step in steps:
+        obj = now.get(step.id)
+        if step.after is None:
+            continue
+        if obj is None:
+            left.append("%s: deleted since" % step.id)
+        elif step.id in locked and not step.after.get("locked"):
+            left.append("%s: locked since" % step.id)
+        elif step.before is None:
+            patches.append({"remove": step.id})
+        else:
+            before, after = step.before, step.after
+            mine = [k for k in {**before, **after} if before.get(k) != after.get(k)]
+            back = [k for k in mine if obj.get(k) == after.get(k)]
+            if any(obj.get(k) != after.get(k) for k in GEOMETRY):
+                back = [k for k in back if k not in GEOMETRY]  # moved since: it stays where it is
+            if back:
+                patches.append({"set": step.id, "props": {k: before.get(k) for k in back}})
+            left += ["%s: %s changed since" % (step.id, k) for k in mine if k not in back]
+    # Back into the list from the front, so that each index counts the ones before it.
+    removed = sorted((s for s in steps if s.after is None and s.id not in now), key=lambda s: s.index)
+    patches += [{"add": s.before, "index": s.index} for s in removed]
+    return patches, left
+
+
+def shown(obj: Object, held: dict[str, Object], full: bool) -> Object:
+    """`obj` as the agent reads it: stuck ends where they are drawn, and handwriting as its box and
+    number of points, or with `full` as the points themselves."""
+    if obj.get("type") == "connector" and (obj.get("start") or obj.get("end")):
+        return place_ends(obj, held)
+    if obj.get("type") != "stroke":
+        return obj
+    points = obj.get("points")
+    points = decode_points(points) if isinstance(points, str) else points
+    if full or not points:
+        return {**obj, "points": points}
+    box = box_of(obj)
+    out = {**obj, "points": len(points) // 2}
+    return {**out, **dict(zip("xywh", (round(v, 1) for v in box)))} if box else out

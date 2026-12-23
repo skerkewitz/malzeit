@@ -101,6 +101,9 @@ search. UI design means sketching screens with
 low-fidelity pieces from such a library. Designing them in full (components, auto layout,
 clickable prototypes, hand-off to developers) is left to tools such as Figma.
 
+From 0.11.0 a coding agent such as Claude Code can join a room and draw with the people there. It comes
+from outside, through a command-line tool; malzeit itself holds no AI (ADR-6HYG7N48).
+
 ## Open questions
 
 - Can colleagues reach a server running on a laptop at all? Company firewalls and VPNs often
@@ -110,6 +113,5 @@ clickable prototypes, hand-off to developers) is left to tools such as Figma.
   which other machines cannot reach. If the test fails, malzeit has to run on a server at
   work.
 - Ideas raised but not decided: image exports that carry the board's JSON so they can be
-  opened again; a CLI or MCP tool on the local server through which coding agents read and
-  write boards; saving to the board's file automatically, which only Chrome and Edge can do,
+  opened again; saving to the board's file automatically, which only Chrome and Edge can do,
   and only at `localhost`.

@@ -1,0 +1,256 @@
+"""The tool in a room of the real server, run as an agent runs it: each command a process of its
+own (room-agent spec)."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from typing import Any
+
+from tests import TOOL
+
+from malzeit_server.rooms import Rooms
+from malzeit_server.server import AppServer
+
+from objects import VERSION, encode_points
+from room import screen_name
+
+NOTE = {"id": "note-1", "type": "note", "x": 0, "y": 0, "w": 200, "h": 200, "text": "Lunch", "color": "#ffec99"}
+STROKE = {"id": "ink-1", "type": "stroke", "points": encode_points([10, 40, 30, 20]), "color": "#1e1e1e", "width": 3}
+
+
+class RoomCase(unittest.TestCase):
+    """A server with one room, in which "Stefan" is, and a folder of the test's own for the tool."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name)
+        self.server = AppServer(("127.0.0.1", 0), str(self.folder), quiet=True, rooms=Rooms(grace=5.0))
+        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.room = self.server.rooms.create([dict(NOTE), dict(STROKE)], VERSION)
+        stream = self.room.join("stefan", "Stefan", VERSION)
+        self.addCleanup(stream.end)
+        self.address = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.link = "%s/r/%s" % (self.address, self.room.id)
+        self.env = {**os.environ, "MALZEIT_AGENT_DIR": str(self.folder / "state"), "PYTHONDONTWRITEBYTECODE": "1"}
+        self.tool = TOOL / "room.py"
+
+    def start(self, link: str | None = None, name: str = "Claude") -> subprocess.Popen[str]:
+        """Starts `join` in the background."""
+        joined = subprocess.Popen(
+            [sys.executable, str(self.tool), "join", link or self.link, "--name", name],
+            env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+        )
+
+        def stop() -> None:
+            joined.kill()
+            joined.communicate()
+
+        self.addCleanup(stop)
+        return joined
+
+    def join(self) -> subprocess.Popen[str]:
+        joined = self.start()
+        self.assertIn("in the room as Claude (AI), with Stefan; 2 objects", joined.stdout.readline())
+        return joined
+
+    def run_tool(self, *arguments: str, stdin: Any = None) -> subprocess.CompletedProcess[str]:
+        text = None if stdin is None else json.dumps(stdin)
+        return subprocess.run([sys.executable, str(self.tool), *arguments], env=self.env, input=text, capture_output=True, text=True, encoding="utf-8", timeout=30)
+
+    def ok(self, *arguments: str, stdin: Any = None) -> Any:
+        ran = self.run_tool(*arguments, stdin=stdin)
+        self.assertEqual((ran.returncode, ran.stderr), (0, ""))
+        return json.loads(ran.stdout)
+
+    def refused(self, *arguments: str, stdin: Any = None) -> str:
+        ran = self.run_tool(*arguments, stdin=stdin)
+        self.assertEqual((ran.returncode, ran.stdout), (1, ""))
+        return ran.stderr
+
+    def names(self) -> list[str]:
+        with self.room.lock:
+            return [p.name for p in self.room.people.values()]
+
+    def stefan(self, *patches: dict[str, Any]) -> None:
+        self.room.handle("stefan", [{"type": "change", "id": os.urandom(8).hex(), "patches": list(patches)}], VERSION)
+
+    def until(self, true: Any) -> None:
+        end = time.monotonic() + 10
+        while not true():
+            self.assertLess(time.monotonic(), end, "it did not happen within 10 seconds")
+            time.sleep(0.02)
+
+    def cut(self) -> None:
+        """Ends the agent's event stream, as a lost connection does."""
+        with self.room.lock:
+            streams = [s for p in self.room.people.values() if p.name != "Stefan" for s in p.streams]
+        self.assertTrue(streams)
+        for stream in streams:
+            stream.end()
+
+
+class StayTest(RoomCase):
+    def test_claude_joins_and_leaves(self):
+        joined = self.join()
+        self.ok("read")
+        self.assertEqual(self.names(), ["Stefan", "Claude (AI)"])
+        self.ok("change", "-", stdin=[{"add": {"type": "text", "x": 0, "y": 300, "text": "Hello"}}])
+        self.ok("leave")
+        self.assertEqual(self.names(), ["Stefan"])
+        self.assertEqual(len(self.room.objects), 3)
+        self.assertEqual(joined.wait(10), 0)
+        self.assertFalse((self.folder / "state" / "room.json").exists())
+
+    def test_a_command_without_a_room(self):
+        self.assertIn("not in a room; first run", self.refused("read"))
+
+    def test_already_in_a_room(self):
+        self.join()
+        other = self.server.rooms.create([], VERSION)
+        self.assertIn("already in a room", self.refused("join", "%s/r/%s" % (self.address, other.id)))
+        self.assertEqual(self.ok("read")["people"], ["Stefan"])
+
+    def test_a_short_drop(self):
+        joined = self.join()
+        self.ok("change", "-", stdin=[{"set": "note", "props": {"color": "pink"}}])
+        self.cut()
+        self.assertIn("connection lost", joined.stdout.readline())
+        self.stefan({"set": "note-1", "props": {"text": "Dinner"}})
+        self.assertIn("in the room", joined.stdout.readline())
+        self.assertEqual(self.ok("read", "--type", "note")["objects"][0]["text"], "Dinner")
+        self.ok("undo")
+        self.assertEqual(self.room.objects[0], {**NOTE, "text": "Dinner"})
+        self.assertEqual(self.names(), ["Stefan", "Claude (AI)"])
+
+    def test_the_server_was_restarted(self):
+        joined = self.join()
+        self.server.rooms = Rooms()
+        self.cut()
+        _, errors = joined.communicate(timeout=20)
+        self.assertEqual(joined.returncode, 1)
+        self.assertIn("the room no longer exists", errors)
+        self.assertIn("not in a room", self.refused("read"))
+
+    def test_a_newer_room(self):
+        newer = self.server.rooms.create([], VERSION + 1)
+        self.assertIn("newer malzeit", self.refused("join", "%s/r/%s" % (self.address, newer.id)))
+
+    def test_somebody_with_a_newer_malzeit_joins(self):
+        joined = self.join()
+        self.room.join("anna", "Anna", VERSION + 1)
+        _, errors = joined.communicate(timeout=20)
+        self.assertIn("newer malzeit", errors)
+
+    def test_links_that_lead_nowhere(self):
+        self.assertIn("no room link", self.refused("join", "https://is.gd/abc"))
+        self.assertIn("no room at this link", self.refused("join", "%s/r/%s" % (self.address, "0" * 8 + "-0000-0000-0000-" + "0" * 12)))
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            self.assertIn("cannot be reached", self.refused("join", "http://127.0.0.1:%d/r/%s" % (free.getsockname()[1], self.room.id)))
+
+    def test_joined_as_claude(self):
+        for given, seen in [("Claude", "Claude (AI)"), ("Claude (AI)", "Claude (AI)"), ("  ", "Agent (AI)"), ("x" * 60, "x" * 35 + " (AI)")]:
+            self.assertEqual(screen_name(given), seen)
+
+    def test_the_folder_works_copied_somewhere_else(self):
+        copy = self.folder / "skills with space" / "malzeit-room"
+        shutil.copytree(TOOL, copy, ignore=shutil.ignore_patterns("__pycache__"))
+        self.tool = copy / "room.py"
+        self.join()
+        self.assertEqual(len(self.ok("read")["objects"]), 2)
+
+
+class CommandTest(RoomCase):
+    def test_read_after_a_change_by_somebody_else(self):
+        self.join()
+        self.stefan({"add": {**NOTE, "id": "note-2", "text": "Grüße 🍕"}})
+        self.assertEqual(self.ok("read", "--type", "note")["objects"], [NOTE, {**NOTE, "id": "note-2", "text": "Grüße 🍕"}])
+
+    def test_handwriting_on_the_board(self):
+        self.join()
+        ink = self.ok("read", "--type", "stroke")["objects"][0]
+        self.assertEqual([ink[k] for k in ("points", "x", "y", "w", "h")], [2, 10, 20, 20, 20])
+        self.assertEqual(self.ok("read", "--type", "stroke", "--full")["objects"][0]["points"], [10, 40, 30, 20])
+
+    def test_a_change_from_a_file_is_one_change_and_one_undo(self):
+        self.join()
+        before = self.room.objects
+        seq = self.room.seq
+        shape = {"type": "shape", "shape": "rect", "y": 0, "w": 90, "h": 60}
+        file = self.folder / "draw.json"
+        file.write_text(json.dumps([
+            {"add": {**shape, "id": "a", "x": 0, "text": "Ä"}}, {"add": {**shape, "id": "b", "x": 300}},
+            {"add": {"type": "connector", "start": "a", "end": "b"}}, {"set": "note-1", "props": {"markdown": True}},
+        ]), encoding="utf-8")
+        result = self.ok("change", str(file), "--free")
+        self.assertEqual((sorted(result["added"]), result["changed"], result["removed"]), (["#2", "a", "b"], ["note-1"], []))
+        self.assertEqual((self.room.seq, len(self.room.objects)), (seq + 1, 5))
+        self.assertEqual(self.ok("undo"), {"taken_back": 4, "left_as_it_is": [], "more_to_undo": 0})
+        self.assertEqual(self.room.objects, before)
+        self.assertIn("no change of yours", self.refused("undo"))
+
+    def test_a_refused_list_changes_nothing(self):
+        self.join()
+        before = self.room.objects
+        self.assertIn("nothing was changed", self.refused("change", "-", stdin=[{"set": "note-1", "props": {"x": 5}}, {"remove": "nobody"}]))
+        self.assertIn("not JSON", self.run_tool("change", str(self.tool)).stderr)
+        self.assertIn("cannot be read", self.refused("change", str(self.folder / "missing.json")))
+        self.assertEqual(self.room.objects, before)
+
+    def test_what_the_room_refuses_is_told(self):
+        self.room.max_objects = 2
+        self.join()
+        self.assertIn("more than 2 objects", self.refused("change", "-", stdin=[{"add": {"type": "text", "x": 0, "y": 0, "text": "a"}}]))
+        self.assertIn("no change of yours", self.refused("undo"))
+
+
+class KeyTest(RoomCase):
+    def state(self) -> dict[str, Any]:
+        return json.loads((self.folder / "state" / "room.json").read_text(encoding="utf-8"))
+
+    def test_another_program_without_the_key(self):
+        self.join()
+        for request in (b'{"do":"read"}\n', b'{"do":"read","key":"guess"}\n', b"GET / HTTP/1.1\r\n\r\n", b'["key"]\n', b"\xff\n"):
+            with self.subTest(request=request), socket.create_connection(("127.0.0.1", self.state()["port"]), timeout=5) as line:
+                line.sendall(request)
+                with line.makefile("rb") as reader:
+                    try:
+                        answer = reader.read()
+                    except ConnectionResetError:
+                        answer = b""
+                self.assertEqual(answer, b"")
+        self.assertEqual(self.names(), ["Stefan", "Claude (AI)"])
+        self.ok("read")
+
+    @unittest.skipIf(os.name == "nt", "on Windows the user's folder itself is closed to others")
+    def test_only_the_user_can_read_the_key(self):
+        self.join()
+        self.assertEqual((self.folder / "state" / "room.json").stat().st_mode & 0o777, 0o600)
+        self.assertEqual((self.folder / "state").stat().st_mode & 0o777, 0o700)
+
+    def test_a_file_left_by_a_crash(self):
+        joined = self.join()
+        joined.kill()
+        joined.communicate()
+        self.assertTrue((self.folder / "state" / "room.json").exists())
+        self.assertIn("not in a room", self.refused("read"))
+        again = self.start()
+        self.assertIn("in the room", again.stdout.readline())
+        self.ok("read")
+
+
+if __name__ == "__main__":
+    unittest.main()

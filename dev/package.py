@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Packs the release zip: the start scripts, the server and the built browser app (ADR-6HK9Y1XX).
+"""Packs the release zip: the start scripts, the server, the built browser app and the tool of a
+coding agent (ADR-6HK9Y1XX).
 
     python3 dev/package.py                 # release/malzeit-<version>.zip
     python3 dev/package.py --out other/    # somewhere else
@@ -23,6 +24,7 @@ LICENCES = ["LICENSE", "LICENSE-lucide", "LICENSE-mermaid", "LICENSE-packages"]
 FILES = ["malzeit.sh", "malzeit.cmd", "README.md", *LICENCES, "server/run.py"]
 # The build's list of the packages in it, which only dev/check_licences.py reads.
 PACKAGE_LIST = "packages.json"
+FOLDERS = ["server/malzeit_server", "agent/malzeit-room"]
 SKIP_DIRS = {"__pycache__", "tests"}
 
 
@@ -33,10 +35,11 @@ def version() -> str:
 def contents(dist: Path) -> list[tuple[Path, str]]:
     """The files of the release, each with its path inside the release folder."""
     files = [(ROOT / name, name) for name in FILES]
-    for path in sorted((ROOT / "server" / "malzeit_server").rglob("*")):
-        relative = path.relative_to(ROOT)
-        if path.is_file() and not SKIP_DIRS.intersection(relative.parts) and path.suffix != ".pyc":
-            files.append((path, relative.as_posix()))
+    for folder in FOLDERS:
+        for path in sorted((ROOT / folder).rglob("*")):
+            relative = path.relative_to(ROOT)
+            if path.is_file() and not SKIP_DIRS.intersection(relative.parts) and path.suffix != ".pyc":
+                files.append((path, relative.as_posix()))
     for path in sorted(dist.rglob("*")):
         if path.is_file() and path != dist / PACKAGE_LIST:
             files.append((path, "web/dist/" + path.relative_to(dist).as_posix()))

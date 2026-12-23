@@ -5,7 +5,7 @@
 
 A comment names the rule it follows as `layout spec, "The grid"`: the capability in
 openspec/specs/, and in quotes a requirement or a scenario of its spec. This finds every such
-citation in web/src/ and server/malzeit_server/, also one that runs over several lines, and
+citation in web/src/, server/malzeit_server/ and agent/malzeit-room/, also one that runs over several lines, and
 fails when there is no such capability, or its spec has no requirement or scenario of that
 name. These forms are read as well:
 
@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CODE = ("web/src", "server/malzeit_server")
+CODE = ("web/src", "server/malzeit_server", "agent/malzeit-room")
 SUFFIXES = {".ts", ".svelte", ".css", ".py"}
 
 # The end of a comment's line and what the next one starts with: //, *, # or nothing.
