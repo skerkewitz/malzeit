@@ -35,6 +35,8 @@ export interface BoardDiagrams {
   create(x: number, y: number, source?: string): Promise<MermaidObject>;
   /** Whether Mermaid reads `text` as a diagram. */
   isDiagram(text: string): Promise<boolean>;
+  /** What Mermaid's parser reads in a flowchart; null when it cannot be read. */
+  flowchart(source: string): ReturnType<Diagrams["flowchart"]>;
   /** Resolves once Mermaid drew `source` or gave up on it. */
   whenDone(source: string): Promise<unknown>;
   /** Drops the drawings of sources no diagram on the board has. */
@@ -124,6 +126,7 @@ export function createBoardDiagrams(context: BoardDiagramsContext): BoardDiagram
     },
     create,
     isDiagram: async (text) => text.length <= MAX_SOURCE && (await diagrams.isDiagram(text)),
+    flowchart: (source) => diagrams.flowchart(source),
     whenDone: (source) => diagrams.whenDone(source),
     dropUnused() {
       diagrams.keepOnly(new Set(board.objects.flatMap((o) => (o.type === "mermaid" ? [o.source] : []))));

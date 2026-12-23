@@ -18,6 +18,7 @@
     height,
     editing,
     oneditor,
+    onconvert,
     onmindmap,
     onexport,
     onstyle,
@@ -30,6 +31,8 @@
     /** Whether a mind map is edited on the board, whose bar takes the place of the selection's. */
     editing: boolean;
     oneditor: (id: string) => void;
+    /** Adds the flowchart of the diagram `id` as shapes beside it. */
+    onconvert: (id: string) => void;
     onmindmap: (id: string) => void;
     onexport: () => void;
     onstyle: (what: StyleAction, ids: string[]) => void;
@@ -140,6 +143,7 @@
     onpinpopover={(id, at) => pinPopover(b.key, id, at)}
     onshowpinned={showPinned}
     {oneditor}
+    {onconvert}
     {onmindmap}
     {onexport}
     {onstyle}
@@ -173,6 +177,7 @@
   onpinpopover={(id, at) => pinPopover(null, id, at)}
   onshowpinned={showPinned}
   {oneditor}
+  {onconvert}
   {onmindmap}
   {onexport}
   {onstyle}

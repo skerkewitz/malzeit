@@ -35,3 +35,20 @@ export function isDark(color: string): boolean {
   const [r, g, b] = channelsOf(color).map((c) => c * alpha + 255 * (1 - alpha));
   return 0.299 * r + 0.587 * g + 0.114 * b < 128;
 }
+
+/** Reads colours as CSS writes them, such as "red" or "#f00", with the canvas `ctx`, which keeps a
+ * colour in one of two ways and ignores what is none; null for that. */
+export function cssColors(ctx: CanvasRenderingContext2D): (css: string) => string | null {
+  return (css) => {
+    // Two colours before it: what is ignored leaves them, and so shows.
+    const [a, b] = ["#000000", "#ffffff"].map((before) => {
+      ctx.fillStyle = before;
+      ctx.fillStyle = css;
+      return String(ctx.fillStyle);
+    });
+    if (a !== b) return null;
+    const [r, g, bl, alpha] = /^rgba\(/.test(a) ? (a.match(/[\d.]+/g) ?? []).map(Number) : [];
+    if (alpha === undefined) return colorIn(a);
+    return colorIn(withOpacity(`#${[r, g, bl].map((c) => c.toString(16).padStart(2, "0")).join("")}`, alpha));
+  };
+}
