@@ -1,0 +1,92 @@
+"""The tool's rules for objects: the cases in testdata/objects/, which web/tests/object-cases.test.ts
+runs against the app as well, and the boards the app itself has saved."""
+
+from __future__ import annotations
+
+import json
+import unittest
+from typing import Any
+
+from tests import ROOT
+
+from objects import COLOURS, TYPES, box_of, decode_points, encode_points, mistakes, properties, with_colour, with_defaults
+
+CASES = ROOT / "testdata" / "objects"
+FIXTURES = ROOT / "web" / "tests" / "fixtures"
+
+
+def cases(name: str) -> list[dict[str, Any]]:
+    return json.loads((CASES / name).read_text(encoding="utf-8"))
+
+
+def newest_boards() -> list[dict[str, Any]]:
+    """The saved boards of the newest format among the fixtures."""
+    boards = [json.loads(path.read_text(encoding="utf-8")) for path in FIXTURES.glob("*.malzeit")]
+    newest = max(board["malzeit"] for board in boards)
+    return [board for board in boards if board["malzeit"] == newest]
+
+
+class RulesTest(unittest.TestCase):
+    def test_takes_what_malzeit_draws(self):
+        for case in cases("drawable.json"):
+            with self.subTest(case=case["name"]):
+                self.assertEqual(mistakes(case["object"]), {})
+
+    def test_refuses_what_malzeit_does_not_draw(self):
+        for case in cases("undrawable.json"):
+            with self.subTest(case=case["name"]):
+                self.assertEqual(len(mistakes(case["object"])), 1)
+
+    def test_refuses_properties_malzeit_does_not_know(self):
+        for case in cases("unknown.json"):
+            with self.subTest(case=case["name"]):
+                self.assertEqual(sorted(mistakes(case["object"])), sorted(case["unknown"]))
+
+    def test_every_property_is_in_a_drawable_case(self):
+        # The app's test keeps each of them, so objects.json lists none the app does not know.
+        shown: dict[str, set[str]] = {kind: set() for kind in TYPES}
+        for case in cases("drawable.json"):
+            shown[case["object"]["type"]] |= set(case["object"])
+        for kind in TYPES:
+            every = {"locked", "order", "frame", "groups"} if kind != "shape" else set()
+            self.assertEqual(set(properties(kind)) - every - shown[kind], set(), kind)
+
+    def test_takes_every_object_of_the_newest_saved_boards(self):
+        # A change of the format adds a board that uses it, so a new property fails here.
+        for board in newest_boards():
+            for obj in board["objects"]:
+                if obj["type"] != "grid":
+                    with self.subTest(type=obj["type"], id=obj["id"]):
+                        self.assertEqual(mistakes(obj), {})
+
+    def test_a_mistake_says_what_is_allowed(self):
+        found = mistakes({"id": "o", "type": "note", "x": 0, "y": 0, "w": 1, "h": 1, "text": "", "color": "teal", "colour": 1})
+        self.assertIn("yellow, orange, pink", found["color"])
+        self.assertIn('no "colour"', found["colour"])
+
+
+class HelpersTest(unittest.TestCase):
+    def test_a_colour_goes_by_its_name(self):
+        self.assertEqual(with_colour({"color": "blue"}, "note")["color"], COLOURS["note"]["blue"])
+        self.assertEqual(with_colour({"color": "blue"}, "shape")["color"], COLOURS["line"]["blue"])
+        self.assertEqual(with_colour({"x": 1}, "shape"), {"x": 1})
+
+    def test_defaults_fill_only_what_is_left_out(self):
+        note = with_defaults({"type": "note", "w": 90})
+        self.assertEqual((note["w"], note["h"], note["color"]), (90, 200, "yellow"))
+
+    def test_the_points_of_a_stroke_survive_their_compact_text(self):
+        points = [0.0, -0.1, 12345.6, -98765.4, 12345.6, 3.3, -0.5, 0.0]
+        self.assertEqual(decode_points(encode_points(points)), points)
+        for board in newest_boards():
+            for obj in board["objects"]:
+                if obj["type"] == "stroke":
+                    self.assertEqual(encode_points(decode_points(obj["points"])), obj["points"])
+
+    def test_a_stroke_has_a_box(self):
+        stroke = {"id": "s", "type": "stroke", "points": encode_points([10, 40, 30, 20]), "color": "#1e1e1e", "width": 3}
+        self.assertEqual(box_of(stroke), (10, 20, 20, 20))
+
+
+if __name__ == "__main__":
+    unittest.main()

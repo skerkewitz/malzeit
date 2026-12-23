@@ -354,6 +354,36 @@ the percentage between them to go back to 100%. Add
 a stroke has to match a shape to be recognised, and how pictures are scaled and encoded, with
 the format and size the last picture got.
 
+## Let a coding agent draw with you
+
+A coding agent such as Claude Code can join a room as one more person. You ask it in its own window, for
+example "draw the states of the selection on the board" or "turn the note about the release into
+Markdown", and everyone in the room sees what it draws. malzeit itself holds no AI
+([ADR-6HYG7N48](docs/adr/6HYG7N48-a-coding-agent-joins-a-room-from-outside-through-a.md)).
+
+The folder `agent/malzeit-room` in the unpacked zip is all it needs, with Python 3.9 or later. For Claude Code, copy
+it to your skills:
+
+```bash
+mkdir -p ~/.claude/skills
+cp -r agent/malzeit-room ~/.claude/skills/
+```
+
+On Windows, copy it to `%USERPROFILE%\.claude\skills\malzeit-room`. Then start Claude Code anywhere, give it the
+room's link and say what you want. For another agent that can run commands, tell it to read `SKILL.md` in that folder.
+After an upgrade of malzeit copy the folder again: a room refuses a tool that is older than its board.
+
+The agent shows as "Claude (AI)" in the row of people. It can take back its own changes, and it leaves when you
+tell it to. Before you use it, know this:
+
+- **The board leaves your machine.** What the agent reads, handwriting and names included, goes to the company that
+  runs its model. It joins only rooms whose link you give it. Ask the others in the room, and
+  at work check that you may.
+- **It can do more than draw.** The tool changes only the board, but the agent runs on your machine with the rights
+  you gave it. Anyone in the room can write on the board, also a text meant to mislead an agent. The skill tells it to
+  take instructions only from you; that is a rule and no guard, so read what it asks permission for.
+- **It does not see the picture**, only the list of objects. Look at what it drew and tell it what to move.
+
 ## Run it as a shared server
 
 The same zip also runs as a server that stays up for weeks and that a team shares, for example
@@ -517,13 +547,14 @@ MALZEIT_BENCHMARK=1 npx playwright test e2e/benchmark.spec.ts
                         # browser keeps them, panning speed
 cd ..
 python3 -m unittest discover -s server/tests -t server   # server tests
+python3 -m unittest discover -s agent/tests -t agent     # tests of the coding agent's tool
 python3 dev/check_adr.py                                 # decision records
 python3 dev/check_scenarios.py                           # scenarios without a browser test,
                                                          # tests without a scenario
 python3 dev/check_citations.py                           # comments that cite no requirement
 python3 dev/check_licences.py                            # licences of the packages in web/dist
 python3 dev/package.py                                   # the release zip from web/dist
-ruff check server dev                                    # Python lint (ruff.toml), if ruff
+ruff check server dev agent                              # Python lint (ruff.toml), if ruff
                                                          # is installed; CI always runs it
 ```
 
@@ -568,7 +599,9 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `release/` | The release zip `build.sh` packs (not in the repository) |
 | `server/` | The Python server (standard library only) and its tests |
 | `web/` | The browser app: `src/engine/` is the canvas engine in plain TypeScript, `src/ui/` the Svelte components around it, `tests/` the unit tests, `e2e/` the browser tests |
-| `testdata/rooms/` | Cases for the rules of a room as JSON: changes with the board they end with, and messages the server takes or refuses. The server's and the browser's tests both run them |
+| `agent/` | `malzeit-room/`, the tool and skill through which a coding agent joins a room, one folder that works on its own; `tests/`, its tests |
+| `testdata/objects/` | Objects malzeit draws and does not draw, as JSON. The browser's tests and those of the agent's tool both run them |
+| `testdata/rooms/` | Cases for the rules of a room as JSON: changes with the board they end with, and messages the server takes or refuses. The server's tests and the browser's run them, and those of the agent's tool run the changes |
 | `docs/vision.md` | The product: the problem, the users, the first and second version, open questions |
 | `docs/missing-features.md` | What malzeit lacks compared with Miro, Figma and Excalidraw, and what it should get |
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |

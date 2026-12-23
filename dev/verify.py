@@ -103,7 +103,7 @@ def openspec() -> int:
 
 def ruff() -> int:
     version = pinned("ruff", r"ruff==([0-9][0-9A-Za-z.]*)")
-    arguments = ["check", "server", "dev"]
+    arguments = ["check", "server", "dev", "agent"]
     installed = shutil.which("ruff")
     if installed:
         has = subprocess.run([installed, "--version"], capture_output=True, text=True).stdout.split()[-1:]
@@ -118,6 +118,10 @@ def ruff() -> int:
 
 def server() -> int:
     return run([sys.executable, "-m", "unittest", "discover", "-s", "server/tests", "-t", "server"])
+
+
+def agent() -> int:
+    return run([sys.executable, "-m", "unittest", "discover", "-s", "agent/tests", "-t", "agent"])
 
 
 def packages() -> int:
@@ -152,8 +156,9 @@ STEPS = [
     ("records", "the decision records: dev/check_adr.py", records),
     ("openspec", "the specifications: openspec validate --all --strict, in CI's version", openspec),
     ("citations", "the code's comments cite requirements that exist: dev/check_citations.py", lambda: run([sys.executable, "dev/check_citations.py"])),
-    ("ruff", "Python lint: ruff check server dev, in CI's version", ruff),
+    ("ruff", "Python lint: ruff check server dev agent, in CI's version", ruff),
     ("server", "the server tests: unittest discover in server/tests", server),
+    ("agent", "the tests of the coding agent's tool: unittest discover in agent/tests", agent),
     ("packages", "npm ci in web/, when node_modules is missing or older than package-lock.json", packages),
     ("types", "types: npm run check (svelte-check)", lambda: npm("run", "check")),
     ("knip", "dead code: npm run knip", lambda: npm("run", "knip")),
