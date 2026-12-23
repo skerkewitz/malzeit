@@ -66,8 +66,12 @@ A list of patches. All are made, or none when something is wrong; then every mis
 ]
 ```
 
-- A new object's `id` is a name for this list; the answer says which real id it got. Objects on the
-  board go by their id or its start.
+- A new object's `id` is a name you give it. It is good in this list and in every later change until you leave, as in
+  `{"set": "server", "props": {"x": 400}}`, also for the ends of connectors, for `frame` and for `look --frame`.
+  Only you see it: `read` shows it as `goes_by` beside the id, which is no property.
+- Other objects go by their id or its start. The answer says which id each new object got.
+- A name you give again means the newer object from then on; `names_moved_from` in the answer has the id of the one
+  before. In one list you can remove `server` and then add a new `server`.
 - `null` takes a property away. An object's `id` and `type` never change.
 - `x` grows to the right and `y` downwards. `x`, `y` is the top left corner. One unit is one pixel at
   100% zoom.
