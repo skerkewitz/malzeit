@@ -90,6 +90,14 @@ export interface Point {
   y: number;
 }
 
+/** The keys that change what a press does. Ctrl is Command on macOS. */
+export interface Held {
+  shift: boolean;
+  ctrl: boolean;
+}
+
+export const NONE_HELD: Held = { shift: false, ctrl: false };
+
 /** Whether the user holds Ctrl, or Command on macOS, to place something freely (layout spec). */
 export function placesFreely(e: PointerEvent): boolean {
   return e.ctrlKey || e.metaKey;
@@ -115,8 +123,11 @@ export interface Tool {
   shiftChanged?(shift: boolean): void;
   /** Alt was pressed or released. */
   altChanged?(alt: boolean): void;
-  /** The pointer moved over the canvas without a button pressed. */
-  hover?(p: Point): void;
+  /** The pointer is at `p` over the canvas without a button pressed, with these keys `held`: after
+   * it moved, after a release and after a key. */
+  hover?(p: Point, held: Held): void;
+  /** The handle of the selection that is under the pointer or dragged, which shows larger. */
+  hotHandle?(): Point | null;
   /** The pointer left the canvas. */
   leave?(): void;
   /** A double-click on the canvas. */

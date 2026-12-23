@@ -81,12 +81,15 @@ test("A click on a link selects the note: no tab opens", async ({ board, page, c
   expect(context.pages()).toEqual([page]);
 });
 
-test("The address of a link: a hand and a tooltip with the address and the click", async ({ board, page }) => {
+test("The address of a link: a tooltip with the address and the click, and a hand with Ctrl", async ({ board, page }) => {
   const id = await note(board, `[plan](${PLAN})`);
   await page.mouse.move(150, 150);
   await page.mouse.move(...(await linkPoint(board, id, PLAN)));
   const cursor = () => page.evaluate(() => getComputedStyle(document.querySelectorAll("canvas")[1]).cursor);
+  await expect.poll(cursor).toBe("move");
+  await page.keyboard.down("Control");
   await expect.poll(cursor).toBe("pointer");
+  await page.keyboard.up("Control");
   const tip = page.getByRole("tooltip");
   await expect(tip).toBeVisible();
   await expect(tip.locator(".ui-tooltip-name")).toHaveText("Open link");

@@ -28,8 +28,8 @@ beside a shape shows the copy a click would add; the object an arrow's end would
 highlighted, and so is the frame a dragged object would go into. The hint stands where the action is:
 in the mouse pointer, on the handle, or as a faint picture of the result on the board. A tooltip
 explains more, but is not enough alone, since it comes late. Where the outcome is
-clear anyway, there is no hint, so that the board stays quiet. The mouse pointer does not keep to
-this everywhere yet (issue #266).
+clear anyway, there is no hint, so that the board stays quiet. The mouse pointer shows what a drag would do with
+the keys that are held, and "move" only where the whole object moves; the handle it would take is filled.
 
 **Place a control by how often it is used.** What is used all the time is closest to the work:
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
