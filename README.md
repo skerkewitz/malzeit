@@ -247,8 +247,12 @@ message names, and colours keywords, names, texts, arrows and brackets, also in 
 another one. While you type, it suggests keywords, arrows and names used in the diagram, each with a
 short explanation: the arrow keys choose, Tab or Enter takes one, Escape closes the list. Ctrl+Space or
 Suggest shows everything that fits at the cursor, such as the brackets for the shapes of a flowchart's box, and
-an empty source offers the diagram types with an example each. Every diagram type Mermaid offers works, drawn in black and white in the board's font; a
-mind map can have colours.
+an empty source offers the diagram types with an example each.
+Every diagram type Mermaid offers works, drawn in the board's font.
+The inspector gives the selected diagrams one of three looks: Board, which new diagrams have, with
+malzeit's colours; Mermaid, with those of Mermaid's website; and Plain, black on white. A diagram
+from an older malzeit is Plain until you change it. To colour a single part, write a style line into
+the source, such as `style A fill:#ffd8a8`; it wins over the look. Copy style takes the look along.
 To arrange a flowchart by hand, choose Convert to shapes in the quick bar's More menu or in the
 inspector: its boxes, arrows and subgraphs are added beside the diagram as shapes, connectors and
 frames, with their texts and colours. The diagram stays, and a message says what could not be taken over.
@@ -288,7 +292,7 @@ brackets, quotes, `<` or `>` in it.
 Drag a node onto another to move it there. The quick bar holds the seven shapes a node can have.
 Mermaid still draws the map and decides where the nodes go, so a main branch can change sides when
 the map grows; the root stays where it is. What you do changes only the lines of the source it is
-about, and comments and settings stay. The inspector colours a mind map by depth or by main branch
+about, and comments and settings stay. The inspector colours a mind map by depth or by main branch, or in Plain not at all,
 and lists the colours in use, to change one by one with the same palette and picker; they are kept in the diagram's source.
 
 Ctrl+V with a picture on the clipboard, such as a screenshot, puts it on the board as an

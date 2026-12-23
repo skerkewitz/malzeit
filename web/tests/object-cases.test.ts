@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FORMAT_VERSION, readStored } from "../src/engine/format";
+import { LOOKS } from "../src/engine/diagramLooks";
 import { GRID_ALIGNS } from "../src/engine/layoutGrid";
 import { COLORS, HEAD_SHAPES, NOTE_COLORS } from "../src/engine/palette";
 import { isFormMeaning, kindOf, MORE_SHAPES, SHAPE_KINDS, SHAPE_MEANINGS } from "../src/engine/shapes";
@@ -58,11 +59,12 @@ describe("agent/malzeit-room/objects.json", () => {
     expect(rules.version).toBe(FORMAT_VERSION);
   });
 
-  it("has the app's shapes, meanings, heads, alignments and colours", () => {
+  it("has the app's shapes, meanings, heads, alignments, looks and colours", () => {
     expect(sorted(rules.words.shape)).toEqual(sorted(entries.map(kindOf)));
     expect(sorted(rules.words.meaning)).toEqual(sorted(entries.filter(isFormMeaning)));
     expect(sorted(rules.words.head)).toEqual(sorted(HEAD_SHAPES.map((h) => h.value)));
     expect(sorted(rules.words["grid-align"])).toEqual(sorted(GRID_ALIGNS));
+    expect(sorted(rules.words.look)).toEqual(sorted(LOOKS.map((l) => l.value)));
     expect(rules.colours).toEqual({ line: named(COLORS), note: named(NOTE_COLORS) });
   });
 
