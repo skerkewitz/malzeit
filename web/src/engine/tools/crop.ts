@@ -4,7 +4,7 @@ import type { Box } from "../box";
 import { croppedTo, pictureBox } from "../objects/image";
 import { sizeOf } from "../render";
 import type { ImageObject } from "../types";
-import { cornersOf, HANDLE_REACH, MIN_SIZE } from "./handles";
+import { cornersOf, HANDLE_REACH, MIN_SIZE, sameSpot } from "./handles";
 import type { Point, ToolContext } from "./tool";
 
 /** The picture of the image being cropped, moved (no `corner`) or scaled by a corner about the
@@ -68,6 +68,12 @@ export class Cropping {
     return pictureBox(o, ...(image ? sizeOf(image) : ([0, 0] as [number, number])));
   }
 
+  /** The corners of the picture. */
+  corners(): Point[] {
+    const o = this.image();
+    return o ? cornersOf(this.seenPicture(o)) : [];
+  }
+
   /** A drag of the picture at `p`: by a corner it scales, inside it moves; null elsewhere. */
   grab(p: Point): PictureDrag | null {
     const o = this.image();
@@ -97,15 +103,8 @@ export class Cropping {
     return croppedTo(drag.original, to);
   }
 
-  /** The pointer over the picture at `p`. */
-  cursorAt(p: Point): string {
-    const drag = this.grab(p);
-    if (!drag) return "default";
-    return drag.corner ? cornerCursor(drag.corner, drag.anchor) : "move";
-  }
-
   /** While cropping: the whole picture, dimmed outside the box, with its outline and corners. */
-  draw(c: CanvasRenderingContext2D): void {
+  draw(c: CanvasRenderingContext2D, hot: Point | null): void {
     const o = this.image();
     if (!o) return;
     const at = this.seenPicture(o);
@@ -126,10 +125,11 @@ export class Cropping {
     c.setLineDash([4 * px, 3 * px]);
     c.strokeRect(at.x, at.y, at.w, at.h);
     c.setLineDash([]);
-    const r = 4 * px;
     for (const q of cornersOf(at)) {
+      const isHot = sameSpot(q, hot, this.ctx.view().zoom);
+      c.fillStyle = isHot ? "#1971c2" : "#fff";
       c.beginPath();
-      c.arc(q.x, q.y, r, 0, Math.PI * 2);
+      c.arc(q.x, q.y, (isHot ? 6 : 4) * px, 0, Math.PI * 2);
       c.fill();
       c.stroke();
     }

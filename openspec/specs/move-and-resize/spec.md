@@ -55,11 +55,22 @@ minimum size.
 
 ### Requirement: Move the end of a line or arrow
 When a single line or arrow is selected, dragging the handle on one of its ends SHALL move that
-end and leave the other one where it is. Shift SHALL turn the line in steps of 45°.
+end and leave the other one where it is. Shift SHALL turn the line in steps of 45°. The handle of an end
+that sticks inside an object SHALL be where the line is seen to end, with a small dot where it sticks. A press
+within 12 screen pixels of an end's handle SHALL take it, unless another handle is nearer. A click without a
+drag SHALL change nothing.
 
 #### Scenario: Longer arrow
 - **WHEN** an arrow is selected and the user drags its end handle 100 pixels further
 - **THEN** the arrow's start stays and its end is at the new place, with the head there
+
+#### Scenario: Take an arrow off a centre
+- **WHEN** an arrow runs from the centre of one circle to the centre of another, and the user selects it and drags its head to an empty place
+- **THEN** its end is at that place and no longer sticks, and its start still does
+
+#### Scenario: A click on the head
+- **WHEN** an arrow that ends at the centre of a circle is selected and the user clicks its head
+- **THEN** its end still sticks at the centre
 
 ### Requirement: Shape a connector with control points
 When a single straight or curved connector is selected, dragging the handle in the middle of a
@@ -107,8 +118,8 @@ just below that text and work as at its place, so that the text can be dragged a
 Dragging the body of a single selected straight or curved connector with a stuck end SHALL make
 a control point where it was grabbed, which follows the pointer, instead of moving the
 connector; its ends stay where they stick. On such an elbow the drag SHALL move the segment it
-was grabbed by, as that segment's handle does. A connector with no stuck end SHALL move as a
-whole.
+was grabbed by, as that segment's handle does. A connector with no stuck end
+SHALL move as a whole.
 
 #### Scenario: A slip on a connected arrow
 - **WHEN** an arrow runs between two rectangles, the user selects it and drags it 5 pixels by a slip of the mouse
@@ -171,3 +182,11 @@ width of one and the height of the other.
 #### Scenario: Two resize one circle
 - **WHEN** two people in a room resize the same circle at the same time, one to 100 by 100 and the other to 300 by 300
 - **THEN** both boards show the same circle, 100 by 100 or 300 by 300
+
+### Requirement: The first press selects a stuck connector
+A press on the line of a connector with a stuck end that is not selected SHALL only select it, whatever the
+mouse does before the release. A drag that starts on its text SHALL slide the text at once.
+
+#### Scenario: A slip while selecting
+- **WHEN** an arrow runs between two rectangles and is not selected, and the user presses on it and moves 5 pixels before the release
+- **THEN** the arrow is selected and runs as before

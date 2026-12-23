@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { connectorGeometry, controlPoints } from "../src/engine/connectorPath";
 import { selectionFrame } from "../src/engine/tools/handles";
+import { LOCKED } from "../src/engine/tools/pointers";
 import { SelectTool } from "../src/engine/tools/select";
 import type { Point } from "../src/engine/tools/tool";
 import type { BoardObject, ConnectorObject } from "../src/engine/types";
@@ -190,13 +191,21 @@ describe("SelectTool: moving and resizing", () => {
     expect(ctx.ops.map((o) => o.op.kind)).toEqual(["update"]);
   });
 
-  it("reshapes a line it has just selected by the drag", () => {
+  it("only selects a stuck line with the first press, and slides its text at once", () => {
     const ctx = fakeToolContext([box("a", 0, 0), stuckLine]);
     drag(new SelectTool(ctx, false), [
       { x: 250, y: 50 },
       { x: 250, y: 10 },
     ]);
-    expect(controlPoints(ctx.at("l") as ConnectorObject)).toEqual([{ x: 250, y: 10 }]);
+    expect([...ctx.selection]).toEqual(["l"]);
+    expect(ctx.ops).toEqual([]);
+    const texted = fakeToolContext([box("a", 0, 0), { ...stuckLine, text: "reads" } as BoardObject]);
+    drag(new SelectTool(texted, false), [
+      { x: 200, y: 50 },
+      { x: 240, y: 50 },
+    ]);
+    expect(texted.ops.map((o) => o.op.kind)).toEqual(["update"]);
+    expect(controlPoints(texted.at("l") as ConnectorObject)).toEqual([]);
   });
 
   it("moves a free line as a whole (connectors spec, 'Drag a free arrow')", () => {
@@ -311,7 +320,7 @@ describe("SelectTool: moving and resizing", () => {
     ctx.selection.add("l");
     const tool = new SelectTool(ctx, false);
     tool.hover({ x: 100, y: 50 });
-    expect(tool.cursor).toBe("move");
+    expect(tool.cursor).toBe("crosshair");
     tool.down({ x: 100, y: 50 }, pointer());
     tool.move([{ x: 300, y: 50 }], pointer());
     const { ctx: canvas, calls } = countingContext();
@@ -460,10 +469,12 @@ describe("SelectTool: links in notes (formatted-text spec, \"Opening a link\")",
     expect(ctx.opened).toEqual([]);
   });
 
-  it("shows a hand over a link", () => {
+  it("shows a hand over a link while Ctrl is held", () => {
     const ctx = fakeToolContext([linked]);
     const tool = new SelectTool(ctx, false);
     tool.hover(onLink);
+    expect(tool.cursor).toBe("move");
+    tool.hover(onLink, { shift: false, ctrl: true });
     expect(tool.cursor).toBe("pointer");
     tool.hover({ x: 250, y: 50 });
     expect(tool.cursor).toBe("move");
@@ -532,17 +543,19 @@ describe("SelectTool: boxes in notes (formatted-text spec, \"Ticking a box\")", 
     const locked: BoardObject = { ...list, locked: true } as BoardObject;
     const ctx = fakeToolContext([locked]);
     const tool = new SelectTool(ctx, false);
-    tool.hover(first);
-    expect(tool.cursor).toBe("default");
+    tool.hover(first, { shift: false, ctrl: true });
+    expect(tool.cursor).toBe(LOCKED);
     drag(tool, [first], { ctrlKey: true });
     const free = fakeToolContext([list]);
     drag(new SelectTool(free, false), [{ x: 70, y: 82 }], { ctrlKey: true });
     expect([...ctx.opened, ...free.opened]).toEqual([]);
   });
 
-  it("shows a hand over a box", () => {
+  it("shows a hand over a box while Ctrl is held", () => {
     const tool = new SelectTool(fakeToolContext([list]), false);
     tool.hover(first);
+    expect(tool.cursor).toBe("move");
+    tool.hover(first, { shift: false, ctrl: true });
     expect(tool.cursor).toBe("pointer");
     tool.hover({ x: 200, y: 82 });
     expect(tool.cursor).toBe("move");

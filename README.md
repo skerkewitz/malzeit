@@ -109,7 +109,8 @@ With the Select tool, a click selects an object and a click with Shift adds it t
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
 proportions; a text or diagram always keeps them, and so does a shape, image or note with Keep
 proportions ticked in the inspector), or the handle at an end of a single selected line or
-arrow to move that end. Dragging the small handle in the middle of a segment of a selected line or
+arrow to move that end; on an arrow connected to the middle of a shape, take it by its head. A click on a
+connected arrow selects it, and only then does a drag of its line bend it. The mouse pointer shows what a drag would do. Dragging the small handle in the middle of a segment of a selected line or
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
 segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
 so that an elbow can go round something, and lining a segment up with the next parallel one joins

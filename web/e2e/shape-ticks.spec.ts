@@ -49,11 +49,13 @@ async function words(board: Board, text = LIST): Promise<string> {
 
 const textOf = async (board: Board, id: string) => (await board.objects()).find((o) => o.id === id)?.text;
 
-/** Rests the pointer on the box on line `line` and checks the hand and what the tooltip says. */
+/** Rests the pointer on the box on line `line` and checks the hand that Ctrl brings and what the tooltip says. */
 async function hovered(board: Board, id: string, line: number, name: string): Promise<void> {
   const tip = board.page.getByRole("tooltip");
   await board.page.mouse.move(...(await boxPoint(board, id, line)));
+  await board.page.keyboard.down("Control");
   await expectAlone.poll(() => board.page.evaluate(() => getComputedStyle(document.querySelectorAll("canvas")[1]!).cursor)).toBe("pointer");
+  await board.page.keyboard.up("Control");
   await expectAlone(tip.locator(".ui-tooltip-name")).toHaveText(name);
   await expectAlone(tip.locator(".ui-tooltip-key")).toHaveText(/Ctrl\+click|⌘click/);
 }
@@ -110,7 +112,7 @@ alone("A box in a grouped shape: it is ticked, as is one in a text of the group,
   expectAlone((await board.selection()).sort()).toEqual([shape, text].sort());
 });
 
-alone("The tooltip of a box in a shape: a hand, and what the click does", async ({ board }) => {
+alone("The tooltip of a box in a shape: what the click does, and a hand with Ctrl", async ({ board }) => {
   const id = await rect(board, FIRST);
   await hovered(board, id, 0, "Untick");
   await hovered(board, id, 1, "Tick");
@@ -119,7 +121,7 @@ alone("The tooltip of a box in a shape: a hand, and what the click does", async 
   await expectAlone(board.page.getByRole("tooltip")).toBeHidden();
 });
 
-alone("Tick a box in a text: a hand and the tooltip, and Ctrl+click ticks it", async ({ board }) => {
+alone("Tick a box in a text: the tooltip, a hand with Ctrl, and Ctrl+click ticks it", async ({ board }) => {
   const id = await words(board);
   await hovered(board, id, 0, "Tick");
   await tick(board, id, 0);

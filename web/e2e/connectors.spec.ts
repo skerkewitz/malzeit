@@ -130,7 +130,8 @@ test("an end dragged by its handle sticks to what it is dropped on, or to nothin
   await board.click(450, 250);
   await board.drag([[650, 250], [650, 450]]);
   expect((await arrowOf(board)).end).toMatchObject({ id: b });
-  await board.drag([[650, 450], [900, 650]]);
+  // Its handle is where the arrow is seen to end, at the left side of the rectangle.
+  await board.drag([[596, 423], [900, 650]]);
   expect((await arrowOf(board)).end).toBeUndefined();
   expect((await arrowOf(board)).start).toBeDefined();
 });

@@ -163,7 +163,7 @@ With Select or Lasso active, Ctrl+click or Cmd+click on a link SHALL open its ad
 tab, which cannot reach malzeit's page, and SHALL leave the selection and the board as they
 were. Both keys SHALL count on every system. A click without them, a drag and a double-click on
 a link SHALL do what they do on the rest of the object. Resting the pointer on a link SHALL show a
-hand and a tooltip with the address and the click that opens it.
+tooltip with the address and the click that opens it, and a hand while Ctrl or Cmd is held.
 
 #### Scenario: Open a link
 - **WHEN** a note with Markdown on shows "plan" from "[plan](https://example.com/plan)", Select is active and the user Ctrl+clicks "plan"
@@ -175,7 +175,7 @@ hand and a tooltip with the address and the click that opens it.
 
 #### Scenario: The address of a link
 - **WHEN** a note shows the link "plan" to "https://example.com/plan" and the user rests the pointer on "plan" with Select active
-- **THEN** the pointer is a hand, and a tooltip shows "https://example.com/plan" and Ctrl+click
+- **THEN** a tooltip shows "https://example.com/plan" and Ctrl+click, and the pointer is a hand once the user holds Ctrl
 
 ### Requirement: Ticking a box
 With Select or Lasso active, Ctrl+click or Cmd+click on a box in a note, shape or text with Markdown
@@ -197,7 +197,7 @@ a box SHALL do what they do on the rest of the object.
 
 #### Scenario: Tick a box in a text
 - **WHEN** a text shows an empty box before "slides", Select is active and the user rests the pointer on the box and Ctrl+clicks it
-- **THEN** a hand and the tooltip "Tick" show before the click, and after it the box is ticked and the selection does not change
+- **THEN** the tooltip "Tick" shows before the click, with a hand once Ctrl is held, and after it the box is ticked and the selection does not change
 
 ### Requirement: Which boxes can be ticked
 A box in a locked object SHALL NOT be ticked; one in a grouped object SHALL. The boxes of a connector's
@@ -212,9 +212,9 @@ texts SHALL NOT be ticked (see "Links and boxes in a connector's texts" in `conn
 - **THEN** the box stays empty
 
 ### Requirement: What the pointer shows on a box
-Resting the pointer on a box that can be ticked SHALL show a hand and a tooltip that says whether
-the click ticks or unticks it, and which click that is.
+Resting the pointer on a box that can be ticked SHALL show a tooltip that says whether the click
+ticks or unticks it, and which click that is, and a hand while Ctrl or Cmd is held.
 
 #### Scenario: The tooltip of a box
 - **WHEN** a note shows an empty box and the user rests the pointer on it with Select active
-- **THEN** the pointer is a hand, and a tooltip shows "Tick" and Ctrl+click
+- **THEN** a tooltip shows "Tick" and Ctrl+click, and the pointer is a hand once the user holds Ctrl

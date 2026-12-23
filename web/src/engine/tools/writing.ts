@@ -8,7 +8,16 @@ import type { FieldOwner } from "./field";
 import type { Point, Tool, ToolContext } from "./tool";
 
 export abstract class WritingTool implements Tool, FieldOwner {
-  readonly cursor = "text";
+  /** A press while writing only finishes it. */
+  get cursor(): string {
+    return this.writing() ? "default" : this.idleCursor();
+  }
+
+  /** The pointer while no field is open. */
+  protected idleCursor(): string {
+    return "text";
+  }
+
   /** Where the pointer went down, or null when that press finished the open field. */
   private pressed: Point | null = null;
   private pressing = false;

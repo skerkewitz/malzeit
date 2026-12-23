@@ -50,7 +50,7 @@ import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
-import type { Point, Recognition, TextTarget, Tool, ToolContext, ToolName } from "./tools/tool";
+import { NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
 import type { BoardEntry, BoardObject, ImageFit, ConnectorObject, OutlineStyle, ShapeEntry, TextPlace, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
@@ -615,7 +615,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     }
     tool.altChanged?.(keyboard.alt());
     if (name !== "select" && name !== "lasso") clearSelection();
-    updateCursor();
+    hoverAgain();
     liveChanged();
     emitState();
   }
@@ -631,6 +631,18 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function noteConnector(op: Op): void {
     if (op.kind === "batch") op.ops.forEach(noteConnector);
     else if (op.kind === "add") for (const { object } of op.items) if (object.type === "connector") lastConnector = object;
+  }
+
+  /** The keys held when the pointer last moved, or since. */
+  let held: Held = NONE_HELD;
+
+  /** Tells the tool again where the pointer is, after a key, a release or another tool. */
+  function hoverAgain(): void {
+    if (pointer && gesture.kind === "none") {
+      const [x, y] = toCanvas(view, ...pointer);
+      tool.hover?.({ x, y }, held);
+    }
+    updateCursor();
   }
 
   function updateCursor(): void {
@@ -1138,14 +1150,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     endOffer();
     gesture = { kind: "tool", pointerId: e.pointerId };
     tool.down(canvasPoint(e), e);
+    updateCursor();
   }
 
   function onPointerMove(e: PointerEvent): void {
     pointer = screenPoint(e);
-    if (gesture.kind === "none" && tool.hover) {
-      tool.hover(canvasPoint(e));
-      updateCursor();
-    }
+    held = { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey };
+    if (gesture.kind === "none") hoverAgain();
     if (gesture.kind === "none" || e.pointerId !== gesture.pointerId) return;
     if (gesture.kind === "pan") {
       const [sx, sy] = screenPoint(e);
@@ -1159,6 +1170,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // Coalesced events hold the positions the browser merged into this one event.
     const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
     tool.move((events.length ? events : [e]).map(canvasPoint), e);
+    updateCursor();
   }
 
   function onPointerUp(e: PointerEvent): void {
@@ -1173,7 +1185,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       else tool.up(canvasPoint(e), e);
       settle();
     }
-    updateCursor();
+    // A finger that is gone points at nothing.
+    if (e.pointerType === "touch") pointer = null;
+    hoverAgain();
     // A frame after every drag, also a pan that changed nothing at its end, so that controls
     // that step aside during a drag come back (onDrawn).
     liveChanged();
@@ -1216,6 +1230,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const keyboard = createKeyboard({
     tool: () => tool,
     dragging: () => gesture.kind !== "none",
+    heldChanged(now) {
+      held = now;
+      hoverAgain();
+    },
     cursorChanged: updateCursor,
     board: {
       setTool,

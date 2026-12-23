@@ -166,7 +166,7 @@ left, and also inside a shape without fill.
 
 #### Scenario: The tooltip of a box in a shape
 - **WHEN** a rectangle without fill shows an empty box and the user rests the pointer on it with Select active
-- **THEN** the pointer is a hand, and a tooltip shows "Tick" and Ctrl+click
+- **THEN** a tooltip shows "Tick" and Ctrl+click, and the pointer is a hand once the user holds Ctrl
 
 ### Requirement: Text in the further shapes
 The text of a hexagon, a parallelogram and a trapezoid SHALL be laid out between their sloped sides, that of a
