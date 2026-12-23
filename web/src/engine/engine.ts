@@ -3,7 +3,7 @@
 import { applyOp, Board, touchedIds, type Change, type Op } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
-import { add, type FrameChanges, label, reframe, remove, replaceAll, restyle, styleAfter, type StyleChanges } from "./commands";
+import { add, type FrameChanges, label, reframe, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
@@ -20,6 +20,8 @@ import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
+import { flowchartObjects, placeBeside, type DrawnFlowchart, type FlowchartLosses } from "./flowchart";
+import { cssColors } from "./color";
 import { type Drawing, type DrawingShift } from "./mermaid";
 import { Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import { DEFAULT_RECOGNITION } from "./recognize";
@@ -46,7 +48,7 @@ import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
-import type { Point, Recognition, TextTarget, Tool, ToolContext, ToolName } from "./tools/tool";
+import { NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
 import type { BoardEntry, BoardObject, ImageFit, ConnectorObject, OutlineStyle, ShapeEntry, TextPlace, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
@@ -192,9 +194,12 @@ export interface Engine {
   /** Gives the objects `ids` what they can take of the copied style, or of its attributes `only`, as
    * one change. New objects keep their style. */
   pasteStyle(ids: string[], only?: StyleAttribute[]): void;
-  /** Shows the selected lines and shapes, or the objects `ids`, at `width` without changing
-   * them, as while the width control is dragged; null ends it. */
-  previewWidth(width: number | null, ids?: string[]): void;
+  /** Shows the selected objects, else the ones being written in, or the objects `ids`, in the style
+   * of `changes` without changing them, as while the width control is dragged or a colour is picked;
+   * null ends it. */
+  previewStyle(changes: StyleChanges | null, ids?: string[]): void;
+  /** The same for the name and grids of the frames `ids`. */
+  previewFrame(ids: string[], changes: FrameChanges | null): void;
   undo(): void;
   redo(): void;
   /** Sets the zoom back to 100% around the centre of the window. */
@@ -293,6 +298,10 @@ export interface Engine {
    * middle of the board, selects it and asks for its editor (mermaid-diagrams spec, "Insert a
    * diagram"). */
   insertDiagram(source?: string): Promise<void>;
+  /** Adds the flowchart of the diagram `id`, whose drawing is `drawn`, beside it as shapes, connectors
+   * and frames, as one change, and selects them all; the diagram stays. Says what they do not show
+   * as the diagram did; null when nothing was added (flowchart-conversion spec). */
+  convertFlowchart(id: string, drawn: DrawnFlowchart): Promise<FlowchartLosses | null>;
   /** Adds a legend of the meanings on the board below everything on it, as one change, and brings it
    * into view; false when nothing on the board has a meaning (shape-meanings spec, "Insert a legend"). */
   insertLegend(): boolean;
@@ -598,7 +607,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     }
     tool.altChanged?.(keyboard.alt());
     if (name !== "select" && name !== "lasso") clearSelection();
-    updateCursor();
+    hoverAgain();
     liveChanged();
     emitState();
   }
@@ -614,6 +623,18 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function noteConnector(op: Op): void {
     if (op.kind === "batch") op.ops.forEach(noteConnector);
     else if (op.kind === "add") for (const { object } of op.items) if (object.type === "connector") lastConnector = object;
+  }
+
+  /** The keys held when the pointer last moved, or since. */
+  let held: Held = NONE_HELD;
+
+  /** Tells the tool again where the pointer is, after a key, a release or another tool. */
+  function hoverAgain(): void {
+    if (pointer && gesture.kind === "none") {
+      const [x, y] = toCanvas(view, ...pointer);
+      tool.hover?.({ x, y }, held);
+    }
+    updateCursor();
   }
 
   function updateCursor(): void {
@@ -781,7 +802,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let copiedStyle: CopiedStyle | null = null;
 
   function applyStyle(changes: StyleChanges, ids?: string[]): void {
-    if (changes.width !== undefined) layers.previewWidth(null, []);
+    layers.showAs(null);
     const forNotes = selection.size ? selectedObjects().every((o) => o.type === "note") : toolName === "note";
     run(restyle(board.objects, ids ? new Set(ids) : selection, changes, measure));
     if (ids) return;
@@ -1006,6 +1027,45 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.openDiagramEditor(diagram.id);
   }
 
+  async function convertFlowchart(id: string, drawn: DrawnFlowchart): Promise<FlowchartLosses | null> {
+    if (!startNew()) return null;
+    const before = objectById(id);
+    const read = before?.type === "mermaid" ? await diagrams.flowchart(before.source) : null;
+    const o = objectById(id);
+    // Someone may have changed or removed it while its source was read.
+    if (!read || before?.type !== "mermaid" || o?.type !== "mermaid" || o.source !== before.source || gesture.kind !== "none") return null;
+    const shown = diagrams.drawingOf(o);
+    if (!shown) return null;
+    const { drawing, box } = shown;
+    const at = { x: box.x, y: box.y, scale: box.w / drawing.width };
+    const { objects, losses } = flowchartObjects(read.model, drawn, { at, measure, colour: cssColors(measureCtx) });
+    if (!objects.length) return null;
+    if (read.themed) losses.leftOut.add("colours of its theme");
+    const added = placeBeside(objects, box, board.objects.filter((other) => other.id !== id), measure);
+    addSelected(added);
+    bringIntoView(boundsOf(added, measure)!);
+    return losses;
+  }
+
+  function showAll(): void {
+    const box = boundsOf(board.objects, measure);
+    if (!box) {
+      setView({ x: 0, y: 0, zoom: 1 });
+      return;
+    }
+    const fit = (room: number, size: number) => (size > 0 ? (room - 2 * SHOW_ALL_MARGIN) / size : Infinity);
+    const zoom = clampZoom(Math.min(1, fit(size.width, box.w), fit(size.height, box.h)));
+    setView({ x: box.x + box.w / 2 - size.width / 2 / zoom, y: box.y + box.h / 2 - size.height / 2 / zoom, zoom });
+  }
+
+  /** Shows the whole board when `box` is not all in the window, within the margin that showAll leaves,
+   * where the controls are. */
+  function bringIntoView({ x, y, w, h }: Box): void {
+    const [left, top] = toCanvas(view, SHOW_ALL_MARGIN, SHOW_ALL_MARGIN);
+    const [right, bottom] = toCanvas(view, size.width - SHOW_ALL_MARGIN, size.height - SHOW_ALL_MARGIN);
+    if (x < left || y < top || x + w > right || y + h > bottom) showAll();
+  }
+
   // --- how an image's picture sits (images spec) --------------------------------------------
 
   function setImageFit(fit: ImageFit, ids: string[]): void {
@@ -1063,14 +1123,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     endOffer();
     gesture = { kind: "tool", pointerId: e.pointerId };
     tool.down(canvasPoint(e), e);
+    updateCursor();
   }
 
   function onPointerMove(e: PointerEvent): void {
     pointer = screenPoint(e);
-    if (gesture.kind === "none" && tool.hover) {
-      tool.hover(canvasPoint(e));
-      updateCursor();
-    }
+    held = { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey };
+    if (gesture.kind === "none") hoverAgain();
     if (gesture.kind === "none" || e.pointerId !== gesture.pointerId) return;
     if (gesture.kind === "pan") {
       const [sx, sy] = screenPoint(e);
@@ -1084,6 +1143,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // Coalesced events hold the positions the browser merged into this one event.
     const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
     tool.move((events.length ? events : [e]).map(canvasPoint), e);
+    updateCursor();
   }
 
   function onPointerUp(e: PointerEvent): void {
@@ -1098,7 +1158,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       else tool.up(canvasPoint(e), e);
       settle();
     }
-    updateCursor();
+    // A finger that is gone points at nothing.
+    if (e.pointerType === "touch") pointer = null;
+    hoverAgain();
     // A frame after every drag, also a pan that changed nothing at its end, so that controls
     // that step aside during a drag come back (onDrawn).
     liveChanged();
@@ -1141,6 +1203,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const keyboard = createKeyboard({
     tool: () => tool,
     dragging: () => gesture.kind !== "none",
+    heldChanged(now) {
+      held = now;
+      hoverAgain();
+    },
     cursorChanged: updateCursor,
     board: {
       setTool,
@@ -1222,8 +1288,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     pasteStyle(ids, only) {
       if (copiedStyle) run(pasteStyle(board.objects, new Set(ids), copiedStyle, measure, only));
     },
-    previewWidth(width, ids) {
-      layers.previewWidth(width, ids ?? selection);
+    previewStyle(changes, ids) {
+      layers.showAs(changes && ((o) => restyledObject(o, changes)), ids ?? (selection.size ? selection : editing));
+      // The controls show the style the objects have now.
+      emitState();
+    },
+    previewFrame(ids, changes) {
+      layers.showAs(changes && ((o) => reframed(o, changes)), ids);
     },
     undo,
     redo,
@@ -1245,7 +1316,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     objectsOf(ids) {
       const wanted = new Set(ids);
-      return structuredClone(board.objects.filter((o) => wanted.has(o.id)));
+      return structuredClone(board.objects.filter((o) => wanted.has(o.id)).map(layers.shown));
     },
     getObjectIds() {
       return board.objects.map((o) => o.id);
@@ -1274,16 +1345,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       applyOp(board.objects, op);
       record(op);
     },
-    showAll() {
-      const box = boundsOf(board.objects, measure);
-      if (!box) {
-        setView({ x: 0, y: 0, zoom: 1 });
-        return;
-      }
-      const fit = (room: number, size: number) => (size > 0 ? (room - 2 * SHOW_ALL_MARGIN) / size : Infinity);
-      const zoom = clampZoom(Math.min(1, fit(size.width, box.w), fit(size.height, box.h)));
-      setView({ x: box.x + box.w / 2 - size.width / 2 / zoom, y: box.y + box.h / 2 - size.height / 2 / zoom, zoom });
-    },
+    showAll,
     getView() {
       return { ...view };
     },
@@ -1389,14 +1451,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       });
     },
     insertDiagram,
+    convertFlowchart,
     insertLegend() {
       const legend = legendFor(board.objects, measure);
       if (!run(add(board.objects, legend))) return false;
-      const { x, y, w, h } = boundsOf(legend, measure)!;
-      // Within the margin that showAll leaves, where the controls are.
-      const [left, top] = toCanvas(view, SHOW_ALL_MARGIN, SHOW_ALL_MARGIN);
-      const [right, bottom] = toCanvas(view, size.width - SHOW_ALL_MARGIN, size.height - SHOW_ALL_MARGIN);
-      if (x < left || y < top || x + w > right || y + h > bottom) this.showAll();
+      bringIntoView(boundsOf(legend, measure)!);
       return true;
     },
     draw: (objects) => drawPng(objects, measure, "transparent"),
@@ -1404,6 +1463,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setKeepFirst,
     setGrid,
     setFrame(ids, changes) {
+      layers.showAs(null);
       run(reframe(board.objects, new Set(ids), changes));
     },
     tidyUp,

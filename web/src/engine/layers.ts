@@ -14,7 +14,6 @@ import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./pres
 import { drawObject, type PictureLook } from "./render";
 import type { Selection } from "./selection";
 import { drawGrid, gridStep, SNAP_REACH, type BandLine, type GridLines, type GridsAt, type SnapTargets } from "./snap";
-import { rewidened, widthOf } from "./style";
 import type { Measure } from "./text";
 import { drawSelection } from "./tools/handles";
 import type { Tool } from "./tools/tool";
@@ -61,8 +60,10 @@ export interface Layers {
   /** The grids to snap to at a point: those of the frame there, or the board's, which is also that
    * of frames themselves (`ofBoard`). */
   gridFor(ofBoard: boolean): SnapTargets["grid"];
-  /** Shows the objects `ids` at `width` without changing them; null ends it. */
-  previewWidth(width: number | null, ids: Iterable<string>): void;
+  /** Shows the objects `ids` as `look` makes them, without changing them; null ends it. */
+  showAs(look: ((o: BoardObject) => BoardObject) | null, ids?: Iterable<string>): void;
+  /** `o` as it shows now: with the look `showAs` gives it. */
+  shown(o: BoardObject): BoardObject;
   setOthers(others: Other[]): void;
   /** Calls `listener` after every frame that drew something. Returns a function to stop. */
   onDrawn(listener: () => void): () => void;
@@ -87,8 +88,10 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
   let sceneDirty = true;
   let liveDirty = true;
   let frame = 0;
-  /** The width the width control shows while it is dragged, and on what. */
-  let widthShown: { width: number; ids: Set<string> } | null = null;
+  /** The look a control shows before it is a change, such as a width while it is dragged, and on what. */
+  let shownAs: { look: (o: BoardObject) => BoardObject; ids: Set<string> } | null = null;
+
+  const shownNow = (o: BoardObject): BoardObject => (shownAs?.ids.has(o.id) ? shownAs.look(o) : o);
 
   const scene = makeCanvas();
   const live = makeCanvas();
@@ -150,7 +153,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
         measure,
       );
       const drawIt = (shown: BoardObject, withoutText: boolean | Writing = false) => {
-        const o = widthShown && widthShown.ids.has(shown.id) ? rewidened(shown, widthShown.width) : shown;
+        const o = shownNow(shown);
         drawObject(sceneCtx, o, measure, withoutText, context.diagram, context.picture, view.zoom);
         if (isFrame(o)) drawFrameGrid(o);
       };
@@ -179,7 +182,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       liveDirty = false;
       prepare(liveCtx);
       context.tool().preview(liveCtx);
-      drawSelection(liveCtx, board.objects, selection, context.keepFirst() ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom);
+      drawSelection(liveCtx, board.objects, selection, context.keepFirst() ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom, context.tool().hotHandle?.() ?? null);
       drawPointers();
     }
   }
@@ -319,12 +322,12 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
     liveChanged,
     visibleArea,
     gridFor,
-    previewWidth(width, ids) {
-      const next = width === null ? null : widthOf(width);
-      if (next === null && widthShown === null) return;
-      widthShown = next === null ? null : { width: next, ids: new Set(ids) };
+    showAs(look, ids = []) {
+      if (look === null && shownAs === null) return;
+      shownAs = look && { look, ids: new Set(ids) };
       sceneChanged();
     },
+    shown: shownNow,
     setOthers(next) {
       // A pointer that moved redraws only the live layer; the board waits for work in progress.
       if (progressChanged(others, next)) sceneDirty = true;

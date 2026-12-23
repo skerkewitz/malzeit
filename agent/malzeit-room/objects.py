@@ -21,7 +21,9 @@ WORDS: dict[str, list[str]] = RULES["words"]
 COLOURS: dict[str, dict[str, str]] = RULES["colours"]
 LIMITS: dict[str, int] = RULES["limits"]
 
-FILL = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+COLOUR = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?")
+"""Any colour, with or without an opacity (ADR-6HYDD9RB)."""
+OPAQUE = re.compile(r"#[0-9a-fA-F]{6}(?:[fF]{2})?")
 PICTURE = re.compile(r"sha256-[0-9a-f]{64}")
 
 DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
@@ -141,8 +143,14 @@ def _is_order(v: Any) -> bool:
     return len(v) >= whole and not (len(v) > whole and v.endswith("0")) and v not in (MIDDLE, "A" + "0" * 26)
 
 
+def _is_colour(v: Any) -> bool:
+    return isinstance(v, str) and COLOUR.fullmatch(v) is not None
+
+
 def _is_grid(v: Any) -> bool:
-    if not isinstance(v, dict) or v.get("color") not in COLOURS["line"].values() or not between(v.get("opacity"), 0, 1):
+    if not isinstance(v, dict) or not between(v.get("opacity"), 0, 1):
+        return False
+    if not isinstance(v.get("color"), str) or OPAQUE.fullmatch(v["color"]) is None:
         return False
     if not isinstance(v.get("hidden", False), bool):
         return False
@@ -169,7 +177,7 @@ KINDS: dict[str, tuple[Check, str]] = {
     "switch": (lambda v: isinstance(v, bool), "true or false"),
     "on": (lambda v: v is True, "true, or null for off"),
     "id": (lambda v: isinstance(v, str) and v != "", "the id of a frame"),
-    "fill": (lambda v: isinstance(v, str) and FILL.fullmatch(v) is not None, "#rrggbb or #rrggbbaa"),
+    "fill": (_is_colour, "#rrggbb or #rrggbbaa"),
     "picture": (lambda v: isinstance(v, str) and PICTURE.fullmatch(v) is not None, "the picture of an image on the board"),
     "crop": (lambda v: has_numbers(v, "x y w h") and v["w"] > 0 and v["h"] > 0, "{x, y, w, h}"),
     "end": (_is_end, "an object's id, {id}, or {id, fx, fy}"),
@@ -191,7 +199,7 @@ def _rule(kind: str) -> tuple[Check, str]:
     if family == "word":
         return (lambda v: isinstance(v, str) and v in WORDS[which]), "one of " + ", ".join(WORDS[which])
     if family == "colour":
-        return (lambda v: isinstance(v, str) and v in COLOURS[which].values()), "one of " + ", ".join(COLOURS[which])
+        return _is_colour, "one of %s, or #rrggbb or #rrggbbaa" % ", ".join(COLOURS[which])
     most = LIMITS.get(which)
     if most is None:
         return (lambda v: isinstance(v, str)), "text"

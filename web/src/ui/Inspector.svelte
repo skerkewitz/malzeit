@@ -32,7 +32,7 @@
   // source, an image's name and description, Tidy up for pen strokes); the style of new
   // objects while a drawing tool is active; and the room when nothing is selected. The board's
   // name is at the top left of the board, beside the menu (page-layout spec).
-  import { isMindmap, MIN_TO_ALIGN, type Engine, type EngineState, type ToolName } from "../engine";
+  import { isFlowchart, isMindmap, MIN_TO_ALIGN, type Engine, type EngineState, type ToolName } from "../engine";
   import type { Person } from "../room/session";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import { copyText } from "./copy";
@@ -51,6 +51,7 @@
     state: es,
     collapsed = $bindable(),
     oneditor,
+    onconvert,
     links = [],
     shortLink,
     onnew = () => {},
@@ -67,6 +68,8 @@
     state: EngineState;
     collapsed: boolean;
     oneditor: (id: string) => void;
+    /** Adds the flowchart of the diagram `id` as shapes beside it. */
+    onconvert: (id: string) => void;
     /** The room's links to send, as the link dialog shows them. */
     links?: string[];
     /** The room's short link, or null when there is none. */
@@ -229,7 +232,7 @@
               choice={selectionStyle}
               layout="panel"
               onchange={(changes) => engine.applyStyle(changes)}
-              onpreview={(w) => engine.previewWidth(w)}
+              onpreview={(changes) => engine.previewStyle(changes)}
             />
           </section>
         {/if}
@@ -295,6 +298,9 @@
               <pre class="error" role="status">{diagram.error}</pre>
             {/if}
             <Button class="ui-button" tip={{ label: "Open editor", detail: "Edits the source in a larger window" }} icon="edit" iconSize={14} text="Open editor" onclick={() => diagram && oneditor(diagram.id)} takesFocus />
+            {#if isFlowchart(diagram.source) && !diagram.error}
+              <Button class="ui-button" tip={{ label: "Convert to shapes", detail: "Adds the flowchart as shapes and connectors beside the diagram, which stays" }} icon="shapes" iconSize={14} text="Convert to shapes" onclick={() => diagram && onconvert(diagram.id)} takesFocus />
+            {/if}
           </section>
         {:else if image}
           <section>
@@ -322,7 +328,7 @@
               <h3 class="ui-title">{TOOL_LABELS[es.tool]}</h3>
               <span class="muted">New objects</span>
             </div>
-            <StyleControls choice={newStyle} layout="panel" onchange={(changes) => engine.applyStyle(changes)} />
+            <StyleControls choice={newStyle} layout="panel" onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
           </section>
         {/if}
         {#if inRoom}

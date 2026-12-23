@@ -243,11 +243,11 @@ pressed, none when they differ. The quick bar SHALL show neither.
 - **THEN** the inspector shows the text size with small pressed, and Markdown pressed
 
 ### Requirement: Mind map colours in the inspector
-When exactly one mind map is selected, the inspector SHALL show, above its source, what its colours
-tell apart as a choice of Off, By depth and By branch, also while the mind map editor is open. It
-SHALL list the colours in use: the root's, then one for each level the map has, or for each main
-branch with its name, at most eleven. Clicking a colour SHALL let the user pick another, and the
-board SHALL follow while they pick. On a dark colour the text SHALL be white.
+For one selected mind map the inspector SHALL show, above its source, what its colours tell apart: Off,
+By depth or By branch, also while the mind map editor is open. It SHALL list the colours in use: the
+root's, then one for each level, or for each main branch with its name, at most eleven. A click on one
+SHALL open the palette and the picker of `drawing-style`, without an opacity, and the board SHALL follow
+the picker. On a dark colour the text SHALL be white.
 
 #### Scenario: Colours of a mind map by depth
 - **WHEN** the user selects a mind map with three levels below the root, coloured by depth
@@ -278,3 +278,11 @@ branch again during the same visit SHALL bring the user's colours back.
 #### Scenario: Reset the colours
 - **WHEN** a mind map sets a colour of its own and the user clicks Reset colours
 - **THEN** the map has malzeit's colours, and the source's other settings are unchanged
+
+### Requirement: Convert a flowchart from the inspector
+For one Mermaid flowchart whose source has no error, the inspector SHALL show a button Convert to shapes below
+Open editor, which does what the item in the More menu does (see `flowchart-conversion`).
+
+#### Scenario: Convert from the inspector
+- **WHEN** a flowchart is selected and the user clicks Convert to shapes in the inspector
+- **THEN** its boxes and arrows are on the board as shapes and connectors

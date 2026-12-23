@@ -105,8 +105,8 @@ list is wrong, it SHALL send nothing and SHALL name every mistake it found, with
 allowed there.
 
 #### Scenario: An unknown colour and a missing size
-- **WHEN** the agent's list has a shape without a height and a note in a colour notes do not have
-- **THEN** the board is unchanged, and the tool names both mistakes and the colours a note can have
+- **WHEN** the agent's list has a shape without a height and a note in the colour "teal"
+- **THEN** the board is unchanged, and the tool names both mistakes and how a note's colour can be given
 
 #### Scenario: A misspelt property
 - **WHEN** the agent sets "colour" on a shape

@@ -140,10 +140,10 @@ opened from it. Pins and places SHALL last for the page visit only.
 
 ### Requirement: Shapes in the quick bar
 When the selection holds only shapes, the quick bar SHALL also hold the shape kind and the fill,
-each as a button that shows the selected shapes' common value and opens the choices in a small
-menu below the button, which closes after a pick (see "Choose the shape" in `shape-tools` and
-"Fill colours" in `drawing-style`). A choice SHALL change the selected shapes and
-become the style for new shapes.
+each as a button that shows the selected shapes' common value. The kind SHALL open the choices in a
+small menu below the button, which closes after a pick (see "Choose the shape" in `shape-tools`),
+the fill the palette (see "The palette" in `drawing-style`). A choice SHALL change the selected
+shapes and become the style for new shapes.
 
 #### Scenario: Two shapes
 - **WHEN** a rectangle and a diamond with a light blue fill are selected
@@ -303,9 +303,9 @@ can be moved and pinned as every popover can.
 
 ### Requirement: The line colour in the quick bar
 The quick bar's line colour SHALL be one button that shows the colour the objects share as a
-ring, a neutral ring when they differ, and names the colour in its tooltip. It SHALL follow
-directly after the fill, which shows a filled swatch. The note colours SHALL stay side by side,
-a button each.
+ring, a neutral ring when they differ, and names the colour in its tooltip, or its hex value when the
+palette does not have it. It SHALL follow directly after the fill, which shows a filled swatch. The
+note colours SHALL stay side by side, a button each, with the button for all others after them.
 
 #### Scenario: Fill and line colour alike
 - **WHEN** a rectangle drawn in blue with a light blue fill is selected
@@ -313,20 +313,20 @@ a button each.
 
 #### Scenario: Note colours in the bar
 - **WHEN** one note is selected
-- **THEN** the quick bar shows the six note colours side by side, Delete and More, and no Line colour button
+- **THEN** the quick bar shows the six note colours side by side, More colours, Delete and More, and no Line colour button
 
 ### Requirement: The line colour menu
-The line colour button SHALL open the six line colours (see "Six colours" in `drawing-style`)
-with their names in a small menu below it, or above it when there is no room below, with the
-shared colour marked. The menu SHALL close after a pick, on Escape and on a press outside.
+The line colour button SHALL open the palette (see "The palette" in `drawing-style`) below it, or above
+it when there is no room below, with the shared colour marked. It SHALL close after a pick, on Escape
+and on a press outside.
 
 #### Scenario: The line colour menu
 - **WHEN** a red rectangle and a blue stroke are selected and the user opens Line colour in their quick bar
-- **THEN** the button's tooltip says Mixed, and a menu shows black, red, blue, green, orange and grey with their names and none of them marked
+- **THEN** the button's tooltip says Mixed, and the palette shows its three rows with no colour marked
 
 #### Scenario: The menu at the bottom
 - **WHEN** a rectangle at the bottom edge of the board is selected and the user opens Line colour in its quick bar
-- **THEN** the menu opens above the button and is wholly inside the window
+- **THEN** the palette opens above the button and is wholly inside the window
 
 ### Requirement: Corners in the quick bar
 When the selection holds only rectangles, the quick bar SHALL also hold the corners, a button
@@ -391,3 +391,11 @@ they are locked, and once a style is copied Paste style (Ctrl+Shift+V) and Paste
 #### Scenario: No style for an image
 - **WHEN** an image is selected and the user opens More
 - **THEN** the menu has no Copy style
+
+### Requirement: Convert to shapes in the More menu
+For one Mermaid flowchart whose source has no error, the More menu SHALL hold Convert to shapes after Edit
+source; it converts the flowchart (see `flowchart-conversion`). For diagrams of other types it SHALL NOT.
+
+#### Scenario: Only a flowchart is converted
+- **WHEN** a sequence diagram is selected and the user opens More, and then does the same with a flowchart
+- **THEN** only the flowchart's menu has Convert to shapes

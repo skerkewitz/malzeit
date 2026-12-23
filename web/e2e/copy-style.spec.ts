@@ -24,7 +24,7 @@ async function draw(board: Board, key: string, [x1, y1, x2, y2]: number[], color
 const at = async (board: Board, o: BoardObject) => (await board.objects()).find((x) => x.id === o.id)!;
 const notice = (board: Board) => board.page.getByRole("alert");
 const list = (board: Board) => board.page.getByRole("dialog", { name: "Paste parts of style" });
-const more = (board: Board) => board.quickBar().getByRole("button", { name: "More" }).click();
+const more = (board: Board) => board.quickBar().getByRole("button", { name: "More", exact: true }).click();
 const items = async (board: Board) => (await board.page.getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))).filter((n) => n?.includes("tyle"));
 
 /** A red dashed line 6 wide at y 200 and a black arrow 3 wide at y 300, the line's style copied and
@@ -200,7 +200,7 @@ test("Paste style from a pinned bar: its own rectangle takes the style, the sele
   await board.quickBar().getByRole("button", { name: "Pin the quick bar" }).click();
   await board.click(600, 330);
   expect(await board.selection()).toEqual([ellipse.id]);
-  await board.page.getByRole("toolbar", { name: "Pinned quick bar" }).getByRole("button", { name: "More" }).click();
+  await board.page.getByRole("toolbar", { name: "Pinned quick bar" }).getByRole("button", { name: "More", exact: true }).click();
   await board.page.getByRole("menuitem", { name: "Paste style" }).click();
   expect(await at(board, rect)).toMatchObject({ color: line.color });
   expect(await at(board, ellipse)).toEqual(ellipse);

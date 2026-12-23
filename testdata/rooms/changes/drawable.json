@@ -22,10 +22,10 @@
       {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
     ],
     "changes": [
-      {"patches": [{"set": "a", "props": {"color": "#000000"}}]}
+      {"patches": [{"set": "a", "props": {"color": "teal"}}]}
     ],
     "board_after": [
-      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#000000"}
+      {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "teal"}
     ],
     "drawn_after": [
       {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}

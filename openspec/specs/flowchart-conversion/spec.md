@@ -1,0 +1,81 @@
+# flowchart-conversion Specification
+
+## Purpose
+
+What a Mermaid flowchart becomes when it is converted into shapes, connectors and frames, so that it can be
+arranged by hand like everything else on the board.
+
+## Requirements
+
+### Requirement: Convert a flowchart
+Convert to shapes SHALL add the flowchart of a Mermaid diagram to the board as shapes, connectors and frames,
+placed and sized as in its drawing, beside the diagram: to its right, or on another side when only there nothing
+is in the way. The diagram SHALL stay as it is. The new objects SHALL all be selected and in no group, and
+SHALL be one step in the history. Nothing SHALL tie them to the diagram afterwards.
+
+#### Scenario: A flowchart becomes shapes
+- **WHEN** the user converts a flowchart of two boxes and an arrow
+- **THEN** two shapes and a connector stand to the right of the diagram, all three selected, and the connector sticks to both shapes
+
+#### Scenario: Undo a conversion
+- **WHEN** the user converts a flowchart and presses Ctrl+Z
+- **THEN** only the diagram is on the board
+
+### Requirement: Boxes become shapes
+Each box SHALL become the shape its brackets draw, without a meaning (see `shape-meanings`), and large enough for
+its text. A box of a shape malzeit has not SHALL become the nearest one.
+
+#### Scenario: Every shape in brackets
+- **WHEN** the user converts a flowchart with a box in each of Mermaid's fifteen pairs of brackets
+- **THEN** each becomes the shape of its form, and the stadium a rectangle with full round corners
+
+### Requirement: Subgraphs become frames
+A subgraph SHALL become a frame with its title as the name, and hold the shapes in it. A subgraph inside another
+one SHALL become a frame that lies on the outer one; the outer one does not hold it, since frames hold no frames.
+
+#### Scenario: A subgraph in a subgraph
+- **WHEN** the user converts a flowchart with a box in a subgraph that is in another subgraph
+- **THEN** the board has two frames, the inner one on top, and the box is in the inner one
+
+### Requirement: Arrows become connectors
+An arrow SHALL become a connector that sticks to the boxes or frames at its ends, with its text on the line, its
+heads (arrow, circle, cross or none), solid or dotted, and wider when it is thick. One that bends SHALL become an
+elbow that turns where the arrow did. An invisible one SHALL be left out.
+
+#### Scenario: Kinds of arrows
+- **WHEN** the user converts a flowchart with a dotted arrow with a text, a thick one, one with a cross and one with two heads
+- **THEN** the connectors have that dash, text, width and those heads
+
+#### Scenario: An arrow to a subgraph
+- **WHEN** the user converts a flowchart with an arrow from a box to a subgraph
+- **THEN** the connector's end sticks to the edge of the frame
+
+### Requirement: Colours of the source
+Colours, line widths and dashes from `style`, `classDef` and `linkStyle` SHALL be taken over exactly, widths at the scale the diagram is shown at. A shape has
+one colour for its line and its text: where the source gives both, the text's SHALL be taken, and where it gives
+only the line's, that one when it can be read on the fill.
+
+#### Scenario: Colours from classes and styles
+- **WHEN** the user converts a flowchart with a class that fills with #ffd8a8, a `style` with the fill lightblue, and a `linkStyle` with a red line 4px wide
+- **THEN** the shapes are filled with #ffd8a8 and #add8e6, and the connector is #ff0000 and twice as wide as the outlines
+
+### Requirement: Labels are text
+Labels SHALL become text and never part of the page: a line break stays one, other HTML tags go, and characters
+written as entities are those characters. A label Mermaid reads as Markdown SHALL be Markdown.
+
+#### Scenario: HTML in a label
+- **WHEN** the user converts a flowchart with the label "one<br>&lt;img src=x&gt; <b>two</b>"
+- **THEN** the shape's text is "one", a new line and "<img src=x> two", and nothing was requested or run
+
+### Requirement: Say what is different
+When the shapes do not show everything as the diagram did, one message SHALL say what: how many boxes took the
+nearest shape, how many objects have one colour for two, that frames lie in frames, and what was left out, such
+as links, icons, pictures, diagrams inside boxes and colours of subgraphs. Otherwise there SHALL be no message.
+
+#### Scenario: Told what was left out
+- **WHEN** the user converts a flowchart with a `click` link, an icon in a label and a box of the shape "bolt"
+- **THEN** one message names the links, the icons and one box with the nearest shape
+
+#### Scenario: Nothing to tell
+- **WHEN** the user converts a flowchart of plain boxes and arrows
+- **THEN** no message appears

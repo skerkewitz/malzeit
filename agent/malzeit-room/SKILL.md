@@ -105,8 +105,9 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
   `flag`.
 - Heads: `arrow`, `triangle`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `bar`, `cross`. Without one a
   connector is a plain line.
-- `color` is black, red, blue, green, orange or grey; of a note yellow, orange, pink, purple, blue or green.
-  A shape's text has the colour of its outline.
+- `color` is any `#rrggbb`, or `#rrggbbaa` to let things show through. Some have names: black, red, blue,
+  green, orange and grey; for a note yellow, orange, pink, purple, blue and green. `fill` takes no names.
+  A shape's text has the colour of its outline. A note's text is white on dark paper by itself.
 - A connector sticks to what its ends name and follows it. It takes the sides that face each other;
   `fx` and `fy` choose another place, from 0, 0 (top left) to 1, 1. An end cannot stick to a connector or
   to handwriting.
@@ -120,8 +121,9 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 
 ## What malzeit cannot draw yet
 
-- White text on a dark fill: choose a light fill. Good ones are the colours of notes, `#ffec99`, `#ffd8a8`,
-  `#fcc2d7`, `#d0bfff`, `#a5d8ff` and `#b2f2bb`.
+- White text on a dark fill with an outline in another colour: the outline would be white too. A light
+  fill avoids it. Good ones are the colours of notes, `#ffec99`, `#ffd8a8`, `#fcc2d7`, `#d0bfff`, `#a5d8ff`
+  and `#b2f2bb`.
 - Icons: put a simple one together from small shapes and lines, and group them.
 - Tables and swimlanes: large rectangles added first, as a background. Offer to lock it.
 - Turned text, text aligned right, shapes without an outline, and elbows with round corners.

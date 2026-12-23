@@ -5,7 +5,7 @@
   // and fit and the corners of rectangles; the quick bar shows only the kind and the fill, as
   // menus, when only shapes are selected, and the corners when only rectangles are (quick-bar
   // spec, "Shapes in the quick bar", "Corners in the quick bar"). The quick bar shows the line
-  // colours as one button with a menu (`colorMenu`), right after the fill; the pen's row, which
+  // colour as one button that opens the palette (`colorMenu`), right after the fill; the pen's row, which
   // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
   // quick bar").
   import { MAX_RADIUS, type StyleChanges } from "../engine";
@@ -13,9 +13,11 @@
   import type { Choice } from "./choice";
   import ChoiceMenu from "./ChoiceMenu.svelte";
   import ChoiceRow from "./ChoiceRow.svelte";
+  import ColorChoice from "./ColorChoice.svelte";
+  import ColorMenu from "./ColorMenu.svelte";
   import Icon from "./Icon.svelte";
   import type { StyleChoice } from "./styleChoice";
-  import { ALIGNS, CORNERS, DASHES, ENDS, FILLS, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, LINE_COLORS, nameOf, NOTE_FILLS, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS } from "./styleLists";
+  import { ALIGNS, colorName, CORNERS, DASHES, ENDS, FILLS, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, LINE_COLORS, nameOf, NOTE_FILLS, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS, swatchOf } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -24,21 +26,28 @@
     layout,
     colorMenu = false,
     onchange,
-    onpreview = () => {},
+    onpreview,
   }: {
     choice: StyleChoice;
     layout: "bar" | "panel";
-    /** Line colours as one button with a menu, for the quick bar; note colours stay swatches. */
+    /** The line colour as one button, for the quick bar; note colours stay swatches. */
     colorMenu?: boolean;
     /** What the user picked. */
     onchange: (changes: StyleChanges) => void;
-    /** Shows a width on the objects while the width control is dragged; null ends it. */
-    onpreview?: (value: number | null) => void;
+    /** Shows a style on the objects while the width control is dragged or the colour picker is open;
+     * null ends it. */
+    onpreview: (changes: StyleChanges | null) => void;
   } = $props();
 
   let connector = $derived(choice.connector);
   let shape = $derived(choice.shape);
-  let colors = $derived(choice.kind === "note" ? NOTE_FILLS : LINE_COLORS);
+  let onNotes = $derived(choice.kind === "note");
+  let colors = $derived(onNotes ? NOTE_FILLS : LINE_COLORS);
+
+  const colorChange = (color: string): StyleChanges => (onNotes ? { noteColor: color } : { color });
+  const fillChange = (fill: string): StyleChanges => ({ fill: fill === "none" ? null : fill });
+  const preview = (change: (value: string) => StyleChanges) => (value: string | null) => onpreview(value === null ? null : change(value));
+  const previewWidth = (width: number | null) => onpreview(width === null ? null : { width });
 
   /** The Markdown switch, and the tooltips it has for shapes and texts. */
   const markdown = (formatted: string, typed: string): Choice[] => [
@@ -51,8 +60,6 @@
   let lineMenu = $derived(colorMenu && choice.kind === "line");
   /** The line colour follows the fill, in the shapes' group, when there is one. */
   let colorFirst = $derived(lineMenu && !!shape && choice.onlyShapes);
-
-  const pickFill = (value: string) => onchange({ fill: value === "none" ? null : value });
 
   const CORNER_NAMES = ["Top left", "Top right", "Bottom right", "Bottom left"];
   /** The radius of all corners, null when the corners or the rectangles differ. */
@@ -86,17 +93,16 @@
     e.stopPropagation();
     if (e.key === "Enter") e.currentTarget.blur();
   }
-  const fillName = (fill: string | null) => (fill === null ? "Mixed" : FILLS.find((c) => c.value === fill)?.name ?? "Other fill");
 </script>
 
 {#snippet colorSwatches()}
-  <ChoiceRow look="swatches" items={colors} selected={choice.color} onpick={(color) => onchange({ color })} />
+  <ColorChoice more="More colours" items={colors} value={choice.color} onpick={(color) => onchange(colorChange(color))} onpreview={preview(colorChange)} />
 {/snippet}
 
 {#snippet colorButton()}
-  <ChoiceMenu label="Line colour" tip={{ label: "Line colour", detail: nameOf(LINE_COLORS, choice.color) }} items={LINE_COLORS} selected={choice.color} onpick={(color) => onchange({ color })} triggerClass="ui-icon-btn ui-small menu-btn">
-    {#snippet trigger()}<span class={["ring", { mixed: choice.color === null }]} style:border-color={choice.color ?? undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
-  </ChoiceMenu>
+  <ColorMenu label="Line colour" tip={{ label: "Line colour", detail: colorName(choice.color) }} value={choice.color} onpick={(color) => onchange({ color })} onpreview={preview(colorChange)} triggerClass="ui-icon-btn ui-small menu-btn">
+    {#snippet trigger(now)}<span class={["ring", { mixed: now === null }]} style:border-color={now ?? undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
+  </ColorMenu>
 {/snippet}
 
 {#snippet sizeLetter(size: number)}
@@ -124,10 +130,9 @@
     <ChoiceMenu label="Shape" tip={{ label: "Shape", detail: nameOf(KINDS, shape.kind) }} groups={KIND_GROUPS} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<Icon name={kindIcon(shape?.kind ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
-    {const fill = $derived(shape.fill)}
-    <ChoiceMenu label="Fill" tip={{ label: "Fill", detail: fillName(fill) }} items={FILLS} selected={fill} onpick={pickFill} triggerClass="ui-icon-btn ui-small menu-btn">
-      {#snippet trigger()}<span class={["ui-color fill", { "ui-none": fill === "none", "ui-mixed": fill === null }]} style:background={fill && fill !== "none" ? fill : undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
-    </ChoiceMenu>
+    <ColorMenu label="Fill" tip={{ label: "Fill", detail: colorName(shape.fill) }} value={shape.fill} none onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} triggerClass="ui-icon-btn ui-small menu-btn">
+      {#snippet trigger(now)}<span class={["ui-color fill", { "ui-none": now === "none", "ui-mixed": now === null }]} style:background={now && now !== "none" ? swatchOf(now) : undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
+    </ColorMenu>
     {#if colorFirst}{@render colorButton()}{/if}
     {#if shape.corners && shape.onlyRects}
       {const all = $derived(allCorners(shape.corners))}
@@ -157,7 +162,7 @@
   {/if}
   {#if choice.kind === "line" && choice.widths}
     <span class="ui-divider"></span>
-    <WidthMenu value={choice.width} onwidth={(width) => onchange({ width })} {onpreview} />
+    <WidthMenu value={choice.width} onwidth={(width) => onchange({ width })} onpreview={previewWidth} />
   {:else if choice.kind === "line" && choice.texts}
     {const size = $derived(choice.texts.size)}
     <span class="ui-divider"></span>
@@ -184,7 +189,7 @@
   {#if choice.kind === "line" && choice.widths}
     <div class="ui-row style-row">
       <span class="ui-key">Width</span>
-      <WidthControl value={choice.width} onwidth={(width) => onchange({ width })} {onpreview} />
+      <WidthControl value={choice.width} onwidth={(width) => onchange({ width })} onpreview={previewWidth} />
     </div>
   {/if}
   {#if choice.texts && !shape?.text}
@@ -261,7 +266,7 @@
     {/if}
     <div class="ui-row style-row">
       <span class="ui-key">Fill</span>
-      <ChoiceRow label="Fill" look="swatches" items={FILLS} selected={shape.fill} onpick={pickFill} />
+      <ColorChoice label="Fill" more="More fills" items={FILLS} value={shape.fill} none onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} />
     </div>
     {#if choice.markdown}
       {@render markdownSwitch("Text", TEXT_MARKDOWN, choice.markdown.on)}
@@ -288,12 +293,9 @@
     grid-template-columns: 58px 1fr;
   }
 
-  .style-row :global(.ui-swatches) {
-    gap: 0;
-  }
-
-  .style-row :global(.ui-swatch) {
-    width: 22px;
+  .style-row {
+    --swatch: 22px;
+    --swatch-gap: 0;
   }
 
   .style-row :global(.ui-segments button) {

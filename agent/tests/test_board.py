@@ -84,9 +84,9 @@ class PrepareTest(unittest.TestCase):
     def test_an_unknown_colour_and_a_missing_size(self):
         shape = box("a")
         del shape["h"]
-        text = self.refused([], [{"add": shape}, {"add": note("n", color="black")}])
+        text = self.refused([], [{"add": shape}, {"add": note("n", color="teal")}])
         self.assertIn("0: h is missing", text)
-        self.assertIn("1: color has to be one of yellow, orange, pink, purple, blue, green", text)
+        self.assertIn("1: color has to be one of yellow, orange, pink, purple, blue, green, or #rrggbb", text)
 
     def test_a_misspelt_property(self):
         text = self.refused([box("a")], [{"set": "a", "props": {"colour": "red"}}])

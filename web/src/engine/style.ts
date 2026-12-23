@@ -1,8 +1,9 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
-import { cornersOf, DEFAULT_TEXT_SIZE, FILL_PATTERN, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, ROUNDED_RADIUS, storedCorners, TEXT_SIZES } from "./shapes";
+import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, ROUNDED_RADIUS, storedCorners, TEXT_SIZES } from "./shapes";
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { CONNECTOR_TEXT_SIZE } from "./connectorText";
+import { colorIn } from "./color";
 import { definitionOf } from "./objects";
 import { COLORS, isHeadShape, NOTE_COLORS } from "./palette";
 import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeEntry, TextAlign, TextFit } from "./types";
@@ -88,7 +89,7 @@ export function reconnected(object: BoardObject, changes: Partial<ConnectorStyle
   return next;
 }
 
-export { COLORS, HEAD_SHAPES, NOTE_COLORS } from "./palette";
+export { COLORS, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, PALETTE } from "./palette";
 
 export interface Style {
   color: string;
@@ -112,13 +113,18 @@ export interface Style {
 
 export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
-/** `object` in `color`: a note colour recolours notes, a line colour every other object but
- * diagrams and images, which keep their look; anything else is left as it is (drawing-style
- * spec, "Style applies to the selection"). */
+/** `object` with the line colour `color`; notes, diagrams, images and frames are left as they are,
+ * and so is everything for what is no colour (drawing-style spec, "Style applies to the
+ * selection"). */
 export function recoloured(object: BoardObject, color: string): BoardObject {
-  if (NOTE_COLORS.some((c) => c.value === color)) return object.type === "note" ? { ...object, color } : object;
-  if (!COLORS.some((c) => c.value === color)) return object;
-  return definitionOf(object).look === "line" ? ({ ...object, color } as BoardObject) : object;
+  const next = colorIn(color);
+  return next && definitionOf(object).look === "line" ? ({ ...object, color: next } as BoardObject) : object;
+}
+
+/** A note in `color`; anything else is left as it is. */
+export function repapered(object: BoardObject, color: string): BoardObject {
+  const next = colorIn(color);
+  return next && object.type === "note" ? { ...object, color: next } : object;
 }
 
 /** A note, shape, connector or text with Markdown on or off; anything else is left as it is
@@ -198,10 +204,12 @@ export function reradiused(object: BoardObject, change: RadiusChange): BoardObje
 
 /** A shape with the fill `fill`, or none for null; anything else is left as it is. */
 export function refilled(object: BoardObject, fill: string | null): BoardObject {
-  if (object.type !== "shape" || (fill !== null && !FILL_PATTERN.test(fill))) return object;
+  if (object.type !== "shape") return object;
+  const color = fill === null ? undefined : colorIn(fill);
+  if (color === null) return object;
   const next = { ...object };
-  if (fill === null) delete next.fill;
-  else next.fill = fill.toLowerCase();
+  if (color === undefined) delete next.fill;
+  else next.fill = color;
   return next;
 }
 

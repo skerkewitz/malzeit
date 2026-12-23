@@ -66,9 +66,11 @@ describe("styleAfter", () => {
     expect(styleAfter({ ...DEFAULT_STYLE, fill: "#ffec99" }, { fill: null }, false).fill).toBeNull();
   });
 
-  it("tells a note colour from a line colour", () => {
+  it("keeps the colour of notes apart from that of lines, whatever they are", () => {
     expect(next({ color: RED })).toEqual({ ...DEFAULT_STYLE, color: RED });
-    expect(next({ color: NOTE_COLORS[1].value })).toEqual({ ...DEFAULT_STYLE, noteColor: NOTE_COLORS[1].value });
+    expect(next({ noteColor: NOTE_COLORS[1].value })).toEqual({ ...DEFAULT_STYLE, noteColor: NOTE_COLORS[1].value });
+    expect(next({ color: NOTE_COLORS[1].value }).color).toBe(NOTE_COLORS[1].value);
+    expect(next({ color: "red", noteColor: "#12" })).toEqual(DEFAULT_STYLE);
   });
 
   it("keeps Markdown for notes apart from Markdown for the others", () => {

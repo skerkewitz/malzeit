@@ -289,7 +289,7 @@ test.describe("Fill and outline", () => {
     expect(gaps).toBeGreaterThan(20);
   });
 
-  test("A fill from elsewhere: a transparent blue shows, and no fill looks selected", async ({ board }) => {
+  test("A fill from elsewhere: a transparent blue shows, none of the seven fills looks selected, and the button for the others does", async ({ board }) => {
     const file = { malzeit: 3, objects: [{ id: "a", type: "shape", shape: "rect", x: 0, y: 0, w: 200, h: 100, color: "#1e1e1e", width: 3, fill: "#1971c240" }] };
     await openFile(board, "fill.malzeit", JSON.stringify(file));
     const { x, y, zoom } = await board.view();
@@ -305,6 +305,8 @@ test.describe("Fill and outline", () => {
     const fills = board.inspector().getByRole("group", { name: "Fill" }).getByRole("button");
     await expect(fills).toHaveCount(7);
     for (const pressed of await fills.evaluateAll((els) => els.map((el) => el.getAttribute("aria-pressed")))) expect(pressed).toBe("false");
+    await expect(board.style("More fills")).toHaveAttribute("aria-pressed", "true");
+    expect(await board.tip(board.style("More fills"))).toBe("More fills Blue, 25%");
   });
 
   test("Fill stays for the next shape: also through another tool", async ({ board }) => {

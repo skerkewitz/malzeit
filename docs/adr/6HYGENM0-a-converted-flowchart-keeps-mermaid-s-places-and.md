@@ -1,0 +1,27 @@
+# ADR-6HYGENM0: A converted flowchart keeps Mermaid's places and turns and stands beside its diagram, selected and not grouped
+
+**Context.** A Mermaid flowchart is converted into shapes and connectors (ADR-6HX9EB3K). Mermaid's
+parser says what the boxes, arrows and texts are, but not where; its drawing has the places. Open were
+what happens to the diagram, how the result is held together, how arrows run, and what becomes of what
+malzeit has no counterpart for.
+
+**Decision.** The shapes are added beside the diagram as one change, and the diagram stays. They are
+selected and not grouped, so that they move as one at first and each can be edited at once. The model
+comes from `prepare`, the public function of Mermaid that also reads the settings before a diagram;
+places, sizes and the course of the arrows are measured in the drawing. An arrow that bends becomes an
+elbow with its turns where Mermaid had them. A box takes the form and no meaning: a stadium becomes a
+rectangle with full corners, not a start. A subgraph becomes a frame, one inside another a frame that
+lies on the outer one. A shape has one colour for line and text; where Mermaid has two, the text's is
+taken, else the line's where it can be read on the fill. What differs or is missing is told in one
+message.
+
+**Alternatives.** Replacing the diagram: the source would be gone, and a comparison with it. A group:
+every edit would start with entering or removing it. Elbows with malzeit's own turns: they ran through
+boxes that Mermaid's arrows go round. Frames that hold frames: a change to every board (ADR-6HRMMRE9)
+for a case the selection already covers. The parser as a direct dependency: one more package to keep in
+step, and the settings before a diagram would have to be read a second time.
+
+**Consequences.** The outer of two frames does not take the inner one along when it is moved later. The
+conversion knows the ids and classes of the drawing (`nodes`, `clusters`, `edgePaths`, `data-id`) and the
+fields of the model; `web/tests/flowchart.test.ts` and `web/e2e/flowchart.spec.ts` run against the bundled
+Mermaid and show when an update changes them.

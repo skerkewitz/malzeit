@@ -1,5 +1,6 @@
 // Where the nodes are in a drawing of Mermaid's (ADR-6HX1JT4X): each carries the id its parser
 // gives it, `data-ast`, and the browser measures its shape.
+import type { DrawnFlowchart } from "../engine";
 import type { Rect } from "./placement";
 
 export interface DrawnNodes {
@@ -13,25 +14,91 @@ export interface DrawnNodes {
 const measured = new Map<string, DrawnNodes>();
 const KEPT = 4;
 
-export function drawnNodes(svg: string): DrawnNodes {
-  const known = measured.get(svg);
-  if (known) return known;
+/** What `read` measures in `svg`, which is in the page for that long and not seen. */
+function measuredIn<T>(svg: string, read: (ruler: HTMLElement) => T): T {
   // Without its styles, which the page's Content Security Policy forbids (ADR-6HR8ZMTT); the
   // shapes have their geometry in attributes.
   const plain = svg.replace(/<style[\s\S]*?<\/style>/g, "").replace(/\sstyle="[^"]*"/g, "");
   const ruler = document.createElement("div");
   ruler.setAttribute("aria-hidden", "true");
   Object.assign(ruler.style, { position: "absolute", width: "0", height: "0", overflow: "hidden", visibility: "hidden" });
-  ruler.append(document.importNode(new DOMParser().parseFromString(plain, "image/svg+xml").documentElement, true));
+  const parsed = new DOMParser().parseFromString(plain, "image/svg+xml");
+  // Nothing is loaded or run for a measurement: a source can name pictures (ADR-6HK9Y204).
+  for (const e of parsed.querySelectorAll("*")) {
+    if (["script", "foreignObject", "style"].includes(e.localName)) e.remove();
+    for (const name of e.getAttributeNames()) if (/^(on|(xlink:)?href$)/i.test(name)) e.removeAttribute(name);
+  }
+  ruler.append(document.importNode(parsed.documentElement, true));
   document.body.append(ruler);
+  try {
+    return read(ruler);
+  } finally {
+    ruler.remove();
+  }
+}
+
+export function drawnNodes(svg: string): DrawnNodes {
+  const known = measured.get(svg);
+  if (known) return known;
+  const result = measuredIn(svg, nodesIn);
+  measured.set(svg, result);
+  if (measured.size > KEPT) measured.delete(measured.keys().next().value!);
+  return result;
+}
+
+function nodesIn(ruler: HTMLElement): DrawnNodes {
   const result: DrawnNodes = { boxes: new Map(), root: null };
   for (const node of ruler.querySelectorAll<SVGGraphicsElement>("[data-ast]")) {
     const { x, y, width: w, height: h } = (node.querySelector<SVGGraphicsElement>(".node-bkg") ?? node).getBBox();
     result.boxes.set(node.getAttribute("data-ast")!, { x, y, w, h });
     if (node.classList.contains("section-root")) result.root = { x, y, w, h };
   }
-  ruler.remove();
-  measured.set(svg, result);
-  if (measured.size > KEPT) measured.delete(measured.keys().next().value!);
   return result;
+}
+
+/** The box around what `node` draws besides its text, or around the text when it is all there is;
+ * null when there is nothing. */
+function outlineOf(node: SVGGraphicsElement): Rect | null {
+  const parts = [...node.children].filter((c): c is SVGGraphicsElement => c instanceof SVGGraphicsElement);
+  const drawn = parts.filter((c) => c.tagName !== "text");
+  const boxes = (drawn.length ? drawn : parts).map((c) => c.getBBox());
+  if (!boxes.length) return null;
+  const [x, y] = [Math.min(...boxes.map((b) => b.x)), Math.min(...boxes.map((b) => b.y))];
+  const at = node.transform.baseVal.consolidate()?.matrix;
+  return { x: x + (at?.e ?? 0), y: y + (at?.f ?? 0), w: Math.max(...boxes.map((b) => b.x + b.width)) - x, h: Math.max(...boxes.map((b) => b.y + b.height)) - y };
+}
+
+/** How far apart the points taken along an arrow are, in the drawing's units. */
+const STEP = 1;
+const MOST_POINTS = 3000;
+
+/** Where the boxes, subgraphs and arrows of a drawn flowchart are (flowchart-conversion spec). */
+export function drawnFlowchart(svg: string): DrawnFlowchart {
+  return measuredIn(svg, (ruler) => {
+    const root = ruler.querySelector("svg")!;
+    const { x: left, y: top } = root.viewBox.baseVal;
+    // Not those of a diagram inside a box, which has ids of its own.
+    const parts = (group: string) => [...root.querySelectorAll<SVGGraphicsElement>(`.${group} [data-id]`)].filter((e) => e.ownerSVGElement === root);
+    const boxes = new Map<string, Rect & { text: boolean }>();
+    const subgraphs = new Map<string, Rect>();
+    const arrows = new Map<string, number[]>();
+    const place = (r: Rect): Rect => ({ ...r, x: r.x - left, y: r.y - top });
+    for (const node of parts("nodes")) {
+      const box = outlineOf(node);
+      if (box) boxes.set(node.dataset.id!, { ...place(box), text: node.querySelector("text") !== null });
+    }
+    for (const cluster of parts("clusters")) {
+      const box = outlineOf(cluster);
+      if (box) subgraphs.set(cluster.dataset.id!, place(box));
+    }
+    for (const edge of parts("edgePaths")) {
+      const path = edge.querySelector<SVGPathElement>("path:not(.marker)");
+      const length = path?.getTotalLength() ?? 0;
+      if (!path || !length) continue;
+      const steps = Math.min(MOST_POINTS, Math.max(2, Math.ceil(length / STEP)));
+      const points = Array.from({ length: steps + 1 }, (_, i) => path.getPointAtLength((length * i) / steps));
+      arrows.set(edge.dataset.id!, points.flatMap((p) => [p.x - left, p.y - top]));
+    }
+    return { boxes, subgraphs, arrows };
+  });
 }

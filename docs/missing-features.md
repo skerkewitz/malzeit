@@ -18,7 +18,7 @@ certain.
 |---|---|---|---|---|
 | Pen ready at once, smoothed | Pen, behind a tool | Marker | Yes | **Yes, pen ready on load** |
 | Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow, and Square and Circle as presets; eight further flowchart shapes (hexagon, parallelograms, trapezoids, double-sided box, double circle, notched flag); seven shapes with a meaning, person and document among them, with a help dialog and a legend to insert; rectangles take any corner radius, for all corners or each; shapes, images and notes can keep their proportions |
-| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Six light fills, dashed and dotted outlines and connectors, 6 colours, widths from 0.5 to 50 with ten stops; no opacity control |
+| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Any colour with any opacity for lines, fills and notes, from a palette of 18 or a picker; dashed and dotted outlines and connectors, widths from 0.5 to 50 with ten stops. No loupe to take a colour from the board, and no palette of the board's own (issue #264) |
 | Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
 | Arrows that stick to shapes | Yes | Yes | Yes | Yes, anywhere on them, and snapping to the middles of their sides and their centre; to frames at their edge |
 | Next shape from the selected one | Yes, dots around it | Yes | Yes, with Ctrl and an arrow key | Yes: dots around a shape or note, a click for a connected copy, a drag to another object or a menu of what to add, also while writing; no key for it |
@@ -102,7 +102,7 @@ Nothing is left: everything planned for the second version is built.
 | Feature | Notes |
 |---|---|
 | Shape recognition | Works for lines, arrows, lines with corners, rectangles and ellipses, but not yet for the newer shapes (diamond, cylinder, cloud, rounded box). It can learn them later (issue #94). |
-| Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours but without suggestions (issue #193), but diagrams other than mind maps cannot be styled. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; #95 lists those that may get such an editor later. A flowchart gets none: it is to be converted into shapes and connectors (issue #96), edited like everything else on the board, and converted back into Mermaid source when wanted (#211) (ADR-6HX9EB3K). The labels of its arrows become the text on a connector's line, which is built (ADR-6HXBF8E1). |
+| Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours but without suggestions (issue #193), but diagrams other than mind maps cannot be styled. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; #95 lists those that may get such an editor later. A flowchart gets none: Convert to shapes adds it as shapes and connectors beside the diagram, edited like everything else on the board (ADR-6HYGENM0); converting shapes back into Mermaid source is still to come (#211) (ADR-6HX9EB3K). |
 | AI | A coding agent joins a room through a command-line tool, reads the board and draws on it; malzeit holds no AI, which would need an outside service (ADR-6HYG7N48). The agent does not see the picture or what is selected, and is asked in its own window, not on the board. |
 
 ### Unclear

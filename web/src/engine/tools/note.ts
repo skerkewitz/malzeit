@@ -3,12 +3,13 @@
 // operation is recorded when it closes, so undo sees one step (design of add-sticky-notes).
 import { toScreen } from "../camera";
 import { newId } from "../ids";
-import { fitNote, NOTE_PADDING, NOTE_SIZE } from "../note";
+import { fitNote, noteTextColor, NOTE_PADDING, NOTE_SIZE } from "../note";
 import { snapBox } from "../snap";
 import { remarked } from "../style";
 import { LINE_HEIGHT } from "../text";
 import type { NoteObject } from "../types";
 import { EditField } from "./field";
+import { NEW_NOTE } from "./pointers";
 import { TextWatch } from "./textWatch";
 import type { Point } from "./tool";
 import { WritingTool } from "./writing";
@@ -24,6 +25,17 @@ interface Editing {
 
 export class NoteTool extends WritingTool {
   private editing: Editing | null = null;
+
+  /** Whether the pointer is on a note, which a click opens; elsewhere it adds one. */
+  private onNote = false;
+
+  hover(p: Point): void {
+    this.onNote = this.topmost("note", p, 0) !== null;
+  }
+
+  protected override idleCursor(): string {
+    return this.onNote ? "text" : NEW_NOTE;
+  }
 
   protected writing(): boolean {
     return this.editing !== null;
@@ -89,7 +101,7 @@ export class NoteTool extends WritingTool {
       width: `${(note.w - 2 * NOTE_PADDING) * view.zoom}px`,
       height: `${Math.ceil(blockHeight * view.zoom) + 1}px`,
       fontSize: `${size * view.zoom}px`,
-      color: "#1e1e1e",
+      color: noteTextColor(note),
       // The source of a Markdown note shows aligned left, as its formatted text does.
       textAlign: note.markdown ? "left" : "center",
     });

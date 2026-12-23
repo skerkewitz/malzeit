@@ -60,7 +60,7 @@ class RulesTest(unittest.TestCase):
                         self.assertEqual(mistakes(obj), {})
 
     def test_a_mistake_says_what_is_allowed(self):
-        found = mistakes({"id": "o", "type": "note", "x": 0, "y": 0, "w": 1, "h": 1, "text": "", "color": "black", "colour": 1})
+        found = mistakes({"id": "o", "type": "note", "x": 0, "y": 0, "w": 1, "h": 1, "text": "", "color": "teal", "colour": 1})
         self.assertIn("yellow, orange, pink", found["color"])
         self.assertIn('no "colour"', found["colour"])
 

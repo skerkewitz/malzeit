@@ -58,12 +58,15 @@ alone("A box in a locked note: Ctrl+click leaves it empty", async ({ board }) =>
   expectAlone(await textOf(board)).toBe("- [x] slides\n- [ ] room");
 });
 
-alone("The tooltip of a box: a hand, and what the click does", async ({ board, page }) => {
+alone("The tooltip of a box: what the click does, and a hand with Ctrl", async ({ board, page }) => {
   const id = await note(board, "- [ ] slides\n- [x] room");
   const cursor = () => page.evaluate(() => getComputedStyle(document.querySelectorAll("canvas")[1]!).cursor);
   const tip = page.getByRole("tooltip");
   await page.mouse.move(...(await boxPoint(board, id, 0)));
+  await expectAlone.poll(cursor).toBe("move");
+  await page.keyboard.down("Control");
   await expectAlone.poll(cursor).toBe("pointer");
+  await page.keyboard.up("Control");
   await expectAlone(tip.locator(".ui-tooltip-name")).toHaveText("Tick");
   await expectAlone(tip.locator(".ui-tooltip-key")).toHaveText(/Ctrl\+click|⌘click/);
   await page.mouse.move(...(await boxPoint(board, id, 1)));

@@ -84,6 +84,8 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HYAVKDV | [A copied style is a set of attributes kept apart from the clipboard, and each object takes those it has](adr/6HYAVKDV-a-copied-style-is-a-set-of-attributes-kept-apart.md) | Accepted | 2026-12-22 |
 | ADR-6HYD84K8 | [The eight flowchart shapes with Mermaid brackets of their own are kinds of shape in the core](adr/6HYD84K8-the-eight-flowchart-shapes-with-mermaid-brackets.md) | Accepted; amends ADR-6HPC35GD | 2026-12-23 |
 | ADR-6HYDBT6B | [Ends of connectors stick to a frame only at its edge and its name, and always lie on the edge](adr/6HYDBT6B-ends-of-connectors-stick-to-a-frame-only-at-its.md) | Accepted | 2026-12-23 |
+| ADR-6HYDD9RB | [Objects hold any colour as a hex value of their own, and the palette is only a choice](adr/6HYDD9RB-objects-hold-any-colour-as-a-hex-value-of-their.md) | Accepted | 2026-12-23 |
 | ADR-6HYG7N48 | [A coding agent joins a room from outside through a command-line tool, and malzeit holds no AI](adr/6HYG7N48-a-coding-agent-joins-a-room-from-outside-through-a.md) | Accepted | 2026-12-23 |
 | ADR-6HYG7NQ4 | [An agent in a room is marked by its name, which ends in (AI)](adr/6HYG7NQ4-an-agent-in-a-room-is-marked-by-its-name-which.md) | Accepted | 2026-12-23 |
 | ADR-6HYG7NTD | [What an object can hold is also written as data for the agent's tool, and tests keep it the same as the app](adr/6HYG7NTD-what-an-object-can-hold-is-also-written-as-data.md) | Accepted | 2026-12-23 |
+| ADR-6HYGENM0 | [A converted flowchart keeps Mermaid's places and turns and stands beside its diagram, selected and not grouped](adr/6HYGENM0-a-converted-flowchart-keeps-mermaid-s-places-and.md) | Accepted | 2026-12-23 |
