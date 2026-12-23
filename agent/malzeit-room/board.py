@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, NamedTuple
 
-from objects import MIDDLE, TYPES, box_of, decode_points, encode_points, is_number, mistakes, with_colour, with_defaults
+from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, is_number, mistakes, with_colour, with_defaults
 
 Object = dict[str, Any]
 Patch = dict[str, Any]
@@ -65,17 +65,86 @@ def apply_patches(board: list[Object], patches: list[Patch]) -> list[Object]:
     return [held[i] for i in ids]
 
 
+def holders(board: list[Object]) -> dict[str, str]:
+    """The frame each object is in, by the ids of both (web/src/engine/frameTree.ts). Of frames that hold
+    each other in a circle, as two people can make at once, the one with the lowest id is in none."""
+    frames = {o["id"] for o in board if o.get("type") == "frame"}
+    held = {o["id"]: o["frame"] for o in board if isinstance(o.get("frame"), str) and o["frame"] in frames}
+    done: set[str] = set()
+    for frame in sorted(frames):
+        way: list[str] = []
+        at: str | None = frame
+        while at is not None and at not in done:
+            done.add(at)
+            way.append(at)
+            at = held.get(at)
+        if at in way:
+            del held[min(way[way.index(at) :])]
+    return held
+
+
+def contents(board: list[Object], frame: str) -> set[str]:
+    """The ids of everything the frame `frame` holds, through all levels, without its own."""
+    held = holders(board)
+    inside: dict[str, list[str]] = {}
+    for object_id, around in held.items():
+        inside.setdefault(around, []).append(object_id)
+    out: set[str] = set()
+    waiting = [frame]
+    while waiting:
+        found = inside.get(waiting.pop(), [])
+        out.update(found)
+        waiting += found
+    return out
+
+
 def in_order(board: list[Object]) -> list[Object]:
     """The objects as they are drawn, the lowest first (web/src/engine/order.ts), without the entries
-    of the board's grid and palette."""
+    of the board's grid and palette.
+
+    A frame with `layer` stands in the order with all it holds as one thing. Any other lies on the
+    floor of its layer, the board or a frame that is one, below everything there but what has a key
+    below FLOOR; what it holds is ordered with what is beside it."""
     objects = [o for o in board if o.get("type") not in NOT_OBJECTS]
+    held = holders(board)
+    layers = {o["id"] for o in objects if o.get("type") == "frame" and o.get("layer")}
 
     # Python's sort is stable, as the browser's is: objects without a key keep their order.
-    def place(obj: Object) -> tuple[bool, str, str]:
+    def place(obj: Object) -> tuple[str, str]:
         key = obj.get("order")
-        return obj.get("type") != "frame", key or MIDDLE, obj["id"] if key else ""
+        return key or MIDDLE, obj["id"] if key else ""
 
-    return sorted(objects, key=place)
+    # What is below the floor of each layer, and above it; and the frames on the floor in each frame.
+    under: dict[str | None, list[Object]] = {}
+    items: dict[str | None, list[Object]] = {}
+    floors: dict[str | None, list[Object]] = {}
+    for obj in sorted(objects, key=place):
+        around = layer = held.get(obj["id"])
+        while layer is not None and layer not in layers:
+            layer = held.get(layer)
+        if obj.get("type") == "frame" and obj["id"] not in layers:
+            floors.setdefault(around, []).append(obj)
+        elif around == layer and (obj.get("order") or MIDDLE) < FLOOR:
+            under.setdefault(layer, []).append(obj)
+        else:
+            items.setdefault(layer, []).append(obj)
+
+    # With a list of its own in place of calls: frames can lie in each other deeper than Python calls.
+    out: list[Object] = []
+    waiting: list[tuple[str, Any]] = [("layer", None)]
+    while waiting:
+        what, value = waiting.pop()
+        if what == "layer":
+            waiting += [("things", items.get(value, [])), ("floor", value), ("things", under.get(value, []))]
+        elif what == "floor":
+            for frame in reversed(floors.get(value, [])):
+                waiting += [("floor", frame["id"]), ("one", frame)]
+        elif what == "things":
+            for obj in reversed(value):
+                waiting += [("layer", obj["id"]), ("one", obj)] if obj["id"] in layers else [("one", obj)]
+        else:
+            out.append(value)
+    return out
 
 
 def locked_ids(board: list[Object]) -> set[str]:
@@ -292,10 +361,19 @@ class _Request:
             if object_id not in self.held:
                 raise Refused("%r is not on the board at this place of the list" % patch["remove"])
             self.refuse_locked(object_id, patch["remove"], False)
+            self.move_out(at, object_id)
             del self.held[object_id]
             self.plan.append((at, "remove", object_id, {}))
         else:
             raise Refused('a patch is {"add": object}, {"set": id, "props": {...}} or {"remove": id}')
+
+    def move_out(self, at: int, removed: str) -> None:
+        """Puts what the frame `removed` holds into the frame around it, as Remove frame does."""
+        held = holders(list(self.held.values()))
+        around = held.get(removed)
+        for object_id in [i for i, frame in held.items() if frame == removed and around is not None]:
+            self.held[object_id] = {**self.held[object_id], "frame": around}
+            self.plan.append((at, "set", object_id, {"frame": around}))
 
     def refuse_locked(self, object_id: str, name: str, unlocks: bool) -> None:
         if unlocks:
@@ -325,6 +403,16 @@ class _Request:
             old = mistakes(before[object_id]) if object_id in before else {}
             self.wrong += [(at, text) for key, text in mistakes(obj).items() if key in props or old.get(key) != text]
             self.wrong += [(at, text) for text in self.loose(obj)]
+            if (kind == "add" or "frame" in props) and self.in_itself(object_id):
+                self.wrong.append((at, "a frame cannot be in itself or in a frame that it holds"))
+
+    def in_itself(self, object_id: str) -> bool:
+        """Whether the frames around `object_id` lead back to it."""
+        at, passed = self.held[object_id].get("frame"), set()
+        while isinstance(at, str) and at in self.held and at not in passed:
+            passed.add(at)
+            at = self.held[at].get("frame")
+        return object_id in passed
 
     def loose(self, obj: Object) -> list[str]:
         """What `obj` refers to that cannot be what it refers to it as."""

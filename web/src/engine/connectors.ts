@@ -3,7 +3,7 @@
 // follows the target when that is moved or scaled, also unevenly.
 import type { Change } from "./board";
 import { connectorGeometry, keepGeometry, type Outlines } from "./connectorPath";
-import { isFrame } from "./frames";
+import { isFrame, uncovered } from "./frames";
 import { hits } from "./hit";
 import { definitionOf } from "./objects";
 import type { Measure } from "./text";
@@ -34,8 +34,9 @@ export function targetAt(
   measure: Measure,
   skip: ReadonlySet<string> = new Set(),
 ): Target | null {
-  for (let i = objects.length - 1; i >= 0; i--) {
-    const o = objects[i];
+  const seen = uncovered(objects, x, y);
+  for (let i = seen.length - 1; i >= 0; i--) {
+    const o = seen[i];
     if (isTarget(o) && !skip.has(o.id) && isOn(o, x, y, reach, measure)) return o;
   }
   return null;

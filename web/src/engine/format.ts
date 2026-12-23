@@ -26,8 +26,10 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - long lines of code that are cut off (ADR-6HZZ24D6),
  * - fonts of malzeit's own (ADR-6J02RJ9Y),
  * - the look of a diagram (ADR-6J002XBZ).
+ * Version 19, of malzeit 0.13.0, adds:
+ * - frames in frames, and frames that are a layer in the drawing order (ADR-6J0YKWCT).
  * Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 18;
+export const FORMAT_VERSION = 19;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
@@ -165,6 +167,9 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // - `cutCode`: without it long lines of code wrap (ADR-6HZZ24D6),
   // - `font`: without one text is in the system's font, as before (ADR-6J02RJ9Y),
   // - `look`: without one a diagram is Plain, as before (ADR-6J002XBZ).
+  // Nor the one to version 19, which only adds:
+  // - `frame` and `layer` of frames: without them a frame is in none and lies below what is beside it,
+  //   as before (ADR-6J0YKWCT).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);
@@ -238,9 +243,8 @@ export function checkedObject(raw: unknown): BoardObject | null {
   const object = definitionNamed(raw.type)?.check(raw as Raw) ?? null;
   const place = object && arranged(raw);
   if (place && raw.type === "frame") {
-    // Frames are in no group and in no frame (frames.ts).
+    // Frames are in no group (frames.ts).
     delete place.groups;
-    delete place.frame;
   }
   // The type's fields and those every object has are together all of its type.
   return place && (Object.assign(object, place) as BoardObject);

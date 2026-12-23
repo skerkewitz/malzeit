@@ -6,7 +6,8 @@ import type { Board } from "./board";
 import type { Writing } from "./connectorText";
 import { deriveConnectors } from "./connectors";
 import type { Area, Other } from "./engine";
-import { frameAt, isFrame } from "./frames";
+import { frameAt, innerFrames, isFrame } from "./frames";
+import { inOrder } from "./order";
 import { bands, shown, type LayoutGrid } from "./layoutGrid";
 import { fixedUnit } from "./align";
 import type { DiagramLook } from "./painter";
@@ -176,39 +177,35 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
         for (const o of other.progress.objects) replaced.set(o.id, o);
         for (const id of other.progress.hidden) hidden.add(id);
       }
+      // What is dragged lies where it would if it were let go, so that a frame it goes into does not
+      // hide it on the way there.
+      const { landed } = context.tool();
+      const all = board.objects.map((o) => (editing.has(o.id) ? o : (replaced.get(o.id) ?? landed?.call(context.tool(), o) ?? o)));
+      const known = new Set(board.objects.map((o) => o.id));
+      const begun = [...replaced.values()].filter((o) => !known.has(o.id));
+      const moved = all.some((o, i) => o !== board.objects[i]);
+      // What someone is drawing lies on top until it is done, but a frame lies where a new one does.
+      const drawn = moved || begun.some(isFrame) ? inOrder([...all, ...begun.filter(isFrame)]) : all;
+      const inner = innerFrames(drawn);
       // How connectors are drawn follows from the objects as drawn, also while they are dragged.
       deriveConnectors(
-        board.objects.map((o) => replaced.get(o.id) ?? o).concat([...replaced.values()].filter((o) => !board.objects.some((b) => b.id === o.id))),
+        [...all, ...begun],
         measure,
       );
       const fading = context.tool().fading?.();
       const drawIt = (shown: BoardObject, withoutText: boolean | Writing = false) => {
         const o = shownNow(shown);
         sceneCtx.globalAlpha = fading?.has(o.id) ? FADED : 1;
-        drawObject(sceneCtx, o, measure, withoutText, context.diagram, context.picture, view.zoom);
+        drawObject(sceneCtx, o, measure, withoutText || inner.has(o.id), context.diagram, context.picture, view.zoom);
         sceneCtx.globalAlpha = 1;
         if (isFrame(o)) drawFrameGrid(o);
       };
-      const drawAll = (objects: readonly BoardObject[]) => {
-        for (const object of objects) {
-          const theirs = replaced.get(object.id);
-          replaced.delete(object.id);
-          if (hidden.has(object.id)) continue;
-          // An object being written in a field: a text is left out, the others drawn without theirs.
-          if (!editing.has(object.id)) drawIt(theirs ?? object);
-          else if (object.type !== "text") drawIt(object, context.writing(object.id) ?? true);
-        }
-      };
-      // The frames first, those the others are drawing included: they lie below everything.
-      const above = board.objects.findIndex((o) => !isFrame(o));
-      const frames = above < 0 ? board.objects.length : above;
-      drawAll(board.objects.slice(0, frames));
-      for (const o of [...replaced.values()].filter(isFrame)) {
-        replaced.delete(o.id);
-        drawIt(o);
+      for (const o of [...drawn, ...begun.filter((o) => !isFrame(o))]) {
+        if (hidden.has(o.id)) continue;
+        // An object being written in a field: a text is left out, the others drawn without theirs.
+        if (!editing.has(o.id)) drawIt(o);
+        else if (o.type !== "text") drawIt(o, context.writing(o.id) ?? true);
       }
-      drawAll(board.objects.slice(frames));
-      for (const o of replaced.values()) drawIt(o);
     }
     if (liveDirty) {
       liveDirty = false;

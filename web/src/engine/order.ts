@@ -5,6 +5,13 @@
 // Keys are fractional indexes: text that sorts by its characters, with a new key possible
 // between any two. The first letter says how many digits the whole number after it has, so that
 // one more object on top makes a key no longer; what follows is a fraction.
+//
+// Frames give the order levels (frames spec, ADR-6J0YKWCT). What is compared by its key is what is in one
+// layer: the board, or a frame with `layer`, which stands in the order with all it holds as one thing. A
+// frame without `layer` is on the floor of its layer, below everything there, and what it holds is
+// ordered with what is beside it. Only what was sent behind the frames, with a key below FLOOR, lies
+// below the floor.
+import { holders } from "./frameTree";
 import type { BoardObject } from "./types";
 
 const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
@@ -14,6 +21,10 @@ export const MIDDLE = "a0";
 const MAX_KEY = 1000;
 /** The lowest whole number: nothing is below it, so it is no key by itself. */
 const LOWEST = "A" + "0".repeat(26);
+
+/** Keys below this one put an object behind the frames on the floor of its layer. No board of an older
+ * malzeit has one: it takes 62 to the 25th objects sent to the back to get there. */
+export const FLOOR = "B" + "0".repeat(25);
 
 /** How long the whole number of a key is that starts with `letter`, the letter included. */
 function wholeLength(letter: string): number {
@@ -98,12 +109,93 @@ function placeOf(o: BoardObject): string {
   return o.order ?? MIDDLE;
 }
 
+/** What is in one layer, each part from the bottom up: below the frames on the floor, those, and the
+ * rest. */
+interface Layer {
+  under: BoardObject[];
+  floor: BoardObject[];
+  items: BoardObject[];
+}
+
+/** The layers of a board, by the id of the frame that is one; null is the board. */
+export class Layers {
+  /** The frame each object is in. */
+  readonly held: ReadonlyMap<string, string>;
+  private readonly frames = new Set<string>();
+  private readonly layers = new Map<string | null, Layer>();
+
+  /** `objects` is a list as patches build it, or one in drawing order. */
+  constructor(objects: readonly BoardObject[]) {
+    this.held = holders(objects);
+    for (const o of objects) if (o.type === "frame" && o.layer) this.frames.add(o.id);
+    const floors = new Map<string | null, BoardObject[]>();
+    for (const o of byKeys(objects)) {
+      const id = this.of(o.id);
+      const layer = this.in(id);
+      if (o.type === "frame" && !o.layer) {
+        const around = this.held.get(o.id) ?? null;
+        const beside = floors.get(around);
+        if (beside) beside.push(o);
+        else floors.set(around, [o]);
+      } else if (isUnder(o) && !this.onFloor(o.id)) layer.under.push(o);
+      else layer.items.push(o);
+    }
+    // A frame on the floor lies in front of the one it is in.
+    for (const id of [null, ...this.frames]) {
+      const { floor } = this.in(id);
+      const open = [...(floors.get(id) ?? [])].reverse();
+      for (let o = open.pop(); o; o = open.pop()) {
+        floor.push(o);
+        open.push(...[...(floors.get(o.id) ?? [])].reverse());
+      }
+    }
+  }
+
+  /** The layer the object `id` is in. */
+  of(id: string): string | null {
+    let at = this.held.get(id);
+    while (at !== undefined && !this.frames.has(at)) at = this.held.get(at);
+    return at ?? null;
+  }
+
+  /** Whether the object `id` is in a frame on the floor of its layer, which it cannot go behind. */
+  onFloor(id: string): boolean {
+    return (this.held.get(id) ?? null) !== this.of(id);
+  }
+
+  /** What is in the layer `id`. */
+  in(id: string | null): Layer {
+    let layer = this.layers.get(id);
+    if (!layer) this.layers.set(id, (layer = { under: [], floor: [], items: [] }));
+    return layer;
+  }
+
+  /** Everything in drawing order. */
+  drawn(): BoardObject[] {
+    const out: BoardObject[] = [];
+    const all = (id: string | null) => {
+      const { under, floor, items } = this.in(id);
+      return [...under, ...floor, ...items].reverse();
+    };
+    // What comes next is at the end. No calls in calls, which a very deep nesting could exhaust.
+    let open = all(null);
+    for (let o = open.pop(); o; o = open.pop()) {
+      out.push(o);
+      if (this.frames.has(o.id)) open = open.concat(all(o.id));
+    }
+    return out;
+  }
+}
+
+/** Whether the key of `o` puts it behind the frames on the floor. */
+export function isUnder(o: BoardObject): boolean {
+  return o.order !== undefined && o.order < FLOOR;
+}
+
 /** `objects`, a list as patches build it, in drawing order. Objects with the same key, given by
- * two people at once, go by their ids. Frames lie below everything else (frames spec). */
+ * two people at once, go by their ids. */
 export function inOrder(objects: readonly BoardObject[]): BoardObject[] {
-  const all = byKeys(objects);
-  if (!all.some((o) => o.type === "frame")) return all;
-  return [...all.filter((o) => o.type === "frame"), ...all.filter((o) => o.type !== "frame")];
+  return objects.some((o) => o.type === "frame") ? new Layers(objects).drawn() : byKeys(objects);
 }
 
 function byKeys(objects: readonly BoardObject[]): BoardObject[] {
@@ -140,7 +232,7 @@ export function keysFor(run: readonly BoardObject[], rest: readonly BoardObject[
     else from = at;
   }
   const keyed = [...rest.slice(from, at), ...run, ...rest.slice(at, to)];
-  if (from === 0 && to === rest.length && rest.length === 0) return new Map();
+  if (rest.length === 0) return new Map();
   const keys = keysBetween(from > 0 ? placeOf(rest[from - 1]) : null, to < rest.length ? placeOf(rest[to]) : null, keyed.length);
   return new Map(keyed.map((o, i) => [o.id, keys[i]] as [string, string]));
 }

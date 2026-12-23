@@ -4,7 +4,8 @@ import type { Change, Op } from "../board";
 import { elbowSegmentAt, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
 import { labelAt, placeToWrite, withTextAt } from "../connectorText";
 import { bindTo, followUps, heldOutside, outlinesIn, withBinding } from "../connectors";
-import { heldAfter, isFrame, joins, withContents } from "../frames";
+import { heldAfter, innerFrames, isFrame, joins, uncovered } from "../frames";
+import { withContents } from "../frameTree";
 import { Groups } from "../groups";
 import { hits, insideShape } from "../hit";
 import { definitionOf, keepsRatio } from "../objects";
@@ -92,6 +93,8 @@ export class SelectTool implements Tool {
   private freely = false;
   /** The frames that what is moved would go into now (frames spec). */
   private entered: FrameObject[] = [];
+  /** What letting go of what is moved would change of its frame and its place in the drawing order. */
+  private landing: Change[] = [];
   /** What the frame being resized will hold, which is marked meanwhile. */
   private held: BoardObject[] = [];
   /** Where what is dragged lines up now (layout spec). */
@@ -256,6 +259,7 @@ export class SelectTool implements Tool {
     this.drag = { kind: "none" };
     this.guides = [];
     this.entered = [];
+    this.landing = [];
     this.held = [];
     const { selection } = this.ctx;
     switch (drag.kind) {
@@ -327,6 +331,7 @@ export class SelectTool implements Tool {
     this.drag = { kind: "none" };
     this.guides = [];
     this.entered = [];
+    this.landing = [];
     this.held = [];
     if (drag.kind === "dot") this.connecting.cancel();
     else if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
@@ -380,6 +385,10 @@ export class SelectTool implements Tool {
   previewObjects(): BoardObject[] {
     const line = this.connecting.line();
     return line ? [line] : [];
+  }
+
+  landed(o: BoardObject): BoardObject {
+    return this.landing.find((c) => c.before === o)?.after ?? o;
   }
 
   busy(): boolean {
@@ -594,6 +603,8 @@ export class SelectTool implements Tool {
       return;
     }
     if (target?.type !== "text" && target?.type !== "note" && target?.type !== "frame") return;
+    // Its name is not on the board to write in (frames spec, "Name a frame").
+    if (target.type === "frame" && innerFrames(this.ctx.board.objects).has(id)) return;
     this.finish();
     if (target.type === "frame") {
       this.writing = this.ctx.openFrameName(id);
@@ -729,11 +740,13 @@ export class SelectTool implements Tool {
    * title; a locked one only
    * with `locked`. One that `also` accepts counts as hit too. */
   private objectAt(p: Point, wanted: (o: BoardObject) => boolean = () => true, locked = false, also: (o: BoardObject) => boolean = () => false): BoardObject | null {
-    const objects = this.ctx.board.objects;
-    const groups = new Groups(objects);
+    const all = this.ctx.board.objects;
+    const objects = uncovered(all, p.x, p.y);
+    const groups = new Groups(all);
+    const inner = innerFrames(all);
     const { zoom } = this.ctx.view();
     const reach = ERASER_REACH / zoom;
-    const onIt = (o: BoardObject) => hits(o, p.x, p.y, reach, this.ctx.measure) || (isFrame(o) && onTitle(o, p.x, p.y, this.ctx.measure, zoom));
+    const onIt = (o: BoardObject) => hits(o, p.x, p.y, reach, this.ctx.measure) || (isFrame(o) && !inner.has(o.id) && onTitle(o, p.x, p.y, this.ctx.measure, zoom));
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
       if (wanted(o) && (locked || !groups.locked(o.id)) && !this.ctx.editing.has(o.id) && (onIt(o) || also(o))) return o;
@@ -763,8 +776,8 @@ export class SelectTool implements Tool {
 
   /** The topmost shape that is not locked whose outline `p` is inside. */
   private shapeAround(p: Point): BoardObject | null {
-    const objects = this.ctx.board.objects;
-    const groups = new Groups(objects);
+    const groups = new Groups(this.ctx.board.objects);
+    const objects = uncovered(this.ctx.board.objects, p.x, p.y);
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
       if (o.type === "shape" && !groups.locked(o.id) && !this.ctx.editing.has(o.id) && insideShape(o, p.x, p.y)) return o;
@@ -940,8 +953,10 @@ export class SelectTool implements Tool {
   private showEntered(originals: readonly BoardObject[]): void {
     const objects = this.ctx.board.objects;
     this.entered = [];
+    this.landing = [];
     if (!objects.some(isFrame)) return;
-    const into = new Set(joins(objects, this.changeOf(originals), this.ctx.measure).map((c) => c.after.frame));
+    this.landing = joins(objects, this.changeOf(originals), this.ctx.measure);
+    const into = new Set(this.landing.flatMap((c) => (c.after.frame === c.before.frame ? [] : [c.after.frame])));
     this.entered = objects.filter(isFrame).filter((f) => into.has(f.id));
   }
 

@@ -20,6 +20,7 @@
   {"name": "A diagram in the look of new ones", "object": {"id": "o", "type": "mermaid", "x": 0, "y": 0, "w": 300, "h": 200, "source": "flowchart LR\n  A --> B", "look": "board"}},
   {"name": "A diagram in Mermaid's look", "object": {"id": "o", "type": "mermaid", "x": 0, "y": 0, "w": 300, "h": 200, "source": "flowchart LR\n  A --> B", "look": "mermaid"}},
   {"name": "A frame", "object": {"id": "o", "type": "frame", "x": -10, "y": -10, "w": 800, "h": 600, "name": "Lanes"}},
+  {"name": "A frame in a frame that is a layer in the drawing order", "object": {"id": "o", "type": "frame", "x": -10, "y": -10, "w": 800, "h": 600, "name": "Lanes", "layer": true, "frame": "f", "order": "a1"}},
   {"name": "A frame with grids", "object": {"id": "o", "type": "frame", "x": -10, "y": -10, "w": 800, "h": 600, "name": "Lanes", "grids": [{"kind": "squares", "step": 40, "color": "#1e1e1e", "opacity": 0.1}, {"kind": "rows", "count": 8, "align": "start", "gutter": 0, "margin": 0, "size": 60, "offset": 10, "color": "#868e96", "opacity": 0.5, "hidden": true}]}},
   {"name": "An image", "object": {"id": "o", "type": "image", "x": 0, "y": 0, "w": 48, "h": 32, "picture": "sha256-abababababababababababababababababababababababababababababababab"}},
   {"name": "A cropped image", "object": {"id": "o", "type": "image", "x": 0, "y": 0, "w": 48, "h": 32, "picture": "sha256-abababababababababababababababababababababababababababababababab", "name": "Screen", "description": "The login page", "fit": "crop", "crop": {"x": -5, "y": 0, "w": 96, "h": 64}, "keepRatio": true}},

@@ -31,6 +31,8 @@ MAX_SAFE = 2**53 - 1
 
 MIDDLE = "a0"
 """Where the objects without an order key stand among the keys (web/src/engine/order.ts)."""
+FLOOR = "B" + "0" * 25
+"""The keys below this one put an object behind the frames beside it (web/src/engine/order.ts)."""
 
 
 # --- strokes: rooms and files hold their points as compact text (ADR-6HRH9JCS) ---------------
@@ -210,8 +212,8 @@ def properties(kind: str) -> dict[str, str]:
     """The properties an object of the type `kind` can have, each with its kind of value."""
     every = RULES["every"]
     if kind == "frame":
-        # A frame is in no group and in no frame (web/src/engine/frames.ts).
-        every = {k: v for k, v in every.items() if k not in ("groups", "frame")}
+        # A frame is in no group (web/src/engine/frames.ts).
+        every = {k: v for k, v in every.items() if k != "groups"}
     return {**TYPES[kind]["needs"], **TYPES[kind]["can"], **every}
 
 

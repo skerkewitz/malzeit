@@ -1,5 +1,6 @@
 // A frame: a named area that holds objects (frames.ts says which). Its title stands above it and
-// is as large on the screen at every zoom.
+// is as large on the screen at every zoom; that of a frame in another frame is not drawn, which who
+// draws it says, as the object alone does not (frames spec, "How a frame looks").
 import { distanceToPolyline } from "../box";
 import { kindName } from "../kindNames";
 import type { Painter, TextBlock } from "../painter";
@@ -51,11 +52,11 @@ const edge = ({ x, y, w, h }: FrameObject) => [x, y, x + w, y, x + w, y + h, x, 
 export const frame: ObjectDefinition<FrameObject> = {
   ...boxed,
   check(raw) {
-    const { id, name } = raw;
+    const { id, name, layer } = raw;
     const box = boxIn(raw);
     const grids = checkedGrids(raw);
-    if (!box || typeof name !== "string" || name.length > MAX_FRAME_NAME || !grids) return null;
-    return { id, type: "frame", ...box, name, ...(grids.length > 0 && { grids }) };
+    if (!box || typeof name !== "string" || name.length > MAX_FRAME_NAME || !grids || (layer !== undefined && typeof layer !== "boolean")) return null;
+    return { id, type: "frame", ...box, name, ...(grids.length > 0 && { grids }), ...(layer && { layer }) };
   },
   // Only its edge: inside it, presses are for what it holds, as on the board.
   distance: (o, px, py) => distanceToPolyline(px, py, [...edge(o), o.x, o.y]),

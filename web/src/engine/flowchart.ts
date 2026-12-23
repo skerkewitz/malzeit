@@ -41,8 +41,6 @@ export interface FlowchartLosses {
   nearest: number;
   /** How many arrows have a text in another colour than their line; a connector has one for both. */
   oneColour: number;
-  /** Whether a frame lies in another one, which does not take it along. */
-  nested: boolean;
   /** What is not there at all. */
   leftOut: Set<"links" | "icons" | "pictures" | "diagrams inside boxes" | "colours of subgraphs" | "colours of its theme" | "some styles">;
 }
@@ -252,9 +250,8 @@ function unit(dx: number, dy: number): [number, number] {
   return [dx / length, dy / length];
 }
 
-/** How many subgraphs each subgraph is in. */
-function depths(subgraphs: FlowModel["subgraphs"]): Map<string, number> {
-  const parent = new Map(subgraphs.flatMap((s) => s.nodes.map((n): [string, string] => [n, s.id])));
+/** How many subgraphs each subgraph is in, by the subgraph that what is in one is in. */
+function depths(subgraphs: FlowModel["subgraphs"], parent: ReadonlyMap<string, string>): Map<string, number> {
   return new Map(
     subgraphs.map((s) => {
       let depth = 0;
@@ -267,7 +264,7 @@ function depths(subgraphs: FlowModel["subgraphs"]): Map<string, number> {
 /** The objects for `model` as `drawn`: the frames first, the outer before the inner, then the shapes,
  * then the connectors. What the drawing does not show, such as an invisible arrow, is left out. */
 export function flowchartObjects(model: FlowModel, drawn: DrawnFlowchart, { at, measure, colour, look = "plain" }: ConversionOptions): { objects: BoardObject[]; losses: FlowchartLosses } {
-  const losses: FlowchartLosses = { nearest: 0, oneColour: 0, nested: false, leftOut: new Set() };
+  const losses: FlowchartLosses = { nearest: 0, oneColour: 0, leftOut: new Set() };
   const { leftOut } = losses;
   const usual = FLOWCHART_COLORS[look];
   if (model.links.length || model.callbacks.length) leftOut.add("links");
@@ -279,15 +276,16 @@ export function flowchartObjects(model: FlowModel, drawn: DrawnFlowchart, { at, 
   const size = Math.round(FONT_SIZE * at.scale * 10) / 10;
   const targets = new Map<string, ShapeObject | FrameObject>();
 
-  const depth = depths(model.subgraphs);
+  const parent = new Map(model.subgraphs.flatMap((s) => s.nodes.map((n): [string, string] => [n, s.id])));
+  const depth = depths(model.subgraphs, parent);
   const styled = new Map(model.vertices.map((v) => [v.id, v]));
   for (const s of [...model.subgraphs].sort((a, b) => depth.get(a.id)! - depth.get(b.id)!)) {
     const box = drawn.subgraphs.get(s.id);
     if (!box) continue;
-    if (depth.get(s.id)) losses.nested = true;
     if (look !== "plain" || s.classes.length || styled.get(s.id)?.styles.length) leftOut.add("colours of subgraphs");
     const name = textOf(s.title, "text", losses).replace(/\s+/g, " ").slice(0, MAX_FRAME_NAME);
-    targets.set(s.id, { id: newId(), type: "frame", ...placed(box), name });
+    const around = targets.get(parent.get(s.id) ?? "")?.id;
+    targets.set(s.id, { id: newId(), type: "frame", ...placed(box), name, ...(around !== undefined && { frame: around }) });
   }
 
   for (const v of model.vertices) {
