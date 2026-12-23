@@ -414,6 +414,9 @@ export interface Engine {
   /** What the diagram `id` shows: its drawing, a grey box while it is drawn, or the error box;
    * null for no diagram. */
   diagramState(id: string): "drawn" | "pending" | "failed" | null;
+  /** Whether Mermaid is done with the source the diagram `id` has now, drawn or with an error; until then
+   * the drawing of an earlier source may show. False for no diagram. */
+  diagramSettled(id: string): boolean;
   /** The pictures of the images, kept once each (picture.ts). The UI keeps them in the
    * browser's storage and the room session sends them to the server. */
   readonly pictures: Pictures;
@@ -1741,6 +1744,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     diagramState(id) {
       const o = objectById(id);
       return o?.type === "mermaid" ? diagrams.look(o).kind : null;
+    },
+    diagramSettled(id) {
+      const o = objectById(id);
+      return o?.type === "mermaid" && diagrams.settled(o);
     },
     pictures: images.pictures,
     addPictures: images.addFiles,

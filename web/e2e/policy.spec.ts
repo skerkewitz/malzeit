@@ -7,6 +7,7 @@ import { test as plain } from "@playwright/test";
 import { expect, toolbar, watchPolicy } from "./fixtures";
 import { images, pastePicture, pictureInfo } from "./pictures";
 import { test, type Person } from "./room";
+import { drawn as diagramState, settled } from "./sources";
 
 const POLICY = "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'";
 
@@ -32,7 +33,7 @@ async function drawn(person: Person, source: string): Promise<void> {
   await expect
     .poll(async () => {
       const found = (await person.objects()).find((o) => o.source === source);
-      return found ? person.page.evaluate((id) => (window as unknown as { malzeit: { diagramState(id: string): string | null } }).malzeit.diagramState(id), found.id) : null;
+      return found && (await settled(person.page, found.id)) ? diagramState(person.page, found.id) : null;
     })
     .toBe("drawn");
 }
