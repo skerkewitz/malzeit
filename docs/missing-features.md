@@ -41,7 +41,7 @@ certain.
 | Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, and to a grid in three sizes that belongs to the board; not yet to equal gaps |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
 | Search on the board | Yes | Yes | Yes | No |
-| Selection, undo, copy and paste | Yes | Yes | Yes | Yes, with per-person undo in rooms, and a key that selects everything connected to the selection |
+| Selection, undo, copy and paste | Yes | Yes | Yes | Yes, with per-person undo in rooms, and a command that selects everything connected to the selection |
 
 ### Working together
 

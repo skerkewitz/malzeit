@@ -115,8 +115,8 @@ connected arrow selects it, and only then does a drag of its line bend it. The m
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
 segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
 so that an elbow can go round something, and lining a segment up with the next parallel one joins
-them. Ctrl+A selects everything that is not locked. `C`, or Select connected in More, adds everything
-that lines and arrows connect to the selection, so a click on one box and `C` select a whole diagram, also
+them. Ctrl+A selects everything that is not locked. Select connected, in the inspector and in More, adds everything
+that lines and arrows connect to the selection, so a click on one box and this command select a whole diagram, also
 when another one lies close to it. Only ends that stick to an object count. Locked objects stay out, and of
 a frame that an arrow sticks to only the frame is taken, not what is in it. Escape selects nothing, and Delete or
 Backspace removes the selection. A double-click opens a text, a note or a text of a line or arrow for writing, or the

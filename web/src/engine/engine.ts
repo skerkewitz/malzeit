@@ -9,7 +9,7 @@ import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
 import { createBoardDiagrams } from "./boardDiagrams";
 import { createBoardImages } from "./boardImages";
-import { connected } from "./connected";
+import { connected, ConnectedCheck } from "./connected";
 import { deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, withEndOn } from "./connectors";
 import { EditSession } from "./editSession";
 import { flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
@@ -246,7 +246,7 @@ export interface Engine {
   /** Selects the objects `ids` that are on the board, alone, with the Select tool. */
   select(ids: string[]): void;
   /** Whether anything not among the objects `ids` is connected to them, so that selectConnected would
-   * add it. Goes through the whole board: for a menu that opens, not for every frame. */
+   * add it. Searches again only after a change to the board or for other objects. */
   hasConnected(ids: string[]): boolean;
   /** Adds everything that connectors link to the selection to it, with the Select tool, or selects
    * the objects `ids` and what is linked to those (selection spec, "Select connected"). */
@@ -795,6 +795,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** After a change to the board: drop selected ids that are gone, redraw, report. */
   function boardChanged(): void {
+    connectedCheck.boardChanged();
     const present = new Set(board.objects.map((o) => o.id));
     for (const id of selection) if (!present.has(id)) selection.delete(id);
     lastConnector = context.lastConnector();
@@ -826,9 +827,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.selectionChanged();
   }
 
-  function selectConnected(ids?: string[]): false | void {
+  const connectedCheck = new ConnectedCheck(board.objects);
+
+  function selectConnected(ids?: string[]): void {
     const all = connected(board.objects, ids ?? selection);
-    if (gesture.kind !== "none" || all.size === 0) return false;
+    if (gesture.kind !== "none" || all.size === 0) return;
     endCrop();
     setTool("select");
     // The selection only grows, so the object picked first stays the first.
@@ -1288,7 +1291,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       selected: () => selection.size > 0,
       locked: () => state().selection.locked,
       selectAll,
-      selectConnected,
       selectOutwards,
       deleteSelection,
       duplicate: () => clipboard.duplicate([...selection]),
@@ -1482,13 +1484,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       for (const id of ids) if (objectById(id)) selection.add(id);
       context.selectionChanged();
     },
-    hasConnected(ids) {
-      const known = new Set(ids);
-      return [...connected(board.objects, ids)].some((id) => !known.has(id));
-    },
-    selectConnected(ids) {
-      selectConnected(ids);
-    },
+    hasConnected: (ids) => connectedCheck.adds(ids),
+    selectConnected,
     writing() {
       return editing.size > 0;
     },

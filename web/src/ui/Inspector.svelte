@@ -117,6 +117,11 @@
   let selectionStyle = $derived(objectsStyle(selected));
   let newStyle = $derived(toolStyle(es));
 
+  let hasConnected = $derived.by(() => {
+    void es;
+    return engine.hasConnected(engine.getSelection());
+  });
+
   // Keep proportions of the selected shapes, images and notes: null when there are none
   // (inspector spec, "Keep proportions in the inspector").
   let kept = $derived.by(() => {
@@ -270,6 +275,12 @@
               <input type="checkbox" checked={es.keepFirst} onchange={(e) => engine.setKeepFirst(e.currentTarget.checked)} />
               {KEEP_FIRST.label}
             </label>
+          </section>
+        {/if}
+        {#if hasConnected}
+          <section>
+            <h3 class="ui-title">Connections</h3>
+            <Button class="ui-button" tip={{ label: "Select connected", detail: "Adds everything that lines and arrows connect to the selection" }} icon="connected" iconSize={14} text="Select connected" onclick={() => engine.selectConnected()} takesFocus />
           </section>
         {/if}
         {#if mindmap}
