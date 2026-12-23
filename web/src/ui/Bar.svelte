@@ -43,6 +43,7 @@
     onmindmap,
     onexport,
     onstyle,
+    onconvert,
   }: {
     engine: Engine;
     state: EngineState;
@@ -73,6 +74,8 @@
     /** Copies the style of the objects `ids`, or pastes the copied one onto them, as the keys do for
      * the selection. */
     onstyle: (what: StyleAction, ids: string[]) => void;
+    /** Makes a Mermaid flowchart of the objects `ids` beside them. */
+    onconvert: (ids: string[]) => void;
   } = $props();
 
   const POPOVER_WIDTH = 260;
@@ -132,7 +135,7 @@
   }
 
   // --- the More menu (quick-bar spec, "The More menu") ---------------------------------------
-  // Clipboard actions first, then editing, then arranging, then export, and Delete last; actions
+  // Clipboard actions first, then editing, then arranging, then Convert to Mermaid and Export…, and Delete last; actions
   // to come on a selection join the group they belong to (ui-philosophy). Locked objects have
   // only what does not change them, and Unlock.
 
@@ -150,8 +153,10 @@
     const copy: MoreItem = { label: "Copy", icon: "copy", keys: keyLabel("Ctrl+C"), group: 0, run: () => engine.copyObjects(ids, false) };
     const duplicate: MoreItem = { label: "Duplicate", icon: "duplicate", keys: keyLabel("Ctrl+D"), group: 0, run: () => engine.duplicate(ids) };
     const toFile: MoreItem = { label: "Export\u2026", icon: "export", keys: KEYS.export, group: 3, run: exportThese };
+    // Both leave the objects as they are, so locked ones have them too.
+    const output: MoreItem[] = engine.hasFlowchart(ids) ? [{ label: "Convert to Mermaid", icon: "mermaid", keys: "", group: 3, run: () => onconvert(ids) }, toFile] : [toFile];
     const copyStyle: MoreItem[] = objects.some(hasStyle) ? [{ label: "Copy style", icon: "pipette", keys: KEYS.copyStyle, group: 0, run: () => onstyle("copy", ids) }] : [];
-    if (locked) return [copy, duplicate, ...copyStyle, { label: "Unlock", icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, toFile];
+    if (locked) return [copy, duplicate, ...copyStyle, { label: "Unlock", icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, ...output];
     const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate, ...copyStyle];
     if (copyStyle.length && es.styleCopied) {
       items.push(
@@ -180,7 +185,7 @@
       { label: "Send backward", icon: "backward", keys: KEYS.backward, group: 2, run: arrange("backward") },
       { label: "Send to back", icon: "back", keys: KEYS.back, group: 2, run: arrange("back") },
       { label: "Lock", icon: "lock", keys: KEYS.lock, group: 2, run: arrange("lock") },
-      toFile,
+      ...output,
       { label: "Delete", icon: "trash", keys: KEYS.delete, group: 4, run: () => engine.deleteObjects(ids) },
     );
     return items;

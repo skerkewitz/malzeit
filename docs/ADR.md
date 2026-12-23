@@ -85,3 +85,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HYD84K8 | [The eight flowchart shapes with Mermaid brackets of their own are kinds of shape in the core](adr/6HYD84K8-the-eight-flowchart-shapes-with-mermaid-brackets.md) | Accepted; amends ADR-6HPC35GD | 2026-12-23 |
 | ADR-6HYDBT6B | [Ends of connectors stick to a frame only at its edge and its name, and always lie on the edge](adr/6HYDBT6B-ends-of-connectors-stick-to-a-frame-only-at-its.md) | Accepted | 2026-12-23 |
 | ADR-6HYDD9RB | [Objects hold any colour as a hex value of their own, and the palette is only a choice](adr/6HYDD9RB-objects-hold-any-colour-as-a-hex-value-of-their.md) | Accepted | 2026-12-23 |
+| ADR-6HYGAVFX | [Shapes become a Mermaid flowchart beside them, and only what Mermaid can hold goes along](adr/6HYGAVFX-shapes-become-a-mermaid-flowchart-beside-them-and.md) | Accepted | 2026-12-23 |

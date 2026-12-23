@@ -41,6 +41,7 @@
   import { RoomController, type RoomState } from "../room/controller";
   import { loadName, roomIdFromPath, saveName } from "../room/requests";
   import { SseTransport } from "../room/transport";
+  import { leftOutText } from "./leftOut";
   import { loadPenSettings } from "./penSettings";
   import { loadPictureSettings } from "./pictureSettings";
   import { loadKeepFirst, loadSnapToObjects, saveKeepFirst, saveSnapToObjects } from "./snapping";
@@ -409,6 +410,16 @@
     else if (room.following) rooms.follow(null);
   }
 
+  /** Makes a Mermaid flowchart of the objects `ids` (shapes-to-mermaid spec). */
+  async function convertToMermaid(ids: string[]): Promise<void> {
+    if (!engine || engine.busy()) return;
+    const made = await engine.convertToMermaid(ids);
+    if (!made) return;
+    if (room.following) rooms.follow(null);
+    if ("error" in made) message = made.error === "too long" ? "This is too much for one Mermaid diagram. Select a part of it." : `Mermaid cannot draw this selection: ${made.error}`;
+    else message = leftOutText(made.leftOut);
+  }
+
   function exportAs(action: ExportAction | null): void {
     exporting = false;
     const image = action && engine?.exportImage(action === "svg" ? "svg" : "png", background);
@@ -629,7 +640,7 @@
         {/key}
       {/await}
     {/if}
-    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={openEditor} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
+    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={openEditor} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} onconvert={(ids) => void convertToMermaid(ids)} />
     {#if choosingFor}<StyleParts {engine} state={engineState} ids={choosingFor} area={{ w: stageWidth, h: stageHeight }} onclose={() => (choosingFor = null)} />{/if}
     {#if engineState.connecting}<ConnectMenu {engine} end={engineState.connecting} area={{ w: stageWidth, h: stageHeight }} />{/if}
     <MainMenu

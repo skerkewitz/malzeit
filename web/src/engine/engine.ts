@@ -11,6 +11,7 @@ import { createBoardDiagrams } from "./boardDiagrams";
 import { createBoardImages } from "./boardImages";
 import { deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, withEndOn } from "./connectors";
 import { EditSession } from "./editSession";
+import { besideOf, flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
 import { isFrame, joins } from "./frames";
 import type { Grid } from "./grid";
 import { Groups } from "./groups";
@@ -20,7 +21,7 @@ import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
-import { type Drawing, type DrawingShift } from "./mermaid";
+import { MAX_SOURCE, type Drawing, type DrawingShift } from "./mermaid";
 import { Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
@@ -39,7 +40,7 @@ import { ShapeTool } from "./tools/shape";
 import { ConnectorWriter } from "./tools/connectorText";
 import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
-import { boundsOf, type Box } from "./transform";
+import { bounds, boundsOf, type Box } from "./transform";
 import { resolvedText, type TextConflict } from "./tools/textWatch";
 import { drawPng, toSvg, type Ascent, type Background } from "./export";
 import type { Patch } from "./patch";
@@ -299,6 +300,12 @@ export interface Engine {
   /** Adds a legend of the meanings on the board below everything on it, as one change, and brings it
    * into view; false when nothing on the board has a meaning (shape-meanings spec, "Insert a legend"). */
   insertLegend(): boolean;
+  /** Whether the objects `ids`, with what the frames among them hold, have anything for a flowchart. */
+  hasFlowchart(ids: string[]): boolean;
+  /** Adds a Mermaid flowchart made from the objects `ids` beside them, as one change, selects it and
+   * brings it into view (shapes-to-mermaid spec). Resolves with what it leaves out, with Mermaid's
+   * error or "too long" when there can be no diagram, or with null when there is nothing to convert. */
+  convertToMermaid(ids: string[]): Promise<{ leftOut: LeftOut } | { error: string } | null>;
   /** A canvas with `objects`, which need not be on the board, drawn as the board draws them, at two
    * pixels per board unit. */
   draw(objects: BoardObject[]): HTMLCanvasElement | null;
@@ -1009,6 +1016,39 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.openDiagramEditor(diagram.id);
   }
 
+  async function convertToMermaid(ids: string[]): Promise<{ leftOut: LeftOut } | { error: string } | null> {
+    if (!startNew()) return null;
+    const made = flowchartOf(board.objects, ids, measure);
+    if (!made) return null;
+    if (made.source.length > MAX_SOURCE) return { error: "too long" };
+    const diagram = await diagrams.create(0, 0, made.source);
+    const { error } = diagrams.info(diagram);
+    if (error !== null) return { error };
+    const place = besideOf(made.box, diagram.w, diagram.h, board.objects.map((o) => bounds(o, measure)));
+    addSelected([{ ...diagram, ...place }]);
+    bringIntoView(place);
+    return { leftOut: made.leftOut };
+  }
+
+  function showAll(): void {
+    const box = boundsOf(board.objects, measure);
+    if (!box) {
+      setView({ x: 0, y: 0, zoom: 1 });
+      return;
+    }
+    const fit = (room: number, size: number) => (size > 0 ? (room - 2 * SHOW_ALL_MARGIN) / size : Infinity);
+    const zoom = clampZoom(Math.min(1, fit(size.width, box.w), fit(size.height, box.h)));
+    setView({ x: box.x + box.w / 2 - size.width / 2 / zoom, y: box.y + box.h / 2 - size.height / 2 / zoom, zoom });
+  }
+
+  /** Shows the whole board unless `box` is in view, within the margin that leaves, where the
+   * controls are. */
+  function bringIntoView({ x, y, w, h }: Box): void {
+    const [left, top] = toCanvas(view, SHOW_ALL_MARGIN, SHOW_ALL_MARGIN);
+    const [right, bottom] = toCanvas(view, size.width - SHOW_ALL_MARGIN, size.height - SHOW_ALL_MARGIN);
+    if (x < left || y < top || x + w > right || y + h > bottom) showAll();
+  }
+
   // --- how an image's picture sits (images spec) --------------------------------------------
 
   function setImageFit(fit: ImageFit, ids: string[]): void {
@@ -1282,16 +1322,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       applyOp(board.objects, op);
       record(op);
     },
-    showAll() {
-      const box = boundsOf(board.objects, measure);
-      if (!box) {
-        setView({ x: 0, y: 0, zoom: 1 });
-        return;
-      }
-      const fit = (room: number, size: number) => (size > 0 ? (room - 2 * SHOW_ALL_MARGIN) / size : Infinity);
-      const zoom = clampZoom(Math.min(1, fit(size.width, box.w), fit(size.height, box.h)));
-      setView({ x: box.x + box.w / 2 - size.width / 2 / zoom, y: box.y + box.h / 2 - size.height / 2 / zoom, zoom });
-    },
+    showAll,
     getView() {
       return { ...view };
     },
@@ -1400,13 +1431,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     insertLegend() {
       const legend = legendFor(board.objects, measure);
       if (!run(add(board.objects, legend))) return false;
-      const { x, y, w, h } = boundsOf(legend, measure)!;
-      // Within the margin that showAll leaves, where the controls are.
-      const [left, top] = toCanvas(view, SHOW_ALL_MARGIN, SHOW_ALL_MARGIN);
-      const [right, bottom] = toCanvas(view, size.width - SHOW_ALL_MARGIN, size.height - SHOW_ALL_MARGIN);
-      if (x < left || y < top || x + w > right || y + h > bottom) this.showAll();
+      bringIntoView(boundsOf(legend, measure)!);
       return true;
     },
+    hasFlowchart: (ids) => hasFlowchart(board.objects, ids),
+    convertToMermaid,
     draw: (objects) => drawPng(objects, measure, "transparent"),
     setSnapToObjects,
     setKeepFirst,

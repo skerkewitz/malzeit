@@ -118,7 +118,7 @@ when nothing is selected. The quick bar holds what is changed most often, the li
 the note colours, for shapes also their kind and fill (and the corners when all are rectangles), for connectors their heads, route and word, and leads to the rest through Details or Edit
 source. The quick bar's colours, width, text size, shape kinds, fills, corners, image details and diagram source
 are also in the inspector, where a connector's nine heads stand in rows of five and four, and Delete is also the Delete key, so nothing is reachable only from
-the bar; each item of the More menu is also a key, a button on the bar or a double-click on the object. A shape's outline style, a connector's line style, the text size of both and a shape's text fit are changed less
+the bar; each item of the More menu is also a key, a button on the bar or a double-click on the object, except Convert to Mermaid, which is used seldom and only in the menu. A shape's outline style, a connector's line style, the text size of both and a shape's text fit are changed less
 often and are only in the inspector. The inspector's Corners row, below the outline, holds the
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
 only four steps. The inspector's shapes stand in two rows of four.
@@ -138,7 +138,7 @@ at that end, where the hand is, and it goes away with Escape or a press beside i
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
 clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Rename), then
-arranging (Group, Ungroup or Remove frame, the drawing order, Lock), then export, and Delete last. A new action
+arranging (Group, Ungroup or Remove frame, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
 on a selection
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
 Delete and Edit source have. Actions on the board rather than on a selection, such as Paste and

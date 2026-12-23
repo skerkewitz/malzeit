@@ -21,6 +21,7 @@
     onmindmap,
     onexport,
     onstyle,
+    onconvert,
   }: {
     engine: Engine;
     state: EngineState;
@@ -33,6 +34,7 @@
     onmindmap: (id: string) => void;
     onexport: () => void;
     onstyle: (what: StyleAction, ids: string[]) => void;
+    onconvert: (ids: string[]) => void;
   } = $props();
 
   interface PinnedBar {
@@ -143,6 +145,7 @@
     {onmindmap}
     {onexport}
     {onstyle}
+    {onconvert}
   />
 {/each}
 {#each popovers as p (p.key)}
@@ -176,4 +179,5 @@
   {onmindmap}
   {onexport}
   {onstyle}
+  {onconvert}
 />
