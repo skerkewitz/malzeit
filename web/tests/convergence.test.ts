@@ -976,7 +976,7 @@ class Random {
 const LINE = COLORS.map((c) => c.value);
 const PAPER = NOTE_COLORS.map((c) => c.value);
 const WIDE = [1.5, 3, 6];
-const SIZES = TEXT_SIZES.map((s) => s.value);
+const SIZES = TEXT_SIZES;
 const SAID = ["todo", "ask Anna", "two\nlines", "- [ ] a\n- [ ] b\n- [x] c", "- [ ] b\n- [ ] a"];
 const WORDS = ["", ...SAID];
 const KINDS_OF_SHAPE = [...[...SHAPE_KINDS, ...MORE_SHAPES].map((k) => k.kind).filter(isShapeKind), "person" as const, "document" as const];
@@ -985,7 +985,7 @@ const RADII_KEPT: (number | [number, number, number, number])[] = [8, 9999, [0, 
 /** Fills as the page stores them: the ones it offers, and one with transparency. */
 const FILLS = [...FILL_COLORS.map((c) => c.value), "#d0ebff80"];
 /** The text sizes a shape stores; the default one is left out of the object. */
-const TEXT_SIZES_KEPT = TEXT_SIZES.map((s) => s.value).filter((size) => size !== DEFAULT_TEXT_SIZE);
+const TEXT_SIZES_KEPT = TEXT_SIZES.filter((size) => size !== DEFAULT_TEXT_SIZE);
 const OUTLINES = ["dashed", "dotted"] as const;
 const FITS = ["grow", "overflow"] as const;
 const SOURCES = ["graph TD; A-->B", "graph LR; A-->B-->C"];
