@@ -141,7 +141,7 @@ at that end, where the hand is, and it goes away with Escape or a press beside i
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
 clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
-arranging (Group, Ungroup or Remove frame, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
+arranging (Select connected when lines or arrows lead to more, Group, Ungroup or Remove frame, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
 on a selection
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
 Delete and Edit source have. Actions on the board rather than on a selection, such as Paste and
