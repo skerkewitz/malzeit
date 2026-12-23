@@ -2,15 +2,19 @@
 // connection points that ends of connectors snap to (connectors spec): where they are, and how they
 // are drawn. connecting.ts holds what the user does with the dots.
 import { connectorGeometry, headsOf, keepGeometry, routeOf } from "../connectorPath";
-import { outlinesIn, STICK_REACH, targetAt, type Target } from "../connectors";
+import { onEdge, outlinesIn, STICK_REACH, targetAt, type Target } from "../connectors";
+import { isFrame } from "../frames";
+import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { newId } from "../ids";
 import { NOTE_SIZE } from "../note";
+import { onTitle } from "../objects/frame";
 import { drawObject } from "../render";
+import { guidesOfEnd, snapEnd, type Guide, type SnapTargets } from "../snap";
 import { reconnected, reshaped, type Style } from "../style";
 import type { Measure } from "../text";
 import { bounds, outlinePoints, type Box } from "../transform";
-import type { BoardObject, ConnectorObject, NoteObject, ShapeEntry, ShapeObject, TextObject } from "../types";
+import type { BoardObject, ConnectorObject, FrameObject, NoteObject, ShapeEntry, ShapeObject, TextObject } from "../types";
 import { SELECTION_COLOR } from "./handles";
 import type { Point, ToolContext } from "./tool";
 
@@ -22,6 +26,8 @@ export type ConnectChoice = "same" | "text" | "note" | ShapeEntry;
 
 const SIDES: readonly Side[] = ["right", "bottom", "left", "top"];
 const SPOTS: readonly Spot[] = [...SIDES, "centre"];
+/** The middle of a frame is no place on it. */
+const spotsOf = (o: Target): readonly Spot[] => (isFrame(o) ? SIDES : SPOTS);
 const OUT: Record<Side, Point> = { right: { x: 1, y: 0 }, bottom: { x: 0, y: 1 }, left: { x: -1, y: 0 }, top: { x: 0, y: -1 } };
 
 /** From the object's box to a dot, how near a press takes it, and the smallest side of an object
@@ -106,23 +112,81 @@ export interface Stick {
   spot: Spot | null;
 }
 
-export function stickAt(ctx: ToolContext, p: Point, freely: boolean, skip: ReadonlySet<string> = new Set()): Stick {
-  const { zoom } = ctx.view();
-  const without = new Set([...skip, ...ctx.editing]);
-  const at = (reach: number) => targetAt(ctx.board.objects, p.x, p.y, reach / zoom, ctx.measure, without);
-  const target = at(STICK_REACH);
-  const near = freely ? null : (target ?? at(NEAR));
-  if (near) {
-    let best = MAGNET;
-    let spot: Spot | null = null;
-    for (const s of SPOTS) {
-      const q = spotPoint(near, s, ctx.measure);
-      const d = Math.hypot(q.x - p.x, q.y - p.y) * zoom;
-      if (d <= best) [best, spot] = [d, s];
-    }
-    if (spot) return { point: spotPoint(near, spot, ctx.measure), target: near, near, spot };
+/** The spot of `o` within MAGNET of `p` that is nearest to it, or null. */
+function spotNear(o: Target, p: Point, measure: Measure, zoom: number): Spot | null {
+  let best = MAGNET;
+  let spot: Spot | null = null;
+  for (const s of spotsOf(o)) {
+    const q = spotPoint(o, s, measure);
+    const d = Math.hypot(q.x - p.x, q.y - p.y) * zoom;
+    if (d <= best) [best, spot] = [d, s];
   }
-  return { point: p, target, near, spot: null };
+  return spot;
+}
+
+/** Where the line from `from` to `p`, kept at its angle, meets the edge of `frame` close to `p`;
+ * null when it runs beside the edge. */
+function alongToEdge(frame: FrameObject, from: Point, p: Point, reach: number): Point | null {
+  const [dx, dy] = [p.x - from.x, p.y - from.y];
+  const length = Math.hypot(dx, dy);
+  if (!length) return null;
+  const { x, y, w, h } = frame;
+  const inY = (q: Point) => q.y >= y && q.y <= y + h;
+  const inX = (q: Point) => q.x >= x && q.x <= x + w;
+  const crossings = [
+    ...(dx ? [x, x + w].map((at) => ({ x: at, y: p.y + ((at - p.x) * dy) / dx })).filter(inY) : []),
+    ...(dy ? [y, y + h].map((at) => ({ x: p.x + ((at - p.y) * dx) / dy, y: at })).filter(inX) : []),
+  ];
+  const away = (q: Point) => Math.hypot(q.x - p.x, q.y - p.y);
+  const near = crossings.filter((q) => away(q) <= reach).sort((a, b) => away(a) - away(b));
+  return near[0] ?? null;
+}
+
+/** `freely`: to no spot. With `from`, the other end, the line keeps its angle. */
+export function stickAt(ctx: ToolContext, p: Point, freely: boolean, skip: ReadonlySet<string> = new Set(), from?: Point): Stick {
+  const { zoom } = ctx.view();
+  const { objects } = ctx.board;
+  const without = new Set([...skip, ...ctx.editing]);
+  const at = (reach: number) => targetAt(objects, p.x, p.y, reach / zoom, ctx.measure, without);
+  const target = at(STICK_REACH);
+  if (!freely) {
+    const near = at(NEAR);
+    // At the edge of a frame, the points of what lies beside the edge go first.
+    for (const o of [...(target && isFrame(target) ? [near] : []), target ?? near]) {
+      const spot = o && spotNear(o, p, ctx.measure, zoom);
+      if (spot) return { point: spotPoint(o, spot, ctx.measure), target: o, near: o, spot };
+    }
+    // The name of a frame stands for the edge below it.
+    const frame = target ?? objects.filter((o) => isFrame(o) && !without.has(o.id) && onTitle(o, p.x, p.y, ctx.measure, zoom)).at(-1);
+    if (frame && isFrame(frame)) return { point: onEdge(frame, p.x, p.y), target: frame, near: frame, spot: null };
+    return { point: p, target, near: target ?? near, spot: null };
+  }
+  if (!target || !isFrame(target)) return { point: p, target, near: null, spot: null };
+  const point = from ? alongToEdge(target, from, p, (2 * STICK_REACH) / zoom) : onEdge(target, p.x, p.y);
+  return { point: point ?? p, target: point && target, near: null, spot: null };
+}
+
+/** Where an end that is drawn or dragged goes: what it sticks to, and the lines it lies on when that
+ * is nothing. */
+export interface Ending extends Stick {
+  guides: Guide[];
+}
+
+/** Where the end at `p` of a line from `from` goes: onto what it sticks to, else onto the grid
+ * (layout spec). With `shift` the line keeps its angle, and `freely` it snaps to nothing. */
+export function endingAt(ctx: ToolContext, p: Point, from: Point, shift: boolean, freely: boolean, targets: () => SnapTargets, skip: ReadonlySet<string> = new Set()): Ending {
+  if (shift) {
+    const [dx, dy] = constrainLine(p.x - from.x, p.y - from.y);
+    return { ...stickAt(ctx, { x: from.x + dx, y: from.y + dy }, true, skip, from), guides: [] };
+  }
+  const stick = stickAt(ctx, p, freely, skip);
+  if (stick.target || freely) return { ...stick, guides: [] };
+  const lines = targets();
+  const point = snapEnd(p, lines);
+  // The grid can bring it onto something, such as the edge of a frame.
+  const { target } = stickAt(ctx, point, true, skip);
+  if (target) return { ...stick, point, target, guides: [] };
+  return { ...stick, point, guides: guidesOfEnd(point, lines) };
 }
 
 /** A new connector that looks like `look`, the one created last, or as the style says without one. */
@@ -254,7 +318,7 @@ export function drawPoints(c: CanvasRenderingContext2D, stick: Stick, measure: M
   c.save();
   c.lineWidth = 2 * px;
   c.strokeStyle = SELECTION_COLOR;
-  for (const spot of SPOTS) {
+  for (const spot of spotsOf(stick.near)) {
     c.fillStyle = spot === stick.spot ? SELECTION_COLOR : "#fff";
     disc(c, spotPoint(stick.near, spot, measure), (spot === stick.spot ? 6 : 4) * px);
   }

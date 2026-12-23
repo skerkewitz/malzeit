@@ -83,3 +83,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HY9VH73 | [Ends of connectors also snap to the centre of an object, and heads just touch its outline](adr/6HY9VH73-ends-of-connectors-also-snap-to-the-centre-of-an.md) | Accepted; amends ADR-6HXW913W | 2026-12-22 |
 | ADR-6HYAVKDV | [A copied style is a set of attributes kept apart from the clipboard, and each object takes those it has](adr/6HYAVKDV-a-copied-style-is-a-set-of-attributes-kept-apart.md) | Accepted | 2026-12-22 |
 | ADR-6HYD84K8 | [The eight flowchart shapes with Mermaid brackets of their own are kinds of shape in the core](adr/6HYD84K8-the-eight-flowchart-shapes-with-mermaid-brackets.md) | Accepted; amends ADR-6HPC35GD | 2026-12-23 |
+| ADR-6HYDBT6B | [Ends of connectors stick to a frame only at its edge and its name, and always lie on the edge](adr/6HYDBT6B-ends-of-connectors-stick-to-a-frame-only-at-its.md) | Accepted | 2026-12-23 |

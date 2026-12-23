@@ -33,7 +33,7 @@ export interface Binding {
 }
 
 /** The heads a connector's end can have (connectors spec, "Connector heads"). */
-export type HeadShape = "none" | "arrow" | "triangle" | "hollow-triangle" | "diamond" | "hollow-diamond" | "circle" | "bar";
+export type HeadShape = "none" | "arrow" | "triangle" | "hollow-triangle" | "diamond" | "hollow-diamond" | "circle" | "bar" | "cross";
 /** How a connector runs from its start to its end (connectors spec, "Connector routes"). */
 export type Route = "straight" | "elbow" | "curve";
 export type DashStyle = "solid" | "dashed" | "dotted";

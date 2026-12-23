@@ -21,7 +21,7 @@ export const NOTE_COLORS = [
   { name: "Green", value: "#b2f2bb" },
 ] as const;
 
-/** The eight heads, in the order the inspector and the quick bar offer them. */
+/** The nine heads, in the order the inspector and the quick bar offer them. */
 export const HEAD_SHAPES: { value: HeadShape; name: string }[] = [
   { value: "none", name: "No head" },
   { value: "arrow", name: "Arrow" },
@@ -31,6 +31,7 @@ export const HEAD_SHAPES: { value: HeadShape; name: string }[] = [
   { value: "hollow-diamond", name: "Hollow diamond" },
   { value: "circle", name: "Circle" },
   { value: "bar", name: "Bar" },
+  { value: "cross", name: "Cross" },
 ];
 
 export function isHeadShape(v: unknown): v is HeadShape {

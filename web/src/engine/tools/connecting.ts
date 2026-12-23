@@ -2,13 +2,12 @@
 // active (connect-from-dots spec): the preview at a dot, the copy a click adds, the connector a drag
 // draws, and the one that waits for what comes at its end.
 import { bindTo, boundPoint, withBinding } from "../connectors";
-import { constrainLine } from "../geometry";
 import { newId } from "../ids";
 import { drawObject } from "../render";
-import { drawGuides, guidesOfEnd, snapEnd, type Guide } from "../snap";
+import { drawGuides, type Guide } from "../snap";
 import { bounds } from "../transform";
 import type { BoardObject, ConnectorObject } from "../types";
-import { addedAt, connectionPoint, connectorLike, copyBeside, dotAt, drawDots, drawLine, drawPoints, opposite, stickAt, type ConnectChoice, type Side, type Source, type Stick } from "./dots";
+import { addedAt, connectionPoint, connectorLike, copyBeside, dotAt, drawDots, drawLine, drawPoints, opposite, endingAt, type ConnectChoice, type Side, type Source, type Stick } from "./dots";
 import { drawHighlight } from "./handles";
 import type { Point, ToolContext } from "./tool";
 
@@ -58,23 +57,11 @@ export class Connecting {
   drawTo(p: Point, shift: boolean, freely: boolean): void {
     const { drag, ctx } = this;
     if (!drag) return;
-    let to = p;
-    if (shift) {
-      const from = connectionPoint(drag.source, drag.side, ctx.measure);
-      const [dx, dy] = constrainLine(p.x - from.x, p.y - from.y);
-      to = { x: from.x + dx, y: from.y + dy };
-    }
-    const stick = stickAt(ctx, to, shift || freely, new Set([drag.source.id]));
-    to = stick.point;
-    // An end that sticks to nothing goes onto the grid (layout spec).
-    let guides: Guide[] = [];
-    if (!stick.target && !shift && !freely) {
-      const targets = ctx.snapTargets(new Set());
-      to = snapEnd(to, targets);
-      guides = guidesOfEnd(to, targets);
-    }
+    const from = connectionPoint(drag.source, drag.side, ctx.measure);
+    const stick = endingAt(ctx, p, from, shift, freely, () => ctx.snapTargets(new Set()), new Set([drag.source.id]));
+    const to = stick.point;
     drag.stick = stick;
-    drag.guides = guides;
+    drag.guides = stick.guides;
     drag.line = withBinding(this.lineFrom(drag.source, drag.side, to, drag.id), "end", stick.target && bindTo(stick.target, to.x, to.y, ctx.measure));
     ctx.previewChanged();
   }
