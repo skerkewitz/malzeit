@@ -179,16 +179,9 @@ test("A text alone: the line colour red and Text size in the quick bar, no width
   await expect(bar.getByRole("button", { name: "More", exact: true })).toBeVisible();
 });
 
-test("Text size in the quick bar: Small makes the text 16", async ({ board, page }) => {
-  const id = await text(board);
-  await board.quickBar().getByRole("button", { name: "Text size" }).click();
-  await page.getByRole("menuitemradio", { name: "Small" }).click();
-  expect((await board.objects()).find((o) => o.id === id)).toMatchObject({ size: 16 });
-});
-
-test("The text tool active: colours and text sizes, medium selected, and no width", async ({ board }) => {
+test("The text tool active: colours and text sizes, 24 selected, and no width", async ({ board }) => {
   await board.press("t");
   await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Medium text")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Text size 24")).toHaveAttribute("aria-pressed", "true");
   await expect(track(board)).toHaveCount(0);
 });

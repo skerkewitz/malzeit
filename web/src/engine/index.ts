@@ -40,7 +40,7 @@ export { definitionOf } from "./objects";
 export { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type RecognitionSettings } from "./recognize";
 export { DEFAULT_PEN, PEN_LIMITS, type PenSettings } from "./smoothing";
 export { GRID_STEPS, isObject, newBoard, type Grid } from "./grid";
-export { cornersOf, DEFAULT_TEXT_SIZE, entryOf, MAX_RADIUS, meaningOf, MORE_SHAPES, OUTLINE_STYLES, RADII, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES } from "./shapes";
+export { cornersOf, DEFAULT_TEXT_SIZE, entryOf, MAX_RADIUS, MAX_TEXT_SIZE, meaningOf, MIN_TEXT_SIZE, MORE_SHAPES, OUTLINE_STYLES, RADII, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES } from "./shapes";
 export { COLORS, DASH_STYLES, DEFAULT_STYLE, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, TEXT_COLORS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS } from "./style";
 export type { TextConflict } from "./tools/textWatch";
 export type { ConnectChoice } from "./tools/dots";

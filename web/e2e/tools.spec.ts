@@ -6,7 +6,7 @@ const TOOLS = ["Select", "Lasso", "Pen", "Shape", "Connector", "Text", "Note", "
 test("Toolbar on load: the nine tools with their keys, the shape button showing a rectangle, the connector button an arrow, the pen pressed", async ({ board }) => {
   for (const [name, key] of TOOLS.map((t, i) => [t, "VSPRATNFE"[i]])) {
     // The second line says what the tool draws next.
-    const setting = { Pen: " Black, width 3", Shape: " Rectangle", Connector: " Arrow", Text: " Black, medium", Note: " Yellow" }[name] ?? "";
+    const setting = { Pen: " Black, width 3", Shape: " Rectangle", Connector: " Arrow", Text: " Black, size 24", Note: " Yellow" }[name] ?? "";
     expect(await board.tip(board.button(name))).toBe(`${name} [${key}]${setting}`);
   }
   expect(await board.tool()).toBe("Pen");
@@ -129,7 +129,7 @@ test("Switch tools: the style stays", async ({ board }) => {
 test("Large text: it is 36 units high, whatever the width", async ({ board, page }) => {
   await board.width(1.5);
   await board.press("t");
-  await board.style("Large text").click();
+  await board.style("Text size 36").click();
   await board.click(200, 300);
   await page.keyboard.type("Big");
   await board.press("Escape");

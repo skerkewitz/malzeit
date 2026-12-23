@@ -31,7 +31,8 @@ export interface ShapeChoice {
   /** The fill: a colour, "none", or null when the shapes differ. */
   fill: string | null;
   outline: OutlineStyle | null;
-  /** Text size, fit and alignment, for shapes on the board only; new shapes always start at the defaults. */
+  /** Text size, fit and alignment, for shapes on the board only; new shapes always start at the defaults.
+   * The size is that of all texts selected with them, null when they differ. */
   text: { size: number | null; fit: TextFit | null; align: TextAlign | null } | null;
   /** The colour of the texts in the shapes, "outline" for that of the outline, null when they differ; no
    * entry when no shape has a text. */
@@ -75,7 +76,8 @@ function shared<T>(values: T[]): T | null {
 }
 
 
-function shapesChoice(shapes: ShapeObject[]): ShapeChoice | null {
+/** `sizes` are those of the other texts selected, which take a size picked for the shapes too. */
+function shapesChoice(shapes: ShapeObject[], sizes: number[]): ShapeChoice | null {
   if (shapes.length === 0) return null;
   const written = shapes.filter((s) => s.text);
   const rects = shapes.filter((s) => s.shape === "rect");
@@ -83,7 +85,7 @@ function shapesChoice(shapes: ShapeObject[]): ShapeChoice | null {
     kind: shared(shapes.map(entryOf)),
     fill: shared(shapes.map((s) => s.fill ?? "none")),
     outline: shared(shapes.map((s) => s.outline ?? "solid")),
-    text: { size: shared(shapes.map((s) => s.textSize ?? DEFAULT_TEXT_SIZE)), fit: shared(shapes.map((s) => s.fit ?? "shrink")), align: shared(shapes.map((s) => s.textAlign ?? "center")) },
+    text: { size: shared([...shapes.map((s) => s.textSize ?? DEFAULT_TEXT_SIZE), ...sizes]), fit: shared(shapes.map((s) => s.fit ?? "shrink")), align: shared(shapes.map((s) => s.textAlign ?? "center")) },
     textColor: written.length ? { value: shared(written.map((s) => s.textColor ?? "outline")) } : null,
     corners: rects.length ? [0, 1, 2, 3].map((i) => shared(rects.map((r) => cornersOf(r)[i]))) : null,
     cornersMean: rects.some((r) => meaningOf(r) !== null),
@@ -117,7 +119,7 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
     width: shared(wide),
     texts: texts.length ? { size: shared(texts) } : null,
     markdown: marked.length ? { on: shared(marked) } : null,
-    shape: shapesChoice(shapes),
+    shape: shapesChoice(shapes, texts),
     onlyShapes: shapes.length === objects.length,
   };
 }

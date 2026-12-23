@@ -109,12 +109,12 @@ text.
 - **THEN** the text lies in the middle of the line
 
 ### Requirement: How a connector's texts look
-A connector's texts SHALL be drawn in its colour, centred, in one size for all three: 16, 24 or 36
-board units, small, medium or large. New connectors SHALL have small. Lines SHALL wrap at spaces at a
+A connector's texts SHALL be drawn in its colour, centred, in one size for all three, from 4 to
+400 board units, chosen as `drawing-style` says. New connectors SHALL have 16. Lines SHALL wrap at spaces at a
 width of 12.5 times the size, and a word longer than that SHALL be broken.
 
 #### Scenario: Colour and size of a connector's text
-- **WHEN** an arrow with the text "reads" is selected and the user picks blue and large text
+- **WHEN** an arrow with the text "reads" is selected and the user picks blue and the text size 36
 - **THEN** "reads" is blue and 36 units high
 
 #### Scenario: A long text on a line

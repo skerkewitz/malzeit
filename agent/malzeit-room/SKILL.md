@@ -134,6 +134,8 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 - Objects with the same name in `groups` are one group, such as `"groups": ["icon"]`.
 - A locked object cannot be changed, nor one grouped with it. Unlock it (`"locked": null`) only when the
   user says so.
+- Text sizes are any number above 0. The people's controls offer 16, 24, 36, 64 and 96: 64 or 96 suit the heading of a
+  whole area.
 - Leave 60 units between boxes, and 140 where a connector carries text. Text shrinks to fit its shape:
   about 14 units a character at size 24 keeps it large.
 

@@ -75,7 +75,10 @@ export function swatchOf(color: string | null): string | undefined {
 /** The class of a swatch for what is no colour, null for colours that differ. */
 export const swatchLook = (color: string | null): string | false => !isColor(color) && `ui-${color ?? "mixed"}`;
 
-export const SIZES: Choice<number>[] = TEXT_SIZES.map((t) => ({ ...t, spoken: `${t.name} text` }));
+export const SIZES: Choice<number>[] = TEXT_SIZES.map((value) => ({ value, name: String(value), spoken: `Text size ${value}` }));
+/** A text size as its controls show it, in tenths: a text resized by its handles can have any. Empty for
+ * sizes that differ. */
+export const shownSize = (size: number | null): string => (size === null ? "" : String(Math.round(size * 10) / 10));
 export const ALIGNS: Choice<TextAlign>[] = TEXT_ALIGNS.map((a) => ({ ...a, icon: a.value === "left" ? "textLeft" : "textCenter", spoken: `Text ${a.name.toLowerCase()}` }));
 export const FITS: readonly Choice<TextFit>[] = TEXT_FITS;
 
