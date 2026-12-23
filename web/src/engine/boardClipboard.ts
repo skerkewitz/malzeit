@@ -11,7 +11,7 @@ import { newId } from "./ids";
 import { worthAsking } from "./mermaid";
 import type { Pictures } from "./picture";
 import type { Selection } from "./selection";
-import type { Style } from "./style";
+import { newTextIn, type Style } from "./style";
 import type { Measure } from "./text";
 import type { BoardObject, TextObject } from "./types";
 
@@ -29,6 +29,8 @@ export interface BoardClipboardContext {
   /** Whether a drag is in progress, during which nothing is copied or pasted. */
   dragging(): boolean;
   finishWriting(): void;
+  /** Brings what is being typed into a diagram's source to the board. */
+  takeTyped(): void;
   /** Where on the board pasted things go. */
   placeFor(): [number, number];
   addSelected(added: BoardObject[]): void;
@@ -53,6 +55,7 @@ export function createBoardClipboard(context: BoardClipboardContext): BoardClipb
 
   /** The objects `ids` and what the frames among them hold, in drawing order. */
   function wholeObjects(ids: Iterable<string>): BoardObject[] {
+    context.takeTyped();
     const all = withContents(board.objects, ids);
     return board.objects.filter((o) => all.has(o.id));
   }
@@ -135,8 +138,8 @@ export function createBoardClipboard(context: BoardClipboardContext): BoardClipb
 
   /** A text object with `text` in the style of new texts. */
   function newText(text: string, x: number, y: number): TextObject {
-    const { textSize, color, textMarkdown } = context.style();
-    return { id: newId(), type: "text", x, y, text, size: textSize, color, ...(textMarkdown && { markdown: true }) };
+    const style = context.style();
+    return { id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color, ...newTextIn(style) };
   }
 
   /** Pasted text becomes a diagram when Mermaid reads it as one, else a text (clipboard spec). */

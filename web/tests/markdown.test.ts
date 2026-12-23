@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedLink, parseInline, parseMarkdown } from "../src/engine/markdown";
+import { allowedLink, formattedText, parseInline, parseMarkdown } from "../src/engine/markdown";
 
 describe("parseInline", () => {
   it("reads bold, italic, strikethrough and code", () => {
@@ -208,5 +208,105 @@ describe("links (formatted-text spec, \"Links in formatted text\" and \"Allowed 
     expect(allowedLink("java\tscript:alert(1)")).toBeNull();
     expect(allowedLink("http:example.com")).toBe("http://example.com/");
     expect(allowedLink("blob:https://example.com/x")).toBeNull();
+  });
+});
+
+describe("code blocks (formatted-text spec, \"Code blocks\")", () => {
+  const code = (text: string) => parseMarkdown(text).blocks.filter((b) => b.kind === "code");
+
+  it("hold the lines between two fences as typed, with the language", () => {
+    expect(parseMarkdown("Run\n```sh\n# **all**\n\n  - npm ci\n```\n*now*").blocks).toEqual([
+      { kind: "paragraph", line: 0, spans: [{ text: "Run" }] },
+      { kind: "code", line: 1, language: "sh", lines: ["# **all**", "", "  - npm ci"] },
+      { kind: "paragraph", line: 6, spans: [{ text: "now", italic: true }] },
+    ]);
+  });
+
+  it("take the first word after the fence as the language, whatever the spaces", () => {
+    expect(code("```   java  title  \nx\n```  ")).toEqual([{ kind: "code", line: 0, language: "java", lines: ["x"] }]);
+    expect(code("```\nx\n```")).toMatchObject([{ language: "" }]);
+  });
+
+  it("go to the end of the text without a closing fence", () => {
+    expect(code("```\na\n- b")).toMatchObject([{ lines: ["a", "- b"] }]);
+    expect(code("```")).toMatchObject([{ lines: [] }]);
+  });
+
+  it("close only with as many backticks, and nothing after them", () => {
+    expect(code("````\n```\n```` x\n`````\n")).toMatchObject([{ lines: ["```", "```` x"] }]);
+    expect(code("```\n    ```\n```")).toMatchObject([{ lines: ["    ```"] }]);
+  });
+
+  it("are none when a backtick follows the fence, or fewer than three start it", () => {
+    expect(code("```a```\n``\nb\n``")).toEqual([]);
+    expect(parseMarkdown("```a```").blocks).toEqual([{ kind: "paragraph", line: 0, spans: [{ text: "a", code: true }] }]);
+  });
+
+  it("lose the indent of the opening fence, and hold tabs as spaces", () => {
+    expect(code("- a\n  ```\n  if x\n    y\n z\n  ```")).toMatchObject([{ line: 1, lines: ["if x", "  y", "z"] }]);
+    expect(code("```\n\ta\nab\tc\n```")).toMatchObject([{ lines: ["    a", "ab  c"] }]);
+  });
+
+  it("make a text formatted also when nothing else in it is", () => {
+    expect(formattedText("```\na\n```")).not.toBeNull();
+    expect(formattedText("a\nb")).toBeNull();
+  });
+});
+
+describe("tables", () => {
+  const table = (text: string) => parseMarkdown(text).blocks.filter((b) => b.kind === "table");
+  const words = (text: string) => table(text).map((t) => t.rows.map((row) => row.map((spans) => spans.map((s) => s.text).join(""))));
+
+  it("reads a header, the alignments and the rows, and goes on after them", () => {
+    expect(parseMarkdown("Who\n| a | **b** | c |\n|:--|:-:|--:|\n| 1 | 2 | 3 |\n\nend").blocks).toEqual([
+      { kind: "paragraph", line: 0, spans: [{ text: "Who" }] },
+      {
+        kind: "table",
+        line: 1,
+        aligns: ["left", "center", "right"],
+        rows: [
+          [[{ text: "a" }], [{ text: "b", bold: true }], [{ text: "c" }]],
+          [[{ text: "1" }], [{ text: "2" }], [{ text: "3" }]],
+        ],
+        typed: ["| a | **b** | c |", "|:--|:-:|--:|", "| 1 | 2 | 3 |"],
+      },
+      { kind: "paragraph", line: 4, spans: [] },
+      { kind: "paragraph", line: 5, spans: [{ text: "end" }] },
+    ]);
+  });
+
+  it("needs no pipes at the ends of a line, and no rows", () => {
+    expect(words("a | b\n--|--\n1 | 2")).toEqual([[["a", "b"], ["1", "2"]]]);
+    expect(words("| a |\n| - |")).toEqual([[["a"]]]);
+    expect(words("| a | |\n|-|-|")).toEqual([[["a", ""]]]);
+  });
+
+  it("leaves out cells too many, and takes a row with fewer, down to a line without a pipe", () => {
+    expect(words("|a|b|\n|-|-|\n|1|\n|1|2|3|\nword")).toEqual([[["a", "b"], ["1"], ["1", "2"], ["word"]]]);
+  });
+
+  it("shows as typed without a line of hyphens that has as many cells as the header", () => {
+    for (const text of ["|a|b|\n|1|2|", "|a|b|\n|-|", "|a|\n|-|-|", "a\n---", "|a|b|\n|-|x|", "|a|b|", "|a|b|\n|::|-|", "\n|-|"]) expect(formattedText(text), text).toBeNull();
+    expect(table("- a | b\n--|--")).toEqual([]);
+    expect(table("a | b\n- | -")).toEqual([]);
+    expect(table("# a | b\n--|--")).toEqual([]);
+  });
+
+  it("splits at pipes in inline code as well, unless a backslash is before them", () => {
+    expect(parseMarkdown("a | `b \\| c` | d \\| e\n-|-|-").blocks[0]).toMatchObject({ rows: [[[{ text: "a" }], [{ text: "b | c", code: true }], [{ text: "d | e" }]]] });
+    expect(words("`a | b`\n-|-")).toEqual([[["`a", "b`"]]]);
+  });
+
+  it("ends where another block starts", () => {
+    for (const next of ["", "# h", "- a", "1. a", "> q", "---", "```"]) {
+      const text = `|a|b|\n|-|-|\n|1|2|\n${next}\n|3|4|`;
+      expect(words(text), next).toEqual([[["a", "b"], ["1", "2"]]]);
+    }
+  });
+
+  it("is none inside a code block, also when its header is above the fence", () => {
+    expect(table("```\n|a|\n|-|\n```")).toEqual([]);
+    expect(table("|a|\n```\n|-|\n```")).toEqual([]);
+    expect(words("```\nx\n```\n|a|\n|-|")).toEqual([[["a"]]]);
   });
 });

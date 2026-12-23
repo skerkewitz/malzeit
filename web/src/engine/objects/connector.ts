@@ -3,11 +3,12 @@ import { opacityOf, opaque } from "../color";
 import { around, boxOf, distanceToBox, distanceToPolyline, pointInLoop } from "../box";
 import { connectorDash, geometryOf } from "../connectorPath";
 import { CONNECTOR_TEXT_SIZE, connectorTexts, labelCorners } from "../connectorText";
+import { kindName } from "../kindNames";
 import { isHeadShape } from "../palette";
 import { polySegs } from "../path";
 import { drawRich } from "../richText";
 import type { Binding, ConnectorObject, ElbowLeg, HeadShape, TextPlace, ViaPoint } from "../types";
-import { isNumber, isRecord, lineOf, markdownIn, numbers, type Raw } from "./checks";
+import { cutCodeIn, fontIn, isNumber, isRecord, lineOf, markdownIn, numbers, type Raw } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 /** The most control points a connector may have. */
@@ -59,10 +60,12 @@ const PLACES: readonly TextPlace[] = ["startText", "text", "endText"];
 
 /** The texts of `raw` and how they are set, each left out at its default, or null for a value one
  * cannot have (ADR-6HXBF8E1). */
-function textsIn(raw: Raw): Pick<ConnectorObject, TextPlace | "textAt" | "textSize" | "markdown"> | null {
+function textsIn(raw: Raw): Pick<ConnectorObject, TextPlace | "textAt" | "textSize" | "markdown" | "cutCode" | "font"> | null {
   const marked = markdownIn(raw);
-  if (!marked) return null;
-  const out: Pick<ConnectorObject, TextPlace | "textAt" | "textSize" | "markdown"> = { ...marked };
+  const cut = cutCodeIn(raw);
+  const font = fontIn(raw);
+  if (!marked || !cut || !font) return null;
+  const out: Pick<ConnectorObject, TextPlace | "textAt" | "textSize" | "markdown" | "cutCode" | "font"> = { ...marked, ...cut, ...font };
   for (const place of PLACES) {
     const text = raw[place];
     if (text === undefined) continue;
@@ -158,7 +161,7 @@ export const connector: ObjectDefinition<ConnectorObject> = {
       for (const { place, box, size, lines, formatted } of labels) {
         if (place === writing?.place) continue;
         if (formatted) drawRich(p, formatted, color);
-        else p.text({ lines, x: box.x + box.w / 2, top: box.y, size, color, centred: true });
+        else p.text({ lines, x: box.x + box.w / 2, top: box.y, size, family: o.font, color, centred: true });
       }
     });
   },
@@ -167,5 +170,6 @@ export const connector: ObjectDefinition<ConnectorObject> = {
   holdsEnds: false,
   keepsRatio: false,
   opens: false,
+  name: (o) => kindName(o.startHead || o.endHead ? "arrow" : "line"),
   words: (o) => PLACES.flatMap((place) => o[place] ?? []).join("\n"),
 };

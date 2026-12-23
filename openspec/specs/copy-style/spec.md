@@ -9,7 +9,8 @@ pasting all or parts of it onto others.
 
 ### Requirement: Copy a style
 Ctrl+Shift+C (Command for Ctrl on macOS) and Copy style SHALL keep the style of the selected objects: line
-colour, width, line style, heads, route, fill, corners, text size, text colour and note colour, defaults included. Of
+colour, width, line style, heads, route, fill, corners, text size, font, text colour and note colour,
+defaults included. Of
 several objects it SHALL keep what those that have an attribute share. The clipboard SHALL stay as it is. The
 style SHALL stay until another is copied or the page is closed. Objects without one, as an image, SHALL give
 a notice and leave the style copied before.
@@ -30,6 +31,10 @@ a notice and leave the style copied before.
 - **WHEN** the user copies the style of a shape with white text and pastes it onto one with text as the outline
 - **THEN** the second text is white too
 
+#### Scenario: Paste a font
+- **WHEN** the user copies the style of a handwritten text and pastes it onto one in Sans, and then that of a text without a font
+- **THEN** the text is handwritten, and then in the system's font
+
 ### Requirement: Paste a style
 Ctrl+Shift+V and Paste style SHALL give each selected object the copied attributes it has itself and leave out
 the rest, as one change. A connector's line style and a shape's outline style SHALL count as one attribute.
@@ -49,8 +54,8 @@ its corners. When nothing fits, or no style is copied, a notice SHALL say so.
 - **THEN** all three look as before
 
 #### Scenario: Nothing fits
-- **WHEN** the user copies the style of a note and pastes it onto an arrow
-- **THEN** the arrow is unchanged, and a notice says that nothing of the style fits
+- **WHEN** the user copies the style of a note and pastes it onto a pen stroke
+- **THEN** the stroke is unchanged, and a notice says that nothing of the style fits
 
 #### Scenario: Nothing copied yet
 - **WHEN** the user presses Ctrl+Shift+V with a rectangle selected before any style was copied
@@ -81,3 +86,11 @@ When nothing would change, a notice SHALL say so.
 #### Scenario: Alike already
 - **WHEN** the user opens the list for the object whose style was just copied
 - **THEN** no list opens, and a notice says that it looks like the style already
+
+### Requirement: The look of a diagram in a style
+The look of a diagram (see `mermaid-diagrams`) SHALL be one of the attributes of a style, for copying, for pasting
+and in the list of parts. A diagram that takes a look SHALL be sized as when the look is chosen in the inspector.
+
+#### Scenario: The look of a diagram goes along
+- **WHEN** the user copies the style of a diagram in the look Mermaid and pastes it onto one in Board
+- **THEN** the second has the look Mermaid, the size that gives it, and its own source

@@ -2,6 +2,7 @@
 // one, so a new type is one file, its line in index.ts and its interface in types.ts.
 import type { Box, Transform } from "../box";
 import type { Writing } from "../connectorText";
+import type { KindName } from "../kindNames";
 import type { Painter } from "../painter";
 import type { PlacedText } from "../richText";
 import type { Measure } from "../text";
@@ -37,6 +38,8 @@ export interface ObjectDefinition<T extends BoardObject> {
   keepsRatio: boolean;
   /** Whether a double-click opens it for writing, a diagram's source included (selection spec). */
   opens: boolean;
+  /** What it is called where the page says what is selected (inspector spec, "What is selected"). */
+  name(o: T): KindName;
   /** What a copy of it is as plain text, or empty (clipboard spec). */
   words(o: T): string;
 }

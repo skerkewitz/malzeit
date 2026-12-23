@@ -1,6 +1,7 @@
 // A pen stroke.
 import { boxOf, distanceToPolyline } from "../box";
 import { curveSegments, isDot } from "../curve";
+import { kindName } from "../kindNames";
 import { onTenth, pointsOnTenth } from "../strokes";
 import type { Stroke } from "../types";
 import { isNumber, lineOf } from "./checks";
@@ -28,5 +29,6 @@ export const stroke: ObjectDefinition<Stroke> = {
   holdsEnds: false,
   keepsRatio: false,
   opens: false,
+  name: () => kindName("pen stroke"),
   words: () => "",
 };

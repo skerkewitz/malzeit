@@ -34,11 +34,11 @@ while the menu at an arrow's end is open.
 
 ### Requirement: What the quick bar holds
 The quick bar SHALL hold the line colour and the width when the selection holds a stroke,
-connector or shape and otherwise only texts, diagrams and images; the line colour and the text
-size for texts alone; the note colours for notes alone; Details and Crop (Reset while
+connector or shape and otherwise only texts, diagrams and images; the line colour, the text
+size and the font for texts alone; the note colours for notes alone; Details and Crop (Reset while
 cropping) for one image; Edit
-source for one Mermaid diagram; and Delete and More always. Width and Text size SHALL be buttons
-that open the width control or the sizes (see `drawing-style`). What they share SHALL look
+source for one Mermaid diagram; and Delete and More always. Width, Text size and Font SHALL be buttons
+that open their controls (see `drawing-style`). What they share SHALL look
 selected.
 
 #### Scenario: Shapes and a text
@@ -59,7 +59,7 @@ selected.
 
 #### Scenario: A text alone
 - **WHEN** one red text is selected
-- **THEN** the quick bar shows the line colour red, Text size, Delete and More, and no width
+- **THEN** the quick bar shows the line colour red, Text size, Font, Delete and More, and no width
 
 #### Scenario: The width from the bar
 - **WHEN** a rectangle 3 wide is selected and the user opens Width in its quick bar and clicks the stop 6
@@ -439,3 +439,28 @@ a group, Lock and Unlock SHALL be called Lock group and Unlock group.
 #### Scenario: Lock one of a group
 - **WHEN** the user picks one note of a group of two with a double-click and opens More, and then does the same with the whole group selected
 - **THEN** More offers Lock group first and Lock then
+
+### Requirement: Select connected in the More menu
+Before the other arranging items, More SHALL hold Select connected, without a key, when it would add
+something to the bar's objects. From a pinned bar it SHALL select the bar's objects and what is connected to them, in
+place of the selection. See `selection` for what it adds.
+
+#### Scenario: Select connected from the menu
+- **WHEN** an arrow goes from one rectangle to another, and the user selects the first and chooses Select connected in More
+- **THEN** both rectangles and the arrow are selected, and More no longer has Select connected
+
+#### Scenario: Nothing connected
+- **WHEN** the user opens More for a rectangle that no arrow sticks to
+- **THEN** the menu has no Select connected
+
+#### Scenario: Select connected from a pinned bar
+- **WHEN** the quick bar of a rectangle with an arrow to another is pinned, an ellipse is selected, and the user chooses Select connected in the pinned bar's More
+- **THEN** both rectangles and the arrow are selected, and the ellipse is not
+
+### Requirement: Font in the quick bar
+For texts alone the quick bar SHALL have the button Font beside Text size, with two letters in the font the texts
+share. It SHALL open the four fonts, each name in its own font (see `drawing-style`).
+
+#### Scenario: Font in the quick bar
+- **WHEN** a text is selected and the user opens Font in the quick bar, points at Handwritten, presses Escape, opens it again and picks Serif
+- **THEN** the text keeps its font at Escape, and is in Serif after the pick

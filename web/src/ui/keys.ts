@@ -27,7 +27,10 @@ export const KEYS = {
   pasteStyle: keyLabel("Ctrl+Shift+V"),
   chooseStyle: keyLabel("Ctrl+Shift+Alt+V"),
   grid: "G",
+  keepTool: "Q",
   rename: "Enter",
+  // Control on macOS too, where ⌘ and Space open the system's search.
+  suggest: MAC ? "⌃Space" : "Ctrl+Space",
   ellipse: "O",
   line: "L",
   arrow: "A",

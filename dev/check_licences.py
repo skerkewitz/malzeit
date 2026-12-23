@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that the licence text of every package in the built app is in the release zip.
+"""Check that the licence text of every package and font in the built app is in the release zip.
 
     python3 dev/check_licences.py                 # web/dist
     python3 dev/check_licences.py --dist other/   # another build
@@ -14,6 +14,9 @@ and spaces may differ. An update that changes a licence, or the year in it, is f
 as well. Code of others inside a package is not found when its licence file does not say so:
 Mermaid lists its own in THIRD_PARTY_NOTICES, which LICENSE-mermaid carries; look at that file
 when Mermaid is updated.
+
+The fonts lie in web/src/engine/fonts, each with its licence text beside it (dev/cut_fonts.py): the
+font files of the build must be among them, and those texts in the licence files too.
 
 Prints what is missing and exits with 1, or prints how many packages it checked and exits with
 0. Standard library only, Python 3.9 or later.
@@ -74,6 +77,24 @@ def problems(packages: list[str], web: Path, root: Path) -> list[str]:
     return found
 
 
+def font_problems(built: list[str], fonts: Path, root: Path) -> list[str]:
+    """What is wrong with the fonts, one line each. `built` are the names of the font files in the build, as
+    sans-roman-base-Bx1.woff2 for sans-roman-base.woff2 in `fonts`."""
+    found = []
+    texts = [words((root / name).read_text(encoding="utf-8")) for name in LICENCES if (root / name).is_file()]
+    known = {p.stem for p in fonts.glob("*.woff2")}
+    for name in built:
+        if not any(name.startswith(stem + "-") for stem in known):
+            found.append("the font %s is in the build and not in %s: find its licence and decide how to carry it" % (name, fonts.name))
+    for font in sorted({stem.split("-")[0] for stem in known}):
+        licence = fonts / (font + ".OFL.txt")
+        if not licence.is_file():
+            found.append("the font %s has no licence text %s" % (font, licence.name))
+        elif not any(words(licence.read_text(encoding="utf-8")) in there for there in texts):
+            found.append("the licence text of the font %s is in none of %s: run dev/cut_fonts.py" % (font, ", ".join(LICENCES)))
+    return found
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check the licences of the packages in the built app.")
     parser.add_argument("--dist", type=Path, default=ROOT / "web" / "dist", help="the built browser app (default: web/dist)")
@@ -86,12 +107,16 @@ def main(argv: list[str] | None = None) -> int:
     if not packages:
         print("check_licences: %s names no package, and Svelte at least is in every build" % listed, file=sys.stderr)
         return 1
-    found = problems(packages, ROOT / "web", ROOT)
+    fonts = [p.name for p in sorted(args.dist.rglob("*.woff2"))]
+    if not fonts:
+        print("check_licences: %s holds no font, and malzeit brings its own" % args.dist, file=sys.stderr)
+        return 1
+    found = problems(packages, ROOT / "web", ROOT) + font_problems(fonts, ROOT / "web" / "src" / "engine" / "fonts", ROOT)
     for problem in found:
         print("check_licences: " + problem, file=sys.stderr)
     if found:
         return 1
-    print("check_licences: the licence texts of all %d packages in the build are there" % len(packages))
+    print("check_licences: the licence texts of all %d packages and the fonts in the build are there" % len(packages))
     return 0
 
 

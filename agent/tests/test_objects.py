@@ -75,6 +75,14 @@ class HelpersTest(unittest.TestCase):
     def test_defaults_fill_only_what_is_left_out(self):
         note = with_defaults({"type": "note", "w": 90})
         self.assertEqual((note["w"], note["h"], note["color"]), (90, 200, "yellow"))
+        self.assertEqual(with_defaults({"type": "mermaid"})["look"], "board")
+        self.assertEqual(with_defaults({"type": "mermaid", "look": "plain"})["look"], "plain")
+
+    def test_new_text_is_in_the_sans_font_unless_another_is_named(self):
+        for kind in ("shape", "connector", "text", "note"):
+            self.assertEqual(with_defaults({"type": kind})["font"], "sans")
+        self.assertEqual(with_defaults({"type": "note", "font": "hand"})["font"], "hand")
+        self.assertNotIn("font", with_defaults({"type": "frame"}))
 
     def test_the_points_of_a_stroke_survive_their_compact_text(self):
         points = [0.0, -0.1, 12345.6, -98765.4, 12345.6, 3.3, -0.5, 0.0]

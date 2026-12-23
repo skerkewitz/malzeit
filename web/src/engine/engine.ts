@@ -1,27 +1,31 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
-import { applyOp, Board, touchedIds, type Change, type Op } from "./board";
+import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
-import { add, type FrameChanges, label, reframe, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
+import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
 import { createBoardDiagrams } from "./boardDiagrams";
 import { createBoardImages } from "./boardImages";
+import { connected, ConnectedCheck } from "./connected";
 import { deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, withEndOn } from "./connectors";
 import { EditSession } from "./editSession";
 import { flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
 import { isFrame, joins, withContents } from "./frames";
 import type { Grid } from "./grid";
+import { FONTS_WAIT, fontsReady, onFontsReady, whenFontsReady } from "./fontsReady";
 import { Groups } from "./groups";
 import { createKeyboard } from "./keyboard";
 import { legendFor } from "./legend";
+import { forgetLayouts } from "./layoutCache";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
 import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
 import { besideOf } from "./beside";
+import { lookOf, type Look } from "./diagramLooks";
 import { flowchartObjects, type DrawnFlowchart, type FlowchartLosses } from "./flowchart";
 import { cssColors } from "./color";
 import { MAX_SOURCE, type Drawing, type DrawingShift } from "./mermaid";
@@ -32,7 +36,7 @@ import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { Selection } from "./selection";
 import { MIN_STROKE_TARGET, snapBoxes } from "./snap";
 import type { LayoutGrid } from "./layoutGrid";
-import { DEFAULT_STYLE, headsFor, type ConnectorStyle, type Style } from "./style";
+import { DEFAULT_STYLE, headsFor, newTextIn, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
@@ -45,13 +49,14 @@ import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
 import { bounds, boundsOf, transform, translation, type Box } from "./transform";
 import { resolvedText, type TextConflict } from "./tools/textWatch";
-import { drawPng, toSvg, type Ascent, type Background } from "./export";
+import { drawBoardPicture, type BoardPicture } from "./boardPicture";
+import { drawPng, toSvg, type Ascent, type Background, type Shown } from "./export";
 import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
 import { NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ConnectorObject, OutlineStyle, PaletteEntry, ShapeEntry, TextPlace, View } from "./types";
+import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, View } from "./types";
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -62,8 +67,10 @@ export interface EngineState {
   tool: ToolName;
   color: string;
   width: number;
-  /** The size of new texts, one of TEXT_SIZES. */
+  /** The size of new texts. */
   textSize: number;
+  /** The font of whatever is new and can hold text. */
+  font: TextFont;
   /** The colour of new notes, and of the note that is open. */
   noteColor: string;
   /** Whether new notes, and the note that is open, read their text as Markdown. */
@@ -84,6 +91,8 @@ export interface EngineState {
   snapToObjects: boolean;
   /** Whether aligning leaves the object picked first in place, kept by the UI (layout spec). */
   keepFirst: boolean;
+  /** Whether a tool stays active after it was used, kept by the UI (tool-selection spec). */
+  keepTool: boolean;
   /** The board's grid, the same for everybody in a room. */
   grid: Grid;
   /** The board's palette (drawing-style spec); the same object for as long as it does not change. */
@@ -100,7 +109,9 @@ export interface EngineState {
   selection: { count: number; onlyNotes: boolean; onlyFrames: boolean; contents: boolean; partOfGroup: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean; alignable: number };
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
-  diagram: { id: string; source: string; error: string | null } | null;
+  diagram: { id: string; source: string; look: Look; error: string | null } | null;
+  /** The look the selected diagrams have, "mixed" when they differ, or null without one among them. */
+  diagramLook: Look | "mixed" | null;
   /** The frame when it is the only selected object: its name and its grids (frames spec). */
   frame: { id: string; name: string; grids: readonly LayoutGrid[] } | null;
   /** The image when it is the only selected object, with its picture's size, format and bytes
@@ -164,6 +175,16 @@ export interface Area {
   h: number;
 }
 
+/** Who writes the source being edited. What was typed reaches the board after a pause, so the engine
+ * asks for the rest before anything reads the board or ends the edit. */
+export interface SourceWriter {
+  /** Hands over the text the board does not have yet, once; null when it has all of it. */
+  take(): string | null;
+  /** The edit is over, whatever ended it, with all that was typed on the board; also when the
+   * diagram cannot be edited. */
+  ended(): void;
+}
+
 type DiagramEditorListener = (id: string, at: Point | null) => void;
 
 export interface Engine {
@@ -182,6 +203,8 @@ export interface Engine {
   setSnapToObjects(on: boolean): void;
   /** Switches whether aligning leaves the object picked first in place (layout spec). */
   setKeepFirst(on: boolean): void;
+  /** Switches whether a tool stays active after it was used (tool-selection spec, "Keep the tool"). */
+  setKeepTool(on: boolean): void;
   /** Changes the board's grid, as one change that can be undone (layout spec). */
   setGrid(changes: Partial<Grid>): void;
   /** Makes the board's palette `to`, made from the one in the state, as one change that can be undone
@@ -243,6 +266,12 @@ export interface Engine {
   writeText(id: string, place?: TextPlace): void;
   /** Selects the objects `ids` that are on the board, alone, with the Select tool. */
   select(ids: string[]): void;
+  /** Whether anything not among the objects `ids` is connected to them, so that selectConnected would
+   * add it. Searches again only after a change to the board or for other objects. */
+  hasConnected(ids: string[]): boolean;
+  /** Adds everything that connectors link to the selection to it, with the Select tool, or selects
+   * the objects `ids` and what is linked to those (selection spec, "Select connected"). */
+  selectConnected(ids?: string[]): void;
   /** Puts `text` on the line of the connectors `ids`, as one change. */
   labelConnectors(ids: string[], text: string): void;
   /** Opens the arrow words are offered for to write one's own; its tool stays active. */
@@ -306,6 +335,9 @@ export interface Engine {
   /** An image of the selected objects, or of the whole board when nothing is selected, after
    * finishing an open text or note; null when there is nothing to export (board-export spec). */
   exportImage(format: "png" | "svg", background: Background): Promise<Blob> | null;
+  /** A picture of `entries`, a board that need not be the one on screen, or of a part of it, for a
+   * coding agent (room-agent spec, "See a picture of the board"); works in a hidden page too. */
+  pictureOf(entries: readonly BoardEntry[], shown: Shown): Promise<BoardPicture | null>;
   /** Adds a diagram of `source`, by default the starter flowchart, under the pointer, or in the
    * middle of the board, selects it and asks for its editor (mermaid-diagrams spec, "Insert a
    * diagram"). */
@@ -359,10 +391,15 @@ export interface Engine {
    * coordinates, or null when it leaves it, for the tooltip (formatted-text spec, "Opening a
    * link" and "What the pointer shows on a box"). */
   onTargetHover(listener: (hover: TargetHover | null) => void): () => void;
-  /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. */
-  editSource(id: string): void;
+  /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. Undo,
+   * exporting, a new object and others end the edit too, which `writer` is told. A change to the
+   * diagram itself meanwhile, such as moving it, stands between two steps of the edit. */
+  editSource(id: string, writer?: SourceWriter): void;
   /** Sets the source of the diagram being edited; the board shows it once Mermaid drew it. */
   setSource(source: string): void;
+  /** Draws the diagrams among the objects `ids`, by default the selected ones, in `look` and at the size
+   * that gives them, as one change; resolves once it is made. */
+  setLook(look: Look, ids?: string[]): Promise<void>;
   /** Sets the source of the diagram being edited once Mermaid drew it, together with its size
    * and place, so that nothing jumps in between: `shift` says how far its corner moves, in the
    * drawing's units, to keep a part of it in place. False when nothing changed, as for a source
@@ -377,6 +414,9 @@ export interface Engine {
   /** What the diagram `id` shows: its drawing, a grey box while it is drawn, or the error box;
    * null for no diagram. */
   diagramState(id: string): "drawn" | "pending" | "failed" | null;
+  /** Whether Mermaid is done with the source the diagram `id` has now, drawn or with an error; until then
+   * the drawing of an earlier source may show. False for no diagram. */
+  diagramSettled(id: string): boolean;
   /** The pictures of the images, kept once each (picture.ts). The UI keeps them in the
    * browser's storage and the room session sends them to the server. */
   readonly pictures: Pictures;
@@ -421,13 +461,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let ownChanges = 0;
   let snapToObjects = true;
   let keepFirst = false;
+  let keepTool = false;
   let style: Style = { ...DEFAULT_STYLE };
   let view: View = { x: 0, y: 0, zoom: 1 };
-  const board = new Board((objects) => {
+  const derive = (objects: BoardObject[]) => {
     const moved = placeBoundEnds(objects, measure);
     deriveConnectors(objects, measure);
     return moved;
-  });
+  };
+  const board = new Board(derive);
   const editing = new Set<string>();
   const selection = new Selection();
   const viewListeners = new Set<(view: View) => void>();
@@ -466,8 +508,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   // How far the canvas puts the alphabetic baseline below the top it draws text from, so that
   // SVG text, which is placed by its baseline, lines up with the board.
-  const ascent: Ascent = (size) => {
-    const font = fontFor(size);
+  const ascent: Ascent = (size, style) => {
+    const font = fontFor(size, style);
     if (measureCtx.font !== font) measureCtx.font = font;
     measureCtx.textBaseline = "alphabetic";
     const fromBaseline = measureCtx.measureText("Hg").fontBoundingBoxAscent;
@@ -554,10 +596,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     textConflict(conflict) {
       for (const listener of conflictListeners) listener(conflict);
     },
-    selectNew(id) {
+    used(id) {
+      if (keepTool || toolName === "select") return;
       setTool("select");
+      if (id === null) return;
       selection.clear();
-      selection.pick(new Set([id]));
+      // A text that was emptied is gone.
+      if (objectById(id)) selection.pick(new Set([id]));
       context.selectionChanged();
     },
     openDiagramEditor(id, at) {
@@ -663,8 +708,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize } = style;
+    const { color, width, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize, font } = style;
     return {
+      font,
       textSize,
       connectorKind,
       connector,
@@ -679,6 +725,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       shapeKind,
       snapToObjects,
       keepFirst,
+      keepTool,
       grid: board.grid(),
       palette: board.palette(),
       canUndo: board.canUndo,
@@ -692,10 +739,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   /** What `selected` is, for EngineState and describe(). */
-  function summary(selected: BoardObject[]): Pick<EngineState, "selection" | "diagram" | "image" | "frame"> {
+  function summary(selected: BoardObject[]): Pick<EngineState, "selection" | "diagram" | "diagramLook" | "image" | "frame"> {
     const groups = new Groups(board.objects);
     const units = groups.units(new Set(selected.filter((o) => !isFrame(o)).map((o) => o.id)));
     const only = selected.length === 1 ? selected[0] : null;
+    const [look = null, ...otherLooks] = new Set(selected.flatMap((o) => (o.type === "mermaid" ? [lookOf(o)] : [])));
     const ids = new Set(selected.map((o) => o.id));
     const beyond = (all: Iterable<string>) => [...all].filter((id) => !ids.has(id));
     return {
@@ -712,6 +760,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         alignable: alignable(board.objects, groups, ids).length,
       },
       diagram: only?.type === "mermaid" ? diagrams.info(only) : null,
+      diagramLook: otherLooks.length ? "mixed" : look,
       image: only?.type === "image" ? images.info(only) : null,
       frame: only?.type === "frame" ? { id: only.id, name: only.name, grids: only.grids ?? [] } : null,
     };
@@ -736,9 +785,17 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** Records `op`, already applied, and tells everyone. */
   function record(op: Op): void {
+    if (!fontsReady()) for (const id of touchedIds(op)) changedWithoutFonts.add(id);
+    // Recording shows the shared object again, so the open edit of the same one is recorded first.
+    if (edit.id !== null && touchedIds(op).has(edit.id)) {
+      const typed = writer?.take() ?? null;
+      const soFar = edit.split(op, (o) => (typed === null ? o : diagrams.withSource(o, typed)));
+      if (soFar) changed(board.record(soFar));
+    }
     changed(board.record(op));
     boardChanged();
     notifyBoard();
+    if (edit.id !== null && !objectById(edit.id)) endEdit();
   }
 
   /** The add `op` with a place above every object that was brought to the front, so that what
@@ -753,6 +810,30 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return { ...item, object };
     });
     return { kind: "add", items };
+  }
+
+  /** What the user changed before the fonts were there, and which may have to grow. */
+  const changedWithoutFonts = new Set<string>();
+
+  /** The fonts came after the board was shown (fonts.ts): measures every text again. */
+  function fontsArrived(): void {
+    forgetLayouts();
+    board.followAgain();
+    boardChanged();
+    // The open field is placed again, in its font.
+    tool.viewChanged?.();
+    growNow();
+  }
+
+  /** Lets the shapes grow that could not without the fonts (shapes.ts, grownHeight), as one step, once no
+   * drag is in progress; one that is open in a field grows there. */
+  function growNow(): void {
+    if (gesture.kind !== "none") {
+      setTimeout(growNow, 200);
+      return;
+    }
+    run(regrow(board.objects, new Set([...changedWithoutFonts].filter((id) => !editing.has(id))), measure));
+    changedWithoutFonts.clear();
   }
 
   function changed(patches: Patch[]): void {
@@ -783,6 +864,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** After a change to the board: drop selected ids that are gone, redraw, report. */
   function boardChanged(): void {
+    connectedCheck.boardChanged();
     const present = new Set(board.objects.map((o) => o.id));
     for (const id of selection) if (!present.has(id)) selection.delete(id);
     lastConnector = context.lastConnector();
@@ -814,6 +896,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     context.selectionChanged();
   }
 
+  const connectedCheck = new ConnectedCheck(board.objects);
+
+  function selectConnected(ids?: string[]): void {
+    const all = connected(board.objects, ids ?? selection);
+    if (gesture.kind !== "none" || all.size === 0) return;
+    endCrop();
+    setTool("select");
+    // The selection only grows, so the object picked first stays the first.
+    if (ids) selection.clear();
+    for (const id of all) selection.add(id);
+    context.selectionChanged();
+  }
+
   /** Applies and records what a command gives, as one step; false when it gives nothing or a
    * drag is in progress. */
   function run(op: Op | null): boolean {
@@ -831,12 +926,29 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     run(restyle(board.objects, ids ? new Set(ids) : selection, changes, measure));
     if (ids) return;
     const next = styleAfter(style, changes, forNotes);
-    // The Markdown switch reaches the open note also when new notes have it already: the note may
-    // be an older one without it.
-    if (next === style && !(forNotes && changes.markdown !== undefined)) return;
+    // The Markdown switch and the font reach the open note also when new notes have them already: the
+    // note may be an older one without.
+    if (next === style && !(forNotes && (changes.markdown !== undefined || changes.font !== undefined))) return;
     style = next;
-    tool.styleChanged?.();
+    tool.styleChanged?.(changes);
     emitState();
+  }
+
+  /** Gives the objects `ids` what they can take of `given` as one step; diagrams that change their look
+   * are drawn in it first, since their size follows the drawing (mermaid-diagrams spec). An open edit of
+   * a source goes on: what was typed so far is a step of its own before this one. */
+  async function giveStyle(ids: string[], given: CopiedStyle, only?: StyleAttribute[]): Promise<void> {
+    const { look } = given;
+    if (look && (!only || only.includes("look"))) {
+      takeTyped();
+      // The source may change while Mermaid draws, and then has to be drawn as well.
+      for (;;) {
+        const waiting = ids.map(objectById).filter((o) => o?.type === "mermaid").filter((o) => lookOf(o) !== look && !(diagrams.settled(o) && diagrams.settled(o, look)));
+        if (!waiting.length) break;
+        await Promise.all(waiting.flatMap((o) => [diagrams.whenDone(o), diagrams.whenDone(o, look)]));
+      }
+    }
+    run(pasteStyle(board.objects, new Set(ids), given, { measure, resized: diagrams.resized }, only));
   }
 
   function arrangeObjects(command: ArrangeCommand, ids?: string[]): void {
@@ -856,6 +968,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function setSnapToObjects(on: boolean): void {
     snapToObjects = on;
+    emitState();
+  }
+
+  function setKeepTool(on: boolean): void {
+    keepTool = on;
     emitState();
   }
 
@@ -911,7 +1028,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (end) out = withEndOn(out, "end", end, measure);
       return out;
     };
-    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick, style.textMarkdown);
+    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick, newTextIn(style));
     if (!op || op.kind !== "batch") return 0;
     commit(op);
     selection.clear();
@@ -948,8 +1065,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** The edit of a diagram's source or an image's name and description. */
   const edit = new EditSession(board.objects, measure);
+  /** Who writes the source being edited, when it is typed. */
+  let writer: SourceWriter | null = null;
 
-  const diagrams = createBoardDiagrams({ board, edit, show: liveChange, sceneChanged, stateChanged: emitState });
+  const diagrams = createBoardDiagrams({ board, edit, show: liveChange, amend, sceneChanged, stateChanged: emitState });
+  /** Resolves once the diagram or image `o` is drawn, or cannot be. */
+  const doneDrawing = (o: MermaidObject | ImageObject): Promise<unknown> => (o.type === "mermaid" ? diagrams.whenDone(o) : images.pictures.whenSettled(o.picture));
   const images = createBoardImages({
     board,
     edit,
@@ -977,13 +1098,32 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     emitState();
   }
 
+  /** Records `change` as a part of `step`, recorded earlier. */
+  function amend(step: Step, change: Change): void {
+    const patches = board.amend(step, { kind: "update", items: [change] });
+    if (!patches.length) return;
+    changed(patches);
+    boardChanged();
+    notifyBoard();
+  }
+
   /** Starts editing the fields of the object `id`, when it is of type `type`. */
-  function beginEdit(id: string, type: BoardObject["type"]): void {
-    if (edit.id === id) return;
+  function beginEdit(id: string, type: BoardObject["type"], by: SourceWriter | null = null): void {
+    if (edit.id === id && !writer && !by) return;
     endEdit();
-    if (objectById(id)?.type !== type || new Groups(board.objects).locked(id)) return;
+    if (objectById(id)?.type !== type || new Groups(board.objects).locked(id)) {
+      by?.ended();
+      return;
+    }
     tool.finish?.();
     edit.begin(id);
+    writer = by;
+  }
+
+  /** Puts what was typed into the source being edited on the board, without waiting for the pause. */
+  function takeTyped(): void {
+    const typed = writer?.take() ?? null;
+    if (typed !== null) diagrams.setSource(typed);
   }
 
   function revertEdit(): void {
@@ -996,17 +1136,24 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function endEdit(): void {
     if (edit.id === null) return;
+    takeTyped();
+    const by = writer;
+    writer = null;
+    const sizeLater = diagrams.sizeLater();
     const op = edit.end();
     diagrams.dropUnused();
-    if (!op) {
-      settle();
-      return;
-    }
-    record(op);
+    if (op) {
+      record(op);
+      const step = board.lastStep();
+      if (step) sizeLater?.(step);
+    } else settle();
+    by?.ended();
   }
 
   /** Adds `added` at the end of the board as one step and selects only them, with Select. */
   function addSelected(added: BoardObject[]): void {
+    // The new selection closes the source editor; its step comes before this one.
+    if (writer) endEdit();
     setTool("select");
     // Not through `run`: a paste that had to wait for Mermaid lands also while a drag goes on.
     const op = add(board.objects, added);
@@ -1025,6 +1172,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     style: () => style,
     dragging: () => gesture.kind !== "none",
     finishWriting: () => tool.finish?.(),
+    takeTyped,
     placeFor,
     addSelected,
     addFiles: images.addFiles,
@@ -1076,14 +1224,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (!startNew()) return null;
     const before = objectById(id);
     const read = before?.type === "mermaid" ? await diagrams.flowchart(before.source) : null;
+    // The boxes are made as large as their texts need.
+    await whenFontsReady();
     const o = objectById(id);
     // Someone may have changed or removed it while its source was read.
-    if (!read || before?.type !== "mermaid" || o?.type !== "mermaid" || o.source !== before.source || gesture.kind !== "none") return null;
+    if (!read || before?.type !== "mermaid" || o?.type !== "mermaid" || o.source !== before.source || lookOf(o) !== lookOf(before) || gesture.kind !== "none") return null;
     const shown = diagrams.drawingOf(o);
     if (!shown) return null;
     const { drawing, box } = shown;
     const at = { x: box.x, y: box.y, scale: box.w / drawing.width };
-    const { objects, losses } = flowchartObjects(read.model, drawn, { at, measure, colour: cssColors(measureCtx) });
+    const { objects, losses } = flowchartObjects(read.model, drawn, { at, measure, colour: cssColors(measureCtx), look: lookOf(o) });
     if (!objects.length) return null;
     if (read.themed) losses.leftOut.add("colours of its theme");
     const made = boundsOf(objects, measure)!;
@@ -1270,6 +1420,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       align: alignObjects,
       insertDiagram: () => void insertDiagram(),
       toggleGrid: () => setGrid({ on: !board.grid().on }),
+      toggleKeepTool: () => setKeepTool(!keepTool),
       writeSelected,
       offering: () => offeredArrow !== null,
       writeOffered,
@@ -1304,6 +1455,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   canvas.addEventListener("pointerleave", onPointerLeave);
   // On the container, so the wheel also zooms over the text field.
   container.addEventListener("wheel", onWheel, { passive: false });
+  const stopFonts = onFontsReady(fontsArrived);
   updateCursor();
 
   return {
@@ -1333,7 +1485,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return copiedStyle && differences(board.objects, new Set(ids), copiedStyle);
     },
     pasteStyle(ids, only) {
-      if (copiedStyle) run(pasteStyle(board.objects, new Set(ids), copiedStyle, measure, only));
+      if (copiedStyle) void giveStyle(ids, copiedStyle, only);
     },
     previewStyle(changes, ids) {
       layers.showAs(changes && ((o) => restyledObject(o, changes)), ids ?? (selection.size ? selection : editing));
@@ -1456,6 +1608,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       for (const id of ids) if (objectById(id)) selection.add(id);
       context.selectionChanged();
     },
+    hasConnected: (ids) => connectedCheck.adds(ids),
+    selectConnected,
     writing() {
       return editing.size > 0;
     },
@@ -1486,9 +1640,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (objects.length === 0) return null;
       // Every diagram is drawn, or has failed, and every picture is there or missing, before
       // the image is made.
-      const drawn = Promise.all(
-        objects.flatMap((o): Promise<unknown>[] => (o.type === "mermaid" ? [diagrams.whenDone(o.source)] : o.type === "image" ? [images.pictures.whenSettled(o.picture)] : [])),
-      );
+      const drawn = Promise.all([whenFontsReady(FONTS_WAIT), ...objects.flatMap((o) => (o.type === "mermaid" || o.type === "image" ? [doneDrawing(o)] : []))]);
       if (format === "svg")
         return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => images.pictures.get(name))!], { type: "image/svg+xml" }));
       return drawn.then(() => {
@@ -1497,6 +1649,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
           canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not draw the image."))), "image/png"),
         );
       });
+    },
+    pictureOf(entries, shown) {
+      const other = new Board(derive);
+      // Copies, so that what is derived for a connector here leaves the one on screen alone.
+      other.replace(entries.map((e) => ({ ...e })));
+      return drawBoardPicture(other.objects, shown, { measure, look: diagrams.look, picture: images.look, settled: doneDrawing, fonts: () => whenFontsReady(FONTS_WAIT) });
     },
     insertDiagram,
     convertFlowchart,
@@ -1511,6 +1669,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     draw: (objects) => drawPng(objects, measure, "transparent"),
     setSnapToObjects,
     setKeepFirst,
+    setKeepTool,
     setGrid,
     setPalette,
     setFrame(ids, changes) {
@@ -1569,7 +1728,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       targetListeners.add(listener);
       return () => targetListeners.delete(listener);
     },
-    editSource: (id) => beginEdit(id, "mermaid"),
+    editSource: (id, by) => beginEdit(id, "mermaid", by),
+    setLook: (look, ids = [...selection]) => giveStyle(ids, { look }),
     setSource: diagrams.setSource,
     drawSource: diagrams.drawSource,
     revertEdit,
@@ -1585,6 +1745,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const o = objectById(id);
       return o?.type === "mermaid" ? diagrams.look(o).kind : null;
     },
+    diagramSettled(id) {
+      const o = objectById(id);
+      return o?.type === "mermaid" && diagrams.settled(o);
+    },
     pictures: images.pictures,
     addPictures: images.addFiles,
     setPictureSettings: images.setSettings,
@@ -1596,6 +1760,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     resetCrop,
     onMessage: images.onMessage,
     destroy() {
+      stopFonts();
       tool.finish?.();
       container.removeEventListener("wheel", onWheel);
       keyboard.destroy();

@@ -106,6 +106,11 @@ class PrepareTest(unittest.TestCase):
         self.assertIn("more than one object", self.refused(board, [{"set": "3f", "props": {"x": 1}}]))
         self.assertEqual(find(changed(board, [{"set": "3f2", "props": {"x": 1}}])[0], "3f2a")["x"], 1)
 
+    def test_the_short_id_of_the_inspector(self):
+        board = [box("3f2a91bc-5d1e-4c07-9a3b-0e6f7d8c9b1a"), box("3f2a91bd-5d1e-4c07-9a3b-0e6f7d8c9b1a")]
+        after = changed(board, [{"set": "3f2a91bc", "props": {"color": "green"}}])[0]
+        self.assertEqual([o["color"] for o in after], ["#2f9e44", "#1e1e1e"])
+
     def test_a_whole_id_wins_over_a_longer_one(self):
         self.assertEqual([o["id"] for o in changed([box("a"), box("ab")], [{"remove": "a"}])[0]], ["ab"])
 

@@ -4,6 +4,7 @@
     python3 room.py join <room link> --name Claude     stays in the room; run it in the background
     python3 room.py read [--type note] [--full]        the people and the board as JSON
     python3 room.py change <file or -> [--free]        add, set and remove objects, as one step
+    python3 room.py look [file] [--frame ...]          a picture of the board, as a PNG file
     python3 room.py undo                               take back the last change
     python3 room.py leave
 
@@ -16,12 +17,15 @@ which it writes into a file only this user can read, with a key that every comma
 from __future__ import annotations
 
 import argparse
+import base64
 import contextlib
 import hmac
 import json
+import math
 import os
 import re
 import secrets
+import shutil
 import signal
 import socket
 import sys
@@ -49,6 +53,12 @@ WAIT = 10.0
 """Seconds a command waits for the room: to be connected, and to see its own change come back."""
 RETRY = (0.5, 1.0, 2.0, 5.0, 10.0)
 """Seconds between the tries to connect again; the last one repeats."""
+LOOK_WAIT = 30.0
+"""Seconds `look` waits for the picture: longer than the server takes to ask three pages."""
+NO_PICTURE = {
+    "nobody": "nobody in the room has it open in a browser that can draw a picture; ask your user to open the room's link (or to reload it), and try again",
+    "no-answer": "no open malzeit tab in the room drew the picture in time; ask your user to bring theirs to the front, and try again",
+}
 MAX_COMMAND = 8 * 1024 * 1024
 """The largest command in bytes: above the largest request a room takes."""
 
@@ -86,10 +96,19 @@ class Session:
         self.applied: set[str] = set()
         self.history: list[list[Any]] = []
         self.connected = False
+        self.drops = 0
+        """How often the connection was lost."""
         self.over: str | None = None
         """Why the stay ended, "" when the agent left; None while it lasts."""
         self.changed = threading.Condition()
         self.command = threading.Lock()
+        self.looking = threading.Lock()
+        self.awaited: str | None = None
+        """The picture `look` waits for, by the id of its question."""
+        self.arrived: dict[str, Any] | None = None
+        self.folder: Path | None = None
+        """Where the pictures lie that got no file of their own; it goes when the stay ends."""
+        self.looks = 0
 
     # --- the connection ------------------------------------------------------------------
 
@@ -130,6 +149,8 @@ class Session:
                     return self.end("the server cannot be reached: %s" % why)
             with self.changed:
                 lost, self.connected = self.connected, False
+                self.drops += 1
+                self.changed.notify_all()
             if lost:
                 say("connection lost (%s); trying again" % why)
             time.sleep(RETRY[min(tries, len(RETRY) - 1)])
@@ -165,6 +186,8 @@ class Session:
             elif kind == "presence" and event.get("view") and event["view"] != self.views.get(event["from"]):
                 self.views.pop(event["from"], None)
                 self.views[event["from"]] = event["view"]
+            elif kind == "picture" and event["id"] == self.awaited:
+                self.arrived = event
             self.changed.notify_all()
 
     def others(self) -> list[str]:
@@ -194,6 +217,12 @@ class Session:
     def answer(self, request: dict[str, Any]) -> Any:
         if request.get("do") == "here":
             return True  # also while the connection is down: the stay goes on
+        if request.get("do") == "look":
+            # Beside the other commands: it can take seconds, and they need not wait for it.
+            with self.changed:
+                if not self.connected:
+                    raise Refused("there is no connection to the room at the moment; try again")
+            return self.look(request)
         commands = {"read": self.read, "change": self.change, "undo": self.undo, "leave": self.leave}
         with self.command:
             command = commands.get(request.get("do", ""))
@@ -228,6 +257,81 @@ class Session:
             "removed": [s.id for s in steps if s.after is None],
         }
 
+    def look(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Saves a picture of the board that an open malzeit tab in the room draws (room-agent spec, "See
+        a picture of the board")."""
+        with self.changed:
+            board = in_order(self.board)
+        if not board:
+            raise Refused("the board is empty, so there is no picture of it")
+        what: dict[str, Any] = {}
+        if request.get("frame") is not None:
+            what["frame"] = frame_named(board, request["frame"])
+        elif request.get("area") is not None:
+            what["area"] = dict(zip("xywh", request["area"]))
+        if not self.looking.acquire(blocking=False):
+            raise Refused("a picture is on its way already; wait for it")
+        try:
+            event = self.picture(what)
+        finally:
+            self.looking.release()
+        if "picture" not in event:
+            raise Refused(NO_PICTURE.get(event.get("why", ""), "there is no picture"))
+        data = base64.b64decode(event["picture"])
+        width, height = (int.from_bytes(data[at : at + 4], "big") for at in (16, 20))
+        area = event["area"]
+        answer = {
+            "file": self.save(data, request.get("file")),
+            "width": width,
+            "height": height,
+            "area": {k: round(area[k], 1) for k in "xywh"},
+            "pixels_per_unit": round(max(width, height) / max(area["w"], area["h"]), 4),
+        }
+        if event.get("missing"):
+            answer["grey_boxes"] = event["missing"]
+        return answer
+
+    def picture(self, what: dict[str, Any]) -> dict[str, Any]:
+        """Asks the room for a picture and waits for the answer."""
+        question = str(uuid.uuid4())
+        with self.changed:
+            self.awaited, self.arrived = question, None
+            drops = self.drops
+        try:
+            try:
+                self.post({"type": "look", "id": question, **what})
+            except Refused as refused:
+                if "unknown message type" in str(refused):
+                    raise Refused("the malzeit server of this room is too old to give pictures of the board") from None
+                raise
+            with self.changed:
+                # After a drop nothing comes any more, also when the connection is back by now: the
+                # server gives up on who is gone.
+                self.changed.wait_for(lambda: self.arrived is not None or self.drops != drops or self.over is not None, LOOK_WAIT)
+                if self.arrived is not None:
+                    return self.arrived
+                raise Refused(NO_PICTURE["no-answer"] if self.drops == drops and self.over is None else "the connection to the room was lost before the picture came; try again")
+        finally:
+            with self.changed:
+                self.awaited = self.arrived = None
+
+    def save(self, data: bytes, file: str | None) -> str:
+        try:
+            if file is None:
+                # mkdtemp makes a folder only this user can open.
+                self.folder = self.folder or Path(tempfile.mkdtemp(prefix="malzeit-"))
+                self.looks += 1
+                file = str(self.folder / ("board-%d.png" % self.looks))
+            Path(file).write_bytes(data)
+        except OSError as error:
+            raise Refused("the picture cannot be saved: %s" % error) from None
+        return file
+
+    def tidy(self) -> None:
+        """Deletes the pictures that got no file of their own."""
+        if self.folder is not None:
+            shutil.rmtree(str(self.folder), ignore_errors=True)
+
     def undo(self, request: dict[str, Any]) -> dict[str, Any]:
         if not self.history:
             raise Refused("there is no change of yours to take back")
@@ -244,6 +348,15 @@ class Session:
             self.post({"type": "leave"})
         self.end("")
         return {"left": True}
+
+
+def frame_named(board: list[dict[str, Any]], wanted: str) -> str:
+    """The id of the frame `wanted` stands for: its name, its id or the start of its id."""
+    frames = [o for o in board if o["type"] == "frame"]
+    found = [o["id"] for o in frames if o["id"] == wanted] or [o["id"] for o in frames if o["name"] == wanted or (wanted and o["id"].startswith(wanted))]
+    if len(found) != 1:
+        raise Refused("%s has the name %r or an id that starts with it" % ("more than one frame" if found else "no frame", wanted))
+    return found[0]
 
 
 # --- how the commands reach the one that joined ------------------------------------------------
@@ -264,7 +377,7 @@ def ask(request: dict[str, Any]) -> Any:
     nobody = Refused("not in a room; first run `join <room link>` in the background")
     try:
         state = json.loads((state_folder() / "room.json").read_text(encoding="utf-8"))
-        line = socket.create_connection(("127.0.0.1", state["port"]), timeout=4 * WAIT)
+        line = socket.create_connection(("127.0.0.1", state["port"]), timeout=2 * WAIT + LOOK_WAIT)
     except (OSError, ValueError, KeyError, TypeError):
         raise nobody from None
     with line:
@@ -357,6 +470,9 @@ def join(link: str, name: str) -> int:
         session.end("stopped")
     finally:
         desk.close()
+        if session.looking.locked():
+            time.sleep(0.2)  # the answer to `look`, that no picture comes, is on its way
+        session.tidy()
     if session.over == "":
         time.sleep(0.2)  # the answer to `leave` is on its way
         say("left the room")
@@ -381,6 +497,11 @@ def main(argv: list[str] | None = None) -> int:
     p = commands.add_parser("change", help="add, set and remove objects in one step")
     p.add_argument("file", help="a file with the JSON list of patches, or - for standard input")
     p.add_argument("--free", action="store_true", help="move the new objects together to a free place")
+    p = commands.add_parser("look", help="save a picture of the board, which an open malzeit tab in the room draws")
+    p.add_argument("file", nargs="?", help="where to save the PNG; without it, a file that goes when you leave")
+    part = p.add_mutually_exclusive_group()
+    part.add_argument("--frame", help="only this frame: its name, or the start of its id")
+    part.add_argument("--area", nargs=4, type=float, metavar=("X", "Y", "W", "H"), help="only this part of the board")
     commands.add_parser("undo", help="take back your last change")
     commands.add_parser("leave", help="leave the room")
     args = vars(parser.parse_args(argv))
@@ -391,6 +512,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args["do"] == "join":
             return join(args["link"], args["name"])
+        if args["do"] == "look":
+            if args["file"] is not None:
+                args["file"] = str(Path(args["file"]).absolute())
+            area = args["area"]
+            if area and not (all(map(math.isfinite, area)) and area[2] > 0 and area[3] > 0):
+                raise Refused("an area is x, y, a width and a height above 0")
         if args["do"] == "change":
             file = args.pop("file")
             try:

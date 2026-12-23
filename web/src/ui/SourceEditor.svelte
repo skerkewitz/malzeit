@@ -1,42 +1,52 @@
 <script lang="ts">
-  // The source editor (mermaid-diagrams spec, "Source editor"): a modal dialog, so the browser
-  // dims the page, keeps it from reacting and shows only one; moved by its title bar, resized
-  // at its corner. The whole edit, from opening to closing, is one step in the history. It
-  // opens beside the diagram when there is room, so that the diagram stays in sight.
-  import { onMount } from "svelte";
-  import type { Area, Engine } from "../engine";
-  import Dialog from "./Dialog.svelte";
-  import { popoverPlace } from "./placement";
+  // The source editor (mermaid-diagrams spec, "Source editor panel"): a panel over the page, which stays
+  // usable (ADR-6HZZE9HR); moved by its title bar, resized at its corner. The whole edit, from opening to
+  // closing, is one step in the history, and whatever ends the edit closes the panel. It opens
+  // beside the diagram when there is room, so that the diagram stays in sight. A click on a part of the
+  // diagram puts the cursor at its source ("From the drawing to the source"). A <dialog> that is
+  // not modal, so that its keys are not the board's (boardEvents.ts).
+  import { onDestroy, onMount, untrack } from "svelte";
+  import type { Area, Engine, EngineState } from "../engine";
+  import { sourceOf } from "./diagramEdit";
+  import { partAt } from "./drawnNodes";
+  import { KEYS } from "./keys";
+  import { popoverPlace, type Point } from "./placement";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import SourceField from "./SourceField.svelte";
+  import { tooltip } from "./tooltip.svelte";
 
   let {
     engine,
+    state: es,
     id,
-    error,
+    board,
     near = null,
+    at = null,
     onclose,
   }: {
     engine: Engine;
+    state: EngineState;
+    /** The diagram; it is the one selected object. */
     id: string;
-    error: string | null;
     /** The diagram on screen, in pixels from the window's top left corner, to open beside. */
     near?: Area | null;
+    /** The board's element, whose clicks lead to the source. */
+    board: HTMLElement;
+    /** Where the double-click was that opened the editor, from the board's corner. */
+    at?: Point | null;
     onclose: () => void;
   } = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
   let field: SourceField | undefined = $state();
-  let text = $state(sourceOf());
+  let shown = untrack(() => sourceOf(engine, id));
+  let text = $state(shown);
   let editing: SourceEditing | null = null;
-
-  function sourceOf(): string {
-    const diagram = engine.objectsOf([id])[0];
-    return diagram?.type === "mermaid" ? diagram.source : "";
-  }
+  const error = $derived(es.diagram?.id === id ? es.diagram.error : null);
+  const tool = untrack(() => es.tool);
 
   onMount(() => {
-    editing = editSource(engine, id);
+    editing = editSource(engine, id, onclose);
     if (dialog && near) {
       const rect = dialog.getBoundingClientRect();
       const room = { w: window.innerWidth, h: window.innerHeight };
@@ -45,17 +55,86 @@
       const covers = at.x < near.x + near.w && at.x + rect.width > near.x && at.y < near.y + near.h && at.y + rect.height > near.y;
       if (!covers) Object.assign(dialog.style, { margin: "0", left: `${at.x}px`, top: `${at.y}px` });
     }
-    // Last: the dialog, open by now, puts the focus on its first button.
     field?.focusEnd();
+    if (at) void jump(at);
+    board.addEventListener("pointerdown", pressed);
+    board.addEventListener("click", clicked);
+    return () => {
+      board.removeEventListener("pointerdown", pressed);
+      board.removeEventListener("click", clicked);
+    };
   });
 
-  function close(): void {
-    editing?.end(text);
-    editing = null;
-    onclose();
+  /** How far from a line a click still counts as on it, and how far the pointer may move in a click, in
+   * pixels. */
+  const REACH = 6;
+  const CLICK = 3;
+
+  let press: Point = { x: 0, y: 0 };
+
+  function pressed(e: PointerEvent): void {
+    press = { x: e.clientX, y: e.clientY };
   }
 
-  // Moving by the title bar: the dialog leaves its centred place for a fixed one.
+  function clicked(e: MouseEvent): void {
+    if (e.shiftKey || e.ctrlKey || e.metaKey || Math.hypot(e.clientX - press.x, e.clientY - press.y) >= CLICK) return;
+    const corner = board.getBoundingClientRect();
+    void jump({ x: e.clientX - corner.left, y: e.clientY - corner.top });
+  }
+
+  /** The last click whose place in the source is still looked for, until a key or a press in the editor. */
+  let latest: Point | null = null;
+
+  /** Puts the cursor where the source describes the part of the drawing at `p`, from the board's corner. */
+  async function jump(p: Point): Promise<void> {
+    const now = engine.drawingOf(id);
+    if (!now) return;
+    const { box, drawing } = now;
+    const scale = box.w / drawing.width;
+    const part = partAt(drawing.svg, { x: (p.x - box.x) / scale, y: (p.y - box.y) / scale }, REACH / scale);
+    if (part === null) return;
+    latest = p;
+    const asked = text;
+    // Without the language package there are no colours either.
+    const place = await import("./sourceColors").then(({ placeOf }) => placeOf(asked.replace(/\r\n?/g, "\n"), part)).catch(() => null);
+    if (place !== null && latest === p && text === asked) field?.placeCursor(place);
+  }
+
+  const close = () => editing?.end();
+  onDestroy(close);
+
+  // Something else was selected, such as by a click beside the diagram, or another tool picked.
+  $effect(() => {
+    if (es.diagram?.id !== id || es.selection.locked || es.tool !== tool) close();
+  });
+
+  // Someone else in the room changed the source, with nothing typed here that would replace it.
+  $effect(() => {
+    const now = es.diagram?.id === id ? es.diagram.source : shown;
+    if (now === shown) return;
+    shown = now;
+    if (!editing?.waiting) text = now;
+  });
+
+  function onKey(e: KeyboardEvent): void {
+    latest = null;
+    if (e.key !== "Escape" || e.isComposing) return;
+    e.preventDefault();
+    close();
+  }
+
+  export function focus(): void {
+    field?.focus();
+  }
+
+  /** A click on the diagram or on a button takes the focus; it comes back, so that the next keys are
+   * not the board's. */
+  function refocus(): void {
+    const now = document.activeElement;
+    if (now === document.body || (now instanceof HTMLButtonElement && !now.closest("dialog"))) field?.focus();
+  }
+
+  // Moving by the title bar: the panel leaves its centred place for a fixed one.
   let drag: { dx: number; dy: number; pointerId: number } | null = null;
 
   function startDrag(e: PointerEvent): void {
@@ -79,23 +158,31 @@
   }
 </script>
 
-<Dialog title="Mermaid source" class="source-editor" bind:element={dialog} onescape={null} onanswer={close}>
-  {#snippet header(title, answer)}
-    <!-- The title bar moves the dialog by pointer only; the keyboard needs no moving. -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <header onpointerdown={startDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}>
-      {@render title()}
-      <button type="button" onclick={() => answer(null)}>Close</button>
-    </header>
-  {/snippet}
+<svelte:window onclick={refocus} />
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<dialog class="source-editor" open bind:this={dialog} aria-labelledby="source-editor-title" onkeydown={onKey} onpointerdown={() => (latest = null)}>
+  <!-- The title bar moves the panel by pointer only; the keyboard needs no moving. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <header onpointerdown={startDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}>
+    <h2 id="source-editor-title">Mermaid source</h2>
+    <div class="buttons">
+      <button type="button" onclick={() => field?.suggest()} {@attach tooltip(() => ({ label: "Suggest", key: KEYS.suggest, detail: "What can stand at the cursor" }))}>Suggest</button>
+      <button type="button" onclick={close}>Close</button>
+    </div>
+  </header>
   <SourceField bind:this={field} bind:value={text} {error} oninput={() => editing?.input(text)} />
   {#if error}
     <pre class="error" role="status">{error}</pre>
   {/if}
-</Dialog>
+</dialog>
 
 <style>
-  :global(.source-editor) {
+  .source-editor {
+    position: fixed;
+    inset: 0;
+    /* Below the menus that open over the board. */
+    z-index: 4;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -105,6 +192,7 @@
     min-height: 200px;
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
+    margin: auto;
     box-sizing: border-box;
     padding: 0 16px 16px;
     border: 1px solid var(--ui-line);
@@ -113,14 +201,6 @@
     font-size: 14px;
     resize: both;
     overflow: hidden;
-  }
-
-  :global(.source-editor:not([open])) {
-    display: none;
-  }
-
-  :global(.source-editor::backdrop) {
-    background: var(--ui-backdrop);
   }
 
   header {
@@ -133,9 +213,14 @@
     touch-action: none;
   }
 
-  header :global(h2) {
+  h2 {
     margin: 0;
     font-size: 16px;
+  }
+
+  .buttons {
+    display: flex;
+    gap: 8px;
   }
 
   header button {

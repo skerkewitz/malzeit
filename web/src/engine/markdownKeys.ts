@@ -1,9 +1,13 @@
 // Keys that help with Markdown while a note is open for writing (formatted-text spec,
-// "Formatting keys while writing", "Formatting several lines", "Lists continue on Enter").
+// "Formatting keys while writing", "Formatting several lines", "Lists continue on Enter", "Writing in a
+// code block").
 // `keyEdit` says what a key does to the text and its selection, without the DOM; `applyEdit`
 // makes that one step of the text field's own undo (ADR-6HVZZK1N).
+import { fencedIn, tablesIn } from "./markdown";
+import { cellsIn } from "./markdownTable";
+import { splitLines } from "./text";
 
-export type WritingKey = "bold" | "italic" | "enter";
+export type WritingKey = "bold" | "italic" | "enter" | "indent" | "outdent";
 
 /** Replace `from` to `to` with `insert`, then select `selStart` to `selEnd` of the new text. */
 export interface TextEdit {
@@ -23,9 +27,12 @@ interface KeyPress {
   isComposing: boolean;
 }
 
-/** The writing key `e` is, if any: Ctrl or Cmd with B or I, or Enter without modifiers. */
+/** The writing key `e` is, if any: Ctrl or Cmd with B or I, Enter without modifiers, or Tab with or
+ * without Shift. */
 export function writingKey(e: KeyPress): WritingKey | null {
-  if (e.isComposing || e.altKey || e.shiftKey) return null;
+  if (e.isComposing || e.altKey) return null;
+  if (e.key === "Tab" && !e.ctrlKey && !e.metaKey) return e.shiftKey ? "outdent" : "indent";
+  if (e.shiftKey) return null;
   if (e.ctrlKey || e.metaKey) {
     const key = e.key.toLowerCase();
     return key === "b" ? "bold" : key === "i" ? "italic" : null;
@@ -35,8 +42,24 @@ export function writingKey(e: KeyPress): WritingKey | null {
 
 /** What `key` does to `text` with `start` to `end` selected; null when it keeps its usual meaning. */
 export function keyEdit(text: string, start: number, end: number, key: WritingKey): TextEdit | null {
-  return key === "enter" ? enterEdit(text, start, end) : markEdit(text, start, end, key === "bold" ? 2 : 1);
+  if (key === "enter") return enterEdit(text, start, end);
+  if (key === "indent" || key === "outdent") return indentEdit(text, start, end, key === "outdent");
+  return markEdit(text, start, end, key === "bold" ? 2 : 1);
 }
+
+/** Which part of a code block each line of `text` is; nothing for a line outside. */
+function codeIn(text: string): Map<number, "open" | "code" | "close"> {
+  const parts = new Map<number, "open" | "code" | "close">();
+  for (const { from, to } of fencedIn(splitLines(text))) {
+    parts.set(from, "open");
+    for (let line = from + 1; line < to; line++) parts.set(line, "code");
+    parts.set(to, "close");
+  }
+  return parts;
+}
+
+/** The number of the line that `at` is on, from 0. */
+const lineOf = (text: string, at: number): number => text.slice(0, at).split("\n").length - 1;
 
 // --- bold and italic ---------------------------------------------------------------------
 
@@ -57,7 +80,8 @@ interface Op {
 
 /** Puts or takes away `size` marks (2 for bold, 1 for italic) around each line's part of the selection. */
 function markEdit(text: string, start: number, end: number, size: number): TextEdit | null {
-  const pieces = start === end ? [{ from: start, to: end }] : piecesOf(text, start, end);
+  const code = codeIn(text);
+  const pieces = inCells(text, start === end ? [{ from: start, to: end }] : piecesOf(text, start, end)).filter((piece) => !code.has(lineOf(text, piece.from)));
   if (!pieces.length) return null;
   const found = pieces.map((piece) => marksOf(text, piece, size));
   const remove = found.every((f) => f !== null);
@@ -102,6 +126,25 @@ function piecesOf(text: string, start: number, end: number): Piece[] {
     lineStart = next + 1;
   }
   return pieces;
+}
+
+/** `pieces`, each within one line, with those in a table cut at its pipes, since a mark holds within
+ * one cell only, and without those in the line below its header. */
+function inCells(text: string, pieces: Piece[]): Piece[] {
+  if (!text.includes("|")) return pieces;
+  const lines = splitLines(text);
+  const tables = tablesIn(lines, fencedIn(lines));
+  return pieces.flatMap((piece) => {
+    const line = lineOf(text, piece.from);
+    const table = tables.find(({ from, to }) => line >= from && line < to);
+    if (!table) return [piece];
+    if (line === table.from + 1) return [];
+    if (piece.from === piece.to) return [piece];
+    const start = text.lastIndexOf("\n", piece.from - 1) + 1;
+    return cellsIn(lines[line])
+      .map(({ from, to }) => ({ from: Math.max(piece.from, start + from), to: Math.min(piece.to, start + to) }))
+      .filter(({ from, to }) => from < to);
+  });
 }
 
 /** Whether `piece` has bold (`size` 2) or italic (`size` 1) marks, at its own ends or just
@@ -159,13 +202,20 @@ function moved(p: number, ops: Op[], after: boolean): number {
 /** A list item's indent, marker, the space after it and its box, as markdown.ts reads them. */
 const ITEM = /^([ \t]*)([-*+]|(\d{1,9})([.)]))(?:([ \t]+)(\[[ xX]\](?:[ \t]+|$))?|$)/;
 
-/** Enter in a list item starts the next item, or ends the list when the item has no text. */
+/** Enter in a list item starts the next item, or ends the list when the item has no text. In a code
+ * block it starts a line with the same indent. */
 function enterEdit(text: string, start: number, end: number): TextEdit | null {
   if (start !== end) return null;
   const lineStart = text.lastIndexOf("\n", start - 1) + 1;
   const next = text.indexOf("\n", start);
   const lineEnd = next < 0 ? text.length : next;
   const line = text.slice(lineStart, lineEnd);
+  const code = codeIn(text).get(lineOf(text, start));
+  if (code) {
+    const indent = code === "close" ? "" : /^[ \t]*/.exec(line.slice(0, start - lineStart))![0];
+    const at = start + 1 + indent.length;
+    return indent ? { from: start, to: start, insert: `\n${indent}`, selStart: at, selEnd: at } : null;
+  }
   const item = ITEM.exec(line);
   if (!item || start < lineStart + item[0].length) return null;
   if (!line.slice(item[0].length).trim()) {
@@ -178,6 +228,31 @@ function enterEdit(text: string, start: number, end: number): TextEdit | null {
   while (to < lineEnd && /[ \t]/.test(text[to])) to++;
   const insert = `\n${indent}${marker}${space}${box ? "[ ] " : ""}`;
   return { from: start, to, insert, selStart: start + insert.length, selEnd: start + insert.length };
+}
+
+// --- code blocks ---------------------------------------------------------------------------
+
+/** What Tab puts in: two spaces, as a note has little room. */
+const INDENT = "  ";
+
+/** Tab in a code block indents: at the caret, or every line of a selection over several. With `out`
+ * the lines lose one indent. Outside a block Tab keeps its meaning. */
+function indentEdit(text: string, start: number, end: number, out: boolean): TextEdit | null {
+  const first = lineOf(text, start);
+  // A selection that ends at the start of a line leaves that line out.
+  const last = lineOf(text, end > start && text[end - 1] === "\n" ? end - 1 : end);
+  const code = codeIn(text);
+  for (let line = first; line <= last; line++) if (code.get(line) !== "code") return null;
+  if (!out && !text.slice(start, end).includes("\n")) return { from: start, to: end, insert: INDENT, selStart: start + INDENT.length, selEnd: start + INDENT.length };
+  const ops: Op[] = [];
+  let at = text.lastIndexOf("\n", start - 1) + 1;
+  for (const line of text.split("\n").slice(first, last + 1)) {
+    const remove = out ? (/^(?:\t| {1,2})/.exec(line)?.[0].length ?? 0) : 0;
+    if (out ? remove : line.trim()) ops.push({ at, remove, insert: out ? "" : INDENT });
+    at += line.length + 1;
+  }
+  if (!ops.length) return { from: start, to: start, insert: "", selStart: start, selEnd: end };
+  return { ...applyOps(text, ops), selStart: moved(start, ops, false), selEnd: moved(end, ops, true) };
 }
 
 // --- the text field ------------------------------------------------------------------------
@@ -195,6 +270,8 @@ interface Commands {
 /** Makes `edit` in `field` as one step of its own undo, through the browser's insertText
  * command; where that is missing, it makes the edit without that step (ADR-6HVZZK1N). */
 export function applyEdit(field: Field, edit: TextEdit, commands: Commands): void {
+  // An edit that changes nothing only keeps the key from its usual meaning.
+  if (edit.from === edit.to && !edit.insert) return;
   field.setSelectionRange(edit.from, edit.to);
   const exec = commands.execCommand?.bind(commands);
   const done = exec ? (edit.insert ? exec("insertText", false, edit.insert) : exec("delete")) : false;

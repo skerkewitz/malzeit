@@ -136,7 +136,7 @@ class CanvasPainter implements Painter {
   text(block: TextBlock): void {
     const { ctx } = this;
     this.clipped(block.within);
-    ctx.font = fontFor(block.size);
+    ctx.font = fontFor(block.size, { family: block.family });
     if (block.centred) ctx.textAlign = "center";
     ctx.textBaseline = "top";
     ctx.fillStyle = block.color;
@@ -148,8 +148,8 @@ class CanvasPainter implements Painter {
     const { ctx } = this;
     this.clipped(within);
     ctx.textBaseline = "top";
-    ctx.fillStyle = color;
     for (const run of runs) {
+      ctx.fillStyle = run.color ?? color;
       const font = fontFor(run.size, run.font);
       if (ctx.font !== font) ctx.font = font;
       ctx.fillText(run.text, run.x, run.top + HALF_LEADING * run.size);

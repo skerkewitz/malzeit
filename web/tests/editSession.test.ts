@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Change, Op } from "../src/engine/board";
 import { EditSession } from "../src/engine/editSession";
 import type { BoardObject, ImageObject } from "../src/engine/types";
 import { box, measure } from "./fakeToolContext";
@@ -52,5 +53,39 @@ describe("EditSession", () => {
     expect(edit.object("image")).toBeNull();
     expect(edit.change({ ...image, name: "x" })).toBe(false);
     expect(edit.end()).toBeNull();
+  });
+
+  const move = (before: BoardObject, by: number): Change => ({ before, after: { ...before, x: (before as ImageObject).x + by } as BoardObject });
+
+  it("gives what it did before another change of the object, and goes on from there", () => {
+    const objects: BoardObject[] = [image, arrow];
+    const edit = new EditSession(objects, measure);
+    edit.begin("i");
+    edit.change({ ...image, w: 200 });
+    const [wide, stuck] = objects;
+    const change = move(wide, 50);
+    objects[0] = change.after;
+    const op: Op = { kind: "update", items: [change] };
+    expect(edit.split(op, (o) => ({ ...o, name: "typed" }) as BoardObject)).toEqual({
+      kind: "update",
+      items: [
+        { before: image, after: { ...wide, name: "typed" } },
+        { before: arrow, after: stuck },
+      ],
+    });
+    expect(edit.id).toBe("i");
+    expect(edit.end()).toBeNull();
+  });
+
+  it("splits off only what was still to come, or nothing, also before the object is removed", () => {
+    const objects: BoardObject[] = [image];
+    const edit = new EditSession(objects, measure);
+    const op: Op = { kind: "batch", ops: [{ kind: "remove", items: [{ object: image, index: 0 }] }] };
+    expect(edit.split(op, (o) => o)).toBeNull();
+    edit.begin("i");
+    objects.length = 0;
+    expect(edit.split(op, (o) => o)).toBeNull();
+    const typed = { ...image, name: "typed" };
+    expect(edit.split(op, () => typed)).toEqual({ kind: "update", items: [{ before: image, after: typed }] });
   });
 });

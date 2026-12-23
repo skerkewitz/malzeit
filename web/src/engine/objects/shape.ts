@@ -2,12 +2,12 @@
 // kinds).
 import { colorIn, opacityOf, opaque } from "../color";
 import { around, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
-import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, isFilled, isFormMeaning, isShapeKind, shapeFormatted, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout } from "../shapes";
+import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isShapeKind, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout } from "../shapes";
 import type { Painter } from "../painter";
 import { drawRich, type PlacedText } from "../richText";
 import { LINE_HEIGHT } from "../text";
 import type { ShapeObject } from "../types";
-import { boxIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
+import { boxIn, cutCodeIn, fontIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 /** The box of `o` with its text, which may stick out at the top and bottom and, a long word, at the
@@ -25,8 +25,8 @@ function drawWords(painter: Painter, o: ShapeObject, text: PlacedText | ShapeTex
     return;
   }
   const { size, lines, top, area } = text;
-  if (alignOf(o) === "left") painter.text({ lines, x: area.x, top, size, color });
-  else painter.text({ lines, x: area.x + area.w / 2, top, size, color, centred: true });
+  if (alignOf(o) === "left") painter.text({ lines, x: area.x, top, size, family: o.font, color });
+  else painter.text({ lines, x: area.x + area.w / 2, top, size, family: o.font, color, centred: true });
 }
 
 export const shape: ObjectDefinition<ShapeObject> = {
@@ -43,8 +43,10 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const box = boxIn(raw, true);
     const kept = keptIn(raw);
     const marked = markdownIn(raw);
-    if (!line || !box || !kept || !marked || !isShapeKind(kind)) return null;
-    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked };
+    const cut = cutCodeIn(raw);
+    const font = fontIn(raw);
+    if (!line || !box || !kept || !marked || !cut || !font || !isShapeKind(kind)) return null;
+    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked, ...cut, ...font };
     const { meaning, fill, outline, text, textColor, textSize, fit, textAlign } = raw;
     const radius = old && raw.radius === undefined ? cornerRadius(box.w, box.h) : checkedCorners(raw.radius);
     if (radius === null) return null;
@@ -130,5 +132,6 @@ export const shape: ObjectDefinition<ShapeObject> = {
   holdsEnds: true,
   keepsRatio: false,
   opens: true,
+  name: (o) => shapeName(entryOf(o)),
   words: (o) => o.text ?? "",
 };

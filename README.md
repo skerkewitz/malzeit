@@ -46,10 +46,12 @@ only your own machine, `--allow-host <name>` for a name the server should answer
 below is for a server that stays up and that a team shares.
 
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
-drag with the left mouse button. A tool stays active until you pick another. While the pen, the
+drag with the left mouse button. After one object, malzeit goes back to Select with the
+new object selected; the pen and the eraser stay active. The lock at the start of the toolbar, or `Q`, keeps every
+tool active until you pick another, for several objects in a row; the browser remembers it. While the pen, the
 shape tool or the connector tool is active, a row below the toolbar shows its choices: six
 colours and a button for all others, the width and the recognition switch for the pen, the shapes, with a meaning and plain, and Line, Arrow
-and the three routes for connectors, with seven words to put on the arrow just drawn. The menu at the
+and the three routes for connectors, with the lock on also seven words to put on the arrow just drawn. The menu at the
 top left opens, saves and exports boards, inserts a legend, explains what shapes mean, starts a new one and shows malzeit's version, next to the board's name; zoom
 undo and the switches for grid and snapping are at the bottom left, and the inspector on the right shows everything about the
 selection.
@@ -62,7 +64,7 @@ selection.
 | `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it, and one drawn to the edge or the name of a frame to the frame; what an end will stick to is highlighted, for the start already before you press. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar |
 | `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, Square or Circle, which draw equal sides without Shift, or one of eight further shapes for flowcharts; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
-| `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do. After an arrow between two objects, one click in the tool's row puts a word on it, such as "calls" or "reads", and Enter opens it for a word of your own; Word in the quick bar does it for any line or arrow. An arrow starts at whoever acts: "Service reads Database" points to the database |
+| `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do. Word in the quick bar puts a word on it, such as "calls" or "reads", and Enter opens it for a word of your own. With the lock on, the words for an arrow between two objects are in the tool's row. An arrow starts at whoever acts: "Service reads Database" points to the database |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note. New notes read Markdown: while writing, Ctrl+B and Ctrl+I mark the selection bold or italic, and Enter in a list starts the next item |
 | `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline. What a click would remove is faint while the pointer is on it |
@@ -104,7 +106,7 @@ near the middle it snaps there unless Ctrl is held. The texts at the ends place 
 the line. All three share the line's colour, a text size and the Markdown switch in the inspector.
 
 Every board is saved in the newest file format, so an older malzeit may refuse a board a newer one saved:
-0.10.0 and older do not open boards of 0.11.0. A newer malzeit opens the boards of every older one.
+0.11.0 and older do not open boards of 0.12.0. A newer malzeit opens the boards of every older one.
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
@@ -115,7 +117,10 @@ connected arrow selects it, and only then does a drag of its line bend it. The m
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
 segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
 so that an elbow can go round something, and lining a segment up with the next parallel one joins
-them. Ctrl+A selects everything that is not locked, Escape selects nothing, and Delete or
+them. Ctrl+A selects everything that is not locked. Select connected, in the inspector and in More, adds everything
+that lines and arrows connect to the selection, so a click on one box and this command select a whole diagram, also
+when another one lies close to it. Only ends that stick to an object count. Locked objects stay out, and of
+a frame that an arrow sticks to only the frame is taken, not what is in it. Escape selects nothing, and Delete or
 Backspace removes the selection. A double-click opens a text, a note or a text of a line or arrow for writing, or the
 source editor of a diagram; on a mind map it opens the mind map editor. Ctrl+C,
 Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and
@@ -176,17 +181,31 @@ bottom of the picker adds the colour, with a name if you type one. Edit palette�
 them out, malzeit's own as well; one button brings those back. Colours you add take the places of the ones
 you take out in the inspector's rows too. What is drawn already keeps its colour, and each change of the palette can be undone.
 
+Text has one of four fonts, which malzeit brings along: Sans, Serif, Mono and Handwritten. New text is in Sans, or in
+the font you picked last. The inspector has them for texts, notes, shapes and connectors, and the quick bar for
+texts. Point at one and the selected objects show in it, only for you, until you pick it. Everyone sees the same lines, whatever
+fonts their computer has. Objects from before malzeit had fonts stay in the system's font, so their lines do not change, until you pick
+one. An exported SVG holds the fonts its text needs.
+
 On a dark note the text is white. Boards
-saved by this version open in malzeit 0.11.0 or later; older versions say that the file is too new.
+saved by this version open in malzeit 0.12.0 or later; older versions say that the file is too new.
 
 The
 width is a track of ten stops from 1 to 24, with the exact width beside it: click or drag to a
 stop, hold Shift for any width in steps of 0.1, or turn the wheel over it, or type a width from 0.5
-to 50. One drag is one change. Text has a size of its own, small, medium or large. While the note tool is active,
+to 50. One drag is one change. Text has a size of its own: 16, 24, 36, 64 or 96, or any from 4 to 400 typed into
+the field beside them. While the note tool is active,
 or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
 green), again with a button for all others; picking one while a note is open recolours that note. Below them, Markdown and Plain
 say whether a note reads its text as Markdown: bold, italic, strikethrough, inline code,
-headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`) and links, aligned left.
+headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`), code blocks, tables and links, aligned left.
+Lines between two lines of three backticks are a code block: monospaced, with their spaces, and with no
+Markdown read in them. A language after the first backticks, as in ` ```java `, gives the code
+colours: `gosu`, `java`, `sql`, `json`, `js` and `ts` are known. The name itself is not shown. In a
+block Enter keeps the indent, and Tab and Shift+Tab change it. Long lines of code wrap; with Cut off
+in the inspector they end at the edge.
+A table is written as on GitHub, with pipes between the cells and a line of hyphens below the header, where
+colons align a column (`:--`, `:-:`, `--:`). Its columns follow their content and wrap where there is no room.
 A link is `[text](address)` or a web address written out (`https://…` or `www.…`); only `http`,
 `https` and `mailto` addresses become links, underlined, and Ctrl+click (Command+click on macOS)
 opens one in a new tab. An SVG export keeps them clickable. The same click on a box of a
@@ -213,7 +232,7 @@ sides and its centre show, and the end snaps to one that is close; hold Ctrl to 
 arrow to the centre points at it from any direction and ends at the outline.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
-colours and the width (a text size for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
+colours and the width (a text size and a font for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
 Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
 Duplicate, Edit text for a shape, note or text (and for each of the three texts of a line or arrow), Edit source for a diagram or Rename for a frame, Group, Ungroup or Remove frame, the four steps in the
 drawing order, Lock, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
@@ -225,13 +244,23 @@ tool other than Select or Lasso, or its objects are deleted.
 `M` adds a Mermaid diagram under the pointer, a flowchart from "Start" to "End", and opens its
 source editor. The diagram button after the tools opens a row of types to start from: flowchart,
 mind map, sequence, state, class and entity relationship. The source editor opens beside the
-diagram, or in the middle when there is no room beside it, and dims the page; move it by its title bar, resize it at its bottom right corner, and close it with
-Close or Escape. The board redraws the diagram shortly after you stop typing. While the source
+diagram, or in the middle when there is no room beside it. Move it by its title bar and resize it at its bottom right corner. The
+board stays usable meanwhile: the wheel zooms, the middle button pans, and the diagram can be moved.
+Escape, Close, a click beside the diagram, another tool and most other actions, such as undo or saving,
+close the editor and keep what you typed. Click a part of the diagram, such as a box or an arrow, to put the
+cursor at its place in the source, or double-click it to open the editor there. The board redraws the diagram shortly after you stop typing. While the source
 has an error, the board keeps the last drawing and the editor shows Mermaid's message with the
 line. The editor numbers the lines, marks the one with the cursor and, in red, the one Mermaid's
 message names, and colours keywords, names, texts, arrows and brackets, also in a diagram inside
-another one. Every diagram type Mermaid offers works, drawn in black and white in the board's font; a
-mind map can have colours.
+another one. While you type, it suggests keywords, arrows and names used in the diagram, each with a
+short explanation: the arrow keys choose, Tab or Enter takes one, Escape closes the list. Ctrl+Space or
+Suggest shows everything that fits at the cursor, such as the brackets for the shapes of a flowchart's box, and
+an empty source offers the diagram types with an example each.
+Every diagram type Mermaid offers works, drawn in the system's font.
+The inspector gives the selected diagrams one of three looks: Board, which new diagrams have, with
+malzeit's colours; Mermaid, with those of Mermaid's website; and Plain, black on white. A diagram
+from an older malzeit is Plain until you change it. To colour a single part, write a style line into
+the source, such as `style A fill:#ffd8a8`; it wins over the look. Copy style takes the look along.
 To arrange a flowchart by hand, choose Convert to shapes in the quick bar's More menu or in the
 inspector: its boxes, arrows and subgraphs are added beside the diagram as shapes, connectors and
 frames, with their texts and colours. The diagram stays, and a message says what could not be taken over.
@@ -271,7 +300,7 @@ brackets, quotes, `<` or `>` in it.
 Drag a node onto another to move it there. The quick bar holds the seven shapes a node can have.
 Mermaid still draws the map and decides where the nodes go, so a main branch can change sides when
 the map grows; the root stays where it is. What you do changes only the lines of the source it is
-about, and comments and settings stay. The inspector colours a mind map by depth or by main branch
+about, and comments and settings stay. The inspector colours a mind map by depth or by main branch, or in Plain not at all,
 and lists the colours in use, to change one by one with the same palette and picker; they are kept in the diagram's source.
 
 Ctrl+V with a picture on the clipboard, such as a screenshot, puts it on the board as an
@@ -371,6 +400,9 @@ example "draw the states of the selection on the board" or "turn the note about 
 Markdown", and everyone in the room sees what it draws. malzeit itself holds no AI
 ([ADR-6HYG7N48](docs/adr/6HYG7N48-a-coding-agent-joins-a-room-from-outside-through-a.md)).
 
+To name one exact object, select it: the inspector shows the first eight characters of its ID beside what it is, and a
+click copies them. Then say "make 3f2a91bc green".
+
 The folder `agent/malzeit-room` in the unpacked zip is all it needs, with Python 3.9 or later. For Claude Code, copy
 it to your skills:
 
@@ -386,13 +418,17 @@ After an upgrade of malzeit copy the folder again: a room refuses a tool that is
 The agent shows as "Claude (AI)" in the row of people. It can take back its own changes, and it leaves when you
 tell it to. Before you use it, know this:
 
-- **The board leaves your machine.** What the agent reads, handwriting and names included, goes to the company that
+- **The board leaves your machine.** What the agent reads and sees, handwriting and names included, goes to the company that
   runs its model. It joins only rooms whose link you give it. Ask the others in the room, and
   at work check that you may.
 - **It can do more than draw.** The tool changes only the board, but the agent runs on your machine with the rights
   you gave it. Anyone in the room can write on the board, also a text meant to mislead an agent. The skill tells it to
   take instructions only from you; that is a rule and no guard, so read what it asks permission for.
-- **It does not see the picture**, only the list of objects. Look at what it drew and tell it what to move.
+- **It sees the board only while somebody has the room open.** To read handwriting or check its own drawing it asks for a
+  picture, which an open malzeit tab in the room draws, also one in the background. A small eye at its avatar shows when it
+  looked, and the avatar's tooltip keeps the time. Nobody is asked first
+  ([ADR-6HZYZN9P](docs/adr/6HZYZN9P-an-agent-sees-a-picture-of-the-board-that-an-open.md)). It does not see what you have
+  selected.
 
 ## Run it as a shared server
 
@@ -617,13 +653,13 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
-| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `check_citations.py`, `check_licences.py`, `package.py`, `lucide_icon.py` (turns a Lucide icon into a line of `web/src/ui/icons.ts`) |
+| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `check_citations.py`, `check_licences.py`, `package.py`, `lucide_icon.py` (turns a Lucide icon into a line of `web/src/ui/icons.ts`), `cut_fonts.py` (makes the fonts in `web/src/engine/fonts/` from their originals) |
 | `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week. The workflows use actions by commit, with the version in a comment; Dependabot moves both |
 | `CLAUDE.md`, `web/CLAUDE.md` | Instructions for the AI agents that write most of the code: the constraints, the layout, how work is done |
 | `.claude/` | Claude Code's part: `settings.json` (commands allowed without a question, a hook that checks the checkout when a session starts) and `skills/`, which holds links to `.agents/skills/` and what `./apmw install` adds |
 | `.agents/` | The OpenSpec skills, where OpenSpec installs them |
 | `apm.yml`, `apm.lock.yaml`, `apmw`, `apmw.cmd`, `apm/` | The agent skills this project uses, installed with `./apmw install`: `apm.yml` names the package by commit, with its version tag in a comment, and `apm.lock.yaml` records what was installed |
-| `LICENSE`, `LICENSE-lucide`, `LICENSE-mermaid`, `LICENSE-packages` | malzeit's licence, that of the Lucide icons it copies, that of Mermaid with what Mermaid itself takes from others, and those of the other packages in the built app |
+| `LICENSE`, `LICENSE-lucide`, `LICENSE-mermaid`, `LICENSE-packages`, `LICENSE-fonts` | malzeit's licence, that of the Lucide icons it copies, that of Mermaid with what Mermaid itself takes from others, those of the other packages in the built app, and those of its fonts |
 | `ruff.toml`, `.editorconfig` | The lint rules for the Python code; indentation and line ends for editors |
 
 ## License
@@ -635,7 +671,13 @@ and its language package, under the MIT licence in `LICENSE-mermaid`. It also ho
 [Svelte](https://svelte.dev), [@noble/hashes](https://github.com/paulmillr/noble-hashes),
 [clsx](https://github.com/lukeed/clsx), [Vite](https://vite.dev) and
 [Rolldown](https://rolldown.rs), all under the MIT licence; their texts are in
-`LICENSE-packages`. The release zip holds all of these files.
+`LICENSE-packages`. Its fonts are cut from [Inter](https://rsms.me/inter/),
+[Source Serif 4](https://github.com/adobe-fonts/source-serif), [JetBrains Mono](https://www.jetbrains.com/lp/mono/) and
+[Shantell Sans](https://shantellsans.com), under the SIL Open Font License 1.1 in `LICENSE-fonts`. The release zip
+holds all of these files.
+
+The fonts are in the repository as the built app uses them, so a build needs no font tools. `dev/cut_fonts.py` made
+them; the comment at its top says how to run it again, for a new version of a font.
 
 A new package in the built app needs its licence text in `LICENSE-packages`, and so does one
 whose licence text changes with an update. `dev/check_licences.py` compares the build with the

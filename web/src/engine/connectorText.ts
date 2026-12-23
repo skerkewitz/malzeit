@@ -3,9 +3,10 @@
 // they go along when it moves, bends or is rerouted, the same on every board (ADR-6HXBF8E1).
 import { corners, pointInLoop, type Box } from "./box";
 import { along, geometryOf, headLength, lengthOf, nearestOn, type ConnectorGeometry } from "./connectorPath";
+import { layoutCache } from "./layoutCache";
 import { formattedText } from "./markdown";
 import { layoutRich, type PlacedText, type RichLayout } from "./richText";
-import type { Measure } from "./text";
+import { inFont, type Measure } from "./text";
 import { blockHeight, wrapText } from "./textLayout";
 import type { ConnectorObject, TextPlace } from "./types";
 
@@ -68,15 +69,16 @@ interface Laid {
 
 /** `text` laid out on its own, as small as it can be; `typed` as in the field, where it is not
  * formatted and has room for the caret. */
-function laidOut(o: ConnectorObject, text: string, typed: boolean, measure: Measure): Laid {
+function laidOut(o: ConnectorObject, text: string, typed: boolean, measureAny: Measure): Laid {
+  const measure = inFont(measureAny, o.font);
   const size = connectorTextSize(o);
   const wrap = WRAP * size;
   const rich = !typed && o.markdown && !ONLY_MARKER.test(text) ? formattedText(text) : null;
   if (rich) {
-    const natural = layoutRich(rich, wrap, Infinity, size, "overflow", measure);
+    const natural = layoutRich(rich, wrap, Infinity, size, "overflow", measure, "left", o.cutCode);
     // A little wider than its widest line, so that rounding does not wrap it again.
     const w = Math.min(wrap, natural.width + 0.01);
-    const layout = layoutRich(rich, w, Infinity, size, "overflow", measure, "center");
+    const layout = layoutRich(rich, w, Infinity, size, "overflow", measure, "center", o.cutCode);
     return { w, h: layout.height, size, lines: [], rich: layout };
   }
   const lines = wrapText(text, wrap, size, measure);
@@ -84,7 +86,7 @@ function laidOut(o: ConnectorObject, text: string, typed: boolean, measure: Meas
   return { w: widest, h: blockHeight(lines.length, size), size, lines, rich: null };
 }
 
-const layouts = new WeakMap<ConnectorObject, Map<TextPlace, Laid>>();
+const layouts = layoutCache<ConnectorObject, Map<TextPlace, Laid>>();
 
 /** laidOut for a text the connector holds, kept per object, as a changed one is a new object. */
 function heldLayout(o: ConnectorObject, place: TextPlace, text: string, measure: Measure): Laid {
@@ -278,9 +280,9 @@ function placesAround(wanted: number, length: number): number[] {
   return out;
 }
 
-function labelled(place: TextPlace, laid: Laid, box: Box, inLine: boolean): ConnectorLabel {
+function labelled(o: ConnectorObject, place: TextPlace, laid: Laid, box: Box, inLine: boolean): ConnectorLabel {
   const { size, lines, rich } = laid;
-  return { place, box, size, lines, formatted: rich && { layout: rich, x: box.x, top: box.y }, inLine };
+  return { place, box, size, lines, formatted: rich && { layout: rich, family: o.font, x: box.x, top: box.y }, inLine };
 }
 
 function placedTexts(o: ConnectorObject, geometry: ConnectorGeometry, measure: Measure, writing: Writing | null): ConnectorTexts {
@@ -300,18 +302,18 @@ function placedTexts(o: ConnectorObject, geometry: ConnectorGeometry, measure: M
     const at = gapAt(way, wanted, w, h);
     const box = at === null ? besideAt(way, placesAround(wanted, length), w, h, []) : around(along(geometry.path, at), w, h);
     if (at !== null) line = outsideOf(geometry.line, widened(box, way.pad));
-    labels.push(labelled("text", middle, box, at !== null));
+    labels.push(labelled(o, "text", middle, box, at !== null));
   }
   for (const [place, which] of [["startText", "start"], ["endText", "end"]] as const) {
     const text = laid(place);
     if (!text) continue;
     const box = besideAt(way, endPlaces(way, which, text.w, text.h), text.w, text.h, labels.map((l) => widened(l.box, GAP)));
-    labels.push(labelled(place, text, box, false));
+    labels.push(labelled(o, place, text, box, false));
   }
   return { line, labels };
 }
 
-const placed = new WeakMap<ConnectorGeometry, ConnectorTexts>();
+const placed = layoutCache<ConnectorGeometry, ConnectorTexts>();
 
 /** The texts of `o` where they lie, and what they leave of its line; `writing` is one that is open
  * in a field, laid out as typed. */

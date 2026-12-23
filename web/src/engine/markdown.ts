@@ -2,14 +2,21 @@
 // "Marks inside a line" and "Headings and lists"; ADR-6HVXRQRS). Written here rather than taken from a library: it reads
 // only the marks a note shows, and nothing is loaded from outside (ADR-6HK9Y204). Each typed
 // line stays a line of its own, as in the note's plain text: a note is too small for Markdown's
-// paragraphs that join lines. Links are read too, and only to addresses that allowedLink lets
+// paragraphs that join lines. Only a block that is found first takes several lines: a code block
+// between its fences ("Code blocks"; ADR-6HZYVT2K) and a table (markdownTable.ts; "Tables"). Links are read too, and only to addresses that allowedLink lets
 // through (formatted-text spec, "Links in formatted text" and "Allowed addresses").
+import { cellTexts, tableAt, type TypedTable } from "./markdownTable";
 import { splitLines } from "./text";
 import type { Block, Marker, RichText, Span, SpanStyle } from "./richText";
 
 const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 const ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])(?:[ \t]+(.*))?$/;
 const CHECK = /^\[([ xX])\](?:[ \t]+(.*))?$/;
+/** The line that opens a code block: three backticks or more, then the language, without a backtick
+ * after them, which would be inline code. */
+const FENCE = /^([ \t]*)(`{3,})([^`]*)$/;
+/** How far apart the places are that a tab in code goes to, in characters. */
+const TAB = 4;
 /** Characters a backslash makes literal, as in CommonMark. */
 const ESCAPABLE = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
 const SPACE = /\s/;
@@ -29,8 +36,9 @@ const SCHEMES = new Set(["http:", "https:", "mailto:"]);
  * off (ADR-6HWXVPPZ). */
 export function formattedText(text: string): RichText | null {
   const rich = parseMarkdown(text);
-  const plain = rich.blocks.every((b) => b.kind === "paragraph" && b.spans.every((s) => Object.keys(s).length === 1));
-  return plain && rich.blocks.map((b) => b.spans.map((s) => s.text).join("")).join("\n") === splitLines(text).join("\n") ? null : rich;
+  const typed = splitLines(text);
+  const plain = rich.blocks.every((b) => b.kind === "paragraph" && b.spans.every((s) => Object.keys(s).length === 1) && b.spans.map((s) => s.text).join("") === typed[b.line]);
+  return plain ? null : rich;
 }
 
 /** The address `address` as it is opened, when it is a web or mail address; otherwise null. */
@@ -46,12 +54,92 @@ export function allowedLink(address: string): string | null {
   return url.href;
 }
 
-/** The blocks of `text`, one per typed line. */
+/** A code block in the text as typed. */
+interface Fenced {
+  /** The line of the opening fence. */
+  from: number;
+  /** The line of the closing fence, or the number of lines when it is missing: the block then goes
+   * to the end of the text. */
+  to: number;
+  /** The first word after the opening fence, or "". */
+  language: string;
+  /** How far the opening fence is indented; the code loses as much. */
+  indent: number;
+}
+
+/** The code blocks in `lines`. A closing fence has at least as many backticks as the opening one,
+ * nothing after them, and is indented at most three spaces more, as in CommonMark. */
+export function fencedIn(lines: readonly string[]): Fenced[] {
+  const found: Fenced[] = [];
+  for (let from = 0; from < lines.length; from++) {
+    const open = FENCE.exec(lines[from]);
+    if (!open) continue;
+    const indent = widthOf(open[1]);
+    let to = from + 1;
+    for (; to < lines.length; to++) {
+      const close = FENCE.exec(lines[to]);
+      if (close && close[3].trim() === "" && close[2].length >= open[2].length && widthOf(close[1]) <= indent + 3) break;
+    }
+    found.push({ from, to, language: open[3].trim().split(/\s+/)[0], indent });
+    from = to;
+  }
+  return found;
+}
+
+/** The tables in `lines`, whose code blocks are `fenced`. */
+export function tablesIn(lines: readonly string[], fenced: readonly Fenced[]): TypedTable[] {
+  const found: TypedTable[] = [];
+  let start = 0;
+  for (const { from: end, to } of [...fenced, { from: lines.length, to: lines.length }]) {
+    for (let line = start; line < end; line++) {
+      const table = tableAt(lines, line, end, (l) => HEADING.test(l) || ITEM.test(l));
+      if (!table) continue;
+      found.push(table);
+      line = table.to - 1;
+    }
+    start = to + 1;
+  }
+  return found;
+}
+
+/** Whether `text` has a code block. */
+export const hasCodeBlock = (text: string): boolean => text.includes("```") && fencedIn(splitLines(text)).length > 0;
+
+/** A line of code with its tabs as spaces, since the canvas knows no tab, and without the first
+ * `indent` spaces. */
+function codeLine(source: string, indent: number): string {
+  let line = "";
+  for (const c of source) line += c === "\t" ? " ".repeat(TAB - (line.length % TAB)) : c;
+  return line.slice(Math.min(indent, /^ */.exec(line)![0].length));
+}
+
+/** The blocks of `text`: a code block for the lines between two fences, a table for its rows, one for
+ * each other line. */
 export function parseMarkdown(text: string): RichText {
   const blocks: Block[] = [];
+  const lines = splitLines(text);
+  const fenced = fencedIn(lines);
+  const tables = tablesIn(lines, fenced);
   // The indents of the list levels open above this line, the outermost first.
   let levels: number[] = [];
-  text.split(/\r\n|\r|\n/).forEach((source, line) => {
+  for (let line = 0; line < lines.length; line++) {
+    const source = lines[line];
+    if (fenced[0]?.from === line) {
+      const { to, language, indent } = fenced.shift()!;
+      blocks.push({ kind: "code", line, language, lines: lines.slice(line + 1, to).map((l) => codeLine(l, indent)) });
+      levels = [];
+      line = to;
+      continue;
+    }
+    if (tables[0]?.from === line) {
+      const { to, aligns } = tables.shift()!;
+      const typed = lines.slice(line, to);
+      const rows = typed.filter((_, i) => i !== 1).map((l) => cellTexts(l).slice(0, aligns.length).map(parseInline));
+      blocks.push({ kind: "table", line, aligns, rows, typed });
+      levels = [];
+      line = to - 1;
+      continue;
+    }
     const item = ITEM.exec(source);
     if (item) {
       const indent = widthOf(item[1]);
@@ -59,20 +147,20 @@ export function parseMarkdown(text: string): RichText {
       if (!levels.length || indent > levels[levels.length - 1]) levels.push(indent);
       const { marker, rest } = markerOf(item[2], item[3] ?? "");
       blocks.push({ kind: "item", line, depth: levels.length - 1, marker, spans: parseInline(rest) });
-      return;
+      continue;
     }
     levels = [];
     const heading = HEADING.exec(source);
     if (heading) blocks.push({ kind: "heading", line, level: heading[1].length, spans: parseInline(heading[2] ?? "") });
     else blocks.push({ kind: "paragraph", line, spans: parseInline(source) });
-  });
+  }
   return { blocks };
 }
 
 /** The width of leading white space, a tab taking four. */
 function widthOf(indent: string): number {
   let width = 0;
-  for (const c of indent) width += c === "\t" ? 4 : 1;
+  for (const c of indent) width += c === "\t" ? TAB : 1;
   return width;
 }
 

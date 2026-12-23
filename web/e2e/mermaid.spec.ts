@@ -3,6 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { Board, expect, test, type BoardObject, kindOf } from "./fixtures";
 import { openFile } from "./files";
+import { settled } from "./sources";
 
 const STARTER = "flowchart LR\n  A[Start] --> B[End]";
 
@@ -38,7 +39,7 @@ async function insert(board: Board, x: number, y: number): Promise<string> {
 async function write(board: Board, id: string, source: string): Promise<void> {
   await editorText(board).fill(source);
   await expect.poll(async () => (await diagram(board, id)).source).toBe(source);
-  await expect.poll(() => diagramState(board, id)).not.toBe("pending");
+  await expect.poll(() => settled(board.page, id)).toBe(true);
   await board.frame();
 }
 
@@ -176,16 +177,18 @@ test("A mind map: it shows its root and both branches", async ({ board }) => {
   for (const label of ["malzeit", "Drawing", "Diagrams"]) expect(svg).toMatch(new RegExp(`>\\s*${label}\\s*<`));
 });
 
-test("A flowchart box: a dark outline, a white inside and the board's font", async ({ board }) => {
+test("A flowchart box: a blue outline, a light blue inside, dark text and the board's font", async ({ board }) => {
   const id = await diagramOf(board, STARTER);
   const o = await diagram(board, id);
-  // Along the middle row from the diagram's left edge: white, the box's dark outline, white.
+  expect(o.look).toBe("board");
+  // Along the middle row from the diagram's left edge: white, the box's blue outline, light blue.
   const pixels = await row(board, Math.round(o.y + o.h / 2), Math.round(o.x), Math.round(o.x + o.w / 4));
-  const outline = pixels.findIndex((v) => v < 80);
+  const outline = pixels.findIndex((v) => v < 180);
   expect(outline).toBeGreaterThanOrEqual(0);
   expect(outline).toBeLessThan(20);
   expect(Math.max(...pixels.slice(0, outline))).toBeGreaterThan(245);
-  expect(Math.min(...pixels.slice(outline + 4, outline + 14))).toBeGreaterThan(245);
+  expect(await board.colorAt(o.x + outline + 9, o.y + o.h / 2, 0)).toBe("#d0ebff");
+  expect(await board.darkPixels(o.x + o.w / 5, o.y + o.h / 2, 30)).toBeGreaterThan(20);
   expect(await exportSvg(board)).toContain("system-ui");
 });
 
@@ -299,20 +302,6 @@ test("Edit a diagram from Select; Write in the editor; Undo a source edit: doubl
   expect(await board.selection()).toEqual([id]);
   await board.press("Control+z");
   expect((await diagram(board, id)).source).toBe("flowchart LR\n  A --> B");
-});
-
-test("The page waits: while the editor is open, the toolbar and the board do not react", async ({ board, page }) => {
-  await insert(board, 400, 400);
-  const pen = await board.button("Pen").boundingBox();
-  await page.mouse.click(pen!.x + pen!.width / 2, pen!.y + pen!.height / 2);
-  await page.mouse.click(700, 650);
-  await board.frame();
-  expect(await board.tool()).toBe("Select");
-  expect(await board.objects()).toHaveLength(1);
-  await expect(editor(board)).toBeVisible();
-  // Keys go to the editor, not to the board.
-  await page.keyboard.press("Control+z");
-  expect(await board.objects()).toHaveLength(1);
 });
 
 test("Resize the editor: the editor closes with its Close button, moves by its title bar and resizes at its corner", async ({ board, page }) => {

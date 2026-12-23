@@ -12,7 +12,10 @@ const FRONT = /^(\s*---[ \t]*\n)([\s\S]*?)(\n?---[ \t]*(?:\n|$))/;
 const DIRECTIVES = /%%\{[\s\S]*?\}%%/g;
 
 /** The first keyword of `source` after settings, directives and comments, which says its type. */
-const keywordOf = (source: string) => /^\s*(?:%%[^\n]*\n\s*)*([\w-]+)/.exec(source.replace(FRONT, "").replace(DIRECTIVES, ""))?.[1];
+export const keywordOf = (source: string) => /^\s*(?:%%[^\n]*\n\s*)*([\w-]+)/.exec(source.replace(FRONT, "").replace(DIRECTIVES, ""))?.[1];
+
+/** The word that says which type of diagram `source` is, or "" when there is none. */
+export const diagramKeyword = (source: string): string => keywordOf(source.replace(/\r\n?/g, "\n")) ?? "";
 
 /** Whether `source` is a mind map. */
 export function isMindmap(source: string): boolean {
@@ -109,6 +112,13 @@ export function canSetColors(source: string): boolean {
   return [["config"], COLOR_BY.slice(0, 2), VARIABLES].every((path) => setting(source, path) === "");
 }
 
+/** What the map of `source` in `look` is coloured by: what the source asks for, else nothing in Plain, and the
+ * main branches in the other looks, as Mermaid does. */
+export function shownColors(source: string, look: "board" | "mermaid" | "plain"): MindmapColors {
+  const asked = mindmapColors(source);
+  return asked === "none" && look !== "plain" ? "branch" : asked;
+}
+
 /** What `source` asks to colour by. */
 export function mindmapColors(source: string): MindmapColors {
   const value = canSetColors(source)
@@ -125,6 +135,9 @@ export function setColors(source: string, colors: MindmapColors): string {
 /** malzeit's colours for a mind map: the root's, then those of the levels or main branches.
  * Mermaid has no more and starts again after them. */
 const PALETTE = ["#ffc078", "#a5d8ff", "#b2f2bb", "#ffec99", "#fcc2d7", "#d0bfff", "#99e9f2", "#ffc9c9", "#d8f5a2", "#e9ecef", "#eebefa", "#96f2d7"];
+
+/** The outlines in Mermaid's own look, in the same order; the first is that of the root and the lines. */
+export const MERMAID_LINES = ["#1f2240", "#2dd4bf", "#fb923c", "#22d3ee", "#4ade80", "#a78bfa", "#f87171", "#facc15", "#818cf8", "#a3e635", "#38bdf8", "#fb7185"];
 
 /** Mermaid's names for the colour `slot` of a node and of its text. */
 const fillKey = (slot: number) => (slot === 0 ? "git0" : `cScale${slot}`);
@@ -148,11 +161,11 @@ function plainHex(color: string): string | null {
   return /^#[0-9a-f]{6}$/.test(hex) ? hex : null;
 }
 
-/** The twelve colours in use, as "#rrggbb": the source's own over malzeit's. `hexOf` reads a
+/** The twelve colours in use, as "#rrggbb": the source's own over those of `look`. `hexOf` reads a
  * colour written another way, such as "teal". */
-export function mindmapPalette(source: string, hexOf: (color: string) => string | null = plainHex): string[] {
+export function mindmapPalette(source: string, hexOf: (color: string) => string | null = plainHex, look: "board" | "mermaid" | "plain" = "plain"): string[] {
   const own = ownColors(source);
-  return PALETTE.map((fallback, slot) => {
+  return (look === "mermaid" ? MERMAID_LINES : PALETTE).map((fallback, slot) => {
     const color = own[fillKey(slot)];
     return (color && (plainHex(color) ?? hexOf(color))) || fallback;
   });

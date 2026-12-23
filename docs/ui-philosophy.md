@@ -45,6 +45,11 @@ The version is the menu's last item, with the longer one on the server's page `/
 way: `L` and `A` pick it with Line or Arrow, and it shows the one last chosen.
 The toolbar stays short, and a sketch that needs many boxes of one kind needs one choice.
 
+**Back to Select, unless the lock is on.** After one object the next step is mostly to move or change
+it, so a tool goes back to Select with the new object selected. The pen and the eraser stay. The lock is
+for several objects in a row. It stands first in the toolbar, apart from the tools, because it is about
+all of them (ADR-6HZZWB72).
+
 **The active tool's choices in a row below the toolbar.** While the pen, the shape tool or the
 connector tool is active, a second row hangs centred below the toolbar, in the look of a
 floating panel, with that tool's choices all visible: the shapes; Line, Arrow, the three
@@ -65,7 +70,8 @@ what it stands for, the same sentence as in the help and in a legend. That of a 
 means in a flowchart, which the board does not hold it to.
 
 The words in the connector tool's row are the one part that is about an object already drawn: a click
-puts a word on the arrow drawn last. They are grey while there is none, so that nothing moves when they
+puts a word on the arrow drawn last. They are there only while the lock is on; without it the new arrow is
+selected, and its quick bar has them under Word. They are grey while there is none, so that nothing moves when they
 can be used, and grey words still have a tooltip, which says what to do first. They stand there and
 not beside the arrow, where they would lie over the drawing and in the way of the next arrow
 (ADR-6HXDHHVG). They are not in the inspector's tool section. An offer that follows an action goes into a
@@ -89,7 +95,10 @@ note's quick bar keeps the note colours side by side too: that bar is short, and
 is what is changed most often. The width is a button too, showing
 the width as a line; it opens the width control, a track of ten stops with the exact width beside
 it, which stays open for several tries and closes on Escape or a press elsewhere. The inspector shows
-the same control in its Width row, so one control sets a width everywhere; a popover beside the
+the same control in its Width row, so one control sets a width everywhere. The text size works the same way:
+its button shows the number, and its control has five sizes and a field for any other. Sizes are called by
+their number, since one between the five has no name. The fonts are four buttons, each name in its own font,
+and pointing at one shows it on the selection, as pointing at a colour does. A popover beside the
 selection is for things that stay open, such as an image's details.
 
 **Show the keys.** Every tool button shows its key, and the menus show the keys of their items.
@@ -101,7 +110,12 @@ the panels: colour would look like a state.
 
 **Never cover what is being edited.** The quick bar goes above the selection, below it when
 there is no room above, and inside the board in any case. Popovers and the Mermaid source
-editor open beside their object, to the right, else the left, else below. While something is
+editor open beside their object, to the right, else the left, else below. The source editor leaves
+the board usable: a click beside its diagram or another tool closes it, as with the mind map editor, and
+the text is kept (ADR-6HZZE9HR). After a click on the diagram or on a button the keys go on into its text, so that no
+letter picks a tool by accident. A click on a part of the diagram puts the cursor at its source. Its list of suggestions opens only to finish a word, never
+covers the line being written, and marks no name in advance, so that Enter does not replace a new name with an old one.
+While something is
 drawn, moved, written or the board is panned, the quick bar hides. The quick bar shows only with
 Select and Lasso, which have no row, so it never ends up under the active tool's row.
 
@@ -111,25 +125,56 @@ the app's, not the board's: exports are white or transparent. The controls aroun
 grey and flat, in one look shared through the custom properties in `web/src/ui/global.css`;
 the dialogs share its `.ui-dialog` class as well, and a floating panel `.ui-panel`.
 Nothing is coloured to draw attention: Share is a plain button in the inspector's header, not
-a call to action. Colour on the controls means a state, such as the active tool or a pinned
+a call to action. That a coding agent looked at the board shows as a small eye at its avatar, which goes by itself; the
+avatar's tooltip keeps the time. Colour on the controls means a state, such as the active tool or a pinned
 panel. The text in the Mermaid source editor is the exception: its colours tell keywords, names
 and arrows apart (ADR-6HXBGJKS).
 
 **Two views of the same object: the inspector is the full one, the quick bar the short one.**
 The inspector shows everything about the selection, or about the next object of the active tool
-when nothing is selected. The quick bar holds what is changed most often, the line colour and the width (the text size for texts) or
+when nothing is selected. The quick bar holds what is changed most often, the line colour and the width (the text size and the font for texts) or
 the note colours, for shapes also their kind and fill, the colour of their text when they have one (and the corners when all are rectangles), for connectors their heads, route and word, and leads to the rest through Details or Edit
-source. The quick bar's colours, width, text size, shape kinds, fills, text colour, corners, image details and diagram source
+source. The quick bar's colours, width, text size, font, shape kinds, fills, text colour, corners, image details and diagram source
 are also in the inspector, where a connector's nine heads stand in rows of five and four, and Delete is also the Delete key, so nothing is reachable only from
-the bar; each item of the More menu is also a key, a button on the bar or in the inspector, or a double-click on the object, except Convert to Mermaid, which is used seldom and only in the menu. A shape's outline style, a connector's line style, the text size of both and a shape's text fit are changed less
-often and are only in the inspector. The inspector's Corners row, below the outline, holds the
+the bar; each item of the More menu is also a key, a button on the bar or in the inspector, or a double-click on the object, except Convert to Mermaid, which is used seldom and only in the menu. A shape's outline style, a connector's line style, the text size and font of both, a note's font and a shape's text fit are changed less
+often and are only in the inspector. The inspector's Corners row, below the shapes, holds the
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
-only four steps. The inspector's shapes stand in two rows of four.
-Keep proportions is a checkbox in a Size section of its own, below the style, since it is shared
-by shapes, images and notes and set seldom; it is not in the quick bar. The Markdown switch,
+only four steps. Select connected is in More and, under the same condition, in the inspector after Align; it has no key. The inspector's shapes stand in two rows of four.
+A diagram's look, three buttons at the top of the inspector's Diagram section, is set seldom and is only there; it shows for any selection with a diagram in it.
+Keep proportions is a checkbox at the end of the group Shape, and for notes and images in a group Size of its own
+at the end, since it is set seldom; it is not in the quick bar. The Markdown switch,
 two buttons Markdown and Plain, is changed seldom and is only in the inspector too: for notes below
-the note colours, for shapes, connectors and texts with their other text settings. There a shape's text
+the note colours, for shapes, connectors and texts with their other text settings. Right below it stand Wrap and Cut off for
+long lines of code, only while something selected shows a code block. There a shape's text
 colour, whose first choice is that of the outline, comes first, and its alignment, left or centre, stands between the text size and the text fit.
+
+**The inspector's settings stand in groups by what they are about.** The groups keep one order for every
+selection and every tool, so that a setting is always looked for in the same place:
+
+| Group | Holds |
+|---|---|
+| Shape | The kinds of shapes, the corners, Keep proportions |
+| Fill | The fill, or a note's colour |
+| Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads |
+| Text | Colour, size, font, alignment, fit, Markdown or plain, long lines of code |
+| Size | Keep proportions of notes and images |
+
+The heading says what a setting is about, so its label is short: Colour under Text, not Text colour. Shapes
+and connectors selected together have one group Outline and line, because one colour and one width are for
+both. A text that has its colour from the outline or the line says so in its own group. A group can be collapsed, and its
+heading then shows its values; that is the only way a setting is hidden, and nothing is until the
+user collapses it. A group of one row has its heading as the row's label and does not collapse. A new setting
+goes into the group of what it changes, after the row it belongs to: one entry in the list `rows` of
+`StyleControls.svelte`, with what the collapsed heading shows of it. The groups are listed in
+`inspectorGroups.svelte.ts`. What is no style of an object, such as Align, Diagram, Image or Frame, has a section of its own
+below the groups.
+
+**The heading says what is selected.** It names one object by its kind, several of one kind by their number,
+and mixed ones as objects, with the kinds in the tooltip. A Mermaid diagram goes by its type with "(Mermaid)", as a
+flowchart can also be drawn with shapes. The start of the ID stands beside the name of one object, small and grey, because
+only few need it: people who tell a coding agent which object they mean. A click copies it. A section below does
+not repeat the name in the heading. The names come from the engine's definition of each type of object, so a new type brings its
+own. A long name takes a second line; the ID and Collapse all keep their places.
 
 **The dots around a shape draw the next one.** A selected shape or note has a dot outside each side, for
 growing a diagram without a change of tool: a click adds a connected copy, a drag a connector. They are on
@@ -141,7 +186,7 @@ at that end, where the hand is, and it goes away with Escape or a press beside i
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
 clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
-arranging (Group, Ungroup or Remove frame, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
+arranging (Select connected when lines or arrows lead to more, Group, Ungroup or Remove frame, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
 on a selection
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
 Delete and Edit source have. Actions on the board rather than on a selection, such as Paste and
@@ -202,8 +247,8 @@ typed into a field are text, not tool keys.
 
 Ask, in this order:
 
-1. **Does it act on the selected objects?** Then it goes into the inspector, in the section of
-   those objects. If people will change it several times in a sketch, it also goes into the quick
+1. **Does it act on the selected objects?** Then it goes into the inspector, a style into its
+   group and anything else into the section of those objects. If people will change it several times in a sketch, it also goes into the quick
    bar, as a button, a small menu or a popover, not as a field.
 2. **Is it a tool, something that makes new objects?** Then it goes into the toolbar with a key.
    Its style for new objects goes into the inspector's tool section; the choices made most
@@ -240,7 +285,8 @@ Build it from the shared components in `web/src/ui/`, so that it behaves like th
   opens below or above, closes on Escape and on a press elsewhere, and moves through a menu's items
   with the arrow keys. With `floating` it lies over the page, for a button inside a panel that would
   cut it off, such as the inspector.
-- `Dialog.svelte` is a modal dialog: its title, its opening and closing, and the answer Escape gives.
+- `Dialog.svelte` is a modal dialog: its title, its opening and closing, and the answer Escape gives. An editor
+  that leaves the page usable, as `SourceEditor.svelte`, is a `<dialog>` that is not modal: its keys are not the board's either.
 
 Every control gets a tooltip, never a `title`: `tip` on a `Button`, and `{@attach tooltip(…)}` from
 `web/src/ui/tooltip.svelte.ts` on what is no button.

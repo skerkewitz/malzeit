@@ -1,6 +1,8 @@
 // The checks of fields from outside that types of objects share (board-files spec, ADR-6HK9Y5RS).
 import type { Box } from "../box";
 import { colorIn } from "../color";
+import { isTextFont } from "../palette";
+import type { TextFont } from "../types";
 
 /** An object from outside of which only the id is checked. */
 export type Raw = Record<string, unknown> & { id: string };
@@ -36,6 +38,18 @@ export function boxIn(raw: Raw, flat = false): Box | null {
 export function markdownIn(raw: Raw): { markdown?: true } | null {
   if (raw.markdown !== undefined && typeof raw.markdown !== "boolean") return null;
   return raw.markdown ? { markdown: true } : {};
+}
+
+/** Whether long lines of code in `raw` are cut off, as markdownIn (ADR-6HZZ24D6). */
+export function cutCodeIn(raw: Raw): { cutCode?: true } | null {
+  if (raw.cutCode !== undefined && typeof raw.cutCode !== "boolean") return null;
+  return raw.cutCode ? { cutCode: true } : {};
+}
+
+/** The font of the text of `raw`, as markdownIn (ADR-6J02RJ9Y). */
+export function fontIn(raw: Raw): { font?: TextFont } | null {
+  if (raw.font === undefined) return {};
+  return isTextFont(raw.font) ? { font: raw.font } : null;
 }
 
 /** Keep proportions as `raw` holds it: `{ keepRatio: true }` when on, `{}` when off, or null for

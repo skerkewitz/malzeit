@@ -6,9 +6,10 @@
   // (ToolRow.svelte), as are the diagram types the Mermaid button opens. Colours and widths are
   // also in the quick bar and the inspector; files in the menu at the top left, zoom, undo and
   // redo at the bottom left.
-  import { TEXT_SIZES, TOOL_KEYS, type Engine, type EngineState, type ShapeEntry, type ToolName } from "../engine";
+  import { TOOL_KEYS, type Engine, type EngineState, type ShapeEntry, type ToolName } from "../engine";
   import Button from "./Button.svelte";
   import type { IconName } from "./icons";
+  import { KEYS } from "./keys";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
   import { colorName, kindIcon, KINDS, nameOf, noteFills } from "./styleLists";
 
@@ -56,13 +57,12 @@
 
   /** The small arrows beside the tools that have a row of choices. */
   const chooserOf: Partial<Record<ToolName, string>> = { pen: "Choose the pen", shape: "Choose the shape", arrow: "Choose the connector" };
-  const nameIn = (list: readonly { value: string | number; name: string }[], value: string | number) => list.find((c) => c.value === value)?.name;
   /** What the tool draws next, for its tooltip: the shape, Line or Arrow, the colour and width. */
   function settingOf(name: ToolName): string | undefined {
     if (name === "shape") return nameOf(KINDS, state.shapeKind);
     if (name === "arrow") return state.connectorKind === "line" ? "Line" : "Arrow";
     if (name === "pen") return [colorName(state.color), `width ${state.width}`].filter(Boolean).join(", ");
-    if (name === "text") return [colorName(state.color), nameIn(TEXT_SIZES, state.textSize)?.toLowerCase()].filter(Boolean).join(", ");
+    if (name === "text") return [colorName(state.color), `size ${state.textSize}`].filter(Boolean).join(", ");
     if (name === "note") return colorName(state.noteColor, noteFills());
     return undefined;
   }
@@ -79,6 +79,18 @@
 </script>
 
 <div class="toolbar ui-panel" role="toolbar" aria-label="Drawing tools">
+  <!-- Not a tool: whether the others stay active after use (tool-selection spec, "Keep the tool"). -->
+  <Button
+    class="keep"
+    tip={{ label: "Keep the tool", key: KEYS.keepTool, detail: state.keepTool ? "On: a tool stays until you pick another" : "Off: back to Select after each object. Pen and eraser always stay" }}
+    icon={state.keepTool ? "lock" : "unlock"}
+    iconSize={18}
+    aria-pressed={state.keepTool}
+    onclick={() => engine.setKeepTool(!state.keepTool)}
+  >
+    <span class="key" aria-hidden="true">{KEYS.keepTool}</span>
+  </Button>
+  <span class="divider"></span>
   {#each groups as group, i (i)}
     {#if i > 0}<span class="divider"></span>{/if}
     {#each group as tool (tool.name)}
@@ -123,7 +135,7 @@
     padding: 4px;
   }
 
-  .toolbar :global(:is(.tool, .chooser)) {
+  .toolbar :global(:is(.tool, .keep, .chooser)) {
     position: relative;
     display: grid;
     place-items: center;
@@ -136,7 +148,7 @@
     cursor: pointer;
   }
 
-  .toolbar :global(.tool) {
+  .toolbar :global(:is(.tool, .keep)) {
     width: 32px;
   }
 
@@ -147,11 +159,11 @@
     color: var(--ui-text-2);
   }
 
-  .toolbar :global(:is(.tool, .chooser):hover) {
+  .toolbar :global(:is(.tool, .keep, .chooser):hover) {
     background: var(--ui-hover);
   }
 
-  .toolbar :global(.tool[aria-pressed="true"]) {
+  .toolbar :global(:is(.tool, .keep)[aria-pressed="true"]) {
     background: var(--ui-accent-soft);
     color: var(--ui-accent);
   }
@@ -165,7 +177,7 @@
     font: var(--ui-key-font);
   }
 
-  :global(.tool[aria-pressed="true"]) .key {
+  :global(:is(.tool, .keep)[aria-pressed="true"]) .key {
     color: var(--ui-accent);
   }
 

@@ -20,7 +20,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LICENCES = ["LICENSE", "LICENSE-lucide", "LICENSE-mermaid", "LICENSE-packages"]
+LICENCES = ["LICENSE", "LICENSE-fonts", "LICENSE-lucide", "LICENSE-mermaid", "LICENSE-packages"]
 FILES = ["malzeit.sh", "malzeit.cmd", "README.md", *LICENCES, "server/run.py"]
 # The build's list of the packages in it, which only dev/check_licences.py reads.
 PACKAGE_LIST = "packages.json"

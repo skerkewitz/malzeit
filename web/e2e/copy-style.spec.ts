@@ -3,7 +3,7 @@
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 import { pastePicture } from "./pictures";
 
-test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+test.use({ permissions: ["clipboard-read", "clipboard-write"], keepTool: false });
 
 const RED = "#e03131";
 const BLACK = "#1e1e1e";
@@ -95,17 +95,17 @@ test("Nothing to copy; Nothing copied yet: a notice says so", async ({ board }) 
   await expect(notice(board)).toContainText("no style to copy");
 });
 
-test("Nothing fits: a note's style leaves an arrow unchanged", async ({ board }) => {
+test("Nothing fits: a note's style leaves a pen stroke unchanged", async ({ board }) => {
   await board.press("n");
   await board.click(300, 500);
   await board.press("Escape");
   await board.press("Control+a");
   await board.press("Control+Shift+c");
-  const arrow = await draw(board, "a", [300, 200, 600, 200], "Black", 3);
+  const stroke = await draw(board, "p", [300, 200, 600, 200], "Black", 3);
   await board.click(400, 200);
   await board.press("Control+Shift+v");
   await expect(notice(board)).toContainText("Nothing of the copied style fits");
-  expect(await at(board, arrow)).toEqual(arrow);
+  expect(await at(board, stroke)).toEqual(stroke);
 });
 
 test("In a text: Ctrl+Shift+V while writing pastes text and no style", async ({ board, page }) => {

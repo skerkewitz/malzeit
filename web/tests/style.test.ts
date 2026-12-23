@@ -21,7 +21,7 @@ describe("style", () => {
   });
 
   it("starts with black, medium and a yellow note that reads Markdown", () => {
-    expect(DEFAULT_STYLE).toEqual({ textSize: 24, color: "#1e1e1e", width: 3, noteColor: "#ffec99", noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
+    expect(DEFAULT_STYLE).toEqual({ textSize: 24, font: "sans", color: "#1e1e1e", width: 3, noteColor: "#ffec99", noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
   });
 
 });
@@ -111,9 +111,13 @@ describe("recoloured and rewidened (drawing-style spec, 'Style applies to the se
     expect(rewidened(rect, NaN)).toBe(rect);
   });
 
-  it("gives a text one of the text sizes", () => {
+  it("gives a text any size, in tenths and within the limits", () => {
     expect(retextSized(text, 36)).toMatchObject({ size: 36 });
-    expect(retextSized(text, 30)).toBe(text);
+    expect(retextSized(text, 30.26)).toMatchObject({ size: 30.3 });
+    expect(retextSized(text, 0)).toMatchObject({ size: 4 });
+    expect(retextSized(text, 1000)).toMatchObject({ size: 400 });
+    expect(retextSized(text, NaN)).toBe(text);
+    expect(retextSized(note, 36)).toBe(note);
   });
 });
 
@@ -166,7 +170,7 @@ describe("shape styles (drawing-style and shape-tools specs)", () => {
   it("sets a shape's text size and fit, the defaults by leaving them out", () => {
     expect(retextSized(rect, 36)).toEqual({ ...rect, textSize: 36 });
     expect(retextSized({ ...rect, textSize: 36 } as BoardObject, 24)).toEqual(rect);
-    expect(retextSized(rect, 30)).toBe(rect);
+    expect(retextSized(rect, 30)).toEqual({ ...rect, textSize: 30 });
     expect(refitted(rect, "grow")).toEqual({ ...rect, fit: "grow" });
     expect(refitted({ ...rect, fit: "grow" } as BoardObject, "shrink")).toEqual(rect);
   });

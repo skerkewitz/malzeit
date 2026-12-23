@@ -6,7 +6,7 @@ const TOOLS = ["Select", "Lasso", "Pen", "Shape", "Connector", "Text", "Note", "
 test("Toolbar on load: the nine tools with their keys, the shape button showing a rectangle, the connector button an arrow, the pen pressed", async ({ board }) => {
   for (const [name, key] of TOOLS.map((t, i) => [t, "VSPRATNFE"[i]])) {
     // The second line says what the tool draws next.
-    const setting = { Pen: " Black, width 3", Shape: " Rectangle", Connector: " Arrow", Text: " Black, medium", Note: " Yellow" }[name] ?? "";
+    const setting = { Pen: " Black, width 3", Shape: " Rectangle", Connector: " Arrow", Text: " Black, size 24", Note: " Yellow" }[name] ?? "";
     expect(await board.tip(board.button(name))).toBe(`${name} [${key}]${setting}`);
   }
   expect(await board.tool()).toBe("Pen");
@@ -28,7 +28,7 @@ test("Keys on the buttons: each tool shows its key", async ({ board }) => {
 
 test("Only tools in the toolbar: no colours, widths, file, room or undo buttons", async ({ board }) => {
   const names = await board.toolbar().getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  expect(names).toEqual([...TOOLS.slice(0, 3), "Choose the pen", "Shape", "Choose the shape", "Connector", "Choose the connector", ...TOOLS.slice(5), "Mermaid diagram", "Choose the diagram type", "Recognise shapes"]);
+  expect(names).toEqual(["Keep the tool", ...TOOLS.slice(0, 3), "Choose the pen", "Shape", "Choose the shape", "Connector", "Choose the connector", ...TOOLS.slice(5), "Mermaid diagram", "Choose the diagram type", "Recognise shapes"]);
 });
 
 test("Pick a tool with the mouse: a click on a tool button picks it", async ({ board }) => {
@@ -76,7 +76,7 @@ test("tool keys do nothing with Ctrl, Alt or Meta, or during a drag", { tag: "@r
   expect(await board.tool()).toBe("Pen");
 });
 
-test("Several rectangles in a row: the tool stays active after drawing", async ({ board }) => {
+test("Several rectangles in a row: with Keep the tool on, the tool stays active after drawing", async ({ board }) => {
   await board.press("r");
   await board.drag([[200, 200], [300, 300]]);
   await board.drag([[400, 200], [500, 300]]);
@@ -129,7 +129,7 @@ test("Switch tools: the style stays", async ({ board }) => {
 test("Large text: it is 36 units high, whatever the width", async ({ board, page }) => {
   await board.width(1.5);
   await board.press("t");
-  await board.style("Large text").click();
+  await board.style("Text size 36").click();
   await board.click(200, 300);
   await page.keyboard.type("Big");
   await board.press("Escape");

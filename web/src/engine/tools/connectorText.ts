@@ -3,6 +3,7 @@
 // shows; the scene draws it with the text typed so far (engine.ts).
 import { toScreen } from "../camera";
 import { connectorTexts, withConnectorText, type Writing } from "../connectorText";
+import { familyOf } from "../text";
 import type { ConnectorObject, TextPlace } from "../types";
 import { EditField } from "./field";
 import { textOf, TextWatch } from "./textWatch";
@@ -87,6 +88,7 @@ export class ConnectorWriter implements Tool {
       width: `${w * view.zoom}px`,
       height: `${Math.ceil(box.h * view.zoom) + 1}px`,
       fontSize: `${size * view.zoom}px`,
+      fontFamily: familyOf({ family: connector.font }),
       color: connector.color,
     });
     // Lines the layout broke must not find room in the field for one more word.

@@ -2,11 +2,12 @@
 // note (sticky-notes spec). While a note is open it is changed on the board directly, and one
 // operation is recorded when it closes, so undo sees one step (design of add-sticky-notes).
 import { toScreen } from "../camera";
+import type { StyleChanges } from "../commands";
 import { newId } from "../ids";
 import { fitNote, noteTextColor, NOTE_PADDING, NOTE_SIZE } from "../note";
 import { snapBox } from "../snap";
-import { remarked } from "../style";
-import { LINE_HEIGHT } from "../text";
+import { refonted, remarked } from "../style";
+import { familyOf, inFont, LINE_HEIGHT } from "../text";
 import type { NoteObject } from "../types";
 import { EditField } from "./field";
 import { NEW_NOTE } from "./pointers";
@@ -36,13 +37,15 @@ export class NoteTool extends WritingTool {
     return this.editing !== null;
   }
 
-  styleChanged(): void {
+  styleChanged(changes: StyleChanges): void {
     // Picking a note colour recolours the open note (spec: "Recolour the open note"), and the
     // Markdown switch turns Markdown on or off for it (formatted-text spec, "Markdown switch").
     const note = this.current();
     if (!note) return;
-    const { noteColor: color, noteMarkdown } = this.ctx.style();
-    const next = remarked({ ...note, color }, noteMarkdown);
+    const { noteColor: color, noteMarkdown, font } = this.ctx.style();
+    let next = remarked({ ...note, color }, noteMarkdown);
+    // Only a font that was picked: a new colour leaves an older note in the system's font.
+    if (changes.font !== undefined) next = refonted(next, font);
     if (JSON.stringify(next) === JSON.stringify(note)) return;
     this.replace(next as NoteObject);
     this.place();
@@ -58,6 +61,7 @@ export class NoteTool extends WritingTool {
     const editing = this.editing;
     if (!editing) return;
     this.editing = null;
+    this.written = editing.id;
     editing.field.close();
     this.ctx.editing.delete(editing.id);
     const note = this.current(editing.id);
@@ -72,7 +76,7 @@ export class NoteTool extends WritingTool {
     const index = this.replace(final);
     // An empty note stays: unlike an empty text, it can be seen.
     if (!original) this.ctx.record({ kind: "add", items: [{ object: final, index }] });
-    else if (final.text !== original.text || final.color !== original.color || final.markdown !== original.markdown) {
+    else if (final.text !== original.text || final.color !== original.color || final.markdown !== original.markdown || final.font !== original.font) {
       this.ctx.record({ kind: "update", items: [{ before: original, after: final }] });
     } else {
       this.ctx.board.showShared(final.id);
@@ -86,7 +90,7 @@ export class NoteTool extends WritingTool {
     const editing = this.editing;
     const note = this.current();
     if (!editing || !note) return;
-    const { size, lines } = fitNote(editing.field.value, note.w, note.h, this.ctx.measure);
+    const { size, lines } = fitNote(editing.field.value, note.w, note.h, inFont(this.ctx.measure, note.font));
     const view = this.ctx.view();
     const blockHeight = lines.length * LINE_HEIGHT * size;
     const [sx, sy] = toScreen(view, note.x + NOTE_PADDING, note.y + (note.h - blockHeight) / 2);
@@ -96,6 +100,7 @@ export class NoteTool extends WritingTool {
       width: `${(note.w - 2 * NOTE_PADDING) * view.zoom}px`,
       height: `${Math.ceil(blockHeight * view.zoom) + 1}px`,
       fontSize: `${size * view.zoom}px`,
+      fontFamily: familyOf({ family: note.font }),
       color: noteTextColor(note),
       // The source of a Markdown note shows aligned left, as its formatted text does.
       textAlign: note.markdown ? "left" : "center",
@@ -123,6 +128,7 @@ export class NoteTool extends WritingTool {
         y: box.y + by.y,
         text: "",
         color: this.ctx.style().noteColor,
+        font: this.ctx.style().font,
       };
       if (this.ctx.style().noteMarkdown) note.markdown = true;
       objects.push(note);

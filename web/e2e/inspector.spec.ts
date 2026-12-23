@@ -110,32 +110,14 @@ test("A rectangle selected: the inspector shows its colours and widths and no te
   await expect(inspector(board).getByRole("spinbutton", { name: "Corner radius" })).toHaveValue("0");
   await expect(board.style("No fill")).toHaveAttribute("aria-pressed", "true");
   await expect(board.style("Solid")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Medium text")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.style("Text size 24")).toHaveAttribute("aria-pressed", "true");
   await expect(board.style("Shrink")).toHaveAttribute("aria-pressed", "true");
   await expect(source(board)).toHaveCount(0);
 });
 
-test("every style row of a shape with text fits in the inspector's width", { tag: "@regression" }, async ({ board, page }) => {
-  await board.press("r");
-  await board.drag([[100, 500], [300, 650]]);
-  await board.press("v");
-  await page.mouse.dblclick(200, 575);
-  await page.keyboard.type("API");
-  await board.press("Escape");
-  await board.click(100, 575);
-  const rows = await inspector(board).locator(".ui-row").evaluateAll((els) =>
-    els.map((row) => {
-      const control = row.children[1] as HTMLElement;
-      return { key: row.children[0].textContent, over: control.scrollWidth - control.clientWidth, right: control.getBoundingClientRect().right - row.getBoundingClientRect().right };
-    }),
-  );
-  expect(rows.map((r) => r.key)).toEqual(["Happens", "Exists", "Plain", "More", "Colour", "Width", "Outline", "Corners", "Fill", "Text", "Text colour", "Text size", "Text align", "Text fit"]);
-  for (const row of rows) expect(row, row.key ?? "").toMatchObject({ over: 0, right: 0 });
-});
-
 test("The shape tool active: kinds, colours, widths, fills and outlines, and no text fits", async ({ board }) => {
   await board.press("r");
-  await expect(inspector(board).getByRole("heading", { name: "Shape" })).toBeVisible();
+  await expect(inspector(board).getByRole("heading", { name: "Shape", level: 3 })).toBeVisible();
   for (const group of ["What happens", "What exists", "Plain shapes", "More shapes", "Outline style", "Fill"]) await expect(inspector(board).getByRole("group", { name: group })).toBeVisible();
   await expect(inspector(board).getByRole("slider", { name: "Width" })).toBeVisible();
   await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");

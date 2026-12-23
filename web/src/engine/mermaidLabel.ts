@@ -22,7 +22,7 @@ const plain = (text: string) => text.replace(SPECIAL, entity);
 /** `text` as a quoted label; read as Markdown when `markdown` is set, as far as Mermaid can show it. */
 export function labelOf(text: string, markdown = false): string {
   const rich = markdown ? formattedText(text) : null;
-  const inside = rich && !isPlain(rich) ? `\`${rich.blocks.map(line).join("<br>")}\`` : plainLines(rich ? textOf(rich) : text);
+  const inside = rich && !isPlain(rich) ? `\`${rich.blocks.flatMap(linesOf).join("<br>")}\`` : plainLines(rich ? textOf(rich) : text);
   // An empty label is an error, a blank is none.
   return `"${inside.replace(DIRECTION, "direction#32;") || " "}"`;
 }
@@ -30,9 +30,9 @@ export function labelOf(text: string, markdown = false): string {
 const plainLines = (text: string) => splitLines(text.trim()).map((l) => plain(l.trim())).join("<br>");
 
 /** Whether nothing in `rich` shows but text, as when Markdown was only escaped. */
-const isPlain = ({ blocks }: RichText) => blocks.every((b) => b.kind === "paragraph" && b.spans.every((s) => !s.bold && !s.italic && !s.strike && !s.link));
+const isPlain = ({ blocks }: RichText) => blocks.every((b) => b.kind === "code" || b.kind === "table" || (b.kind === "paragraph" && b.spans.every((s) => !s.bold && !s.italic && !s.strike && !s.link)));
 
-const textOf = ({ blocks }: RichText) => blocks.map((b) => b.spans.map((s) => s.text).join("")).join("\n");
+const textOf = ({ blocks }: RichText) => blocks.flatMap((b) => (b.kind === "code" ? b.lines : b.kind === "table" ? b.typed : b.spans.map((s) => s.text).join(""))).join("\n");
 
 /** `text` as it is read, without the marks of its Markdown. */
 export function wordsOf(text: string, markdown = false): string {
@@ -40,9 +40,23 @@ export function wordsOf(text: string, markdown = false): string {
   return rich ? textOf(rich) : text;
 }
 
-function line(block: Block): string {
+function linesOf(block: Block): string[] {
+  if (block.kind === "code") return block.lines.map(codeLine);
+  // As typed, so that it is a table again when the flowchart is converted back.
+  if (block.kind === "table") return block.typed.map(codeLine);
   const bold = block.kind === "heading";
-  return startOf(block) + marked(bold ? block.spans.map((s) => ({ ...s, bold: true })) : block.spans);
+  return [startOf(block) + marked(bold ? block.spans.map((s) => ({ ...s, bold: true })) : block.spans)];
+}
+
+/** What makes a line of a Markdown string a heading, a list, a rule or the like: the sign it starts with,
+ * or the one after its number. */
+const LINE_START = /^(\d*)([!-/:-@[-`{-~])/;
+
+/** A line of a code block or a table as text, which Mermaid must not read as the start of anything. */
+function codeLine(code: string): string {
+  const text = code.trim();
+  const start = LINE_START.exec(text);
+  return start ? start[1] + entity(start[2]) + dressed({ text }, text.slice(start[0].length)) : dressed({ text }, text);
 }
 
 /** What starts a line: Mermaid draws bullets itself, a number and a tick box are text to it. */

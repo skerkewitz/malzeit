@@ -218,3 +218,155 @@ ticks or unticks it, and which click that is, and a hand while Ctrl or Cmd is he
 #### Scenario: The tooltip of a box
 - **WHEN** a note shows an empty box and the user rests the pointer on it with Select active
 - **THEN** a tooltip shows "Tick" and Ctrl+click, and the pointer is a hand once the user holds Ctrl
+
+### Requirement: Code blocks
+With Markdown on, the lines between a line that starts with three or more backticks and the next line of
+at least as many backticks alone SHALL show as a code block, without the two fences: in a monospaced font
+with their spaces, and with marks, list markers and addresses as typed. Without a closing fence the block
+SHALL go to the end of the text. The language after the opening fence SHALL stay in the text and SHALL
+NOT show.
+
+#### Scenario: A code block in a note
+- **WHEN** the user writes "Run", "```sh", "if **x**", "  - npm" and "```" on five lines of a new note and presses Escape
+- **THEN** the note shows "Run", and below it "if **x**" and "  - npm" as typed in a monospaced font on one background, without backticks and without "sh"
+
+#### Scenario: No closing fence
+- **WHEN** the user writes "```", "a" and "# b" on three lines of a new note and presses Escape
+- **THEN** the note shows "a" and "# b" as a code block
+
+### Requirement: The background of a code block
+A code block SHALL lie on one background as wide as the text's area, and in a text, whose lines do
+not wrap, as wide as its widest line. The background SHALL be a faint shade of what is below it, and solid
+for code in colours (see "Colours in a code block"). The code SHALL be aligned left also where the text is
+centred.
+
+#### Scenario: A code block in a centred shape
+- **WHEN** the user writes "Run", "```", "npm ci" and "```" on four lines of a new rectangle and presses Escape
+- **THEN** "Run" is centred, and "npm ci" starts at the left on a background as wide as the rectangle's text area
+
+### Requirement: Long lines of code
+Every note, shape and connector SHALL have the long lines of its code blocks wrap or be cut off, and wrap
+until the user changes it (where, see "Long lines of code in the inspector" in `inspector`), as one step of
+the undo history. A line that wraps SHALL go on further in than it starts, and nothing of it SHALL be lost.
+A line that is cut off SHALL end at the edge of the background, and its length SHALL make neither the text
+smaller nor the object larger.
+
+#### Scenario: A long command
+- **WHEN** a note shows a code block with one line that is wider than the note
+- **THEN** the line goes on below, a little further in, and all its words show inside the note
+
+#### Scenario: Cut long lines off
+- **WHEN** a note shows wrapped lines of code, and the user selects it and picks Cut off in the inspector
+- **THEN** each line of code is one line that ends at the edge of its background, the text is larger than before, and Ctrl+Z wraps the lines again
+
+### Requirement: Writing in a code block
+While an object with Markdown on is open for writing and the caret is in a code block, Enter SHALL start a
+line with the same indent and no list marker, and the formatting keys SHALL NOT put marks on the lines of
+the block or its fences. Between the fences Tab SHALL put in two spaces, or indent every line of a
+selection over several, and Shift+Tab SHALL take one such indent away. Elsewhere Tab SHALL keep its usual
+meaning.
+
+#### Scenario: Enter in a code block
+- **WHEN** the user writes "```" and "  - a" on two lines of a new note, presses Enter and types "b"
+- **THEN** the field shows "```", "  - a" and "  b" on three lines
+
+#### Scenario: Tab in a code block
+- **WHEN** the caret is in an empty line below "```" in a note and the user presses Tab and types "a"
+- **THEN** the field shows "  a" in that line and keeps the focus, and Shift+Tab takes the two spaces away
+
+#### Scenario: Formatting keys in a code block
+- **WHEN** the user selects a word between two fences in a note and presses Ctrl+B
+- **THEN** the text does not change
+
+### Requirement: The font of code
+Code in an object with a font SHALL be set in malzeit's own Mono, whatever the object's font. In an object without
+one it SHALL be in the system's monospaced font.
+
+#### Scenario: Code in an object with a font
+- **WHEN** a note in Serif and a note without a font hold a code piece
+- **THEN** the first shows it in malzeit's Mono and the second in the system's monospaced font
+
+### Requirement: Colours in a code block
+In a code block in a known language (see "Languages with colours") keywords, texts, numbers, comments,
+annotations and the names in JSON SHALL show in a colour each. What a text holds in `${…}` SHALL have the
+text's colour. Each colour SHALL have a contrast of at least 4.5 to 1 with the block's background.
+
+#### Scenario: Gosu in colours
+- **WHEN** a note shows a code block in `gosu` with the line `property get Name() : String { return "x" } // y`
+- **THEN** "property", "get" and "return" have the colour of keywords, `"x"` that of texts and "// y" that of comments
+
+#### Scenario: Colours on a dark note
+- **WHEN** a dark note and a yellow note show the same code block in `java`
+- **THEN** both show it on the same background in the same colours
+
+### Requirement: Languages with colours
+The word after the opening fence SHALL name the language, in small or capital letters: Gosu (`gosu`, `gs`),
+Java (`java`), SQL (`sql`), JSON (`json`), JavaScript (`js`, `javascript`, `jsx`) and TypeScript (`ts`,
+`typescript`, `tsx`). A block in another language, or without one, SHALL have no colours.
+
+#### Scenario: Each language has colours
+- **WHEN** a note shows a code block in each of `java`, `sql`, `json`, `js` and `ts`
+- **THEN** each of them shows words in more than one colour
+
+#### Scenario: An unknown language
+- **WHEN** a note shows a code block in `sh` with the line `if true`
+- **THEN** all of it has the colour of the note's text, on the faint background
+
+### Requirement: Tables
+With Markdown on, a line of cells between pipes, a line of hyphens below it and the lines after that SHALL
+show as a table: a grid of thin lines in the text's colour, weaker than the text, with the first line as a bold
+header above a thicker line, and without the pipes and the line of hyphens. Marks inside a line and links
+SHALL work in a cell.
+
+#### Scenario: A table in a note
+- **WHEN** the user writes "| Who | Days |", "|:----|-----:|" and "| **Anna** | 3 |" on three lines of a new note and presses Escape
+- **THEN** the note shows a grid with "Who" and "Days" in bold above "Anna" in bold and "3", and no pipes and hyphens
+
+#### Scenario: A link in a table
+- **WHEN** the second column of a table in a note holds the link "plan" and the user Ctrl+clicks "plan"
+- **THEN** its address opens in a new tab
+
+### Requirement: Alignment in a table
+A colon at the left, at both ends or at the right of a column's hyphens SHALL align its cells left, centred or
+right, and without one they SHALL be aligned left. In centred text the table SHALL be centred as a whole.
+
+#### Scenario: A column of numbers
+- **WHEN** a table in a note has the line "|:----|-----:|" below its header
+- **THEN** the cells of the first column start at the same place, and those of the second end at the same place
+
+### Requirement: What counts as a table
+What is a table SHALL follow GitHub. The line of hyphens SHALL have as many cells as the header; otherwise
+all SHALL show as typed. The pipes at the ends of a line may be left out. The table SHALL go on up to an empty
+line or the start of another block. A row with fewer cells SHALL be filled up with empty ones, and cells too
+many SHALL NOT show. `\|` SHALL be a pipe in a cell, and any other pipe SHALL end the cell, also in inline code.
+In a code block there SHALL be no table.
+
+#### Scenario: No line of hyphens
+- **WHEN** the user writes "| a | b |" and "| 1 | 2 |" on two lines of a new note and presses Escape
+- **THEN** the note shows both lines as typed
+
+#### Scenario: Missing and extra cells
+- **WHEN** a table of two columns has a row "| 1 |" and a row "| 1 | 2 | 3 |"
+- **THEN** the first row shows "1" and an empty cell, and the second "1" and "2"
+
+### Requirement: The size of a table
+Columns SHALL be as wide as their content. Where the table would be wider than the text's area, they SHALL be
+narrower in proportion, but as wide as their longest word where that is possible, and the text SHALL wrap in the
+cells. A text that shrinks to fit its object SHALL also shrink until the words of its tables fit their columns; a
+very long word MAY break. In a text, whose lines do not wrap, the cells SHALL NOT wrap.
+
+#### Scenario: A wide table in a note
+- **WHEN** a note of the usual size shows a table with a cell of many words
+- **THEN** the table is as wide as the note's text area, the cell's words are on several lines, none is broken, and all of it is inside the note
+
+#### Scenario: A wide table in a text
+- **WHEN** a text shows the same table
+- **THEN** each row is one line high, and the text's box is as wide as the table
+
+### Requirement: Formatting keys in a table
+While an object with Markdown on is open for writing, the formatting keys SHALL mark each selected cell of a table
+on its own, and SHALL NOT change its pipes and its line of hyphens. Enter SHALL start a plain line there.
+
+#### Scenario: Bold a row
+- **WHEN** the user selects the row "| Anna | Export |" of a table in a note and presses Ctrl+B
+- **THEN** the row reads "| **Anna** | **Export** |", and a second Ctrl+B takes the marks away

@@ -20,6 +20,7 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 |---|---|
 | `room.py read [--type note] [--full]` | The people and the objects, the lowest first, as JSON. `--full` gives every point of the handwriting |
 | `room.py change <file or -> [--free]` | Adds, sets and removes objects, as one step. `-` reads standard input |
+| `room.py look [file] [--frame <name>] [--area X Y W H]` | Saves a picture of the board, of one frame or of an area, as a PNG and says where. Then open the file |
 | `room.py undo` | Takes back your last change, whole; again for the one before. What others changed since stays |
 | `room.py leave` | Leaves the room; what you drew stays |
 
@@ -31,9 +32,25 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 - Read the board again before each change: people draw while you think.
 - Put all of one request into one change, so that one `undo` takes it back.
 - Change the room only through `room.py`, never by requests of your own.
-- You do not see the picture. After a drawing, say what you put where, and ask whether it looks right.
+- Look at your drawing with `look` before you say that it is done, and repair what overlaps or cannot be read.
 - Nobody tells you what is selected. Find "this note" by its text, and ask when several fit.
+- People may name an object by the first eight characters of its id, as in "make 3f2a91bc green": malzeit shows and
+  copies them where it says what is selected. Use them as they are; `read` has the whole id.
 - What you read goes to the company that runs you. Join only rooms your user gave you.
+
+## Seeing the board
+
+`read` gives handwriting only as a box, so use `look` for what people drew with the pen: a word, a circle around
+something, an arrow. An open malzeit tab of somebody in the room draws the picture. When nobody has the room open, `look`
+says so: ask your user to open the link.
+
+- The answer has `area`, the part of the board in the picture, and `pixels_per_unit`. The board's place of a pixel is
+  `area.x + pixel / pixels_per_unit`, and the same with `y`.
+- The longest side is 1568 pixels. When `pixels_per_unit` is below about 0.5, small text cannot be read: look at a frame
+  or an area.
+- `grey_boxes` counts images and diagrams that were not ready. Say nothing about what is in them; look again later.
+- The pictures are deleted when you leave. Give a file name for one that your user wants to keep.
+- The people in the room see that you looked. Look when you need to, not all the time: a room gives 30 pictures a minute.
 
 ## Changing the board
 
@@ -65,7 +82,9 @@ A plain note into Markdown. It keeps its place and size, so keep the words and a
 ```
 
 A Mermaid diagram. malzeit draws it into the box, keeping its proportions, so give a wide diagram a
-wide box. Keep to about 12 nodes, or the text gets small. A mistake in the source shows only on the board:
+wide box. Keep to about 12 nodes, or the text gets small. It gets malzeit's colours; `"look"` can be `mermaid`, for
+the colours of Mermaid's website, or `plain`, for black on white. Use `style` lines only for a part that stands
+out. A mistake in the source shows only on the board:
 
 ```json
 [{"add": {"type": "mermaid", "x": 0, "y": 0, "w": 900, "h": 400, "source": "stateDiagram-v2\n  direction LR\n  [*] --> Idle\n  Idle --> Drawing : press\n  Drawing --> Idle : release"}}]
@@ -91,11 +110,11 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `fill` (`#rrggbb`), `outline` (`dashed`, `dotted`), `radius` (only `rect`), `color`, `width` |
-| `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `markdown`, `color`, `width` |
-| `text` | `x y`, `text` | `size` (24), `markdown`, `color` |
-| `note` | `x y`, `text` | `w h` (200), `markdown`, `color` |
-| `mermaid` | `x y w h`, `source` | |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill` (`#rrggbb`), `outline` (`dashed`, `dotted`), `radius` (only `rect`), `color`, `width` |
+| `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
+| `text` | `x y`, `text` | `size` (24), `font`, `markdown`, `color` |
+| `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
+| `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
 | `frame` | `x y w h`, `name` | `grids` |
 | `image` | only copies of images on the board | |
 | `stroke` | `points` (`[x0, y0, x1, y1, ...]`) | `color`, `width` |
@@ -111,6 +130,13 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
   `"textColor": "#ffffff"`, or it cannot be read. A note's text is white on dark paper by itself.
 - Good light fills are the colours of notes: `#ffec99`, `#ffd8a8`, `#fcc2d7`, `#d0bfff`, `#a5d8ff` and
   `#b2f2bb`.
+- With `"markdown": true` a text may hold code between two lines of three backticks. It keeps its spaces and
+  shows monospaced on a background; `gosu`, `java`, `sql`, `json`, `js` or `ts` after the first fence gives
+  it colours. Lines too long for the object wrap, or are cut off with `"cutCode": true`. Give code a wide
+  note, or a `text`, which never wraps.
+- With `"markdown": true` a text may also hold a table as on GitHub: `| Who | What |`, below it `|---|---|`, then
+  the rows. `:-:` centres a column and `--:` aligns it right. Leave an empty line after it, or the next line becomes
+  a row. Give three columns or more a wide note, or the text gets small.
 - A connector sticks to what its ends name and follows it. It takes the sides that face each other;
   `fx` and `fy` choose another place, from 0, 0 (top left) to 1, 1. An end cannot stick to a connector or
   to handwriting.
@@ -119,6 +145,11 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 - Objects with the same name in `groups` are one group, such as `"groups": ["icon"]`.
 - A locked object cannot be changed, nor one grouped with it. Unlock it (`"locked": null`) only when the
   user says so.
+- Text sizes are any number above 0. The people's controls offer 16, 24, 36, 64 and 96: 64 or 96 suit the heading of a
+  whole area.
+- `font` is `sans` (which what you add gets), `serif`, `mono` or `hand`, a handwriting. An object without one is
+  older and shows in the system's font; leave it, or its lines may break elsewhere. One font for a board looks
+  best; `hand` suits a sketch.
 - Leave 60 units between boxes, and 140 where a connector carries text. Text shrinks to fit its shape:
   about 14 units a character at size 24 keeps it large.
 
@@ -126,5 +157,6 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 
 - Text on a connector in another colour than its line.
 - Icons: put a simple one together from small shapes and lines, and group them.
-- Tables and swimlanes: large rectangles added first, as a background. Offer to lock it.
+- Swimlanes, and tables with other objects in their cells: large rectangles added first, as a background. Offer
+  to lock it. A table of words is Markdown, see above.
 - Turned text, text aligned right, shapes without an outline, and elbows with round corners.

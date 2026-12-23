@@ -316,6 +316,7 @@ export class SelectTool implements Tool {
         for (const id of inside) if ([...groups.unit(id, context)].every((x) => inside.has(x))) selection.add(id);
         this.ctx.selectionChanged();
         this.ctx.previewChanged();
+        if (this.lasso && inside.size > 0) this.ctx.used(null);
         return;
       }
     }

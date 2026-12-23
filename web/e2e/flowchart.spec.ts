@@ -180,8 +180,8 @@ test("there and back: a flowchart made into shapes and those into a flowchart ke
   rings --> flag
   inner --> flag
   style square fill:#ffd8a8,stroke:#e03131,color:#e03131
-  style round fill:#1971c2,color:#ffffff
-  style stadium stroke:#e03131
+  style round fill:#1971c2,stroke:#1e1e1e,color:#ffffff
+  style stadium fill:#ffffff,stroke:#e03131
   linkStyle 1 stroke:#e03131,color:#e03131`;
   /** The source that the shapes of the diagram `from` give. */
   const back = async (from: string, size: [number, number], answer?: "Replace"): Promise<string> => {

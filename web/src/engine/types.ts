@@ -98,6 +98,9 @@ export interface ConnectorObject extends Arranged {
   textSize?: number;
   /** Its texts are read as Markdown; left out when off. */
   markdown?: true;
+  font?: TextFont;
+  /** Long lines in its code blocks are cut off at the edge; left out when they wrap (ADR-6HZZ24D6). */
+  cutCode?: true;
 }
 
 /** The further shapes of a flowchart, each with brackets of its own in Mermaid (ADR-6HYD84K8): in
@@ -149,11 +152,17 @@ export interface ShapeObject extends Arranged {
   textAlign?: "left";
   /** Its text is read as Markdown; left out when off. */
   markdown?: true;
+  font?: TextFont;
+  /** Long lines in its code blocks are cut off at the edge; left out when they wrap (ADR-6HZZ24D6). */
+  cutCode?: true;
   /** Drawn on rectangles only; none for sharp corners. A number when the four corners are equal. */
   radius?: Corners;
   /** Keep proportions: every resize keeps w / h (move-and-resize spec); left out when off. */
   keepRatio?: true;
 }
+
+/** The fonts malzeit brings along (ADR-6J02RJ9Y); an object without one is set in the system's font. */
+export type TextFont = "sans" | "serif" | "mono" | "hand";
 
 /** (x, y) is the top left corner of the first line; `size` is the font size, of body text when
  * `markdown` has its text read as Markdown (text-tool spec). */
@@ -166,6 +175,7 @@ export interface TextObject extends Arranged {
   size: number;
   color: string;
   markdown?: true;
+  font?: TextFont;
 }
 
 /** A sticky note: (x, y) is its top left corner. Its font size follows from text and size. With
@@ -181,6 +191,9 @@ export interface NoteObject extends Arranged {
   text: string;
   color: string;
   markdown?: true;
+  font?: TextFont;
+  /** Long lines in its code blocks are cut off at the edge; left out when they wrap (ADR-6HZZ24D6). */
+  cutCode?: true;
   /** Keep proportions, as on shapes. */
   keepRatio?: true;
 }
@@ -195,6 +208,8 @@ export interface MermaidObject extends Arranged {
   w: number;
   h: number;
   source: string;
+  /** How the whole diagram looks (diagramLooks.ts); without one it is Plain, black on white. */
+  look?: "board" | "mermaid";
 }
 
 /** An image (images spec): the box on the board its picture is drawn into, and the name of the

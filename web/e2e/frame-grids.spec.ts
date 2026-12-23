@@ -6,6 +6,9 @@ import type { Locator } from "@playwright/test";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 import { openFile } from "./files";
 
+// The frame tool goes back to Select, and each object is drawn after its key.
+test.use({ keepTool: false });
+
 type Grid = Record<string, unknown> & { kind: string };
 type Frame = BoardObject & { x: number; y: number; w: number; h: number; grids?: Grid[] };
 type Boxed = BoardObject & { x: number; y: number; w: number; h: number };

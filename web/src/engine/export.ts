@@ -10,7 +10,8 @@ import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER,
 import { svgPath, type Seg } from "./path";
 import { dataUrl, type Picture } from "./picture";
 import { drawObject, type PictureLook } from "./render";
-import { FONT_FAMILY, MONO_FAMILY, type Measure } from "./text";
+import { embeddedFonts, UsedCharacters } from "./fonts";
+import { familyOf, FONT_FAMILY, type FontStyle, type Measure } from "./text";
 import { boundsOf } from "./transform";
 import type { BoardObject, ImageObject, MermaidObject } from "./types";
 
@@ -24,8 +25,8 @@ export const PNG_MAX_SIDE = 8192;
 
 export type Background = "white" | "transparent";
 
-/** How far the alphabetic baseline lies below the top of a line at a font size. */
-export type Ascent = (size: number) => number;
+/** How far the alphabetic baseline lies below the top of a line at a font size, in a font. */
+export type Ascent = (size: number, style: FontStyle) => number;
 
 /** The part of the board an image of `objects` shows, or null for none. */
 export function exportArea(objects: BoardObject[], measure: Measure): Box | null {
@@ -39,17 +40,42 @@ export function pngScale(area: Box): number {
   return Math.min(PNG_SCALE, PNG_MAX_SIDE / Math.max(area.w, area.h));
 }
 
-/** A canvas with `objects` drawn as the board draws them, or null for none. */
-export function drawPng(
+/** The longest side of a picture of the board for an agent, in pixels (room-agent spec, "What a
+ * picture shows"); the server takes no larger one. */
+export const PICTURE_SIDE = 1568;
+
+/** What a picture of the board shows: a frame, by its id, or a part of the board; null for all of it. */
+export type Shown = { frame: string } | { area: Box } | null;
+
+/** The part of the board a picture of `shown` holds, or null for an empty board or a frame that is not
+ * there. */
+export function pictureArea(objects: BoardObject[], shown: Shown, measure: Measure): Box | null {
+  if (shown && "area" in shown) return shown.area;
+  const box = boundsOf(shown ? objects.filter((o) => o.type === "frame" && o.id === shown.frame) : objects, measure);
+  if (!box) return null;
+  // The title above a frame keeps its size in pixels, so on a picture made smaller it takes more units.
+  const longest = Math.max(box.w, box.h);
+  const margin = Math.max(EXPORT_MARGIN, (EXPORT_MARGIN * longest) / (PICTURE_SIDE - 2 * EXPORT_MARGIN));
+  return { x: box.x - margin, y: box.y - margin, w: box.w + 2 * margin, h: box.h + 2 * margin };
+}
+
+/** Pixels per board unit for a picture of `area`. */
+export function pictureScale(area: Box): number {
+  return Math.min(PNG_SCALE, PICTURE_SIDE / Math.max(area.w, area.h));
+}
+
+/** A canvas that shows `area` with `objects` drawn as the board draws them, at `scale` pixels per board
+ * unit. At `zoom`, the titles of frames are as large as on a board zoomed to it. */
+export function drawArea(
   objects: BoardObject[],
+  area: Box,
+  scale: number,
   measure: Measure,
   background: Background,
   look?: DiagramLook,
   picture?: PictureLook,
-): HTMLCanvasElement | null {
-  const area = exportArea(objects, measure);
-  if (!area) return null;
-  const scale = pngScale(area);
+  zoom = 1,
+): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.min(PNG_MAX_SIDE, Math.round(area.w * scale)));
   canvas.height = Math.max(1, Math.min(PNG_MAX_SIDE, Math.round(area.h * scale)));
@@ -59,8 +85,20 @@ export function drawPng(
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   ctx.setTransform(scale, 0, 0, scale, -area.x * scale, -area.y * scale);
-  for (const o of objects) drawObject(ctx, o, measure, false, look, picture);
+  for (const o of objects) drawObject(ctx, o, measure, false, look, picture, zoom);
   return canvas;
+}
+
+/** A canvas with `objects` drawn as the board draws them, or null for none. */
+export function drawPng(
+  objects: BoardObject[],
+  measure: Measure,
+  background: Background,
+  look?: DiagramLook,
+  picture?: PictureLook,
+): HTMLCanvasElement | null {
+  const area = exportArea(objects, measure);
+  return area && drawArea(objects, area, pngScale(area), measure, background, look, picture);
 }
 
 /** An SVG document of `objects` in board units, or null for none. `look` gives the drawings of
@@ -78,7 +116,8 @@ export function toSvg(
   if (!area) return null;
   const painter = new SvgPainter(ascent, look, pictureOf);
   for (const o of objects) definitionOf(o).draw(painter, o, measure, false);
-  const { defs } = painter;
+  const fonts = embeddedFonts(painter.used.files());
+  const defs = [...(fonts ? [`<style>\n${fonts}\n</style>`] : []), ...painter.defs];
   const body = [...(background === "white" ? [`<rect ${boxAttributes(area)} fill="#ffffff"/>`] : []), ...painter.body];
   return [
     `<svg xmlns="http://www.w3.org/2000/svg"${objects.some((o) => o.type === "image") ? ' xmlns:xlink="http://www.w3.org/1999/xlink"' : ""} width="${n(area.w)}" height="${n(area.h)}" viewBox="${n(area.x)} ${n(area.y)} ${n(area.w)} ${n(area.h)}">`,
@@ -94,7 +133,10 @@ class SvgPainter implements Painter {
   readonly pixel = 1;
   readonly defs: string[] = [];
   readonly body: string[] = [];
+  readonly used = new UsedCharacters();
   private papers = 0;
+  /** The ids of the clip paths so far. */
+  private readonly clips = new Set<string>();
   private throughs = 0;
 
   constructor(
@@ -148,21 +190,27 @@ class SvgPainter implements Painter {
   }
 
   text(block: TextBlock): void {
-    const { lines, x, size, color, centred, within } = block;
+    const { lines, x, size, family, color, centred, within } = block;
+    const style: FontStyle = { family };
+    for (const line of lines) this.used.add(line, style);
     const clip = within ? this.clip(within) : "";
-    const placed = lines.map((t, i) => ({ text: t, x, y: glyphTop(block, i) + this.ascent(size) }));
-    this.body.push(...textGroup(`${colored("fill", color)}${centred ? ' text-anchor="middle"' : ""}${clip}`, size, placed));
+    const placed = lines.map((t, i) => ({ text: t, x, y: glyphTop(block, i) + this.ascent(size, style) }));
+    this.body.push(...textGroup(`${colored("fill", color)}${centred ? ' text-anchor="middle"' : ""}${clip}`, familyOf(style), size, placed));
   }
 
   /** One `text` element per run, each with its own font, in a group that carries the colour. */
   runs(runs: readonly TextRun[], color: string, within?: Box): void {
     const shown = runs.filter((r) => r.text !== "");
     if (shown.length === 0) return;
+    // What is no code is all in one font.
+    const common = familyOf({ family: shown[0].font.family });
     this.body.push(
-      `<g ${colored("fill", color)}${within ? this.clip(within) : ""} font-family="${attr(FONT_FAMILY)}">`,
+      `<g ${colored("fill", color)}${within ? this.clip(within) : ""} font-family="${attr(common)}">`,
       ...shown.map((r) => {
-        const font = `${r.font.bold ? ' font-weight="bold"' : ""}${r.font.italic ? ' font-style="italic"' : ""}${r.font.mono ? ` font-family="${attr(MONO_FAMILY)}"` : ""}`;
-        const element = `<text x="${n(r.middle ?? r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size))}" font-size="${n(r.size)}"${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
+        this.used.add(r.text, r.font);
+        const family = familyOf(r.font);
+        const font = `${r.font.bold ? ' font-weight="bold"' : ""}${r.font.italic ? ' font-style="italic"' : ""}${family === common ? "" : ` font-family="${attr(family)}"`}`;
+        const element = `<text x="${n(r.middle ?? r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size, r.font))}" font-size="${n(r.size)}"${r.color ? ` ${colored("fill", r.color)}` : ""}${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
         return r.link ? `<a href="${attr(r.link)}" target="_blank" rel="noopener noreferrer">${element}</a>` : element;
       }),
       "</g>",
@@ -171,7 +219,10 @@ class SvgPainter implements Painter {
 
   /** The attribute that cuts what is drawn to `within`, the clip path made for the last note. */
   private clip(within: Box): string {
-    const id = `note-clip-${this.papers}`;
+    const base = `note-clip-${this.papers}`;
+    let id = base;
+    for (let n = 2; this.clips.has(id); n++) id = `${base}-${n}`;
+    this.clips.add(id);
     this.defs.push(`<clipPath id="${id}"><rect ${boxAttributes(within)}/></clipPath>`);
     return ` clip-path="url(#${id})"`;
   }
@@ -222,11 +273,11 @@ function boxAttributes({ x, y, w, h }: Box): string {
 
 /** One `text` element per line in a group that carries the font. Each line keeps its spaces as
  * typed: Chromium reads `xml:space` only on the text element itself, not from the group. */
-function textGroup(attributes: string, size: number, lines: { text: string; x: number; y: number }[]): string[] {
+function textGroup(attributes: string, family: string, size: number, lines: { text: string; x: number; y: number }[]): string[] {
   const shown = lines.filter((l) => l.text !== "");
   if (shown.length === 0) return [];
   return [
-    `<g ${attributes} font-family="${attr(FONT_FAMILY)}" font-size="${n(size)}">`,
+    `<g ${attributes} font-family="${attr(family)}" font-size="${n(size)}">`,
     ...shown.map((l) => `<text x="${n(l.x)}" y="${n(l.y)}" xml:space="preserve" style="white-space: pre">${text(l.text)}</text>`),
     "</g>",
   ];

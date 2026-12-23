@@ -4,7 +4,7 @@ import type { Box } from "./box";
 import type { DiagramState } from "./mermaid";
 import type { Seg } from "./path";
 import { LINE_HEIGHT, type FontStyle } from "./text";
-import type { ImageObject, MermaidObject } from "./types";
+import type { ImageObject, MermaidObject, TextFont } from "./types";
 
 /** Where the glyphs of a line start below the top of its line box, as in a textarea. */
 export const HALF_LEADING = (LINE_HEIGHT - 1) / 2;
@@ -30,6 +30,8 @@ export interface TextBlock {
   x: number;
   top: number;
   size: number;
+  /** One of malzeit's fonts; left out for the system's. */
+  family?: TextFont | undefined;
   color: string;
   centred?: boolean;
   /** What sticks out of this box is cut off. */
@@ -43,6 +45,8 @@ export interface TextRun {
   top: number;
   size: number;
   font: FontStyle;
+  /** Its colour, when it is not that of the text it belongs to. */
+  color?: string;
   /** The checked address the run links to; the SVG makes it a link (ADR-6HWPPGJK). */
   link?: string;
   /** The middle of a run that is a centred line by itself. The SVG centres the text there, so it
@@ -62,7 +66,7 @@ export interface Painter {
   /** A sheet of paper with a soft shadow, which does not show through see-through paper. */
   paper(box: Box, color: string): void;
   text(block: TextBlock): void;
-  /** Pieces of text, each in its own font, in `color`; what sticks out of `within`, if given, is
+  /** Pieces of text, each in its own font, in `color` or its own colour; what sticks out of `within`, if given, is
    * cut off. */
   runs(runs: readonly TextRun[], color: string, within?: Box): void;
   diagram(o: MermaidObject): void;

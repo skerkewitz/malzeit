@@ -251,3 +251,40 @@ A PNG and an SVG SHALL show see-through colours as the board does (see "See-thro
 #### Scenario: A see-through arrow as PNG
 - **WHEN** the user exports a thick arrow with a triangle as head in `#1971c280` as PNG
 - **THEN** the image has the same colour in the line, in the head and where they meet
+
+### Requirement: Code blocks in an SVG
+A code block SHALL be in an SVG as on the board: its lines as SVG text in a monospaced font with their
+spaces, over a background drawn as a shape. A line that is cut off on the board SHALL end at the same
+place. A PNG SHALL show it as the board does.
+
+#### Scenario: A code block in an SVG
+- **WHEN** the user exports a note with a code block of the lines "if x" and "    y" as SVG
+- **THEN** the file holds both lines as monospaced text, the second with its four spaces, and no backticks
+
+#### Scenario: A cut off line in an SVG
+- **WHEN** the user exports a note whose long line of code is cut off as SVG
+- **THEN** the line ends at the edge of the background in the file too
+
+### Requirement: Fonts in an SVG
+An SVG SHALL carry the font files its text is set in, and no others, so that it looks the same in a browser without
+malzeit. Text without a font SHALL name the system's, and an SVG with only such text SHALL carry no font.
+
+#### Scenario: Fonts in an SVG
+- **WHEN** the user exports a text in Serif, and then a handwritten one with a Cyrillic word in italics and a Greek letter
+- **THEN** the first file carries Serif alone, and the second the handwritten font, upright and italic, and Sans for the Greek letter
+
+### Requirement: Colours of code in an SVG
+Code in colours (see "Colours in a code block" in `formatted-text`) SHALL have the same colours and the same
+background in an SVG and in a PNG as on the board.
+
+#### Scenario: Code in colours in an SVG
+- **WHEN** the user exports a note with a code block in `java` with the line `return 1;` as SVG
+- **THEN** the file holds "return" and "1" as text in two colours, on the solid background
+
+### Requirement: Tables in an SVG
+A table SHALL be in an SVG as on the board: its cells as SVG text, over a grid drawn as a shape, with its links
+to click. A PNG SHALL show it as the board does.
+
+#### Scenario: A table in an SVG
+- **WHEN** the user exports a note with a table of the header "a" and "b" and the row "1" and "2" as SVG
+- **THEN** the file holds the four texts, "a" and "b" in bold, and the grid, and no pipes

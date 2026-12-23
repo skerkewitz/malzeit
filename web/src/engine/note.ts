@@ -1,9 +1,10 @@
 // How a sticky note's text is laid out: wrapped to the note and as large as fits
 // (sticky-notes spec, design of add-sticky-notes), with the layout shapes use too.
 import { isDark } from "./color";
+import { layoutCache } from "./layoutCache";
 import { parseMarkdown } from "./markdown";
 import { layoutRich, type PlacedText, type RichLayout } from "./richText";
-import { LINE_HEIGHT, type Measure } from "./text";
+import { inFont, LINE_HEIGHT, type Measure } from "./text";
 import { layoutText, type TextLayout } from "./textLayout";
 import type { NoteObject } from "./types";
 
@@ -25,26 +26,26 @@ export function fitNote(text: string, w: number, h: number, measure: Measure): N
   return layoutText(text, w - 2 * NOTE_PADDING, h - 2 * NOTE_PADDING, NOTE_MAX_FONT, "shrink", measure);
 }
 
-const cache = new WeakMap<NoteObject, NoteLayout>();
+const cache = layoutCache<NoteObject, NoteLayout>();
 
 /** fitNote for a note on the board, kept per object: a changed note is a new object. */
 export function noteLayout(note: NoteObject, measure: Measure): NoteLayout {
   let layout = cache.get(note);
   if (!layout) {
-    layout = fitNote(note.text, note.w, note.h, measure);
+    layout = fitNote(note.text, note.w, note.h, inFont(measure, note.font));
     cache.set(note, layout);
   }
   return layout;
 }
 
-const richCache = new WeakMap<NoteObject, RichLayout>();
+const richCache = layoutCache<NoteObject, RichLayout>();
 
 /** The formatted layout of a Markdown note (ADR-6HVXRQRS): as large as fits inside the padding,
  * up to NOTE_MAX_FONT for body text, kept per object like noteLayout. */
 function noteRichLayout(note: NoteObject, measure: Measure): RichLayout {
   let layout = richCache.get(note);
   if (!layout) {
-    layout = layoutRich(parseMarkdown(note.text), note.w - 2 * NOTE_PADDING, note.h - 2 * NOTE_PADDING, NOTE_MAX_FONT, "shrink", measure);
+    layout = layoutRich(parseMarkdown(note.text), note.w - 2 * NOTE_PADDING, note.h - 2 * NOTE_PADDING, NOTE_MAX_FONT, "shrink", inFont(measure, note.font), "left", note.cutCode);
     richCache.set(note, layout);
   }
   return layout;
@@ -56,7 +57,7 @@ export function noteFormatted(note: NoteObject, measure: Measure): PlacedText | 
   if (!note.markdown || note.text === "") return null;
   const layout = noteRichLayout(note, measure);
   const { x, y, w, h } = note;
-  return { layout, x: x + NOTE_PADDING, top: y + (h - layout.height) / 2, within: { x, y, w, h } };
+  return { layout, family: note.font, x: x + NOTE_PADDING, top: y + (h - layout.height) / 2, within: { x, y, w, h } };
 }
 
 /** Where a note's text starts: its lines are centred in the note. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { EXPORT_MARGIN, exportArea, pngScale, PNG_MAX_SIDE, toSvg } from "../src/engine/export";
+import { EXPORT_MARGIN, exportArea, PICTURE_SIDE, pictureArea, pictureScale, pngScale, PNG_MAX_SIDE, toSvg } from "../src/engine/export";
 import { HALF_LEADING } from "../src/engine/painter";
+import { TITLE_HEIGHT } from "../src/engine/objects/frame";
 import { LINE_HEIGHT, type Measure } from "../src/engine/text";
 import type { DiagramState } from "../src/engine/mermaid";
 import { pictureFrom, toBase64 } from "../src/engine/picture";
@@ -35,6 +36,34 @@ describe("pngScale", () => {
   it("brings the longer side of a large area to the maximum", () => {
     const scale = pngScale({ x: 0, y: 0, w: 10048, h: 300 });
     expect(10048 * scale).toBeCloseTo(PNG_MAX_SIDE);
+  });
+});
+
+describe("a picture of the board for an agent", () => {
+  const frame: BoardObject = { id: "f", type: "frame", x: 0, y: 0, w: 4000, h: 3000, name: "Lane" };
+
+  it("shows a small board as an export does", () => {
+    expect(pictureArea([rect], null, measure)).toEqual(exportArea([rect], measure));
+    expect(pictureScale({ x: 0, y: 0, w: 248, h: 148 })).toBe(2);
+  });
+
+  it("shows the area asked for, or one frame", () => {
+    const area = { x: 5, y: 6, w: 70, h: 80 };
+    expect(pictureArea([rect], { area }, measure)).toBe(area);
+    expect(pictureArea([rect, { ...frame, w: 200, h: 100 }], { frame: "f" }, measure)).toEqual({ x: -24, y: -24, w: 248, h: 148 });
+  });
+
+  it("is none for an empty board, a frame that is gone and an object that is no frame", () => {
+    expect(pictureArea([], null, measure)).toBeNull();
+    expect(pictureArea([rect], { frame: "f" }, measure)).toBeNull();
+    expect(pictureArea([rect], { frame: "r" }, measure)).toBeNull();
+  });
+
+  it("keeps a large board within the longest side, with room for the title of a frame at its edge", () => {
+    const area = pictureArea([frame], null, measure)!;
+    const scale = pictureScale(area);
+    expect(area.w * scale).toBeCloseTo(PICTURE_SIDE);
+    expect((frame.y - area.y) * scale).toBeGreaterThan(TITLE_HEIGHT);
   });
 });
 

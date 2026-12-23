@@ -2,6 +2,7 @@
 // places made up here; web/e2e/flowchart.spec.ts measures the drawing.
 import mermaid from "mermaid";
 import { describe, expect, it } from "vitest";
+import type { Look } from "../src/engine/diagramLooks";
 import { flowchartObjects, type DrawnFlowchart, type FlowModel } from "../src/engine/flowchart";
 import { FLOWCHART_SHAPES } from "../src/engine/flowchartShapes";
 import { isFlowchart } from "../src/engine/mindmapSettings";
@@ -27,9 +28,9 @@ function drawn(model: FlowModel, way?: number[]): DrawnFlowchart {
   };
 }
 
-async function convert(source: string, { scale = 1, way }: { scale?: number; way?: number[] } = {}) {
+async function convert(source: string, { scale = 1, way, look }: { scale?: number; way?: number[]; look?: Look } = {}) {
   const model = await modelOf(source);
-  const { objects, losses } = flowchartObjects(model, drawn(model, way), { at: { x: 0, y: 0, scale }, measure, colour });
+  const { objects, losses } = flowchartObjects(model, drawn(model, way), { at: { x: 0, y: 0, scale }, measure, colour, ...(look && { look }) });
   return {
     objects,
     losses,
@@ -38,6 +39,24 @@ async function convert(source: string, { scale = 1, way }: { scale?: number; way
     lines: objects.filter((o): o is ConnectorObject => o.type === "connector"),
   };
 }
+
+describe("the look of the diagram", () => {
+  const source = "flowchart LR\n A[a] --> B[b]\n style B fill:navy,color:white";
+  it("gives its colours to what has no style of its own", async () => {
+    const { shapes, lines } = await convert(source, { look: "board" });
+    expect(shapes[0]).toMatchObject({ fill: "#d0ebff", color: "#1971c2", textColor: "#1e1e1e" });
+    expect(shapes[1]).toMatchObject({ fill: "#000080", color: "#1971c2", textColor: "#ffffff" });
+    expect(lines[0].color).toBe("#1e1e1e");
+    const mermaids = await convert(source, { look: "mermaid" });
+    expect(mermaids.shapes[0]).toMatchObject({ fill: "#f0f1fe", color: "#6a6fdc", textColor: "#1f2240" });
+  });
+
+  it("has colours for subgraphs, which frames have not; Plain has none", async () => {
+    const grouped = "flowchart LR\n subgraph s\n A\n end";
+    expect([...(await convert(grouped, { look: "board" })).losses.leftOut]).toEqual(["colours of subgraphs"]);
+    expect([...(await convert(grouped)).losses.leftOut]).toEqual([]);
+  });
+});
 
 describe("boxes", () => {
   it.each(FLOWCHART_SHAPES)("$open $close is Mermaid's $mermaid", async ({ mermaid: name, open, close }) => {
