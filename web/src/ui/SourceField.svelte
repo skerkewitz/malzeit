@@ -121,8 +121,8 @@
     return y + height <= frame.top || y >= frame.bottom ? null : { x, y, w: 0, h: height };
   }
 
-  /** Opens the list for the cursor's place, or closes it when nothing fits. */
-  async function openList(asked: boolean): Promise<void> {
+  /** Opens the list for the cursor's place, or closes it when nothing fits; `tell` says so then. */
+  async function openList(asked: boolean, tell = false): Promise<void> {
     // The layer has the new text only then.
     await tick();
     if (!area || area.selectionStart !== area.selectionEnd) return closeList();
@@ -132,7 +132,7 @@
     if (!area) return;
     const offset = area.selectionEnd;
     const found = colors.suggestionsAt(source, offset, asked);
-    const at = found.items.length > 0 || asked ? placeOf(found.items[0]?.start ?? offset) : null;
+    const at = found.items.length > 0 || tell ? placeOf(found.items[0]?.start ?? offset) : null;
     list = at && { ...found, source, offset, asked, at };
   }
 
@@ -143,7 +143,7 @@
   /** Suggests at the cursor because the user asks for it. */
   export function suggest(): void {
     area?.focus();
-    void openList(true);
+    void openList(true, true);
   }
 
   /** After a key only: pasted and dropped text, a word put together by an input method and a taken
