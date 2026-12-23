@@ -15,8 +15,11 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * without rounded boxes of their own (ADR-6HVT8MTV), with notes that read Markdown
  * (ADR-6HVXRQRS), and with shapes and texts that read Markdown and shapes with their text aligned
  * left (ADR-6HWXVPPZ), with texts on connectors (ADR-6HXBF8E1), and with shapes that have a meaning
- * (ADR-6HXYHFKM). Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 16;
+ * (ADR-6HXYHFKM).
+ * Version 17 is that of malzeit 0.11.0:
+ * - any colour for lines, texts, notes and grids (ADR-6HYDD9RB).
+ * Files with a higher one come from a newer malzeit. */
+export const FORMAT_VERSION = 17;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
@@ -145,6 +148,8 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // shapes no `textAlign` and stay centred (ADR-6HWXVPPZ), nor the one to version 15: connectors
   // before it have no texts and no `markdown` (ADR-6HXBF8E1), nor the one to version 16: shapes
   // before it have no `meaning` (ADR-6HXYHFKM).
+  // The step to version 17 needs no code either:
+  // - colours from the fixed lists are colours like any other (ADR-6HYDD9RB).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);

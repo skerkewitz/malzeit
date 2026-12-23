@@ -6,6 +6,7 @@
   import type { Area, Engine, EngineState, StyleAttribute } from "../engine";
   import Button from "./Button.svelte";
   import { describeDifference, type ShownValue } from "./copiedStyle";
+  import { swatchOf } from "./styleLists";
   import { BANDS, followDrawn, popoverPlace, sameRect, type Size } from "./placement";
 
   let { engine, state: es, ids, area, onclose }: { engine: Engine; state: EngineState; ids: string[]; area: Size; onclose: () => void } = $props();
@@ -68,7 +69,7 @@
 <svelte:window onkeydowncapture={onKey} onpointerdowncapture={onPress} />
 
 {#snippet value(v: ShownValue)}
-  <span class="value">{#if v.swatch}<span class={["ui-color", { "ui-none": v.swatch === "none" }]} style:background={v.swatch === "none" ? undefined : v.swatch}></span>{/if}{v.text}</span>
+  <span class="value">{#if v.swatch}<span class={["ui-color", { "ui-none": v.swatch === "none" }]} style:background={v.swatch === "none" ? undefined : swatchOf(v.swatch)}></span>{/if}{v.text}</span>
 {/snippet}
 
 <div class="parts ui-panel" role="dialog" aria-label="Paste parts of style" bind:this={root} bind:offsetHeight={height} style:width="{WIDTH}px" style:left="{at?.x ?? 0}px" style:top="{at?.y ?? 0}px" style:visibility={at ? undefined : "hidden"}>

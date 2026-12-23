@@ -85,7 +85,7 @@ describe("fromHtml", () => {
       { ...rect, x: "1" },
       { ...rect, w: -5 },
       { ...rect, color: "javascript:alert(1)" },
-      { ...one, color: "#1e1e1e" },
+      { ...one, color: "teal" },
       { ...stroke, points: [0, 0, 1] },
       { ...stroke, points: [0, 0, 1, null] },
       { ...two, size: 0 },

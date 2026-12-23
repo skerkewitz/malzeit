@@ -46,8 +46,8 @@ below is for a server that stays up and that a team shares.
 
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
 drag with the left mouse button. A tool stays active until you pick another. While the pen, the
-shape tool or the connector tool is active, a row below the toolbar shows its choices: the six
-colours, the width and the recognition switch for the pen, the shapes, with a meaning and plain, and Line, Arrow
+shape tool or the connector tool is active, a row below the toolbar shows its choices: six
+colours and a button for all others, the width and the recognition switch for the pen, the shapes, with a meaning and plain, and Line, Arrow
 and the three routes for connectors, with seven words to put on the arrow just drawn. The menu at the
 top left opens, saves and exports boards, inserts a legend, explains what shapes mean, starts a new one and shows malzeit's version, next to the board's name; zoom
 undo and the switches for grid and snapping are at the bottom left, and the inspector on the right shows everything about the
@@ -151,18 +151,28 @@ with its middle in a frame belongs to it and goes along when the frame is moved,
 deleted. Pick a frame by its title or its edge; inside it you work as on the empty board. A
 double-click on the title or Enter renames it. Remove frame in More, or Ctrl+Shift+G, takes away the
 frame and leaves what was in it. Each frame has layout grids of its own, as in Figma: squares,
-columns and rows, each with its own colour, which can be hidden. Grids in the frame's quick bar, or
+columns and rows, each with its own colour and opacity, which can be hidden. Grids in the frame's quick bar, or
 the inspector, adds and changes them. Inside the frame they replace the board's grid, and what is
 moved, resized or drawn there snaps to the edges of the columns and rows. What you move, and the loose
 end of a connector, also snaps to their middles, so that rows work as lanes.
 
-With a drawing tool active, the inspector shows six colours and the width for what you draw next.
-With objects selected it shows theirs, and picking one changes them and what you draw next. The
+With a drawing tool active, the inspector shows six colours, a button for all others and the width for what you draw next.
+With objects selected it shows theirs, and picking one changes them and what you draw next.
+
+The button after the six colours opens a palette of 18, the colours you used last (they stay in your
+browser) and Custom…, a picker for any colour: a wheel, sliders for the brightness and the opacity,
+and fields for hex, RGB and HSL. The hex field also takes `#rgb` and `rgb(…)`, and a button copies its
+value. The board shows each colour while you try it. Closing the picker, with Escape or a press
+elsewhere, makes the last one a single change; Ctrl+Z before that takes it back. Lines, fills,
+notes, a mind map's colours and a frame's grids all use this picker. On a dark note the text is white. Boards
+saved by this version open in malzeit 0.11.0 or later; older versions say that the file is too new.
+
+The
 width is a track of ten stops from 1 to 24, with the exact width beside it: click or drag to a
 stop, hold Shift for any width in steps of 0.1, or turn the wheel over it, or type a width from 0.5
 to 50. One drag is one change. Text has a size of its own, small, medium or large. While the note tool is active,
 or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
-green); picking one while a note is open recolours that note. Below them, Markdown and Plain
+green), again with a button for all others; picking one while a note is open recolours that note. Below them, Markdown and Plain
 say whether a note reads its text as Markdown: bold, italic, strikethrough, inline code,
 headings, bullet and numbered lists, checklists (`- [ ]` and `- [x]`) and links, aligned left.
 A link is `[text](address)` or a web address written out (`https://…` or `www.…`); only `http`,
@@ -240,7 +250,7 @@ Drag a node onto another to move it there. The quick bar holds the seven shapes 
 Mermaid still draws the map and decides where the nodes go, so a main branch can change sides when
 the map grows; the root stays where it is. What you do changes only the lines of the source it is
 about, and comments and settings stay. The inspector colours a mind map by depth or by main branch
-and lists the colours in use, to change one by one; they are kept in the diagram's source.
+and lists the colours in use, to change one by one with the same palette and picker; they are kept in the diagram's source.
 
 Ctrl+V with a picture on the clipboard, such as a screenshot, puts it on the board as an
 image under the pointer, at the size it had on screen and at most four fifths of what the

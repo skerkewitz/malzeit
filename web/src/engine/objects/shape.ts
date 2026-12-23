@@ -1,11 +1,22 @@
 // A shape of any kind, with its fill and text, and a rectangle's corners (shapes.ts holds the
 // kinds).
-import { distanceToPolyline, placed, pointInLoop } from "../box";
-import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, FILL_PATTERN, isFilled, isFormMeaning, isShapeKind, shapeFormatted, shapePaths, shapePolygon, shapeTextLayout } from "../shapes";
-import { drawRich } from "../richText";
+import { colorIn, opacityOf, opaque } from "../color";
+import { around, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
+import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, isFilled, isFormMeaning, isShapeKind, shapeFormatted, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout } from "../shapes";
+import { drawRich, type PlacedText } from "../richText";
+import { LINE_HEIGHT } from "../text";
 import type { ShapeObject } from "../types";
 import { boxIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
 import type { ObjectDefinition } from "./definition";
+
+/** The box of `o` with its text, which may stick out at the top and bottom and, a long word, at the
+ * side. */
+function withText(o: ShapeObject, text: PlacedText | ShapeTextLayout): Box {
+  const [left, w, h] = "layout" in text ? [text.x, text.layout.width, text.layout.height] : [text.area.x, text.area.w, text.lines.length * LINE_HEIGHT * text.size];
+  const x = Math.min(o.x, left);
+  const y = Math.min(o.y, text.top);
+  return { x, y, w: Math.max(o.x + o.w, left + w) - x, h: Math.max(o.y + o.h, text.top + h) - y };
+}
 
 export const shape: ObjectDefinition<ShapeObject> = {
   /** The `rect` and `ellipse` objects of 0.2.0 and older become shapes this way (ADR-6HPC35GD),
@@ -32,8 +43,9 @@ export const shape: ObjectDefinition<ShapeObject> = {
       shape.meaning = meaning;
     }
     if (fill !== undefined) {
-      if (typeof fill !== "string" || !FILL_PATTERN.test(fill)) return null;
-      shape.fill = fill.toLowerCase();
+      const color = colorIn(fill);
+      if (!color) return null;
+      shape.fill = color;
     }
     if (outline !== undefined && outline !== "solid") {
       if (outline !== "dashed" && outline !== "dotted") return null;
@@ -72,19 +84,27 @@ export const shape: ObjectDefinition<ShapeObject> = {
    * add-shapes, "Fill, outline style and drawing order"). */
   draw(painter, o, measure, withoutText) {
     const paths = shapePaths(o);
-    const line = { color: o.color, width: o.width, dash: dashPattern(o) };
+    const color = opaque(o.color);
+    const line = { color, width: o.width, dash: dashPattern(o) };
     const { x, y, w, h } = o;
-    painter.path(paths.outline, { ...(o.fill && { fill: o.fill }), line, ...(((o.shape === "rect" && !cornersOf(o).some((r) => r > 0)) || o.shape === "ellipse") && { as: { kind: o.shape, box: { x, y, w, h } } }) });
-    if (paths.detail.length) painter.path(paths.detail, { line });
-    if (withoutText || !o.text) return;
-    const formatted = shapeFormatted(o, measure);
-    if (formatted) {
-      drawRich(painter, formatted, o.color);
-      return;
-    }
-    const { size, lines, top, area } = shapeTextLayout(o, measure);
-    if (alignOf(o) === "left") painter.text({ lines, x: area.x, top, size, color: o.color });
-    else painter.text({ lines, x: area.x + area.w / 2, top, size, color: o.color, centred: true });
+    const as = ((o.shape === "rect" && !cornersOf(o).some((r) => r > 0)) || o.shape === "ellipse") && { as: { kind: o.shape, box: { x, y, w, h } } };
+    const opacity = opacityOf(o.color);
+    // The fill has an opacity of its own, so it is drawn apart where the line's is another.
+    const apart = opacity < 1 && o.fill;
+    if (apart) painter.path(paths.outline, { fill: o.fill!, ...as });
+    const text = withoutText || !o.text ? null : (shapeFormatted(o, measure) ?? shapeTextLayout(o, measure));
+    painter.faded(opacity, around(text ? withText(o, text) : o, o.width), (p) => {
+      p.path(paths.outline, { ...(o.fill && !apart && { fill: o.fill }), line, ...as });
+      if (paths.detail.length) p.path(paths.detail, { line });
+      if (!text) return;
+      if ("layout" in text) {
+        drawRich(p, text, color);
+        return;
+      }
+      const { size, lines, top, area } = text;
+      if (alignOf(o) === "left") p.text({ lines, x: area.x, top, size, color });
+      else p.text({ lines, x: area.x + area.w / 2, top, size, color, centred: true });
+    });
   },
   formatted(o, measure) {
     const formatted = shapeFormatted(o, measure);

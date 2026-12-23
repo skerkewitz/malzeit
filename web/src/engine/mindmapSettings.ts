@@ -3,6 +3,8 @@
 // writes one line and leaves the others as they are, comments and order included. Nothing here
 // needs Mermaid's parser, so that the page can tell a mind map without loading it.
 
+import { channelsOf, isDark } from "./color";
+
 /** What the colours tell apart: nothing (malzeit's greys), the main branches or the depth. */
 export type MindmapColors = "none" | "depth" | "branch";
 
@@ -148,14 +150,10 @@ export function mindmapPalette(source: string, hexOf: (color: string) => string 
   });
 }
 
-const channels = (color: string) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-
 /** Sets the colour `slot` to `color`, "#rrggbb", with white text on a dark one. */
 export function setPaletteColor(source: string, slot: number, color: string): string {
-  const [r, g, b] = channels(color);
-  const dark = 0.299 * r + 0.587 * g + 0.114 * b < 128;
   const filled = withSetting(source, [...VARIABLES, fillKey(slot)], `'${color}'`);
-  return withSetting(filled, [...VARIABLES, textKey(slot)], dark ? "'#ffffff'" : null);
+  return withSetting(filled, [...VARIABLES, textKey(slot)], isDark(color) ? "'#ffffff'" : null);
 }
 
 /** Mermaid's theme variables for a mind map in colour, with text in `ink` and the line under a
@@ -163,7 +161,7 @@ export function setPaletteColor(source: string, slot: number, color: string): st
 export function paletteVariables(source: string, ink: string): Record<string, string> {
   return Object.fromEntries(
     mindmapPalette(source).flatMap((color, slot) => {
-      const line = `#${channels(color).map((c) => Math.round(c * 0.6).toString(16).padStart(2, "0")).join("")}`;
+      const line = `#${channelsOf(color).map((c) => Math.round(c * 0.6).toString(16).padStart(2, "0")).join("")}`;
       return [[fillKey(slot), color], [textKey(slot), ink], [`cScaleInv${slot}`, line]];
     }),
   );

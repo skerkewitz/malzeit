@@ -114,7 +114,7 @@ test.describe("What the quick bar holds", () => {
     expect(await board.tip(bar.getByRole("button", { name: "Line colour" }))).toBe("Line colour Red");
     await expect(bar.getByRole("button", { name: "Width" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "Delete" })).toBeVisible();
-    await expect(bar.getByRole("button", { name: "More" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "More", exact: true })).toBeVisible();
   });
 
   test("A rectangle and an image: the line colour red, widths, Delete and More, no Details", async ({ board }) => {
@@ -126,7 +126,7 @@ test.describe("What the quick bar holds", () => {
     expect(await board.tip(bar.getByRole("button", { name: "Line colour" }))).toBe("Line colour Red");
     await expect(bar.getByRole("button", { name: "Width" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "Details" })).toHaveCount(0);
-    await expect(bar.getByRole("button", { name: "More" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "More", exact: true })).toBeVisible();
     // Blue changes the rectangle and leaves the image as it is.
     await board.lineColour("Blue");
     const objects = await board.objects();
@@ -150,12 +150,12 @@ test.describe("What the quick bar holds", () => {
 });
 
 test.describe("Changes from the quick bar", () => {
-  test("Recolour from the quick bar: the rectangle is blue, the menu closed, and so is the next object", async ({ board, page }) => {
+  test("Recolour from the quick bar: the rectangle is blue, the menu closed, and so is the next object", async ({ board }) => {
     await rect(board, 200, 200, 300, 300);
     await select(board, 200, 250);
     await board.lineColour("Blue");
     expect((await board.objects())[0]).toMatchObject({ color: BLUE });
-    await expect(page.getByRole("menu", { name: "Line colour" })).toHaveCount(0);
+    await expect(board.colours("Line colour")).toHaveCount(0);
     await rect(board, 500, 200, 600, 300);
     expect((await board.objects())[1]).toMatchObject({ color: BLUE });
   });
@@ -358,12 +358,12 @@ test.describe("Shapes in the quick bar", () => {
     expect(await board.selection()).toHaveLength(2);
   });
 
-  test("Fill from the quick bar: the rectangle and the next shape are light green", async ({ board, page }) => {
+  test("Fill from the quick bar: the rectangle and the next shape are light green", async ({ board }) => {
     await rect(board, 200, 300, 300, 400);
     await select(board, 200, 350);
     await board.quickBar().getByRole("button", { name: "Fill" }).click();
-    await page.getByRole("menuitemradio", { name: "Light green" }).click();
-    await expect(page.getByRole("menu", { name: "Fill" })).toHaveCount(0);
+    await board.colours("Fill").getByRole("button", { name: "Light green" }).click();
+    await expect(board.colours("Fill")).toHaveCount(0);
     expect((await board.objects())[0]).toMatchObject({ fill: "#d3f9d8" });
     await rect(board, 500, 300, 600, 400);
     expect((await board.objects())[1]).toMatchObject({ fill: "#d3f9d8" });
@@ -419,10 +419,10 @@ test.describe("The line colour in the quick bar", () => {
     await board.click(500, 300);
     await board.press("Escape");
     await board.press("Control+a");
-    expect(await buttons(board.quickBar())).toEqual(["Yellow", "Orange", "Pink", "Purple", "Blue", "Green", "Delete", "More", "Pin the quick bar"]);
+    expect(await buttons(board.quickBar())).toEqual(["Yellow", "Orange", "Pink", "Purple", "Blue", "Green", "More colours", "Delete", "More", "Pin the quick bar"]);
   });
 
-  test("The line colour menu: Mixed, six colours with their names, none marked", async ({ board, page }) => {
+  test("The line colour menu: Mixed, three rows of six colours, none marked", async ({ board }) => {
     await board.style("Red").click();
     await rect(board, 200, 300, 300, 400);
     await board.press("p");
@@ -433,9 +433,13 @@ test.describe("The line colour in the quick bar", () => {
     const button = board.quickBar().getByRole("button", { name: "Line colour" });
     expect(await board.tip(button)).toBe("Line colour Mixed");
     await button.click();
-    const items = page.getByRole("menu", { name: "Line colour" }).getByRole("menuitemradio");
-    expect(await items.evaluateAll((els) => els.map((el) => [el.getAttribute("aria-label"), el.getAttribute("aria-checked")]))).toEqual(
-      ["Black", "Red", "Blue", "Green", "Orange", "Grey"].map((name) => [name, "false"]),
+    const items = board.colours("Line colour").getByRole("group").getByRole("button");
+    expect(await items.evaluateAll((els) => els.map((el) => [el.getAttribute("aria-label"), el.getAttribute("aria-pressed")]))).toEqual(
+      [
+        ...["Black", "Red", "Blue", "Green", "Orange", "Grey"],
+        ...["White", "Light grey", "Light red", "Light blue", "Light green", "Light orange"],
+        ...["Note yellow", "Note orange", "Note pink", "Note purple", "Note blue", "Note green"],
+      ].map((name) => [name, "false"]),
     );
     await board.press("Escape");
     await expect(items).toHaveCount(0);
@@ -444,14 +448,14 @@ test.describe("The line colour in the quick bar", () => {
 
   test("The menu at the bottom: it opens above the button, inside the window", async ({ board, page }) => {
     const height = page.viewportSize()!.height;
-    await rect(board, 500, height - 120, 600, height - 60);
-    await select(board, 500, height - 90);
+    await rect(board, 500, height - 90, 600, height - 30);
+    await select(board, 500, height - 60);
     const button = board.quickBar().getByRole("button", { name: "Line colour" });
     await button.click();
-    const menu = await box(page.getByRole("menu", { name: "Line colour" }));
+    const menu = await box(board.colours("Line colour"));
     const at = await box(button);
     expect(menu.y + menu.height).toBeLessThanOrEqual(at.y);
     expect(menu.y).toBeGreaterThanOrEqual(0);
-    await page.getByRole("menuitemradio", { name: "Black", exact: true }).click();
+    await board.colours("Line colour").getByRole("button", { name: "Black", exact: true }).click();
   });
 });

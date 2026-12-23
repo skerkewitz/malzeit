@@ -70,8 +70,8 @@ async function chooseGrid(board: Board, step: 10 | 20 | 40 | null): Promise<void
 }
 
 async function more(board: Board, item: string): Promise<void> {
-  await board.quickBar().getByRole("button", { name: "More" }).click();
-  await board.page.getByRole("menu", { name: "More" }).getByRole("menuitem", { name: item }).click();
+  await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
+  await board.page.getByRole("menu", { name: "More", exact: true }).getByRole("menuitem", { name: item }).click();
   await board.frame();
 }
 
@@ -304,8 +304,8 @@ test("Rename in the inspector: Name changes the title", async ({ board, page }) 
 
 test("The items of a frame: More has Rename and Remove frame", async ({ board }) => {
   await draw(board, "f", 150, 250, 550, 450);
-  await board.quickBar().getByRole("button", { name: "More" }).click();
-  const menu = board.page.getByRole("menu", { name: "More" });
+  await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
+  const menu = board.page.getByRole("menu", { name: "More", exact: true });
   await expect(menu.getByRole("menuitem", { name: "Rename" })).toContainText("Enter");
   await expect(menu.getByRole("menuitem", { name: "Remove frame" })).toContainText("Ctrl+Shift+G");
   await expect(menu.getByRole("menuitem", { name: "Edit text" })).toHaveCount(0);

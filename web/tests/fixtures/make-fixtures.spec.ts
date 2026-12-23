@@ -324,6 +324,28 @@ test("make the fixtures of this version", async ({ page }) => {
     await page.keyboard.press("r");
     if (await press(page, name)) await drag(page, points);
   }
+  // From format 17: colours of one's own, on a violet rectangle with a see-through fill and a dark note.
+  const colour = async (button: string, value: string, percent?: string) => {
+    await press(page, button);
+    const panel = page.getByRole("dialog", { name: button, exact: true });
+    await panel.getByRole("button", { name: "Custom…" }).click();
+    await panel.getByRole("textbox", { name: "Hex" }).fill(value);
+    if (percent) await panel.getByRole("textbox", { name: "Opacity in percent" }).fill(percent);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+  };
+  await page.keyboard.press("r");
+  if (await inspector.getByRole("button", { name: "More fills", exact: true }).isVisible()) {
+    await page.getByRole("button", { name: "Rectangle", exact: true }).first().click();
+    await colour("More colours", "#7048e8");
+    await colour("More fills", "#f76707", "50");
+    await drag(page, [[80, 240], [160, 280]]);
+    await write(page, "n", 80, 680, "Dark");
+    await page.keyboard.press("v");
+    await page.mouse.click(100, 640);
+    await colour("More colours", "#5f3dc4");
+    await page.keyboard.press("Escape");
+  }
   await page.keyboard.press("v");
   await frame(page);
 

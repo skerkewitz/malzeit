@@ -41,7 +41,9 @@ describe("the check of a frame", () => {
     const bad: unknown[] = [
       Array.from({ length: MAX_GRIDS + 1 }, () => squaresGrid(20)),
       [{ ...squaresGrid(20), kind: "dots" }],
-      [{ ...squaresGrid(20), color: "#123456" }],
+      [{ ...squaresGrid(20), color: "teal" }],
+      // Its opacity is a value of its own.
+      [{ ...squaresGrid(20), color: "#12345680" }],
       [{ ...squaresGrid(20), opacity: 2 }],
       [columns({ count: 0 })],
       [columns({ count: 101 })],

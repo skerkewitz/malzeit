@@ -55,7 +55,11 @@ export interface Painter {
   readonly pixel: number;
   path(segs: readonly Seg[], paint: Paint): void;
   dot(x: number, y: number, radius: number, color: string): void;
-  /** A sheet of paper with a soft shadow. */
+  /** What `draw` draws within `box`, as one picture that lets through what is below it: where its
+   * lines, heads and texts lie over each other, they look no darker (drawing-style spec,
+   * "See-through lines"). With an opacity of 1 it is only drawn. */
+  faded(opacity: number, box: Box, draw: (painter: Painter) => void): void;
+  /** A sheet of paper with a soft shadow, which does not show through see-through paper. */
   paper(box: Box, color: string): void;
   text(block: TextBlock): void;
   /** Pieces of text, each in its own font, in `color`; what sticks out of `within`, if given, is

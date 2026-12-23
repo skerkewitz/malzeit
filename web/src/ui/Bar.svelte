@@ -282,7 +282,7 @@
     {#if locked}
       <Button class="ui-text-btn" tip={{ label: "Unlock", key: KEYS.lock, detail: "Locked objects cannot be changed" }} icon="unlock" iconSize={14} text="Unlock" onclick={arrange("unlock")} />
     {:else}
-      <StyleControls choice={style} layout="bar" colorMenu onchange={restyle} onpreview={(w) => engine.previewWidth(w, ids)} />
+      <StyleControls choice={style} layout="bar" colorMenu onchange={restyle} onpreview={(changes) => engine.previewStyle(changes, ids)} />
       {#if style.onlyConnectors}
         <ChoiceMenu label="Word" tip={{ label: "Word on the line", detail: ARROW_RULE }} items={words} selected={word} onpick={pickWord} triggerClass="ui-text-btn">
           {#snippet trigger()}Word<Icon name="chevronDown" size={10} />{/snippet}

@@ -24,7 +24,9 @@ const all = Object.values(samples) as BoardObject[];
 /** Which of a painter's methods drawing `o` calls. */
 function drawn(o: BoardObject, withoutText = false): string[] {
   const calls: string[] = [];
-  const painter = new Proxy({}, { get: (_, name) => () => void calls.push(String(name)) }) as Painter;
+  const painter: Painter = new Proxy({} as Painter, {
+    get: (_, name) => (name === "faded" ? (_opacity: number, _box: unknown, draw: (p: Painter) => void) => draw(painter) : () => void calls.push(String(name))),
+  });
   definitionOf(o).draw(painter, o, measure, withoutText);
   return calls;
 }

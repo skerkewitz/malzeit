@@ -1,6 +1,6 @@
 // The values the style controls offer, each with its name and icon, for the quick bar's menus,
 // the inspector's rows and the toolbar's row: one list wherever a value can be chosen.
-import { COLORS, DASH_STYLES, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, OUTLINE_STYLES, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES, type HeadShape, type Route, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
+import { COLORS, DASH_STYLES, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, PALETTE, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES, type HeadShape, type Route, type ShapeEntry, type TextAlign, type TextFit } from "../engine";
 import type { Choice, ChoiceGroup } from "./choice";
 import type { IconName } from "./icons";
 import { KEYS } from "./keys";
@@ -30,10 +30,34 @@ export const KIND_GROUPS: readonly ChoiceGroup<ShapeEntry>[] = [...SHAPE_MEANING
 export const KINDS = KIND_GROUPS.flatMap((g) => g.items);
 export const CORNERS = RADII.map((r) => ({ ...r, icon: `corners${r.name}` as IconName }));
 
-const swatches = (colors: readonly { name: string; value: string }[]): Choice[] => colors.map((c) => ({ ...c, swatch: c.value }));
+export const swatches = (colors: readonly { name: string; value: string }[]): Choice[] => colors.map((c) => ({ ...c, swatch: c.value }));
 export const LINE_COLORS = swatches(COLORS);
 export const NOTE_FILLS = swatches(NOTE_COLORS);
 export const FILLS: Choice[] = [{ value: "none", name: "No fill", swatch: "none" }, ...swatches(FILL_COLORS)];
+
+/** The palette in its rows, as every colour button opens it. */
+export const PALETTE_ROWS = PALETTE.map((row) => ({ name: row.name, items: swatches(row.colors) }));
+const inRows = PALETTE.flatMap((row) => row.colors);
+export const inPalette = (color: string): boolean => inRows.some((c) => c.value === color);
+
+/** The name of a colour: that of `own`, the few it is chosen from, or the palette's, else its hex
+ * value, with its opacity where it has one. */
+export function colorName(color: string | null, own: readonly { name: string; value: string }[] = []): string {
+  if (color === null) return "Mixed";
+  if (color === "none") return "No fill";
+  const solid = opaque(color);
+  const name = [...own, ...inRows].find((c) => c.value === solid)?.name ?? solid;
+  return color === solid ? name : `${name}, ${Math.round(opacityOf(color) * 100)}%`;
+}
+
+/** The opacity that stays when another colour is picked in place of `color`: its own, but not that of
+ * a colour nobody can see. */
+export const keptOpacity = (color: string | null): number => (color && color !== "none" ? opacityOf(color) || 1 : 1);
+
+/** The background of a swatch in `color`: over a chequered one when it is see-through. */
+export function swatchOf(color: string): string {
+  return color === opaque(color) ? color : `linear-gradient(${color}, ${color}), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 8px 8px`;
+}
 
 export const SIZES: Choice<number>[] = TEXT_SIZES.map((t) => ({ ...t, spoken: `${t.name} text` }));
 export const ALIGNS: Choice<TextAlign>[] = TEXT_ALIGNS.map((a) => ({ ...a, icon: a.value === "left" ? "textLeft" : "textCenter", spoken: `Text ${a.name.toLowerCase()}` }));

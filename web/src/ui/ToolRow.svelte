@@ -83,7 +83,7 @@
         <Button class="ui-text-btn" tip={{ label: "Write your own word", key: "Enter", detail: wordDetail }} text="Own…" aria-disabled={!offered} onclick={() => engine.writeOffered()} />
       </span>
     {:else}
-      <StyleControls choice={toolStyle(state)} layout="bar" onchange={(changes) => engine.applyStyle(changes)} onpreview={(w) => engine.previewWidth(w)} />
+      <StyleControls choice={toolStyle(state)} layout="bar" onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
       <span class="divider"></span>
       <RecognitionSwitch {recognizing} {onrecognize} />
     {/if}

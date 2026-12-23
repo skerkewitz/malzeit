@@ -33,6 +33,7 @@ drawn where it should be.
 | develop-152 | the change of issue #152 before its merge into `develop`, 2026-12-22 | 14 | as 0.7.0, the text and the diamond with Markdown on, a rectangle with a bold word and its text aligned left, and a text with a heading |
 | develop-210 | the change of issue #210 before its merge into `develop`, 2026-12-22 | 15 | as develop-152, and a green arrow with a text at each end and a bold one on its line, slid towards its end |
 | develop-218 | the change of issue #218 before its merge into `develop`, 2026-12-22 | 16 | as develop-210, and a decision and a person |
+| develop-264 | the change of issue #264 before its merge into `develop`, 2026-12-23 | 17 | as develop-218, a violet rectangle with a see-through fill, and a dark note |
 
 All but the last eleven, five of 2026-12-21 and six of 2026-12-22, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
 pixel, with the script `make-fixtures.spec.ts` in this folder. It uses only Playwright and the `?test` hook, so it runs

@@ -1,5 +1,6 @@
 // A connector: a line with or without heads whose ends can stick to other objects.
-import { boxOf, distanceToBox, distanceToPolyline, pointInLoop } from "../box";
+import { opacityOf, opaque } from "../color";
+import { around, boxOf, distanceToBox, distanceToPolyline, pointInLoop } from "../box";
 import { connectorDash, geometryOf } from "../connectorPath";
 import { CONNECTOR_TEXT_SIZE, connectorTexts, labelCorners } from "../connectorText";
 import { isHeadShape } from "../palette";
@@ -139,17 +140,20 @@ export const connector: ObjectDefinition<ConnectorObject> = {
   },
   draw(painter, o, measure, withoutText) {
     const { heads } = geometryOf(o);
-    const { color, width } = o;
+    const { width } = o;
+    const color = opaque(o.color);
     const writing = typeof withoutText === "object" ? withoutText : null;
     const { line, labels } = connectorTexts(o, measure, writing);
-    painter.path(line.flatMap((part) => polySegs(part)), { line: { color, width, dash: connectorDash(o) } });
-    // The heads are solid whatever the line's dash.
-    for (const h of heads) painter.path(polySegs(h.points, h.closed), { ...(h.filled && { fill: color }), line: { color, width } });
-    for (const { place, box, size, lines, formatted } of labels) {
-      if (place === writing?.place) continue;
-      if (formatted) drawRich(painter, formatted, color);
-      else painter.text({ lines, x: box.x + box.w / 2, top: box.y, size, color, centred: true });
-    }
+    painter.faded(opacityOf(o.color), around(connector.bounds(o, measure), width), (p) => {
+      p.path(line.flatMap((part) => polySegs(part)), { line: { color, width, dash: connectorDash(o) } });
+      // The heads are solid whatever the line's dash.
+      for (const h of heads) p.path(polySegs(h.points, h.closed), { ...(h.filled && { fill: color }), line: { color, width } });
+      for (const { place, box, size, lines, formatted } of labels) {
+        if (place === writing?.place) continue;
+        if (formatted) drawRich(p, formatted, color);
+        else p.text({ lines, x: box.x + box.w / 2, top: box.y, size, color, centred: true });
+      }
+    });
   },
   formatted: (o, measure) => connectorTexts(o, measure).labels.flatMap((l) => l.formatted ?? []),
   look: "line",

@@ -7,13 +7,13 @@ const test = base.extend<{ map: MindmapPage }>({
 });
 
 const DEEP = `${TRIP}\n        Seat`;
-const names = (map: MindmapPage) => map.board.inspector().locator("input[type='color']").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!.replace("Colour of ", "")));
+const names = (map: MindmapPage) => map.board.inspector().getByRole("button", { name: /^Colour of / }).evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!.replace("Colour of ", "")));
 
 test("Colours of a mind map by depth: the inspector lists the root and each level", async ({ map }) => {
   await map.insert(front(BY_DEPTH, DEEP));
   await expect(map.colourBy("By depth")).toHaveAttribute("aria-pressed", "true");
   expect(await names(map)).toEqual(["Root", "Level 1", "Level 2", "Level 3"]);
-  await expect(map.colour("Root")).toHaveValue("#ffc078");
+  await expect(map.colour("Root")).toContainText("#ffc078");
 });
 
 test("Change the colour of a level; A colour in the source: the level is dark with white text, and only that colour is written", async ({ map }) => {
@@ -58,10 +58,10 @@ test("Colours off and on again: Off takes them out of the source, By depth bring
 test("Reset the colours: the source's own colours go, its other settings stay", async ({ map }) => {
   const settings = "title: Trip\nconfig:\n  mindmap:\n    colorBy: depth\n    padding: 20";
   await map.insert(front(`${settings}\n  themeVariables:\n    git0: teal`, TRIP));
-  await expect(map.colour("Root")).toHaveValue("#008080");
+  await expect(map.colour("Root")).toContainText("#008080");
   await map.board.inspector().getByRole("button", { name: "Reset colours" }).click();
   await map.expectSource(front(settings, TRIP));
-  await expect(map.colour("Root")).toHaveValue("#ffc078");
+  await expect(map.colour("Root")).toContainText("#ffc078");
   await expect(map.board.inspector().getByRole("button", { name: "Reset colours" })).toHaveCount(0);
 });
 
@@ -72,7 +72,7 @@ test("Undo a colour: several colours tried in the picker are one step", async ({
   await expect.poll(() => map.source()).toContain("cScale1: '#ff8787'");
   await board.history("Undo").click();
   await map.expectSource(before);
-  await expect(map.colour("Level 1")).toHaveValue("#a5d8ff");
+  await expect(map.colour("Level 1")).toContainText("#a5d8ff");
 });
 
 test("colours chosen while a name is written confirm the name first, and settings in braces are left alone", { tag: "@regression" }, async ({ board, map, page }) => {

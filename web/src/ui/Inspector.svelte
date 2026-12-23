@@ -229,7 +229,7 @@
               choice={selectionStyle}
               layout="panel"
               onchange={(changes) => engine.applyStyle(changes)}
-              onpreview={(w) => engine.previewWidth(w)}
+              onpreview={(changes) => engine.previewStyle(changes)}
             />
           </section>
         {/if}
@@ -322,7 +322,7 @@
               <h3 class="ui-title">{TOOL_LABELS[es.tool]}</h3>
               <span class="muted">New objects</span>
             </div>
-            <StyleControls choice={newStyle} layout="panel" onchange={(changes) => engine.applyStyle(changes)} />
+            <StyleControls choice={newStyle} layout="panel" onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
           </section>
         {/if}
         {#if inRoom}

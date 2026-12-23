@@ -19,6 +19,8 @@
     open = $bindable(false),
     above = false,
     align = "left",
+    floating = false,
+    content,
     class: rootClass = "",
     panelClass = "ui-panel",
     button,
@@ -31,6 +33,11 @@
     above?: boolean;
     /** The side it shares with the button; "right" becomes "left" when there is no room for it. */
     align?: "left" | "right";
+    /** Lies over everything on the page and not inside the panel the button is in, which would cut
+     * it off, such as the inspector. */
+    floating?: boolean;
+    /** Changes with what the panel shows, when that changes its size. */
+    content?: unknown;
     class?: string;
     panelClass?: string;
     /** The button, and what else stands beside it: a press there is not a press outside. */
@@ -40,16 +47,20 @@
 
   /** The space from the button to the panel, and from the panel to the window's edge. */
   const GAP = 14;
+  /** What a floating panel keeps to the sides of the window. */
+  const EDGE = 8;
 
   let root: HTMLElement | undefined = $state();
   let panel: HTMLElement | undefined = $state();
   let up = $state(false);
   let leftEdge = $state(true);
+  let left = $state(0);
+  let top = $state(0);
   /** The most height the panel may take on the side it opens to. */
   let room = $state(0);
 
   // Before the browser paints, so the panel never shows in the wrong place.
-  $effect(() => {
+  function place(): void {
     if (!root || !panel) return;
     const at = root.getBoundingClientRect();
     const below = window.innerHeight - at.bottom - GAP;
@@ -57,6 +68,23 @@
     up = above || (below < panel.scrollHeight && over > below);
     room = Math.max(0, up ? over : below);
     leftEdge = align === "left" || at.right - GAP < panel.offsetWidth;
+    if (!floating) return;
+    const height = Math.min(panel.scrollHeight, room);
+    left = Math.max(EDGE, Math.min(leftEdge ? at.left : at.right - panel.offsetWidth, window.innerWidth - panel.offsetWidth - EDGE));
+    top = up ? at.top - 6 - height : at.bottom + 6;
+  }
+
+  $effect(() => {
+    void content;
+    if (floating && panel && !panel.matches(":popover-open")) panel.showPopover();
+    place();
+    if (!floating || !panel) return;
+    // The button can move while it is open: the inspector scrolls, a quick bar follows its objects.
+    let frame = requestAnimationFrame(function follow() {
+      place();
+      frame = requestAnimationFrame(follow);
+    });
+    return () => cancelAnimationFrame(frame);
   });
 
   function closeOutside(e: PointerEvent): void {
@@ -87,7 +115,7 @@
 <span class="ui-popup {rootClass}" bind:this={root} onkeydown={arrows}>
   {@render button({ "aria-haspopup": role, "aria-expanded": open, onclick: () => (open = !open) })}
   {#if open}
-    <div class={["ui-popup-panel", panelClass, { up, right: !leftEdge }]} {role} aria-label={label} bind:this={panel} style:max-height="{room}px">
+    <div class={["ui-popup-panel", panelClass, { up: up && !floating, right: !leftEdge && !floating, floating }]} {role} aria-label={label} bind:this={panel} popover={floating ? "manual" : undefined} style:max-height="{room}px" style:left={floating ? `${left}px` : undefined} style:top={floating ? `${top}px` : undefined}>
       {@render children()}
     </div>
   {/if}
@@ -107,6 +135,13 @@
     z-index: 5;
     box-sizing: border-box;
     overflow-y: auto;
+  }
+
+  .ui-popup-panel.floating {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    border: 0;
   }
 
   .ui-popup-panel.right {

@@ -2,7 +2,7 @@
 // and its values are named in the list of what a paste would change.
 import type { StyleAttribute, StyleDifference } from "../engine";
 import type { Choice } from "./choice";
-import { DASHES, ENDS, FILLS, LINE_COLORS, NOTE_FILLS, ROUTE_CHOICES, SIZES, STARTS } from "./styleLists";
+import { colorName, DASHES, ENDS, FILLS, LINE_COLORS, NOTE_FILLS, ROUTE_CHOICES, SIZES, STARTS } from "./styleLists";
 
 export type StyleAction = "copy" | "paste" | "choose";
 
@@ -53,7 +53,7 @@ function shown(name: StyleAttribute, value: StyleDifference["from"]): ShownValue
   if (typeof value === "object" && value !== null) return { text: new Set(value).size === 1 ? round(value[0]) : value.map(round).join(", ") };
   const key = value ?? "none";
   const choice = CHOICES[name]?.find((c) => c.value === key);
-  if (name === "color" || name === "fill" || name === "noteColor") return { text: choice?.name ?? String(key), swatch: String(key) };
+  if (name === "color" || name === "fill" || name === "noteColor") return { text: choice?.name ?? colorName(String(key)), swatch: String(key) };
   return { text: choice?.name ?? (typeof key === "number" ? round(key) : key) };
 }
 
