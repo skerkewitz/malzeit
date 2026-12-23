@@ -34,8 +34,7 @@ Except on the viewing page, the page SHALL place its controls around the board: 
 active tool's row below it (see `tool-selection`), the menu and the board's name at the top left,
 the view and history controls at the bottom left, and the inspector on the right (see
 `inspector`), as small floating panels. Nothing else SHALL show over the board but the quick bar
-(see `quick-bar`), which shows only with Select and Lasso and so never covers a row, dialogs and
-notices.
+(see `quick-bar`), which shows only with Select and Lasso, dialogs and notices.
 
 #### Scenario: On load
 - **WHEN** malzeit is opened on an empty board
