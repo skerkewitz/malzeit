@@ -96,6 +96,8 @@ class Session:
         self.applied: set[str] = set()
         self.history: list[list[Any]] = []
         self.connected = False
+        self.drops = 0
+        """How often the connection was lost."""
         self.over: str | None = None
         """Why the stay ended, "" when the agent left; None while it lasts."""
         self.changed = threading.Condition()
@@ -147,6 +149,8 @@ class Session:
                     return self.end("the server cannot be reached: %s" % why)
             with self.changed:
                 lost, self.connected = self.connected, False
+                self.drops += 1
+                self.changed.notify_all()
             if lost:
                 say("connection lost (%s); trying again" % why)
             time.sleep(RETRY[min(tries, len(RETRY) - 1)])
@@ -292,6 +296,7 @@ class Session:
         question = str(uuid.uuid4())
         with self.changed:
             self.awaited, self.arrived = question, None
+            drops = self.drops
         try:
             try:
                 self.post({"type": "look", "id": question, **what})
@@ -300,11 +305,12 @@ class Session:
                     raise Refused("the malzeit server of this room is too old to give pictures of the board") from None
                 raise
             with self.changed:
-                self.changed.wait_for(lambda: self.arrived is not None or not self.connected, LOOK_WAIT)
+                # After a drop nothing comes any more, also when the connection is back by now: the
+                # server gives up on who is gone.
+                self.changed.wait_for(lambda: self.arrived is not None or self.drops != drops or self.over is not None, LOOK_WAIT)
                 if self.arrived is not None:
                     return self.arrived
-                # After a drop nothing comes any more: the server gives up on who is gone.
-                raise Refused(NO_PICTURE["no-answer"] if self.connected else "the connection to the room was lost before the picture came; try again")
+                raise Refused(NO_PICTURE["no-answer"] if self.drops == drops and self.over is None else "the connection to the room was lost before the picture came; try again")
         finally:
             with self.changed:
                 self.awaited = self.arrived = None
@@ -464,6 +470,8 @@ def join(link: str, name: str) -> int:
         session.end("stopped")
     finally:
         desk.close()
+        if session.looking.locked():
+            time.sleep(0.2)  # the answer to `look`, that no picture comes, is on its way
         session.tidy()
     if session.over == "":
         time.sleep(0.2)  # the answer to `leave` is on its way
