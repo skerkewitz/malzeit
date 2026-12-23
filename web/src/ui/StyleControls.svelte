@@ -4,7 +4,7 @@
   // come alone. Shapes add their kind, fill and outline style, and on the board their text size
   // and fit and the corners of rectangles; the quick bar shows only the kind and the fill, as
   // menus, when only shapes are selected, and the corners when only rectangles are (quick-bar
-  // spec, "Shapes in the quick bar", "Corners in the quick bar"). The quick bar shows the line
+  // spec, "Shapes in the quick bar", "Text colour in the quick bar", "Corners in the quick bar"). The quick bar shows the line
   // colour as one button that opens the palette (`colorMenu`), right after the fill; the pen's row, which
   // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
   // quick bar").
@@ -17,7 +17,7 @@
   import ColorMenu from "./ColorMenu.svelte";
   import Icon from "./Icon.svelte";
   import type { StyleChoice } from "./styleChoice";
-  import { ALIGNS, colorName, CORNERS, DASHES, ENDS, fills, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS, swatchOf } from "./styleLists";
+  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, SIZES, STARTS, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -45,7 +45,8 @@
   let colors = $derived(onNotes ? noteFills() : lineColors());
 
   const colorChange = (color: string): StyleChanges => (onNotes ? { noteColor: color } : { color });
-  const fillChange = (fill: string): StyleChanges => ({ fill: fill === "none" ? null : fill });
+  const fillChange = (fill: string): StyleChanges => ({ fill: fill === NO_FILL.value ? null : fill });
+  const textChange = (color: string): StyleChanges => ({ textColor: color === AS_OUTLINE.value ? null : color });
   const preview = (change: (value: string) => StyleChanges) => (value: string | null) => onpreview(value === null ? null : change(value));
   const previewWidth = (width: number | null) => onpreview(width === null ? null : { width });
 
@@ -130,10 +131,16 @@
     <ChoiceMenu label="Shape" tip={{ label: "Shape", detail: nameOf(KINDS, shape.kind) }} groups={KIND_GROUPS} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<Icon name={kindIcon(shape?.kind ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
-    <ColorMenu label="Fill" tip={{ label: "Fill", detail: colorName(shape.fill) }} value={shape.fill} none onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} triggerClass="ui-icon-btn ui-small menu-btn">
-      {#snippet trigger(now)}<span class={["ui-color fill", { "ui-none": now === "none", "ui-mixed": now === null }]} style:background={now && now !== "none" ? swatchOf(now) : undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
+    <ColorMenu label="Fill" tip={{ label: "Fill", detail: colorName(shape.fill) }} value={shape.fill} none={NO_FILL} onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} triggerClass="ui-icon-btn ui-small menu-btn">
+      {#snippet trigger(now)}<span class={["ui-color fill", swatchLook(now)]} style:background={swatchOf(now)}></span><Icon name="chevronDown" size={10} />{/snippet}
     </ColorMenu>
     {#if colorFirst}{@render colorButton()}{/if}
+    {#if shape.textColor}
+      {const value = $derived(shape.textColor.value)}
+      <ColorMenu label="Text colour" tip={{ label: "Text colour", detail: colorName(value) }} {value} none={AS_OUTLINE} onpick={(color) => onchange(textChange(color))} onpreview={preview(textChange)} triggerClass="ui-icon-btn ui-small menu-btn">
+        {#snippet trigger(now)}<span class={["letter", { mixed: now === null }]} style:--ink={now === AS_OUTLINE.value ? (choice.color ?? undefined) : swatchOf(now)}>A</span><Icon name="chevronDown" size={10} />{/snippet}
+      </ColorMenu>
+    {/if}
     {#if shape.corners && shape.onlyRects}
       {const all = $derived(allCorners(shape.corners))}
       {const preset = $derived(CORNERS.find((c) => c.value === all))}
@@ -266,12 +273,18 @@
     {/if}
     <div class="ui-row style-row">
       <span class="ui-key">Fill</span>
-      <ColorChoice label="Fill" more="More fills" items={fills()} value={shape.fill} none onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} />
+      <ColorChoice label="Fill" more="More fills" items={fills()} value={shape.fill} none={NO_FILL} onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} />
     </div>
     {#if choice.markdown}
       {@render markdownSwitch("Text", TEXT_MARKDOWN, choice.markdown.on)}
     {/if}
     {#if shape.text}
+      {#if shape.textColor}
+        <div class="ui-row style-row">
+          <span class="ui-key">Text colour</span>
+          <ColorChoice label="Text colour" more="More text colours" items={textColors()} value={shape.textColor.value} none={AS_OUTLINE} onpick={(color) => onchange(textChange(color))} onpreview={preview(textChange)} />
+        </div>
+      {/if}
       {@render textSizes(shape.text.size)}
       <div class="ui-row style-row">
         <span class="ui-key">Text align</span>
@@ -338,6 +351,28 @@
   /* Line colours that differ: a neutral dashed ring. */
   .ring.mixed {
     border: 2px dashed var(--ui-text-3);
+  }
+
+  /** The colour of a text: a letter over a bar in that colour, which white can be seen in. */
+  .letter {
+    display: grid;
+    justify-items: center;
+    width: 16px;
+    font: 600 11px/11px system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  .letter::after {
+    content: "";
+    width: 16px;
+    height: 5px;
+    box-sizing: border-box;
+    border: 1px solid var(--ui-text-3);
+    border-radius: 2px;
+    background: var(--ink, transparent);
+  }
+
+  .letter.mixed::after {
+    border-style: dashed;
   }
 
   :global(.menu-btn) {

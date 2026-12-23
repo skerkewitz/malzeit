@@ -33,6 +33,9 @@ export interface ShapeChoice {
   outline: OutlineStyle | null;
   /** Text size, fit and alignment, for shapes on the board only; new shapes always start at the defaults. */
   text: { size: number | null; fit: TextFit | null; align: TextAlign | null } | null;
+  /** The colour of the texts in the shapes, "outline" for that of the outline, null when they differ; no
+   * entry when no shape has a text. */
+  textColor: { value: string | null } | null;
   /** The rectangles' corners, top left first and clockwise, each null where they differ; for
    * rectangles on the board only. */
   corners: (number | null)[] | null;
@@ -72,12 +75,14 @@ function shared<T>(values: T[]): T | null {
 
 function shapesChoice(shapes: ShapeObject[]): ShapeChoice | null {
   if (shapes.length === 0) return null;
+  const written = shapes.filter((s) => s.text);
   const rects = shapes.filter((s) => s.shape === "rect");
   return {
     kind: shared(shapes.map(entryOf)),
     fill: shared(shapes.map((s) => s.fill ?? "none")),
     outline: shared(shapes.map((s) => s.outline ?? "solid")),
     text: { size: shared(shapes.map((s) => s.textSize ?? DEFAULT_TEXT_SIZE)), fit: shared(shapes.map((s) => s.fit ?? "shrink")), align: shared(shapes.map((s) => s.textAlign ?? "center")) },
+    textColor: written.length ? { value: shared(written.map((s) => s.textColor ?? "outline")) } : null,
     corners: rects.length ? [0, 1, 2, 3].map((i) => shared(rects.map((r) => cornersOf(r)[i]))) : null,
     onlyRects: rects.length === shapes.length,
   };
@@ -120,7 +125,7 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
 export function toolStyle(state: Pick<EngineState, "tool" | "color" | "width" | "textSize" | "noteColor" | "noteMarkdown" | "textMarkdown" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
   if (state.tool === "note") return { ...NOTHING, kind: "note", color: state.noteColor, markdown: { on: state.noteMarkdown } };
   if (!STYLED_TOOLS.has(state.tool)) return NOTHING;
-  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline: state.outline, text: null, corners: null, onlyRects: false } : null;
+  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline: state.outline, text: null, textColor: null, corners: null, onlyRects: false } : null;
   const connector = state.tool === "line" || state.tool === "arrow" ? { ...state.connector } : null;
   const text = state.tool === "text";
   return { ...NOTHING, kind: "line", color: state.color, widths: !text, width: text ? null : state.width, texts: text ? { size: state.textSize } : null, markdown: text || shape || connector ? { on: state.textMarkdown } : null, shape, onlyShapes: shape !== null, connector, onlyConnectors: connector !== null };

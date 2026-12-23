@@ -12,7 +12,7 @@ import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { withConnectorText } from "./connectorText";
 import { grown, isShapeEntry, OUTLINE_STYLES, TEXT_SIZES } from "./shapes";
-import { realigned, reconnected, recoloured, refilled, refitted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
+import { realigned, reconnected, recoloured, refilled, refitted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
 import type { BoardEntry, BoardObject, OutlineStyle, ShapeEntry, TextAlign, TextFit } from "./types";
 
@@ -31,6 +31,8 @@ export interface StyleChanges {
   /** The corners of rectangles. */
   radius?: RadiusChange;
   connector?: Partial<ConnectorStyle>;
+  /** The colour of the text in shapes; null for that of their outline. */
+  textColor?: string | null;
   textSize?: number;
   textFit?: TextFit;
   textAlign?: TextAlign;
@@ -42,7 +44,7 @@ export interface StyleChanges {
 
 /** `o` after `changes`, also for showing a style before it is one. */
 export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
-  const { color, noteColor, width, fill, outline, shapeKind, radius, connector, textSize, textFit, textAlign, markdown, keepRatio } = changes;
+  const { color, noteColor, width, fill, outline, shapeKind, radius, connector, textColor, textSize, textFit, textAlign, markdown, keepRatio } = changes;
   let out = color === undefined ? o : recoloured(o, color);
   if (noteColor !== undefined) out = repapered(out, noteColor);
   if (width !== undefined) out = rewidened(out, width);
@@ -51,6 +53,7 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
   if (shapeKind !== undefined) out = reshaped(out, shapeKind);
   if (radius !== undefined) out = reradiused(out, radius);
   if (connector !== undefined) out = reconnected(out, connector);
+  if (textColor !== undefined) out = rewritten(out, textColor);
   if (textSize !== undefined) out = retextSized(out, textSize);
   if (textFit !== undefined) out = refitted(out, textFit);
   if (textAlign !== undefined) out = realigned(out, textAlign);
@@ -60,7 +63,7 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
 }
 
 /** The style of new objects after `changes`; `style` itself when it stays the same. Markdown is
- * that of notes with `forNotes`, else that of shapes, connectors and texts. Corners, text fit, text
+ * that of notes with `forNotes`, else that of shapes, connectors and texts. Corners, text colour, text fit, text
  * alignment and Keep proportions belong to the objects they are set on, and no new object starts
  * with them. */
 export function styleAfter(style: Style, changes: StyleChanges, forNotes: boolean): Style {

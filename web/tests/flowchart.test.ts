@@ -92,10 +92,17 @@ describe("colours", () => {
     expect(shapes[1]).toMatchObject({ fill: "#eeeeee", color: "#1e1e1e" });
   });
 
-  it("are one for line and text: the text's, or the line's where it can be read", async () => {
+  it("are those of the line and of the text, which is white on a dark fill without one", async () => {
     const { shapes, losses } = await convert("flowchart LR\n A\n B\n C\n style A fill:navy,stroke:gold,color:white\n style B stroke:red\n style C fill:navy,stroke:navy");
-    expect(shapes.map((s) => s.color)).toEqual(["#ffffff", "#ff0000", "#ffffff"]);
-    expect(losses.oneColour).toBe(3);
+    expect(shapes.map((s) => s.color)).toEqual(["#ffd700", "#ff0000", "#000080"]);
+    expect(shapes.map((s) => s.textColor)).toEqual(["#ffffff", "#1e1e1e", "#ffffff"]);
+    expect(losses.oneColour).toBe(0);
+  });
+
+  it("are left out for a text like its line, and an arrow has one for both", async () => {
+    const { shapes, losses } = await convert("flowchart LR\n A -->|t| B\n style A stroke:red,color:red\n linkStyle 0 stroke:red,color:navy");
+    for (const s of shapes) expect(s).not.toHaveProperty("textColor");
+    expect(losses.oneColour).toBe(1);
   });
 
   it("that are none leave the usual ones", async () => {

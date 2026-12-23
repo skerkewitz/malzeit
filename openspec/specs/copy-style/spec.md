@@ -9,10 +9,10 @@ pasting all or parts of it onto others.
 
 ### Requirement: Copy a style
 Ctrl+Shift+C (Command for Ctrl on macOS) and Copy style SHALL keep the style of the selected objects: line
-colour, width, line style, heads, route, fill, corners, text size and note colour, defaults included. Of
+colour, width, line style, heads, route, fill, corners, text size, text colour and note colour, defaults included. Of
 several objects it SHALL keep what those that have an attribute share. The clipboard SHALL stay as it is. The
-style SHALL stay until another is copied or the page is closed. Objects without a style, such as an image,
-SHALL give a notice and leave the style copied before.
+style SHALL stay until another is copied or the page is closed. Objects without one, as an image, SHALL give
+a notice and leave the style copied before.
 
 #### Scenario: The clipboard stays
 - **WHEN** the user copies a note, then the style of a rectangle, and presses Ctrl+V
@@ -25,6 +25,10 @@ SHALL give a notice and leave the style copied before.
 #### Scenario: Nothing to copy
 - **WHEN** a frame is selected and the user presses Ctrl+Shift+C
 - **THEN** a notice says that there is no style to copy
+
+#### Scenario: The text colour goes along
+- **WHEN** the user copies the style of a shape with white text and pastes it onto one with text as the outline
+- **THEN** the second text is white too
 
 ### Requirement: Paste a style
 Ctrl+Shift+V and Paste style SHALL give each selected object the copied attributes it has itself and leave out

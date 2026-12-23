@@ -2,7 +2,7 @@
 // and its values are named in the list of what a paste would change.
 import type { StyleAttribute, StyleDifference } from "../engine";
 import type { Choice } from "./choice";
-import { colorName, DASHES, ENDS, fills, lineColors, noteFills, ROUTE_CHOICES, SIZES, STARTS } from "./styleLists";
+import { AS_OUTLINE, colorName, DASHES, ENDS, fills, lineColors, NO_FILL, noteFills, ROUTE_CHOICES, SIZES, STARTS, textColors } from "./styleLists";
 
 export type StyleAction = "copy" | "paste" | "choose";
 
@@ -25,6 +25,7 @@ const NAMES: Record<StyleAttribute, string> = {
   fill: "Fill",
   corners: "Corners",
   textSize: "Text size",
+  textColor: "Text colour",
   noteColor: "Note colour",
 };
 const CHOICES: Partial<Record<StyleAttribute, readonly Choice<string | number>[]>> = {
@@ -35,12 +36,12 @@ const CHOICES: Partial<Record<StyleAttribute, readonly Choice<string | number>[]
   textSize: SIZES,
 };
 /** The few colours an attribute is chosen from, whose names go before the palette's. */
-const COLOURS: Partial<Record<StyleAttribute, () => readonly Choice[]>> = { color: lineColors, fill: fills, noteColor: noteFills };
+const COLOURS: Partial<Record<StyleAttribute, () => readonly Choice[]>> = { color: lineColors, fill: fills, noteColor: noteFills, textColor: textColors };
 
 /** A value as the list shows it: its name, and its colour if it is one. */
 export interface ShownValue {
   text: string;
-  /** A colour, or "none" for no fill. */
+  /** A colour, or what stands for none of its own. */
   swatch?: string;
 }
 
@@ -50,7 +51,7 @@ function shown(name: StyleAttribute, value: StyleDifference["from"]): ShownValue
   if (value === "mixed") return { text: "Mixed" };
   if (value === undefined) return { text: "" };
   if (typeof value === "object" && value !== null) return { text: new Set(value).size === 1 ? round(value[0]) : value.map(round).join(", ") };
-  const key = value ?? "none";
+  const key = value ?? (name === "textColor" ? AS_OUTLINE : NO_FILL).value;
   const colours = COLOURS[name];
   if (colours) return { text: colorName(String(key), colours().map((c) => ({ name: c.name, value: String(c.value) }))), swatch: String(key) };
   const choice = CHOICES[name]?.find((c) => c.value === key);

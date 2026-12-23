@@ -3,6 +3,7 @@
 import { colorIn, opacityOf, opaque } from "../color";
 import { around, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
 import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, isFilled, isFormMeaning, isShapeKind, shapeFormatted, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout } from "../shapes";
+import type { Painter } from "../painter";
 import { drawRich, type PlacedText } from "../richText";
 import { LINE_HEIGHT } from "../text";
 import type { ShapeObject } from "../types";
@@ -16,6 +17,16 @@ function withText(o: ShapeObject, text: PlacedText | ShapeTextLayout): Box {
   const x = Math.min(o.x, left);
   const y = Math.min(o.y, text.top);
   return { x, y, w: Math.max(o.x + o.w, left + w) - x, h: Math.max(o.y + o.h, text.top + h) - y };
+}
+
+function drawWords(painter: Painter, o: ShapeObject, text: PlacedText | ShapeTextLayout, color: string): void {
+  if ("layout" in text) {
+    drawRich(painter, text, color);
+    return;
+  }
+  const { size, lines, top, area } = text;
+  if (alignOf(o) === "left") painter.text({ lines, x: area.x, top, size, color });
+  else painter.text({ lines, x: area.x + area.w / 2, top, size, color, centred: true });
 }
 
 export const shape: ObjectDefinition<ShapeObject> = {
@@ -34,7 +45,7 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const marked = markdownIn(raw);
     if (!line || !box || !kept || !marked || !isShapeKind(kind)) return null;
     const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked };
-    const { meaning, fill, outline, text, textSize, fit, textAlign } = raw;
+    const { meaning, fill, outline, text, textColor, textSize, fit, textAlign } = raw;
     const radius = old && raw.radius === undefined ? cornerRadius(box.w, box.h) : checkedCorners(raw.radius);
     if (radius === null) return null;
     if (radius !== undefined) shape.radius = radius;
@@ -54,6 +65,11 @@ export const shape: ObjectDefinition<ShapeObject> = {
     if (text !== undefined) {
       if (typeof text !== "string") return null;
       if (text !== "") shape.text = text;
+    }
+    if (textColor !== undefined) {
+      const color = colorIn(textColor);
+      if (!color) return null;
+      shape.textColor = color;
     }
     if (textSize !== undefined) {
       if (!isNumber(textSize) || textSize <= 0) return null;
@@ -80,8 +96,8 @@ export const shape: ObjectDefinition<ShapeObject> = {
   },
   halfWidth: (o) => o.width / 2,
   transform: (o, t) => ({ ...o, ...placed(o, t) }),
-  /** Its fill, then its outline and details, then its text in the outline's colour (design of
-   * add-shapes, "Fill, outline style and drawing order"). */
+  /** Its fill, then its outline and details, then its text in its own colour or the outline's
+   * (design of add-shapes, "Fill, outline style and drawing order"; ADR-6HZFWS02). */
   draw(painter, o, measure, withoutText) {
     const paths = shapePaths(o);
     const color = opaque(o.color);
@@ -93,23 +109,18 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const apart = opacity < 1 && o.fill;
     if (apart) painter.path(paths.outline, { fill: o.fill!, ...as });
     const text = withoutText || !o.text ? null : (shapeFormatted(o, measure) ?? shapeTextLayout(o, measure));
+    // A text in a colour of its own has the opacity of that colour, and is drawn after the outline.
+    const along = text && !o.textColor ? text : null;
     // One stroke needs no `faded`, which is slow (connector.ts).
-    if (opacity < 1 && !text) {
-      painter.path([...paths.outline, ...paths.detail], { line: { ...line, color: o.color }, ...(!paths.detail.length && as) });
-      return;
+    if (opacity < 1 && !along) painter.path([...paths.outline, ...paths.detail], { line: { ...line, color: o.color }, ...(!paths.detail.length && as) });
+    else {
+      painter.faded(opacity, around(along ? withText(o, along) : o, o.width), (p) => {
+        p.path(paths.outline, { ...(o.fill && !apart && { fill: o.fill }), line, ...as });
+        if (paths.detail.length) p.path(paths.detail, { line });
+        if (along) drawWords(p, o, along, color);
+      });
     }
-    painter.faded(opacity, around(text ? withText(o, text) : o, o.width), (p) => {
-      p.path(paths.outline, { ...(o.fill && !apart && { fill: o.fill }), line, ...as });
-      if (paths.detail.length) p.path(paths.detail, { line });
-      if (!text) return;
-      if ("layout" in text) {
-        drawRich(p, text, color);
-        return;
-      }
-      const { size, lines, top, area } = text;
-      if (alignOf(o) === "left") p.text({ lines, x: area.x, top, size, color });
-      else p.text({ lines, x: area.x + area.w / 2, top, size, color, centred: true });
-    });
+    if (text && o.textColor) painter.faded(opacityOf(o.textColor), around(withText(o, text), 0), (p) => drawWords(p, o, text, opaque(o.textColor!)));
   },
   formatted(o, measure) {
     const formatted = shapeFormatted(o, measure);

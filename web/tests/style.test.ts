@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, realigned, recoloured, refilled, refitted, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, WIDTH_STOPS, widthOf } from "../src/engine/style";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, realigned, recoloured, refilled, refitted, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, rewritten, WIDTH_STOPS, widthOf } from "../src/engine/style";
 import type { BoardObject } from "../src/engine/types";
 
 describe("style", () => {
@@ -44,6 +44,23 @@ describe("remarked (formatted-text spec, 'Markdown switch')", () => {
     }
     const diagram: BoardObject = { id: "m", type: "mermaid", x: 0, y: 0, w: 10, h: 10, source: "a" };
     expect(remarked(diagram, true)).toBe(diagram);
+  });
+});
+
+describe("rewritten (shape-text spec, 'Text colour')", () => {
+  const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 10, h: 10, width: 3, color: "#1e1e1e" };
+
+  it("gives the text of a shape a colour, leaving the property out for that of the outline", () => {
+    const white = { ...rect, textColor: "#ffffff" } as BoardObject;
+    expect(rewritten(rect, "#ffffff")).toEqual(white);
+    expect(recoloured(white, "#e03131")).toEqual({ ...white, color: "#e03131" });
+    expect(rewritten(white, null)).toEqual(rect);
+  });
+
+  it("leaves other objects as they are, and shapes for what is no colour", () => {
+    const text: BoardObject = { id: "t", type: "text", x: 0, y: 0, text: "a", size: 24, color: "#1e1e1e" };
+    expect(rewritten(text, "#ffffff")).toBe(text);
+    expect(rewritten(rect, "white")).toBe(rect);
   });
 });
 

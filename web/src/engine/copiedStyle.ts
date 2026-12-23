@@ -8,11 +8,12 @@ import { headsOf, routeOf } from "./connectorPath";
 import { Groups } from "./groups";
 import { definitionOf } from "./objects";
 import { cornersOf, grown, meaningOf, textSizeOf } from "./shapes";
-import { reconnected, recoloured, refilled, reoutlined, repapered, reradiused, retextSizedTo, rewidened } from "./style";
+import { reconnected, recoloured, refilled, reoutlined, repapered, reradiused, retextSizedTo, rewidened, rewritten } from "./style";
 import type { Measure } from "./text";
 import type { BoardObject, DashStyle, HeadShape, Route } from "./types";
 
-/** What a style can hold; the values as the objects keep them, with "no fill" as null. */
+/** What a style can hold; the values as the objects keep them, with "no fill" and a text in the
+ * colour of the outline as null. */
 export interface CopiedStyle {
   color?: string;
   width?: number;
@@ -24,11 +25,13 @@ export interface CopiedStyle {
   fill?: string | null;
   corners?: readonly number[];
   textSize?: number;
+  /** The colour of the text in a shape. */
+  textColor?: string | null;
   noteColor?: string;
 }
 export type StyleAttribute = keyof CopiedStyle;
 
-type Value<K extends StyleAttribute> = NonNullable<CopiedStyle[K]> | (K extends "fill" ? null : never);
+type Value<K extends StyleAttribute> = NonNullable<CopiedStyle[K]> | (K extends "fill" | "textColor" ? null : never);
 interface Attribute<K extends StyleAttribute> {
   /** The value `o` has, or undefined when it has no such attribute. */
   of(o: BoardObject): Value<K> | undefined;
@@ -64,6 +67,7 @@ const ATTRIBUTES: { [K in StyleAttribute]-?: Attribute<K> } = {
     of: (o) => (o.type === "text" ? o.size : o.type === "shape" ? textSizeOf(o) : o.type === "connector" ? connectorTextSize(o) : undefined),
     on: retextSizedTo,
   },
+  textColor: { of: (o) => (o.type === "shape" ? (o.textColor ?? null) : undefined), on: rewritten },
   noteColor: { of: (o) => (o.type === "note" ? o.color : undefined), on: repapered },
 };
 const NAMES = Object.keys(ATTRIBUTES) as StyleAttribute[];

@@ -57,6 +57,10 @@ differ from black on white; a note SHALL keep its colour.
 - **WHEN** a black box without a fill, a box with a light red fill and a red arrow between them are converted
 - **THEN** the diagram shows a light red box and a red arrow, and the source has no style for the black box
 
+#### Scenario: Text in a colour of its own
+- **WHEN** a red box with a dark fill and white text is converted
+- **THEN** the diagram shows a red line and white text
+
 ### Requirement: Texts of a converted flowchart
 The diagram SHALL show each text as typed, whatever signs it holds, and no text SHALL change anything else in the
 source. Of a text read as Markdown, bold, italic, struck-out text, links and lists SHALL be kept; a heading SHALL
