@@ -11,8 +11,7 @@ is used once a session stays out of the way of the drawing.
 Except on the viewing page, the page SHALL place its controls around the board as small floating panels: the toolbar at the
 top centre with the active tool's row below it (see `tool-selection`), the menu and the board's name at the top left, the
 view and history controls at the bottom left, and the inspector on the right (see `inspector`). Nothing else SHALL show over
-the board but the quick bar (see `quick-bar`), which shows only with Select and Lasso, the line with the keys of the present
-action, dialogs and notices.
+the board but the quick bar (see `quick-bar`), the line with the keys of the present action, dialogs and notices.
 
 #### Scenario: On load
 - **WHEN** malzeit is opened on an empty board
