@@ -363,7 +363,8 @@ malzeit still open, but an older malzeit does not open a file in a newer format 
 The browser also keeps the board you are working on: after a reload, or when you open the
 same address again in the same browser, the board is back with its name and view, though
 without its undo history. With malzeit open in several tabs, the tab that changed its board
-last wins. The browser keeps only a few megabytes, and each Save is a new download (a second
+last wins; saving or renaming the board in a tab that is behind leaves the newer one kept, with
+its own name. The browser keeps only a few megabytes, and each Save is a new download (a second
 one may arrive as `name (1).malzeit`), so save boards you want to keep to a file. Pictures go
 into the browser's IndexedDB, which has more room, and those no kept board shows any more are
 removed when malzeit starts.

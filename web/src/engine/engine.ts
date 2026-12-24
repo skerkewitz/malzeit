@@ -381,8 +381,9 @@ export interface Engine {
    * field or source edit of an object that is gone closes (shared-board spec). The history
    * stays. The engine keeps the objects: the caller must not change them afterwards.
    * `changedBy` names, by object id, the people whose changes in it touched the object; an
-   * open field whose text someone changed says who. */
-  receive(objects: BoardEntry[], changedBy?: ReadonlyMap<string, string>): void;
+   * open field whose text someone changed says who. `changed` is false when the server only
+   * confirmed changes of the user's, which `onBoardChange` has told already. */
+  receive(objects: BoardEntry[], changedBy?: ReadonlyMap<string, string>, changed?: boolean): void;
   /** What the user shows in place of the shared board right now: the object being drawn,
    * dragged or written in a diagram's source, and the objects being erased. Texts and notes
    * being written are left out until they are finished. */
@@ -1869,7 +1870,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       changeListeners.add(listener);
       return () => changeListeners.delete(listener);
     },
-    receive(objects, changedBy = new Map()) {
+    receive(objects, changedBy = new Map(), changed = true) {
       const { lost } = board.receive(objects);
       const present = new Set(board.objects.map((o) => o.id));
       // Someone deleted what the user is dragging: the drag ends (shared-board spec).
@@ -1883,7 +1884,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (edit.id !== null && !present.has(edit.id)) endEdit();
       if (lost.length) settle();
       boardChanged();
-      notifyBoard();
+      if (changed) notifyBoard();
       if (gesture.kind === "none") arrivals.dragEnded();
     },
     progress() {

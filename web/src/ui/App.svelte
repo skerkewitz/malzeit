@@ -352,7 +352,7 @@
   function rename(text: string): void {
     const trimmed = text.trim();
     name = trimmed === "" ? null : trimmed;
-    rooms.keeper.changed();
+    rooms.keeper.detailsChanged();
   }
 
   // Fires on reload and on closing the tab: the board is written at once, with a text or note
@@ -399,7 +399,7 @@
     download(name + EXTENSION, boardBlob(JSON.stringify(data)));
     if (missing) message = "Some pictures could not be loaded, so their images are not in the file.";
     unsaved = missing > 0;
-    rooms.keeper.changed();
+    rooms.keeper.detailsChanged();
   }
 
   let fileInput: HTMLInputElement | undefined = $state();
@@ -434,6 +434,8 @@
       engine.replaceBoard(result.objects);
       engine.showAll();
       name = boardName(file.name);
+      // For the others in the room the board changed; for who opened the file it is the file's.
+      unsaved = false;
       rooms.keeper.changed();
       return;
     }
