@@ -140,7 +140,9 @@ that, such as one beside the open inspector in a window of 800 pixels, has the t
 because a name of a few letters tells nobody which board it is. The row goes along with the toolbar, and the quick bar keeps below both lines. The toolbar rests while the
 name is written: buttons that move with every letter are hard to hit. At the bottom a notice gives way to the quick bar, not
 the other way round, since the quick bar is what the user is working with. It also stands above the line with the keys. Somebody is reading it, so it moves only when
-something would cover it, and then far enough not to be pushed along. What opens from a button for a moment, such as a menu, may lie over
+something would cover it, and then far enough not to be pushed along. The message that the connection is lost gives way in the same manner, at the top: people
+go on drawing while it shows, so it stands below the toolbar and its row, and below the quick bar where that needs the place. It may show for
+minutes, so unlike a notice it goes back as soon as it can. Presses go through it to the board, and a notice gives way to it. What opens from a button for a moment, such as a menu, may lie over
 anything. A new bar over the board reports its place with `takesPlace` (`overBoard.svelte.ts`), and one more control at the top
 goes into `topPlace` (`placement.ts`).
 
