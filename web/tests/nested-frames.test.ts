@@ -84,6 +84,16 @@ describe("a frame goes into a frame", () => {
     expect(homes(after(objects, set(objects, { id: "i", w: 200 })))).toBe("a:o i:o o:-");
   });
 
+  it("a text goes by its box at the width it has, also when only the width changes", () => {
+    const text = { id: "t", type: "text", x: 20, y: 20, text: "a caption that wraps", size: 24, color: "#1e1e1e", w: 100, frame: "i" } as BoardObject;
+    const objects = [outer, frame("i", 0, 0, 200, 400, { frame: "o" }), text];
+    const wide = after(objects, set(objects, { id: "t", w: 500 }));
+    expect(homes(wide)).toBe("i:o o:- t:o");
+    expect(homes(after(wide, set(wide, { id: "t", w: 100 })))).toBe("i:o o:- t:i");
+    const copies = copiesAt(objects, 0, 0, measure);
+    expect(copies.find((o) => o.type === "text")).toMatchObject({ w: 100, frame: copies[1].id });
+  });
+
   it("and only the frames in others are inner ones, also in a circle", () => {
     expect([...innerFrames([outer, frame("i", 0, 0, 9, 9, { frame: "o" })])]).toEqual(["i"]);
     expect([...innerFrames([frame("b", 0, 0, 9, 9, { frame: "a" }), frame("a", 0, 0, 9, 9, { frame: "b" })])]).toEqual(["b"]);

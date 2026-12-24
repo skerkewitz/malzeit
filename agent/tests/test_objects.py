@@ -96,6 +96,12 @@ class HelpersTest(unittest.TestCase):
         stroke = {"id": "s", "type": "stroke", "points": encode_points([10, 40, 30, 20]), "color": "#1e1e1e", "width": 3}
         self.assertEqual(box_of(stroke), (10, 20, 20, 20))
 
+    def test_guesses_the_box_of_a_text_with_a_width_from_its_lines(self):
+        text = {"id": "t", "type": "text", "x": 0, "y": 0, "text": "a" * 40 + "\n\nb", "size": 20}
+        self.assertEqual(box_of(text), (0, 0, 40 * 20 * 0.55, 75))
+        # 440 wide in lines of 200, an empty line and a short one.
+        self.assertEqual(box_of({**text, "w": 200}), (0, 0, 200, 125))
+
 
 if __name__ == "__main__":
     unittest.main()

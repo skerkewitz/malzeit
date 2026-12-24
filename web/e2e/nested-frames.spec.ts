@@ -151,6 +151,23 @@ test("Where an inner frame's title would be: a click there does not pick it, one
   await pick(board, "Till");
 });
 
+test("a text with a width in an inner frame keeps it when the outer one moves, and leaves the inner one when it is made wide", { tag: "@regression" }, async ({ board }) => {
+  const text = { id: "t", type: "text", x: 220, y: 320, text: "A caption that wraps", size: 24, color: "#1e1e1e", w: 100, frame: "Till" };
+  await open(board, [frame("Shop", 100, 200, 500, 400), frame("Till", 200, 300, 200, 200, { frame: "Shop" }), text]);
+  await move(board, "Shop", 30, 20);
+  expect(await at(board, "t")).toEqual([250, 340]);
+  expect(await get(board, "t")).toMatchObject({ w: 100, frame: "Till" });
+  await board.press("Escape");
+  await board.click(...(await onPage(board, 260, 355)));
+  expect(await board.selection()).toEqual(["t"]);
+  // The side of its frame, 4 pixels outside the text, beside its first line.
+  await drag(board, [[354, 355], [704, 355]]);
+  expect((await get(board, "t")).w).toBeCloseTo(450, 0);
+  expect(await home(board, "t")).toBe("Shop");
+  await move(board, "Till", 0, -40);
+  expect(await at(board, "t")).toEqual([250, 340]);
+});
+
 // --- commands ----------------------------------------------------------------------------------
 
 test("Rename an inner frame; The items of an inner frame: only the inspector offers it", async ({ board }) => {

@@ -25,6 +25,7 @@ const NAMES: Record<StyleAttribute, string> = {
   fill: "Fill",
   corners: "Corners",
   textSize: "Text size",
+  textWidth: "Text width",
   font: "Font",
   textColor: "Text colour",
   noteColor: "Note colour",

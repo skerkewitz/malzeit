@@ -117,7 +117,7 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 |---|---|---|
 | `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill` (`#rrggbb`), `outline` (`dashed`, `dotted`), `radius` (only `rect`), `color`, `width` |
 | `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
-| `text` | `x y`, `text` | `size` (24), `font`, `markdown`, `color` |
+| `text` | `x y`, `text` | `w`, `size` (24), `font`, `markdown`, `cutCode`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
 | `frame` | `x y w h`, `name` | `grids`, `layer` |
@@ -138,7 +138,10 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 - With `"markdown": true` a text may hold code between two lines of three backticks. It keeps its spaces and
   shows monospaced on a background; `gosu`, `java`, `sql`, `json`, `js` or `ts` after the first fence gives
   it colours. Lines too long for the object wrap, or are cut off with `"cutCode": true`. Give code a wide
-  note, or a `text`, which never wraps.
+  note, or a `text` without a `w`, which never wraps.
+- A `text` with a `w` wraps its lines at that width and grows downwards; use it for every caption of more than a
+  few words, instead of breaking lines by hand. It has no `h`: at size 24 a line is 30 high and holds about
+  `w` / 13 characters. Without a `w` its lines break only where you break them.
 - With `"markdown": true` a text may also hold a table as on GitHub: `| Who | What |`, below it `|---|---|`, then
   the rows. `:-:` centres a column and `--:` aligns it right. Leave an empty line after it, or the next line becomes
   a row. Give three columns or more a wide note, or the text gets small.

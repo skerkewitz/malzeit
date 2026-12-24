@@ -8,6 +8,7 @@ import { layoutTable, type CellAlign } from "./markdownTable";
 import type { Painter, TextRun } from "./painter";
 import { polySegs } from "./path";
 import { LINE_HEIGHT, type FontStyle, type Measure } from "./text";
+import { breakable } from "./textLayout";
 import type { TextFit, TextFont } from "./types";
 
 /** How a span looks; each flag is left out when off. */
@@ -156,20 +157,29 @@ function fontOf(style: SpanStyle, base: FontStyle): FontStyle {
 }
 
 /** The words of `spans`, each a list of pieces, with the spaces between them as words of their
- * own. A word can run across spans, as in "**bo**ld". */
-function wordsOf(spans: readonly Span[], base: FontStyle, size: number, measure: Measure): Piece[][] {
+ * own. A word can run across spans, as in "**bo**ld". With `inWords` its parts count as words where a
+ * line can break in it. */
+function wordsOf(spans: readonly Span[], base: FontStyle, size: number, measure: Measure, inWords: boolean): Piece[][] {
   const words: Piece[][] = [];
   let word: Piece[] = [];
   for (const span of spans) {
     const font = fontOf(span, base);
     for (const part of span.text.split(/( +)/)) {
       if (part === "") continue;
-      const piece = { text: part, font, span, width: measure(part, size, font) };
+      const pieceOf = (text: string): Piece => ({ text, font, span, width: measure(text, size, font) });
       if (part.startsWith(" ")) {
         if (word.length) words.push(word);
-        words.push([piece]);
+        words.push([pieceOf(part)]);
         word = [];
-      } else word.push(piece);
+        continue;
+      }
+      breakable(part, inWords).forEach((text, i) => {
+        if (i) {
+          words.push(word);
+          word = [];
+        }
+        word.push(pieceOf(text));
+      });
     }
   }
   if (word.length) words.push(word);
@@ -181,8 +191,8 @@ const isSpace = (word: readonly Piece[]) => word.length === 1 && word[0].text.st
 
 /** The lines `spans` wrap into at `width`: they break at spaces, a space at the start of a line
  * that wrapped is dropped, and a word longer than a line is broken between characters. The lines
- * after the first are narrower by `hang`. */
-function wrapPieces(spans: readonly Span[], full: number, base: FontStyle, size: number, measure: Measure, hang = 0): Piece[][] {
+ * after the first are narrower by `hang`; `inWords` as for wrapText. */
+function wrapPieces(spans: readonly Span[], full: number, base: FontStyle, size: number, measure: Measure, hang = 0, inWords = false): Piece[][] {
   const lines: Piece[][] = [];
   let line: Piece[] = [];
   let used = 0;
@@ -193,7 +203,7 @@ function wrapPieces(spans: readonly Span[], full: number, base: FontStyle, size:
     line = [];
     used = 0;
   };
-  for (const word of wordsOf(spans, base, size, measure)) {
+  for (const word of wordsOf(spans, base, size, measure, inWords)) {
     if (isSpace(word)) {
       if (line.length || !lines.length) {
         line.push(word[0]);
@@ -260,7 +270,7 @@ function shift(lines: readonly LaidLine[], by: number): void {
 }
 
 /** The lines of `text` at body size `size` in an area `width` wide. */
-function layoutAt(text: RichText, width: number, size: number, align: RichAlign, measure: Measure, cutCode: boolean): RichLayout {
+function layoutAt(text: RichText, width: number, size: number, align: RichAlign, measure: Measure, cutCode: boolean, inWords: boolean): RichLayout {
   const lines: LaidLine[] = [];
   const panels: Panel[] = [];
   const rules: Box[] = [];
@@ -322,7 +332,7 @@ function layoutAt(text: RichText, width: number, size: number, align: RichAlign,
       }
     }
     const height = LINE_HEIGHT * lineSize;
-    wrapPieces(block.spans, Math.max(1, width - indent), heading ? { bold: true } : {}, lineSize, measure).forEach((pieces, i) => {
+    wrapPieces(block.spans, Math.max(1, width - indent), heading ? { bold: true } : {}, lineSize, measure, 0, inWords).forEach((pieces, i) => {
       const line: LaidLine = { top, height, size: lineSize, runs: runsOf(pieces, indent) };
       if (i === 0 && marker) line.marker = marker;
       const right = indent + widthOf(pieces);
@@ -388,20 +398,22 @@ function codeAt(block: CodeBlock, top: number, width: number, size: number, meas
 /**
  * The layout of `text` in an area `w` by `h`: with `shrink`, at the largest body size up to
  * `size` at which it fits and the words of tables do; otherwise at `size`, however tall it becomes. Lines of code too long for
- * the area wrap, or are cut off with `cutCode` (ADR-6HZZ24D6).
+ * the area wrap, or are cut off with `cutCode` (ADR-6HZZ24D6). With `inWords` lines of words break after
+ * hyphens as well (ADR-6J0Y5C5V).
  */
-export function layoutRich(text: RichText, w: number, h: number, size: number, fit: TextFit, measure: Measure, align: RichAlign = "left", cutCode = false): RichLayout {
+export function layoutRich(text: RichText, w: number, h: number, size: number, fit: TextFit, measure: Measure, align: RichAlign = "left", cutCode = false, inWords = false): RichLayout {
   const width = Math.max(1, w);
-  const largest = layoutAt(text, width, size, align, measure, cutCode);
+  const at = (bodySize: number) => layoutAt(text, width, bodySize, align, measure, cutCode, inWords);
+  const largest = at(size);
   if (fit !== "shrink") return largest;
   const height = Math.max(1, h);
   const fits = (layout: RichLayout) => layout.height <= height && !layout.tight;
   if (fits(largest)) return largest;
   // Wrapping changes with the size, so search: `low` always fits or is the floor.
-  let low = layoutAt(text, width, MIN_FONT, align, measure, cutCode);
+  let low = at(MIN_FONT);
   let high = size;
   for (let i = 0; i < ROUNDS; i++) {
-    const middle = layoutAt(text, width, (low.size + high) / 2, align, measure, cutCode);
+    const middle = at((low.size + high) / 2);
     if (fits(middle)) low = middle;
     else high = middle.size;
   }
