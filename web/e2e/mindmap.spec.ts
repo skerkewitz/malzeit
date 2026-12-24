@@ -335,6 +335,20 @@ test("Drag onto another node: the node becomes the last sub-node there, and stay
   await map.selected("Train");
 });
 
+test("The key while a node is dragged: Escape leaves the node where it is", async ({ board, map, page }) => {
+  await map.open();
+  const [train, food] = [await map.box("Train"), await map.box("Food")];
+  const keys = page.getByRole("note", { name: "Mind map keys" });
+  await page.mouse.move(train.cx, train.cy);
+  await page.mouse.down();
+  await page.mouse.move(food.cx, food.cy, { steps: 5 });
+  await expect(keys).toHaveText("Esc leave the node where it is");
+  await board.press("Escape");
+  await expect(keys).toContainText("sub-node");
+  await page.mouse.up();
+  expect(await map.source()).toBe(TRIP);
+});
+
 test("Drop into its own branch: a node dropped on its sub-node, on itself or on the board stays", async ({ board, map }) => {
   await map.open();
   const changes = await board.boardChanges();

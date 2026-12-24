@@ -49,6 +49,7 @@ export { COLORS, DASH_STYLES, DEFAULT_STYLE, FILL_COLORS, HEAD_SHAPES, NOTE_COLO
 export { MAX_TEXT_WIDTH } from "./textObject";
 export type { TextConflict } from "./tools/textWatch";
 export type { ConnectChoice } from "./tools/dots";
+export type { HintKey, ShownHint } from "./tools/keyHints";
 export type { ToolName } from "./tools/tool";
 export type { Drawing } from "./mermaid";
 export type { DrawnFlowchart, FlowchartLosses } from "./flowchart";

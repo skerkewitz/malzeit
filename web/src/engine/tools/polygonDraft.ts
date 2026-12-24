@@ -6,6 +6,7 @@ import { drawGuides, guidesOf, SNAP_REACH, snapCorner, type SnapTargets } from "
 import type { Box } from "../box";
 import type { ShapeObject } from "../types";
 import { HANDLE_REACH, HANDLE_SIZE, SELECTION_COLOR } from "./handles";
+import { snapHints, type KeyHint } from "./keyHints";
 import type { Held, Point, ToolContext } from "./tool";
 
 export class PolygonDraft {
@@ -117,6 +118,19 @@ export class PolygonDraft {
       c.stroke();
     });
     c.restore();
+  }
+
+  /** The keys that `next` reads, and those of ShapeTool.takesKey. */
+  hints(): KeyHint[] {
+    const more = this.corners.length < MAX_CORNERS;
+    const hints: KeyHint[] = [];
+    if (this.started && more) hints.push({ keys: ["shift"], does: "steps of 45°" });
+    // Its own corners are something to snap to as well.
+    if (this.started && more) hints.push({ keys: ["ctrl"], does: "snap to nothing" });
+    else if (more && this.press && this.targets && this.at) hints.push(...snapHints(this.targets, this.at.p));
+    if (this.canClose()) hints.push({ keys: ["enter", "double-click"], does: "finish" });
+    if (this.started) hints.push({ keys: ["backspace", "undo"], does: "take back a corner" }, { keys: ["escape"], does: "give up" });
+    return hints;
   }
 
   /** Whether a click where the pointer is could set another corner. */

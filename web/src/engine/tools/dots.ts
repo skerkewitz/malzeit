@@ -2,7 +2,7 @@
 // connection points that ends of connectors snap to (connectors spec): where they are, and how they
 // are drawn. connecting.ts holds what the user does with the dots.
 import { connectorGeometry, headsOf, keepGeometry, routeOf } from "../connectorPath";
-import { onEdge, outlinesIn, STICK_REACH, targetAt, type Target } from "../connectors";
+import { isTarget, onEdge, outlinesIn, STICK_REACH, targetAt, type Target } from "../connectors";
 import { innerFrames, isFrame, uncovered } from "../frames";
 import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
@@ -17,6 +17,7 @@ import type { Measure } from "../text";
 import { bounds, outlinePoints, type Box } from "../transform";
 import type { BoardObject, ConnectorObject, FrameObject, NoteObject, ShapeEntry, ShapeObject, TextObject } from "../types";
 import { SELECTION_COLOR } from "./handles";
+import { snapHints, type KeyHint } from "./keyHints";
 import type { Point, ToolContext } from "./tool";
 
 export type Side = "right" | "bottom" | "left" | "top";
@@ -197,6 +198,13 @@ export function endingAt(ctx: ToolContext, p: Point, from: Point, shift: boolean
   const { target } = stickAt(ctx, point, true, skip);
   if (target) return { ...stick, point, target, guides: [], exact: false };
   return { ...stick, point, guides: guidesOfEnd(point, lines), exact: false };
+}
+
+/** What the keys do that endingAt reads, for an end at `p`: Ctrl as far as there is something to stick or snap to. */
+export function endingHints(ctx: ToolContext, p: Point, targets: () => SnapTargets, skip: ReadonlySet<string> = new Set()): KeyHint[] {
+  const sticks = ctx.board.objects.some((o) => isTarget(o) && !skip.has(o.id) && !ctx.editing.has(o.id));
+  const free = sticks || snapHints({ ...targets(), boxes: [] }, p).length > 0;
+  return [{ keys: ["shift"], does: "steps of 45°" }, ...(free ? [{ keys: ["ctrl"], does: "end exactly here" } satisfies KeyHint] : [])];
 }
 
 /** A new connector that looks like `look`, the one created last, or as the style says without one. */

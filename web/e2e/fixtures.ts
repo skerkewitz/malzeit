@@ -36,9 +36,9 @@ export function toolbar(page: Page) {
 }
 
 /** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
-export async function openMenu(page: Page, item: string): Promise<void> {
+export async function openMenu(page: Page, item: string, role: "menuitem" | "menuitemcheckbox" = "menuitem"): Promise<void> {
   await page.getByRole("button", { name: "Main menu" }).click();
-  await page.getByRole("menuitem", { name: item, exact: true }).click();
+  await page.getByRole(role, { name: item, exact: true }).click();
 }
 
 export class Board {

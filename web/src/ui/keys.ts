@@ -1,5 +1,6 @@
 // How a key is written on a control: Ctrl, Alt and Shift on Windows and Linux, ⌘, ⌥ and ⇧ on macOS,
 // as the menus show them (ui-philosophy, "Show the keys").
+import type { HintKey } from "../engine";
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -7,6 +8,17 @@ const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 export function keyLabel(keys: string): string {
   return MAC ? keys.replace("Ctrl+", "⌘").replace("Alt+", "⌥").replace("Shift+", "⇧") : keys;
 }
+
+/** The keys of the line at the bottom (key-hints spec). */
+export const HINT_KEYS: Record<HintKey, string> = {
+  shift: MAC ? "⇧" : "Shift",
+  ctrl: MAC ? "⌘" : "Ctrl",
+  enter: "Enter",
+  escape: "Esc",
+  backspace: "Backspace",
+  undo: keyLabel("Ctrl+Z"),
+  "double-click": "Double-click",
+};
 
 /** The keys that more than one control shows, so that a menu and a tooltip never disagree. */
 export const KEYS = {
