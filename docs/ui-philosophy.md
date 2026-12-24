@@ -100,7 +100,8 @@ the width as a line; it opens the width control, a track of ten stops with the e
 it, which stays open for several tries and closes on Escape or a press elsewhere. The inspector shows
 the same control in its Width row, so one control sets a width everywhere. The text size works the same way:
 its button shows the number, and its control has five sizes and a field for any other. Sizes are called by
-their number, since one between the five has no name. The fonts are four buttons, each name in its own font,
+their number, since one between the five has no name. For the shape and the connector tool the inspector shows the
+size of new ones, which is remembered apart from that of texts (ADR-6J3DSGBV). The fonts are four buttons, each name in its own font,
 and pointing at one shows it on the selection, as pointing at a colour does. A popover beside the
 selection is for things that stay open, such as an image's details.
 
@@ -272,7 +273,7 @@ have a frame without handles.
 **What the user moves stays where it was put.** A quick bar can be dragged by its grip and
 pinned. A pinned bar or popover stays tied to its own objects, whatever is selected later, and
 goes away only when it is unpinned, when a tool other than Select or Lasso is picked, or when
-its objects are deleted. A dashed line shows which objects it belongs to.
+its objects are deleted. A style picked in it is also that of new objects, as from any other bar. A dashed line shows which objects it belongs to.
 
 **Things that belong together sit together.** The board's name is next to the menu that saves
 it, the people in the room next to Share, zoom next to undo because both are about the view and

@@ -115,13 +115,13 @@ test("A rectangle selected: the inspector shows its colours and widths and no te
   await expect(source(board)).toHaveCount(0);
 });
 
-test("The shape tool active: kinds, colours, widths, fills and outlines, and no text fits", async ({ board }) => {
+test("The shape tool active: kinds, colours, widths, fills, outlines and text sizes, and no text fits", async ({ board }) => {
   await board.press("r");
   await expect(inspector(board).getByRole("heading", { name: "Shape", level: 3 })).toBeVisible();
   for (const group of ["What happens", "What exists", "Plain shapes", "More shapes", "Outline style", "Fill"]) await expect(inspector(board).getByRole("group", { name: group })).toBeVisible();
   await expect(inspector(board).getByRole("slider", { name: "Width" })).toBeVisible();
   await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
-  await expect(inspector(board).getByRole("group", { name: "Text size" })).toHaveCount(0);
+  await expect(board.style("Text size 24")).toHaveAttribute("aria-pressed", "true");
   await expect(inspector(board).getByRole("group", { name: "Text fit" })).toHaveCount(0);
 });
 

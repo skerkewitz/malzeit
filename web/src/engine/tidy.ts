@@ -5,17 +5,20 @@ import { reversedTexts } from "./connectorText";
 import { newId } from "./ids";
 import { isPlainLine, reversedVia } from "./connectorPath";
 import { headEnd, recognize, type RecognitionSettings, type Recognized } from "./recognize";
-import type { NewText } from "./style";
+import type { newTextOn } from "./style";
 import type { Arranged, BoardObject, ConnectorObject, ShapeObject, Stroke } from "./types";
+
+/** How the text in a new shape or on a new connector is set. */
+type TextOn = (type: "shape" | "connector") => ReturnType<typeof newTextOn>;
 
 /** The object a recognized shape becomes, in a stroke's colour and width; a rectangle or
  * ellipse without fill, with a solid outline (shape-recognition spec, "Strokes become shapes"),
  * and with its text set as in any new shape. */
-export function shapeObject(shape: Recognized, id: string, color: string, width: number, text: NewText): ConnectorObject | ShapeObject {
-  if (shape.type === "corners") return { ...cornerLine(shape.points, id, color, width), ...text };
+export function shapeObject(shape: Recognized, id: string, color: string, width: number, text: TextOn): ConnectorObject | ShapeObject {
+  if (shape.type === "corners") return { ...cornerLine(shape.points, id, color, width), ...text("connector") };
   return "x1" in shape
-    ? { id, type: "connector", x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2, color, width, ...(shape.type === "arrow" ? { endHead: "arrow" as const } : {}), ...text }
-    : { id, type: "shape", shape: shape.type, x: shape.x, y: shape.y, w: shape.w, h: shape.h, color, width, ...text };
+    ? { id, type: "connector", x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2, color, width, ...(shape.type === "arrow" ? { endHead: "arrow" as const } : {}), ...text("connector") }
+    : { id, type: "shape", shape: shape.type, x: shape.x, y: shape.y, w: shape.w, h: shape.h, color, width, ...text("shape") };
 }
 
 /** The groups and the place in the drawing order of `o`, for what takes its place. */
@@ -74,7 +77,7 @@ export function tidy(
   zoom: number,
   settings: RecognitionSettings,
   stick: (line: ConnectorObject) => ConnectorObject,
-  text: NewText = {},
+  text: TextOn = () => ({}),
 ): Tidied {
   /** What each changed index of `objects` becomes: an object, or nothing for a head stroke. */
   const result = new Map<number, BoardObject | null>();

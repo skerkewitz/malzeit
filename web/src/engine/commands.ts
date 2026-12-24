@@ -77,12 +77,13 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
   return out;
 }
 
-/** The style of new objects after `changes`; `style` itself when it stays the same. Markdown is
- * that of notes with `forNotes`, else that of shapes, connectors and texts. Corners, text colour, text width,
+/** The style of new objects after `changes` were picked for objects of the kinds `of`; `style` itself when it
+ * stays the same (drawing-style spec, "What new objects take over"). Colour, width, fill, outline, the kind of
+ * shape, the style of connectors and the font are one for all. Markdown is remembered for notes, and for shapes,
+ * connectors and texts together; the text size for each of those three. Corners, text colour, text width,
  * text fit, text alignment, the wrapping of code, where ends are drawn and Keep proportions belong to the objects they
- * are set on, and no new object starts
- * with them. */
-export function styleAfter(style: Style, changes: StyleChanges, forNotes: boolean): Style {
+ * are set on, and no new object starts with them. */
+export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<BoardObject["type"]>): Style {
   const { width, fill, outline, shapeKind, connector, textSize, font, markdown } = changes;
   const next: Style = { ...style };
   next.color = colorIn(changes.color) ?? style.color;
@@ -92,9 +93,17 @@ export function styleAfter(style: Style, changes: StyleChanges, forNotes: boolea
   if (OUTLINE_STYLES.some((o) => o.value === outline)) next.outline = outline!;
   if (shapeKind !== undefined && isShapeEntry(shapeKind)) next.shapeKind = shapeKind;
   if (connector !== undefined) next.connector = { ...style.connector, ...connector };
-  if (textSize !== undefined) next.textSize = pickedTextSize(textSize) ?? style.textSize;
+  const size = textSize === undefined ? null : pickedTextSize(textSize);
+  if (size !== null) {
+    if (of.has("text")) next.textSize = size;
+    if (of.has("shape")) next.shapeTextSize = size;
+    if (of.has("connector")) next.connectorTextSize = size;
+  }
   if (isTextFont(font)) next.font = font;
-  if (markdown !== undefined) next[forNotes ? "noteMarkdown" : "textMarkdown"] = markdown;
+  if (markdown !== undefined) {
+    if (of.has("note")) next.noteMarkdown = markdown;
+    if (of.has("shape") || of.has("connector") || of.has("text")) next.textMarkdown = markdown;
+  }
   return JSON.stringify(next) === JSON.stringify(style) ? style : next;
 }
 

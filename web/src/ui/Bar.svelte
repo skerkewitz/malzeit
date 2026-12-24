@@ -118,8 +118,8 @@
   });
   let style = $derived(barStyle(objects));
 
-  /** The live bar acts as the inspector does, so that new objects take the style too; a pinned
-   * bar changes only its own objects. */
+  /** A pinned bar changes its own objects in place of the selected ones; new objects take over the style
+   * from either. */
   const restyle = (changes: StyleChanges) => (live ? engine.applyStyle(changes) : engine.applyStyle(changes, ids));
 
   // --- the words for connectors (quick-bar spec, "Connectors in the quick bar") ----------------

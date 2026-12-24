@@ -109,8 +109,8 @@ With objects selected that take a colour, the inspector SHALL show their colours
 the text size for texts, or the note colours for notes, as the quick bar does; for shapes also the
 kinds, fills, outline styles, text sizes and text fits, which change only the shapes, and for
 rectangles their corners. With nothing selected and a tool active that draws with a style, it
-SHALL show that tool's style for new objects, for the shape tool also its kind, fill and outline
-style.
+SHALL show that tool's style for new objects, for the shape tool also its kind, fill, outline
+style and text size.
 
 #### Scenario: A rectangle selected
 - **WHEN** the user selects a red rectangle
@@ -126,7 +126,7 @@ style.
 
 #### Scenario: The shape tool active
 - **WHEN** nothing is selected and the shape tool is active
-- **THEN** the inspector shows the kinds, the line colours, the width, the fills and the outline styles for new shapes, and no text fits
+- **THEN** the inspector shows the kinds, the line colours, the width, the fills, the outline styles and the text sizes with 24 selected for new shapes, and no text fits
 
 #### Scenario: Change the text fit
 - **WHEN** a rectangle holding a long sentence is selected and the user picks overflow in the inspector
@@ -140,7 +140,7 @@ style.
 When connectors are among the selected objects, the inspector's style section SHALL also show
 the start heads, the end heads, the line styles and the routes, each with the value the
 connectors share looking selected (see "Connector style" in `drawing-style`). With nothing
-selected and the connector tool active, it SHALL show them for new connectors.
+selected and the connector tool active, it SHALL show them for new connectors, with the size of their texts.
 
 #### Scenario: An arrow selected
 - **WHEN** the user selects a straight solid arrow
@@ -148,7 +148,7 @@ selected and the connector tool active, it SHALL show them for new connectors.
 
 #### Scenario: The connector tool active
 - **WHEN** nothing is selected and the connector tool is active with Line
-- **THEN** the inspector shows the line colours, the widths, and the heads, line styles and routes for new connectors, both heads none
+- **THEN** the inspector shows the line colours, the widths, the heads, line styles and routes for new connectors, both heads none, and the text sizes with 16 selected
 
 ### Requirement: Locked objects in the inspector
 While the selection is locked, the inspector SHALL say so and offer Unlock in place of the
