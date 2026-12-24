@@ -63,8 +63,11 @@ const ACTIONS: Record<string, Action> = {
   "an end of a line": { objects: [line(), target], selected: ["c"], tool: select, from: at(200, 0), to: BESIDE, names: ["shift", "ctrl"] },
   "an end of a line alone": { objects: [line()], selected: ["c"], tool: select, from: at(200, 0), to: [at(130, 90)], names: ["shift"] },
   "a new control point": { objects: [line(), target], selected: ["c"], tool: select, from: at(100, 0), to: BESIDE, names: [] },
-  "a segment of an elbow": {
+  "the middle segment of an elbow, which has no parallel one": {
     objects: [line({ route: "elbow", x2: 200, y2: 100 }), target], selected: ["c"], tool: select, from: at(100, 50), to: [at(130, 90), at(199, 50)], names: [],
+  },
+  "a segment of an elbow": {
+    objects: [line({ route: "elbow", x2: 200, y2: 100 })], selected: ["c"], tool: select, from: at(50, 0), to: [at(50, 96), at(50, -40)], names: ["ctrl"],
   },
   "a stuck line, bent by its body": {
     objects: [line({ x1: 0, y1: 350, x2: 300, y2: 350, end: bindTo(target, 300, 350, measure) }), target], selected: ["c"], tool: select, from: at(50, 350), to: [at(60, 400)], names: [],
@@ -119,6 +122,29 @@ describe("the keys of a drag", () => {
       expect(named(action, to).sort()).toEqual([...action.names].sort());
       // Holding a key changes nothing about which there are.
       for (const keys of Object.values(MODIFIERS)) expect(named(action, to, keys)).toEqual(named(action, to));
+    }
+  });
+
+  it.each(Object.entries(ACTIONS))("%s: a key that changes while the pointer rests counts as if it had been so all along", (_name, action) => {
+    const names = action.names.filter((key): key is "shift" | "ctrl" => key === "shift" || key === "ctrl");
+    // What the engine moves the drag again for (dragAgain).
+    expect(start(action).tool.readsKeys === true || names.length === 0).toBe(true);
+    for (const key of names) {
+      for (const to of action.to) {
+        for (const [first, then] of [[{}, MODIFIERS[key]], [MODIFIERS[key], {}]]) {
+          const { ctx, tool } = start(action);
+          const seen = () => JSON.stringify([...ctx.board.objects, ...(tool.previewObjects?.() ?? [])].map((o) => ({ ...o, id: "" })));
+          tool.down(action.from, pointer());
+          tool.move([to], pointer(first));
+          tool.move([to], pointer(then));
+          const other = start(action);
+          other.tool.down(action.from, pointer());
+          other.tool.move([to], pointer(then));
+          expect(seen()).toBe(JSON.stringify([...other.ctx.board.objects, ...(other.tool.previewObjects?.() ?? [])].map((o) => ({ ...o, id: "" }))));
+          tool.up(to, pointer(then));
+          expect(ctx.ops.length).toBeLessThanOrEqual(1);
+        }
+      }
     }
   });
 

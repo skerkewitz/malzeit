@@ -23,7 +23,7 @@ export class Connecting {
   /** The dot under the pointer. */
   private hovered: Side | null = null;
   /** A press on a dot; `line` once the pointer has moved past a click. */
-  private drag: { source: Source; side: Side; id: string; line: ConnectorObject | null; ending: Ending | null; last: { p: Point; shift: boolean } | null } | null = null;
+  private drag: { source: Source; side: Side; id: string; line: ConnectorObject | null; ending: Ending | null; last: Point | null } | null = null;
   /** A connector drawn to the empty board, until the user picks what comes at its end. It is not on
    * the board yet, so that it and what is picked are one change. */
   private waiting: { line: ConnectorObject; source: Source } | null = null;
@@ -63,20 +63,14 @@ export class Connecting {
     const ending = endingAt(ctx, p, from, shift, freely, () => ctx.snapTargets(new Set()), new Set([drag.source.id]));
     const to = ending.point;
     drag.ending = ending;
-    drag.last = { p, shift };
+    drag.last = p;
     drag.line = withBinding(this.lineFrom(drag.source, drag.side, to, drag.id), "end", ending.target && bindTo(ending.target, to.x, to.y, ctx.measure, ending.exact));
     ctx.previewChanged();
   }
 
   hints(): KeyHint[] {
     const { drag, ctx } = this;
-    return drag?.line && drag.last ? endingHints(ctx, drag.last.p, () => ctx.snapTargets(new Set()), new Set([drag.source.id])) : [];
-  }
-
-  /** Ctrl was pressed or released while the connector is drawn. */
-  ctrlChanged(ctrl: boolean): void {
-    const last = this.drag?.last;
-    if (last) this.drawTo(last.p, last.shift, ctrl);
+    return drag?.line && drag.last ? endingHints(ctx, drag.last, () => ctx.snapTargets(new Set()), new Set([drag.source.id])) : [];
   }
 
   release(p: Point): void {

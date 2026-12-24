@@ -35,7 +35,7 @@ describe("ShapeTool", () => {
     const tool = new ShapeTool(ctx, "shape");
     tool.down({ x: 0, y: 0 }, pointer());
     tool.move([{ x: 80, y: 30 }], pointer());
-    tool.shiftChanged(true);
+    tool.move([{ x: 80, y: 30 }], pointer({ shiftKey: true }));
     expect(tool.previewObjects()[0]).toMatchObject({ w: 80, h: 80 });
     tool.up({ x: 80, y: 30 }, pointer({ shiftKey: true }));
     expect(ctx.board.objects[0]).toMatchObject({ x: 0, y: 0, w: 80, h: 80 });
@@ -139,7 +139,6 @@ describe("ShapeTool", () => {
     const tool = new ShapeTool(ctx, "shape");
     expect(tool.previewObjects()).toEqual([]);
     tool.preview(countingContext().ctx);
-    tool.shiftChanged(true);
     tool.move([{ x: 1, y: 1 }], pointer());
     tool.up({ x: 1, y: 1 }, pointer());
     tool.down({ x: 0, y: 0 }, pointer());

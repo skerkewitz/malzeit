@@ -102,10 +102,16 @@ export interface Held {
 
 export const NONE_HELD: Held = { shift: false, ctrl: false };
 
+/** What a drag reads of a pointer event besides its place. */
+export type HeldKeys = Pick<PointerEvent, "shiftKey" | "ctrlKey" | "metaKey">;
+
 /** Whether the user holds Ctrl, or Command on macOS, to place something freely (layout spec). */
-export function placesFreely(e: PointerEvent): boolean {
+export function placesFreely(e: HeldKeys): boolean {
   return e.ctrlKey || e.metaKey;
 }
+
+/** The keys held during `e`. */
+export const heldBy = (e: HeldKeys): Held => ({ shift: e.shiftKey, ctrl: placesFreely(e) });
 
 /** What a drawing made click by click takes before the board does. */
 export type DrawingKey = "enter" | "escape" | "backspace" | "undo" | "redo";
@@ -115,7 +121,10 @@ export interface Tool {
   readonly cursor: string;
   down(p: Point, e: PointerEvent): void;
   /** `points` are the positions since the last move, oldest first; the last is where the pointer is. */
-  move(points: Point[], e: PointerEvent): void;
+  move(points: Point[], e: HeldKeys): void;
+  /** Its drags read Shift or Ctrl: when one goes down or up while the pointer rests, the engine moves the
+   * drag to its present place again. Not for a tool that adds something with every move, such as the pen. */
+  readonly readsKeys?: true;
   up(p: Point, e: PointerEvent): void;
   /** The drag ended without a release, such as a lost pointer. */
   cancel(): void;
@@ -126,10 +135,6 @@ export interface Tool {
   previewObjects?(): BoardObject[];
   /** Whether a drag is in progress. */
   busy(): boolean;
-  /** Shift was pressed or released. */
-  shiftChanged?(shift: boolean): void;
-  /** Ctrl, or Command on macOS, was pressed or released during a drag. */
-  ctrlChanged?(ctrl: boolean): void;
   /** Alt was pressed or released. */
   altChanged?(alt: boolean): void;
   /** The pointer is at `p` over the canvas without a button pressed, with these keys `held`: after
