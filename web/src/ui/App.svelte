@@ -5,6 +5,7 @@
     createEngine,
     FORMAT_VERSION,
     notForBoard,
+    takesTyping,
     PICTURE_FILE_TYPES,
     DEFAULT_PALETTE,
     DEFAULT_STYLE,
@@ -65,6 +66,7 @@
   import MainMenu from "./MainMenu.svelte";
   import { nextZoom } from "./zoomSteps";
   import ViewingPage from "./ViewingPage.svelte";
+  import ZenButton from "./ZenButton.svelte";
   import { tipAt } from "./tooltip.svelte";
   import { HINT_KEYS, KEYS, keyLabel } from "./keys";
   import KeyLine from "./KeyLine.svelte";
@@ -205,9 +207,44 @@
    * page"; ADR-6J0Z7ER7). It can change while the page is open, as with a mouse at a tablet. */
   const mainInput = new MediaQuery("(pointer: coarse)");
   const viewing = $derived(mainInput.current);
+  /** Zen Mode: this person's page shows only the board, to look at (page-layout spec, "Zen Mode"; ADR-6J3F3EKB). */
+  let zen = $state(false);
+  /** Zen Mode waits for the answer which of two texts to keep. */
+  let zenWaits = false;
+  /** Whether the board is only looked at, for either reason. */
+  const looking = $derived(viewing || zen);
+
+  function switchZen(): void {
+    if (zen) {
+      zen = false;
+      return;
+    }
+    if (!engine || engine.busy() || document.querySelector("dialog:modal")) return;
+    // A field of the inspector, or the name, gives what was typed.
+    if (takesTyping(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    inHistory(beginZen);
+  }
+
+  /** Ends what is open, as a click beside it does, and then takes the controls away. */
+  function beginZen(): void {
+    engine?.finishWriting();
+    zenWaits = conflict !== null;
+    if (!zenWaits && !viewing) zen = true;
+  }
+
+  /** Z and, in Zen Mode, Escape: after fields, menus and editors had the key. */
+  function onZenKey(e: KeyboardEvent): void {
+    if (viewing || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || takesTyping(e.target as Element | null)) return;
+    if (e.key.toLowerCase() !== "z" && !(zen && e.key === "Escape")) return;
+    if (engine?.busy()) return;
+    e.preventDefault();
+    switchZen();
+  }
+
   $effect(() => {
-    const [current, on] = [engine, viewing];
-    untrack(() => current?.setViewOnly(on));
+    const [current, on, links] = [engine, looking, !viewing];
+    if (viewing) zen = false;
+    untrack(() => current?.setViewOnly(on, links));
     if (!on) return;
     source = null;
     mindmap = null;
@@ -225,10 +262,10 @@
   let inspectorWidth = $state(0);
   let namingBoard = $state(false);
   const atTop = $derived(topPlace(stageWidth, toolsWidth, nameWidth, collapsed ? inspectorWidth : 0, namingBoard));
-  const lowered = $derived(!viewing && atTop.second ? SECOND_LINE : 0);
+  const lowered = $derived(!looking && atTop.second ? SECOND_LINE : 0);
   let rowHeight = $state(0);
-  /** Where the message about a lost connection goes: below the toolbar and its row. */
-  const messageTop = $derived(viewing || !rowHeight ? BANDS.top + lowered : ROW_TOP + lowered + rowHeight + 10);
+  /** Where the message about a lost connection goes: below the toolbar and its row, in Zen Mode at the edge. */
+  const messageTop = $derived(zen ? 12 : viewing || !rowHeight ? BANDS.top + lowered : ROW_TOP + lowered + rowHeight + 10);
   $effect.pre(() => {
     bands.top = BANDS.top + lowered;
   });
@@ -538,8 +575,8 @@
   function onDragOver(e: DragEvent): void {
     if (!carriesFiles(e)) return;
     e.preventDefault();
-    e.dataTransfer!.dropEffect = viewing ? "none" : "copy";
-    if (viewing || !engine || asking || exporting) return;
+    e.dataTransfer!.dropEffect = looking ? "none" : "copy";
+    if (looking || !engine || asking || exporting) return;
     const types = [...e.dataTransfer!.items].filter((i) => i.kind === "file").map((i) => i.type);
     dropping = { hint: dropHint(types, room.id ? "room" : isEmpty(engine) ? "empty" : "own"), x: e.clientX, y: e.clientY };
   }
@@ -555,7 +592,7 @@
     dropping = null;
     if (!carriesFiles(e)) return;
     e.preventDefault();
-    if (viewing) return;
+    if (looking) return;
     const files = [...e.dataTransfer!.files];
     const pictures = files.filter((f) => PICTURE_FILE_TYPES.includes(f.type));
     if (pictures.length) {
@@ -602,7 +639,7 @@
     if (e.shiftKey ? key !== "e" : key !== "s" && key !== "o") return;
     e.preventDefault();
     // Opening a file changes the board.
-    if (viewing && key === "o") return;
+    if (looking && key === "o") return;
     // A dialog waits for its answer first.
     if (asking || exporting || naming || links || room.phase === "gone" || room.phase === "outdated" || confirming) return;
     if (key === "e") openExport();
@@ -715,6 +752,7 @@
 </script>
 
 <svelte:window
+  onkeydown={onZenKey}
   onkeydowncapture={(e) => {
     closeTypesOnKey(e);
     onKeyDown(e);
@@ -731,10 +769,10 @@
   onpopstate={onPopState}
 />
 <!-- The board, with its menu, tool bar, zoom and quick bar, takes the window beside the inspector. -->
-<div class="stage" style:right="{viewing ? 0 : collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
+<div class="stage" style:right="{looking ? 0 : collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
   <div class="board" bind:this={board}></div>
   <!-- Before the controls, so that they lie over it. -->
-  {#if shownHints.length && !viewing}<KeyLine label="Keys" hints={shownHints} {area} />{/if}
+  {#if shownHints.length && !looking}<KeyLine label="Keys" hints={shownHints} {area} />{/if}
   {#if engine}
     {#if mindmap && board}
       {const { id, start } = $derived(mindmap)}
@@ -759,12 +797,15 @@
       {/await}
     {/if}
     <!-- Before the quick bar and the menu, whose popups may lie over them. -->
-    {#if room.phase === "lost" && room.you}<LostMessage {viewing} {area} top={messageTop} />{/if}
+    {#if room.phase === "lost" && room.you}<LostMessage viewing={looking} {area} top={messageTop} />{/if}
     {#if message}<Notice {message} {area} ondismiss={() => (message = null)} />{/if}
     {#if viewing}
       <ViewingPage name={name ?? placeholder} {zoom} onreset={() => engine?.resetZoom()} onstep={zoomStep} />
     {:else}
-      <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={(id) => openEditor(id)} onconvert={convertFlowchart} ontomermaid={convertToMermaid} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
+      <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} away={zen} oneditor={(id) => openEditor(id)} onconvert={convertFlowchart} ontomermaid={convertToMermaid} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
+      <ZenButton on={zen} onswitch={switchZen} />
+    {/if}
+    {#if !looking}
       {#if choosingFor}<StyleParts {engine} state={engineState} ids={choosingFor} {area} onclose={() => (choosingFor = null)} />{/if}
       {#if engineState.connecting}<ConnectMenu {engine} end={engineState.connecting} {area} />{/if}
       <MainMenu
@@ -817,7 +858,7 @@
     {/if}
   {/if}
 </div>
-{#if engine && !viewing}
+{#if engine && !looking}
   <Inspector
     {engine}
     state={engineState}
@@ -856,6 +897,7 @@
     onanswer={(keep) => {
       if (conflict) engine?.resolveText(conflict, keep);
       conflict = null;
+      if (zenWaits) beginZen();
     }}
   />
 {/if}
@@ -887,7 +929,7 @@
   <ExportDialog selected={engineState.selection.count} bind:background canCopy={canCopyImage} onanswer={exportAs} />
 {/if}
 {#if dropping}<DropHintLabel {...dropping} />{/if}
-{#if tuning && engine && !viewing}
+{#if tuning && engine && !looking}
   <TuningPanel {engine} />
 {/if}
 

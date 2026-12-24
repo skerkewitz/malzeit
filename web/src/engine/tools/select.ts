@@ -821,6 +821,12 @@ export class SelectTool implements Tool {
     return null;
   }
 
+  /** The address of the link under `p` in the topmost object there. */
+  linkAt(p: Point): string | null {
+    const target = this.targetIn(p);
+    return target?.kind === "link" ? target.href : null;
+  }
+
   /** The link or the box of a checklist under `p` in the topmost object there. Links count in
    * locked objects too, boxes do not. */
   private targetIn(p: Point): TextTarget | null {
