@@ -1,6 +1,7 @@
 // mermaid-diagrams: the suggestions of the source editor (issue #193).
 import type { Locator, Page } from "@playwright/test";
 import { type Board, expect, test } from "./fixtures";
+import { holdScripts } from "./late";
 import { addDiagram, cursor, drawn, endlessPause, sourceEditor, sourceOf, sourceText } from "./sources";
 
 const list = (page: Page): Locator => sourceEditor(page).getByRole("listbox", { name: "Suggestions" });
@@ -92,6 +93,90 @@ test("Close the list alone: the first Escape closes the list, the second one the
   await expect(text).toBeFocused();
   await text.press("Escape");
   await expect(sourceEditor(page)).toBeHidden();
+});
+
+/** Waits until every list that waited for its script is made: the script goes to those that asked first. */
+async function listsMade(board: Board): Promise<void> {
+  await board.page.evaluate(async () => {
+    const { href } = document.querySelector<HTMLLinkElement>('link[href*="/sourceColors-"]')!;
+    await import(href);
+  });
+  await board.frame();
+  await board.frame();
+}
+
+// The lists wait for the script that makes them. The diagram types of an empty source need no language, so that
+// a letter's list opens as soon as it is there.
+const LEAVE: [string, (page: Page, text: Locator) => Promise<void>][] = [
+  ["Escape", async (_, text) => text.press("Escape")],
+  ["a click elsewhere", async (page) => sourceEditor(page).getByRole("heading").click()],
+  ["a move of the cursor", async (_, text) => text.press("ArrowUp")],
+];
+for (const [what, leave] of LEAVE)
+  // Escape after a letter closes the editor as long as no list was there.
+  for (const asked of what === "Escape" ? [true] : [false, true])
+    test(`a list still being made ${asked ? "on request" : "for a letter"} does not open after ${what}`, { tag: "@regression" }, async ({ board, page }) => {
+      const come = await holdScripts(page, "sourceColors-");
+      await board.page.mouse.move(300, 400);
+      await board.press("m");
+      const text = sourceText(page);
+      // A list would open in the line above as well.
+      await text.fill(what === "a move of the cursor" ? "p\n" : "");
+      await text.pressSequentially("pi");
+      if (asked) await text.press("Control+Space");
+      await leave(page, text);
+      await expect(sourceEditor(page)).toBeVisible();
+      come();
+      await listsMade(board);
+      await expect(list(page)).toBeHidden();
+      // A later letter and a request open it as ever.
+      await text.fill("p");
+      await text.pressSequentially("i");
+      await expect(options(page)).toHaveText(/pie\s*Pie chart/);
+      await text.press("Escape");
+      await expect(list(page)).toBeHidden();
+      await text.press("Control+Space");
+      await expect(options(page)).toHaveText(/pie\s*Pie chart/);
+      await text.press("Escape");
+      await expect(list(page)).toBeHidden();
+      await text.press("Escape");
+      await expect(sourceEditor(page)).toBeHidden();
+    });
+
+test("Escape right behind a further letter closes the list, which does not come back, and not the editor", { tag: "@regression" }, async ({ board, page }) => {
+  const text = await write(board, "flowchart LR\n  A --> B\n  ");
+  await text.pressSequentially("s");
+  await expect(list(page)).toBeVisible();
+  // In one go, so that the list for "su" is still being made.
+  await text.evaluate((el) => {
+    document.execCommand("insertText", false, "u");
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+  await expect(text).toHaveValue(/ su$/);
+  await listsMade(board);
+  await expect(list(page)).toBeHidden();
+  await expect(sourceEditor(page)).toBeVisible();
+  await text.press("Escape");
+  await expect(sourceEditor(page)).toBeHidden();
+});
+
+test("a list still being made on request does not open after a suggestion was taken", { tag: "@regression" }, async ({ board, page }) => {
+  const text = await write(board, "flowchart LR\n  A --> B");
+  const come = await holdScripts(page);
+  await text.press("Control+a");
+  await text.press("Backspace");
+  await text.pressSequentially("requirement");
+  await expect(options(page)).toHaveCount(1);
+  // The request waits for the language of the new type.
+  await text.press("Control+Space");
+  await text.press("Tab");
+  await expect(text).toHaveValue(/^requirementDiagram\n/);
+  await expect(list(page)).toBeHidden();
+  come();
+  await coloured(page);
+  await board.frame();
+  await expect(list(page)).toBeHidden();
+  await expect(sourceEditor(page).locator(".none")).toBeHidden();
 });
 
 test("Click a suggestion: it is taken, and the text box keeps the focus", async ({ board, page }) => {
