@@ -75,6 +75,8 @@ async function boardWidth(page: Page): Promise<number> {
 /** Checks the controls at the top, and gives the toolbar's box. */
 async function apart(board: Board): Promise<Box> {
   const { page } = board;
+  // The controls take their places with the next frame after the window's size changes.
+  await board.frame();
   const [tools, menu, right] = [await box(page, TOOLS), await box(page, NAME), await boardWidth(page)];
   const at = JSON.stringify({ tools, menu, right });
   expect(overlap(tools, menu), at).toBe(false);
@@ -158,10 +160,15 @@ test.describe("The top of the board", () => {
     await page.setViewportSize({ width: 1400, height: 800 });
     await name(board, "Payment service");
     const before = await apart(board);
+    // Each width is painted, also where the browser would take several together.
+    const resize = async (width: number) => {
+      await page.setViewportSize({ width, height: 800 });
+      await board.frame();
+    };
     const seen = await watch(page, TOOLS, NAME, FOLDED);
-    for (const width of [1300, 1200, 1130, 1060, 1000, 930, 860, 800]) await page.setViewportSize({ width, height: 800 });
+    for (const width of [1300, 1200, 1130, 1060, 1000, 930, 860, 800]) await resize(width);
     await page.getByRole("button", { name: "Collapse inspector" }).click();
-    for (const width of [900, 1100, 1400]) await page.setViewportSize({ width, height: 800 });
+    for (const width of [900, 1100, 1400]) await resize(width);
     await page.getByRole("button", { name: "Expand inspector" }).click();
     await board.frame();
     const { overlaps, places } = await seen();
