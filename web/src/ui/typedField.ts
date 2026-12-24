@@ -8,6 +8,7 @@
 // of its props: `shown: () => shown`. A field for one object of its own, such as a frame, stands in a
 // `{#key}` with the object's id, and gives what was typed to that id.
 import type { Attachment } from "svelte/attachments";
+import { on } from "svelte/events";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
@@ -44,11 +45,11 @@ function typedField(typing: Typing | null, escape: "keeps" | "drops"): Attachmen
       open = true;
     }
 
-    function onKey(e: Event): void {
+    function onKey(e: KeyboardEvent): void {
+      const { key } = e;
       // Keys are the field's.
       e.stopPropagation();
-      const { key, isComposing } = e as KeyboardEvent;
-      if (isComposing || !(key === "Escape" || (key === "Enter" && field instanceof HTMLInputElement))) return;
+      if (e.isComposing || !(key === "Escape" || (key === "Enter" && field instanceof HTMLInputElement))) return;
       e.preventDefault();
       if (key === "Escape" && escape === "drops") {
         open = false;
@@ -61,18 +62,19 @@ function typedField(typing: Typing | null, escape: "keeps" | "drops"): Attachmen
       if (document.activeElement === field && e.target !== field) field.blur();
     }
 
-    field.addEventListener("input", onInput);
-    // The arrow keys of a number field change it a step at a time, each taken at once.
-    field.addEventListener("change", settle);
-    field.addEventListener("blur", settle);
-    field.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", pressed, true);
+    // `on` and not addEventListener: a popup that closes takes the field away in the middle of Svelte's update,
+    // and the browser says then that it changed.
+    const stops = [
+      on(field, "input", onInput),
+      // The arrow keys of a number field change it a step at a time, each taken at once.
+      on(field, "change", settle),
+      on(field, "blur", settle),
+      on(field, "keydown", onKey),
+    ];
+    // A text that is taken while it is typed has nothing to lose, and stays open beside a button such as Undo.
+    if (typing) stops.push(on(window, "pointerdown", pressed, { capture: true }));
     return () => {
-      field.removeEventListener("input", onInput);
-      field.removeEventListener("change", settle);
-      field.removeEventListener("blur", settle);
-      field.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", pressed, true);
+      for (const stop of stops) stop();
       // Not every browser says that a field which goes away was left.
       settle();
     };

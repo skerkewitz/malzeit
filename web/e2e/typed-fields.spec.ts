@@ -111,6 +111,25 @@ test("a width typed after a drag of the track is taken, also the one from before
   expect((await get(board, first)).width).toBe(3);
 });
 
+test("a width typed in the quick bar is taken when its control closes, by a press on the board or by Escape", { tag: "@regression" }, async ({ board, page }) => {
+  const [first, second] = await rectangles(board);
+  const popup = page.getByRole("dialog", { name: "Line width" });
+  const type = async (value: string) => {
+    await board.quickBar().getByRole("button", { name: "Width", exact: true }).click();
+    await number(popup, "Exact width").fill(value);
+  };
+  await type("12");
+  await board.click(500, 550);
+  await expect(popup).toHaveCount(0);
+  expect((await get(board, first)).width).toBe(12);
+  expect((await get(board, second)).width).toBe(3);
+  await type("7");
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
+  expect((await get(board, second)).width).toBe(7);
+  expect(await board.selection()).toEqual([second]);
+});
+
 test("Enter, then Delete: the frame has its name, and Delete removes it", async ({ board }) => {
   const frame = await draw(board, "f", 200, 250, 600, 550);
   const name = text(board.inspector(), "Name");
