@@ -22,8 +22,8 @@ without a move of the mouse.
 - **THEN** the pointer shows a padlock
 
 #### Scenario: The pointer while writing
-- **WHEN** a note is open for writing and the user rests the pointer on another object
-- **THEN** the pointer is the normal arrow, since a press there only ends the writing
+- **WHEN** a note is open for writing and the user rests the pointer on another object and then on the empty board
+- **THEN** the pointer shows that a drag moves that object, and then the normal arrow
 
 ### Requirement: The pointer on a connector
 On the only selected connector the pointer SHALL be a crosshair on an end, an open hand on a control point, closed

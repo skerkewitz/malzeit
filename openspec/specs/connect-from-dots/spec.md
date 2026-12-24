@@ -28,7 +28,8 @@ at an arrow's end is open.
 ### Requirement: Dots while writing
 While the text of a shape or note is open for writing with the Select or Lasso tool, however it was opened,
 that object SHALL show its dots. A press on one SHALL end writing, keep what was written, select the object
-and work as any press on a dot. Enter SHALL stay a line break, and a press elsewhere SHALL only end writing.
+and work as any press on a dot. Enter SHALL stay a line break, and a press elsewhere SHALL work as "What is
+selected after writing" in `selection` says.
 
 #### Scenario: On to the next shape while writing
 - **WHEN** the user clicks the right dot of a rectangle, types "Two" and, without Escape, clicks the right dot of the new rectangle and types "Three"
@@ -54,7 +55,7 @@ SHALL not see the preview.
 ### Requirement: Click a dot for a connected copy
 A click on a dot SHALL add a copy of the object 100 canvas units beside it on that side, and a connector
 from the object's connection point there to the facing one of the copy. The copy SHALL have the object's
-size and look and no text, and SHALL open for writing. When writing ends, the copy SHALL be the only
+size and look and no text, and SHALL open for writing. After Escape the copy SHALL be the only
 selected object, with its own dots.
 
 #### Scenario: Add the next step

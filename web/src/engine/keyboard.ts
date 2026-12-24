@@ -41,8 +41,8 @@ export interface KeyCommands {
   insertDiagram(): void;
   toggleGrid(): void;
   toggleKeepTool(): void;
-  /** Opens the one selected object for writing. */
-  writeSelected(): false | void;
+  /** Opens the one selected object, as a double-click does. */
+  openSelected(): false | void;
   /** Whether words are offered for the arrow drawn last; writing one's own, and ending the offer. */
   offering(): boolean;
   writeOffered(): false | void;
@@ -102,9 +102,10 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     "shift+l": () => board.arrange(board.locked() ? "unlock" : "lock"),
   };
 
-  /** Enter on a button, such as one of the words, presses it. */
-  function writeOffered(e: KeyboardEvent): false | void {
-    return e.target instanceof HTMLButtonElement ? false : board.writeOffered();
+  /** Enter opens; on a button, such as one of the words, it presses that. */
+  function open(e: KeyboardEvent): false | void {
+    if (e.target instanceof HTMLButtonElement) return false;
+    return board.offering() ? board.writeOffered() : board.openSelected();
   }
 
   /** The keys without Ctrl, besides those of the tools; Shift makes no difference but where the
@@ -123,7 +124,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     q: () => board.toggleKeepTool(),
     pageup: (e) => board.arrange(e.shiftKey ? "forward" : "front"),
     pagedown: (e) => board.arrange(e.shiftKey ? "backward" : "back"),
-    enter: (e) => (e.shiftKey ? false : board.endCrop() ? undefined : board.offering() ? writeOffered(e) : board.writeSelected()),
+    enter: (e) => (e.shiftKey ? false : board.endCrop() ? undefined : open(e)),
     // The shape tool with the ellipse (tool-selection spec, "A key for each tool").
     o: () => {
       board.chooseShape("ellipse");
@@ -175,6 +176,8 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
       return;
     }
     if (context.viewOnly()) return;
+    // Held down, Enter acts once, or it would open again what it just ended.
+    if (e.key === "Enter" && e.repeat) return;
     if (e.altKey && !e.ctrlKey && !e.metaKey && board.selected()) {
       const command = altCommand(e);
       if (command) {
@@ -189,16 +192,33 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     if (!chord && (e.altKey || e.ctrlKey || e.metaKey || context.dragging())) return;
     if (!chord && drawingKeys[key] && context.tool().takesKey?.(drawingKeys[key])) {
       e.preventDefault();
+      enterTaken = key === "enter";
       return;
     }
     const command = chord ? chordKeys[e.shiftKey ? `shift+${key}` : key] : plainKeys[key];
     if (command) {
-      if (command(e) !== false) e.preventDefault();
+      if (command(e) === false) return;
+      e.preventDefault();
+      enterTaken = key === "enter";
       return;
     }
     if (!chord && TOOL_KEYS[key]) {
       e.preventDefault();
       board.setTool(TOOL_KEYS[key]);
+    }
+  }
+
+  /** The board took the last press of Enter. */
+  let enterTaken = false;
+
+  /** While Enter is held after the board took it, its repeats do not reach what it opened, such as a field or
+   * an editor (selection spec, "Enter to write"). */
+  function onKeyFirst(e: KeyboardEvent): void {
+    if (e.key !== "Enter") return;
+    if (!e.repeat) enterTaken = false;
+    else if (enterTaken) {
+      e.preventDefault();
+      e.stopPropagation();
     }
   }
 
@@ -217,6 +237,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     context.cursorChanged();
   }
 
+  window.addEventListener("keydown", onKeyFirst, true);
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
@@ -225,6 +246,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     space: () => spaceDown,
     alt: () => altDown,
     destroy() {
+      window.removeEventListener("keydown", onKeyFirst, true);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);

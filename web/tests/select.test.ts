@@ -363,8 +363,8 @@ describe("SelectTool: moving and resizing", () => {
 });
 
 describe("SelectTool: double-click", () => {
-  it("opens a note for writing, and a press finishes it", () => {
-    const ctx = fakeToolContext([note]);
+  it("opens a note for writing, and a press finishes it and does what it does elsewhere", () => {
+    const ctx = fakeToolContext([note, box("s", 0, 200)]);
     ctx.selection.add("n");
     const tool = new SelectTool(ctx, false);
     tool.doubleClick({ x: 450, y: 50 });
@@ -374,8 +374,15 @@ describe("SelectTool: double-click", () => {
     tool.viewChanged();
     drag(tool, [{ x: 0, y: 0 }]);
     expect(ctx.opened).toEqual(["note n", "finished"]);
-    // The press only finished the note.
-    expect(ctx.calls.preview).toBe(0);
+    expect(selected(ctx)).toEqual([]);
+    ctx.editing.clear();
+    tool.doubleClick({ x: 450, y: 50 });
+    ctx.editing.add("n");
+    tool.hover({ x: 0, y: 250 });
+    expect(tool.cursor).toBe("move");
+    drag(tool, [{ x: 0, y: 250 }]);
+    expect(ctx.opened.slice(2)).toEqual(["note n", "finished"]);
+    expect(selected(ctx)).toEqual(["s"]);
   });
 
   it("opens the note that is meant, also when another one lies on its middle", () => {
