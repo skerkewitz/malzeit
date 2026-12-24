@@ -1,7 +1,7 @@
 // The commands that line objects up (layout spec): align and distribute. Like those of
 // arrange.ts, each gives the operation that does it, or null when there is nothing to do.
 import type { Change, Op } from "./board";
-import { withContents } from "./frames";
+import { holders, withContents } from "./frameTree";
 import { Groups } from "./groups";
 import type { Measure } from "./text";
 import { boundsOf, transform, translation, type Box } from "./transform";
@@ -20,7 +20,11 @@ export const MIN_TO_DISTRIBUTE = 3;
 export function alignable(objects: readonly BoardObject[], groups: Groups, ids: Ids): Ids[] {
   const byId = new Map(objects.map((o) => [o.id, o] as [string, BoardObject]));
   // What a selected frame holds goes along with it.
-  const own = (id: string) => ids.has(byId.get(id)?.frame ?? "");
+  const held = holders(objects);
+  const own = (id: string) => {
+    for (let at = held.get(id); at !== undefined; at = held.get(at)) if (ids.has(at)) return true;
+    return false;
+  };
   return groups.units(groups.free([...ids].filter((id) => byId.has(id) && !own(id)))).filter((unit) => {
     if (unit.size > 1) return true;
     const only = byId.get([...unit][0])!;

@@ -39,6 +39,7 @@ drawn where it should be.
 | develop-301 | the change of issue #301 before its merge into `develop`, 2026-12-23 | 18 | as develop-185, all in the Sans font, and a handwritten text |
 | develop-327 | the change of issue #327 before its merge into `develop`, 2026-12-24 | 19 | as develop-301, and a text with a width that wraps |
 | develop-338 | the change of issue #338 before its merge into `develop`, 2026-12-24 | 19 | as develop-301, the diagram in the look Board, and an arrow to its place inside the rounded box |
+| develop-329 | the change of issue #329 before its merge into `develop`, 2026-12-24 | 19 | as develop-301, and a frame in the frame "Shapes", brought to the front there |
 
 All but the last sixteen, made from 2026-12-21 to 2026-12-24, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
 pixel, with the script `make-fixtures.spec.ts` in this folder. It uses only Playwright and the `?test` hook, so it runs

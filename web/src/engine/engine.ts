@@ -13,7 +13,7 @@ import { connected, ConnectedCheck } from "./connected";
 import { deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, withEndOn } from "./connectors";
 import { EditSession } from "./editSession";
 import { flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
-import { isFrame, joins, withContents } from "./frames";
+import { deletedWith, innerFrames, isFrame, joins } from "./frames";
 import type { Grid } from "./grid";
 import { FONTS_WAIT, fontsReady, onFontsReady, whenFontsReady } from "./fontsReady";
 import { Groups } from "./groups";
@@ -112,8 +112,9 @@ export interface EngineState {
   diagram: { id: string; source: string; look: Look; error: string | null } | null;
   /** The look the selected diagrams have, "mixed" when they differ, or null without one among them. */
   diagramLook: Look | "mixed" | null;
-  /** The frame when it is the only selected object: its name and its grids (frames spec). */
-  frame: { id: string; name: string; grids: readonly LayoutGrid[] } | null;
+  /** The frame when it is the only selected object: its name, its grids and
+   * whether it is in another frame, so that the board does not draw its name (frames spec). */
+  frame: { id: string; name: string; grids: readonly LayoutGrid[]; inner: boolean } | null;
   /** The image when it is the only selected object, with its picture's size, format and bytes
    * once the picture is there (inspector spec, "Image details"). */
   image: ImageInfo | null;
@@ -751,7 +752,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         count: selected.length,
         onlyNotes: selected.length > 0 && selected.every((o) => o.type === "note"),
         onlyFrames: selected.length > 0 && selected.every(isFrame),
-        contents: beyond(withContents(board.objects, ids)).some((id) => !groups.locked(id)),
+        contents: beyond(deletedWith(board.objects, ids, groups)).length > 0,
         partOfGroup: selected.some((o) => beyond(groups.unit(o.id)).length > 0),
         strokes: selected.some((o) => o.type === "stroke"),
         locked: selected.some((o) => groups.locked(o.id)),
@@ -762,7 +763,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       diagram: only?.type === "mermaid" ? diagrams.info(only) : null,
       diagramLook: otherLooks.length ? "mixed" : look,
       image: only?.type === "image" ? images.info(only) : null,
-      frame: only?.type === "frame" ? { id: only.id, name: only.name, grids: only.grids ?? [] } : null,
+      frame: only?.type === "frame" ? { id: only.id, name: only.name, grids: only.grids ?? [], inner: innerFrames(board.objects).has(only.id) } : null,
     };
   }
 
@@ -805,7 +806,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const others = board.objects.filter((o) => !added.has(o.id));
     const items = op.items.map((item) => {
       const order = keyOnTop(others);
-      const object = order === undefined ? item.object : { ...item.object, order };
+      // One that a copied frame holds behind the frames in it stays there (clipboard.ts).
+      const object = order === undefined || item.object.order !== undefined ? item.object : { ...item.object, order };
       others.push(object);
       return { ...item, object };
     });
@@ -1566,8 +1568,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const objects = board.objects.filter((o) => wanted.has(o.id));
       const box = boundsOf(objects, measure);
       if (!box) return null;
-      // A frame's title is above its box.
-      const title = objects.some((o) => isFrame(o) && o.y === box.y) ? TITLE_HEIGHT : 0;
+      // A frame's title is above its box, where the board draws it.
+      const inner = innerFrames(board.objects);
+      const title = objects.some((o) => isFrame(o) && o.y === box.y && !inner.has(o.id)) ? TITLE_HEIGHT : 0;
       return { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom - title, w: box.w * view.zoom, h: box.h * view.zoom + title };
     },
     describe(ids) {
@@ -1639,13 +1642,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       endEdit();
       const objects = selection.size ? clipboard.wholeObjects(selection) : [...board.objects];
       if (objects.length === 0) return null;
+      const untitled = innerFrames(board.objects);
       // Every diagram is drawn, or has failed, and every picture is there or missing, before
       // the image is made.
       const drawn = Promise.all([whenFontsReady(FONTS_WAIT), ...objects.flatMap((o) => (o.type === "mermaid" || o.type === "image" ? [doneDrawing(o)] : []))]);
       if (format === "svg")
-        return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => images.pictures.get(name))!], { type: "image/svg+xml" }));
+        return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => images.pictures.get(name), untitled)!], { type: "image/svg+xml" }));
       return drawn.then(() => {
-        const canvas = drawPng(objects, measure, background, diagrams.look, images.look)!;
+        const canvas = drawPng(objects, measure, background, diagrams.look, images.look, untitled)!;
         return new Promise<Blob>((resolve, reject) =>
           canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not draw the image."))), "image/png"),
         );
@@ -1701,7 +1705,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     progress() {
       const live = board.live();
       return {
-        objects: [...live.objects.filter((o) => !editing.has(o.id)), ...(tool.previewObjects?.() ?? [])],
+        objects: [...live.objects.filter((o) => !editing.has(o.id)).map((o) => tool.landed?.(o) ?? o), ...(tool.previewObjects?.() ?? [])],
         hidden: live.hidden,
       };
     },

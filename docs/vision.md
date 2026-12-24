@@ -93,7 +93,7 @@ change, in this order, because each builds on the ones before:
 | Connectors | Line and arrow become one connector: an optional head at either end in eight shapes, solid, dashed or dotted, straight, as an elbow or curved. Built; in 0.3.1 straight and curved connectors run through any number of control points, and dragging a stuck connector reshapes it instead of tearing it off; from 0.3.2 every segment of an elbow can be moved, so that it goes round things; from 0.9.0 a connector carries a text on its line and one at each end, and seven words such as "calls" and "reads" are offered for a new arrow, so that it says what it means (ADR-6HXDHHVG); dots around the selected shape or note add the next one with its arrow in one click or drag, and ends snap to the middles of an object's sides (ADR-6HXW913W) and to its centre (ADR-6HY9VH73); from 0.13.0 an end dropped with Ctrl is drawn to its place inside the object, such as a button in a screenshot (ADR-6J0Y2S6V) |
 | Arranging | Group, lock, bring to front or back. Built |
 | Layout | Align, distribute, snap, grid. Built |
-| Frames | Named areas that hold the objects inside them, each with layout grids of its own: squares, columns and rows. Built |
+| Frames | Named areas that hold the objects inside them, other frames as well, each with layout grids of its own: squares, columns and rows. Built |
 
 After it come shape libraries, one mechanism for wireframe pieces, BPMN and architecture shapes;
 formatted text with Markdown and links, which has begun with Markdown and links in sticky notes, shapes, texts and on connectors; and

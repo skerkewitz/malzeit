@@ -163,7 +163,7 @@ describe("arrows", () => {
 it("a nested subgraph is a frame after the outer one", async () => {
   const { frames, losses } = await convert("flowchart LR\n subgraph O[Outer]\n subgraph I[Inner]\n A\n end\n end\n style O fill:red");
   expect(frames.map((f) => f.name)).toEqual(["Outer", "Inner"]);
-  expect(losses.nested).toBe(true);
+  expect(frames.map((f) => f.frame)).toEqual([undefined, frames[0].id]);
   expect([...losses.leftOut]).toEqual(["colours of subgraphs"]);
 });
 

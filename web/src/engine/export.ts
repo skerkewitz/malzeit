@@ -1,6 +1,7 @@
 // Images of the board, drawn from its objects (board-export spec, ADR-6HK9Y5RS): a PNG through
 // the board's own drawing code, and an SVG written from the same geometry, with each Mermaid
 // diagram as the SVG Mermaid drew.
+import { innerFrames } from "./frames";
 import type { Box } from "./box";
 import { opacityOf, opaque } from "./color";
 import { fitInto, withRootAttributes } from "./mermaid";
@@ -65,7 +66,8 @@ export function pictureScale(area: Box): number {
 }
 
 /** A canvas that shows `area` with `objects` drawn as the board draws them, at `scale` pixels per board
- * unit. At `zoom`, the titles of frames are as large as on a board zoomed to it. */
+ * unit. At `zoom`, the titles of frames are as large as on a board zoomed to it; those of `untitled`, else
+ * of the frames in others of `objects`, are not drawn. */
 export function drawArea(
   objects: BoardObject[],
   area: Box,
@@ -75,6 +77,7 @@ export function drawArea(
   look?: DiagramLook,
   picture?: PictureLook,
   zoom = 1,
+  untitled: ReadonlySet<string> = innerFrames(objects),
 ): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.min(PNG_MAX_SIDE, Math.round(area.w * scale)));
@@ -85,7 +88,7 @@ export function drawArea(
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   ctx.setTransform(scale, 0, 0, scale, -area.x * scale, -area.y * scale);
-  for (const o of objects) drawObject(ctx, o, measure, false, look, picture, zoom);
+  for (const o of objects) drawObject(ctx, o, measure, untitled.has(o.id), look, picture, zoom);
   return canvas;
 }
 
@@ -96,9 +99,10 @@ export function drawPng(
   background: Background,
   look?: DiagramLook,
   picture?: PictureLook,
+  untitled?: ReadonlySet<string>,
 ): HTMLCanvasElement | null {
   const area = exportArea(objects, measure);
-  return area && drawArea(objects, area, pngScale(area), measure, background, look, picture);
+  return area && drawArea(objects, area, pngScale(area), measure, background, look, picture, 1, untitled);
 }
 
 /** An SVG document of `objects` in board units, or null for none. `look` gives the drawings of
@@ -111,11 +115,12 @@ export function toSvg(
   background: Background,
   look?: DiagramLook,
   pictureOf?: (name: string) => Picture | undefined,
+  untitled: ReadonlySet<string> = innerFrames(objects),
 ): string | null {
   const area = exportArea(objects, measure);
   if (!area) return null;
   const painter = new SvgPainter(ascent, look, pictureOf);
-  for (const o of objects) definitionOf(o).draw(painter, o, measure, false);
+  for (const o of objects) definitionOf(o).draw(painter, o, measure, untitled.has(o.id));
   const fonts = embeddedFonts(painter.used.files());
   const defs = [...(fonts ? [`<style>\n${fonts}\n</style>`] : []), ...painter.defs];
   const body = [...(background === "white" ? [`<rect ${boxAttributes(area)} fill="#ffffff"/>`] : []), ...painter.body];

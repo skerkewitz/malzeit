@@ -57,7 +57,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HTF8BQ9 | [Groups are lists of ids on their members, the drawing order is an optional key, and a lock is a guard of the browser](adr/6HTF8BQ9-groups-are-lists-of-ids-on-their-members-the.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-21 |
 | ADR-6HTW09ZS | [A board has one grid for everybody](adr/6HTW09ZS-a-board-has-one-grid-for-everybody.md) | Accepted; amended by ADR-6HVTVPFS | 2026-12-21 |
 | ADR-6HV0BV6Y | [Each type of object is described once, in a file of its own](adr/6HV0BV6Y-each-type-of-object-is-described-once-in-a-file-of.md) | Accepted | 2026-12-21 |
-| ADR-6HV1C5HJ | [A frame lies below everything else and holds what is put down in it](adr/6HV1C5HJ-a-frame-lies-below-everything-else-and-holds-what.md) | Accepted | 2026-12-21 |
+| ADR-6HV1C5HJ | [A frame lies below everything else and holds what is put down in it](adr/6HV1C5HJ-a-frame-lies-below-everything-else-and-holds-what.md) | Accepted; amended by ADR-6J0YKWCT | 2026-12-21 |
 | ADR-6HVQ4379 | [Images store their mode and a crop relative to the box (format 12)](adr/6HVQ4379-images-store-their-mode-and-a-crop-relative-to-the.md) | Accepted; amends ADR-6HK9Y5RS | 2026-12-22 |
 | ADR-6HVT2XQS | [Standard icons come from Lucide, malzeit draws only its own](adr/6HVT2XQS-standard-icons-come-from-lucide-malzeit-draws-only.md) | Accepted | 2026-12-22 |
 | ADR-6HVT8MTV | [Rounded boxes are rectangles with a corner radius](adr/6HVT8MTV-rounded-boxes-are-rectangles-with-a-corner-radius.md) | Accepted; amends ADR-6HPC35GD | 2026-12-22 |
@@ -89,7 +89,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HYG7NQ4 | [An agent in a room is marked by its name, which ends in (AI)](adr/6HYG7NQ4-an-agent-in-a-room-is-marked-by-its-name-which.md) | Accepted | 2026-12-23 |
 | ADR-6HYG7NTD | [What an object can hold is also written as data for the agent's tool, and tests keep it the same as the app](adr/6HYG7NTD-what-an-object-can-hold-is-also-written-as-data.md) | Accepted | 2026-12-23 |
 | ADR-6HYGAVFX | [Shapes become a Mermaid flowchart beside them, and only what Mermaid can hold goes along](adr/6HYGAVFX-shapes-become-a-mermaid-flowchart-beside-them-and.md) | Accepted | 2026-12-23 |
-| ADR-6HYGENM0 | [A converted flowchart keeps Mermaid's places and turns and stands beside its diagram, selected and not grouped](adr/6HYGENM0-a-converted-flowchart-keeps-mermaid-s-places-and.md) | Accepted; amended by ADR-6HZFWS02 | 2026-12-23 |
+| ADR-6HYGENM0 | [A converted flowchart keeps Mermaid's places and turns and stands beside its diagram, selected and not grouped](adr/6HYGENM0-a-converted-flowchart-keeps-mermaid-s-places-and.md) | Accepted; amended by ADR-6HZFWS02, ADR-6J0YKWCT | 2026-12-23 |
 | ADR-6HYKMZSK | [The board's palette is an entry with one property per colour](adr/6HYKMZSK-the-board-s-palette-is-an-entry-with-one-property.md) | Accepted | 2026-12-23 |
 | ADR-6HZFWS02 | [A shape's text follows its outline until it is given a colour of its own](adr/6HZFWS02-a-shape-s-text-follows-its-outline-until-it-is.md) | Accepted; amends ADR-6HYGENM0 | 2026-12-23 |
 | ADR-6HZYVT2K | [A Markdown block can span several typed lines, and a layout has panels behind its lines](adr/6HZYVT2K-a-markdown-block-can-span-several-typed-lines-and.md) | Accepted; amends ADR-6HVXRQRS | 2026-12-23 |
@@ -104,3 +104,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J0Y2C07 | [The names an agent gives its objects stay in its tool](adr/6J0Y2C07-the-names-an-agent-gives-its-objects-stay-in-its.md) | Accepted | 2026-12-23 |
 | ADR-6J0Y2S6V | [The end of a connector can say that it ends at its place inside an object, and Ctrl sets it](adr/6J0Y2S6V-the-end-of-a-connector-can-say-that-it-ends-at-its.md) | Accepted; amends ADR-6HXW913W, ADR-6HY9VH73 | 2026-12-23 |
 | ADR-6J0Y5C5V | [A text has a width only when it is given one, and its height always follows from its lines](adr/6J0Y5C5V-a-text-has-a-width-only-when-it-is-given-one-and.md) | Accepted; amends ADR-6HZZ24D6 | 2026-12-23 |
+| ADR-6J0YKWCT | [A frame can be in a frame, and stands in the drawing order as one thing once somebody gives it a place](adr/6J0YKWCT-a-frame-can-be-in-a-frame-and-stands-in-the.md) | Accepted; amends ADR-6HV1C5HJ, ADR-6HYGENM0 | 2026-12-23 |

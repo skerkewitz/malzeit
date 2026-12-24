@@ -3,7 +3,7 @@
 // are drawn. connecting.ts holds what the user does with the dots.
 import { connectorGeometry, headsOf, keepGeometry, routeOf } from "../connectorPath";
 import { onEdge, outlinesIn, STICK_REACH, targetAt, type Target } from "../connectors";
-import { isFrame } from "../frames";
+import { innerFrames, isFrame, uncovered } from "../frames";
 import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { newId } from "../ids";
@@ -161,7 +161,8 @@ export function stickAt(ctx: ToolContext, p: Point, freely: boolean, skip: Reado
       if (spot) return { point: spotPoint(o, spot, ctx.measure), target: o, near: o, spot };
     }
     // The name of a frame stands for the edge below it.
-    const frame = target ?? objects.filter((o) => isFrame(o) && !without.has(o.id) && onTitle(o, p.x, p.y, ctx.measure, zoom)).at(-1);
+    const inner = target ? null : innerFrames(objects);
+    const frame = target ?? uncovered(objects, p.x, p.y).filter((o) => isFrame(o) && !without.has(o.id) && !inner!.has(o.id) && onTitle(o, p.x, p.y, ctx.measure, zoom)).at(-1);
     if (frame && isFrame(frame)) return { point: onEdge(frame, p.x, p.y), target: frame, near: frame, spot: null };
     return { point: p, target, near: target ?? near, spot: null };
   }

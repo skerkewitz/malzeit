@@ -136,6 +136,17 @@ test("A frame becomes a subgraph: with its boxes, and the arrow points at it", a
   for (const text of ["Shop", "Cart", "Till", "Customer"]) expect(texts).toContain(text);
 });
 
+test("A frame in a frame becomes a subgraph in a subgraph: each with its box", async ({ board }) => {
+  const frames = [
+    { id: "f", type: "frame", x: 300, y: 150, w: 500, h: 400, name: "Shop" },
+    { id: "g", type: "frame", x: 560, y: 200, w: 200, h: 200, name: "Till", frame: "f" },
+  ];
+  const { source } = await converted(board, [...frames, shape("a", 330, 220, "Cart", { frame: "f" }), shape("b", 590, 260, "Pay", { frame: "g" })]);
+  expect(source).toContain('  subgraph shop ["Shop"]\n    cart["Cart"]\n    subgraph till ["Till"]\n      pay["Pay"]\n    end\n  end');
+  const texts = await textsIn(board, await drawing(board));
+  for (const text of ["Shop", "Till", "Cart", "Pay"]) expect(texts).toContain(text);
+});
+
 test("A sticky note at an arrow: it is a yellow box, and the other note stays out", async ({ board }) => {
   const [a, n] = [shape("a", 200, 200, "Order"), note("n", 480, 180, "Ask first")];
   const { source } = await converted(board, [a, n, note("m", 480, 400, "Todo"), arrow("1", a, n)]);

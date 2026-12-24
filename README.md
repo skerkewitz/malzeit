@@ -160,11 +160,14 @@ Alt+W, V and S for top, middle and bottom. With three or more, Alt+Shift+H and A
 gaps between them equal. With "Keep first in place" switched on there, the object you clicked first
 stays where it is, marked by a thicker frame, and the ones you add with Shift+click come to it. Arrows that stick to something follow.
 
-`F` draws a frame: a named area below everything else that takes in what lies in it, highlighted while you draw or resize the frame. What is put down
+`F` draws a frame: a named area that takes in what lies in it, highlighted while you draw or resize the frame. What is put down
 with its middle in a frame belongs to it and goes along when the frame is moved, copied, exported or
 deleted; Delete says so in its name. Pick a frame by its title or its edge; inside it you work as on the empty board. A
 double-click on the title or Enter renames it. Remove frame in More, or Ctrl+Shift+G, takes away the
-frame and leaves what was in it. Each frame has layout grids of its own, as in Figma: squares,
+frame and leaves what was in it. A frame can be in a larger frame, and all of this works through
+every level. The board does not draw the title of such an inner frame; its name is in the inspector. A new
+frame lies below everything beside it. Bring to front and the other steps of the drawing order move it
+with all it holds, and an object sent to the back lies behind the frames. Each frame has layout grids of its own, as in Figma: squares,
 columns and rows, each with its own colour and opacity, which can be hidden. Grids in the frame's quick bar, or
 the inspector, adds and changes them. Inside the frame they replace the board's grid, and what is
 moved, resized or drawn there snaps to the edges of the columns and rows. What you move, and the loose
@@ -285,7 +288,7 @@ text, and links do nothing.
 A flowchart drawn with shapes and connectors becomes a Mermaid diagram with Convert to Mermaid in the
 quick bar's More menu, for a README, a wiki or a pull request. The diagram appears beside the shapes,
 which stay as they are. Mermaid arranges it anew: boxes, arrows, texts and colours are the same, the
-layout is not. Frames become subgraphs, and a sticky note is a box when a connector sticks to it. A
+layout is not. Frames become subgraphs, one in another where a frame is in a frame, and a sticky note is a box when a connector sticks to it. A
 shape or head Mermaid lacks, such as the cloud, becomes the nearest one. A notice says what was left
 out, for instance connectors that do not join two boxes, or pen strokes.
 
@@ -657,6 +660,7 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `server/` | The Python server (standard library only) and its tests |
 | `web/` | The browser app: `src/engine/` is the canvas engine in plain TypeScript, `src/ui/` the Svelte components around it, `tests/` the unit tests, `e2e/` the browser tests |
 | `agent/` | `malzeit-room/`, the tool and skill through which a coding agent joins a room, one folder that works on its own; `tests/`, its tests |
+| `testdata/frames/` | Boards with frames in frames as JSON: which frame each object is in, and the drawing order. The browser's tests and those of the agent's tool both run them |
 | `testdata/objects/` | Objects malzeit draws and does not draw, as JSON. The browser's tests and those of the agent's tool both run them |
 | `testdata/rooms/` | Cases for the rules of a room as JSON: changes with the board they end with, and messages the server takes or refuses. The server's tests and the browser's run them, and those of the agent's tool run the changes |
 | `docs/vision.md` | The product: the problem, the users, the first and second version, open questions |
