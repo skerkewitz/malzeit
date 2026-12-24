@@ -17,6 +17,7 @@
     width,
     height,
     editing,
+    away,
     oneditor,
     onconvert,
     onmindmap,
@@ -31,6 +32,8 @@
     height: number;
     /** Whether a mind map is edited on the board, whose bar takes the place of the selection's. */
     editing: boolean;
+    /** Zen Mode: nothing shows, and what is pinned comes back afterwards (page-layout spec, "Leave Zen Mode"). */
+    away: boolean;
     oneditor: (id: string) => void;
     /** Adds the flowchart of the diagram `id` as shapes beside it. */
     onconvert: (id: string) => void;
@@ -130,7 +133,7 @@
   }
 </script>
 
-{#each bars as b (b.key)}
+{#each away ? [] : bars as b (b.key)}
   <Bar
     {engine}
     state={es}
@@ -152,7 +155,7 @@
     {ontomermaid}
   />
 {/each}
-{#each popovers as p (p.key)}
+{#each away ? [] : popovers as p (p.key)}
   <PinnedDetails
     {engine}
     state={es}
@@ -173,7 +176,7 @@
   pinned={false}
   at={liveAt}
   {area}
-  hidden={selectionPinned || editing}
+  hidden={selectionPinned || editing || away}
   {pinnedPopovers}
   onmove={(at) => (liveAt = at)}
   onpin={pinLive}

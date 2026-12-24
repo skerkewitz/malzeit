@@ -80,6 +80,10 @@ user zoomed during a drag, giving that up SHALL put the zoom back too.
 - **WHEN** the user drags with the middle button, presses Escape, moves on and lets go
 - **THEN** the view is where it was before the drag
 
+#### Scenario: Give up panning in Zen Mode
+- **WHEN** the user pans in Zen Mode, presses Escape before letting go, lets go and presses Escape again
+- **THEN** the view goes back and Zen Mode stays on, and the second Escape leaves it
+
 #### Scenario: Give up a drag with zooming
 - **WHEN** the user draws a rectangle, turns the wheel meanwhile and presses Escape before letting go
 - **THEN** the board is empty, and the view and the zoom are as before the drag

@@ -55,6 +55,7 @@ certain.
 | Joining | Account | Account | Link | Link and screen name |
 | Comments | Yes | Yes | Paid plan | No |
 | Voting, timer, stamps | Yes | Yes | No | No |
+| Showing only the board, without controls | Not known | Not known | Yes, zen mode and view mode | Yes: Zen Mode, one key, read-only for the person who switches it on |
 | Presentation from frames | Yes | Separate product | Paid plan | No |
 | Version history | Yes | Yes | Paid plan | Files only; undo lasts for the page visit |
 | AI | A lot | Yes | Text to diagram | None built in; a coding agent can join a room (0.11.0) |
@@ -98,7 +99,7 @@ Nothing is left: everything planned for the second version is built.
 | Voting, timer, stamps | Nice to have. |
 | Drawing with touch | Fingers pan and zoom, and phones and tablets show a page for looking only (ADR-6J0Z7ER7). Drawing with a pen on a tablet, selecting with a finger and tapping links are left (issue #86). Owners of a tablet will rate it higher. |
 | Overview map | A small map of the whole board in a corner, showing where the view is, to jump across a large board. Came up while trying the interface prototypes. |
-| Presentation mode | Came up again while trying the interface prototypes: step through parts of the board full screen. Probably built on frames, which are there now. |
+| Presentation mode | Came up again while trying the interface prototypes: step through parts of the board full screen. Probably built on frames, which are there now (issue #407). Zen Mode, which hides the controls and makes the board read-only, is built (ADR-6J3F3EKB). |
 | Customisable toolbar | Choosing which tools the toolbar shows and in what order. Came up while trying the interface prototypes; `docs/ui-philosophy.md` says where controls go meanwhile. |
 
 ### Good for now

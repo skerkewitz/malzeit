@@ -2,6 +2,7 @@
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 import { images, pastePicture } from "./pictures";
 import { addDiagram, sourceEditor, sourceText } from "./sources";
+import { leaveZen, zen } from "./zen";
 
 type Point = [number, number];
 
@@ -339,4 +340,52 @@ test("Give up a drag while cropping: the drag before it stays, and the second Es
   expect(await board.objects()).toEqual(once);
   await board.press("Control+z");
   expect((await board.objects())[0]).not.toHaveProperty("crop");
+});
+
+test("Give up panning in Zen Mode: the view goes back, and the next Escape leaves Zen Mode", async ({ board, page }) => {
+  await zen(board);
+  const before = await board.view();
+  await hold(board, [600, 400], [700, 450]);
+  expect((await board.view()).x).toBe(before.x - 100);
+  await page.keyboard.down("Escape");
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  await expect.poll(() => board.view()).toEqual(before);
+  await letGo(board);
+  expect(await board.view()).toEqual(before);
+  await expect(leaveZen(page)).toBeVisible();
+  await board.press("Escape");
+  await expect(leaveZen(page)).toHaveCount(0);
+  expect(await board.view()).toEqual(before);
+});
+
+test("a drag and Zen Mode: Z does nothing during a drag, Escape gives it up without Zen Mode, and Zen Mode on and off leaves the board @regression", async ({ board, page }) => {
+  await board.press("r");
+  await board.drag([[300, 300], [400, 400]]);
+  await board.press("v");
+  await board.click(300, 350);
+  const before = await state(board);
+  await hold(board, [300, 350], [350, 450]);
+  await board.press("z");
+  await expect(leaveZen(page)).toHaveCount(0);
+  expect((await board.objects())[0].x).toBe(350);
+  await board.press("Escape");
+  expect(await state(board)).toEqual(before);
+  await expect(leaveZen(page)).toHaveCount(0);
+  // With the button still held.
+  await zen(board);
+  await letGo(board);
+  // Z does nothing during a pan either.
+  await hold(board, [600, 400], [700, 450]);
+  await board.press("z");
+  await expect(leaveZen(page)).toBeVisible();
+  await board.press("Escape");
+  await letGo(board);
+  await board.press("z");
+  await expect(leaveZen(page)).toHaveCount(0);
+  const { selection, ...rest } = before;
+  expect(await state(board)).toEqual({ ...rest, selection: [] });
+  expect(selection).toHaveLength(1);
+  await board.drag([[300, 350], [350, 450]]);
+  expect((await board.objects())[0]).toMatchObject({ x: 350, y: 400 });
 });

@@ -7,7 +7,7 @@ board, and a press can do something before the drag begins, such as end writing.
 **Decision.** One rule for every tool: after Escape the board, the selection and the view are as they were when the button went
 down, and what the button still does is ignored. So the eraser brings back what the drag took, a pen stroke is dropped, and the view goes
 back when it was moved or zoomed. With several things begun, Escape ends the innermost: during a drag while cropping only the drag, and
-with the button held for a polygon's corner only that corner. What the press itself ended stays ended: a text that was written is kept
+with the button held for a polygon's corner only that corner, and while panning in Zen Mode (ADR-6J3F3EKB) only the pan. What the press itself ended stays ended: a text that was written is kept
 (ADR-6J34TPM6). The engine does this for all tools, by showing the shared board again, so that what others in a room changed meanwhile
 stays.
 
