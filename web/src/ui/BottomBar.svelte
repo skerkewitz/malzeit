@@ -8,6 +8,7 @@
   import { GRID_SIZES } from "./gridSizes";
   import Icon from "./Icon.svelte";
   import { KEYS, keyLabel } from "./keys";
+  import ZoomGroup from "./ZoomGroup.svelte";
 
   let {
     zoom,
@@ -42,11 +43,7 @@
 </script>
 
 <div class="corner">
-  <div class="group ui-panel zoom" role="group" aria-label="Zoom">
-    <Button class="ui-icon-btn" tip={{ label: "Zoom out" }} icon="minus" iconSize={14} onclick={() => onstep(-1)} />
-    <Button class="value" tip={{ label: "Reset to 100%" }} text="{Math.round(zoom * 100)}%" onclick={onreset} />
-    <Button class="ui-icon-btn" tip={{ label: "Zoom in" }} icon="plus" iconSize={14} onclick={() => onstep(1)} />
-  </div>
+  <ZoomGroup {zoom} {onreset} {onstep} />
   <div class="group ui-panel" role="group" aria-label="History">
     <Button class="ui-icon-btn" tip={{ label: "Undo", key: KEYS.undo, detail: whose }} icon="undo" disabled={!canUndo} onclick={onundo} />
     <Button class="ui-icon-btn" tip={{ label: "Redo", key: KEYS.redo, detail: whose }} icon="redo" disabled={!canRedo} onclick={onredo} />
@@ -96,29 +93,8 @@
     padding: 3px;
   }
 
-  .zoom :global(.ui-icon-btn) {
-    color: var(--ui-text-2);
-  }
-
   .group :global(.ui-icon-btn[aria-pressed="true"]) {
     background: var(--ui-accent-soft);
     color: var(--ui-accent);
-  }
-
-  .zoom :global(.value) {
-    min-width: 46px;
-    height: var(--ui-control);
-    padding: 0 4px;
-    border: 0;
-    border-radius: var(--ui-radius);
-    background: transparent;
-    color: var(--ui-text);
-    font: inherit;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-  }
-
-  .zoom :global(.value:hover) {
-    background: var(--ui-hover);
   }
 </style>

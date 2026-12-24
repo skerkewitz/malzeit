@@ -407,7 +407,14 @@ uses a newer malzeit and offers to reload the page, which brings the new version
 
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
 wheel to zoom, or use the buttons at the bottom left, which step through 10% to 800%; click
-the percentage between them to go back to 100%. Add
+the percentage between them to go back to 100%. On a touchscreen, drag with one finger to move
+the canvas and pinch with two to zoom; fingers never draw or select, so the mouse and a pen do that.
+
+On a phone or a tablet malzeit is for looking: the board fills the screen, with its name and the zoom, and
+nothing on it can be changed. Open a room's link there and type a screen name, and you see what the others draw
+([ADR-6J0Z7ER7](docs/adr/6J0Z7ER7-touch-only-moves-the-view-and-where-the-finger-is.md)).
+
+Add
 `?tune` to the address for a panel that changes how strongly the pen smooths, how closely
 a stroke has to match a shape to be recognised, and how pictures are scaled and encoded, with
 the format and size the last picture got.

@@ -15,7 +15,8 @@ The name puns on the German *malen* (to draw) and *Zeit* (time), and sounds like
 ## Who uses it
 
 Software engineers in calls with colleagues of the same company, usually of the same team.
-There are no external guests. About 95% of the drawing is done with a mouse.
+There are no external guests. About 95% of the drawing is done with a mouse. On a phone or a tablet
+people open a shared board to look at it, and malzeit only shows it there (ADR-6J0Z7ER7).
 
 ## What it has to get past
 

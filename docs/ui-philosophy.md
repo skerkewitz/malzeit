@@ -109,6 +109,11 @@ key, and with the current setting in a second line where that matters, such as t
 and width; the key comes from the same place as the one in the menus. Tooltips are white like
 the panels: colour would look like a state.
 
+**Fingers move the view, and a phone is for looking.** A finger on the board pans and two zoom, whatever tool is
+active; they never change anything (ADR-6J0Z7ER7). Where a finger is the main input, as on phones and tablets,
+the controls above are not there: the board fills the window, with its name and "View only" at the top left and the
+zoom at the bottom left, in buttons of 44 pixels. A new control does not go onto that page unless it helps with looking.
+
 **Never cover what is being edited.** The quick bar goes above the selection, below it when
 there is no room above, and inside the board in any case. Popovers and the Mermaid source
 editor open beside their object, to the right, else the left, else below. The source editor leaves

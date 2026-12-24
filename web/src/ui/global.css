@@ -467,6 +467,21 @@ textarea.ui-field {
   cursor: default;
 }
 
+/* On a phone a dialog is as wide as the screen, but for a margin. */
+@media (max-width: 480px) {
+  .ui-dialog {
+    width: auto;
+    margin-inline: 12px;
+  }
+}
+
+/* Large enough for a finger. */
+@media (pointer: coarse) {
+  .ui-dialog button {
+    min-height: 44px;
+  }
+}
+
 /* The heading over some of the choices, as over the shapes with a meaning. */
 .ui-group-title {
   display: block;
