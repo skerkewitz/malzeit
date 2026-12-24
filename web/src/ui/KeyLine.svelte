@@ -2,28 +2,37 @@
   // The line at the bottom centre that names keys and what they do: those of the present action (key-hints
   // spec), and those of the mind map editor. A held key looks pressed.
   import { keepFocus } from "./keepFocus";
+  import { takesPlace } from "./overBoard.svelte";
+  import type { Size } from "./placement";
 
-  let { label, hints, solid = false }: {
+  let { label, hints, area, solid = false }: {
     label: string;
     hints: readonly { keys: readonly string[]; does: string; held?: boolean }[];
+    /** The size of the board's area. */
+    area: Size;
     /** Takes presses itself instead of letting them through to the board. */
     solid?: boolean;
   } = $props();
+
+  /** How far it is from the bottom: above the controls at the bottom left, so that it covers none of them
+   * in a narrow window. */
+  const BOTTOM = 60;
+  let w = $state(0);
+  let h = $state(0);
+  takesPlace(() => ({ x: (area.w - w) / 2, y: area.h - BOTTOM - h, w, h }));
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class={["line ui-panel", { solid }]} role="note" aria-label={label} onmousedown={keepFocus}>
+<div class={["line ui-panel", { solid }]} role="note" aria-label={label} style:bottom="{BOTTOM}px" bind:offsetWidth={w} bind:offsetHeight={h} onmousedown={keepFocus}>
   {#each hints as { keys, does, held } (keys.join())}
     <span class={{ held }}>{#each keys as key (key)}<kbd>{key}</kbd>{" "}{/each}<span class="does">{does}</span></span>{" "}
   {/each}
 </div>
 
 <style>
-  /* Above the controls at the bottom left, so that it covers none of them in a narrow window. */
   .line {
     position: absolute;
     left: 50%;
-    bottom: 60px;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;

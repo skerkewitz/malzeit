@@ -7,7 +7,8 @@
   import Button from "./Button.svelte";
   import { describeDifference, type ShownValue } from "./copiedStyle";
   import { swatchLook, swatchOf } from "./styleLists";
-  import { BANDS, followDrawn, popoverPlace, sameRect, type Size } from "./placement";
+  import { bands } from "./overBoard.svelte";
+  import { followDrawn, popoverPlace, sameRect, type Size } from "./placement";
 
   let { engine, state: es, ids, area, onclose }: { engine: Engine; state: EngineState; ids: string[]; area: Size; onclose: () => void } = $props();
 
@@ -24,7 +25,7 @@
     return (engine.styleChanges(ids)?.changes ?? []).map(describeDifference);
   });
   let ticked = $derived(rows.map((r) => r.name).filter((name) => !left.includes(name)));
-  let at = $derived(box && popoverPlace(box, { w: WIDTH, h: height }, area, BANDS, box.y + box.h));
+  let at = $derived(box && popoverPlace(box, { w: WIDTH, h: height }, area, bands, box.y + box.h));
 
   $effect(() =>
     followDrawn(engine, () => {

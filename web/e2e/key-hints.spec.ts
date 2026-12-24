@@ -139,7 +139,8 @@ test("In a narrow window: the line of a polygon wraps above the controls", async
   const inspector = (await board.inspector().boundingBox())!;
   await board.chooseShape("Polygon");
   await page.setViewportSize({ width: 480 + Math.round(inspector.width), height: 800 });
-  for (const [x, y] of [[100, 500], [200, 300], [300, 500]]) await board.click(x, y);
+  // Below the tool's row, which wraps here and reaches down to about 300.
+  for (const [x, y] of [[100, 500], [200, 400], [300, 500]]) await board.click(x, y);
   await expect(line(page)).toContainText("finish");
   const box = (await line(page).boundingBox())!;
   const history = (await page.getByRole("group", { name: "History" }).boundingBox())!;

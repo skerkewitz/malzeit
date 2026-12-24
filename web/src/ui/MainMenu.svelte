@@ -24,6 +24,9 @@
     keyHints,
     onkeyhints,
     onrename,
+    most,
+    width = $bindable(0),
+    naming = $bindable(false),
   }: {
     /** The board's name, or null before it is saved, opened or named. */
     name: string | null;
@@ -41,15 +44,26 @@
     keyHints: boolean;
     onkeyhints: (on: boolean) => void;
     onrename: (name: string) => void;
+    /** The most width the menu and the name may take. */
+    most: number;
+    /** The width they take; while the name is written, the one they had before. */
+    width?: number;
+    /** Whether the name field has the focus. */
+    naming?: boolean;
   } = $props();
 
   let boardName = $state("");
-  /** Whether the name field has the focus: the trimmed name must not undo spaces typed. */
-  let naming = false;
 
   $effect(() => {
     const next = name ?? "";
+    // The trimmed name must not undo spaces typed.
     if (!naming) boardName = next;
+  });
+
+  let wide = $state(0);
+  // Held while the name is written, so that the toolbar does not move with every letter.
+  $effect(() => {
+    if (!naming) width = wide;
   });
 
   function nameBlur(): void {
@@ -81,47 +95,53 @@
   }
 </script>
 
-<Popup label="Main menu" bind:open class="main-bar" panelClass="main-menu">
-  {#snippet button(opener)}
-    <Button {...opener} class="main-btn" tip={{ label: "Main menu" }} icon="menu"><Icon name="chevronDown" size={12} /></Button>
-    <span class="divider"></span>
-    <input
-      class="name"
-      maxlength="200"
-      aria-label="Board name"
-      {@attach tooltip(() => ({ label: "Board name", detail: "Click to rename" }))}
-      spellcheck="false"
-      {placeholder}
-      bind:value={boardName}
-      onfocus={() => (naming = true)}
-      onblur={nameBlur}
-      onkeydown={nameKey}
-      oninput={() => onrename(boardName)}
-    />
-  {/snippet}
-  {#each items as item, i (item.label)}
-    {#if i === 4 || i === 5}<span role="separator"></span>{/if}
-    <Button role="menuitem" name={item.label} icon={item.icon} onclick={() => choose(item.run)}>
-      <span class="label">{item.label}{DIALOGS.has(item.label) ? "\u2026" : ""}</span>
-      <span class="keys">{item.keys}</span>
+<div class="place" style:max-width="{most}px" bind:offsetWidth={wide}>
+  <Popup label="Main menu" bind:open class="main-bar" panelClass="main-menu">
+    {#snippet button(opener)}
+      <Button {...opener} class="main-btn" tip={{ label: "Main menu" }} icon="menu"><Icon name="chevronDown" size={12} /></Button>
+      <span class="divider"></span>
+      <input
+        class="name"
+        maxlength="200"
+        aria-label="Board name"
+        {@attach tooltip(() => ({ label: "Board name", detail: "Click to rename" }))}
+        spellcheck="false"
+        {placeholder}
+        bind:value={boardName}
+        onfocus={() => (naming = true)}
+        onblur={nameBlur}
+        onkeydown={nameKey}
+        oninput={() => onrename(boardName)}
+      />
+    {/snippet}
+    {#each items as item, i (item.label)}
+      {#if i === 4 || i === 5}<span role="separator"></span>{/if}
+      <Button role="menuitem" name={item.label} icon={item.icon} onclick={() => choose(item.run)}>
+        <span class="label">{item.label}{DIALOGS.has(item.label) ? "\u2026" : ""}</span>
+        <span class="keys">{item.keys}</span>
+      </Button>
+    {/each}
+    <Button role="menuitemcheckbox" aria-checked={keyHints} name="Key hints" icon="keyboard" onclick={() => choose(() => onkeyhints(!keyHints))}>
+      <span class="label">Key hints</span>
+      <span class="keys">{keyHints ? "On" : "Off"}</span>
     </Button>
-  {/each}
-  <Button role="menuitemcheckbox" aria-checked={keyHints} name="Key hints" icon="keyboard" onclick={() => choose(() => onkeyhints(!keyHints))}>
-    <span class="label">Key hints</span>
-    <span class="keys">{keyHints ? "On" : "Off"}</span>
-  </Button>
-  <a role="menuitem" href={infoUrl(BUILD)} target="_blank" rel="noopener" onmousedown={keepFocus} onclick={() => (open = false)}>
-    <Icon name="info" />
-    <span class="label">About malzeit</span>
-    <span class="keys">v{BUILD.version}</span>
-  </a>
-</Popup>
+    <a role="menuitem" href={infoUrl(BUILD)} target="_blank" rel="noopener" onmousedown={keepFocus} onclick={() => (open = false)}>
+      <Icon name="info" />
+      <span class="label">About malzeit</span>
+      <span class="keys">v{BUILD.version}</span>
+    </a>
+  </Popup>
+</div>
 
 <style>
-  :global(.main-bar) {
+  .place {
     position: absolute;
     top: 12px;
     left: 12px;
+    width: max-content;
+  }
+
+  :global(.main-bar) {
     display: flex;
     align-items: center;
     gap: 2px;
@@ -154,6 +174,7 @@
     background: var(--ui-hover);
   }
 
+  /* As wide as its text, and shorter where `most` asks for it; NAME_LEAST in placement.ts counts on the least width. */
   .name {
     field-sizing: content;
     min-width: 96px;

@@ -54,6 +54,7 @@
     engine,
     state: es,
     collapsed = $bindable(),
+    width = $bindable(0),
     oneditor,
     onconvert,
     links = [],
@@ -71,6 +72,8 @@
     engine: Engine;
     state: EngineState;
     collapsed: boolean;
+    /** Its width on the page now, open or collapsed. */
+    width?: number;
     oneditor: (id: string) => void;
     /** Adds the flowchart of the diagram `id` as shapes beside it. */
     onconvert: (id: string) => void;
@@ -213,7 +216,7 @@
   </div>
 {/snippet}
 
-<aside class={["inspector", { collapsed }]} aria-label="Inspector" style:width={collapsed ? null : `${INSPECTOR_WIDTH}px`}>
+<aside class={["inspector", { collapsed }]} aria-label="Inspector" style:width={collapsed ? null : `${INSPECTOR_WIDTH}px`} bind:offsetWidth={width}>
   {#if collapsed}
     {#if inRoom}<PeopleRow {people} {you} {following} {onfollow} />{/if}
     {@render share()}

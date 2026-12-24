@@ -13,8 +13,9 @@
   import { DiagramEdit, enqueue, sourceOf } from "./diagramEdit";
   import { drawnNodes } from "./drawnNodes";
   import KeyLine from "./KeyLine.svelte";
+  import { bands, takesPlace } from "./overBoard.svelte";
   import { keyLabel } from "./keys";
-  import { BANDS, barPlace, followDrawn, onScreen, sameRect, type Point, type Rect, type Size } from "./placement";
+  import { barPlace, followDrawn, onScreen, sameRect, type Point, type Rect, type Size } from "./placement";
 
   let {
     engine,
@@ -300,7 +301,9 @@
   ];
   let barW = $state(0);
   let barH = $state(0);
-  const bar = $derived(shown && onScreen(shown.box, area) ? barPlace(shown.box, { w: barW, h: barH }, area, BANDS) : null);
+  const bar = $derived(shown && onScreen(shown.box, area) ? barPlace(shown.box, { w: barW, h: barH }, area, bands) : null);
+  const barShown = $derived.by(() => bar !== null && !drag?.moved && !panning);
+  takesPlace(() => (bar && barShown ? { x: bar.x, y: bar.y, w: barW, h: barH } : null));
 
   function pickShape(shape: MindmapShape): void {
     if (naming?.added) {
@@ -443,7 +446,7 @@
   {/if}
 </div>
 
-{#if bar && !drag?.moved && !panning}
+{#if bar && barShown}
   <div class="bar ui-panel" role="toolbar" aria-label="Quick bar" style:left="{bar.x}px" style:top="{bar.y}px" bind:offsetWidth={barW} bind:offsetHeight={barH}>
     <ChoiceRow look="loose" buttonClass="ui-icon-btn ui-small shape" iconSize={15} items={SHAPES} selected={nodes[selected]?.shape ?? null} onpick={pickShape} />
     <span class="ui-divider"></span>
@@ -452,7 +455,7 @@
   </div>
 {/if}
 
-<KeyLine label="Mind map keys" hints={drag?.moved ? DRAG_HINTS : naming ? NAME_HINTS : HINTS} solid />
+<KeyLine label="Mind map keys" hints={drag?.moved ? DRAG_HINTS : naming ? NAME_HINTS : HINTS} {area} solid />
 
 <style>
   .mindmap {
