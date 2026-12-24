@@ -453,7 +453,8 @@ On Windows, copy it to `%USERPROFILE%\.claude\skills\malzeit-room`. Then start C
 room's link and say what you want. For another agent that can run commands, tell it to read `SKILL.md` in that folder.
 After an upgrade of malzeit copy the folder again: a room refuses a tool that is older than its board.
 
-The agent shows as "Claude (AI)" in the row of people. It can take back its own changes, and until it leaves it knows
+The agent shows as "Claude (AI)" in the row of people. It can take back its own changes, but keeps an object
+of its own that you have changed or connected something to since. Until it leaves it knows
 its own objects by the names it gave them, so that it can correct a drawing. A frame it moves takes along what it
 holds, as yours do. After each change its tool tells it what probably looks wrong, such as text that does not fit or an
 arrow through a word ([ADR-6J145SFH](docs/adr/6J145SFH-the-agent-s-tool-estimates-how-large-texts-are.md)). It leaves when you tell it to. Before you

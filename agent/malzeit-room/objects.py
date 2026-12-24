@@ -26,6 +26,14 @@ LIMITS: dict[str, int] = RULES["limits"]
 COLOUR = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?")
 """Any colour, with or without an opacity (ADR-6HYDD9RB)."""
 OPAQUE = re.compile(r"#[0-9a-fA-F]{6}(?:[fF]{2})?")
+NAMED: dict[str, dict[str, str]] = {
+    "line": {**COLOURS["line"], **{name: value for name, value in COLOURS["note"].items() if name not in COLOURS["line"]}},
+    "note": {**COLOURS["note"], **{name: value for name, value in COLOURS["line"].items() if name not in COLOURS["note"]}},
+}
+"""The value of every colour name, by what gets the colour: blue, green and orange are strong for a line
+and light for a note, and every other name is the same colour everywhere (room-agent spec, "Colours by their names")."""
+NAMED["fill"] = NAMED["note"]
+"""A fill has the light ones too, so that its text can be read."""
 PICTURE = re.compile(r"sha256-[0-9a-f]{64}")
 
 DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
@@ -189,7 +197,6 @@ KINDS: dict[str, tuple[Check, str]] = {
     "switch": (lambda v: isinstance(v, bool), "true or false"),
     "on": (lambda v: v is True, "true, or null for off"),
     "id": (lambda v: isinstance(v, str) and v != "", "the id of a frame"),
-    "fill": (_is_colour, "#rrggbb or #rrggbbaa"),
     "picture": (lambda v: isinstance(v, str) and PICTURE.fullmatch(v) is not None, "the picture of an image on the board"),
     "crop": (lambda v: has_numbers(v, "x y w h") and v["w"] > 0 and v["h"] > 0, "{x, y, w, h}"),
     "end": (_is_end, "an object's id, {id}, or {id, fx, fy}; with \"exact\": true the line ends at that place inside the object"),
@@ -200,7 +207,7 @@ KINDS: dict[str, tuple[Check, str]] = {
     "points": (_are_points, "a flat list x0, y0, x1, y1, ..."),
     "groups": (_are_groups, "a list of different names, the innermost group first"),
     "order": (_is_order, "an order key; leave it out to lie on top"),
-    "grids": (_are_grids, "a list of layout grids; copy one from a frame that has it"),
+    "grids": (_are_grids, "a list of layout grids; copy one from a frame that has it, and give its color as one of %s, or #rrggbb" % ", ".join(NAMED["line"])),
 }
 
 
@@ -212,7 +219,7 @@ def _rule(kind: str) -> tuple[Check, str]:
     if family == "word":
         return (lambda v: isinstance(v, str) and v in WORDS[which]), "one of " + ", ".join(WORDS[which])
     if family == "colour":
-        return _is_colour, "one of %s, or #rrggbb or #rrggbbaa" % ", ".join(COLOURS[which])
+        return _is_colour, "one of %s, or #rrggbb or #rrggbbaa" % ", ".join(NAMED[which])
     most = LIMITS.get(which)
     if most is None:
         return (lambda v: isinstance(v, str)), "text"
@@ -257,12 +264,17 @@ def with_defaults(obj: dict[str, Any]) -> dict[str, Any]:
     return {**(TYPES[kind].get("defaults", {}) if isinstance(kind, str) and kind in TYPES else {}), **obj}
 
 
-def with_colour(props: dict[str, Any], kind: Any) -> dict[str, Any]:
-    """`props` of an object of the type `kind`, with a colour given by its name as its value."""
-    colour = props.get("color")
-    if not isinstance(colour, str):
-        return props
-    return {**props, "color": COLOURS["note" if kind == "note" else "line"].get(colour, colour)}
+def with_colours(props: dict[str, Any], kind: Any) -> dict[str, Any]:
+    """`props` of an object of the type `kind`, with each colour given by its name as its value."""
+    known = properties(kind) if isinstance(kind, str) and kind in TYPES else {}
+    out = dict(props)
+    for key, value in props.items():
+        family, _, which = known.get(key, "").partition(" ")
+        if family == "colour" and isinstance(value, str):
+            out[key] = NAMED[which].get(value, value)
+        elif family == "grids" and isinstance(value, list):
+            out[key] = [{**g, "color": NAMED["line"].get(g["color"], g["color"])} if isinstance(g, dict) and isinstance(g.get("color"), str) else g for g in value]
+    return out
 
 
 def box_of(obj: dict[str, Any]) -> tuple[float, float, float, float] | None:
