@@ -166,14 +166,40 @@ test("Take back a new node; A node taken back: Escape takes it away and leaves n
   await page.mouse.dblclick(x + w / 2, y + h / 2);
   await map.pick("Food");
   await board.press("Tab");
-  await page.keyboard.type("oops");
-  await map.expectSource(TRIP.replace("Lunch", "Lunch\n      oops"));
+  await expect(map.field()).toBeFocused();
   await board.press("Escape");
   await map.expectSource(TRIP);
   await map.selected("Food");
   await board.press("Control+z");
   await expect.poll(rectangle).toBe(700);
   await map.expectSource(TRIP);
+});
+
+test("Escape keeps a name: the node has it, and the editor stays open until the next Escape", async ({ board, map, page }) => {
+  await map.open();
+  await map.pick("Food");
+  await page.keyboard.type("Meals");
+  await board.press("Escape");
+  await map.selected("Meals");
+  await map.expectSource(TRIP.replace("Food", "Meals"));
+  // A new node keeps its name too, as one change.
+  await board.press("Tab");
+  await page.keyboard.type("Soup");
+  await board.press("Escape");
+  await map.selected("Soup");
+  await board.press("Control+z");
+  await map.expectSource(TRIP.replace("Food", "Meals"));
+  await expect(map.editor()).toBeVisible();
+  await board.press("Escape");
+  await expect(map.editor()).toHaveCount(0);
+});
+
+test("Escape in the inspector gives the keys to the open mind map, not to the board", { tag: "@regression" }, async ({ board, map }) => {
+  await map.open();
+  await map.pick("Travel");
+  await board.inspector().getByRole("textbox", { name: "Mermaid source" }).click();
+  await board.press("Escape");
+  await expect(map.editor()).toBeFocused();
 });
 
 test("an empty name confirmed brings the old one back, F2 opens the name as it is, and a press elsewhere confirms", { tag: "@regression" }, async ({ board, map, page }) => {
@@ -482,7 +508,7 @@ test("The keys change while naming: the line at the bottom shows the keys of the
   await line.click();
   await map.selected("Trip");
   await board.press("F2");
-  await expect(line).toContainText("take back");
+  await expect(line).toContainText("Enter Esc done");
   await expect(line).not.toContainText("remove");
   // It leaves the controls at the bottom left free.
   const [box, history] = [(await line.boundingBox())!, (await page.getByRole("group", { name: "History" }).boundingBox())!];
@@ -637,4 +663,24 @@ test("No room for another node: a mind map that would be too long keeps what fit
   await map.colourBy("By depth").click();
   await expect(page.getByRole("alert")).toContainText("This mind map is too long");
   await map.expectSource(full.replace("Food", "Food123"));
+});
+
+test("a name with signs and a line break left with Escape keeps what was typed, and unchanged it stays as written", { tag: "@regression" }, async ({ board, map, page }) => {
+  const source = "mindmap\n  root((T))\n    [one #copy;<br>two &mdash; 3]";
+  await map.open(source);
+  await map.pick("one © two — 3");
+  await board.press("F2");
+  await expect(map.field()).toHaveValue("one © two — 3");
+  await board.press("Escape");
+  await expect(map.field()).not.toBeFocused();
+  await map.expectSource(source);
+  await board.press("F2");
+  await board.press("End");
+  await page.keyboard.type("4");
+  await board.press("Escape");
+  await map.selected("one © two — 34");
+  await map.expectSource(source.replace("3]", "34]"));
+  // The changed name was the only step: one undo brings the source back as it was written.
+  await board.press("Control+z");
+  await map.expectSource(source);
 });

@@ -122,6 +122,10 @@ active; they never change anything (ADR-6J0Z7ER7). Where a finger is the main in
 the controls above are not there: the board fills the window, with its name and "View only" at the top left and the
 zoom at the bottom left, in buttons of 44 pixels. A new control does not go onto that page unless it helps with looking.
 
+**Typing ends the same way everywhere.** What was typed goes to the object it was typed for, also when the next press is on
+another one. Enter takes it, and Escape leaves the field: a text is kept, a number dropped (ADR-6J34TPM6). Then the keys are the
+board's again, so that Delete after Enter deletes the object and not a letter. Every field of the inspector gets this from `typedField.ts`.
+
 **Never cover what is being edited.** The quick bar goes above the selection, below it when
 there is no room above, and inside the board in any case. Popovers and the Mermaid source
 editor open beside their object, to the right, else the left, else below. The source editor leaves

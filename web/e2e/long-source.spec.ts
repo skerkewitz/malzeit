@@ -65,6 +65,9 @@ test("A source that is too long in the inspector: it says so, and keeps the text
   const id = await addDiagram(board, 300, 400);
   await inspectorText(board).fill(LONG);
   await expect(board.inspector().getByText(WHY)).toBeVisible();
+  await board.press("Escape");
+  await expect(inspectorText(board)).not.toBeFocused();
+  await expect(inspectorText(board)).toHaveValue(LONG);
   await board.click(300, 700);
   await expect(notice(board)).toContainText("too long, so the diagram keeps its last one that fits");
   expect(await sourceOf(board, id)).toBe(STARTER);

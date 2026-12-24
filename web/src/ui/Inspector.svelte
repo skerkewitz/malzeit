@@ -51,6 +51,7 @@
   import StyleControls from "./StyleControls.svelte";
   import StyleGroups from "./StyleGroups.svelte";
   import { objectsStyle, toolStyle } from "./styleChoice";
+  import { textField } from "./typedField";
 
   let {
     engine,
@@ -230,7 +231,7 @@
 
 {#snippet linkRow(id: string, link: string, label: string, tip: string)}
   <div class="link">
-    <input {id} class="ui-field" readonly value={link} aria-label={label} onfocus={(e) => e.currentTarget.select()} />
+    <input {id} class="ui-field" readonly value={link} aria-label={label} onfocus={(e) => e.currentTarget.select()} {@attach textField()} />
     <Button class="ui-button" tip={{ label: tip }} text={copied === link ? "Copied" : "Copy"} onclick={() => copy(link, document.getElementById(id) as HTMLInputElement)} takesFocus />
   </div>
 {/snippet}
@@ -269,7 +270,7 @@
         />
         {#if frame}
           <section>
-            <FrameFields {engine} {frame} />
+            {#key frame.id}<FrameFields {engine} {frame} />{/key}
           </section>
         {/if}
         {#if es.selection.alignable >= MIN_TO_ALIGN}
@@ -322,6 +323,7 @@
                 onfocus={focus}
                 onblur={blur}
                 oninput={input}
+                {@attach textField()}
               ></textarea>
               {#if long}
                 <TooLong message={long} ondiscard={discard} />

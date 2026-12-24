@@ -232,7 +232,7 @@ and redo SHALL work while the mind map editor is open and SHALL NOT close it.
 - **THEN** the node is gone in one step and the mind map editor is still open
 
 #### Scenario: A node taken back
-- **WHEN** the user moves a rectangle, opens a mind map, presses Tab, types "oops", presses Escape and undoes
+- **WHEN** the user moves a rectangle, opens a mind map, presses Tab, presses Escape without typing and undoes
 - **THEN** the mind map is unchanged and the rectangle is back in its old place
 
 #### Scenario: Undo a colour

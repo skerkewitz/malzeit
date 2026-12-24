@@ -10,6 +10,7 @@
   import { IMAGE_FITS, type Engine, type ImageInfo } from "../engine";
   import { formatBytes } from "./bytes";
   import ChoiceRow from "./ChoiceRow.svelte";
+  import { textField } from "./typedField";
 
   let { engine, image }: { engine: Engine; image: ImageInfo } = $props();
 
@@ -59,6 +60,7 @@
     onfocus={focus}
     onblur={blur}
     oninput={() => engine.setImageFields({ name })}
+    {@attach textField()}
   />
 </div>
 <div class="ui-row ui-top">
@@ -71,6 +73,7 @@
     onfocus={focus}
     onblur={blur}
     oninput={() => engine.setImageFields({ description })}
+    {@attach textField()}
   ></textarea>
 </div>
 <dl class="ui-details">

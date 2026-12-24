@@ -4,6 +4,7 @@
   import { MAX_TEXT_SIZE, MIN_TEXT_SIZE } from "../engine";
   import ChoiceRow from "./ChoiceRow.svelte";
   import { shownSize, SIZES } from "./styleLists";
+  import { numberField } from "./typedField";
 
   let {
     value,
@@ -14,30 +15,12 @@
     onsize: (value: number) => void;
   } = $props();
 
-  let input: HTMLInputElement | undefined = $state();
   let shown = $derived(shownSize(value));
-
-  /** A size typed into the field, kept between the limits; nothing for an empty field. */
-  function typed(field: HTMLInputElement): void {
-    const size = Number(field.value);
-    if (field.value.trim() !== "" && Number.isFinite(size)) onsize(size);
-    // What the board has now, also when that is what it had.
-    field.value = shown;
-  }
-
-  /** A press elsewhere takes the typed size first, for the texts it was typed for: the press can select
-   * others. */
-  function pressed(e: PointerEvent): void {
-    if (input && document.activeElement === input && e.target !== input) input.blur();
-  }
 </script>
-
-<svelte:window onpointerdowncapture={pressed} />
 
 <div class="sizes">
   <ChoiceRow label="Text size" items={SIZES} selected={shown === "" ? null : Number(shown)} onpick={onsize} />
   <input
-    bind:this={input}
     class="ui-field number"
     type="number"
     inputmode="decimal"
@@ -46,12 +29,7 @@
     max={MAX_TEXT_SIZE}
     step="1"
     value={shown}
-    onchange={(e) => typed(e.currentTarget)}
-    onkeydown={(e) => {
-      // Keys are the field's; Enter takes the size and gives the keys back to the board.
-      e.stopPropagation();
-      if (e.key === "Enter") e.currentTarget.blur();
-    }}
+    {@attach numberField({ shown: () => shown, take: (size) => onsize(size) })}
   />
 </div>
 

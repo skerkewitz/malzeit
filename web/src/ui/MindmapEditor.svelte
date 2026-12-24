@@ -47,7 +47,7 @@
   /** The source as edited; the board follows as soon as Mermaid has drawn it. */
   let source = $state(untrack(() => sourceOf(engine, id)));
   let selected = $state(0);
-  /** The name being written: its edit, what comes back with Escape, and whether the old name was opened. */
+  /** The name being written: its edit, what comes back when it is left empty, and whether the old name was opened. */
   let naming: { edit: DiagramEdit; before: string; back: number; added: boolean; opened: boolean } | null = $state.raw(null);
   let text = $state("");
   let drag: { from: number; x: number; y: number; moved: boolean; target: number | null } | null = $state.raw(null);
@@ -129,7 +129,7 @@
 
   /** Undo or redo: after what is still being drawn, and with the name being written confirmed. */
   export function history(step: () => void): void {
-    finishName(true);
+    finishName();
     track(enqueue(step));
   }
 
@@ -161,19 +161,20 @@
   function onInput(): void {
     if (!naming) return;
     text = field!.value;
-    // An emptied name keeps its place until it is confirmed or taken back.
+    // An emptied name keeps its place until the field is left.
     // From the opened name, so that a line break comes back with the blank that was deleted by mistake.
     show(naming.edit, rename(naming.opened ? naming.before : source, selected, text));
   }
 
-  function finishName(keep: boolean): void {
+  /** Takes the name as it is; an empty one brings back what was there. */
+  function finishName(): void {
     if (!naming) return;
     const { edit, before, back } = naming;
     naming = null;
     // The end of the name is not in the map.
-    if (keep && refused) onsay(refused);
+    if (refused && text.trim()) onsay(refused);
     refused = null;
-    if (!keep || !text.trim()) {
+    if (!text.trim()) {
       source = before;
       selected = back;
       edit.takeBack();
@@ -191,7 +192,7 @@
       e.preventDefault();
       if (heldDown(e)) return;
       const goOn = e.key === "Tab" && text.trim() !== "";
-      finishName(e.key !== "Escape");
+      finishName();
       layer?.focus();
       if (goOn) add(addChild);
     }
@@ -277,7 +278,7 @@
       return;
     }
     if (e.button !== 0) return;
-    finishName(true);
+    finishName();
     // Confirming an empty new node takes it away again, and the places in the list with it.
     selected = nodeAt(onBoard(e)) ?? Math.min(i, nodes.length - 1);
     layer?.focus();
@@ -331,13 +332,13 @@
       show(naming.edit, setShape(source, selected, shape).source);
       return;
     }
-    finishName(true);
+    finishName();
     act(setShape(source, selected, shape));
   }
 
   /** After the last edit is recorded, so that the source editor starts from it. */
   function toSource(): void {
-    finishName(true);
+    finishName();
     void enqueue(onsource);
   }
 
@@ -351,7 +352,7 @@
 
   type Hint = { keys: string[]; does: string };
   const HINTS: Hint[] = [{ keys: ["Tab"], does: "sub-node" }, { keys: ["Enter"], does: "sibling" }, { keys: ["F2"], does: "or type to name" }, { keys: ["Del"], does: "remove" }, { keys: ["Drag"], does: "onto a node to move" }, { keys: [keyLabel("Alt+↑↓")], does: "order" }, { keys: ["Esc"], does: "done" }];
-  const NAME_HINTS: Hint[] = [{ keys: ["Enter"], does: "done" }, { keys: ["Tab"], does: "done, and a sub-node" }, { keys: ["Esc"], does: "take back" }];
+  const NAME_HINTS: Hint[] = [{ keys: ["Enter", "Esc"], does: "done" }, { keys: ["Tab"], does: "done, and a sub-node" }];
   /** While a node is dragged. */
   const DRAG_HINTS: Hint[] = [{ keys: ["Esc"], does: "leave the node where it is" }];
 
@@ -379,7 +380,7 @@
       window.removeEventListener("blur", spaceUp);
     };
   });
-  onDestroy(() => finishName(true));
+  onDestroy(() => finishName());
 
   /** The selected node in `next`: the same one, the one at its place when only names changed, or
    * its nearest parent that is still there. */
@@ -450,7 +451,7 @@
     onkeydown={onFieldKey}
     onblur={() => {
       // Not when the whole window loses the focus.
-      if (document.activeElement !== field) finishName(true);
+      if (document.activeElement !== field) finishName();
     }}
   />
 
