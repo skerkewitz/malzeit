@@ -3,12 +3,12 @@
 import type { Page } from "@playwright/test";
 import { type Board, expect } from "./fixtures";
 
-/** Holds back every script the page asks for from now on, Mermaid's among them; returns what lets
- * them come. */
-export async function holdScripts(page: Page): Promise<() => void> {
+/** Holds back every script the page asks for from now on, Mermaid's among them, or only those whose name
+ * starts with `name`; returns what lets them come. */
+export async function holdScripts(page: Page, name = ""): Promise<() => void> {
   let give!: () => void;
   const given = new Promise<void>((resolve) => (give = resolve));
-  await page.route("**/assets/*.js", async (route) => {
+  await page.route(`**/assets/${name}*.js`, async (route) => {
     await given;
     await route.continue();
   });

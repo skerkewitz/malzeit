@@ -202,6 +202,41 @@ test("Escape in the inspector gives the keys to the open mind map, not to the bo
   await expect(map.editor()).toBeFocused();
 });
 
+// Mermaid refuses a blank between the closing quote and the bracket, but such a source reaches the open editor.
+test("a node with a blank behind its quotes becomes underlined with its name alone, whatever its brackets", { tag: "@regression" }, async ({ board, map }) => {
+  await map.open();
+  const source = board.inspector().getByRole("textbox", { name: "Mermaid source" });
+  for (const [open, close] of [["[", "]"], ["(", ")"], ["((", "))"], ["{{", "}}"], [")", "("], ["))", "(("]]) {
+    const node = (blank: string) => TRIP.replace("Travel", `b${open}"Travel"${blank}${close}`);
+    await source.fill(node(""));
+    await map.expectSource(node(""));
+    await map.pick("Travel");
+    await source.fill(node(" "));
+    await map.expectSource(node(" "));
+    await expect(board.inspector().getByRole("status")).toContainText("got blanks");
+    await board.quickBar().getByRole("button", { name: "Underlined" }).click();
+    await map.expectSource(TRIP);
+  }
+});
+
+test("undo to a source with a blank behind the quotes: the node still becomes underlined with its name alone", { tag: "@regression" }, async ({ board, map }) => {
+  await map.open();
+  const source = board.inspector().getByRole("textbox", { name: "Mermaid source" });
+  const broken = TRIP.replace("Travel", 'b["Travel" ]');
+  await source.fill(broken);
+  await map.expectSource(broken);
+  await source.press("Escape");
+  await expect(map.editor()).toBeFocused();
+  await source.fill(TRIP);
+  await map.expectSource(TRIP);
+  await source.press("Escape");
+  await map.pick("Travel");
+  await board.press("Control+z");
+  await map.expectSource(broken);
+  await board.quickBar().getByRole("button", { name: "Underlined" }).click();
+  await map.expectSource(TRIP);
+});
+
 test("an empty name confirmed brings the old one back, F2 opens the name as it is, and a press elsewhere confirms", { tag: "@regression" }, async ({ board, map, page }) => {
   await map.open();
   await map.pick("Food");
