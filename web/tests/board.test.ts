@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyOp, Board, placesOf, type Op } from "../src/engine/board";
 import { EditSession } from "../src/engine/editSession";
 import type { Patch } from "../src/engine/patch";
-import type { BoardObject } from "../src/engine/types";
+import type { BoardObject, ConnectorObject } from "../src/engine/types";
 
 const w = (o: BoardObject, props: Record<string, unknown>) => ({ ...o, ...props }) as BoardObject;
 
@@ -264,6 +264,21 @@ describe("ticking a box (undo-history spec, \"Ticks in the history\")", () => {
     expect(text(board)).toBe("new\n- [ ] a\n- [x] b");
     board.redo();
     expect(text(board)).toBe("new\n- [x] a\n- [x] b");
+  });
+
+  it("changes one of a connector's three texts and leaves the others, also when it is undone", () => {
+    const arrow = (texts: Partial<ConnectorObject>): BoardObject => ({ id: "l", type: "connector", x1: 0, y1: 0, x2: 300, y2: 0, color: "#1e1e1e", width: 3, markdown: true, ...texts });
+    const board = new Board();
+    board.replace([arrow({ text: "- [ ] a", startText: "- [ ] a", endText: "- [ ] a" })]);
+    expect(board.tick("l", 0, "endText")).toMatchObject([{ set: "l", props: { endText: "- [x] a" } }]);
+    board.tick("l", 0);
+    expect(board.objects).toEqual([arrow({ text: "- [x] a", startText: "- [ ] a", endText: "- [x] a" })]);
+    board.undo();
+    board.receive([arrow({ text: "- [ ] a", startText: "- [x] a", endText: "new\n- [x] a" })]);
+    board.undo();
+    expect(board.objects).toEqual([arrow({ text: "- [ ] a", startText: "- [x] a", endText: "new\n- [ ] a" })]);
+    board.redo();
+    expect(board.objects).toEqual([arrow({ text: "- [ ] a", startText: "- [x] a", endText: "new\n- [x] a" })]);
   });
 
   it("does nothing on a line without a box, and its undo nothing once the line is gone", () => {

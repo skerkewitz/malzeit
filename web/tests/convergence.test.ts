@@ -33,7 +33,7 @@ import { inOrder } from "../src/engine/order";
 import { applyPatches, type Patch, type Props } from "../src/engine/patch";
 import { DEFAULT_TEXT_SIZE, isShapeKind, MORE_SHAPES, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
 import { COLORS, FILL_COLORS, NOTE_COLORS, TEXT_FONTS } from "../src/engine/style";
-import type { BoardObject, PolygonCorner, ShapeObject } from "../src/engine/types";
+import type { BoardObject, PolygonCorner, ShapeObject, TextPlace } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
 import { RESEND_DELAY, RoomSession, SEND_INTERVAL } from "../src/room/session";
 import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "../src/room/transport";
@@ -436,7 +436,7 @@ type Step =
   | { do: "fill"; who: string; objects: BoardObject[] }
   | { do: "undo" | "redo"; who: string }
   /** Ctrl+click on the box on a line of a note. */
-  | { do: "tick"; who: string; id: string; line: number }
+  | { do: "tick"; who: string; id: string; line: number; place?: TextPlace }
   /** A drag starts: the objects show changed on the person's screen only. */
   | { do: "drag"; who: string; changes: { id: string; props: Props }[] }
   /** The eraser passes over objects with the button held: they leave the person's screen. */
@@ -753,7 +753,7 @@ class World {
       case "tick": {
         if (!free || !shows(step.id)) return null;
         const before = m.changes;
-        engine.tick(step.id, step.line);
+        engine.tick(step.id, step.line, step.place);
         return m.changes === before ? null : `${who} ticks line ${step.line} of ${step.id}`;
       }
       case "undo":
@@ -1437,6 +1437,29 @@ describe("a room, step by step", () => {
     ]);
     expect(end.problems).toEqual([]);
     expect(end.server).toEqual([note("n", { text: BOTH })]);
+  });
+
+  it("keeps ticks in the text at an end of a connector that cross, and one that waits for a new stream", async () => {
+    const arrow = (endText: string): BoardObject => ({ id: "l", type: "connector", x1: 0, y1: 0, x2: 300, y2: 0, color: LINE[0], width: 3, markdown: true, text: LIST, endText });
+    const crossing = await played(together([arrow(LIST)]), [
+      { do: "tick", who: "a", id: "l", line: 0, place: "endText" },
+      { do: "tick", who: "b", id: "l", line: 1, place: "endText" },
+      { do: "post", who: "b" },
+      { do: "post", who: "a" },
+    ]);
+    const waiting = await played(together([arrow(LIST)]), [
+      { do: "tick", who: "a", id: "l", line: 0, place: "endText" },
+      { do: "cut", who: "a" },
+      { do: "lose-post", who: "a" },
+      { do: "tick", who: "b", id: "l", line: 1, place: "endText" },
+      { do: "post", who: "b" },
+      { do: "wait", ms: RESEND_DELAY },
+      { do: "connect", who: "a" },
+    ]);
+    for (const end of [crossing, waiting]) {
+      expect(end.problems).toEqual([]);
+      expect(end.server).toEqual([arrow(BOTH)]);
+    }
   });
 
   it("leaves a shape without text when a tick crosses a colleague's deleting it", async () => {

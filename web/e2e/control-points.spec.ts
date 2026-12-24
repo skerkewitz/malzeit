@@ -46,6 +46,18 @@ test("Bend a straight arrow: dragging the handle in its middle 80 pixels aside m
   expect(await board.ink(500, 500, 2)).toBe(0);
 });
 
+test("The start of a short arrow: a drag from it moves the start, and one from the head the end", async ({ board }) => {
+  const c = await arrow(board, 300, 500, 310, 500);
+  await board.press("v");
+  await board.click(305, 500);
+  expect(await board.selection()).toEqual([c.id]);
+  await board.drag([[300, 500], [300, 600]]);
+  expect(await at(board, c.id)).toMatchObject({ x1: 300, y1: 600, x2: 310, y2: 500 });
+  await board.press("Control+z");
+  await board.drag([[310, 500], [310, 600]]);
+  expect(await at(board, c.id)).toMatchObject({ x1: 300, y1: 500, x2: 310, y2: 600 });
+});
+
 test("Undo a bend: Ctrl+Z makes the arrow straight again", async ({ board }) => {
   const c = await bentArrow(board);
   await board.press("Control+z");

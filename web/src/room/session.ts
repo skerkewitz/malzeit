@@ -2,7 +2,7 @@
 // others with their work in progress and pointers (design of add-collaboration, "The room
 // module and the transport"). Plain TypeScript between the engine and the transport; the
 // engine knows nothing of rooms, the transport nothing of boards.
-import { applyPatches, checkedEntry, decodePoints, IndexedObjects, isObject, mended, patchedIds, readStored, storedObject, storedPatch, toBase64, type Area, type BoardEntry, type Engine, type Other, type Patch, type Progress, type Shown } from "../engine";
+import { applyPatches, checkedEntry, decodePoints, IndexedObjects, isObject, mended, patchedIds, readStored, storedObject, storedPatch, textIn, toBase64, type Area, type BoardEntry, type Engine, type Other, type Patch, type Progress, type Shown, type TextPlace } from "../engine";
 import type { RoomPictures } from "./pictures";
 import { sameBoard } from "./sameBoard";
 import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
@@ -80,11 +80,13 @@ interface Pending {
   sent?: true;
 }
 
-/** The ids of the objects whose text in `now` is another than in `expected`. */
+/** The properties that hold a text with boxes to tick: all but a connector have only the first. */
+const TEXTS: readonly TextPlace[] = ["text", "startText", "endText"];
+
+/** The ids of the objects with a text in `now` that is another than in `expected`. */
 function othersTexts(expected: readonly BoardEntry[], now: readonly BoardEntry[]): string[] {
-  const text = (o: BoardEntry | undefined) => (o && "text" in o ? o.text : undefined);
   const before = new IndexedObjects(expected);
-  return now.filter((o) => text(o) !== text(before.get(o.id))).map((o) => o.id);
+  return now.filter((o) => TEXTS.some((place) => textIn(o, place) !== textIn(before.get(o.id), place))).map((o) => o.id);
 }
 
 const NO_PROGRESS: Progress = { objects: [], hidden: [] };
@@ -546,7 +548,7 @@ export class RoomSession {
       // Their change replaces what they showed while making it.
       const other = this.others.get(String(m.from));
       if (other) for (const id of patchedIds(patches)) this.changedBy.set(id, other.name);
-      this.mendTicks(patches.flatMap((p) => ("set" in p && "text" in p.props ? [p.set] : [])));
+      this.mendTicks(patches.flatMap((p) => ("set" in p && TEXTS.some((place) => place in p.props) ? [p.set] : [])));
       if (other && (other.progress.objects.length || other.progress.hidden.length)) {
         other.progress = NO_PROGRESS;
         this.othersDirty = true;
