@@ -198,7 +198,7 @@ controls at the bottom left. A click on it SHALL NOT draw or change the selectio
 
 #### Scenario: The keys change while naming
 - **WHEN** the mind map editor is open and the user presses F2
-- **THEN** the line shows the keys that finish and take back a name instead of those for a selected node
+- **THEN** the line shows the keys that finish a name instead of those for a selected node
 
 #### Scenario: The key while a node is dragged
 - **WHEN** the user drags a node of a mind map onto another one
