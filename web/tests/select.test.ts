@@ -715,3 +715,67 @@ describe("SelectTool: the text on a connector (connector-text spec, \"Slide the 
     }
   });
 });
+
+describe("SelectTool: the arrow keys", () => {
+  it("moves the selection by the sum of the steps and records them once, at the end", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), box("b", 200, 0)]);
+    ctx.selection.add("a");
+    const tool = new SelectTool(ctx, false);
+    for (const [dx, dy] of [[1, 0], [1, 0], [0, 10]] as const) expect(tool.nudge(dx, dy)).toBe(true);
+    expect(ctx.at("a")).toMatchObject({ x: 2, y: 10 });
+    expect([tool.busy(), tool.nudging(), ctx.ops.length]).toEqual([true, true, 0]);
+    tool.endNudge();
+    expect([tool.busy(), ctx.ops.length]).toEqual([false, 1]);
+    expect(ctx.board.sharedObject("a")).toMatchObject({ x: 2, y: 10 });
+    expect(ctx.at("b")).toMatchObject({ x: 200, y: 0 });
+    ctx.board.undo();
+    expect(ctx.at("a")).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it("records nothing for steps that come to nothing", () => {
+    const ctx = fakeToolContext([box("a", 0, 0)]);
+    ctx.selection.add("a");
+    const tool = new SelectTool(ctx, false);
+    tool.nudge(1, 0);
+    tool.nudge(-1, 0);
+    tool.finish();
+    expect(ctx.board.canUndo).toBe(false);
+    expect(ctx.board.live().objects).toEqual([]);
+  });
+
+  it("moves neither a locked object nor a connector alone with an end that sticks, but a loose one", () => {
+    const loose = segment("k", 0, 300, 100, 300);
+    const ctx = fakeToolContext([{ ...box("a", 0, 0), locked: true } as BoardObject, stuckLine, loose]);
+    const tool = new SelectTool(ctx, false);
+    for (const [id, moves] of [["a", false], ["l", false], ["k", true]] as const) {
+      ctx.selection.clear();
+      ctx.selection.add(id);
+      expect(tool.nudge(1, 0), id).toBe(moves);
+      expect(tool.busy(), id).toBe(moves);
+      tool.finish();
+    }
+    ctx.selection.clear();
+    expect(tool.nudge(1, 0)).toBe(false);
+  });
+
+  it("takes a stuck end along, and the end at what moves with it", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), stuckLine]);
+    ctx.selection.add("a");
+    const tool = new SelectTool(ctx, false);
+    tool.nudge(0, 10);
+    tool.endNudge();
+    expect(ctx.at("l")).toMatchObject({ x1: 300, y1: 50, x2: 100, y2: 60, end: { id: "a" } });
+  });
+
+  it("goes on with a new move when somebody locks a part of the selection", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), box("b", 200, 0)]);
+    ctx.selection.add("a").add("b");
+    const tool = new SelectTool(ctx, false);
+    tool.nudge(1, 0);
+    ctx.selection.delete("b");
+    tool.nudge(1, 0);
+    expect(ctx.ops).toHaveLength(1);
+    tool.endNudge();
+    expect([ctx.at("a"), ctx.at("b")]).toMatchObject([{ x: 2 }, { x: 201 }]);
+  });
+});

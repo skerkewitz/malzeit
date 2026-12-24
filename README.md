@@ -162,6 +162,9 @@ that is moved or resized, and lets go when the end is dragged off it or the line
 other objects but without it. Dragging a stuck line or arrow on its own bends it instead of
 moving it, so a slip of the mouse never tears it off.
 
+The arrow keys move the selected objects by one unit, with Shift by ten, without snapping. Presses that follow each other are one change for Ctrl+Z. A stuck line or
+arrow on its own stays, and so do locked objects.
+
 The inspector shows the position and size of the selection as X, Y, W and H, and takes typed values: a new size keeps the top left
 corner in place, and with the lock on, W and H keep their ratio. X and Y count from the board's origin, or, with a light blue tint, from the
 corner of the frame that the selection is in. For one text, W is the width at which its lines wrap, and H scales it.

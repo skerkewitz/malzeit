@@ -330,3 +330,68 @@ test("Escape in a field drops the number and gives up nothing on the board", { t
   await shows(board, "300", "200", "200", "100");
   await expect(board.history("Undo")).toBeDisabled();
 });
+
+test("the fields follow a run of arrow keys, and a value typed after it is a step of its own", { tag: "@regression" }, async ({ board, page }) => {
+  await open(board, rect("a", 300, 200, 200, 100));
+  await pick(board, [350, 200]);
+  await page.keyboard.down("ArrowRight");
+  await shows(board, "301", "200", "200", "100");
+  // The run goes on while the key is down: nothing is recorded yet.
+  await expect(board.history("Undo")).toBeDisabled();
+  await page.keyboard.up("ArrowRight");
+  await page.keyboard.press("Shift+ArrowDown");
+  await shows(board, "301", "210", "200", "100");
+  await board.placeField("X").click();
+  await type(board, "X", 50);
+  await shows(board, "50", "210", "200", "100");
+  // The keys are the board's again.
+  await page.keyboard.press("ArrowLeft");
+  await shows(board, "49", "210", "200", "100");
+  await board.press("Control+z");
+  await shows(board, "50", "210", "200", "100");
+  await board.press("Control+z");
+  await shows(board, "301", "210", "200", "100");
+  await board.press("Control+z");
+  await shows(board, "300", "200", "200", "100");
+  await expect(board.history("Undo")).toBeDisabled();
+});
+
+test("a value set in the middle of a run counts from the frame the run led into", { tag: "@regression" }, async ({ board, page }) => {
+  // Its middle is 5 short of the frame's left edge.
+  await open(board, FRAME, rect("a", 35, 260, 120, 80));
+  await pick(board, [50, 260]);
+  await shows(board, "35", "260", "120", "80");
+  await page.keyboard.down("Shift");
+  await page.keyboard.down("ArrowRight");
+  await shows(board, "-55", "60", "120", "80");
+  // As a screen reader or a tool for speech sets a value: without a key or a press, which would end the run.
+  await board.placeField("X").evaluate((el) => {
+    (el as HTMLInputElement).value = "20";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await shows(board, "20", "60", "120", "80");
+  expect(await get(board, "a")).toMatchObject({ x: 120, y: 260, frame: "f" });
+  await page.keyboard.up("ArrowRight");
+  await page.keyboard.up("Shift");
+  await board.press("Control+z");
+  expect(await get(board, "a")).toMatchObject({ x: 45, frame: "f" });
+  await board.press("Control+z");
+  expect(await get(board, "a")).toMatchObject({ x: 35 });
+  expect(await get(board, "a")).not.toHaveProperty("frame");
+});
+
+test("an arrow key in a field is the field's", { tag: "@regression" }, async ({ board, page }) => {
+  await open(board, rect("a", 300, 200, 200, 100));
+  await pick(board, [350, 200]);
+  await board.placeField("X").click();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowUp");
+  await shows(board, "301", "200", "200", "100");
+  expect(await get(board, "a")).toMatchObject({ x: 301, y: 200 });
+  await board.placeField("X").press("Escape");
+  await board.press("Control+z");
+  await shows(board, "300", "200", "200", "100");
+  await expect(board.history("Undo")).toBeDisabled();
+});

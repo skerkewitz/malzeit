@@ -45,6 +45,8 @@ type Drag =
   | { kind: "pressed"; start: Point; id: string; unit: ReadonlySet<string>; wasSelected: boolean }
   /** `around` in a move and a resize: `targets` with the grid that counts for frames where they are now. */
   | { kind: "move"; start: Point; originals: BoardObject[]; targets: SnapTargets; around: SnapTargets }
+  /** The arrow keys move `originals`, the objects of `selected` with what its frames hold, by (dx, dy) so far. */
+  | { kind: "nudge"; selected: ReadonlySet<string>; originals: BoardObject[]; dx: number; dy: number }
   | { kind: "resize"; around: SnapTargets; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; targets: SnapTargets; keepRatio: boolean; shift: boolean; last: Point }
   /** A side of a text's frame, which sets its width; nothing changes until the pointer has `moved` past
    * a click. */
@@ -451,6 +453,8 @@ export class SelectTool implements Tool {
         return [];
       case "move":
         return snapHints(drag.around, at);
+      case "nudge":
+        return [{ keys: ["shift"], does: "steps of 10" }];
       case "resize":
         return [...(drag.keepRatio ? [] : [{ keys: ["shift"], does: "keep the proportions" } satisfies KeyHint]), ...snapHints(drag.around, at)];
       case "side":
@@ -579,7 +583,7 @@ export class SelectTool implements Tool {
   private dragCursor(): string | null {
     const { drag } = this;
     if (drag.kind === "dot") return this.connecting.drawing() ? "crosshair" : "pointer";
-    if (drag.kind === "none" || drag.kind === "swallowed" || drag.kind === "pressed" || drag.kind === "target" || drag.kind === "box" || drag.kind === "lasso") return null;
+    if (drag.kind === "none" || drag.kind === "swallowed" || drag.kind === "pressed" || drag.kind === "nudge" || drag.kind === "target" || drag.kind === "box" || drag.kind === "lasso") return null;
     return this.cursorOfDrag(drag, true);
   }
 
@@ -751,6 +755,7 @@ export class SelectTool implements Tool {
   }
 
   finish(): void {
+    this.endNudge();
     this.connecting.choose(null);
     this.endCrop();
     const writing = this.writing;
@@ -1126,6 +1131,42 @@ export class SelectTool implements Tool {
     this.showEntered(drag.originals);
   }
 
+  /** Moves the selection by (dx, dy) for a press of an arrow key (move-and-resize spec, "Move with the arrow
+   * keys"). The presses up to `endNudge` are one move, as a drag is, so that the frame things go into is decided
+   * at its end. False when nothing can move: a locked object, or a connector alone with an end that sticks. */
+  nudge(dx: number, dy: number): boolean {
+    const { board, selection } = this.ctx;
+    const selected = new Groups(board.objects).free(selection);
+    // Someone locked or removed a part of what moved so far.
+    if (this.drag.kind === "nudge" && !sameIds(this.drag.selected, selected)) this.endNudge();
+    if (this.drag.kind === "none") {
+      const line = singleLine(board.objects, selected);
+      if (!selected.size || line?.start || line?.end) return false;
+      this.drag = { kind: "nudge", selected, originals: this.originalsOf(withContents(board.objects, selected)), dx: 0, dy: 0 };
+    }
+    const { drag } = this;
+    if (drag.kind !== "nudge") return false;
+    drag.dx += dx;
+    drag.dy += dy;
+    this.put(movedBy(drag.originals, drag.selected, drag.dx, drag.dy));
+    this.showEntered(drag.originals);
+    return true;
+  }
+
+  nudging(): boolean {
+    return this.drag.kind === "nudge";
+  }
+
+  /** Records what the arrow keys moved, as one step. */
+  endNudge(): void {
+    const { drag } = this;
+    if (drag.kind !== "nudge") return;
+    this.drag = { kind: "none" };
+    this.entered = [];
+    this.landing = new Map();
+    this.recordChanges(drag.originals);
+  }
+
   /** Shows the frames that `originals` would go into if they were let go here. */
   private showEntered(originals: readonly BoardObject[]): void {
     const objects = this.ctx.board.objects;
@@ -1243,6 +1284,10 @@ export class SelectTool implements Tool {
     if (items.length) this.ctx.record({ kind: "update", items });
     this.ctx.previewChanged();
   }
+}
+
+function sameIds(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  return a.size === b.size && [...a].every((id) => b.has(id));
 }
 
 function boxBetween(a: Point, b: Point): Box {
