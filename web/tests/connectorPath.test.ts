@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { connectorGeometry, controlPoints, elbowHandles, elbowSegmentMoved, elbowTidied, geometryOf, isPlainLine, nearestOnLine, reversedVia, segmentHandles, viaOf, withPointAdded, withPointMoved, withPointRemoved } from "../src/engine/connectorPath";
-import { deriveConnectors, type Target } from "../src/engine/connectors";
+import { bindTo, deriveConnectors, type Target } from "../src/engine/connectors";
 import { arrowHeadLength } from "../src/engine/geometry";
 import { distanceToPolyline, pointInLoop } from "../src/engine/box";
 import { SHAPE_KINDS, SHAPE_MEANINGS } from "../src/engine/shapes";
 import { reshaped } from "../src/engine/style";
 import type { Measure } from "../src/engine/text";
+import { connectionPoint } from "../src/engine/tools/dots";
 import { bounds, outlinePoints, transform } from "../src/engine/transform";
 import type { BoardObject, ConnectorObject, FrameObject, ShapeObject } from "../src/engine/types";
 
@@ -34,6 +35,57 @@ describe("connector routes (connectors spec, 'Connector routes')", () => {
     const points = connectorGeometry(o, { start: square(0, 0), end: null }).line;
     // Cut at the bottom of the box, then down and once to the right.
     expect(points).toEqual([50, 100, 50, 300, 400, 300]);
+  });
+
+  describe("the side nearest on the board", () => {
+    type Side = "left" | "right" | "top" | "bottom";
+    const FAR: Record<Side, readonly [number, number]> = { left: [-3000, 700], right: [3000, 700], top: [700, -3000], bottom: [700, 3000] };
+    /** Whether an elbow from the place (fx, fy) of a shape of `w` x `h` to an end far beyond `side` leaves it there. */
+    const leavesBy = (side: Side, w: number, h: number, fx: number, fy: number, props: Partial<ConnectorObject> = {}, shape: ShapeObject = box("a", 0, 0)) => {
+      const target: ShapeObject = { ...shape, w, h };
+      const o = line({ x1: fx * w, y1: fy * h, x2: FAR[side][0], y2: FAR[side][1], route: "elbow", start: { id: "a", fx, fy }, ...props });
+      deriveConnectors([target, o], measure);
+      const [x, y, nx, ny] = geometryOf(o).path;
+      return side === (nx < x ? "left" : nx > x ? "right" : ny < y ? "top" : "bottom");
+    };
+
+    it("is found by distance and not by the share of the box", () => {
+      expect(leavesBy("top", 500, 80, 0.14, 0.25)).toBe(true);
+      expect(leavesBy("bottom", 500, 80, 0.86, 0.75)).toBe(true);
+      expect(leavesBy("left", 80, 500, 0.25, 0.14)).toBe(true);
+      expect(leavesBy("right", 80, 500, 0.75, 0.86)).toBe(true);
+    });
+
+    it("is the same for an elbow shaped by hand", () => {
+      expect(leavesBy("top", 500, 80, 0.14, 0.25, { legs: [{ axis: "y", t: 0, d: -100 }] })).toBe(true);
+      expect(leavesBy("bottom", 500, 80, 0.14, 0.75, { bend: 10 })).toBe(true);
+    });
+
+    it("is left or right where two are as near, whatever rounding makes of it", () => {
+      for (const [w, h] of [[500, 80], [80, 500], [100, 100], [333.3, 77.7]]) {
+        for (const d of [0, 0.1, 7.7, 20, 33.3]) {
+          for (const fy of [d / h, (h - d) / h]) {
+            expect(leavesBy("left", w, h, d / w, fy), `${w} x ${h}, ${d}`).toBe(true);
+            expect(leavesBy("right", w, h, (w - d) / w, fy), `${w} x ${h}, ${d}`).toBe(true);
+          }
+        }
+      }
+    });
+
+    it("stays the side of a connection point, also where the outline is far inside the box", () => {
+      const kinds = [...SHAPE_KINDS, ...SHAPE_MEANINGS.flatMap((m) => m.shapes)].map(({ kind }) => reshaped(box("a", 0, 0), kind) as ShapeObject);
+      const triangle: ShapeObject = { ...box("a", 0, 0, "polygon"), corners: [[0.5, 0], [1, 1], [0, 1]] };
+      for (const shape of [...kinds, triangle]) {
+        for (const [w, h] of [[500, 40], [40, 500], [100, 100]]) {
+          const target: ShapeObject = { ...shape, w, h };
+          for (const side of ["left", "right", "top", "bottom"] as const) {
+            const p = connectionPoint(target, side, measure);
+            const { fx, fy } = bindTo(target, p.x, p.y, measure);
+            expect(leavesBy(side, w, h, fx, fy, {}, shape), `${shape.shape}, ${w} x ${h}, ${side}`).toBe(true);
+          }
+        }
+      }
+    });
   });
 
   it("has one corner when one end leaves sideways and the other up or down", () => {

@@ -3,7 +3,7 @@
 // All of it follows from the connector's ends, bindings, control points, legs and bend, and from
 // its targets' outlines, so every board derives the same (ADR-6HRMMRE9, ADR-6HRP3AY2,
 // ADR-6HRZN130, ADR-6HS6GHSY).
-import { boxOf } from "./box";
+import { boxOf, type Box } from "./box";
 import { runsThrough, wayRound, type ElbowEnd } from "./elbowWay";
 import { ARROW_HEAD_ANGLE, arrowHeadLength } from "./geometry";
 import type { Binding, ConnectorObject, ElbowLeg, HeadShape, Route, ViaPoint } from "./types";
@@ -40,10 +40,21 @@ export function connectorDash(o: ConnectorObject): number[] {
   return [];
 }
 
-/** The side of its target's box an end bound at `b` leaves from, as a unit vector. */
-function sideOf(b: Binding): Vec {
-  const d = [b.fx, 1 - b.fx, b.fy, 1 - b.fy];
-  const i = d.indexOf(Math.min(...d));
+/** Whether a share of a box is its middle. */
+const isMiddle = (share: number) => Math.abs(share - 0.5) < 1e-6;
+
+/** Sides whose distances from an end differ by less are as near, or rounding would choose between them. */
+const AS_NEAR = 1e-6;
+
+/** The side of its target's box, of the size `size`, an end bound at `b` leaves from, as a unit vector: the nearest
+ * on the board, of two as near the first in the order below. Halfway between two opposite sides, where the connection
+ * points are, the end leaves along the middle line, also where the outline is far inside the box, as that of a
+ * wide triangle is. The shares alone say it there, and where the target is not known. */
+function sideOf(b: Binding, size: Size | null): Vec {
+  const { w, h } = size && !isMiddle(b.fx) && !isMiddle(b.fy) ? size : { w: 1, h: 1 };
+  const d = [b.fx * w, (1 - b.fx) * w, b.fy * h, (1 - b.fy) * h];
+  const least = Math.min(...d);
+  const i = d.findIndex((far) => far <= least + AS_NEAR);
   return [
     { x: -1, y: 0 },
     { x: 1, y: 0 },
@@ -56,13 +67,17 @@ function dominant(dx: number, dy: number): Vec {
   return Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx) || 1, y: 0 } : { x: 0, y: Math.sign(dy) || 1 };
 }
 
+type Size = Pick<Box, "w" | "h">;
+
 /** The outline of the object each end sticks to, as a closed polygon (flat list), or null, and how
- * wide it is painted along that polygon, 0 when left out. `open` for a frame, of which only the edge
+ * wide it is painted along that polygon, 0 when left out. `sizes` are those of the objects' boxes, which ends are
+ * bound to; when left out, those of the boxes around the outlines. `open` for a frame, of which only the edge
  * is in the way: a connector comes to it from inside as well as from outside (ADR-6HYDBT6B). */
 export interface Outlines {
   start: number[] | null;
   end: number[] | null;
   widths?: { start: number; end: number };
+  sizes?: { start: Size | null; end: Size | null };
   open?: { start: boolean; end: boolean };
 }
 
@@ -119,7 +134,7 @@ function exitDistance(x: number, y: number, d: Vec, loop: number[] | null): numb
 }
 
 /** Whether an end bound at `b` sticks to the centre of its target. */
-const isCentre = (b: Binding) => Math.abs(b.fx - 0.5) < 1e-6 && Math.abs(b.fy - 0.5) < 1e-6;
+const isCentre = (b: Binding) => isMiddle(b.fx) && isMiddle(b.fy);
 
 type Which = "start" | "end";
 
@@ -149,12 +164,12 @@ function leaving(o: ConnectorObject, which: "start" | "end", outlines: Outlines)
   if (!binding) return null;
   const [x, y, tx, ty] = which === "start" ? [o.x1, o.y1, o.x2, o.y2] : [o.x2, o.y2, o.x1, o.y1];
   const loop = outlines[which];
+  const side = sideOf(binding, outlines.sizes?.[which] ?? (loop && boxOf(loop)));
   if (outlines.open?.[which] && loop) {
-    const side = sideOf(binding);
     return isWithin(tx, ty, loop) ? { x: -side.x || 0, y: -side.y || 0 } : side;
   }
   if (staysInside(o, which, outlines)) return dominant(tx - x, ty - y);
-  if (!isCentre(binding)) return sideOf(binding);
+  if (!isCentre(binding)) return side;
   const across = { x: Math.sign(tx - x) || 1, y: 0 };
   const along = { x: 0, y: Math.sign(ty - y) || 1 };
   const room = (length: number, d: Vec) => Math.abs(length) - exitDistance(x, y, d, outlines[which]);
@@ -656,6 +671,8 @@ function sameOutlines(a: Outlines, b: Outlines): boolean {
   return (["start", "end"] as const).every((which) => {
     const [p, q] = [a[which], b[which]];
     if (a.widths?.[which] !== b.widths?.[which] || a.open?.[which] !== b.open?.[which]) return false;
+    const [s, t] = [a.sizes?.[which], b.sizes?.[which]];
+    if (s?.w !== t?.w || s?.h !== t?.h) return false;
     return p === q || (p !== null && q !== null && p.length === q.length && p.every((v, i) => v === q[i]));
   });
 }

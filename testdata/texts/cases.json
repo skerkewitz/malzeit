@@ -295,5 +295,41 @@
    "own": {"way":[100,40,124,40,124,-24,-24,-24,-24,40,-2.5,40],"labels":{}},
    "bent": {"way":[0,40,250,40,250,60,460,60],"labels":{}},
    "inner end": {"way":[42,80,42,197.5],"labels":{}}
+  }},
+ {"name": "elbows leave by the side nearest on the board", "objects": [
+   {"id":"wide","type":"shape","shape":"rect","x":0,"y":0,"w":500,"h":80,"color":"#1e1e1e","width":3},
+   {"id":"tall","type":"shape","shape":"rect","x":800,"y":0,"w":80,"h":500,"color":"#1e1e1e","width":3},
+   {"id":"square","type":"shape","shape":"rect","x":0,"y":400,"w":100,"h":100,"color":"#1e1e1e","width":3},
+   {"id":"triangle","type":"shape","shape":"polygon","x":0,"y":700,"w":400,"h":60,"color":"#1e1e1e","width":3,"corners":[[0.5,0],[1,1],[0,1]]},
+   {"id":"page","type":"shape","shape":"document","x":600,"y":700,"w":240,"h":120,"color":"#1e1e1e","width":3},
+   {"id":"words","type":"text","x":0,"y":1000,"text":"a wide text on one line","size":24,"color":"#1e1e1e"},
+   {"id":"f","type":"frame","x":1200,"y":0,"w":600,"h":100,"name":"F"},
+   {"id":"above","type":"shape","shape":"rect","x":900,"y":-400,"w":100,"h":80,"color":"#1e1e1e","width":3},
+   {"id":"top of a wide box","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","route":"elbow","endHead":"arrow","start":{"id":"wide","fx":0.14,"fy":0.25},"end":{"id":"above","fx":0,"fy":0.5}},
+   {"id":"bottom of a wide box","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","route":"elbow","endHead":"arrow","start":{"id":"wide","fx":0.9,"fy":0.8},"end":{"id":"square","fx":1,"fy":0.5}},
+   {"id":"sides of a tall box","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","route":"elbow","endHead":"arrow","start":{"id":"tall","fx":0.3,"fy":0.1},"end":{"id":"tall","fx":0.8,"fy":0.95}},
+   {"id":"exact","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","route":"elbow","endHead":"arrow","start":{"id":"wide","fx":0.1,"fy":0.4,"exact":true},"end":{"id":"square","fx":0.5,"fy":0}},
+   {"id":"bent","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","route":"elbow","endHead":"arrow","start":{"id":"wide","fx":0.14,"fy":0.25},"end":{"id":"above","fx":0.5,"fy":1},"bend":30},
+   {"id":"legs","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","route":"elbow","endHead":"arrow","start":{"id":"wide","fx":0.14,"fy":0.25},"end":{"id":"tall","fx":0.25,"fy":0.1},"legs":[{"axis":"y","t":0,"d":-90}]},
+   {"id":"square corner","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","route":"elbow","endHead":"arrow","start":{"id":"square","fx":0.2,"fy":0.2},"end":{"id":"wide","fx":0.5,"fy":1}},
+   {"id":"as near","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","route":"elbow","endHead":"arrow","start":{"id":"wide","fx":0.04,"fy":0.25},"end":{"id":"square","fx":0.2,"fy":0.2}},
+   {"id":"point of a triangle","type":"connector","x1":0,"y1":0,"x2":-500,"y2":900,"color":"#1e1e1e","width":2,"font":"sans","route":"elbow","endHead":"arrow","start":{"id":"triangle","fx":0.25,"fy":0.5}},
+   {"id":"from a document","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","route":"elbow","endHead":"arrow","start":{"id":"page","fx":0.2,"fy":0.7},"end":{"id":"triangle","fx":0.8,"fy":0.3}},
+   {"id":"text","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","route":"elbow","endHead":"arrow","start":{"id":"words","fx":0.2,"fy":0.3},"end":{"id":"triangle","fx":0.5,"fy":1}},
+   {"id":"frame","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","route":"elbow","endHead":"arrow","start":{"id":"wide","fx":0.8,"fy":0.2},"end":{"id":"f","fx":0.01,"fy":0}}
+  ], "expected": {
+   "words": {"w":255.072,"h":30},
+   "top of a wide box": {"way":[70,0,70,-360,897.5,-360],"labels":{}},
+   "bottom of a wide box": {"way":[450,80,450,450,102.5,450],"labels":{}},
+   "sides of a tall box": {"way":[800,50,776,50,776,524,904,524,904,475,882.5,475],"labels":{}},
+   "exact": {"way":[50,32,50,-24,-24,-24,-24,240,50,240,50,397.5],"labels":{}},
+   "bent": {"way":[70,0,70,-130,950,-130,950,-317.5],"labels":{}},
+   "legs": {"way":[70,0,70,-70,776,-70,776,50,797.5,50],"labels":{}},
+   "square corner": {"way":[100,420,250,420,250,82.5],"labels":{}},
+   "as near": {"way":[0,20,-24,20,-24,420,-2.5,420],"labels":{}},
+   "point of a triangle": {"way":[100,730,-212,730,-212,900,-500,900],"labels":{}},
+   "from a document": {"way":[648,819.671,648,843.743,500,843.743,500,676,320,676,320,718],"labels":{}},
+   "text": {"way":[51.014,1000,51.014,880,200,880,200,762.5],"labels":{}},
+   "frame": {"way":[400,0,400,-24,1206,-24,1206,-1],"labels":{}}
   }}
 ]
