@@ -18,6 +18,15 @@ export async function cursor(page: Page): Promise<string> {
   });
 }
 
+/** Opens the source editor by a double-click on the part of a diagram at (x, y) of the page, and waits until
+ * the cursor stands at the part's place, `there` as `cursor` gives it. The cursor goes there a moment after the
+ * editor opened, so a test that fills in a text before that races with it (issue #356). */
+export async function openAt(page: Page, x: number, y: number, there: string): Promise<void> {
+  await page.mouse.dblclick(x, y);
+  await expect(sourceEditor(page)).toBeVisible();
+  await expect.poll(() => cursor(page)).toBe(there);
+}
+
 /** For an init script: the pause after a key in a text box never ends, so that what a test types stays
  * on its way to the board until something fetches it. */
 export function endlessPause(): void {
