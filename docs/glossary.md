@@ -3,8 +3,8 @@
 One name for each thing, for specs, issues, the texts on the page, the docs and the code. If something
 you want to talk about is not here, it has no official name yet: add it.
 
-Names marked **(proposed)** are new in this draft. The page, the specs and the other documents do not use
-them everywhere yet. The section "Names to decide" at the end says what each one would replace.
+The page, the specs and the other documents do not use all of these names yet. The section "Names to bring in"
+at the end lists what is still called something else. Names marked **(proposed)** are not decided.
 
 The code's name is given only where it differs from the official one.
 
@@ -36,11 +36,11 @@ The code's name is given only where it differs from the official one.
 | 3 | tool row (proposed) | The second bar below the toolbar, with the choices of the active tool. Only the pen, the shape tool and the connector tool have one; the Mermaid button opens one with diagram types | `ToolRow.svelte` |
 | 4 | inspector | The panel on the right with everything about the selection, or about new objects when nothing is selected | |
 | 5 | quick bar | The small bar at the selection with what is changed most often | `Bar.svelte` is one bar, `QuickBar.svelte` all of them |
-| 6 | selection border (proposed) | The line around what is selected | |
+| 6 | selection border | The line around what is selected | |
 | 7 | handle | A point on the selection that is dragged to resize or reshape it | |
-| 8 | connect dot (proposed) | One of the four dots outside a selected shape or note. A click adds a connected copy, a drag draws an arrow | |
+| 8 | connect dot | One of the four dots outside a selected shape or note. A click adds a connected copy, a drag draws an arrow | |
 | 9 | notice | A short message at the bottom that goes by itself | |
-| 10 | key hints | The line at the bottom centre with the keys that change the present action | `KeyLine.svelte` |
+| 10 | key hints (proposed) | The line at the bottom centre with the keys that change the present action | `KeyLine.svelte` |
 | 11 | bottom bar | Zoom, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte` |
 
 More parts of the page:
@@ -53,6 +53,7 @@ More parts of the page:
 | grip | The dotted area by which a quick bar or a popover is moved. Not a handle, which belongs to an object | |
 | source editor | The window in which the Mermaid text of a diagram is written | |
 | mind map editor | Editing a mind map's nodes directly on the board. It has no window | |
+| inspector section | A part of the inspector with a heading, such as Fill, Text or Align. Not a group, which is several objects | `inspectorGroups.svelte.ts` holds those for style |
 | viewing page | What phones and tablets show: the board, to look at only | |
 
 ## The board
@@ -124,7 +125,7 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | Name | What it is | Not |
 |---|---|---|
 | tool | What a drag or click on the board does: Select, Lasso, Pen, Shape, Connector, Text, Note, Frame, Eraser | mode |
-| Keep the tool | The switch at the start of the toolbar (`Q`): a tool stays active after use | the lock |
+| tool selection lock | The switch at the start of the toolbar (`Q`): a tool stays active after use. `keepTool` in the code | the lock, Keep the tool |
 | lock, unlock | To protect objects from changes | |
 | selection box | The rectangle dragged on empty board to select what is in it | |
 | lasso | The same with a freely drawn outline | |
@@ -148,13 +149,13 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 
 "User" is right in a spec, for the one person whose page is described.
 
-## Names to decide
+## Names to bring in
 
-| Today | Problem | Proposal |
-|---|---|---|
-| "The lock" for the switch in the toolbar | Objects are locked too | Always "Keep the tool", which its tooltip and its requirement already say. Its icon could stay a lock |
-| "Frame" for the line around a selection or a group | A frame is an object | "Selection border", and "group border" for a group's. "Outline" is taken by shapes, "selection box" by selecting |
-| "The active tool's row", "the second row", "the connector tool's row" | No short name | "Tool row", as the code says |
-| "Dots around the selected object" | No short name, and easily mixed up with connection points | "Connect dots", after the capability `connect-from-dots` |
-| "The line with the keys of the present action" | "Line" is an object, and the menu already says Key hints | "Key hints" |
-| "Group" for the parts of the inspector, such as Fill and Text | A group is several objects | "Section", unless Align, Diagram and Room should stay apart from them; those are called sections now |
+| Today | Problem | Name | State |
+|---|---|---|---|
+| "The lock", and "Keep the tool" in its tooltip and requirement | Objects are locked too | tool selection lock | decided |
+| "Frame" for the line around a selection or a group | A frame is an object | selection border, and group border for a group's | decided |
+| "Dots around the selected object" | No short name, and easily mixed up with connection points | connect dots | decided |
+| "Group" for the parts of the inspector, such as Fill and Text | A group is several objects | inspector section | decided |
+| "The active tool's row", "the second row", "the connector tool's row" | No short name | tool row | proposed |
+| "The line with the keys of the present action" | "Line" is an object, and the menu already says Key hints | key hints | proposed |
