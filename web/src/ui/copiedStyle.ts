@@ -1,18 +1,15 @@
 // Copying and pasting styles from the controls (copy-style spec): the keys, and how an attribute
 // and its values are named in the list of what a paste would change.
-import { LOOKS, type StyleAttribute, type StyleDifference } from "../engine";
+import { keyOf, LOOKS, type StyleAttribute, type StyleDifference } from "../engine";
 import type { Choice } from "./choice";
 import { AS_OUTLINE, colorName, DASHES, ENDS, fills, FONTS, lineColors, NO_FILL, noteFills, ROUTE_CHOICES, STARTS, SYSTEM_FONT, textColors } from "./styleLists";
 
 export type StyleAction = "copy" | "paste" | "choose";
 
-/** What the key press `e` does with a style, or null: Ctrl+Shift+C, Ctrl+Shift+V, and with Alt the
- * list. Alt can change what the key types, so there its place on the keyboard counts too. */
+/** What the key press `e` does with a style, or null. */
 export function styleKey(e: KeyboardEvent): StyleAction | null {
-  if (!(e.ctrlKey || e.metaKey) || !e.shiftKey) return null;
-  const key = e.key.toLowerCase();
-  if (e.altKey) return key === "v" || (e.code === "KeyV" && !/^[a-z]$/.test(key)) ? "choose" : null;
-  return key === "c" ? "copy" : key === "v" ? "paste" : null;
+  const id = keyOf(e, "board");
+  return id === "copyStyle" ? "copy" : id === "pasteStyle" ? "paste" : id === "chooseStyle" ? "choose" : null;
 }
 
 const NAMES: Record<StyleAttribute, string> = {

@@ -5,7 +5,7 @@
   // selected node, and shows its keys at the bottom. App.svelte loads this file, and Mermaid's
   // parser with it, only for a mind map.
   import { onDestroy, onMount, untrack } from "svelte";
-  import { isMindmap, type Engine, type EngineState } from "../engine";
+  import { isMindmap, keyOf, type Engine, type EngineState, type KeysAt } from "../engine";
   import { addChild, addSibling, mindmapNodes, moveUnder, remove, rename, reorder, setShape, type Edit, type MindmapNode, type MindmapShape } from "../engine/mindmap";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
@@ -14,7 +14,7 @@
   import { drawnNodes } from "./drawnNodes";
   import KeyLine from "./KeyLine.svelte";
   import { bands, takesPlace } from "./overBoard.svelte";
-  import { keyLabel } from "./keys";
+  import { KEYS } from "./keys";
   import { barPlace, followDrawn, onScreen, sameRect, type Point, type Rect, type Size } from "./placement";
 
   let {
@@ -200,8 +200,6 @@
 
   // --- keys on a selected node -------------------------------------------------------------------
 
-  const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-
   /** The nearest node in a direction, sideways distance counting double. */
   function neighbour([dx, dy]: [number, number]): number {
     const from = boxes[selected];
@@ -231,13 +229,33 @@
     return e.key.length === 1 && ((!e.ctrlKey && !e.metaKey && !e.altKey) || e.getModifierState("AltGraph"));
   }
 
+  type MapKey = KeysAt<"mindmap">;
+  const commands: Record<MapKey, () => void> = {
+    subNode: () => add(addChild),
+    sibling: () => add(addSibling),
+    nameNode: () => startRename(nodes[selected].label),
+    removeNode: () => act(remove(source, selected)),
+    nodeLeft: () => (selected = neighbour([-1, 0])),
+    nodeRight: () => (selected = neighbour([1, 0])),
+    nodeAbove: () => (selected = neighbour([0, -1])),
+    nodeBelow: () => (selected = neighbour([0, 1])),
+    nodeEarlier: () => act(reorder(source, selected, -1)),
+    nodeLater: () => act(reorder(source, selected, 1)),
+    mapDone: () => {
+      if (drag) drag = null;
+      else onclose();
+    },
+    mapUndo: () => history(() => engine.undo()),
+    mapRedo: () => history(() => engine.redo()),
+  };
+
   function onKey(e: KeyboardEvent): void {
     if (e.key === " ") spaceDown = true;
-    const key = e.key.toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === "z" || key === "y")) {
+    const id = keyOf(e, "mindmap") as MapKey | null;
+    if (id === "mapUndo" || id === "mapRedo") {
       e.preventDefault();
       e.stopPropagation();
-      history(() => (key === "z" && !e.shiftKey ? engine.undo() : engine.redo()));
+      commands[id]();
       return;
     }
     const typed = writes(e);
@@ -250,18 +268,12 @@
       return;
     }
     if (e.key === "Tab" && e.shiftKey) return;
-    if (heldDown(e)) e.preventDefault();
-    else if (e.key === "Tab") add(addChild);
-    else if (e.key === "Enter") add(addSibling);
-    else if (e.key === "F2") startRename(nodes[selected].label);
-    else if (e.key === "Delete" || e.key === "Backspace") act(remove(source, selected));
-    else if (e.key === "Escape") {
-      if (drag) drag = null;
-      else onclose();
-    } else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) act(reorder(source, selected, e.key === "ArrowUp" ? -1 : 1));
-    else if (ARROWS[e.key]) selected = neighbour(ARROWS[e.key]);
-    else return;
+    // A modifier makes no difference to a key that has no command with it, or Alt and an arrow would leave the page.
+    const pressed = (altKey: boolean) => keyOf({ key: e.key, ctrlKey: false, metaKey: false, altKey, shiftKey: false }, "mindmap") as MapKey | null;
+    const command = pressed(e.altKey) ?? pressed(false);
+    if (!command) return;
     e.preventDefault();
+    if (!heldDown(e)) commands[command]();
   }
 
   // --- the pointer ---------------------------------------------------------------------------------
@@ -351,7 +363,7 @@
   const onLeft = $derived((boxes[selected]?.x ?? 0) < (boxes[0]?.x ?? 0));
 
   type Hint = { keys: string[]; does: string };
-  const HINTS: Hint[] = [{ keys: ["Tab"], does: "sub-node" }, { keys: ["Enter"], does: "sibling" }, { keys: ["F2"], does: "or type to name" }, { keys: ["Del"], does: "remove" }, { keys: ["Drag"], does: "onto a node to move" }, { keys: [keyLabel("Alt+↑↓")], does: "order" }, { keys: ["Esc"], does: "done" }];
+  const HINTS: Hint[] = [{ keys: [KEYS.subNode], does: "sub-node" }, { keys: [KEYS.sibling], does: "sibling" }, { keys: [KEYS.nameNode], does: "or type to name" }, { keys: [KEYS.removeNode], does: "remove" }, { keys: ["Drag"], does: "onto a node to move" }, { keys: [`${KEYS.nodeEarlier}↓`], does: "order" }, { keys: [KEYS.mapDone], does: "done" }];
   const NAME_HINTS: Hint[] = [{ keys: ["Enter", "Esc"], does: "done" }, { keys: ["Tab"], does: "done, and a sub-node" }];
   /** While a node is dragged. */
   const DRAG_HINTS: Hint[] = [{ keys: ["Esc"], does: "leave the node where it is" }];
@@ -458,7 +470,7 @@
   {#if !naming && !drag?.moved && boxes[selected]}
     {const box = $derived(boxes[selected]!)}
     <span class="at-node" style:left="{onLeft ? box.x - 14 : box.x + box.w + 14}px" style:top="{box.y + box.h / 2}px">
-      <Button class="plus" tip={{ label: "Add a sub-node", key: "Tab" }} icon="plus" iconSize={12} onclick={() => add(addChild)} />
+      <Button class="plus" tip={{ label: "Add a sub-node", key: KEYS.subNode }} icon="plus" iconSize={12} onclick={() => add(addChild)} />
     </span>
   {/if}
 
@@ -472,7 +484,7 @@
     <ChoiceRow look="loose" buttonClass="ui-icon-btn ui-small shape" iconSize={15} items={SHAPES} selected={nodes[selected]?.shape ?? null} onpick={pickShape} />
     <span class="ui-divider"></span>
     <Button class="ui-text-btn" tip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} icon="code" iconSize={14} text="Edit source" onclick={toSource} />
-    <Button class="ui-text-btn" tip={{ label: "Done", key: "Esc" }} icon="check" iconSize={14} text="Done" onclick={onclose} />
+    <Button class="ui-text-btn" tip={{ label: "Done", key: KEYS.mapDone }} icon="check" iconSize={14} text="Done" onclick={onclose} />
   </div>
 {/if}
 

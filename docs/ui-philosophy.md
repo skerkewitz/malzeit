@@ -112,10 +112,14 @@ key, and with the current setting in a second line where that matters, such as t
 and width; the key comes from the same place as the one in the menus. Tooltips are white like
 the panels: colour would look like a state.
 
+`?` opens the keyboard shortcuts, a dialog with all keys, for looking one up. A new key goes into the table in
+`web/src/engine/keys.ts` with a few words on what it does, and the dialog, the menus and the tooltips take it from there
+(ADR-6J3JVQRP). Look there first which keys are taken: at one place a key has one meaning, and Ctrl with N, T or W belongs to the browser.
+
 The keys that change an action stand in a line at the bottom centre while it goes on: Shift and Ctrl
 during a drag, Enter and Backspace for a polygon, and Escape during every drag. The line names only keys that do something right then, so it is
 worth reading when it appears. A held key looks pressed and its words are underlined, and nothing moves. The tool or drag that
-reads a key brings its words along (ADR-6J149YDE), so a new key is not listed anywhere else. The line lies below all controls and takes
+reads a key brings its words along (ADR-6J149YDE), so such a key is not listed anywhere else. The line lies below all controls and takes
 no press. Key hints in the menu switches it off, which people do once they know the keys.
 
 **Enter opens, Escape goes back to the object.** Enter does what a double-click does on the one selected object, and every control that opens

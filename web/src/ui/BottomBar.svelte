@@ -69,7 +69,7 @@
     </ChoiceMenu>
     <Button
       class="ui-icon-btn"
-      tip={{ label: "Snap to objects", detail: snapToObjects ? `On; hold ${keyLabel("Ctrl+").replace("+", "")} to place freely` : "Off" }}
+      tip={{ label: "Snap to objects", detail: snapToObjects ? `On; hold ${keyLabel("Ctrl")} to place freely` : "Off" }}
       icon="snap"
       aria-pressed={snapToObjects}
       onclick={() => onsnaptoobjects(!snapToObjects)}

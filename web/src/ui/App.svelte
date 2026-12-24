@@ -5,6 +5,7 @@
     createEngine,
     FORMAT_VERSION,
     notForBoard,
+    keyOf,
     takesTyping,
     PICTURE_FILE_TYPES,
     DEFAULT_PALETTE,
@@ -43,6 +44,7 @@
   import TextConflictDialog from "./TextConflictDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
   import MeaningsDialog from "./MeaningsDialog.svelte";
+  import ShortcutsDialog from "./ShortcutsDialog.svelte";
   import NameDialog from "./NameDialog.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
   import OutdatedDialog from "./OutdatedDialog.svelte";
@@ -232,13 +234,14 @@
     if (!zenWaits && !viewing) zen = true;
   }
 
-  /** Z and, in Zen Mode, Escape: after fields, menus and editors had the key. */
-  function onZenKey(e: KeyboardEvent): void {
-    if (viewing || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || takesTyping(e.target as Element | null)) return;
-    if (e.key.toLowerCase() !== "z" && !(zen && e.key === "Escape")) return;
-    if (engine?.busy()) return;
+  /** Zen Mode's key, in it Escape too, and `?`: after fields, menus and editors had the key. */
+  function onPageKey(e: KeyboardEvent): void {
+    if (viewing || e.repeat || e.defaultPrevented || takesTyping(e.target as Element | null)) return;
+    const id = keyOf(e, "board");
+    const what = id === "zen" || (zen && id === "leave") ? switchZen : id === "shortcuts" && !zen ? openShortcuts : null;
+    if (!what || engine?.busy()) return;
     e.preventDefault();
-    switchZen();
+    what();
   }
 
   $effect(() => {
@@ -515,6 +518,15 @@
     explaining = true;
   }
 
+  /** Whether the dialog with all keys is open. */
+  let listing = $state(false);
+
+  function openShortcuts(): void {
+    if (!engine || engine.busy()) return;
+    engine.finishWriting();
+    listing = true;
+  }
+
   function insertLegend(): void {
     if (!engine || engine.busy()) return;
     engine.finishWriting();
@@ -634,16 +646,15 @@
       if (engine) onStyle(style, engine.getSelection());
       return;
     }
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-    const key = e.key.toLowerCase();
-    if (e.shiftKey ? key !== "e" : key !== "s" && key !== "o") return;
+    const id = keyOf(e, "board");
+    if (id !== "open" && id !== "save" && id !== "export") return;
     e.preventDefault();
     // Opening a file changes the board.
-    if (looking && key === "o") return;
+    if (looking && id === "open") return;
     // A dialog waits for its answer first.
-    if (asking || exporting || naming || links || room.phase === "gone" || room.phase === "outdated" || confirming) return;
-    if (key === "e") openExport();
-    else if (key === "s") void save();
+    if (asking || exporting || listing || naming || links || room.phase === "gone" || room.phase === "outdated" || confirming) return;
+    if (id === "export") openExport();
+    else if (id === "save") void save();
     else chooseFile();
   }
   const tuning = params.has("tune");
@@ -752,7 +763,7 @@
 </script>
 
 <svelte:window
-  onkeydown={onZenKey}
+  onkeydown={onPageKey}
   onkeydowncapture={(e) => {
     closeTypesOnKey(e);
     onKeyDown(e);
@@ -817,6 +828,7 @@
         onexport={openExport}
         onlegend={insertLegend}
         onmeanings={openMeanings}
+        onshortcuts={openShortcuts}
         {keyHints}
         onkeyhints={(on) => {
           keyHints = on;
@@ -925,6 +937,7 @@
     }}
   />
 {/if}
+{#if listing}<ShortcutsDialog onclose={() => (listing = false)} />{/if}
 {#if exporting}
   <ExportDialog selected={engineState.selection.count} bind:background canCopy={canCopyImage} onanswer={exportAs} />
 {/if}

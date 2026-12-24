@@ -77,7 +77,7 @@ selection (issue #405). Tab moves the focus through the page. Ctrl with N, T or 
 
 **The table is in the engine, `web/src/engine/keys.ts`.** The engine needs it and may not import from `ui/`; the page may import from
 the engine. One entry is a command's id with its keys, its place and its words, as
-`group: { keys: ["Ctrl+G"], place: "board", says: "Group" }`. Alternative: a table for each place beside its listener. Nobody
+`group: { section: "arrange", keys: ["Ctrl+G"], does: "Group" }`, where the section of the dialog gives the place. Alternative: a table for each place beside its listener. Nobody
 would see all keys at once then, which is the point of this change.
 
 **Keys are written as people read them, and one function compares a press with them.** `keyOf(e, place)` returns the command. It holds the
@@ -86,8 +86,8 @@ typed; plain letters ignore Shift; for `?` what was typed counts, since each lay
 Alternative: comparing `e.code` throughout. That would swap Y and Z on German keyboards.
 
 **Listeners map ids to functions.** Each place has a `Record` over exactly its ids, so a missing function does not compile. Some keys are only described: copy,
-cut and paste arrive as clipboard events, and the held keys are read by the tools. They carry `described: true` and `keyOf` never
-returns them.
+cut and paste arrive as clipboard events, and the held keys are read by the tools. Copy, cut and paste carry `by: "browser"`
+and no listener has a function for them; the held keys are a list of their own.
 
 **The label comes from the same entry.** `keyLabel` in `ui/keys.ts` stays the only place that knows the signs of macOS. Tooltips and menus
 show a command's first key, the overview all.
@@ -101,6 +101,6 @@ decide, which ADR-6J149YDE rejected. A new record says that the table holds the 
 
 - [A key stops working or works at a new place while the listeners are moved] → Before the move, a unit test presses each key of
   the table above with each combination of modifiers and records the command. The same test runs after it.
-- [`says` and the words of a menu item differ, as "Group" and "Group selection"] → Menu items take their label from the table where they
+- [`does` and the words of a menu item differ, as "Group" and "Group selection"] → Menu items take their label from the table where they
   have the same words today; the scenario "The overview agrees with the menus" compares the keys.
 - [Conflicts with pull request #447 in `keyboard.ts`] → Built after it is merged; Escape's words follow what it brings.
