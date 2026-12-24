@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardObject } from "../src/engine/types";
-import { objectsStyle, toolStyle } from "../src/ui/styleChoice";
+import { barStyle, objectsStyle, toolStyle } from "../src/ui/styleChoice";
 
 const red = "#e03131";
 const black = "#1e1e1e";
@@ -45,12 +45,36 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
     expect(objectsStyle([image, thick])).toMatchObject({ kind: "line", color: red, width: 6 });
   });
 
-  it("offers nothing for a note and a rectangle, only diagrams and images, or nothing selected", () => {
-    expect(objectsStyle([note, rect]).kind).toBeNull();
-    expect(objectsStyle([note, diagram]).kind).toBeNull();
+  it("offers no colours for a note and a rectangle, only diagrams and images, or nothing selected", () => {
+    expect(objectsStyle([note, rect])).toMatchObject({ kind: null, widths: false, width: null });
     expect(objectsStyle([diagram]).kind).toBeNull();
     expect(objectsStyle([diagram, image]).kind).toBeNull();
     expect(objectsStyle([]).kind).toBeNull();
+  });
+
+  it("offers every other setting that one of the objects has (inspector spec, 'Settings of a mixed selection')", () => {
+    const written: BoardObject = { ...rect, text: "API", textColor: "#ffffff", markdown: true, font: "sans" };
+    const line: BoardObject = { id: "l", type: "connector", x1: 0, y1: 0, x2: 9, y2: 0, color: black, width: 3, endHead: "arrow" };
+    expect(objectsStyle([note, written, text, line])).toMatchObject({
+      markdown: { on: null },
+      font: { value: null },
+      texts: { size: null },
+      textWidth: { value: "auto" },
+      shape: { kind: "rect", fill: "none", outline: "solid", textColor: { value: "#ffffff" }, corners: [0, 0, 0, 0] },
+      connector: { endHead: "arrow", route: "straight" },
+    });
+    expect(objectsStyle([{ ...note, font: "mono", markdown: true }, { ...text, font: "mono", markdown: true }])).toMatchObject({ font: { value: "mono" }, markdown: { on: true } });
+    const code = "```\na\n```";
+    expect(objectsStyle([{ ...note, text: code, markdown: true }, { ...written, text: code, cutCode: true }]).wrapCode).toEqual({ on: null });
+  });
+
+  it("offers note colours beside a diagram or an image, but not in the quick bar", () => {
+    for (const other of [diagram, image]) {
+      expect(objectsStyle([note, other])).toMatchObject({ kind: "note", color: "#ffec99" });
+      expect(barStyle([note, other]).kind).toBeNull();
+    }
+    expect(barStyle([note]).kind).toBe("note");
+    expect(barStyle([rect, diagram]).kind).toBe("line");
   });
 });
 

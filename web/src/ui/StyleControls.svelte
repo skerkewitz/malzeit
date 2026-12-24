@@ -88,12 +88,14 @@
 
   let kept = $derived(choice.keepRatio);
   /** Shapes and lines are selected together: one colour and width for both. */
-  let both = $derived(!!shape && choice.lines);
+  let both = $derived(!!shape && choice.lines && (choice.widths || !!connector));
   /** Only texts take the colour, so it stands with their other settings. */
   let ofTexts = $derived(choice.kind === "line" && !choice.widths);
   let strokes: GroupId = $derived(both ? "outline-and-line" : shape ? "outline" : "line");
   /** Where the texts that have no colour of their own get theirs from. */
   let following = $derived(both ? "As the outline or line" : shape ? "As the outline" : "As the line");
+  /** Beside the text colour of shapes, which leaves the other texts as they are, it says whose it means. */
+  let followingToo = $derived(shape?.textColor ? `Other texts ${following.toLowerCase()}` : following);
   let size = $derived(shape?.text ? shape.text.size : (choice.texts?.size ?? null));
   let format = $derived(!choice.markdown || choice.markdown.on === null ? null : choice.markdown.on ? "markdown" : "plain");
   let code = $derived(!choice.wrapCode || choice.wrapCode.on === null ? null : choice.wrapCode.on ? "wrap" : "cut");
@@ -129,7 +131,7 @@
       ...when(c.endExact, (e): StyleRow[] => [{ group: strokes, label: "", control: endPlaces, ...(e.on && { says: "end at its place" }) }]),
     ]),
     ...when(shape?.textColor, (t): StyleRow[] => [{ group: "text", label: "Colour", control: textColorsOfShapes, brief: textColorBrief, says: colorName(t.value) }]),
-    ...when(choice.texts && !ofTexts && !shape?.textColor, (): StyleRow[] => [{ group: "text", label: "Colour", control: follows, brief: followsBrief, says: following }]),
+    ...when(choice.kind === "line" && choice.texts && !ofTexts, (): StyleRow[] => [{ group: "text", label: shape?.textColor ? "" : "Colour", control: follows, brief: followsBrief, says: followingToo }]),
     ...when(shape?.text ?? choice.texts, (): StyleRow[] => [{ group: "text", label: "Size", control: textSizes, brief: sizeBrief, says: `size ${shownSize(size) || "mixed"}` }]),
     ...when(choice.font, (f): StyleRow[] => [{ group: "text", label: "Font", control: fonts, brief: fontBrief, says: f.value ? nameOf([...FONTS, SYSTEM_FONT], f.value) : "fonts mixed" }]),
     ...when(choice.textWidth, (t): StyleRow[] => [{ group: "text", label: "Width", control: textWidths, says: t.value === "auto" ? "no width" : `text width ${shownSize(t.value) || "mixed"}` }]),
@@ -275,7 +277,7 @@
   </div>
 {/snippet}
 {#snippet textColorBrief()}{@render textLetter(shape!.textColor!.value === AS_OUTLINE.value ? choice.color : shape!.textColor!.value)}{/snippet}
-{#snippet follows()}<span class="follows">{following}</span>{/snippet}
+{#snippet follows()}<span class="follows">{followingToo}</span>{/snippet}
 {#snippet followsBrief()}{@render textLetter(choice.color)}{/snippet}
 {#snippet sizeBrief()}<span>{shownSize(size) || "Mixed"}</span>{/snippet}
 {#snippet aligns()}<ChoiceRow label="Text alignment" iconSize={15} items={ALIGNS} selected={shape!.text!.align} onpick={(textAlign) => onchange({ textAlign })} />{/snippet}

@@ -69,6 +69,33 @@ test("A colour without a name: it has its hex value, without the opacity, and is
   await again.getByRole("button", { name: "Back to the palette" }).click();
   expect(await names(again.getByRole("group", { name: "Colours of this board" }))).toEqual([VIOLET]);
   await expect(again.getByRole("group", { name: "Recently used" })).toHaveCount(0);
+  await board.press("Escape");
+  await board.style("More colours").click();
+  await expect(again.getByRole("group", { name: "Colours of this board" })).toBeVisible();
+  await expect(again.getByRole("group", { name: "Recently used" })).toHaveCount(0);
+});
+
+test("A see-through colour of the palette: it is not under Recently used, and is there once the palette has it no more", async ({ board }) => {
+  const seeThrough = async () => {
+    const panel = await board.picker("More colours");
+    await panel.getByRole("textbox", { name: "Hex" }).fill(`${VIOLET}80`);
+    return panel;
+  };
+  await seeThrough();
+  await board.press("Escape");
+  const panel = board.colours("More colours");
+  await board.style("More colours").click();
+  const recent = panel.getByRole("group", { name: "Recently used" });
+  await expect(recent.getByRole("button", { name: `${VIOLET}, 50%` })).toBeVisible();
+  await board.press("Escape");
+  await add(board, VIOLET, "Brand");
+  await panel.getByRole("button", { name: "Back to the palette" }).click();
+  await expect(panel.getByRole("button", { name: "Brand", exact: true })).toBeVisible();
+  await expect(recent).toHaveCount(0);
+  await board.press("Escape");
+  await takeOut(board, "Brand");
+  await board.style("More colours").click();
+  await expect(recent.getByRole("button", { name: `${VIOLET}, 50%` })).toBeVisible();
 });
 
 test("Another name: the palette and the tooltips call red Late, also when the panel closes over the field", async ({ board }) => {

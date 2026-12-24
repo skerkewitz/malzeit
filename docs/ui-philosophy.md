@@ -87,7 +87,7 @@ as it is. `M` adds a flowchart at once, since a key that is learned should not o
 A choice of one value out of a few in the quick bar, such as the shape kind, the fill or the line
 colour, is a button that opens a small panel below it (above it when there is no room below) and
 closes after the pick. A colour's panel is the palette: rows of six colours, the ones used
-last, Custom… for the picker and Edit palette… for the names; both take the palette's place. A pick from the palette is one
+last that the palette does not have, Custom… for the picker and Edit palette… for the names; both take the palette's place. A pick from the palette is one
 click. The picker stays open for several tries, the board follows, and closing it makes one change
 of them. The loupe is in the picker, beside the hex value, since it is one more way to find a colour there. "+" is below the values, because a colour is found first and
 kept then. Where a few colours stand side by side, one more button after them opens the same palette;
@@ -196,7 +196,9 @@ selection and every tool, so that a setting is always looked for in the same pla
 
 The heading says what a setting is about, so its label is short: Colour under Text, not Text colour. Shapes
 and connectors selected together have one group Outline and line, because one colour and one width are for
-both. A text that has its colour from the outline or the line says so in its own group. A group can be collapsed, and its
+both. A text that has its colour from the outline or the line says so in its own group. With objects of different
+kinds selected, a setting shows when one of them has it and changes only those that do. The exception is a note beside lines,
+shapes or texts: there the line colour, the width and the note colours are left out, as in the quick bar. A group can be collapsed, and its
 heading then shows its values; that is the only way a setting is hidden, and nothing is until the
 user collapses it. A group of one row has its heading as the row's label and does not collapse. A new setting
 goes into the group of what it changes, after the row it belongs to: one entry in the list `rows` of

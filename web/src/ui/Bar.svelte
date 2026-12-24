@@ -21,7 +21,7 @@
   import MoreMenu, { type MoreItem } from "./MoreMenu.svelte";
   import type { StyleAction } from "./copiedStyle";
   import StyleControls from "./StyleControls.svelte";
-  import { objectsStyle } from "./styleChoice";
+  import { barStyle } from "./styleChoice";
   import { bands, takesPlace } from "./overBoard.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { barPlace, DOTS_GAP, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
@@ -116,7 +116,7 @@
     void es;
     return engine.describe(ids);
   });
-  let style = $derived(objectsStyle(objects));
+  let style = $derived(barStyle(objects));
 
   /** The live bar acts as the inspector does, so that new objects take the style too; a pinned
    * bar changes only its own objects. */
