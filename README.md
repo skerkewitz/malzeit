@@ -411,7 +411,14 @@ uses a newer malzeit and offers to reload the page, which brings the new version
 
 Drag with the middle button, or hold the space bar and drag, to move the canvas. Turn the
 wheel to zoom, or use the buttons at the bottom left, which step through 10% to 800%; click
-the percentage between them to go back to 100%. Add
+the percentage between them to go back to 100%. On a touchscreen, drag with one finger to move
+the canvas and pinch with two to zoom; fingers never draw or select, so the mouse and a pen do that.
+
+On a phone or a tablet malzeit is for looking: the board fills the screen, with its name and the zoom, and
+nothing on it can be changed. Open a room's link there and type a screen name, and you see what the others draw
+([ADR-6J0Z7ER7](docs/adr/6J0Z7ER7-touch-only-moves-the-view-and-where-the-finger-is.md)).
+
+Add
 `?tune` to the address for a panel that changes how strongly the pen smooths, how closely
 a stroke has to match a shape to be recognised, and how pictures are scaled and encoded, with
 the format and size the last picture got.
@@ -440,7 +447,8 @@ After an upgrade of malzeit copy the folder again: a room refuses a tool that is
 
 The agent shows as "Claude (AI)" in the row of people. It can take back its own changes, and until it leaves it knows
 its own objects by the names it gave them, so that it can correct a drawing. A frame it moves takes along what it
-holds, as yours do. It leaves when you tell it to. Before you
+holds, as yours do. After each change its tool tells it what probably looks wrong, such as text that does not fit or an
+arrow through a word ([ADR-6J145SFH](docs/adr/6J145SFH-the-agent-s-tool-estimates-how-large-texts-are.md)). It leaves when you tell it to. Before you
 use it, know this:
 
 - **The board leaves your machine.** What the agent reads and sees, handwriting and names included, goes to the company that
@@ -673,13 +681,14 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `agent/` | `malzeit-room/`, the tool and skill through which a coding agent joins a room, one folder that works on its own; `tests/`, its tests |
 | `testdata/frames/` | Boards with frames in frames as JSON: which frame each object is in, and the drawing order. The browser's tests and those of the agent's tool both run them |
 | `testdata/objects/` | Objects malzeit draws and does not draw, as JSON. The browser's tests and those of the agent's tool both run them |
+| `testdata/texts/` | How large texts are and where those of connectors lie, as JSON. The browser's tests and those of the agent's tool both run them |
 | `testdata/rooms/` | Cases for the rules of a room as JSON: changes with the board they end with, and messages the server takes or refuses. The server's tests and the browser's run them, and those of the agent's tool run the changes |
 | `docs/vision.md` | The product: the problem, the users, the first and second version, open questions |
 | `docs/missing-features.md` | What malzeit lacks compared with Miro, Figma and Excalidraw, and what it should get |
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
-| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `check_citations.py`, `check_licences.py`, `package.py`, `lucide_icon.py` (turns a Lucide icon into a line of `web/src/ui/icons.ts`), `cut_fonts.py` (makes the fonts in `web/src/engine/fonts/` from their originals) |
+| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `check_citations.py`, `check_licences.py`, `package.py`, `lucide_icon.py` (turns a Lucide icon into a line of `web/src/ui/icons.ts`), `cut_fonts.py` (makes the fonts in `web/src/engine/fonts/` from their originals), `measure_fonts.py` (writes how wide their characters are, for the coding agent's tool) |
 | `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week. The workflows use actions by commit, with the version in a comment; Dependabot moves both |
 | `CLAUDE.md`, `web/CLAUDE.md` | Instructions for the AI agents that write most of the code: the constraints, the layout, how work is done |
 | `.claude/` | Claude Code's part: `settings.json` (commands allowed without a question, a hook that checks the checkout when a session starts) and `skills/`, which holds links to `.agents/skills/` and what `./apmw install` adds |
@@ -703,7 +712,8 @@ and its language package, under the MIT licence in `LICENSE-mermaid`. It also ho
 holds all of these files.
 
 The fonts are in the repository as the built app uses them, so a build needs no font tools. `dev/cut_fonts.py` made
-them; the comment at its top says how to run it again, for a new version of a font.
+them; the comment at its top says how to run it again, for a new version of a font. Run `dev/measure_fonts.py` after it, which
+writes the widths of their characters for the coding agent's tool.
 
 A new package in the built app needs its licence text in `LICENSE-packages`, and so does one
 whose licence text changes with an update. `dev/check_licences.py` compares the build with the

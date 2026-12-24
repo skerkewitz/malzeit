@@ -1,6 +1,7 @@
 // The line with the keys of the present action (key-hints spec; page-layout, "Where the keys of the present
 // action show" and "Switch the key hints"). tests/key-hints.test.ts compares what the tools name with what the keys do.
 import type { Page } from "@playwright/test";
+import { fingersOn } from "./fingers";
 import { openMenu, type Board, expect, test } from "./fixtures";
 import { images, pastePicture } from "./pictures";
 
@@ -110,19 +111,28 @@ test("Crop with the key hints off: Enter and Esc show until cropping ends", asyn
   await expect(line(page)).toHaveCount(0);
 });
 
-test.describe("on a touch screen", () => {
-  test.use({ hasTouch: true });
+test("Crop by touch: no line, until the mouse is used", async ({ board, page }) => {
+  await pastePicture(board, "screenshot", 800, 600, 400, 350);
+  await images(board);
+  const fingers = await fingersOn(page);
+  const crop = (await board.quickBar().getByRole("button", { name: "Crop", exact: true }).boundingBox())!;
+  await fingers.press(1, [crop.x + crop.width / 2, crop.y + crop.height / 2]);
+  await fingers.lift(1);
+  // Cropping is open: Reset has taken the button's place.
+  await expect(board.quickBar().getByRole("button", { name: "Reset", exact: true })).toBeVisible();
+  await expect(line(page)).toHaveCount(0);
+  await page.mouse.click(400, 350);
+  await expect(line(page)).toBeVisible();
+});
 
-  test("Crop by touch: no line, until the mouse is used", async ({ board, page }) => {
-    await pastePicture(board, "screenshot", 800, 600, 400, 350);
-    await images(board);
-    await board.quickBar().getByRole("button", { name: "Crop", exact: true }).tap();
-    // Cropping is open: Reset has taken the button's place.
-    await expect(board.quickBar().getByRole("button", { name: "Reset", exact: true })).toBeVisible();
-    await expect(line(page)).toHaveCount(0);
-    await page.mouse.click(400, 350);
-    await expect(line(page)).toBeVisible();
-  });
+test("Keys and the viewing page: the line of a polygon goes when a finger becomes the main input", async ({ board, page }) => {
+  await board.chooseShape("Polygon");
+  await board.click(300, 500);
+  await expect(line(page)).toBeVisible();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await expect(page.getByText("View only")).toBeVisible();
+  await expect(line(page)).toHaveCount(0);
 });
 
 test("In a narrow window: the line of a polygon wraps above the controls", async ({ board, page }) => {

@@ -66,7 +66,7 @@ certain.
 | Export | PNG, PDF | PNG, SVG, PDF | PNG, SVG with the board inside | PNG, SVG, copy as image |
 | Open file format | No | No | JSON | JSON |
 | Runs without the internet | No | No | Self-hosting needs Node and a collaboration server | **Zip and Python, contacts nothing unless told to** |
-| Phone and touch | Apps | View only | Works | Works, but awkward |
+| Phone and touch | Apps | View only | Works | View only; fingers pan and zoom |
 
 ### UI design (Figma's area)
 
@@ -96,7 +96,7 @@ Nothing is left: everything planned for the second version is built.
 | Search | Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one. |
 | Comments | Would be nice. People in a call can talk, and a sticky note does much of the job, so it is not urgent. How it should work is open. |
 | Voting, timer, stamps | Nice to have. |
-| Phone and touch | Works, but awkward. Owners of a tablet or a touchscreen notebook will rate it higher. |
+| Drawing with touch | Fingers pan and zoom, and phones and tablets show a page for looking only (ADR-6J0Z7ER7). Drawing with a pen on a tablet, selecting with a finger and tapping links are left (issue #86). Owners of a tablet will rate it higher. |
 | Overview map | A small map of the whole board in a corner, showing where the view is, to jump across a large board. Came up while trying the interface prototypes. |
 | Presentation mode | Came up again while trying the interface prototypes: step through parts of the board full screen. Probably built on frames, which are there now. |
 | Customisable toolbar | Choosing which tools the toolbar shows and in what order. Came up while trying the interface prototypes; `docs/ui-philosophy.md` says where controls go meanwhile. |
@@ -107,7 +107,7 @@ Nothing is left: everything planned for the second version is built.
 |---|---|
 | Shape recognition | Works for lines, arrows, lines with corners, rectangles and ellipses, but not yet for the newer shapes (diamond, cylinder, cloud, rounded box). It can learn them later (issue #94). |
 | Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours, which a click on a part of the diagram takes to its place in the source, and which suggests keywords, arrows and names, though nothing inside a diagram that stands in another one. A whole diagram takes one of three looks (ADR-6J002XBZ); a single part is coloured with style lines in the source, for which there are no controls outside mind maps. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; #95 lists those that may get such an editor later. A flowchart gets none: Convert to shapes adds it as shapes and connectors beside the diagram, edited like everything else on the board (ADR-6HYGENM0); Convert to Mermaid makes a flowchart of any shapes and connectors (ADR-6HYGAVFX); neither has an editor of its own (ADR-6HX9EB3K). |
-| AI | A coding agent joins a room through a command-line tool, reads the board and draws on it, in frames too, which it moves with what they hold (ADR-6J13PW9N); malzeit holds no AI, which would need an outside service (ADR-6HYG7N48). It sees a picture of the board while somebody has the room open in a browser (ADR-6HZYZN9P), but not what is selected, and is asked in its own window, not on the board. |
+| AI | A coding agent joins a room through a command-line tool, reads the board and draws on it, in frames too, which it moves with what they hold (ADR-6J13PW9N); malzeit holds no AI, which would need an outside service (ADR-6HYG7N48). It sees a picture of the board while somebody has the room open in a browser (ADR-6HZYZN9P), and without one an estimate of how large texts are and warnings of what probably looks wrong (ADR-6J145SFH), but not what is selected, and is asked in its own window, not on the board. |
 
 ### Unclear
 

@@ -1,5 +1,6 @@
 // The tooltip of every control (page-layout spec, "Tooltips", "When a tooltip shows", "Where a
 // tooltip goes").
+import { fingersOn } from "./fingers";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
@@ -116,16 +117,15 @@ test("Clicks go through: where the pen's tooltip hangs, the row below it is what
   expect(under).toBe(true);
 });
 
-test.describe("on a touch screen", () => {
-  test.use({ hasTouch: true });
-
-  test("No tooltip on touch: a tap picks the tool and shows none", async ({ board, page }) => {
-    await page.clock.install();
-    await board.button("Eraser").tap();
-    expect(await board.tool()).toBe("Eraser");
-    await page.clock.runFor(1000);
-    await expect(tooltip(page)).toBeHidden();
-  });
+test("No tooltip on touch: a tap picks the tool and shows none", async ({ board, page }) => {
+  const fingers = await fingersOn(page);
+  const box = (await board.button("Eraser").boundingBox())!;
+  await page.clock.install();
+  await fingers.press(1, [box.x + box.width / 2, box.y + box.height / 2]);
+  await fingers.lift(1);
+  await expect.poll(() => board.tool()).toBe("Eraser");
+  await page.clock.runFor(1000);
+  await expect(tooltip(page)).toBeHidden();
 });
 
 test("a setting that changes while its tooltip shows: the second line follows and the tooltip stays", { tag: "@regression" }, async ({ board, page }) => {

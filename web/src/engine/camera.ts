@@ -2,6 +2,9 @@
 // Screen coordinates are CSS pixels from the top left corner of the canvas element.
 import type { View } from "./types";
 
+/** A place on the canvas element, in CSS pixels from its top left corner. */
+export type ScreenPoint = readonly [number, number];
+
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 8;
 
@@ -39,6 +42,28 @@ export function zoomTo(view: View, sx: number, sy: number, zoom: number): View {
 /** Moves the view so the canvas follows a pointer that moved by (dx, dy) screen pixels. */
 export function panBy(view: View, dx: number, dy: number): View {
   return { zoom: view.zoom, x: view.x - dx / view.zoom, y: view.y - dy / view.zoom };
+}
+
+/** The view after fingers moved over the screen: `from` was the view when they were at `before`, and `now`
+ * says where the same fingers, one or two, are. The canvas points under them stay under them; within the
+ * limits of the zoom that holds for the point in the middle of two. */
+export function viewUnderFingers(from: View, before: readonly ScreenPoint[], now: readonly ScreenPoint[]): View {
+  const [ax, ay] = middle(before);
+  const [bx, by] = middle(now);
+  const moved = panBy(from, bx - ax, by - ay);
+  const apart = spread(before);
+  return apart > 0 ? zoomAt(moved, bx, by, spread(now) / apart) : moved;
+}
+
+function middle(points: readonly ScreenPoint[]): ScreenPoint {
+  const last = points[points.length - 1];
+  return [(points[0][0] + last[0]) / 2, (points[0][1] + last[1]) / 2];
+}
+
+/** How far the two points are apart, 0 for one. */
+function spread(points: readonly ScreenPoint[]): number {
+  const last = points[points.length - 1];
+  return Math.hypot(last[0] - points[0][0], last[1] - points[0][1]);
 }
 
 /** A wheel event's vertical movement in pixels, whatever unit the browser reported. */

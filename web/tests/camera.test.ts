@@ -5,6 +5,7 @@ import {
   panBy,
   toCanvas,
   toScreen,
+  viewUnderFingers,
   wheelPixels,
   wheelZoomFactor,
   zoomAt,
@@ -64,5 +65,32 @@ describe("camera", () => {
     expect(wheelZoomFactor(-100)).toBeGreaterThan(1);
     expect(wheelZoomFactor(100)).toBeLessThan(1);
     expect(wheelZoomFactor(-100) * wheelZoomFactor(100)).toBeCloseTo(1);
+  });
+});
+
+describe("the view under fingers", () => {
+  it("follows one finger", () => {
+    expect(viewUnderFingers(view, [[100, 100]], [[130, 70]])).toEqual(panBy(view, 30, -30));
+  });
+
+  it("keeps the places under two fingers that move apart and along", () => {
+    const next = viewUnderFingers(view, [[100, 200], [200, 200]], [[80, 260], [280, 260]]);
+    expect(next.zoom).toBeCloseTo(3);
+    for (const [before, now] of [[[100, 200], [80, 260]], [[200, 200], [280, 260]]]) {
+      const [x, y] = toScreen(next, ...toCanvas(view, before[0], before[1]));
+      expect(x).toBeCloseTo(now[0]);
+      expect(y).toBeCloseTo(now[1]);
+    }
+  });
+
+  it("stays within the limits of the zoom, around the middle of the fingers", () => {
+    const wide = viewUnderFingers(view, [[100, 200], [110, 200]], [[0, 200], [1000, 200]]);
+    expect(wide.zoom).toBe(MAX_ZOOM);
+    expect(toCanvas(wide, 500, 200)[0]).toBeCloseTo(toCanvas(view, 105, 200)[0]);
+    expect(viewUnderFingers(view, [[0, 0], [1000, 0]], [[500, 0], [501, 0]]).zoom).toBe(MIN_ZOOM);
+  });
+
+  it("only moves the view when both fingers were at one place", () => {
+    expect(viewUnderFingers(view, [[50, 50], [50, 50]], [[40, 50], [80, 50]])).toEqual(panBy(view, 10, 0));
   });
 });

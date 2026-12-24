@@ -1,6 +1,7 @@
 // Shift and Ctrl that go down or up during a drag while the pointer rests: the board shows at once what a release would
 // leave (layout, "Place freely"; move-and-resize, connect-from-dots, connector-text and drawing-style on what each key
 // does). tests/key-hints.test.ts makes the same comparison for every drag without the browser.
+import { fingersOn } from "./fingers";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 
 type Points = [number, number][];
@@ -134,6 +135,60 @@ test("A key held when the window loses the focus does not stay", { tag: "@regres
   await page.keyboard.up("Control");
   await page.mouse.up();
   expect((await last(board)).x).toBe(200);
+});
+
+test("A key moves nothing while fingers move the view", { tag: "@regression" }, async ({ board, page }) => {
+  await rects(board);
+  // A drag before, whose place must not count any more.
+  await board.drag([[400, 470], [430, 520]]);
+  const before = await board.objects();
+  const fingers = await fingersOn(page);
+  await fingers.press(1, [600, 400]);
+  await fingers.press(2, [700, 400]);
+  await fingers.move({ 1: [560, 380], 2: [760, 420] });
+  await board.frame();
+  const view = await board.view();
+  await page.keyboard.down("Control");
+  await page.keyboard.down("Shift");
+  await board.frame();
+  expect(await board.objects()).toEqual(before);
+  expect(await board.view()).toEqual(view);
+  await page.keyboard.up("Shift");
+  await page.keyboard.up("Control");
+  await fingers.lift(2);
+  await fingers.lift(1);
+  expect(await board.objects()).toEqual(before);
+});
+
+test("A finger beside a drag of the mouse: a key goes by the place of the mouse", { tag: "@regression" }, async ({ board, page }) => {
+  await rects(board);
+  await press(board, [[400, 470], [204, 482]]);
+  const view = await board.view();
+  const fingers = await fingersOn(page);
+  await fingers.press(1, [600, 300]);
+  await fingers.move({ 1: [650, 340] });
+  await page.keyboard.down("Control");
+  expect(await last(board)).toMatchObject({ x: 204, y: 462 });
+  await fingers.lift(1);
+  await page.keyboard.up("Control");
+  expect((await last(board)).x).toBe(200);
+  await page.mouse.up();
+  expect(await board.view()).toEqual(view);
+});
+
+test("A key moves nothing after the page for looking ended the drag", { tag: "@regression" }, async ({ board, page }) => {
+  await rects(board);
+  const before = await board.objects();
+  await press(board, [[400, 470], [204, 482]]);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await expect(page.getByText("View only")).toBeVisible();
+  await page.keyboard.down("Control");
+  await board.frame();
+  expect(await board.objects()).toEqual(before);
+  await page.keyboard.up("Control");
+  await page.mouse.up();
+  expect(await board.objects()).toEqual(before);
 });
 
 test("A pen stroke gets no point from a key", { tag: "@regression" }, async ({ board, page }) => {

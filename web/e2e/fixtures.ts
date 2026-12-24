@@ -143,6 +143,11 @@ export class Board {
     return this.page.evaluate((id) => (window as unknown as { malzeit: { connectorLabels(id: string): ConnectorLabel[] } }).malzeit.connectorLabels(id), id);
   }
 
+  /** The size at which the text of the object `id` is set, and how much room it takes. */
+  async textSize(id: string): Promise<{ size: number; w: number; h: number } | null> {
+    return this.page.evaluate((id) => (window as unknown as { malzeit: { textSize(id: string): { size: number; w: number; h: number } | null } }).malzeit.textSize(id), id);
+  }
+
   /** The ids of the selected objects, in drawing order. */
   async selection(): Promise<string[]> {
     return this.page.evaluate(() => (window as unknown as { malzeit: { selection(): string[] } }).malzeit.selection());
