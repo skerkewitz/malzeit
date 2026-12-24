@@ -24,6 +24,7 @@ import { legendFor } from "./legend";
 import { forgetLayouts } from "./layoutCache";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
+import { place, placeOf, type Place, type PlaceField } from "./place";
 import { clampZoom, panBy, type ScreenPoint, toCanvas, toScreen, viewUnderFingers, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
 import { besideOf } from "./beside";
@@ -47,6 +48,7 @@ import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
 import { NoteTool } from "./tools/note";
 import { PenTool } from "./tools/pen";
+import { MIN_SIZE } from "./tools/handles";
 import { SelectTool } from "./tools/select";
 import { ShapeTool, stuckAsDrawn } from "./tools/shape";
 import { ConnectorWriter } from "./tools/connectorText";
@@ -255,6 +257,12 @@ export interface Engine {
   /** The box around the objects `ids` that are on the board, in screen pixels from the
    * canvas's top left corner; null when none is. Read-only, for controls placed beside them. */
   boxOf(ids: string[]): Area | null;
+  /** Where the objects `ids` are and how large, as they show now, also while somebody drags them; null when
+   * none is on the board (inspector spec, "Position and size"). */
+  placeOf(ids: string[]): Place | null;
+  /** Moves or scales the objects `ids` as a whole, as a drag does, so that `field` of their place becomes
+   * `value`, as one change; ends cropping first. */
+  setPlace(ids: string[], field: PlaceField, value: number): void;
   /** What the objects `ids` are, as EngineState says it of the selection. */
   describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image" | "frame">;
   /** The formatted text of the object `id` in its place, in canvas units; null while its text
@@ -1785,6 +1793,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const inner = innerFrames(board.objects);
       const title = objects.some((o) => isFrame(o) && o.y === box.y && !inner.has(o.id)) ? TITLE_HEIGHT : 0;
       return { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom - title, w: box.w * view.zoom, h: box.h * view.zoom + title };
+    },
+    placeOf: (ids) => placeOf(layers.current(), new Set(ids), measure),
+    setPlace(ids, field, value) {
+      endCrop();
+      run(place(board.objects, new Set(ids), field, value, MIN_SIZE / view.zoom, measure));
     },
     describe(ids) {
       const wanted = new Set(ids);

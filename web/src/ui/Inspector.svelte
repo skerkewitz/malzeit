@@ -44,13 +44,14 @@
   import FrameFields from "./FrameFields.svelte";
   import ImageFields from "./ImageFields.svelte";
   import PeopleRow from "./PeopleRow.svelte";
+  import PlaceFields from "./PlaceFields.svelte";
   import { DRAFT_KEPT, drafts, tooLong } from "./sourceDrafts";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import TooLong from "./TooLong.svelte";
   import SelectionHeading from "./SelectionHeading.svelte";
   import StyleControls from "./StyleControls.svelte";
   import StyleGroups from "./StyleGroups.svelte";
-  import { objectsStyle, toolStyle } from "./styleChoice";
+  import { objectsStyle, toolStyle, type StyleChoice } from "./styleChoice";
   import { textField } from "./typedField";
 
   let {
@@ -225,6 +226,13 @@
 
 {#snippet selectionHeading()}<SelectionHeading objects={selected} locked={es.selection.locked} />{/snippet}
 
+{#snippet placeOf(ratio: StyleChoice["keepRatio"])}
+  {const ids = $derived(selected.map((o) => o.id))}
+  {#key ids.join()}<PlaceFields {engine} {ids} {ratio} onratio={(keepRatio) => engine.applyStyle({ keepRatio })} />{/key}
+{/snippet}
+{#snippet lockedPlace()}{@render placeOf(null)}{/snippet}
+{#snippet place()}{@render placeOf(selectionStyle.keepRatio)}{/snippet}
+
 {#snippet toolHeading()}
   <h3 class="ui-title">{TOOL_LABELS[es.tool]} <span class="muted">New objects</span></h3>
 {/snippet}
@@ -255,7 +263,7 @@
 
     <div class="sections">
       {#if es.selection.locked}
-        <StyleGroups heading={selectionHeading} rows={[]} />
+        <StyleGroups heading={selectionHeading} first={lockedPlace} rows={[]} />
         <section>
           <Button class="ui-button" tip={{ label: "Unlock", key: KEYS.lock }} icon="unlock" iconSize={14} text="Unlock" onclick={() => engine.arrange("unlock")} takesFocus />
           <p class="ui-hint">Locked objects stay as they are until you unlock them.</p>
@@ -265,6 +273,7 @@
           choice={selectionStyle}
           layout="panel"
           heading={selectionHeading}
+          first={place}
           onchange={(changes) => engine.applyStyle(changes)}
           onpreview={(changes) => engine.previewStyle(changes)}
         />

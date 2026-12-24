@@ -33,7 +33,7 @@ test("Not for new objects: alignment, fit, corners and proportions stay with the
   const corners = board.inspector().getByRole("spinbutton", { name: "Corner radius" });
   await corners.fill("16");
   await corners.press("Enter");
-  await board.keepProportions().check();
+  await board.keepProportions().click();
   const own = { textAlign: "left", fit: "grow", radius: 16, keepRatio: true };
   expect(await last(board)).toMatchObject(own);
   await draw(board, "r", 400);

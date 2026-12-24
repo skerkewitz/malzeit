@@ -36,6 +36,7 @@
     layout,
     colorMenu = false,
     heading,
+    first,
     onchange,
     onpreview,
   }: {
@@ -45,6 +46,8 @@
     colorMenu?: boolean;
     /** What stands above the panel's groups; the bar has none. */
     heading?: Snippet;
+    /** What stands between the heading and the groups. */
+    first?: Snippet;
     /** What the user picked. */
     onchange: (changes: StyleChanges) => void;
     /** Shows a style on the objects while the width control is dragged or the colour picker is open;
@@ -86,7 +89,6 @@
   /** The line colour follows the fill, in the shapes' group, when there is one. */
   let colorFirst = $derived(lineMenu && !!shape && choice.onlyShapes);
 
-  let kept = $derived(choice.keepRatio);
   /** Shapes and lines are selected together: one colour and width for both. */
   let both = $derived(!!shape && choice.lines && (choice.widths || !!connector));
   /** Only texts take the colour, so it stands with their other settings. */
@@ -116,7 +118,6 @@
       ...when(s.corners, (c): StyleRow[] => [{ group: "shape", label: "Corners", control: cornerField, says: `corners ${allCorners(c) ?? "mixed"}` }]),
       ...when(s.corners && eachCorner, (): StyleRow[] => [{ group: "shape", label: "", control: cornerFields }]),
     ]),
-    ...when(kept, (k): StyleRow[] => [{ group: shape ? "shape" : "size", label: "Size", control: proportions, ...(k.on && { says: "keeps proportions" }) }]),
     ...when(onNotes, (): StyleRow[] => [{ group: "fill", label: "Colour", control: panelColors }]),
     ...when(shape, (): StyleRow[] => [{ group: "fill", label: "Colour", control: fillColors }]),
     ...when(choice.kind === "line", (): StyleRow[] => [{ group: ofTexts ? "text" : strokes, label: "Colour", control: panelColors, brief: colorBrief, says: colorName(choice.color) }]),
@@ -240,13 +241,6 @@
   </div>
 {/snippet}
 
-{#snippet proportions()}
-  <label class="check" {@attach tooltip(() => ({ label: "Keep proportions", detail: "Width and height keep their ratio when resized" }))}>
-    <input type="checkbox" checked={kept!.on === true} indeterminate={kept!.on === null} onchange={(e) => onchange({ keepRatio: e.currentTarget.checked })} />
-    Keep proportions
-  </label>
-{/snippet}
-
 {#snippet fillColors()}
   <ColorChoice label="Fill" more="More fills" items={fills()} value={shape!.fill} none={NO_FILL} onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} />
 {/snippet}
@@ -342,7 +336,7 @@
     {#if choice.font}<FontMenu value={choice.font.value} {onchange} {onpreview} />{/if}
   {/if}
 {:else if heading}
-  <StyleGroups {heading} {rows} />
+  <StyleGroups {heading} {rows} {...first && { first }} />
 {/if}
 
 <style>
@@ -367,18 +361,6 @@
 
   .each input {
     min-width: 0;
-  }
-
-  .check {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-  }
-
-  .check input {
-    margin: 0;
-    accent-color: var(--ui-accent);
   }
 
   .follows {

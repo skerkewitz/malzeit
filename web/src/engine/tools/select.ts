@@ -3,7 +3,8 @@
 import type { Change, Op } from "../board";
 import { elbowSegmentAt, elbowSegmentLinesUp, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
 import { labelAt, placeToWrite, withTextAt } from "../connectorText";
-import { bindTo, followUps, heldOutside, outlinesIn, withBinding } from "../connectors";
+import { bindTo, followUps, outlinesIn, withBinding } from "../connectors";
+import { movedBy, scaledBy } from "../dragged";
 import { normaliseBox } from "../geometry";
 import { heldAfter, innerFrames, isFrame, joins, uncovered } from "../frames";
 import { withContents } from "../frameTree";
@@ -12,14 +13,12 @@ import { hiddenByFrames } from "../hidden";
 import { hits, insideShape } from "../hit";
 import { definitionOf, keepsRatio } from "../objects";
 import { onTitle } from "../objects/frame";
-import { windowed } from "../objects/image";
 import { checkAt, linkAt } from "../richText";
 import { cornerPoints, MIN_CORNERS, nearestOnOutline, polygonThrough, withCornerAdded } from "../polygon";
 import { grown } from "../shapes";
 import { textWidthOf, withTextWidth } from "../textObject";
 import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, withGridAround, type Guide, type SnapTargets } from "../snap";
-import { placed } from "../box";
-import { boundsOf, insideBox, insideLoop, pointInLoop, scalingAbout, transform, translation, type Box } from "../transform";
+import { boundsOf, insideBox, insideLoop, pointInLoop, scalingAbout, type Box } from "../transform";
 import type { BoardObject, ConnectorObject, FrameObject, ShapeObject, TextObject, TextPlace } from "../types";
 import { cornerCursor, Cropping, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
@@ -376,18 +375,6 @@ export class SelectTool implements Tool {
     else if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
     else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "corner" || drag.kind === "label" || drag.kind === "side" || drag.kind === "picture") this.restore([drag.original]);
     this.ctx.previewChanged();
-  }
-
-  /** `o` without the bindings to objects that do not move with the selection (connectors spec,
-   * "Unstick"). */
-  private unbindOutside(o: BoardObject, moving: ReadonlySet<string> = this.ctx.selection): BoardObject {
-    if (o.type !== "connector") return o;
-    let next = o;
-    for (const which of ["start", "end"] as const) {
-      const binding = next[which];
-      if (binding && !moving.has(binding.id)) next = withBinding(next, which, null);
-    }
-    return next;
   }
 
   preview(c: CanvasRenderingContext2D): void {
@@ -1124,11 +1111,7 @@ export class SelectTool implements Tool {
         dy += by.y;
       }
     }
-    const t = translation(dx, dy);
-    const ids = new Set(drag.originals.map((o) => o.id));
-    // What goes along with a frame was not picked itself, so its ends hold on to what stays.
-    const { selection } = this.ctx;
-    this.put(drag.originals.map((o) => (selection.has(o.id) ? this.unbindOutside(transform(o, t), ids) : heldOutside(o, transform(o, t), ids))));
+    this.put(movedBy(drag.originals, this.ctx.selection, dx, dy));
     this.showGuides(picked, drag.around);
     this.showEntered(drag.originals);
   }
@@ -1201,12 +1184,7 @@ export class SelectTool implements Tool {
         if (next.length) sx = sy = next[0];
       }
     }
-    const t = scalingAbout(anchor.x, anchor.y, sx, sy);
-    // A shape that grows stays as tall as its text needs (shape-text spec); a cropped image alone
-    // is a window, its picture stays where it is (images spec).
-    const alone = drag.originals.length === 1;
-    const resized = (o: BoardObject) => (alone && o.type === "image" && o.fit === "crop" ? windowed(o, placed(o, t)) : transform(o, t));
-    this.put(drag.originals.map((o) => this.unbindOutside(resized(o))).map((o) => (o.type === "shape" ? grown(o, this.ctx.measure) : o)));
+    this.put(scaledBy(drag.originals, scalingAbout(anchor.x, anchor.y, sx, sy), this.ctx.measure));
     this.showGuides(drag.originals, drag.around);
     this.showHeld(drag.originals);
   }
