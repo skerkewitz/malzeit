@@ -422,6 +422,10 @@ export class SelectTool implements Tool {
     return this.drag.kind !== "none" || this.cropping.id !== null;
   }
 
+  begun(): boolean {
+    return this.connecting.waitingAt() !== null;
+  }
+
   hints(): KeyHint[] {
     return [...this.cropping.hints(), ...this.dragHints()];
   }

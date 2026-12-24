@@ -311,6 +311,10 @@ export class ShapeTool implements Tool {
     return this.drag !== null || this.polygon.pressed;
   }
 
+  begun(): boolean {
+    return this.drafted()?.started ?? false;
+  }
+
   private snapped(p: Point, targets: SnapTargets): Point {
     // A line's ends stick to objects instead of lining up with them (connectors spec).
     if (this.isLine) return snapEnd(p, targets);

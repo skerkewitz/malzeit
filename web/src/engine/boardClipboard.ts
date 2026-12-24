@@ -1,6 +1,7 @@
 // Copy, cut, paste and duplicate on the board (clipboard spec); clipboard.ts has the formats.
 // The document's copy, cut and paste events work without a secure context, unlike
 // navigator.clipboard, and a paste from the Windows clipboard history arrives as one too.
+import type { Arrivals } from "./arrivals";
 import type { Board } from "./board";
 import type { BoardDiagrams } from "./boardDiagrams";
 import { notForBoard } from "./boardEvents";
@@ -36,6 +37,8 @@ export interface BoardClipboardContext {
   /** Where on the board pasted things go. */
   placeFor(): [number, number];
   addSelected(added: BoardObject[]): void;
+  /** Adds what Mermaid is asked about first. */
+  readonly arrivals: Arrivals;
   /** Makes images of pasted picture files. */
   addFiles(files: Blob[]): Promise<void>;
   /** Removes the objects `ids` as one change. */
@@ -134,7 +137,7 @@ export function createBoardClipboard(context: BoardClipboardContext): BoardClipb
     if (!text.trim()) return;
     e.preventDefault();
     // Only text of more than one word goes to Mermaid, which takes a moment; a word is added at once.
-    if (worthAsking(text)) void pasteText(text, x, y);
+    if (worthAsking(text)) void context.arrivals.add(textOrDiagram(text, x, y));
     else context.addSelected([newText(text, x, y)]);
   }
 
@@ -145,8 +148,8 @@ export function createBoardClipboard(context: BoardClipboardContext): BoardClipb
   }
 
   /** Pasted text becomes a diagram when Mermaid reads it as one, else a text (clipboard spec). */
-  async function pasteText(text: string, x: number, y: number): Promise<void> {
-    context.addSelected([(await diagrams.isDiagram(text)) ? await diagrams.create(x, y, text) : newText(text, x, y)]);
+  async function textOrDiagram(text: string, x: number, y: number): Promise<BoardObject[]> {
+    return [(await diagrams.isDiagram(text)) ? await diagrams.create(x, y, text) : newText(text, x, y)];
   }
 
   document.addEventListener("copy", onCopy);
