@@ -96,11 +96,19 @@ test("Copy a connected pair: the arrow stays stuck to the rectangle copied with 
   expect(firstArrow.x1).toBe(250);
 });
 
-test("Paste a word: plain text from another program becomes a text at the pointer", async ({ board, page }) => {
+/** The middle of the text `id` on the board. */
+async function middleOf(board: Board, id: string): Promise<[number, number]> {
+  const text = (await board.objects()).find((o) => o.id === id)!;
+  const { w, h } = (await board.textSize(id))!;
+  return [Math.round((text.x as number) + w / 2), Math.round((text.y as number) + h / 2)];
+}
+
+test("Paste a word: plain text from another program becomes a text centred under the pointer", async ({ board, page }) => {
   await page.evaluate(() => navigator.clipboard.writeText("deadline"));
   await pasteAt(board, 300, 400);
   const [text] = await board.objects();
-  expect(text).toMatchObject({ type: "text", x: 300, y: 400, text: "deadline", size: 24, color: "#1e1e1e" });
+  expect(text).toMatchObject({ type: "text", text: "deadline", size: 24, color: "#1e1e1e" });
+  expect(await middleOf(board, text.id)).toEqual([300, 400]);
   expect(await board.selection()).toEqual([text.id]);
 });
 
@@ -116,11 +124,39 @@ test("Paste Mermaid from a wiki: it becomes a diagram centred at the pointer", a
   expect(await board.tool()).toBe("Select");
 });
 
-test("Text that only starts like Mermaid: it becomes a text at the pointer", async ({ board, page }) => {
+test("Text that only starts like Mermaid: it becomes a text centred under the pointer", async ({ board, page }) => {
   await page.evaluate(() => navigator.clipboard.writeText("graph paper is cheaper"));
   await pasteAt(board, 300, 400);
   await expect.poll(async () => (await board.objects()).length).toBe(1);
-  expect((await board.objects())[0]).toMatchObject({ type: "text", x: 300, y: 400, text: "graph paper is cheaper" });
+  const [text] = await board.objects();
+  expect(text).toMatchObject({ type: "text", text: "graph paper is cheaper" });
+  expect(await middleOf(board, text.id)).toEqual([300, 400]);
+});
+
+test("The same words from the board and from a mail: both are centred at the same place", async ({ board, page }) => {
+  await page.evaluate(() => navigator.clipboard.writeText("first line\na much longer second line"));
+  await pasteAt(board, 300, 400);
+  await expect.poll(async () => (await board.objects()).length).toBe(1);
+  await board.press("Control+c");
+  await pasteAt(board, 300, 400);
+  const [mail, copy] = await board.objects();
+  expect(await middleOf(board, mail.id)).toEqual([300, 400]);
+  expect(await middleOf(board, copy.id)).toEqual([300, 400]);
+});
+
+test("Paste with the pointer off the board: a text is centred in the middle of the canvas", async ({ board, page }) => {
+  await page.evaluate(() => navigator.clipboard.writeText("deadline"));
+  await toolbar(page).hover();
+  await board.press("Control+v");
+  const [text] = await board.objects();
+  const { w, h } = await page.evaluate(() => {
+    const { width, height } = [...document.querySelectorAll("canvas")].at(-1)!.getBoundingClientRect();
+    return { w: width, h: height };
+  });
+  const [x, y] = await middleOf(board, text.id);
+  const view = await board.view();
+  expect(Math.abs(x - (view.x + w / 2))).toBeLessThanOrEqual(1);
+  expect(Math.abs(y - (view.y + h / 2))).toBeLessThanOrEqual(1);
 });
 
 test("Copy a diagram into a chat: other programs get its source", async ({ board, page }) => {

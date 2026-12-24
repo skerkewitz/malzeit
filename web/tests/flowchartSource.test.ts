@@ -339,7 +339,7 @@ describe("what is left out", () => {
     const { source, leftOut } = convert(objects)!;
     expect(source.split("\n").slice(1)).toEqual(['  a["a"]', '  n["n"]', "  a --> n", "  style n fill:#ffec99,stroke:#ffec99"]);
     expect(leftOut).toEqual({ ends: 2, note: 1, loose: 1, stroke: 1, text: 1 });
-    expect(leftOutText(leftOut)).toBe("The diagram leaves out 1 connector that does not join two boxes, 2 texts at the ends of connectors, 1 sticky note, 1 text and 1 pen stroke.");
+    expect(leftOutText(leftOut)).toBe("The diagram leaves out 1 connector that does not join two boxes, 2 texts at the ends of connectors, 1 note, 1 text and 1 pen stroke.");
     expect(leftOutText({ stroke: 3 })).toBe("The diagram leaves out 3 pen strokes.");
     expect(leftOutText({})).toBeNull();
   });

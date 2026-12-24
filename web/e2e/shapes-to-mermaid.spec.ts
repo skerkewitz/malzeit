@@ -147,11 +147,11 @@ test("A frame in a frame becomes a subgraph in a subgraph: each with its box", a
   for (const text of ["Shop", "Till", "Cart", "Pay"]) expect(texts).toContain(text);
 });
 
-test("A sticky note at an arrow: it is a yellow box, and the other note stays out", async ({ board }) => {
+test("A sticky note at an arrow; A note is left out: it is a yellow box, and the other note stays out", async ({ board }) => {
   const [a, n] = [shape("a", 200, 200, "Order"), note("n", 480, 180, "Ask first")];
   const { source } = await converted(board, [a, n, note("m", 480, 400, "Todo"), arrow("1", a, n)]);
   expect(source.split("\n").slice(1)).toEqual(['  order["Order"]', '  askFirst["Ask first"]', "  order --> askFirst", "  style askFirst fill:#ffec99,stroke:#ffec99"]);
-  await expect(notice(board)).toContainText("The diagram leaves out 1 sticky note.");
+  await expect(notice(board)).toContainText("The diagram leaves out 1 note.");
 });
 
 test("Shapes and heads Mermaid lacks: a cloud is an ellipse, a hollow diamond a circle", async ({ board }) => {

@@ -29,6 +29,19 @@ export function arrange(command: ArrangeCommand, objects: readonly BoardObject[]
   return reorder(command, objects, free, measure);
 }
 
+/** What to say after "group" on the objects `ids`, when frames among them were passed over (arranging
+ * spec, "Frames are not grouped"); null when there is nothing to say. `grouped`: whether a group was made. */
+export function framesLeftOut(objects: readonly BoardObject[], ids: Ids, grouped: boolean): string | null {
+  const groups = new Groups(objects);
+  const free = objects.filter((o) => ids.has(o.id) && !groups.locked(o.id));
+  const frames = free.filter(isFrame).length;
+  if (!frames) return null;
+  if (grouped) return `Frames cannot be grouped, so the ${frames === 1 ? "frame was" : "frames were"} left out.`;
+  const others = groups.units(new Set(free.filter((o) => !isFrame(o)).map((o) => o.id)));
+  // With two others it was something else that kept them from being a group.
+  return others.length < 2 ? "Frames cannot be grouped, so nothing was grouped." : null;
+}
+
 function update(objects: readonly BoardObject[], change: (o: BoardObject) => BoardObject): Op | null {
   const items: Change[] = [];
   for (const before of objects) {

@@ -10,7 +10,7 @@
   let { engine, end, area }: { engine: Engine; end: Point; area: Size } = $props();
 
   const GROUPS: readonly ChoiceGroup<ConnectChoice>[] = [
-    { name: "Writing", items: [{ value: "text", name: "Text", icon: "text" }, { value: "note", name: "Sticky note", icon: "note" }] },
+    { name: "Writing", items: [{ value: "text", name: "Text", icon: "text" }, { value: "note", name: "Note", icon: "note" }] },
     ...KIND_GROUPS,
   ];
 
