@@ -1,15 +1,20 @@
 // The controls do not cover each other (page-layout spec: "The controls at the top keep clear of each
 // other", "A board too narrow for one line", "The row stays under the toolbar", "The toolbar rests while
-// the name is written", "Where a notice shows"; issues #361 and #362).
+// the name is written", "Where a notice shows",
+// "Where the message about a lost connection shows", "What the message about a lost connection gives way
+// to"; issues #361, #362 and #409).
 import type { Page } from "@playwright/test";
+import { fingersOn } from "./fingers";
 import { type Board, expect, test, toolbar } from "./fixtures";
-import { test as roomTest } from "./room";
+import { type People, type Person, test as roomTest } from "./room";
 
 const TOOLS = '[aria-label="Drawing tools"]';
 const NAME = ".main-bar";
 const FOLDED = ".inspector.collapsed";
 const BAR = '[aria-label="Quick bar"]';
 const NOTICE = '[role="alert"]';
+const ROW = '.row[role="toolbar"]';
+const LOST = '[role="status"]';
 const LONG = "Architecture of the payment service, second draft X";
 
 interface Box {
@@ -337,5 +342,153 @@ test.describe("Where a notice shows", () => {
     await expect(board.quickBar()).toBeVisible();
     await board.frame();
     expect(overlap(await box(page, NOTICE), await box(page, BAR))).toBe(false);
+  });
+});
+
+/** Somebody in a room whose connection is lost, with a stroke at the bottom right of the board. */
+async function lost(people: People, width: number, height = 800): Promise<Person> {
+  const anna = await people.open("Anna", undefined, { width, height });
+  await anna.share();
+  await anna.context.setOffline(true);
+  // The loss shows once something cannot be sent.
+  const right = await boardWidth(anna.page);
+  await anna.press("p");
+  await anna.drag([[right - 60, height - 60], [right - 30, height - 30]]);
+  await expect(anna.page.getByRole("status")).toContainText("Connection lost. Keep drawing");
+  await anna.frame();
+  return anna;
+}
+
+/** Checks that the message is centred and right below the controls at the top, and covers none of them. */
+async function messageApart(person: Person): Promise<Box> {
+  const { page } = person;
+  await person.frame();
+  const message = await box(page, LOST);
+  const others: Record<string, Box> = {};
+  for (const selector of [TOOLS, NAME, ROW, FOLDED, '[aria-label="People in the room"]', BAR, NOTICE]) {
+    if (await page.locator(selector).count()) others[selector] = await box(page, selector);
+  }
+  const at = JSON.stringify({ message, others });
+  for (const other of Object.values(others)) expect(overlap(message, other), at).toBe(false);
+  const above = (others[ROW] ?? others[TOOLS]).b;
+  expect(message.y, at).toBeGreaterThan(above);
+  expect(message.y, at).toBeLessThan(above + 13);
+  expect(Math.abs((message.x + message.r) / 2 - (await boardWidth(page)) / 2), at).toBeLessThan(1);
+  return message;
+}
+
+roomTest.describe("Where the message about a lost connection shows", () => {
+  for (const width of [800, 1024, 1400]) {
+    roomTest(`The connection is lost while a row shows; The row changes: apart in a window ${width} wide, in every frame`, async ({ people }) => {
+      const anna = await lost(people, width);
+      const seen = await watch(anna.page, LOST, TOOLS, NAME, ROW, FOLDED);
+      for (const folded of [false, true]) {
+        if (folded) await anna.page.getByRole("button", { name: "Collapse inspector" }).click();
+        await anna.press("r");
+        const shapes = await messageApart(anna);
+        for (const choice of await anna.page.locator(ROW).getByRole("button").all()) await choice.click({ trial: true });
+        await anna.press("p");
+        const pen = await messageApart(anna);
+        await anna.press("v");
+        await expect(anna.page.locator(ROW)).toHaveCount(0);
+        const none = await messageApart(anna);
+        expect(shapes.y).toBeGreaterThan(pen.y);
+        expect(pen.y).toBeGreaterThan(none.y);
+        await anna.page.getByRole("button", { name: "Choose the diagram type" }).click();
+        await messageApart(anna);
+        await anna.page.getByRole("button", { name: "Choose the diagram type" }).click();
+      }
+      const { overlaps, places } = await seen();
+      expect(overlaps).toBe(0);
+      expect(places.length).toBeGreaterThan(5);
+    });
+  }
+
+  roomTest("the message follows a row that wraps to more lines", { tag: "@regression" }, async ({ people }) => {
+    const anna = await lost(people, 1400);
+    await anna.press("r");
+    const wide = await messageApart(anna);
+    const seen = await watch(anna.page, LOST, TOOLS, ROW);
+    for (const width of [1000, 800, 640]) {
+      await anna.page.setViewportSize({ width, height: 800 });
+      await messageApart(anna);
+    }
+    expect((await messageApart(anna)).y).toBeGreaterThan(wide.y + 44);
+    expect((await seen()).overlaps).toBe(0);
+  });
+
+  roomTest("The quick bar comes to the message; A popup over the message: it goes below the bar once, and back when the bar passed", async ({ people }) => {
+    const anna = await lost(people, 1200);
+    const { page } = anna;
+    await anna.press("r");
+    await anna.drag([[430, 400], [530, 460]]);
+    await anna.press("v");
+    await anna.click(430, 430);
+    await expect(anna.quickBar()).toBeVisible();
+    const home = await messageApart(anna);
+    const grip = (await anna.quickBar().locator(".ui-grip").boundingBox())!;
+    const [x, y] = [grip.x + grip.width / 2, grip.y + grip.height / 2];
+    const seen = await watch(page, LOST, BAR);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, 75, { steps: 40 });
+    await page.mouse.up();
+    await anna.frame();
+    const [message, bar] = [await box(page, LOST), await box(page, BAR)];
+    expect(overlap(bar, home)).toBe(true);
+    expect(message.y).toBeGreaterThan(bar.b);
+    for (const button of await anna.quickBar().getByRole("button").all()) await button.click({ trial: true });
+    await anna.quickBar().getByRole("button", { name: "More", exact: true }).click();
+    await anna.frame();
+    expect(overlap(await box(page, '[role="menu"]'), await box(page, LOST))).toBe(true);
+    for (const item of await page.getByRole("menuitem").all()) await item.click({ trial: true });
+    await page.keyboard.press("Escape");
+    const back = (await anna.quickBar().locator(".ui-grip").boundingBox())!;
+    await page.mouse.move(back.x + back.width / 2, back.y + back.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, 400, { steps: 40 });
+    await page.mouse.up();
+    const { overlaps, places } = await seen();
+    expect(overlaps).toBe(0);
+    // Down when the bar comes from below, perhaps once more as it goes on up, and back.
+    expect(places.length).toBeLessThanOrEqual(5);
+    expect(await box(page, LOST)).toEqual(home);
+  });
+
+  roomTest("Draw through the message: a stroke starts on it", async ({ people }) => {
+    const anna = await lost(people, 1200);
+    await anna.press("p");
+    const message = await messageApart(anna);
+    const [x, y] = [(message.x + message.r) / 2, (message.y + message.b) / 2];
+    await anna.drag([[x, y], [x + 60, y + 150]]);
+    expect(await anna.objects()).toHaveLength(2);
+  });
+
+  roomTest("A notice in a low window: the notice gives way to the message", async ({ people }) => {
+    const anna = await lost(people, 1400, 330);
+    // The style goes to the stroke, whose quick bar is at the right.
+    await anna.press("v");
+    await anna.click(1130, 300);
+    await anna.press("Control+Shift+v");
+    await expect(anna.page.getByRole("alert")).toContainText("No style is copied yet");
+    const before = await box(anna.page, NOTICE);
+    await anna.press("r");
+    const message = await messageApart(anna);
+    expect(overlap(message, before)).toBe(true);
+  });
+
+  roomTest("The message on a phone: at the top, below the name", async ({ people }) => {
+    const anna = await people.open("Anna");
+    const phone = await people.join("Ben", await anna.share(), { width: 390, height: 800 }, undefined, true);
+    await phone.context.setOffline(true);
+    const fingers = await fingersOn(phone.page);
+    await fingers.press(1, [200, 400]);
+    await fingers.move({ 1: [200, 300] });
+    await fingers.lift(1);
+    await expect(phone.page.getByRole("status")).toContainText("Connection lost. The board is up to date again");
+    await phone.frame();
+    const message = await box(phone.page, LOST);
+    expect(message.y).toBe(60);
+    expect(Math.abs((message.x + message.r) / 2 - 195)).toBeLessThan(1);
   });
 });

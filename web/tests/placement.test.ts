@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barPlace, DOTS_GAP, GAP, keepInside, linkLine, MARGIN, NAME_LEAST, NOTICE_LOW, NOTICE_USUAL, noticePlace, popoverPlace, tipPlace, topPlace } from "../src/ui/placement";
+import { barPlace, DOTS_GAP, GAP, keepInside, linkLine, lostPlace, MARGIN, NAME_LEAST, NOTICE_LOW, NOTICE_USUAL, noticePlace, popoverPlace, tipPlace, topPlace } from "../src/ui/placement";
 
 const area = { w: 960, h: 800 };
 const bands = { top: 60, bottom: 60 };
@@ -150,5 +150,38 @@ describe("noticePlace (page-layout spec, 'Where a notice shows')", () => {
 
   it("stays below the toolbar", () => {
     expect(noticePlace(size, { w: 960, h: 300 }, 60, [{ ...usual, y: 100, h: 150 }], null)).toBe(NOTICE_USUAL);
+  });
+});
+
+describe("lostPlace (page-layout spec, 'What the message about a lost connection gives way to')", () => {
+  const area = { w: 960, h: 800 };
+  const size = { w: 400, h: 30 };
+  const bar = { x: 300, y: 70, w: 300, h: 40 };
+
+  it("is right below the controls at the top while that is free", () => {
+    expect(lostPlace(size, area, 60, [], null)).toBe(60);
+    expect(lostPlace(size, area, 60, [{ ...bar, x: 0, w: 200 }], null)).toBe(60);
+    // Back there when what pushed it is gone, and with the row when that comes or goes.
+    expect(lostPlace(size, area, 60, [], 200)).toBe(60);
+    expect(lostPlace(size, area, 190, [], 60)).toBe(190);
+  });
+
+  it("goes below a quick bar that is there", () => {
+    expect(lostPlace(size, area, 60, [bar], null)).toBe(110 + 8);
+  });
+
+  it("goes so far down that a bar on its way down fits above it, and stays until the bar passed or reaches it", () => {
+    const y = lostPlace(size, area, 60, [bar], 60);
+    expect(y).toBe(110 + 8 + 40 + 30 + 16);
+    expect(lostPlace(size, area, 60, [{ ...bar, y: 90 }], y)).toBe(y);
+    expect(lostPlace(size, area, 60, [{ ...bar, y: 98 }], y)).toBe(60);
+  });
+
+  it("does not stay above a row that opened", () => {
+    expect(lostPlace(size, area, 190, [{ ...bar, y: 190 }], 118)).toBeGreaterThanOrEqual(238);
+  });
+
+  it("stays at the top where nothing is free", () => {
+    expect(lostPlace(size, { w: 960, h: 200 }, 60, [{ ...bar, h: 100 }], null)).toBe(60);
   });
 });

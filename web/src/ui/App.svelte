@@ -55,11 +55,12 @@
   import { loadKeepFirst, loadKeepTool, loadKeyHints, loadSnapToObjects, saveKeepFirst, saveKeepTool, saveKeyHints, saveSnapToObjects } from "./switches";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import { bands } from "./overBoard.svelte";
-  import { BANDS, SECOND_LINE, topPlace } from "./placement";
+  import { BANDS, ROW_TOP, SECOND_LINE, topPlace } from "./placement";
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
   import TuningPanel from "./TuningPanel.svelte";
   import { provideLoupe } from "./Loupe.svelte";
+  import LostMessage from "./LostMessage.svelte";
   import MainMenu from "./MainMenu.svelte";
   import { nextZoom } from "./zoomSteps";
   import ViewingPage from "./ViewingPage.svelte";
@@ -216,6 +217,9 @@
   let namingBoard = $state(false);
   const atTop = $derived(topPlace(stageWidth, toolsWidth, nameWidth, collapsed ? inspectorWidth : 0, namingBoard));
   const lowered = $derived(!viewing && atTop.second ? SECOND_LINE : 0);
+  let rowHeight = $state(0);
+  /** Where the message about a lost connection goes: below the toolbar and its row. */
+  const messageTop = $derived(viewing || !rowHeight ? BANDS.top + lowered : ROW_TOP + lowered + rowHeight + 10);
   $effect.pre(() => {
     bands.top = BANDS.top + lowered;
   });
@@ -742,7 +746,8 @@
         {/key}
       {/await}
     {/if}
-    <!-- Before the quick bar, whose popups may lie over it. -->
+    <!-- Before the quick bar and the menu, whose popups may lie over them. -->
+    {#if room.phase === "lost" && room.you}<LostMessage {viewing} {area} top={messageTop} />{/if}
     {#if message}<Notice {message} {area} ondismiss={() => (message = null)} />{/if}
     {#if viewing}
       <ViewingPage name={name ?? placeholder} {zoom} onreset={() => engine?.resetZoom()} onstep={zoomStep} />
@@ -779,7 +784,7 @@
       <ToolRow {engine} state={engineState} {types} ontype={(source) => {
         types = false;
         void engine?.insertDiagram(source);
-      }} {recognizing} onrecognize={toggleRecognition} middle={atTop.x + toolsWidth / 2} board={stageWidth} second={atTop.second} />
+      }} {recognizing} onrecognize={toggleRecognition} middle={atTop.x + toolsWidth / 2} board={stageWidth} second={atTop.second} bind:height={rowHeight} />
       <BottomBar
         {zoom}
         onreset={() => engine?.resetZoom()}
@@ -798,9 +803,6 @@
         }}
       />
     {/if}
-  {/if}
-  {#if room.phase === "lost" && room.you}
-    <span class="lost" role="status" style:top="{60 + lowered}px">{viewing ? "Connection lost. The board is up to date again when it is back." : "Connection lost. Keep drawing: your changes are sent when it is back."}</span>
   {/if}
 </div>
 {#if engine && !viewing}
@@ -891,19 +893,5 @@
 
   .file {
     display: none;
-  }
-
-  .lost {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 6px 12px;
-    border-radius: var(--ui-panel-radius);
-    background: var(--ui-warning);
-    box-shadow: var(--ui-shadow);
-    font: var(--ui-font);
-    box-sizing: border-box;
-    width: max-content;
-    max-width: calc(100% - 24px);
   }
 </style>

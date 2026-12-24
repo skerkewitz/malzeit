@@ -60,6 +60,8 @@ export const TOP_EDGE = 12;
 export const NAME_LEAST = 155;
 /** How far down the second line is, on which the toolbar goes in a narrow board. */
 export const SECOND_LINE = 44;
+/** Where the row starts below the toolbar, which is 10px from the top and 40px high. */
+export const ROW_TOP = 54;
 
 /** The toolbar's left side, the most width of the menu with the board's name, and whether the toolbar
  * is on a second line: centred over the board, else moved aside just as far as needed, else with a
@@ -87,6 +89,25 @@ const NOTICE_GAP = 8;
  * already goes so far up that what pushed it fits below: moving on up, that would push it ahead otherwise
  * (page-layout spec, "Where a notice shows"). */
 export function noticePlace(size: Size, area: Size, top: number, taken: Rect[], now: number | null): number {
+  const first = [...(now === null ? [] : [now]), NOTICE_USUAL, NOTICE_LOW];
+  return clearSpace(size, area, top, taken, first, NOTICE_USUAL, now !== null) ?? NOTICE_USUAL;
+}
+
+/** The space above the message about a lost connection at the top centre of `area`, so that it keeps off
+ * the `taken` places: `top`, right below the controls at the top, while that is free, else the one it has (`now`),
+ * else below what is there, with room for what pushed it if it shows already. Unlike a notice it goes
+ * back to its usual place, since it can show for long (page-layout spec, "What the message about a lost
+ * connection gives way to"). */
+export function lostPlace(size: Size, area: Size, top: number, taken: Rect[], now: number | null): number {
+  // The same as for a notice, upside down.
+  const turned = taken.map((r) => ({ ...r, y: area.h - r.y - r.h }));
+  const first = [top, ...(now !== null && now > top ? [now] : [])];
+  return clearSpace(size, area, BANDS.bottom, turned, first, top, now !== null) ?? top;
+}
+
+/** The first space below a box in the middle of `area` with which it is off the `taken` places and not above
+ * `top`: one of `first`, else one above what is there and more than `least`; if it is `moving`, with room below it for what pushed it. */
+function clearSpace(size: Size, area: Size, top: number, taken: Rect[], first: number[], least: number, moving: boolean): number | undefined {
   const x = (area.w - size.w) / 2;
   // Half a pixel less than the gap it takes, for places that are not whole pixels.
   const near = NOTICE_GAP - 0.5;
@@ -94,14 +115,13 @@ export function noticePlace(size: Size, area: Size, top: number, taken: Rect[], 
     const y = area.h - space - size.h;
     return y >= top && !taken.some((r) => r.x < x + size.w + near && r.x + r.w > x - near && r.y < y + size.h + near && r.y + r.h > y - near);
   };
-  if (now !== null && free(now)) return now;
   const above = (spare: (r: Rect) => number) =>
     taken
       .map((r) => area.h - r.y + NOTICE_GAP + spare(r))
-      .filter((space) => space > NOTICE_USUAL)
+      .filter((space) => space > least)
       .sort((a, b) => a - b);
-  const passing = now === null ? [] : above((r) => r.h + size.h + 2 * NOTICE_GAP);
-  return [NOTICE_USUAL, NOTICE_LOW, ...passing, ...above(() => 0)].find(free) ?? NOTICE_USUAL;
+  const passing = moving ? above((r) => r.h + size.h + 2 * NOTICE_GAP) : [];
+  return [...first, ...passing, ...above(() => 0)].find(free);
 }
 
 /** A popover's place beside the selection: to the right if there is room, else to the left,
