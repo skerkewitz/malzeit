@@ -6,11 +6,14 @@
 <script lang="ts">
   // The layout grids of a frame, to add, change, hide and remove (frames spec, quick-bar spec
   // "Grids popover", inspector spec "Frame details"). Used by the Grids popover and the
-  // inspector; each change gives the frame its whole new list, one step in the history.
+  // inspector; each change gives the frame its whole new list, one step in the history. It belongs to
+  // one frame for as long as it stands, as FrameFields.svelte does.
+  import { untrack } from "svelte";
   import { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, GRID_STEPS, opacityOf, opaque, withKind, withOpacity, type Engine, type GridAlign, type GridKind, type LayoutGrid } from "../engine";
   import Button from "./Button.svelte";
   import ColorChoice from "./ColorChoice.svelte";
   import { lineColors } from "./styleLists";
+  import { numberField } from "./typedField";
 
   let { engine, frame }: { engine: Engine; frame: { id: string; grids: readonly LayoutGrid[] } } = $props();
 
@@ -26,12 +29,16 @@
     rows: { stretch: "Stretch", start: "Top", center: "Center", end: "Bottom" },
   };
 
+  // What was typed goes to the frame it was typed for, also when `frame` is gone by then.
+  const id = untrack(() => frame.id);
+  const gridsNow = (): readonly LayoutGrid[] => engine.describe([id]).frame?.grids ?? [];
+
   function setGrids(grids: LayoutGrid[]): void {
-    engine.setFrame([frame.id], { grids });
+    engine.setFrame([id], { grids });
   }
 
   function change(i: number, next: LayoutGrid): void {
-    setGrids(frame.grids.map((g, j) => (j === i ? next : g)));
+    setGrids(gridsNow().map((g, j) => (j === i ? next : g)));
   }
 
   /** `grid` in `color`; how much that lets through is the grid's own opacity, in whole percent. */
@@ -46,40 +53,37 @@
     change(i, hidden ? rest : { ...rest, hidden: true });
   }
 
-  /**
-   * A number typed into `field`, as a whole number when `whole`, kept between `min` and `max`;
-   * a field left empty or not a number shows `current` again and changes nothing.
-   */
-  function numberIn(field: HTMLInputElement, current: number, min: number, max: number, whole = true): number | null {
-    const typed = Number(field.value);
-    if (field.value.trim() === "" || !Number.isFinite(typed)) {
-      field.value = String(current);
-      return null;
-    }
-    const value = Math.min(max, Math.max(min, whole ? Math.round(typed) : typed));
-    field.value = String(value);
-    return value === current ? null : value;
+  /** `typed` as a whole number between `min` and `max`. */
+  const whole = (typed: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(typed)));
+
+  type NumberKey = "count" | "gutter" | "margin" | "size" | "offset";
+
+  function numberOf(i: number, key: NumberKey): string {
+    const grid = gridsNow()[i];
+    return grid && grid.kind !== "squares" ? String(grid[key]) : "";
   }
 
-  function setNumber(i: number, key: "count" | "gutter" | "margin" | "size" | "offset", field: HTMLInputElement): void {
-    const grid = frame.grids[i];
-    if (grid.kind === "squares") return;
+  function setNumber(i: number, key: NumberKey, typed: number): void {
+    const grid = gridsNow()[i];
+    if (!grid || grid.kind === "squares") return;
     const [min, max] = key === "count" ? [1, MAX_BANDS] : [key === "size" ? 1 : 0, MAX_LENGTH];
-    const value = numberIn(field, grid[key], min, max);
-    if (value !== null) change(i, { ...grid, [key]: value });
+    change(i, { ...grid, [key]: whole(typed, min, max) });
   }
 
-  function setOpacity(i: number, field: HTMLInputElement): void {
-    const grid = frame.grids[i];
-    const value = numberIn(field, Math.round(grid.opacity * 100), 0, 100);
-    if (value !== null) change(i, { ...grid, opacity: value / 100 });
+  const percentOf = (grid: LayoutGrid | undefined): string => (grid ? String(Math.round(grid.opacity * 100)) : "");
+
+  function setOpacity(i: number, typed: number): void {
+    const grid = gridsNow()[i];
+    const percent = whole(typed, 0, 100);
+    // An opacity between two percents stays when its own is typed.
+    if (grid && String(percent) !== percentOf(grid)) change(i, { ...grid, opacity: percent / 100 });
   }
 </script>
 
-{#snippet number(i: number, key: "count" | "gutter" | "margin" | "size" | "offset", label: string, value: number)}
+{#snippet number(i: number, key: NumberKey, label: string, value: number)}
   <div class="ui-row">
     <label class="ui-key" for="{uid}-{i}-{key}">{label}</label>
-    <input id="{uid}-{i}-{key}" class="ui-field" type="number" inputmode="numeric" {value} onchange={(e) => setNumber(i, key, e.currentTarget)} />
+    <input id="{uid}-{i}-{key}" class="ui-field" type="number" inputmode="numeric" {value} {@attach numberField({ shown: () => numberOf(i, key), take: (typed) => setNumber(i, key, typed) })} />
   </div>
 {/snippet}
 
@@ -104,7 +108,7 @@
       </div>
       <div class="look">
         <ColorChoice label="Grid colour" more="More grid colours" opacityApart items={lineColors()} value={withOpacity(grid.color, grid.opacity)} onpick={(color) => change(i, coloured(grid, color))} onpreview={(color) => preview(i, color)} />
-        <input class="ui-field opacity" type="number" inputmode="numeric" aria-label="Opacity" value={Math.round(grid.opacity * 100)} onchange={(e) => setOpacity(i, e.currentTarget)} /><span class="unit">%</span>
+        <input class="ui-field opacity" type="number" inputmode="numeric" aria-label="Opacity" value={percentOf(grid)} {@attach numberField({ shown: () => percentOf(gridsNow()[i]), take: (typed) => setOpacity(i, typed) })} /><span class="unit">%</span>
       </div>
       {#if grid.kind === "squares"}
         <div class="ui-row">

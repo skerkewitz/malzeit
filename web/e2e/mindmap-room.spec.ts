@@ -66,6 +66,8 @@ test("a colleague's change shows on a map whose editor was closed after a name w
   await stefan.press("Tab");
   await stefan.page.keyboard.type("Hotel");
   await expect(map.node("Hotel")).toBeVisible();
+  await stefan.press("Control+a");
+  await stefan.press("Backspace");
   await stefan.press("Escape");
   await map.expectSource(TRIP);
   await stefan.press("Escape");
