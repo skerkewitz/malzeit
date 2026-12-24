@@ -85,7 +85,11 @@
    {"id":"trapezoid-down","type":"shape","shape":"trapezoid-down","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins."},
    {"id":"double-box","type":"shape","shape":"double-box","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins."},
    {"id":"double-circle","type":"shape","shape":"double-circle","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins."},
-   {"id":"flag","type":"shape","shape":"flag","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins."}
+   {"id":"flag","type":"shape","shape":"flag","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins."},
+   {"type":"shape","shape":"polygon","x":0,"y":0,"w":200,"h":160,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins.","id":"triangle","corners":[[0.5,0],[1,1],[0,1]]},
+   {"type":"shape","shape":"polygon","x":0,"y":0,"w":400,"h":160,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins.","id":"l","corners":[[0,0],[0.3,0],[0.3,0.7],[1,0.7],[1,1],[0,1]]},
+   {"type":"shape","shape":"polygon","x":0,"y":0,"w":200,"h":160,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins.","id":"star","corners":[[0.5,0],[0.62,0.35],[1,0.38],[0.7,0.6],[0.8,1],[0.5,0.77],[0.2,1],[0.3,0.6],[0,0.38],[0.38,0.35]]},
+   {"type":"shape","shape":"polygon","x":0,"y":0,"w":30,"h":160,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins.","id":"thin","corners":[[0.5,0],[1,1],[0,1]]}
   ], "expected": {
    "rect": {"size":16.79,"h":83.95},
    "ellipse": {"size":10.928,"h":54.639},
@@ -101,7 +105,11 @@
    "trapezoid-down": {"size":16.768,"h":83.838},
    "double-box": {"size":16.79,"h":83.95},
    "double-circle": {"size":9.692,"h":36.346},
-   "flag": {"size":16.79,"h":83.95}
+   "flag": {"size":16.79,"h":83.95},
+   "triangle": {"size":10.231,"h":63.947},
+   "l": {"size":16.453,"h":143.965},
+   "star": {"size":7.559,"h":37.793},
+   "thin": {"size":6.054,"h":143.776}
   }},
  {"name": "shapes and their texts", "objects": [
    {"id":"fits","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"Browser"},

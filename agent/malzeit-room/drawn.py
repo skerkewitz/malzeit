@@ -1,5 +1,5 @@
 """How shapes and connectors are drawn, as far as it says where their texts are: the outline of a shape and the
-area of its text, the way of a connector and the boxes of its texts (ADR-IDHERE). The app has it in
+area of its text, the way of a connector and the boxes of its texts (ADR-6J145SFH). The app has it in
 web/src/engine/shapes.ts, connectorPath.ts and connectorText.ts, and testdata/texts/ holds cases that
 both are tested with. A kind of shape that is not known here has neither outline nor area.
 """
@@ -21,6 +21,9 @@ TEXT_MARGIN, TEXT_SIZE = 8, 24
 NOTE_PADDING, NOTE_SIZE = 16, 32
 STEPS = 12
 """The parts a quarter of an ellipse is cut into."""
+ROOM_STEPS, MIN_SHARE, MIN_ROOM = 24, 0.1, 24
+"""Of the room for text in a polygon: the steps its box is cut at each way, and the least share of the box and the
+least width a place for text has."""
 SLOPED = ("hexagon", "parallelogram-right", "parallelogram-left", "trapezoid", "trapezoid-down")
 
 
@@ -72,6 +75,41 @@ def _person(w: float, h: float) -> tuple[float, float, float, float]:
     return r, top, neck, max(0, min(w / 2 - neck, (h - top) / 2, 1.4 * r))
 
 
+@lru_cache(maxsize=2000)
+def _room(corners: tuple[Point, ...]) -> Box | None:
+    """The largest rectangle between the sides of a polygon, all in shares of its box (web/src/engine/polygon.ts)."""
+    even = [i / ROOM_STEPS for i in range(ROOM_STEPS + 1)]
+    xs, ys = (sorted({*even, *(c[i] for c in corners)}) for i in (0, 1))
+    best, most = None, 0.0
+    tops = [0] * (len(xs) - 1)
+    for row, (y0, y1) in enumerate(zip(ys, ys[1:])):
+        sides = []
+        for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
+            if min(ay, by) <= y0 and max(ay, by) >= y1:
+                a, b = (ax + (bx - ax) * (y - ay) / (by - ay) for y in (y0, y1))
+                sides.append(((a + b) / 2, min(a, b) + 1e-9, max(a, b) - 1e-9))
+        inside = [
+            not any(right > low and left < high for _, low, high in sides) and sum(middle < (left + right) / 2 for middle, _, _ in sides) % 2 == 1
+            for left, right in zip(xs, xs[1:])
+        ]
+        tops = [top if free else row + 1 for top, free in zip(tops, inside)]
+        for right in range(len(inside)):
+            top, left = 0, right
+            while left >= 0 and inside[left]:
+                top = max(top, tops[left])
+                w, h = xs[right + 1] - xs[left], y1 - ys[top]
+                if w >= MIN_SHARE and h >= MIN_SHARE and w * h > most + 1e-9:
+                    best, most = (xs[left], ys[top], w, h), w * h
+                left -= 1
+    return best
+
+
+def room_in(obj: Object) -> Box | None:
+    """The largest rectangle inside a polygon on the board."""
+    room = _room(tuple((x, y) for x, y in obj["corners"]))
+    return room and (obj["x"] + room[0] * obj["w"], obj["y"] + room[1] * obj["h"], room[2] * obj["w"], room[3] * obj["h"])
+
+
 def _aspect(w: float, h: float) -> float:
     return max(math.floor(w / h * 1000 + 0.5) / 1000, 0.001)
 
@@ -111,6 +149,8 @@ def outline(obj: Object) -> Loop | None:
         left = _arc(x + shoulder, y + top + shoulder, shoulder, shoulder, math.pi, 1.5 * math.pi)
         right = _arc(x + w - shoulder, y + top + shoulder, shoulder, shoulder, -math.pi / 2, 0)
         return [(x, y + h), *left, *_arc(cx, y + r, r, r, math.pi - meets, 2 * math.pi + meets), *right, (x + w, y + h)]
+    if kind == "polygon":
+        return [(x + fx * w, y + fy * h) for fx, fy in obj["corners"]]
     right, bottom = x + w, y + h
     return {
         "diamond": [(cx, y), (right, cy), (cx, bottom), (x, cy)],
@@ -153,6 +193,10 @@ def text_area(obj: Object) -> Box | None:
         bottom = 2 * min(w / 10, h / 12)
     elif kind in SLOPED:
         left = right = max(0, least / 4 - TEXT_MARGIN / 2)
+    elif kind == "polygon":
+        room = room_in(obj)
+        if room and room[2] >= MIN_ROOM + 2 * TEXT_MARGIN:
+            left, top, right, bottom = room[0] - x, room[1] - y, x + w - room[0] - room[2], y + h - room[1] - room[3]
     elif kind == "flag":
         left = least / 4
     elif kind == "double-box":

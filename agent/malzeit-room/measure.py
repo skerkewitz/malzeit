@@ -1,4 +1,4 @@
-"""How large a text is on the board, estimated (ADR-IDHERE). Only a browser has the fonts; widths.json holds how wide
+"""How large a text is on the board, estimated (ADR-6J145SFH). Only a browser has the fonts; widths.json holds how wide
 their characters are, written by dev/measure_fonts.py. How lines break is as in the app, in
 web/src/engine/textLayout.ts and richText.ts, and testdata/texts/ holds cases that both are tested with.
 

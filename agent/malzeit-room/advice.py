@@ -1,6 +1,6 @@
 """What probably looks wrong on the board after a change of the agent (room-agent spec, "Warn of what probably looks
 wrong"), and the sizes of texts that `read` and `change --try` tell. All of it rests on the estimates of measure.py,
-so whatever could be right within their error is left out (ADR-IDHERE).
+so whatever could be right within their error is left out (ADR-6J145SFH).
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ import math
 from typing import Any, Iterable, Iterator, NamedTuple
 
 from board import GEOMETRY, NOT_OBJECTS, Step, holders, in_order, place_ends
-from drawn import NOTE_SIZE, TEXT_MARGIN, TEXT_SIZE, WRAP, Box, Loop, Way, box_around, corners_of, crosses, labels_of, outline, overlap, text_area, text_in, way_of
+from drawn import NOTE_SIZE, TEXT_MARGIN, TEXT_SIZE, WRAP, Box, Loop, Way, box_around, corners_of, crosses, labels_of, outline, overlap, room_in, text_area, text_in, way_of
 from measure import text_layout, text_size
 from objects import mistakes
 
@@ -17,8 +17,9 @@ Object = dict[str, Any]
 
 MOST = 10
 """How many warnings a change gets; the rest are counted."""
-ERROR = 0.04
-"""The share by which a text may be narrower than estimated; web/e2e/agent-measures.spec.ts holds it to that."""
+ERROR = 0.05
+"""The share by which a text may be narrower than estimated: nearly all are nearer, as web/e2e/agent-measures.spec.ts
+checks."""
 SHRUNK = 0.75
 """A shape's text below this share of its set size is warned of."""
 SMALL_NOTE = 12
@@ -107,7 +108,7 @@ class _Look:
         """The place of each object in the board's list, in which the warnings of one weight stand."""
         self.frames = holders(board)
         self.loops: dict[str, Loop] = {}
-        """What each object covers, as a polygon without dents."""
+        """What each object covers for certain, as a polygon without dents."""
         self.areas, self.lines, self.reach = _Grid(), _Grid(), _Grid()
         """The objects with an area, the ways of the connectors, and these with room for their texts."""
         self.ways: dict[str, Way] = {}
@@ -120,7 +121,7 @@ class _Look:
                 loop = _covered(obj)
                 if loop:
                     self.loops[i] = loop
-                    self.areas.add(i, box_around(loop))
+                    self.areas.add(i, box_around(loop) if obj["type"] == "text" else (obj["x"], obj["y"], obj["w"], obj["h"]))
         # A connector goes along with what its ends stick to.
         self.changed = {i for i in changed if i in self.held}
         self.changed |= {i for i in self.ways if any(self.held[i].get(end, {}).get("id") in changed for end in ("start", "end"))}
@@ -179,11 +180,11 @@ class _Look:
     def out_of_frames(self) -> Iterator[Warned]:
         """What is not inside the frame that holds it, in one line for each frame."""
         out: dict[str, list[tuple[float, str]]] = {}
-        for i, loop in self.loops.items():
+        for i in self.loops:
             frame = self.frames.get(i)
             if frame not in self.loops or not {i, frame} & self.changed:
                 continue
-            (x, y, w, h), (fx, fy, fw, fh) = box_around(loop), box_around(self.loops[frame])
+            (x, y, w, h), (fx, fy, fw, fh) = self.areas.boxes[i], self.areas.boxes[frame]
             by = max(fx - x, fy - y, x + w - fx - fw, y + h - fy - fh)
             if by > NEAR:
                 out.setdefault(frame, []).append((by, i))
@@ -296,11 +297,20 @@ def _covered(obj: Object) -> Loop | None:
     loop = outline(obj)
     if loop is None or obj["w"] <= 0 or obj["h"] <= 0:
         return None
-    return _hull(loop) if len(loop) > 4 else loop
+    hull = _hull(loop)
+    if obj.get("shape") == "polygon" and _size(loop) < 0.95 * _size(hull):
+        # A polygon with dents covers less than what is around it.
+        room = room_in(obj)
+        return corners_of(room) if room else None
+    return hull
 
 
 def _lies_in(a: Box, b: Box) -> bool:
     return a[0] >= b[0] - NEAR and a[1] >= b[1] - NEAR and a[0] + a[2] <= b[0] + b[2] + NEAR and a[1] + a[3] <= b[1] + b[3] + NEAR
+
+
+def _size(loop: Loop) -> float:
+    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(loop, loop[1:] + loop[:1]))) / 2
 
 
 def _hull(points: Loop) -> Loop:

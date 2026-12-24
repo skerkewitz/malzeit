@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes how wide the characters of malzeit's fonts are, for the coding agent's tool, which has no
-fonts and estimates with this table how large a text is (ADR-IDHERE).
+fonts and estimates with this table how large a text is (ADR-6J145SFH).
 
     python3 -m venv /tmp/fonts-venv
     /tmp/fonts-venv/bin/pip install fonttools==4.69.1 brotli==1.2.1

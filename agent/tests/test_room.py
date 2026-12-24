@@ -287,6 +287,40 @@ class KeyTest(RoomCase):
         self.assertIn("in the room", again.stdout.readline())
         self.ok("read")
 
+    def test_read_tells_how_large_a_text_is(self):
+        self.join()
+        shrunk = {"id": "s", "type": "shape", "shape": "rect", "x": 0, "y": 500, "w": 120, "h": 60, "text": "Orders all changes and keeps the board"}
+        self.ok("change", "-", stdin=[{"add": {"id": "t", "type": "text", "x": 0, "y": 300, "text": "Quarterly plan"}}, {"add": shrunk}, {"add": {**shrunk, "id": "f", "x": 500, "text": "Fits"}}])
+        read = {o.get("goes_by"): o for o in self.ok("read")["objects"]}
+        self.assertEqual(read["t"]["estimate"]["h"], 30)
+        self.assertAlmostEqual(read["t"]["estimate"]["w"], 160, delta=10)
+        self.assertNotIn("w", read["t"])
+        self.assertLess(read["s"]["estimate"]["textSize"], 18)
+        self.assertNotIn("estimate", read["f"])
+
+    def test_a_change_answers_with_warnings_unless_told_not_to(self):
+        self.join()
+        add = {"add": {"id": "a", "type": "shape", "shape": "rect", "x": 150, "y": 150, "w": 200, "h": 100}}
+        found = self.ok("change", "-", stdin=[add])["warnings"]
+        self.assertEqual(len(found), 1)
+        self.assertIn('the note note-1 ("Lunch") and "a" partly cover each other', found[0])
+        self.assertEqual(len(self.room.objects), 3)
+        self.assertNotIn("warnings", self.ok("change", "-", "--no-warnings", stdin=[{"set": "a", "props": {"x": 160}}]))
+        self.assertEqual(self.ok("change", "-", stdin=[{"set": "a", "props": {"x": 300}}])["warnings"], [])
+
+    def test_try_changes_nothing(self):
+        self.join()
+        text = {"add": {"id": "t", "type": "text", "x": 150, "y": 100, "text": "Quarterly plan"}}
+        tried = self.ok("change", "-", "--try", stdin=[text])
+        self.assertTrue(tried["changed_nothing"])
+        self.assertEqual(tried["estimates"]["t"]["h"], 30)
+        self.assertIn('"t" partly cover each other', tried["warnings"][0])
+        self.assertEqual(len(self.room.objects), 2)
+        # Neither the name nor a step to take back is left of it.
+        self.assertIn("no object has an id that starts with 't'", self.refused("change", "-", stdin=[{"set": "t", "props": {"x": 0}}]))
+        self.assertIn("no change of yours", self.refused("undo"))
+        self.assertIn("shape is missing", self.refused("change", "-", "--try", stdin=[{"add": {"type": "shape"}}]))
+
 
 if __name__ == "__main__":
     unittest.main()

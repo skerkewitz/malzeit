@@ -18,8 +18,9 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 
 | Command | What it does |
 |---|---|
-| `room.py read [--type note] [--full]` | The people and the objects, the lowest first, as JSON. `--full` gives every point of the handwriting |
-| `room.py change <file or -> [--free]` | Adds, sets and removes objects, as one step. `-` reads standard input |
+| `room.py read [--type note] [--full]` | The people and the objects, the lowest first, as JSON, with how large texts are. `--full` gives every point of the handwriting |
+| `room.py change <file or -> [--free]` | Adds, sets and removes objects, as one step, and warns of what probably looks wrong now. `-` reads standard input |
+| `room.py change <file or -> --try` | Changes nothing. Says how large the texts of the list would be, and what it would warn of |
 | `room.py look [file] [--frame <name>] [--area X Y W H]` | Saves a picture of the board, of one frame or of an area, as a PNG and says where. Then open the file |
 | `room.py undo` | Takes back your last change, whole; again for the one before. What others changed since stays |
 | `room.py leave` | Leaves the room; what you drew stays |
@@ -32,7 +33,8 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 - Read the board again before each change: people draw while you think.
 - Put all of one request into one change, so that one `undo` takes it back.
 - Change the room only through `room.py`, never by requests of your own.
-- Look at your drawing with `look` before you say that it is done, and repair what overlaps or cannot be read.
+- Read the `warnings` in the answer of every change, and repair what you did not mean. Then look at your drawing with
+  `look` before you say that it is done.
 - Nobody tells you what is selected. Find "this note" by its text, and ask when several fit.
 - People may name an object by the first eight characters of its id, as in "make 3f2a91bc green": malzeit shows and
   copies them where it says what is selected. Use them as they are; `read` has the whole id.
@@ -51,6 +53,24 @@ says so: ask your user to open the link.
 - `grey_boxes` counts images and diagrams that were not ready. Say nothing about what is in them; look again later.
 - The pictures are deleted when you leave. Give a file name for one that your user wants to keep.
 - The people in the room see that you looked. Look when you need to, not all the time: a room gives 30 pictures a minute.
+
+## Sizes and warnings
+
+The tool estimates how large texts are, with nobody's browser. It is usually within 2%, and rarely more than 5% off.
+
+- `read` has an `estimate` beside the properties, which is none itself: `w` and `h` of a text, and `textSize` of a shape or
+  note whose text is shrunk to that size. Without one, its text fits. Leave a text a little more room than its estimate.
+- To know a size before you draw, run the list with `--try`. `estimates` has the sizes by your names, only of texts
+  and of what would shrink.
+- `warnings` names text that is shrunk to much less than its size, text that runs out of its shape, objects that run out of their frame,
+  objects that partly cover each other, and connectors that run through a text. The change is made all the same. The worst come first;
+  `more_warnings` counts those left out.
+- Give shrunk text a larger shape or fewer words. Take a connector round with another `route`, other sides (`fx`, `fy`) or `legs`.
+- An overlap you want is no mistake. Objects in one group get no warning about each other. `--no-warnings` turns the list
+  off.
+- No warning does not mean that all is well. Only `look` shows handwriting, diagrams and images, colours that cannot be read,
+  a word broken in its middle, a line that crosses a box beside its text, and whether the whole is clear. When nobody has the room open, the warnings are all you have:
+  say that you could not look.
 
 ## Changing the board
 
@@ -143,8 +163,8 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
   it colours. Lines too long for the object wrap, or are cut off with `"cutCode": true`. Give code a wide
   note, or a `text` without a `w`, which never wraps.
 - A `text` with a `w` wraps its lines at that width and grows downwards; use it for every caption of more than a
-  few words, instead of breaking lines by hand. It has no `h`: at size 24 a line is 30 high and holds about
-  `w` / 13 characters. Without a `w` its lines break only where you break them.
+  few words, instead of breaking lines by hand. It has no `h`; `read` and `--try` estimate it. At size 24 a line is 30 high
+  and holds about `w` / 13 characters. Without a `w` its lines break only where you break them.
 - With `"markdown": true` a text may also hold a table as on GitHub: `| Who | What |`, below it `|---|---|`, then
   the rows. `:-:` centres a column and `--:` aligns it right. Leave an empty line after it, or the next line becomes
   a row. Give three columns or more a wide note, or the text gets small.

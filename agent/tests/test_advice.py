@@ -93,6 +93,12 @@ class CoverTest(AdviceCase):
         # Their boxes cover each other, and the shapes do not.
         self.assertEqual(self.warned(shape("a", 0, 0, kind="diamond"), shape("b", 160, 70, kind="ellipse")), [])
 
+    def test_a_polygon_with_a_dent(self):
+        # An L, whose corner at the top right is free.
+        corner = [[0, 0], [0.3, 0], [0.3, 0.7], [1, 0.7], [1, 1], [0, 1]]
+        self.assertEqual(self.warned(shape("l", 0, 0, 200, 200, "polygon", corners=corner), shape("a", 100, -40, 200, 140)), [])
+        self.assert_one(self.warned(shape("b", -100, 60, 150, 60)), '"l"', '"b"')
+
     def test_a_group_that_belongs_together(self):
         self.assertEqual(self.warned(shape("a", 0, 0, groups=["icon"]), shape("b", 150, 60, groups=["icon"])), [])
         # Against what is outside it counts once.
