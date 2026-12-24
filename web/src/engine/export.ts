@@ -152,10 +152,10 @@ class SvgPainter implements Painter {
 
   /** Rectangles and ellipses stay SVG rectangles and ellipses, which other programs edit as
    * such. */
-  path(segs: readonly Seg[], { fill, line, as }: Paint): void {
+  path(segs: readonly Seg[], { fill, line, as, evenOdd }: Paint): void {
     const dash = line?.dash?.length ? ` stroke-dasharray="${line.dash.map(n).join(" ")}"` : "";
     const stroke = line ? ` ${colored("stroke", line.color)} stroke-width="${n(line.width)}" stroke-linecap="round" stroke-linejoin="round"${dash}` : "";
-    const paint = `${fill ? colored("fill", fill) : 'fill="none"'}${stroke}`;
+    const paint = `${fill ? colored("fill", fill) + (evenOdd ? ' fill-rule="evenodd"' : "") : 'fill="none"'}${stroke}`;
     if (as?.kind === "rect") this.body.push(`<rect ${boxAttributes(as.box)} ${paint}/>`);
     else if (as?.kind === "ellipse") {
       const { x, y, w, h } = as.box;

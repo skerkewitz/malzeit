@@ -29,6 +29,7 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * Version 19, of malzeit 0.13.0, adds:
  * - ends of connectors that are drawn at their place inside an object (ADR-6J0Y2S6V),
  * - texts with a width (ADR-6J0Y5C5V),
+ * - polygons (ADR-6J0Z795P),
  * - frames in frames, and frames that are a layer in the drawing order (ADR-6J0YKWCT).
  * Files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 19;
@@ -172,6 +173,7 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // Nor the one to version 19, which only adds:
   // - `exact` of a stuck end: without it the end is drawn at the outline, as before (ADR-6J0Y2S6V),
   // - `w` and `cutCode` of texts: without a width their lines break only where typed (ADR-6J0Y5C5V),
+  // - `corners` and the kind `polygon`: no shape before it is one (ADR-6J0Z795P),
   // - `frame` and `layer` of frames: without them a frame is in none and lies below what is beside it,
   //   as before (ADR-6J0YKWCT).
   const compact = data.malzeit >= COMPACT_VERSION;

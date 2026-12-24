@@ -93,6 +93,7 @@ describe("agent/malzeit-room/objects.json", () => {
     ["length", "frame", (n) => ({ grids: grid({ gutter: n }) })],
     ["step", "frame", (n) => ({ grids: [{ kind: "squares", step: n, color: "#1e1e1e", opacity: 1 }] })],
     ["radius", "shape", (n) => ({ radius: n })],
+    ["polygon", "shape", (n) => ({ shape: "polygon", corners: times(n, () => [0, 0]) })],
   ])("has the app's limit for %s", (limit, type, props) => {
     const most = rules.limits[limit];
     expect(taken({ ...example(type), ...props(most) })).not.toBeNull();

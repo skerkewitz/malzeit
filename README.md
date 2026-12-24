@@ -9,7 +9,7 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 **State:** prototype. You can draw with a pen, lines, arrows, text and six plain shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud), eight further flowchart shapes such as hexagon, parallelogram and
 trapezoid, seven shapes that say what they stand for (start / end, step,
-decision, person, system, data store, document), squares and circles that keep their proportions,
+decision, person, system, data store, document), polygons with corners you click, squares and circles that keep their proportions,
 with a fill, a dashed or dotted outline, rounded corners of any radius on rectangles, and text inside,
 let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with nine kinds of head and a solid, dashed or dotted line, bend them through as many control points as needed and write on them, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
@@ -62,7 +62,7 @@ selection.
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
 | `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it, and one drawn to the edge or the name of a frame to the frame; what an end will stick to is highlighted, for the start already before you press. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar |
-| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, Square or Circle, which draw equal sides without Shift, or one of eight further shapes for flowcharts; `R` keeps the last one |
+| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, Square or Circle, which draw equal sides without Shift, one of eight further shapes for flowcharts, or Polygon, whose corners you click one by one; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
 | `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do. Word in the quick bar puts a word on it, such as "calls" or "reads", and Enter opens it for a word of your own. With the lock on, the words for an arrow between two objects are in the tool's row. An arrow starts at whoever acts: "Service reads Database" points to the database |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
@@ -92,6 +92,12 @@ plain shape, or other corners, takes it away, as the tooltip of the corners says
 What shapes mean, in the menu at the top left, explains each of them and the words for arrows with an example.
 Insert legend puts a legend of those used on the board below the drawing, for whoever gets the exported
 picture. It is made once: after using another meaning, delete it and insert it again.
+
+To draw any other form with straight sides, choose Polygon under "More shapes" and click where its corners go. A click on
+the first corner, a double-click or Enter closes it. Backspace takes back the last corner, Escape gives the drawing up, and
+Shift keeps a side in steps of 45°. A selected polygon has a handle on each corner to drag it and a small one in the middle of
+each side to add another; a double-click on a corner removes it. Its text goes where there is the most room between
+the sides. Polygon also turns a selected shape into one, so that you can move its corners.
 
 A rounded box is a rectangle that starts with a corner radius of 16. The radius of selected
 rectangles is in the quick bar as None, Small, Large and Pill, and in the inspector as one number

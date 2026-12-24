@@ -100,6 +100,13 @@ class PrepareTest(unittest.TestCase):
         text = self.refused([box("a")], [{"set": "a", "props": {"colour": "red"}}])
         self.assertIn('a shape has no "colour"; it can have shape, x, y', text)
 
+    def test_a_polygon_and_its_corners(self):
+        triangle = {**box("t"), "shape": "polygon", "corners": [[0.5, 0], [1, 1], [0, 1]]}
+        board, names = changed([], [{"add": triangle}])
+        self.assertEqual(find(board, names["t"])["corners"], triangle["corners"])
+        self.assertIn("corners is missing", self.refused([], [{"add": {**box("t"), "shape": "polygon"}}]))
+        self.assertIn("corners has to be a list of 3 to 100", self.refused([], [{"add": {**triangle, "corners": [[0, 0], [1, 1]]}}]))
+
     def test_every_mistake_is_told_with_its_place(self):
         text = self.refused([], [{"add": box("a", shape="star")}, {"remove": "nobody"}, {"move": "a"}, 5, {"add": box("a")}])
         for at, part in enumerate(["shape has to be one of rect", "no object", "a patch is", "a patch is", "taken"]):
@@ -253,6 +260,11 @@ class TakingBackTest(unittest.TestCase):
         board, left = self.back([box("a"), box("b")], asked, [{"remove": "a"}, {"set": "b", "props": {"locked": True}}])
         self.assertEqual(board, [box("b", x=5, locked=True)])
         self.assertEqual(left, ["a: deleted since", "b: locked since"])
+
+    def test_a_polygon_moved_since_gets_its_corners_back(self):
+        triangle = {**box("t"), "shape": "polygon", "corners": [[0.5, 0], [1, 1], [0, 1]]}
+        asked = [{"set": "t", "props": {"shape": "rect", "corners": None}}]
+        self.assertEqual(self.back([triangle], asked, [{"set": "t", "props": {"x": 50}}]), ([{**triangle, "x": 50}], []))
 
     def test_a_property_the_agent_added_goes_again(self):
         self.assertEqual(self.back([note("n")], [{"set": "n", "props": {"markdown": True}}]), ([note("n")], []))

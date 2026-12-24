@@ -40,8 +40,9 @@ drawn where it should be.
 | develop-327 | the change of issue #327 before its merge into `develop`, 2026-12-24 | 19 | as develop-301, and a text with a width that wraps |
 | develop-338 | the change of issue #338 before its merge into `develop`, 2026-12-24 | 19 | as develop-301, the diagram in the look Board, and an arrow to its place inside the rounded box |
 | develop-329 | the change of issue #329 before its merge into `develop`, 2026-12-24 | 19 | as develop-301, and a frame in the frame "Shapes", brought to the front there |
+| develop-324 | the change of issue #324 before its merge into `develop`, 2026-12-24 | 19 | as develop-338, a text with a width that wraps, a frame in the frame "Shapes", and a polygon with three corners |
 
-All but the last sixteen, made from 2026-12-21 to 2026-12-24, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
+All but the last eighteen, made from 2026-12-21 to 2026-12-24, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
 pixel, with the script `make-fixtures.spec.ts` in this folder. It uses only Playwright and the `?test` hook, so it runs
 against old versions as well, and skips what a version does not have (images before 0.2.0, the
 shape chooser before develop, the connector chooser before develop-77), and gives what a later version added in the way that version has it. The picture is 48 × 32 pixels, drawn in the page, so the files

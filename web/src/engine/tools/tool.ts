@@ -106,6 +106,9 @@ export function placesFreely(e: PointerEvent): boolean {
   return e.ctrlKey || e.metaKey;
 }
 
+/** What a drawing made click by click takes before the board does. */
+export type DrawingKey = "enter" | "escape" | "backspace" | "undo" | "redo";
+
 export interface Tool {
   /** The pointer over the canvas; read again after hover, Shift and Alt changes. */
   readonly cursor: string;
@@ -147,6 +150,9 @@ export interface Tool {
   /** Ends what the tool has open, such as a text being written: before another tool becomes
    * active, before undo and redo, and when the engine goes away. */
   finish?(): void;
+  /** Takes a key, or undo or redo, while something is drawn click by click; false leaves it to the
+   * board. */
+  takesKey?(key: DrawingKey): boolean;
   /** The selected colour or width changed. */
   styleChanged?(changes: StyleChanges): void;
 }
