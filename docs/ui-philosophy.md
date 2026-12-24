@@ -25,7 +25,8 @@ about 95% of the time.
 **Show what will happen before it happens.** Where one action can have several outcomes, people see
 which one it will be before they press, drop or confirm, and need not try it and undo. Pointing at a dot
 beside a shape shows the copy a click would add; the object either end of an arrow would stick to is
-highlighted, and so are the frame a dragged object would go into and what a frame being drawn will hold; what the eraser would take is faint. The hint stands where the action is:
+highlighted, the line stops where it will after the release, with a ring around an end that goes to its place inside the object;
+the frame a dragged object would go into and what a frame being drawn will hold are highlighted too; what the eraser would take is faint. The hint stands where the action is:
 in the mouse pointer, on the handle, or as a faint picture of the result on the board. A tooltip
 explains more, but is not enough alone, since it comes late. A name says what an action reaches: Delete
 frame and contents, Lock group. While files are dragged over the page, a line beside the pointer says what the
@@ -57,7 +58,7 @@ routes for new connectors and the words for arrows; the pen's six colours with a
 click picks, the chosen ones look pressed, and the row goes away with another tool. The small
 arrow beside the pen, shape and connector buttons picks the tool and so opens its row; it
 opens no menu. The row is a shortcut to the inspector's tool section, which stays the full
-view: both show the same style, and fills, outlines and heads are only in the inspector. The
+view: both show the same style, and fills, outlines, heads and where a stuck end stops are only in the inspector. The
 recognition switch is one switch shown in two places, at the end of the toolbar and in the
 pen's row.
 
@@ -155,7 +156,7 @@ selection and every tool, so that a setting is always looked for in the same pla
 |---|---|
 | Shape | The kinds of shapes, the corners, Keep proportions |
 | Fill | The fill, or a note's colour |
-| Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads |
+| Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads, and under the heads of an end that sticks whether it stops at the edge or at its place |
 | Text | Colour, size, font, alignment, fit, Markdown or plain, long lines of code |
 | Size | Keep proportions of notes and images |
 

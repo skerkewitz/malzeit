@@ -4,10 +4,10 @@
 import { bindTo, boundPoint, withBinding } from "../connectors";
 import { newId } from "../ids";
 import { drawObject } from "../render";
-import { drawGuides, type Guide } from "../snap";
+import { drawGuides } from "../snap";
 import { bounds } from "../transform";
 import type { BoardObject, ConnectorObject } from "../types";
-import { addedAt, connectionPoint, connectorLike, copyBeside, dotAt, drawDots, drawLine, drawPoints, opposite, endingAt, type ConnectChoice, type Side, type Source, type Stick } from "./dots";
+import { addedAt, connectionPoint, connectorLike, copyBeside, dotAt, drawDots, drawLine, drawPoints, drawPlace, opposite, endingAt, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
 import { drawHighlight } from "./handles";
 import type { Point, ToolContext } from "./tool";
 
@@ -22,7 +22,7 @@ export class Connecting {
   /** The dot under the pointer. */
   private hovered: Side | null = null;
   /** A press on a dot; `line` once the pointer has moved past a click. */
-  private drag: { source: Source; side: Side; id: string; line: ConnectorObject | null; stick: Stick | null; guides: Guide[] } | null = null;
+  private drag: { source: Source; side: Side; id: string; line: ConnectorObject | null; ending: Ending | null; last: { p: Point; shift: boolean } | null } | null = null;
   /** A connector drawn to the empty board, until the user picks what comes at its end. It is not on
    * the board yet, so that it and what is picked are one change. */
   private waiting: { line: ConnectorObject; source: Source } | null = null;
@@ -44,7 +44,7 @@ export class Connecting {
 
   /** Takes a press on the dot of `source` at `side`. */
   press(source: Source, side: Side): void {
-    this.drag = { source, side, id: newId(), line: null, stick: null, guides: [] };
+    this.drag = { source, side, id: newId(), line: null, ending: null, last: null };
     this.ctx.previewChanged();
   }
 
@@ -53,17 +53,24 @@ export class Connecting {
     return this.drag?.line != null;
   }
 
-  /** Draws the connector to `p`; `shift` keeps its angle, and `freely` snaps to nothing. */
+  /** Draws the connector to `p`; `shift` keeps its angle, and `freely` snaps to nothing and ends
+   * at its very place. */
   drawTo(p: Point, shift: boolean, freely: boolean): void {
     const { drag, ctx } = this;
     if (!drag) return;
     const from = connectionPoint(drag.source, drag.side, ctx.measure);
-    const stick = endingAt(ctx, p, from, shift, freely, () => ctx.snapTargets(new Set()), new Set([drag.source.id]));
-    const to = stick.point;
-    drag.stick = stick;
-    drag.guides = stick.guides;
-    drag.line = withBinding(this.lineFrom(drag.source, drag.side, to, drag.id), "end", stick.target && bindTo(stick.target, to.x, to.y, ctx.measure));
+    const ending = endingAt(ctx, p, from, shift, freely, () => ctx.snapTargets(new Set()), new Set([drag.source.id]));
+    const to = ending.point;
+    drag.ending = ending;
+    drag.last = { p, shift };
+    drag.line = withBinding(this.lineFrom(drag.source, drag.side, to, drag.id), "end", ending.target && bindTo(ending.target, to.x, to.y, ctx.measure, ending.exact));
     ctx.previewChanged();
+  }
+
+  /** Ctrl was pressed or released while the connector is drawn. */
+  ctrlChanged(ctrl: boolean): void {
+    const last = this.drag?.last;
+    if (last) this.drawTo(last.p, last.shift, ctrl);
   }
 
   release(p: Point): void {
@@ -126,11 +133,12 @@ export class Connecting {
     const line = this.line();
     if (line) {
       drawLine(c, line, board.objects, measure);
-      const stick = this.drag?.stick;
-      if (!stick) return;
-      if (stick.target) drawHighlight(c, stick.target, measure, zoom);
-      drawPoints(c, stick, measure, zoom);
-      drawGuides(c, this.drag!.guides, zoom);
+      const ending = this.drag?.ending;
+      if (!ending) return;
+      if (ending.target) drawHighlight(c, ending.target, measure, zoom);
+      drawPoints(c, ending, measure, zoom);
+      drawPlace(c, ending, ending.exact, zoom);
+      drawGuides(c, ending.guides, zoom);
       return;
     }
     const from = this.drag?.source ?? source;

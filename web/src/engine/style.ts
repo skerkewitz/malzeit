@@ -90,6 +90,18 @@ export function reconnected(object: BoardObject, changes: Partial<ConnectorStyle
   return next;
 }
 
+/** A connector whose stuck end `which` is drawn at the very place it sticks to when `on`, else at the
+ * outline there; a loose end, and anything else, is left as it is (connectors spec, "Ends at their
+ * place"). */
+export function reended(object: BoardObject, which: "start" | "end", on: boolean): BoardObject {
+  const binding = object.type === "connector" && object[which];
+  if (!binding) return object;
+  const next = { ...binding };
+  if (on) next.exact = true;
+  else delete next.exact;
+  return { ...object, [which]: next };
+}
+
 export { COLORS, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, TEXT_COLORS, TEXT_FONTS } from "./palette";
 
 export interface Style {

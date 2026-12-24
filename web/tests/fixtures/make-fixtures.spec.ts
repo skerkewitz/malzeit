@@ -366,7 +366,15 @@ test("make the fixtures of this version", async ({ page }) => {
   // And a handwritten text. What is drawn before it is in Sans by itself.
   await page.keyboard.press("t");
   if (await press(page, "Handwritten font")) await write(page, "t", 640, 620, "Lunch");
+  // From format 19: an arrow drawn with Ctrl to its place inside the rounded box.
+  await page.keyboard.press("a");
+  await page.keyboard.down("Control");
+  await drag(page, [[560, 480], [380, 500]]);
+  await page.keyboard.up("Control");
   await page.keyboard.press("v");
+  await page.mouse.click(520, 484);
+  if (!(await inspector.getByRole("button", { name: "End at its place", exact: true }).isVisible())) await page.keyboard.press("Delete");
+  await page.keyboard.press("Escape");
   await frame(page);
 
   const held = await objects(page);

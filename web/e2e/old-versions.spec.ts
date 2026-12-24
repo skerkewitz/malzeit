@@ -50,6 +50,8 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         break;
       }
       case "connector": {
+        // From format 19 an end can be drawn at its place inside an object.
+        if ((o.end as { exact?: true } | undefined)?.exact) expect(await shows(board, await at(n.x2, n.y2), String(o.color)), `end of ${o.id}`).toBe(true);
         // From format 15: its texts, in its colour where they lie.
         for (const place of ["text", "startText", "endText"]) {
           if (!o[place]) continue;

@@ -112,6 +112,10 @@ export interface Stick {
   spot: Spot | null;
 }
 
+/** Whether an end that sticks as `stick` says is drawn at that very place, when Ctrl is held, and not at the
+ * outline (connectors spec, "Ends at their place"). */
+export const endsExactly = ({ target }: Pick<Stick, "target">, ctrl: boolean): boolean => ctrl && target !== null && !isFrame(target);
+
 /** The spot of `o` within MAGNET of `p` that is nearest to it, or null. */
 function spotNear(o: Target, p: Point, measure: Measure, zoom: number): Spot | null {
   let best = MAGNET;
@@ -170,23 +174,27 @@ export function stickAt(ctx: ToolContext, p: Point, freely: boolean, skip: Reado
  * is nothing. */
 export interface Ending extends Stick {
   guides: Guide[];
+  /** It ends at that very place and not at the outline. */
+  exact: boolean;
 }
 
 /** Where the end at `p` of a line from `from` goes: onto what it sticks to, else onto the grid
- * (layout spec). With `shift` the line keeps its angle, and `freely` it snaps to nothing. */
+ * (layout spec). With `shift` the line keeps its angle, and `freely` it snaps to nothing and ends at its
+ * very place. */
 export function endingAt(ctx: ToolContext, p: Point, from: Point, shift: boolean, freely: boolean, targets: () => SnapTargets, skip: ReadonlySet<string> = new Set()): Ending {
   if (shift) {
     const [dx, dy] = constrainLine(p.x - from.x, p.y - from.y);
-    return { ...stickAt(ctx, { x: from.x + dx, y: from.y + dy }, true, skip, from), guides: [] };
+    const stick = stickAt(ctx, { x: from.x + dx, y: from.y + dy }, true, skip, from);
+    return { ...stick, guides: [], exact: endsExactly(stick, freely) };
   }
   const stick = stickAt(ctx, p, freely, skip);
-  if (stick.target || freely) return { ...stick, guides: [] };
+  if (stick.target || freely) return { ...stick, guides: [], exact: endsExactly(stick, freely) };
   const lines = targets();
   const point = snapEnd(p, lines);
   // The grid can bring it onto something, such as the edge of a frame.
   const { target } = stickAt(ctx, point, true, skip);
-  if (target) return { ...stick, point, target, guides: [] };
-  return { ...stick, point, guides: guidesOfEnd(point, lines) };
+  if (target) return { ...stick, point, target, guides: [], exact: false };
+  return { ...stick, point, guides: guidesOfEnd(point, lines), exact: false };
 }
 
 /** A new connector that looks like `look`, the one created last, or as the style says without one. */
@@ -322,5 +330,22 @@ export function drawPoints(c: CanvasRenderingContext2D, stick: Stick, measure: M
     c.fillStyle = spot === stick.spot ? SELECTION_COLOR : "#fff";
     disc(c, spotPoint(stick.near, spot, measure), (spot === stick.spot ? 6 : 4) * px);
   }
+  c.restore();
+}
+
+/** The place an end sticks to: a ring around an end that is drawn there, and a small dot inside the object
+ * for one that is drawn at the outline (connectors spec, "Show where an end will stick"). A connection
+ * point or the centre is marked by drawPoints. */
+export function drawPlace(c: CanvasRenderingContext2D, stick: Stick, exact: boolean, zoom: number): void {
+  if (!stick.target || stick.spot || isFrame(stick.target)) return;
+  const { x, y } = stick.point;
+  c.save();
+  c.strokeStyle = SELECTION_COLOR;
+  c.fillStyle = SELECTION_COLOR;
+  c.lineWidth = 2 / zoom;
+  c.beginPath();
+  c.arc(x, y, (exact ? 10 : 2.5) / zoom, 0, Math.PI * 2);
+  if (exact) c.stroke();
+  else c.fill();
   c.restore();
 }
