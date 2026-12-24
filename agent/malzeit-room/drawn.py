@@ -328,6 +328,8 @@ class _End(NamedTuple):
     """What the connector holds of the object this end sticks to."""
     loop: Loop | None
     """The outline of that object, None when it is not there or not known."""
+    size: tuple[float, float]
+    """The width and height of its box; of a square when that is not known."""
     frame: bool
     exact: bool
     gap: float
@@ -359,8 +361,9 @@ def _end(line: Object, which: str, at: Point, held: dict[str, Object]) -> _End:
     frame = bool(target) and target["type"] == "frame"
     exact = bool(bound and bound.get("exact")) and not frame
     painted = target["width"] if loop and target["type"] == "shape" else 0
+    size = (1, 1) if not target or not loop else box_around(loop)[2:] if target["type"] == "text" else (target["w"], target["h"])
     head = line.get(which + "Head", "none")
-    return _End(at, bound, loop, frame, exact, 0 if head == "none" or exact else (line["width"] + painted) / 2)
+    return _End(at, bound, loop, size, frame, exact, 0 if head == "none" or exact else (line["width"] + painted) / 2)
 
 
 def _exit_distance(p: Point, d: Point, loop: Loop | None) -> float:
@@ -378,19 +381,31 @@ def _towards(dx: float, dy: float) -> Point:
     return (_sign(dx) or 1, 0) if abs(dx) >= abs(dy) else (0, _sign(dy) or 1)
 
 
+def _is_middle(share: float) -> bool:
+    return abs(share - 0.5) < 1e-6
+
+
+def _side(fx: float, fy: float, size: tuple[float, float]) -> Point:
+    """The side of a box nearest to a place in it, on the board; of two as near the first in the order below. Halfway
+    between two opposite sides, where the connection points are, the shares say it."""
+    w, h = (1, 1) if _is_middle(fx) or _is_middle(fy) else size
+    far = [fx * w, (1 - fx) * w, fy * h, (1 - fy) * h]
+    least = min(far)
+    return next(side for side, d in zip(((-1, 0), (1, 0), (0, -1), (0, 1)), far) if d <= least + 1e-6)
+
+
 def _leaving(end: _End, other: Point) -> Point | None:
     """The direction in which an elbow leaves the object the end sticks to."""
     if not end.bound:
         return None
     dx, dy = other[0] - end.at[0], other[1] - end.at[1]
     fx, fy = end.bound.get("fx", 0.5), end.bound.get("fy", 0.5)
-    far = [fx, 1 - fx, fy, 1 - fy]
-    side = ((-1, 0), (1, 0), (0, -1), (0, 1))[far.index(min(far))]
+    side = _side(fx, fy, end.size)
     if end.frame and end.loop:
         return (-side[0], -side[1]) if _within(other, end.loop) else side
     if end.exact and end.loop and _within(other, end.loop):
         return _towards(dx, dy)
-    if abs(fx - 0.5) >= 1e-6 or abs(fy - 0.5) >= 1e-6:
+    if not (_is_middle(fx) and _is_middle(fy)):
         return side
     across, down = (_sign(dx) or 1, 0), (0, _sign(dy) or 1)
     return across if abs(dx) - _exit_distance(end.at, across, end.loop) >= abs(dy) - _exit_distance(end.at, down, end.loop) else down

@@ -62,6 +62,31 @@ describe("an elbow between two boxes", () => {
     expect(before).toBeGreaterThan(90);
   });
 
+  it("runs through neither from any place on them, wide, tall or square", () => {
+    const places = [0, 0.14, 0.4, 0.5, 0.95].flatMap((fx) => [0, 0.25, 0.5, 0.8].map((fy): Place => [fx, fy]));
+    // Of the other end one place near each side, a corner and one deep inside.
+    const others: Place[] = [[0.14, 0.25], [0.97, 0.4], [0.5, 0], [0.7, 0.9], [0, 1], [0.4, 0.5]];
+    const forms = [[500, 80], [80, 500], [100, 100]] as const;
+    let through = 0;
+    for (const [aw, ah] of forms) {
+      for (const [bw, bh] of forms) {
+        const a: Rect = [0, 0, aw, ah];
+        for (const gap of [24, 100]) {
+          for (const b of [[aw + gap, 10, bw, bh], [20, ah + gap, bw, bh], [-bw - gap, ah + gap, bw, bh]] as Rect[]) {
+            const outlines = outlinesOf(a, b);
+            for (const s of places) {
+              for (const e of others) {
+                const way = wayOf(elbow(a, b, s, e), outlines);
+                if (crosses(way, a) || crosses(way, b)) through++;
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(through).toBe(0);
+  });
+
   it("goes the way it always went where there is no room", () => {
     for (const gap of [0, 10, 20]) {
       for (const { name, b, s, e } of cases(100, 80, gap)) {

@@ -32,6 +32,36 @@ test("Arrow between two notes: the arrow sticks to both", async ({ board }) => {
   expect(drawn).toMatchObject({ start: { id: a, fx: 0.5, fy: 0.5 }, end: { id: b, fx: 0.5, fy: 0.5 } });
 });
 
+test("Near the top of a wide box: an elbow leaves by the top and not by the left side", async ({ board }) => {
+  await rect(board, 300, 300, 800, 380);
+  await board.press("a");
+  await board.style("Elbow").click();
+  await board.drag([[370, 320], [1000, 160]]);
+  await board.press("Escape");
+  const start = (await arrowOf(board)).start as { fx: number; fy: number };
+  expect(start.fx * 500).toBeCloseTo(70, 0);
+  expect(start.fy * 80).toBeCloseTo(20, 0);
+  // Straight up out of the top, and nothing beside the left side.
+  expect(await board.ink(370, 286, 3)).toBeGreaterThan(0);
+  expect(await board.ink(284, 320, 6)).toBe(0);
+});
+
+test("The left point of a wide triangle: an elbow leaves it to the left", async ({ board }) => {
+  await board.chooseShape("Polygon");
+  for (const [x, y] of [[400, 380], [600, 300], [800, 380]]) await board.click(x, y);
+  await board.press("Enter");
+  await board.press("a");
+  await board.style("Elbow").click();
+  await board.drag([[500, 340], [200, 600]]);
+  await board.press("Escape");
+  const start = (await arrowOf(board)).start as { fx: number; fy: number };
+  expect(start.fx).toBeCloseTo(0.25, 6);
+  expect(start.fy).toBeCloseTo(0.5, 6);
+  // Level out of the side, and nothing above it.
+  expect(await board.ink(486, 340, 3)).toBeGreaterThan(0);
+  expect(await board.ink(500, 316, 4)).toBe(0);
+});
+
 test("End on empty space: it does not stick, an end near an outline does", async ({ board }) => {
   await rect(board, 200, 200, 300, 300);
   const [r] = await board.ids();
