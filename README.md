@@ -126,7 +126,7 @@ arrow to move that end; on an arrow connected to the middle of a shape, take it 
 connected arrow selects it, and only then does a drag of its line bend it. The mouse pointer shows what a drag would do. Dragging the small handle in the middle of a segment of a selected line or
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
 segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
-so that an elbow can go round something, and lining a segment up with the next parallel one joins
+so that an elbow can go round something (it goes round the two objects it connects by itself), and lining a segment up with the next parallel one joins
 them. Ctrl+A selects everything that is not locked. Select connected, in the inspector and in More, adds everything
 that lines and arrows connect to the selection, so a click on one box and this command select a whole diagram, also
 when another one lies close to it. Only ends that stick to an object count. Locked objects stay out, and of

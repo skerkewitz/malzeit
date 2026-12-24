@@ -2,7 +2,7 @@
 // (connectors spec). An end keeps its place as fractions of its target's box, so it
 // follows the target when that is moved or scaled, also unevenly.
 import type { Change } from "./board";
-import { connectorGeometry, keepGeometry, type Outlines } from "./connectorPath";
+import { deriveGeometry, type Outlines } from "./connectorPath";
 import { isFrame, uncovered } from "./frames";
 import { hits } from "./hit";
 import { definitionOf } from "./objects";
@@ -185,7 +185,7 @@ export function deriveConnectors(objects: readonly BoardObject[], measure: Measu
   for (const o of objects) {
     if (o.type !== "connector" || (!o.start && !o.end)) continue;
     byId ??= new Map(objects.map((x) => [x.id, x] as [string, BoardObject]));
-    keepGeometry(o, connectorGeometry(o, outlinesOf(o, byId, measure)));
+    deriveGeometry(o, outlinesOf(o, byId, measure));
   }
 }
 

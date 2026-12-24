@@ -1,6 +1,6 @@
 """How shapes and connectors are drawn, as far as it says where their texts are: the outline of a shape and the
 area of its text, the way of a connector and the boxes of its texts (ADR-6J145SFH). The app has it in
-web/src/engine/shapes.ts, connectorPath.ts and connectorText.ts, and testdata/texts/ holds cases that
+web/src/engine/shapes.ts, connectorPath.ts, elbowWay.ts and connectorText.ts, and testdata/texts/ holds cases that
 both are tested with. A kind of shape that is not known here has neither outline nor area.
 """
 
@@ -442,7 +442,196 @@ def _elbow(line: Object, start: _End, end: _End) -> Loop:
         between = [(a[0], middle), (b[0], middle)]
     else:
         between = [(b[0], a[1])] if d1[0] else [(a[0], b[1])]
-    return _turns([start.at, a, *between, b, end.at])
+    way = _turns([start.at, a, *between, b, end.at])
+    first, last = _Leaving(start, d1, a, _solid(start, end.at) if start.bound else None), _Leaving(end, d2, b, _solid(end, start.at) if end.bound else None)
+    if bend or not _in_the_way(way, first, last):
+        return way
+    same = bool(start.bound and end.bound and start.bound["id"] == end.bound["id"])
+    round_them = _way_round(first, last, same)
+    return _turns(round_them) if round_them else way
+
+
+class _Leaving(NamedTuple):
+    """An end of an elbow, the direction it leaves in, where it may turn first, and the outline to go round."""
+
+    end: _End
+    d: Point
+    stub: Point
+    loop: Loop | None
+
+
+def _in_the_way(way: Loop, first: _Leaving, last: _Leaving) -> bool:
+    """Whether an elbow, from the outlines on, runs through an object it connects."""
+
+    def drawn(points: Loop, e: _Leaving) -> Loop:
+        if not e.loop:
+            return points
+        (ax, ay), (bx, by) = points[0], points[1]
+        outwards = (bx - ax) * e.d[0] + (by - ay) * e.d[1] > 0
+        if not outwards and (e.end.exact or _exit_distance(points[0], e.d, e.loop) < 1e-3):
+            return points
+        return _leaving_at(points, e.loop)
+
+    points = drawn(drawn(way, first)[::-1], last)
+    return any(e.loop and _runs_through(points, e.loop) for e in (first, last))
+
+
+def _leaving_at(points: Loop, loop: Loop) -> Loop:
+    """`points` from where they first leave `loop`, if they start inside it."""
+    if _inside(points[0], loop):
+        for i, (a, b) in enumerate(zip(points, points[1:])):
+            t = _crossing(a, b, loop)
+            if t is not None:
+                return [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), *points[i + 1 :]]
+    return points
+
+
+def _runs_through(way: Loop, loop: Loop) -> bool:
+    """Whether the elbow along `way` runs through the inside of `loop`; along its edge is not through it."""
+    deep = 1e-3
+    x, y, w, h = box_around(loop)
+    for a, b in zip(way, way[1:]):
+        if not crosses([a, b], (x + deep, y + deep, w - 2 * deep, h - 2 * deep)):
+            continue
+        i = 0 if abs(b[0] - a[0]) >= abs(b[1] - a[1]) else 1
+        line, low, high = a[1 - i], min(a[i], b[i]), max(a[i], b[i])
+        cuts = [low, high]
+        for p, q in zip(loop, [*loop[1:], loop[0]]):
+            if (p[1 - i] > line) != (q[1 - i] > line):
+                cut = p[i] + (line - p[1 - i]) / (q[1 - i] - p[1 - i]) * (q[i] - p[i])
+                if low < cut < high:
+                    cuts.append(cut)
+        cuts.sort()
+        for p, q in zip(cuts, cuts[1:]):
+            middle = (p + q) / 2
+            if q - p >= deep and all(_inside((middle, side) if i == 0 else (side, middle), loop) for side in (line - deep, line + deep)):
+                return True
+    return False
+
+
+Area = tuple[list[float], list[float]]
+"""From where to where something reaches across and down."""
+SAME = 1e-6
+
+
+def _enters(p: Point, q: Point, area: Area) -> bool:
+    return all(max(p[i], q[i]) > area[i][0] + SAME and min(p[i], q[i]) < area[i][1] - SAME for i in (0, 1))
+
+
+def _gap(i: int, p: Area, q: Area) -> float:
+    return max(q[i][0] - p[i][1], p[i][0] - q[i][1])
+
+
+class _Reached(NamedTuple):
+    """A way as far as a crossing of the lines it may turn on."""
+
+    at: tuple[int, int]
+    turn: int
+    length: float
+    aside: int
+    """How many of its segments do not run halfway between the boxes."""
+    before: Any
+
+
+def _is_better(p: _Reached, q: _Reached | None) -> bool:
+    return q is None or p.length < q.length - 1e-3 or (p.length < q.length + 1e-3 and p.aside < q.aside)
+
+
+def _way_round(start: _Leaving, end: _Leaving, same: bool) -> Loop | None:
+    """The way that leaves both boxes outwards and runs through neither, None where there is no room: wayRound in
+    web/src/engine/elbowWay.ts says which of several it is."""
+    ends = (start, end)
+    raw: list[Area] = []
+    for e in ends:
+        x, y, w, h = box_around(e.loop or [e.end.at, e.stub])
+        raw.append(([x, x + w], [y, y + h]))
+    gaps = [_gap(0, *raw), _gap(1, *raw)]
+    if not same and start.loop and end.loop and max(gaps) < 0:
+        return None
+    margins = [_beyond(STUB, e.end.gap) if e.loop else 0 for e in ends]
+    least = [_beyond(CLEARANCE, e.end.gap) if e.loop else 0 for e in ends]
+    areas: list[Area] = [([x[0] - m, x[1] + m], [y[0] - m, y[1] + m]) for (x, y), m in zip(raw, margins)]
+    i = 0 if gaps[0] >= gaps[1] else 1
+    if not same and 0 <= gaps[i] < sum(margins):
+        before = 0 if raw[0][i][1] <= raw[1][i][0] else 1
+        for n, e in enumerate(ends):
+            if e.loop:
+                room = max(least[n], margins[n] * gaps[i] / sum(margins))
+                areas[n][i][1 if n == before else 0] = raw[n][i][1] + room if n == before else raw[n][i][0] - room
+
+    def first_turn(n: int) -> Point:
+        e = ends[n]
+        if not e.loop:
+            return e.stub
+        k = 0 if e.d[0] else 1
+        at = list(e.end.at)
+        at[k] = max(areas[n][k][1], at[k] + least[n]) if e.d[k] > 0 else min(areas[n][k][0], at[k] - least[n])
+        return at[0], at[1]
+
+    a, b = first_turn(0), first_turn(1)
+    if not same and ((end.loop and _enters(start.end.at, a, areas[1])) or (start.loop and _enters(end.end.at, b, areas[0]))):
+        return None
+    blocks = [area for area, e in zip(areas, ends) if e.loop]
+
+    def index(places: list[float], v: float) -> int:
+        return next((n for n, place in enumerate(places) if abs(place - v) < SAME), -1)
+
+    lines: list[list[float]] = []
+    halfway: list[int] = []
+    for k in (0, 1):
+        middle = [(max(areas[0][k][0], areas[1][k][0]) + min(areas[0][k][1], areas[1][k][1])) / 2] if _gap(k, *areas) > SAME else []
+        places: list[float] = []
+        for v in [a[k], b[k], *(side for block in blocks for side in block[k]), *middle]:
+            if index(places, v) < 0:
+                places.append(v)
+        lines.append(sorted(places))
+        halfway.append(index(lines[k], middle[0]) if middle else -1)
+
+    def place(at: tuple[int, int]) -> Point:
+        return lines[0][at[0]], lines[1][at[1]]
+
+    def run(reached: _Reached, turn: int, into: dict[tuple[int, int, int], _Reached]) -> None:
+        k, sign = turn % 2, 1 if turn < 2 else -1
+        aside = reached.aside + (reached.at[1 - k] != halfway[1 - k])
+        first, at = place(reached.at), list(reached.at)
+        while 0 <= at[k] + sign < len(lines[k]):
+            here = place((at[0], at[1]))
+            at[k] += sign
+            there = place((at[0], at[1]))
+            if any(_enters(here, there, block) for block in blocks):
+                return
+            key = (at[0], at[1], turn)
+            longer = _Reached((at[0], at[1]), turn, reached.length + abs(there[0] - first[0]) + abs(there[1] - first[1]), aside, reached)
+            if key not in done and _is_better(longer, into.get(key)):
+                into[key] = longer
+
+    def turn_of(d: Point) -> int:
+        return [(1, 0), (0, 1), (-1, 0), (0, -1)].index((_sign(d[0]), _sign(d[1])))
+
+    goal, arriving = (index(lines[0], b[0]), index(lines[1], b[1])), turn_of((-end.d[0], -end.d[1]))
+    first = _Reached((index(lines[0], a[0]), index(lines[1], a[1])), turn_of(start.d), 0, 0, None)
+    earlier: dict[tuple[int, int, int], _Reached] = {}
+    now, done = {(*first.at, first.turn): first}, set()
+    run(first, first.turn, now)
+    for _ in range(8):
+        best = now.get((*goal, arriving))
+        for quarter in (1, 3):
+            beside = earlier.get((*goal, (arriving + quarter) % 4))
+            if beside and _is_better(beside._replace(aside=beside.aside + 1), best):
+                best = beside
+        if best:
+            way = [end.end.at]
+            while best:
+                way.append(place(best.at))
+                best = best.before
+            return [*way, start.end.at][::-1]
+        done |= set(now)
+        further: dict[tuple[int, int, int], _Reached] = {}
+        for key in sorted(now):
+            for quarter in (1, 3):
+                run(now[key], (now[key].turn + quarter) % 4, further)
+        earlier, now = now, further
+    return None
 
 
 def _legged(legs: list[Object], start: _End, end: _End) -> Loop:
@@ -502,12 +691,8 @@ def _cut(points: Loop, end: _End) -> Loop:
     """`points` from where they leave the object at their first point, with room for the head."""
     if not end.bound or not end.loop or end.exact:
         return points
-    if not end.frame and _inside(points[0], end.loop):
-        for i, (a, b) in enumerate(zip(points, points[1:])):
-            t = _crossing(a, b, end.loop)
-            if t is not None:
-                points = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), *points[i + 1 :]]
-                break
+    if not end.frame:
+        points = _leaving_at(points, end.loop)
     return _after(points, end.gap) if end.gap else points
 
 
