@@ -19,8 +19,8 @@ no screen name yet, the user SHALL be asked for one first.
 ### Requirement: The link to send
 After sharing, and from the Share button while in a room, a dialog SHALL show the room's link
 with a button to copy it. When the page was opened on the server's own machine, the dialog SHALL
-show the link with each network address the server prints for colleagues instead of
-`localhost`.
+show the link with each network address the server prints for colleagues, in the server's order,
+instead of `localhost`.
 
 #### Scenario: Copy the link
 - **WHEN** the user has shared the board
