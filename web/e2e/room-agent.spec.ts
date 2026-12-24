@@ -132,3 +132,85 @@ test("The agent points into a picture: the arrow's head is at that place in the 
   const view = await stefan.view();
   expect(await stefan.darkPixels((x - view.x) * view.zoom - 8, (y - view.y) * view.zoom, 6)).toBeGreaterThan(5);
 });
+
+/** What `undo` answers. */
+interface TakenBack {
+  left_as_it_is: string[];
+}
+
+test("Stefan only selected it; Stefan moved a box with an arrow: undo keeps only what was moved", async ({ people, agent }) => {
+  const stefan = await people.open("Stefan");
+  await agent.join(await stefan.share());
+  const { x, y } = await stefan.area();
+  const { added } = await agent.run<Changed>(["change", "-", "--no-warnings"], [
+    { add: { id: "f", type: "frame", name: "Lane", x: x + 150, y: y + 230, w: 700, h: 200 } },
+    ...[box("a", x + 200, y + 300), box("b", x + 600, y + 300)].map(({ add }) => ({ add: { ...add, frame: "f" } })),
+    { add: { id: "line", type: "connector", start: "a", end: "b", endHead: "arrow", frame: "f" } },
+    { add: { id: "n", type: "note", x: x + 200, y: y + 480, w: 160, h: 160, text: "Lunch" } },
+    { add: { ...box("grows", x + 400, y + 480).add, h: 20, fit: "grow", text: "A text\nof more lines\nthan fit" } },
+    { add: { id: "t", type: "text", x: x + 560, y: y + 480, text: "Words" } },
+    { add: { id: "m", type: "mermaid", x: x + 700, y: y + 480, w: 150, h: 100, source: "flowchart LR\n  A --> B" } },
+  ]);
+  await expect.poll(async () => (await stefan.objects()).length).toBe(8);
+  await stefan.page.keyboard.press("v");
+  await stefan.page.keyboard.press("ControlOrMeta+a");
+  await stefan.page.mouse.dblclick(280, 560);
+  await expect(stefan.page.locator("textarea")).toBeFocused();
+  await stefan.press("Escape");
+  await stefan.press("Escape");
+  await stefan.drag([[660, 325], [660, 700]]);
+  await stefan.synced();
+  const moved = await find(stefan, added.b);
+  expect(moved!.y as number).toBeGreaterThan(y + 600);
+  const { left_as_it_is: left } = await agent.run<TakenBack>(["undo"]);
+  expect(left).toEqual([expect.stringMatching(`^${added.b}: kept, as somebody else changed its .*y`)]);
+  await expect.poll(async () => (await stefan.objects()).map((o) => o.id)).toEqual([added.b]);
+  expect((await find(stefan, added.b))!.y).toBe(moved!.y);
+});
+
+test("Stefan wrote in a note the agent added; Stefan's arrow to the agent's box; Stefan's note in the agent's frame: undo keeps them", async ({ people, agent }) => {
+  const stefan = await people.open("Stefan");
+  await agent.join(await stefan.share());
+  const { x, y } = await stefan.area();
+  await agent.run(["change", "-"], [{ add: { id: "x", type: "text", x, y, text: "Earlier" } }]);
+  const { added } = await agent.run<Changed>(["change", "-"], [
+    { add: { id: "f", type: "frame", name: "Lane", x: x + 500, y: y + 300, w: 350, h: 350 } },
+    { add: { id: "in", type: "note", x: x + 520, y: y + 320, w: 100, h: 100, text: "In", frame: "f" } },
+    { add: { id: "n", type: "note", x: x + 200, y: y + 150, w: 120, h: 120, text: "Lunch" } },
+    box("a", x + 200, y + 300),
+    box("b", x + 200, y + 420),
+  ]);
+  await expect.poll(async () => (await stefan.objects()).length).toBe(6);
+  await stefan.page.keyboard.press("v");
+  await stefan.page.mouse.dblclick(260, 210);
+  await expect(stefan.page.locator("textarea")).toBeFocused();
+  await stefan.page.keyboard.type(" at one");
+  await stefan.press("Escape");
+  await stefan.press("Escape");
+  await stefan.press("n");
+  await stefan.page.mouse.click(700, 180);
+  await stefan.page.keyboard.type("His");
+  await stefan.press("Escape");
+  await stefan.press("Escape");
+  await stefan.page.keyboard.press("v");
+  const note = (await stefan.find((o) => o.text === "His")) as BoardObject & { x: number; y: number; w: number; h: number };
+  expect(note.frame).toBeUndefined();
+  const [px, py] = [note.x - x + note.w / 2, note.y - y + note.h / 2];
+  await stefan.drag([[px, py], [740, 530]]);
+  await stefan.press("Escape");
+  await stefan.press("a");
+  await stefan.drag([[260, 340], [700, 560]]);
+  await stefan.synced();
+  const his = (await stefan.objects()).filter((o) => !Object.values(added).includes(o.id) && o.text !== "Earlier");
+  expect(his.map((o) => o.type).sort()).toEqual(["connector", "note"]);
+  expect((await find(stefan, note.id))!.frame).toBe(added.f);
+  expect((his.find((o) => o.type === "connector")!.start as { id: string }).id).toBe(added.a);
+  const { left_as_it_is: left } = await agent.run<TakenBack>(["undo"]);
+  expect([...left].sort()).toEqual([
+    `${added.n}: kept, as somebody else changed its text`,
+    `${added.a}: kept, as somebody else stuck a connector to it`,
+    `${added.f}: kept, as somebody else put something into it`,
+  ].sort());
+  await expect.poll(async () => (await stefan.objects()).length).toBe(6);
+  for (const o of his) expect(await find(stefan, o.id)).toEqual(o);
+});

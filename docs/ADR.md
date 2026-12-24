@@ -124,3 +124,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J38DJX5 | [Escape selects what was written in, and a press that ends writing does what it does anywhere](adr/6J38DJX5-escape-selects-what-was-written-in-and-a-press.md) | Accepted | 2026-12-24 |
 | ADR-6J3BG09F | [An export holds all that is drawn, measured by drawing it](adr/6J3BG09F-an-export-holds-all-that-is-drawn-measured-by.md) | Accepted | 2026-12-24 |
 | ADR-6J3BVZ3D | [The server prints one address per network interface, that of the default route first](adr/6J3BVZ3D-the-server-prints-one-address-per-network.md) | Accepted | 2026-12-24 |
+| ADR-6J3C6DPN | [The agent's undo keeps an object it added once somebody else changed or used it](adr/6J3C6DPN-the-agent-s-undo-keeps-an-object-it-added-once.md) | Accepted | 2026-12-24 |
