@@ -22,8 +22,9 @@ once read, 4 MB take 90 MB.
   and a browser that stopped reading is still cut off after 8 MB of ordinary events.
 - The server reads the JSON of requests above 4 MB and applies them one at a time, over all rooms. Their bytes arrive
   before that, so a slow line holds up nobody.
-- An event goes out in pieces of 64 KB. The timeout of 30 seconds is for one write, and a slow line
-  may need longer for a whole board.
+- An event goes out in pieces of 64 KB, and the timeout of 30 seconds counts from the last byte the
+  connection took, as a slow line may need longer for a whole board. While it takes nothing, the
+  server looks once a second whether the stream has ended.
 - The body of a refused request is read and dropped, up to 100 MB, so that the answer arrives and the
   page does not take the refusal for a lost connection and send the change again.
 

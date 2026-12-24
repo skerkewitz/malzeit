@@ -1682,6 +1682,25 @@ class RoomHttpTest(unittest.TestCase):
         self.assertEqual([o["id"] for o in again.next("welcome")["objects"]], ["n", "m"])
         self.assertEqual(stefan.next("joined")["client"], "anna")
 
+    def test_a_held_writer_sees_by_itself_that_its_stream_ended(self):
+        # On Windows, shutting the connection down does not end a wait for a full connection.
+        self.rooms.stream_limit = 500000
+        room = self.create([])
+        before = set(threading.enumerate())
+        with mock.patch.object(AppHandler, "_hang_up", lambda handler: None):
+            anna = socket.socket()
+            self.addCleanup(anna.close)
+            anna.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+            anna.connect(("127.0.0.1", self.port))
+            anna.sendall(("GET /api/rooms/%s/events?client=anna&name=Anna&version=3 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n" % room).encode())
+            self.assertTrue(wait_until(lambda: "anna" in self.rooms.get(room).people))
+            (thread,) = set(threading.enumerate()) - before
+            (stream,) = self.rooms.get(room).people["anna"].streams
+            while stream.put("x" * 200000):
+                time.sleep(0.001)
+            thread.join(5)
+            self.assertFalse(thread.is_alive())
+
     @unittest.skipIf(sys.platform == "win32", "Windows takes the whole welcome into its loopback buffers at once")
     def test_a_slow_line_takes_a_large_board(self):
         # Room-server spec, "A slow line and a large board", with a bound of 100 KB for 8 MB and a

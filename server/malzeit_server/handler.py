@@ -10,6 +10,7 @@ import queue
 import re
 import socket
 import sys
+import time
 from http.server import SimpleHTTPRequestHandler
 from typing import ClassVar
 from urllib.parse import parse_qs, urlsplit
@@ -23,6 +24,7 @@ from malzeit_server.rooms import (
     REQUEST_TOO_LARGE,
     MessageError,
     Room,
+    Stream,
     decode,
     version_from_query,
 )
@@ -78,6 +80,9 @@ PIECE = 64 * 1024
 
 REFUSAL = "Malzeit-Refusal"
 """The header of a refusal that says why, for programs (ADR-6J34Q8J8)."""
+
+HELD = 1.0
+"""Seconds between two looks whether a stream ended while its connection takes nothing."""
 
 DEFAULT_PORTS = {"http": 80, "https": 443}
 
@@ -330,14 +335,28 @@ class AppHandler(SimpleHTTPRequestHandler):
                     data = ": keep-alive\n\n"
                 if data is None:
                     break
-                # In pieces: the timeout is for one write, and a slow line may take longer than that for
-                # a board. It also saves a copy of the whole event for each person.
+                # In pieces, which saves a copy of the whole event for each person.
                 for at in range(0, len(data), PIECE):
-                    self.wfile.write(data[at : at + PIECE].encode("utf-8"))
+                    self._write_piece(stream, data[at : at + PIECE].encode("utf-8"))
         except OSError:
             pass
         finally:
             room.close_stream(client, stream)
+
+    def _write_piece(self, stream: Stream, data: bytes) -> None:
+        """Writes a part of an event. Raises OSError once the connection has taken no byte for the
+        timeout, so that a slow line may take as long as it needs for a board, and within a second
+        after the stream ended: on Windows, `_hang_up` does not end a wait for a full connection."""
+        left = memoryview(data)
+        since = time.monotonic()
+        self.connection.settimeout(min(HELD, self.timeout))
+        while left:
+            try:
+                left = left[self.connection.send(left) :]
+                since = time.monotonic()
+            except socket.timeout:
+                if stream.ended or time.monotonic() - since >= self.timeout:
+                    raise
 
     def _hang_up(self) -> None:
         with contextlib.suppress(OSError):
