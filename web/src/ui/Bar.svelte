@@ -21,7 +21,7 @@
   import MoreMenu, { type MoreItem } from "./MoreMenu.svelte";
   import type { StyleAction } from "./copiedStyle";
   import StyleControls from "./StyleControls.svelte";
-  import { objectsStyle } from "./styleChoice";
+  import { barStyle } from "./styleChoice";
   import { bands, takesPlace } from "./overBoard.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { barPlace, DOTS_GAP, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
@@ -116,7 +116,7 @@
     void es;
     return engine.describe(ids);
   });
-  let style = $derived(objectsStyle(objects));
+  let style = $derived(barStyle(objects));
 
   /** The live bar acts as the inspector does, so that new objects take the style too; a pinned
    * bar changes only its own objects. */
@@ -178,19 +178,19 @@
         { label: "Paste parts of style\u2026", icon: "listChecks", keys: KEYS.chooseStyle, group: 0, run: () => onstyle("choose", ids) },
       );
     }
-    if (writable) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(writable) });
+    if (writable) items.push({ label: "Edit text", icon: "edit", keys: KEYS.edit, group: 1, run: () => engine.writeText(writable) });
     if (only?.type === "connector") {
       const { id } = only;
       items.push(
-        { label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(id) },
+        { label: "Edit text", icon: "edit", keys: KEYS.edit, group: 1, run: () => engine.writeText(id) },
         { label: "Edit text at start", icon: "edit", keys: "", group: 1, run: () => engine.writeText(id, "startText") },
         { label: "Edit text at end", icon: "edit", keys: "", group: 1, run: () => engine.writeText(id, "endText") },
       );
     }
-    if (diagram && isMindmap(diagram.source)) items.push({ label: "Edit mind map", icon: "mermaid", keys: "", group: 1, run: () => onmindmap(diagram.id) });
-    if (diagram) items.push({ label: "Edit source", icon: "code", keys: "", group: 1, run: () => oneditor(diagram.id) });
+    if (diagram && isMindmap(diagram.source)) items.push({ label: "Edit mind map", icon: "mermaid", keys: KEYS.edit, group: 1, run: () => onmindmap(diagram.id) });
+    if (diagram) items.push({ label: "Edit source", icon: "code", keys: isMindmap(diagram.source) ? "" : KEYS.edit, group: 1, run: () => oneditor(diagram.id) });
     if (diagram && !diagram.error && isFlowchart(diagram.source)) items.push({ label: "Convert to shapes", icon: "shapes", keys: "", group: 1, run: () => onconvert(diagram.id) });
-    if (frame && !frame.inner) items.push({ label: "Rename", icon: "edit", keys: KEYS.rename, group: 1, run: () => engine.writeText(frame.id) });
+    if (frame && !frame.inner) items.push({ label: "Rename", icon: "edit", keys: KEYS.edit, group: 1, run: () => engine.writeText(frame.id) });
     if (engine.hasConnected(ids)) items.push({ label: "Select connected", icon: "connected", keys: "", group: 2, run: () => engine.selectConnected(live ? undefined : ids) });
     if (info.selection.groupable) items.push({ label: "Group", icon: "group", keys: KEYS.group, group: 2, run: arrange("group") });
     if (info.selection.grouped) items.push({ label: "Ungroup", icon: "ungroup", keys: KEYS.ungroup, group: 2, run: arrange("ungroup") });
@@ -315,14 +315,14 @@
         {#if isMindmap(diagram.source)}
           <Button
             class="ui-text-btn"
-            tip={{ label: "Edit mind map", detail: "Adds, names and moves nodes on the board; a double-click does the same" }}
+            tip={{ label: "Edit mind map", key: KEYS.edit, detail: "Adds, names and moves nodes on the board; a double-click does the same" }}
             icon="mermaid"
             iconSize={14}
             text="Edit mind map"
             onclick={() => onmindmap(diagram.id)}
           />
         {/if}
-        <Button class="ui-text-btn" tip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} icon="code" iconSize={14} text="Edit source" onclick={() => oneditor(diagram.id)}>
+        <Button class="ui-text-btn" tip={{ label: "Edit source", ...(!isMindmap(diagram.source) && { key: KEYS.edit }), detail: "Opens the Mermaid editor" }} icon="code" iconSize={14} text="Edit source" onclick={() => oneditor(diagram.id)}>
           {#if diagram.error}<span class="error-dot" role="status" aria-label="The source has an error"></span>{/if}
         </Button>
       {:else if image}
@@ -340,7 +340,7 @@
         {:else}
           <Button
             class="ui-text-btn"
-            tip={{ label: "Crop", detail: "Move and scale the picture inside the box; Enter or a click outside ends it" }}
+            tip={{ label: "Crop", key: KEYS.edit, detail: "Move and scale the picture inside the box; Enter or a click outside ends it" }}
             icon="crop"
             iconSize={14}
             text="Crop"

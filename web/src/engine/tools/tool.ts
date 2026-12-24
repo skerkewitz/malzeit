@@ -79,6 +79,13 @@ export interface ToolContext {
    * only selected. Goes back to Select, with that object alone selected, unless the user keeps the
    * tool (tool-selection spec, "Back to Select after use"). */
   used(id: string | null): void;
+  /** Escape, or Enter in a field of one line, ended writing in the object `id`, whichever tool opened it: it
+   * is selected if it is still on the board, unless the user keeps a tool that selects nothing (selection
+   * spec, "What is selected after writing"). */
+  written(id: string): void;
+  /** A press at `p` on the board ended writing with the active tool, which made or changed something. Goes
+   * back to Select as `used` does, with what a click there selects. */
+  writtenUntil(p: Point): void;
   /** Asks the UI to open the editor of the diagram `id` (mermaid-diagrams and mindmap-editor
    * specs), after a double-click at `at` on the board. */
   openDiagramEditor(id: string, at?: Point): void;

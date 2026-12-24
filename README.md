@@ -118,6 +118,10 @@ the line. All three share the line's colour, a text size and the Markdown switch
 Every board is saved in the newest file format, so an older malzeit may refuse a board a newer one saved:
 0.12.0 and older do not open boards of 0.13.0. A newer malzeit opens the boards of every older one.
 
+With the Select tool, Enter opens the selected object as a double-click does: the text of a note, text, shape or connector, the
+name of a frame, the source of a diagram, a mind map, or the cropping of an image. After Escape the object is selected, so
+that Delete or a new colour goes to it. A click elsewhere ends writing too and selects what it hits, or nothing.
+
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
 proportions; a text or diagram always keeps them, and so does a shape, image or note with Keep
@@ -271,7 +275,7 @@ diagram, or in the middle when there is no room beside it. Move it by its title 
 board stays usable meanwhile: the wheel zooms, the middle button pans, and the diagram can be moved.
 Escape, Close, a click beside the diagram, another tool and most other actions, such as undo or saving,
 close the editor and keep what you typed. Click a part of the diagram, such as a box or an arrow, to put the
-cursor at its place in the source, or double-click it to open the editor there. The board redraws the diagram shortly after you stop typing. While the source
+cursor at its place in the source, or double-click it to open the editor there; Enter opens the editor of a selected diagram. The board redraws the diagram shortly after you stop typing. While the source
 has an error, the board keeps the last drawing and the editor shows Mermaid's message with the
 line. The editor numbers the lines, marks the one with the cursor and, in red, the one Mermaid's
 message names, and colours keywords, names, texts, arrows and brackets, also in a diagram inside
@@ -303,8 +307,8 @@ layout is not. Frames become subgraphs, one in another where a frame is in a fra
 shape or head Mermaid lacks, such as the cloud, becomes the nearest one. A notice says what was left
 out, for instance connectors that do not join two boxes, or pen strokes.
 
-A mind map is edited on the board, node by node, without touching its source: double-click it, or
-click Edit mind map in its quick bar. Its keys are also shown at the bottom while it is open:
+A mind map is edited on the board, node by node, without touching its source: double-click it,
+press Enter with it selected, or click Edit mind map in its quick bar. Its keys are also shown at the bottom while it is open:
 
 | Key | In the mind map editor |
 |---|---|
@@ -340,7 +344,7 @@ note; a new image keeps its proportions when resized, and Keep proportions in th
 its box take any; arrows stick to it. Its mode says how
 the picture sits in the box: Fill (new images) covers the box and cuts off what sticks out, Fit
 shows all of the picture, and Crop keeps the picture where it was put, the box a window onto it.
-Crop in the quick bar or a double-click opens cropping: the whole picture shows, dimmed outside
+Crop in the quick bar, a double-click or Enter opens cropping: the whole picture shows, dimmed outside
 the box; drag it to move it, drag its corners to scale it, Reset in the quick bar fits it into the box again, and press Enter or click elsewhere to
 end. The inspector and Details show the mode, its size, format and file size, and take a name and a
 description. A picture given only as a web address is not loaded.

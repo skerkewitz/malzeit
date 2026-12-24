@@ -187,6 +187,73 @@ describe("a room session", () => {
     expect(engine.ids).toEqual(["n", "lost", "theirs", "later"]);
   });
 
+  describe("when the connection comes back", () => {
+    const back = (transport: FakeTransport, objects: unknown[], applied: string[] = []) => {
+      transport.state("lost");
+      transport.state("open");
+      transport.deliver({ type: "welcome", seq: 9, objects, people: [anna, stefan], you: anna, applied });
+      frame();
+    };
+
+    it("tells the engine of no change when the board is the same", async () => {
+      const { engine, transport } = await join([note("n"), stroke("s")]);
+      const before = engine.boardChanges;
+      back(transport, [note("n"), sent("s")]);
+      expect(engine.boardChanges).toBe(before);
+      expect(engine.ids).toEqual(["n", "s"]);
+    });
+
+    it("tells the engine of a change when an object is another, is gone, is new or lies elsewhere in the order", async () => {
+      for (const objects of [[note("n", 5), sent("s")], [note("n")], [note("n"), sent("s"), note("m")], [sent("s"), note("n")], [note("n"), { ...sent("s"), points: encodePoints([0, 0, 10, 11]) }]]) {
+        const { engine, transport } = await join([note("n"), stroke("s")]);
+        const before = engine.boardChanges;
+        back(transport, objects);
+        expect(engine.boardChanges).toBe(before + 1);
+        expect(engine.ids).toEqual(objects.map((o) => o.id));
+      }
+    });
+
+    it("takes an object as the same that a change left with a property which says nothing", async () => {
+      const { engine, transport } = await join();
+      transport.deliver(fromStefan([{ set: "n", props: { locked: false } }]));
+      frame();
+      const before = engine.boardChanges;
+      back(transport, [{ ...note("n"), locked: false }]);
+      expect(engine.boardChanges).toBe(before);
+    });
+
+    it("tells of no change for the user's own, whether they arrived before the drop or go again, and of one for another's beside them", async () => {
+      for (const theirs of [[], [note("theirs")]]) {
+        const { engine, transport } = await join();
+        transport.hold = true;
+        engine.make({ kind: "add", items: [{ object: stroke("arrived"), index: 1 }] });
+        engine.make({ kind: "add", items: [{ object: stroke("waits"), index: 2 }] });
+        engine.move("n", { x: 10 });
+        await settle();
+        const before = engine.boardChanges;
+        back(transport, [note("n"), sent("arrived"), ...theirs], [transport.changes()[0].id as string]);
+        expect(engine.boardChanges).toBe(before + theirs.length);
+        expect(engine.ids).toEqual(["n", "arrived", ...theirs.map((o) => o.id), "waits"]);
+      }
+    });
+
+    it("still tells of a change that came just before the drop, in the same frame", async () => {
+      const { engine, transport } = await join();
+      const before = engine.boardChanges;
+      transport.deliver(fromStefan([{ add: stroke("theirs") }]));
+      back(transport, [note("n"), sent("theirs")]);
+      expect(engine.boardChanges).toBe(before + 1);
+    });
+  });
+
+  it("tells the engine of no change when someone else's does nothing, as their move of an object deleted meanwhile", async () => {
+    const { engine, transport } = await join();
+    const before = engine.boardChanges;
+    transport.deliver(fromStefan([{ set: "gone", props: { x: 20 } }]));
+    frame();
+    expect(engine.boardChanges).toBe(before);
+  });
+
   it("finishes the writing when the user leaves, and the last batch carries it with every change not yet confirmed", async () => {
     const { engine, transport, session } = await join();
     transport.hold = true;

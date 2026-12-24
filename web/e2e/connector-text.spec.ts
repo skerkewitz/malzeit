@@ -353,6 +353,72 @@ test("Drag a text at an end: the connected arrow stays as it was, and the pointe
   expect(await board.selection()).toEqual([id]);
 });
 
+test("While a text at the end of a connected arrow is open, a press and drag beside its caret or on another arrow's text bends neither", { tag: "@regression" }, async ({ board, page }) => {
+  for (const y of [260, 500]) {
+    await rect(board, 200, y);
+    await rect(board, 600, y);
+  }
+  const first = await arrow(board, 300, 300, 600, 300);
+  const second = await arrow(board, 300, 540, 600, 540);
+  await write(board, 325, 300, "one");
+  await write(board, 325, 540, "two");
+  await board.press("Escape");
+  const field = page.getByRole("textbox", { name: "Text at start" });
+  const own = await middle(board, first, "startText");
+  const other = await middle(board, second, "startText");
+  const before = [await object(board, first), await object(board, second)];
+  const seen = async () => [await object(board, first), await object(board, second)];
+
+  // On the open text itself the drag belongs to the field.
+  await page.mouse.dblclick(own.x, own.y);
+  await expect(field).toBeFocused();
+  await board.drag([[own.x, own.y], [own.x + 10, own.y - 80]]);
+  expect(await seen()).toEqual(before);
+  await expect(field).toBeFocused();
+
+  // On the text of the other arrow it ends writing and selects that arrow.
+  await page.keyboard.press("End");
+  await page.keyboard.type("s");
+  await board.drag([[other.x, other.y], [other.x + 10, other.y - 80]]);
+  await expect(field).toHaveCount(0);
+  expect(await board.selection()).toEqual([second]);
+  expect(await seen()).toEqual([{ ...before[0], startText: "ones" }, before[1]]);
+  // Now that it is selected, the same drag still changes nothing.
+  await board.drag([[other.x, other.y], [other.x + 10, other.y - 80]]);
+  expect(await seen()).toEqual([{ ...before[0], startText: "ones" }, before[1]]);
+});
+
+test("Ctrl+click on a box of an arrow ends writing in a note, and in another text of the same arrow, and ticks the box", { tag: "@regression" }, async ({ board, page }) => {
+  const id = await arrow(board, 200, 400, 800, 400);
+  await write(board, 770, 400, "- [ ] slides");
+  await board.press("n");
+  await board.click(400, 650);
+  await page.keyboard.type("hello");
+  await board.press("Escape");
+  await board.press("v");
+  const noteId = (await board.ids()).at(-1)!;
+
+  await page.mouse.dblclick(400, 650);
+  await expect(board.noteField()).toBeFocused();
+  await page.keyboard.type("!");
+  await tick(board, id, 0, "endText");
+  await expect(board.noteField()).toHaveCount(0);
+  expect((await object(board, noteId)).text).toContain("!");
+  expect(await object(board, id)).toMatchObject({ endText: "- [x] slides" });
+  // The words and the tick are two steps.
+  await board.press("Control+z");
+  expect(await object(board, id)).toMatchObject({ endText: "- [ ] slides" });
+  expect((await object(board, noteId)).text).toContain("!");
+
+  await page.mouse.dblclick(500, 400);
+  await expect(page.getByRole("textbox", { name: "Connector text" })).toBeFocused();
+  await page.keyboard.type("reads");
+  await tick(board, id, 0, "endText");
+  expect(await object(board, id)).toMatchObject({ text: "reads", endText: "- [x] slides" });
+  await board.press("Control+z");
+  expect(await object(board, id)).toMatchObject({ text: "reads", endText: "- [ ] slides" });
+});
+
 test("Drag a text at an end of a free arrow: the arrow moves as a whole", async ({ board }) => {
   const id = await arrow(board);
   await write(board, 320, 400, "one");

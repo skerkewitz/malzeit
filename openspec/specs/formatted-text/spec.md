@@ -68,7 +68,7 @@ the undo history. Objects that come from an older malzeit SHALL have it off.
 ### Requirement: Markdown for new objects
 New objects, recognized and pasted ones included, SHALL have Markdown on when the page loads. The
 switch SHALL also set what the objects made next get: notes have a setting of their own for that, and
-shapes, texts and connectors share one.
+shapes, texts and connectors share one. Picked for notes selected together with any of those, it SHALL set both.
 
 #### Scenario: Plain notes placed next
 - **WHEN** the note tool is active, the user picks Plain in the inspector and writes "**a**" in a new note
@@ -77,6 +77,10 @@ shapes, texts and connectors share one.
 #### Scenario: Plain shapes drawn next
 - **WHEN** the shape tool is active, the user picks Plain in the inspector, draws a rectangle and writes "*a*" in it
 - **THEN** the rectangle shows "*a*" as typed, and a new note still has Markdown on
+
+#### Scenario: Plain for a note and a shape
+- **WHEN** a note with Markdown on and a rectangle with it off are selected and the user picks Plain in the inspector
+- **THEN** both show their text as typed, and Plain is pressed for the note tool and for the shape tool
 
 ### Requirement: Formatting keys while writing
 While an object with Markdown on is open for writing, Ctrl+B and Ctrl+I (Cmd+B and Cmd+I on a Mac)

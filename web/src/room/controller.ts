@@ -318,7 +318,8 @@ export class RoomController {
           if (first && fit) page.engine().showAll();
           this.shortLinks = shortLinks;
           void this.askShortLink();
-          this.boardKeeper.changed();
+          // After a drop the engine says whether the board is another one.
+          if (first) this.boardKeeper.changed();
         },
         following: (following) => this.update({ following }),
         // Shared-board spec, "A change the room refuses".
