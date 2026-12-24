@@ -40,7 +40,7 @@ This is the content of the table. Ctrl is Command on macOS.
 | Alt+Shift+H, Alt+Shift+V | Distribute across, down |
 | Ctrl+Shift+C, Ctrl+Shift+V, Ctrl+Shift+Alt+V | Copy style, paste style, paste parts of style |
 | Ctrl+O, Ctrl+S, Ctrl+Shift+E | Open, save, export |
-| ? | Key overview (new) |
+| ? | Keyboard shortcuts (new) |
 
 Ctrl+Shift+D is taken and does nothing, so that the browser's bookmark dialog does not open.
 

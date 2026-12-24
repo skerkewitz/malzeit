@@ -14,9 +14,9 @@
 
 ## 3. The overview
 
-- [ ] 3.1 `KeysDialog.svelte`, `?` and All keys in the menu; a browser test for each scenario of `key-overview` and for the changed one of `page-layout`
+- [ ] 3.1 `ShortcutsDialog.svelte`, `?` and Keyboard shortcuts in the menu; a browser test for each scenario of `keyboard-shortcuts` and for the changed one of `page-layout`
 - [ ] 3.2 Look at the dialog in a wide and in a small window, and with the signs of macOS
-- [ ] 3.3 README on `?`, `docs/glossary.md` with "key overview", `docs/ui-philosophy.md` on where a new key goes, `docs/missing-features.md`; read them against the finished dialog
+- [ ] 3.3 README on `?`, `docs/glossary.md` with "keyboard shortcuts", `docs/ui-philosophy.md` on where a new key goes, `docs/missing-features.md`; read them against the finished dialog
 - [ ] 3.4 A rule in `openspec/config.yaml`: a proposal with a new key names it and checks it against the table; `openspec validate --all --strict` passes
 
 ## 4. Together

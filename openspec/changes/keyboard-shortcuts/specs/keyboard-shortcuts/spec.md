@@ -7,21 +7,21 @@ the keys really do.
 
 ## ADDED Requirements
 
-### Requirement: Open the key overview
-`?` SHALL open the key overview, a dialog with malzeit's keys, on every keyboard layout that can type it. All keys in the
-menu (see `page-layout`) SHALL open it too. Escape and Close SHALL close it and leave the board, the selection and the
+### Requirement: Open the keyboard shortcuts
+`?` SHALL open the keyboard shortcuts, a dialog with malzeit's keys, on every keyboard layout that can type it. Keyboard shortcuts in
+the menu (see `page-layout`) SHALL open it too. Escape and Close SHALL close it and leave the board, the selection and the
 tool as they were.
 
 #### Scenario: Open it with the key
 - **WHEN** a rectangle is selected and the user presses `?`, then Escape
-- **THEN** the key overview opens and closes, and the rectangle is still there and selected
+- **THEN** the dialog opens and closes, and the rectangle is still there and selected
 
 #### Scenario: Open it from the menu
-- **WHEN** the user chooses All keys in the menu
-- **THEN** the key overview is open
+- **WHEN** the user chooses Keyboard shortcuts in the menu
+- **THEN** the keyboard shortcuts are open
 
 #### Scenario: The overview in a small window
-- **WHEN** the window is 600 pixels wide and 500 high and the key overview is open
+- **WHEN** the window is 600 pixels wide and 500 high and the keyboard shortcuts are open
 - **THEN** Close is in the window, and the keys scroll
 
 ### Requirement: Where the question mark opens nothing
@@ -46,11 +46,11 @@ each with a few words on what it does, sorted by where it works. A command with 
 control, such as the arrow keys in a menu, SHALL NOT be listed.
 
 #### Scenario: Look up a key
-- **WHEN** the user opens the key overview
+- **WHEN** the user opens the keyboard shortcuts
 - **THEN** it says that `N` picks the note tool, that Ctrl+G groups, that Tab adds a sub-node in a mind map and that Ctrl+B makes text bold
 
 #### Scenario: Two keys for one command
-- **WHEN** the user looks for Redo in the key overview
+- **WHEN** the user looks for Redo in the keyboard shortcuts
 - **THEN** it shows Ctrl+Y and Ctrl+Shift+Z
 
 ### Requirement: The held keys in the overview
@@ -58,7 +58,7 @@ The overview SHALL say what Shift, Ctrl, Alt and Space do while they are held wi
 the keys of the present action while it goes on (see `key-hints`).
 
 #### Scenario: Look up Alt
-- **WHEN** the user opens the key overview
+- **WHEN** the user opens the keyboard shortcuts
 - **THEN** it says that Alt with a drag on an empty spot selects with a lasso, and that Space with a drag moves the view
 
 ### Requirement: Keys as on the user's keyboard
@@ -66,11 +66,11 @@ The overview, the menus and the tooltips SHALL write the same keys for the same 
 signs on macOS and as Ctrl, Alt and Shift elsewhere.
 
 #### Scenario: The overview agrees with the menus
-- **WHEN** the user compares the key overview with the menu, the More menu and the tooltips of the toolbar
+- **WHEN** the user compares the keyboard shortcuts with the menu, the More menu and the tooltips of the toolbar
 - **THEN** each command has the same key in all of them
 
 #### Scenario: On macOS
-- **WHEN** the key overview is open on macOS
+- **WHEN** the keyboard shortcuts are open on macOS
 - **THEN** Group shows ⌘G and Ungroup ⌘⇧G
 
 ### Requirement: One meaning at one place
