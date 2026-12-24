@@ -1,5 +1,7 @@
 // Boards of generated screens, for the benchmark (benchmark.spec.ts) and the test that the
 // board malzeit is built for fits the browser and a room (ADR-6HPH4XF4).
+import { FORMAT_VERSION } from "../src/engine/format";
+import { encodePoints } from "../src/engine/strokes";
 import type { BoardObject } from "../src/engine/types";
 
 const SCREEN = { w: 3840, h: 2160 };
@@ -80,3 +82,16 @@ export function board(screens: number, density: Density): BoardObject[] {
   return objects;
 }
 
+
+/** The text of a board file of a little more than `megabytes`, of 100 long pen strokes. */
+export function largeBoard(megabytes: number): string {
+  const count = Math.ceil((megabytes * 1024 * 1024) / 100 / 4);
+  const objects = Array.from({ length: 100 }, (_, i) => {
+    const r = random(i + 1);
+    const points: number[] = [];
+    // Steps of up to 60 units, which take two characters each way or more.
+    for (let k = 0, x = (i % 10) * 380, y = Math.floor(i / 10) * 210; k < count; k++) points.push((x += (r() - 0.5) * 120), (y += (r() - 0.5) * 120));
+    return { id: `large${i}`, type: "stroke", points: encodePoints(points), color: INK[i % INK.length], width: 3 };
+  });
+  return JSON.stringify({ malzeit: FORMAT_VERSION, objects });
+}

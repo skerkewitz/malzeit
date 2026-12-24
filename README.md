@@ -531,9 +531,11 @@ What keeps the server's memory within bounds:
 - The server holds at most 100 rooms at a time; `--max-rooms 500` sets another number. At the
   limit a new room takes the place of a room nobody is in: first a room nobody ever joined,
   the oldest, then the room that has been empty longest. A room nobody has joined yet is kept
-  for its first minute, so that whoever shared it gets in. Share fails, with the message that
-  the server has no free room, only when every room has someone in it or was made in the last
-  minute and nobody has joined it
+  for its first minute, so that whoever shared it gets in. Share fails for two reasons, and its
+  message says which: every room the server can hold has someone in it, or too many new rooms are
+  waiting for someone to join them. The second passes within a minute. It comes at the limit, when
+  one of the rooms was made in the last minute and nobody has joined it, and on a server with free
+  places too, at the 10 rooms of the next point
   ([ADR-6HRNAGTC](docs/adr/6HRNAGTC-a-room-nobody-has-joined-yet-is-kept-for-a-minute.md)).
   A room holds at most 20 MB of board and 100 MB of pictures, so 100 rooms at their limits are
   12 GB.
@@ -543,17 +545,21 @@ What keeps the server's memory within bounds:
   A script that also joins and leaves each room can still empty the server: malzeit has no
   accounts, and only access control in front of it, such as a reverse proxy with a login,
   stops that.
-- A room's board holds at most 20,000 objects, and one change at most 20,000 patches, five
-  times the large board of nine 4K screens of handwriting. The server refuses a change or a
-  new room above either, so that no one in a room holds it up with a huge change, and the
-  person sees that the board is full or too large to share. `--max-objects 50000` and
-  `--max-patches 50000` set other numbers, for a team with very large boards or a small
+- A room's board holds at most 20,000 objects, and one change at most 40,000 patches. The
+  objects are five times the large board of nine 4K screens of handwriting, and the patches are
+  enough to put one full board in place of another, as opening a file in a room does. The server
+  refuses a change or a new room above either, so that no one in a room holds it up with a huge
+  change, and the person sees that the board is full, or that the change is too large to send or
+  the board too large to share. `--max-objects 50000` and
+  `--max-patches 100000` set other numbers, for a team with very large boards or a small
   machine that wants tighter limits; each takes a whole number from 1. The browsers in a room
   learn the numbers when they join and take back a change above them without sending it.
-  Raising them leaves the 20 MB board and the 4 MB request in force: past about 200,000
-  patches a change no longer fits into one request.
+  Whoever raises `--max-objects` gives `--max-patches` twice that number, or a full board cannot be
+  opened over another. Raising them leaves the 20 MB board and the 24 MB request in force: past about
+  500,000 patches a change no longer fits into one request.
 - A browser that stops reading, such as a laptop gone to sleep, is cut off once 8 MB of events
-  wait for it. It connects again by itself when it is back and gets the board as it is then.
+  wait for it, not counting the largest of them, since one change can be as large as a board. It
+  connects again by itself when it is back and gets the board as it is then.
   While a browser on a slow line takes a large board, as many events as the board's size may
   wait behind it, so that it is not cut off over and over.
 
@@ -561,8 +567,9 @@ A reverse proxy in front of malzeit, for HTTPS or a name without a port, has to 
 event stream `/api/rooms/<uuid>/events` on as it comes, without buffering, and leave it open.
 The server sends `X-Accel-Buffering: no` with it, which nginx obeys; other proxies need
 buffering switched off for that path. A quiet stream carries a comment line every 15 seconds,
-so a read timeout of a minute is enough. Requests are up to 4 MB, which is more than nginx
-takes by default (`client_max_body_size 4m;`). The proxy has to pass on the browser's `Host`
+so a read timeout of a minute is enough. Requests are up to 24 MB, a board of 20 MB and
+some room, which is more than nginx takes by default (`client_max_body_size 24m;`). With a lower
+number, opening or sharing a large board fails. The proxy has to pass on the browser's `Host`
 with its port (nginx: `proxy_set_header Host $http_host;`, since `$host` drops a port such as
 `:8443`), and malzeit needs the proxy's name with
 `--allow-host`; without both, the server refuses the page's requests with 403. Start malzeit
@@ -652,7 +659,7 @@ to be a problem ([ADR-6HPH4VR6](docs/adr/6HPH4VR6-live-updates-stay-on-server-se
 
 | Request | What it does |
 |---|---|
-| `POST /api/rooms` with `{"objects": [...], "version": 5}` | Creates a room with that board; answers `{"id": "<uuid>"}`, or 503 when the server is at its limit and every room has someone in it |
+| `POST /api/rooms` with `{"objects": [...], "version": 5}` | Creates a room with that board; answers `{"id": "<uuid>"}`, or 503 when it has no free room; the header `Malzeit-Refusal` says why: `rooms-in-use`, or `rooms-waiting` when it helps to try again in a minute |
 | `GET /r/<uuid>` | The app's page, which then joins the room |
 | `GET /api/rooms/<uuid>/events?client=<id>&name=<name>&version=5` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left`, and `outdated` when a newer malzeit joins, after which the stream ends |
 | `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "version": 5, "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order; 403 from someone not in the room |

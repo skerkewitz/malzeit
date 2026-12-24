@@ -62,7 +62,7 @@ NO_PICTURE = {
     "nobody": "nobody in the room has it open in a browser that can draw a picture; ask your user to open the room's link (or to reload it), and try again",
     "no-answer": "no open malzeit tab in the room drew the picture in time; ask your user to bring theirs to the front, and try again",
 }
-MAX_COMMAND = 8 * 1024 * 1024
+MAX_COMMAND = 32 * 1024 * 1024
 """The largest command in bytes: above the largest request a room takes."""
 
 # A room is on this machine or in the network, never behind the proxy for the internet.

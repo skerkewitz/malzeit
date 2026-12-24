@@ -77,7 +77,7 @@ def _count(text: str) -> int:
 def _limit(text: str) -> int:
     """The value of --max-objects and --max-patches: a whole number from 1 up to the largest a
     browser reads exactly, as the welcome hands it to the browsers (room-server spec, "Options for
-    the board limits"). Above about 200,000 the 4 MB request and the 20 MB board decide first."""
+    the board limits"). Above about 500,000 the 24 MB request and the 20 MB board decide first."""
     try:
         count = int(text)
     except ValueError:

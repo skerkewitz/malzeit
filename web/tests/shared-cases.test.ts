@@ -92,7 +92,7 @@ describe("the changes in testdata/rooms/changes/", () => {
     const limits = { ...DEFAULT_LIMITS, ...c.limits };
     const objects = c.board.map(checkedObject).filter((o): o is BoardObject => o !== null);
     for (const change of c.changes) {
-      expect(exceedsLimits(objects, change.patches, limits)).toBe(change.refused === 413);
+      expect(exceedsLimits(objects, change.patches, limits) !== null).toBe(change.refused === 413);
       if (change.refused === undefined) applyPatches(objects, drawablePatches(objects, change.patches));
     }
   });

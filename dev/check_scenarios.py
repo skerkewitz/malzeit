@@ -57,6 +57,7 @@ ELSEWHERE = {
     "At the limit": "web/tests/zoomSteps.test.ts",
     "Between two steps": "web/tests/zoomSteps.test.ts",
     "Default settings": "web/tests/smoothing.test.ts, the pen defaults",
+    "Dragging a whole large board": "web/tests/session.test.ts, work in progress as large as a board",
     "Link for colleagues": "web/tests/room-links.test.ts; the browser tests open the server at 127.0.0.1 only",
     "Nine screens of handwriting": "web/tests/big-board.test.ts, kept by the browser and within the limits of a room",
     "Nothing new on the board": "web/tests/format.test.ts, every board in this version; that malzeit 0.2.0 refuses it is 0.2.0's code",

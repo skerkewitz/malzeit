@@ -6,6 +6,7 @@ import functools
 import os
 import socket
 import socketserver
+import threading
 import time
 from http.server import ThreadingHTTPServer
 
@@ -42,6 +43,9 @@ class AppServer(ThreadingHTTPServer):
         self.build = read_build(app_dir)
         self.sweep_interval = sweep_interval
         self._sweep_at = time.monotonic() + sweep_interval
+        # Held while a large request is read as JSON and applied (LARGE_REQUEST in rooms.py). Taken
+        # before every other lock.
+        self.large_requests = threading.Lock()
         handler = functools.partial(AppHandler, directory=app_dir)
         super().__init__(address, handler)
 

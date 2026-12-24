@@ -214,7 +214,7 @@ class StartTest(unittest.TestCase):
         server = cli.start(args, io.StringIO(), quiet=True)
         try:
             self.assertEqual((server.rooms.expiry, server.rooms.max_rooms), (24 * 3600, 100))
-            self.assertEqual((server.rooms.max_objects, server.rooms.max_patches), (20_000, 20_000))
+            self.assertEqual((server.rooms.max_objects, server.rooms.max_patches), (20_000, 40_000))
         finally:
             server.server_close()
         args = cli.parse_args(

@@ -2,6 +2,7 @@
 // opening a file in a room, pointers and following (shared-board, undo-history, board-files
 // and presence specs).
 import { expect, test, type Person } from "./room";
+import { largeBoard } from "./boards";
 import { dragFiles, dropLine } from "./files";
 import { kindOf } from "./fixtures";
 import type { People } from "./room";
@@ -473,7 +474,7 @@ test("Pasting into a full board: a refused change is taken back and a message sa
   // The server's answer when the board would hold more than 20,000 objects.
   await stefan.page.route(`**/api/rooms/${id}/messages`, (route) =>
     route.request().postData()?.includes('"type":"change"')
-      ? route.fulfill({ status: 413, body: "the board would hold more than 20000 objects" })
+      ? route.fulfill({ status: 413, headers: { "Malzeit-Refusal": "too-many-objects" }, body: "the board would hold more than 20000 objects" })
       : route.continue(),
   );
   await stefan.press("r");
@@ -486,6 +487,56 @@ test("Pasting into a full board: a refused change is taken back and a message sa
   await stefan.press("l");
   await stefan.drag([[300, 500], [500, 550]]);
   await expect.poll(async () => (await anna.objects()).map(kindOf)).toEqual(["line"]);
+});
+
+test("A change too large to send; A refusal that names no reason: a message says so, and not that the board is full", async ({ people }) => {
+  const stefan = await people.open("Stefan");
+  const link = await stefan.share();
+  const messages = `**/api/rooms/${new URL(link).pathname.slice(3)}/messages`;
+  const alert = stefan.page.getByRole("alert");
+  // The server's answer to a request above its limit, and that of a proxy in front of it, which knows
+  // nothing of rooms.
+  for (const [headers, says] of [
+    [{ "Malzeit-Refusal": "request-too-large" }, "Your last change is too large to send to the room, so it was taken back."],
+    [{}, "The server did not take your last change, so it was taken back."],
+  ] as const) {
+    await stefan.page.route(messages, (route) => (route.request().postData()?.includes('"type":"change"') ? route.fulfill({ status: 413, headers, body: "" }) : route.continue()));
+    await stefan.press("r");
+    await stefan.drag([[300, 300], [500, 420]]);
+    await expect(alert).toContainText(says);
+    await expect.poll(async () => (await stefan.objects()).length).toBe(0);
+    await stefan.page.unroute(messages);
+  }
+});
+
+test("Open a board of 5 MB: everyone gets it as one change that one undo takes back, and nobody loses the connection", async ({ people }) => {
+  const { stefan, anna } = await pair(people);
+  await stefan.press("p");
+  await stefan.drag([[200, 500], [300, 550]]);
+  await expect.poll(() => types(anna)).toEqual(["stroke"]);
+  const states: string[] = [];
+  for (const person of [stefan, anna]) {
+    await person.page.exposeFunction("said", (text: string) => states.push(text));
+    await person.page.evaluate(() => {
+      const said = (window as unknown as { said(text: string): void }).said;
+      new MutationObserver(() => {
+        for (const e of document.querySelectorAll("[role=status], [role=alert]")) said(e.textContent ?? "");
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+  }
+  const content = largeBoard(5);
+  expect(content.length).toBeGreaterThan(5 * 1024 * 1024);
+  const [chooser] = await Promise.all([anna.page.waitForEvent("filechooser"), anna.frame().then(() => anna.menu("Open"))]);
+  await chooser.setFiles({ name: "large.malzeit", mimeType: "application/octet-stream", buffer: Buffer.from(content) });
+  await anna.page.getByRole("button", { name: "Replace" }).click();
+  // Counted in the page: its millions of points need not come here on every try.
+  const count = () => stefan.page.evaluate(() => (window as unknown as { malzeit: { objects(): unknown[] } }).malzeit.objects().length);
+  await expect.poll(count, { timeout: 15000 }).toBe(100);
+  await anna.synced();
+  await anna.press("Control+z");
+  await expect.poll(count, { timeout: 15000 }).toBe(1);
+  await anna.synced();
+  expect(states.filter((text) => /lost|taken back/.test(text))).toEqual([]);
 });
 
 test.describe("two people writing in one text", () => {

@@ -106,14 +106,17 @@ async function joined() {
 const opened: RoomController[] = [];
 /** The status with which the server answers the request for a new room. */
 let createStatus = 200;
+/** The reason it names. */
+let createReason: string | null = null;
 
 beforeEach(() => {
   createStatus = 200;
+  createReason = null;
   vi.stubGlobal("requestAnimationFrame", () => 1);
   vi.stubGlobal("cancelAnimationFrame", () => {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem() {}, removeItem() {} });
   vi.stubGlobal("fetch", async (url: string) => {
-    if (url === "/api/rooms") return new Response(JSON.stringify({ id: NEW_ID }), { status: createStatus });
+    if (url === "/api/rooms") return new Response(JSON.stringify({ id: NEW_ID }), { status: createStatus, headers: createReason ? { "Malzeit-Refusal": createReason } : {} });
     if (url.endsWith("/short-link")) return new Response(JSON.stringify({ link: "https://is.gd/x0wJWF" }));
     throw new Error(`unexpected request: ${url}`);
   });
@@ -151,12 +154,17 @@ describe("at the own board", () => {
   it("stays there and says why when the server makes no room", async () => {
     const { page, rooms, engine } = open("/");
     engine.load([note("mine")]);
-    for (const status of [503, 413, 500]) {
+    // Without a reason of the server's, a 503 is a proxy's: nothing is known about the rooms.
+    for (const [status, reason] of [[503, "rooms-in-use"], [503, "rooms-waiting"], [503, null], [413, "board-too-large"], [413, null], [500, null]] as const) {
       createStatus = status;
+      createReason = reason;
       await rooms.share();
     }
     expect(page.said).toEqual([
       "The server has no free room: every room it can hold is in use. The board was not shared.",
+      "The server has no free room right now: too many new rooms are waiting to be joined. The board was not shared. Try again in a minute.",
+      "The server could not start a room.",
+      "The board is too large to share.",
       "The board is too large to share.",
       "The server could not start a room.",
     ]);
@@ -232,6 +240,21 @@ describe("in a room", () => {
     expect(rooms.state.phase).toBe("own");
     expect(engine.ids).toEqual(["own"]);
     expect(page.said).toHaveLength(1);
+  });
+
+  it("says why a change was taken back, by the server's reason and not by the status", async () => {
+    const { page, engine, transport } = await joined();
+    transport.failWith = 413;
+    for (const reason of ["request-too-large", "too-many-patches", "board-too-large", "too-many-objects", null, "something new"]) {
+      transport.reason = reason;
+      engine.make({ kind: "add", items: [{ object: note(`big ${page.said.length}`), index: 1 }] });
+      await settle();
+      await settle();
+    }
+    const tooLarge = "Your last change is too large to send to the room, so it was taken back.";
+    const full = "The board in this room is full, so your last change was taken back.";
+    const other = "The server did not take your last change, so it was taken back.";
+    expect(page.said).toEqual([tooLarge, tooLarge, full, full, other, other]);
   });
 
   it("asks for the short link once the server says it gives them", async () => {

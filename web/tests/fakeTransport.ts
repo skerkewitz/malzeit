@@ -7,6 +7,8 @@ export class FakeTransport implements Transport {
   /** The batch of sendLast, once the user left. */
   last: Outgoing[] | null = null;
   failWith: number | null = null;
+  /** The reason the server names with `failWith`. */
+  reason: string | null = null;
   /** While set, a batch sent never gets an answer, as on a slow network. */
   hold = false;
   private message: (m: Incoming) => void = () => {};
@@ -14,7 +16,7 @@ export class FakeTransport implements Transport {
   async send(messages: Outgoing[]) {
     this.batches.push(messages);
     if (this.hold) await new Promise(() => {});
-    if (this.failWith !== null) throw new SendError(this.failWith);
+    if (this.failWith !== null) throw new SendError(this.failWith, this.reason);
   }
   sendLast(messages: Outgoing[]) {
     this.batches.push(messages);

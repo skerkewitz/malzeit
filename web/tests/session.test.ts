@@ -3,7 +3,7 @@ import type { Engine } from "../src/engine";
 import type { Patch } from "../src/engine/patch";
 import type { BoardObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
-import { DEFAULT_LIMITS, drawablePatches, exceedsLimits, limitsOf, RoomSession } from "../src/room/session";
+import { DEFAULT_LIMITS, drawablePatches, exceedsLimits, limitsOf, MAX_PROGRESS, RoomSession } from "../src/room/session";
 import { encodePoints } from "../src/engine/strokes";
 import { SendError, type Incoming } from "../src/room/transport";
 import { FakeEngine } from "./fakeEngine";
@@ -65,11 +65,11 @@ async function join(objects: BoardObject[] = [note("n")], pictures = new FakePic
   const engine = new FakeEngine();
   const transport = new FakeTransport();
   const refusedPictures: number[] = [];
-  const refused: number[] = [];
+  const refused: (string | null)[] = [];
   const session = new RoomSession(
     engine as unknown as Engine,
     transport,
-    { people() {}, state() {}, welcomed() {}, following() {}, refused: (status) => refused.push(status), refusedPicture: (status) => refusedPictures.push(status) },
+    { people() {}, state() {}, welcomed() {}, following() {}, refused: (reason) => refused.push(reason), refusedPicture: (status) => refusedPictures.push(status) },
     "anna",
     pictures,
   );
@@ -203,14 +203,40 @@ describe("a room session", () => {
     ]);
   });
 
-  it("takes back a change the server refuses", async () => {
-    const { engine, transport } = await join();
+  it("takes back a change the server refuses, and hands on its reason", async () => {
+    const { engine, transport, refused } = await join();
     transport.failWith = 413;
+    transport.reason = "request-too-large";
     engine.make({ kind: "add", items: [{ object: stroke("big"), index: 1 }] });
     await settle();
     await settle();
     frame();
     expect(engine.ids).toEqual(["n"]);
+    expect(refused).toEqual(["request-too-large"]);
+  });
+
+  it("takes back a change with more patches than the room takes, for that reason", async () => {
+    const { engine, transport, refused } = await join([note("a"), note("b")], new FakePictures(), { objects: 3, patches: 2 });
+    engine.make({ kind: "batch", ops: [{ kind: "remove", items: [{ object: note("a"), index: 0 }, { object: note("b"), index: 1 }] }, { kind: "add", items: [{ object: note("x"), index: 0 }] }] });
+    await settle();
+    frame();
+    expect(engine.ids).toEqual(["a", "b"]);
+    expect(refused).toEqual(["too-many-patches"]);
+    expect(transport.changes()).toHaveLength(0);
+  });
+
+  it("does not send work in progress as large as a board", async () => {
+    const { engine, transport } = await join();
+    const progress = () => transport.batches.flat().filter((m) => m.type === "progress");
+    engine.progress = () => ({ objects: [{ ...note("n"), text: "x".repeat(MAX_PROGRESS) } as BoardObject], hidden: [] });
+    engine.make({ kind: "add", items: [{ object: note("a"), index: 1 }] });
+    await settle();
+    expect(transport.changes()).toHaveLength(1);
+    expect(progress().map((m) => m.objects)).not.toContainEqual([expect.objectContaining({ id: "n" })]);
+    engine.progress = () => ({ objects: [note("n")], hidden: [] });
+    engine.make({ kind: "add", items: [{ object: note("b"), index: 2 }] });
+    await settle();
+    expect(progress().at(-1)!.objects).toEqual([expect.objectContaining({ id: "n" })]);
   });
 
   it("takes back a change over the limits the welcome names without sending it, and sends one within them", async () => {
@@ -219,7 +245,7 @@ describe("a room session", () => {
     await settle();
     frame();
     expect(engine.ids).toEqual(["a", "b"]);
-    expect(refused).toEqual([413]);
+    expect(refused).toEqual(["too-many-objects"]);
     expect(transport.changes()).toHaveLength(0);
     engine.make({ kind: "add", items: [{ object: note("x"), index: 2 }] });
     await settle();
@@ -231,7 +257,7 @@ describe("a room session", () => {
     await settle();
     frame();
     expect(engine.ids).toEqual(["a", "b", "x"]);
-    expect(refused).toEqual([413, 413]);
+    expect(refused).toEqual(["too-many-objects", "too-many-objects"]);
     expect(transport.changes()).toHaveLength(1);
   });
 
@@ -250,7 +276,7 @@ describe("a room session", () => {
     engine.make({ kind: "add", items: [{ object: note("x"), index: board.length }] });
     await settle();
     expect(transport.changes()).toHaveLength(0);
-    expect(refused).toEqual([413]);
+    expect(refused).toEqual(["too-many-objects"]);
   });
 
   it("stops when the room says it uses a newer malzeit, and leaves the board as it is", async () => {
@@ -453,7 +479,7 @@ describe("drawablePatches", () => {
 
 describe("the limits of a room", () => {
   it("are read from the welcome, each falling back to the default when it is not a whole number from 1", () => {
-    expect(DEFAULT_LIMITS).toEqual({ objects: 20_000, patches: 20_000 });
+    expect(DEFAULT_LIMITS).toEqual({ objects: 20_000, patches: 40_000 });
     expect(limitsOf({ objects: 5, patches: 7 })).toEqual({ objects: 5, patches: 7 });
     expect(limitsOf(undefined)).toEqual(DEFAULT_LIMITS);
     expect(limitsOf({ objects: 0, patches: 1.5 })).toEqual(DEFAULT_LIMITS);
@@ -464,11 +490,11 @@ describe("the limits of a room", () => {
   it("count the patches of a change and the objects after it, not on the way", () => {
     const limits = { objects: 2, patches: 3 };
     const board = [note("a"), note("b")];
-    expect(exceedsLimits(board, [{ add: note("c") }], limits)).toBe(true);
-    expect(exceedsLimits(board, [{ remove: "a" }, { add: note("c") }], limits)).toBe(false);
-    expect(exceedsLimits(board, [{ add: note("c") }, { remove: "c" }], limits)).toBe(false);
-    expect(exceedsLimits(board, [{ add: note("a", 5) }], limits)).toBe(false);
-    expect(exceedsLimits(board, Array.from({ length: 4 }, () => ({ remove: "zz" })), limits)).toBe(true);
+    expect(exceedsLimits(board, [{ add: note("c") }], limits)).toBe("too-many-objects");
+    expect(exceedsLimits(board, [{ remove: "a" }, { add: note("c") }], limits)).toBeNull();
+    expect(exceedsLimits(board, [{ add: note("c") }, { remove: "c" }], limits)).toBeNull();
+    expect(exceedsLimits(board, [{ add: note("a", 5) }], limits)).toBeNull();
+    expect(exceedsLimits(board, Array.from({ length: 4 }, () => ({ remove: "zz" })), limits)).toBe("too-many-patches");
     expect(board).toEqual([note("a"), note("b")]);
   });
 });
