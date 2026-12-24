@@ -39,7 +39,7 @@ function open(path: string) {
   const engine = new PageEngine();
   const transports: FakeTransport[] = [];
   const log: string[] = [];
-  const keeper = (name: string) => ({ changed() {}, detailsChanged() {}, viewChanged() {}, flush: () => void log.push(`flush ${name}`), claim: () => void log.push(`claim ${name}`) });
+  const keeper = (name: string) => ({ changed: () => void log.push(`changed ${name}`), detailsChanged() {}, viewChanged() {}, flush: () => void log.push(`flush ${name}`), claim: () => void log.push(`claim ${name}`) });
   const page = {
     engine,
     transports,
@@ -125,6 +125,14 @@ beforeEach(() => {
 afterEach(() => {
   for (const rooms of opened.splice(0)) rooms.stop();
   vi.unstubAllGlobals();
+});
+
+it("keeps the room's board when it comes first, and leaves it to the engine to say whether it changed after a drop", async () => {
+  const { page } = await joined();
+  const written = () => page.log.filter((entry) => entry === `changed ${ID}`).length;
+  expect(written()).toBe(1);
+  welcome(page);
+  expect(written()).toBe(1);
 });
 
 describe("at the own board", () => {

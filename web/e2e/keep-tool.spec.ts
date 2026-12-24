@@ -49,18 +49,20 @@ test("Word for a new arrow: drawn between two rectangles, it takes its word from
 });
 
 test("A note, then Select: a note and a text, with Escape or a press beside them", async ({ board, page }) => {
-  for (const [key, x, end] of [
-    ["n", 200, () => board.press("Escape")],
-    ["n", 500, () => board.click(800, 600)],
-    ["t", 200, () => board.press("Escape")],
-    ["t", 500, () => board.click(800, 600)],
+  for (const [key, x, end, selected] of [
+    ["n", 200, () => board.press("Escape"), 1],
+    ["n", 500, () => board.click(800, 600), 0],
+    ["t", 200, () => board.press("Escape"), 1],
+    ["t", 500, () => board.click(800, 600), 0],
   ] as const) {
     await board.press(key);
     await board.click(x, key === "n" ? 250 : 500);
     await page.keyboard.type("hello");
     expect(await board.tool()).toBe(key === "n" ? "Note" : "Text");
     await end();
-    await backToSelect(board);
+    if (selected) await backToSelect(board);
+    expect(await board.tool()).toBe("Select");
+    expect(await board.selection()).toHaveLength(selected);
   }
   expect((await board.objects()).map((o) => o.text)).toEqual(["hello", "hello", "hello", "hello"]);
 });

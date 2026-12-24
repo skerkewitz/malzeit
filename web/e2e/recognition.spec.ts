@@ -1,6 +1,7 @@
 // Live shape recognition: the switch, which strokes become which shape, arrows from two
 // strokes, sticking ends and undo (shape-recognition spec).
 import { expect, test, type Board, type BoardObject, kindOf } from "./fixtures";
+import { openFile } from "./files";
 
 /** Corner points with a little wobble between them, as a mouse draws them. */
 function wobbly(corners: [number, number][], seed = 1): [number, number][] {
@@ -299,6 +300,18 @@ test.describe("tidy up", () => {
     await board.press("v");
     await board.press("Control+a");
     await expect(inspector(board).getByRole("button", { name: "Tidy up" })).toBeVisible();
+  });
+
+  test("Strokes and a diagram selected: Tidy up shows with the looks, and leaves the diagram", async ({ board }) => {
+    const box = { id: "box", type: "stroke", points: wobbly(BOX).flat(), color: "#1e1e1e", width: 3 };
+    const diagram = { id: "m", type: "mermaid", x: 600, y: 300, w: 200, h: 100, source: "flowchart LR\n  A --> B" };
+    await openFile(board, "b.malzeit", JSON.stringify({ malzeit: 1, objects: [box, diagram] }));
+    await expect.poll(() => types(board)).toEqual(["stroke", "mermaid"]);
+    await board.press("v");
+    await board.press("Control+a");
+    await expect(inspector(board).getByRole("group", { name: "Look" })).toBeVisible();
+    await inspector(board).getByRole("button", { name: "Tidy up" }).click();
+    expect(await types(board)).toEqual(["rect", "mermaid"]);
   });
 
   test("Tidy up a sketch: the box and circle become shapes, the word stays, all selected", async ({ board }) => {

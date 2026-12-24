@@ -85,6 +85,55 @@ test("the colour of a text beside a shape is with the outline, and Text says so"
   expect((await board.objects()).map((o) => o.color)).toEqual([RED, RED]);
 });
 
+test("A loose text beside a shape with text: the shape's text colour, and a line for the loose text", async ({ board }) => {
+  await open(board, shape("a", 100, { text: "API" }), TEXT);
+  expect((await groups(board)).at(-1)).toEqual(["Text", "Colour", "", "Size", "Font", "Width", "Align", "Fit", "Format"]);
+  await expect(board.inspector().getByText("Other texts as the outline", { exact: true })).toBeVisible();
+  await board.style("White text").click();
+  expect(await board.objects()).toMatchObject([{ textColor: "#ffffff" }, { color: BLACK }]);
+});
+
+test("A note and a shape together; Plain for a note and a shape: all but the line colour and the width, for the objects that have it", async ({ board }) => {
+  await open(board, { ...NOTE, font: "sans", markdown: true }, shape("a", 400, { text: "API", font: "serif" }));
+  expect(await groups(board)).toEqual([[...SHAPE, "Corners", "Size"], ["Fill"], ["Outline"], ["Text", "Colour", "Size", "Font", "Align", "Fit", "Format"]]);
+  const pressed = (name: string) => board.inspector().getByRole("group", { name, exact: true }).locator('[aria-pressed="true"]');
+  await expect(pressed("Font")).toHaveCount(0);
+  await expect(pressed("Text format")).toHaveCount(0);
+  await expect(board.widthField()).toHaveCount(0);
+  await board.style("Mono font").click();
+  await board.style("Plain").click();
+  await board.style("Light blue").click();
+  const [note, rect] = await board.objects();
+  expect(note).toMatchObject({ font: "mono", color: "#ffec99" });
+  expect(rect).toMatchObject({ font: "mono", color: BLACK, fill: "#d0ebff" });
+  for (const o of [note, rect]) expect(o.markdown ?? false).toBe(false);
+  await expect(pressed("Font")).toHaveAccessibleName("Mono font");
+  // Plain is now for new notes and for new shapes.
+  for (const key of ["n", "r"]) {
+    await board.press(key);
+    await expect(board.style("Plain")).toHaveAttribute("aria-pressed", "true");
+  }
+});
+
+test("A note and an image together: the note colours change the note", async ({ board }) => {
+  await pastePicture(board, "screenshot", 120, 80, 600, 300);
+  await board.press("n");
+  await board.click(200, 600);
+  await board.press("Escape");
+  await board.press("v");
+  await board.press("Control+a");
+  await board.style("Pink").click();
+  expect((await board.objects()).find((o) => o.type === "note")).toMatchObject({ color: "#fcc2d7" });
+  await expect(board.quickBar().getByRole("button", { name: "Pink", exact: true })).toHaveCount(0);
+});
+
+test("a grouped note and shape show no hint below their settings", { tag: "@regression" }, async ({ board }) => {
+  await open(board, NOTE, shape("a", 400));
+  await board.press("Control+g");
+  await expect(board.style("Sans font")).toBeVisible();
+  await expect(board.inspector().getByText("Select a Mermaid diagram to see")).toHaveCount(0);
+});
+
 test("A collapsed group stays collapsed: for the next object and after a reload", async ({ board, page }) => {
   await open(board, shape("a", 100), shape("b", 400));
   await pick(board, "a");

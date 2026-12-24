@@ -101,6 +101,12 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
     used(id) {
       opened.push(`used ${id}`);
     },
+    written(id) {
+      opened.push(`written ${id}`);
+    },
+    writtenUntil(p) {
+      opened.push(`written until ${p.x} ${p.y}`);
+    },
     openLink(href) {
       opened.push(`link ${href}`);
     },

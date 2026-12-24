@@ -141,12 +141,17 @@ export class SelectTool implements Tool {
   down(p: Point, e: PointerEvent): void {
     this.ticked = false;
     this.newCorner = null;
-    const press = this.pressAt(p, { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
+    const held = { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey };
+    let press = this.pressAt(p, held);
+    if (this.writing && press.kind !== "dot") {
+      // Ends writing, which can change the object, and does what it does then (selection spec, "What is
+      // selected after writing").
+      this.finish();
+      press = this.pressAt(p, held);
+    }
     if (press.kind === "ends") {
-      // A press beside the menu leaves the connector's end loose, and one while writing only
-      // finishes the text or note.
-      if (this.connecting.waitingAt()) this.connecting.choose(null);
-      else this.finish();
+      // A press beside the menu leaves the connector's end loose.
+      this.connecting.choose(null);
       this.drag = { kind: "swallowed" };
       return;
     }
@@ -511,7 +516,7 @@ export class SelectTool implements Tool {
     if (this.connecting.waitingAt()) return { kind: "ends" };
     const source = held.shift ? null : this.dotted();
     const dot = source && dotAt(source, p, this.ctx.view().zoom);
-    if (this.writing) return source && dot ? { kind: "dot", source, side: dot.side } : { kind: "ends" };
+    if (this.writing && source && dot) return { kind: "dot", source, side: dot.side };
     if (this.cropping.id !== null) {
       const drag = this.cropping.image() && (this.handleAt(p, held.shift) ?? this.cropping.grab(p));
       if (drag) return { kind: "handle", drag };
@@ -698,6 +703,12 @@ export class SelectTool implements Tool {
     this.writing = this.ctx.openShapeText(id);
   }
 
+  /** Selects what a click at `p` does, a locked object included; nothing on the empty board. */
+  pick(p: Point): void {
+    const target = this.objectAt(p) ?? this.objectAt(p, undefined, true);
+    this.selectOnly(target ? this.unitOf(target) : new Set());
+  }
+
   viewChanged(): void {
     this.writing?.viewChanged?.();
   }
@@ -805,7 +816,7 @@ export class SelectTool implements Tool {
     this.ctx.selectionChanged();
   }
 
-  /** The topmost object under `p` that `wanted` accepts, hit as by the eraser, a frame also at its
+  /** The topmost object under `p` that `wanted` accepts, the one being written in included, hit as by the eraser, a frame also at its
    * title; a locked one only
    * with `locked`. One that `also` accepts counts as hit too. */
   private objectAt(p: Point, wanted: (o: BoardObject) => boolean = () => true, locked = false, also: (o: BoardObject) => boolean = () => false): BoardObject | null {
@@ -818,7 +829,7 @@ export class SelectTool implements Tool {
     const onIt = (o: BoardObject) => hits(o, p.x, p.y, reach, this.ctx.measure) || (isFrame(o) && !inner.has(o.id) && onTitle(o, p.x, p.y, this.ctx.measure, zoom));
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
-      if (wanted(o) && (locked || !groups.locked(o.id)) && !this.ctx.editing.has(o.id) && (onIt(o) || also(o))) return o;
+      if (wanted(o) && (locked || !groups.locked(o.id)) && (this.writing || !this.ctx.editing.has(o.id)) && (onIt(o) || also(o))) return o;
     }
     return null;
   }

@@ -218,7 +218,7 @@ coding agent. A diagram saved without a look SHALL be Plain, as it was before lo
 
 ### Requirement: Source editor panel
 The source editor SHALL open from the inspector's button, by double-clicking a diagram that is no
-mind map, and on inserting one. It SHALL hold the source with the cursor in it, show the error line,
+mind map, by Enter on it, and on inserting one. It SHALL hold the source with the cursor in it, show the error line,
 and be movable by its title bar and resizable. Its Close button, Escape, a click on the board beside
 the diagram and picking a tool, also the active one, SHALL close it. Only one editor SHALL be open at
 a time; a double-click on another diagram SHALL switch to that one.

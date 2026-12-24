@@ -120,4 +120,5 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J36864M | [A tab's name and saved state are kept only while its board is the one the browser keeps](adr/6J36864M-a-tab-s-name-and-saved-state-are-kept-only-while.md) | Accepted | 2026-12-24 |
 | ADR-6J37SAJG | [A Mermaid source that is too long stays in the page until it fits or is discarded](adr/6J37SAJG-a-mermaid-source-that-is-too-long-stays-in-the.md) | Accepted | 2026-12-24 |
 | ADR-6J37SARZ | [Signs written by name are looked up in Mermaid's own table, and a renamed node keeps what was not touched](adr/6J37SARZ-signs-written-by-name-are-looked-up-in-mermaid-s.md) | Accepted | 2026-12-24 |
+| ADR-6J38DJX5 | [Escape selects what was written in, and a press that ends writing does what it does anywhere](adr/6J38DJX5-escape-selects-what-was-written-in-and-a-press.md) | Accepted | 2026-12-24 |
 | ADR-6J3BG09F | [An export holds all that is drawn, measured by drawing it](adr/6J3BG09F-an-export-holds-all-that-is-drawn-measured-by.md) | Accepted | 2026-12-24 |

@@ -177,7 +177,7 @@ crop SHALL be saved with the board and shared in a room.
 - **THEN** the picture stays where it was on the board, and less of it shows
 
 ### Requirement: Cropping
-Crop in the image's quick bar, a double-click on the image, or choosing Crop as its mode SHALL
+Crop in the image's quick bar, a double-click on the image, Enter with only it selected, or choosing Crop as its mode SHALL
 open cropping from what the image showed. While cropping, the whole picture SHALL show,
 dimmed outside the box. A drag on the picture SHALL move it, a drag on its corner SHALL scale
 it with its proportions, and Reset SHALL fit it into the box as Fit does. Enter, Escape or a

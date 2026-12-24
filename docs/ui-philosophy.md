@@ -87,7 +87,7 @@ as it is. `M` adds a flowchart at once, since a key that is learned should not o
 A choice of one value out of a few in the quick bar, such as the shape kind, the fill or the line
 colour, is a button that opens a small panel below it (above it when there is no room below) and
 closes after the pick. A colour's panel is the palette: rows of six colours, the ones used
-last, Custom… for the picker and Edit palette… for the names; both take the palette's place. A pick from the palette is one
+last that the palette does not have, Custom… for the picker and Edit palette… for the names; both take the palette's place. A pick from the palette is one
 click. The picker stays open for several tries, the board follows, and closing it makes one change
 of them. The loupe is in the picker, beside the hex value, since it is one more way to find a colour there. "+" is below the values, because a colour is found first and
 kept then. Where a few colours stand side by side, one more button after them opens the same palette;
@@ -116,6 +116,10 @@ during a drag, Enter, Backspace and Escape for a polygon. The line names only ke
 worth reading when it appears. A held key looks pressed and its words are underlined, and nothing moves. The tool or drag that
 reads a key brings its words along (ADR-6J149YDE), so a new key is not listed anywhere else. The line lies below all controls and takes
 no press. Key hints in the menu switches it off, which people do once they know the keys.
+
+**Enter opens, Escape goes back to the object.** Enter does what a double-click does on the one selected object, and every control that opens
+the same shows the key. Escape ends writing, cropping and the editors of diagrams with the object selected; a press on the board ends them and does what it always
+does (ADR-6J38DJX5).
 
 **Fingers move the view, and a phone is for looking.** A finger on the board pans and two zoom, whatever tool is
 active; they never change anything (ADR-6J0Z7ER7). Where a finger is the main input, as on phones and tablets,
@@ -196,7 +200,9 @@ selection and every tool, so that a setting is always looked for in the same pla
 
 The heading says what a setting is about, so its label is short: Colour under Text, not Text colour. Shapes
 and connectors selected together have one group Outline and line, because one colour and one width are for
-both. A text that has its colour from the outline or the line says so in its own group. A group can be collapsed, and its
+both. A text that has its colour from the outline or the line says so in its own group. With objects of different
+kinds selected, a setting shows when one of them has it and changes only those that do. The exception is a note beside lines,
+shapes or texts: there the line colour, the width and the note colours are left out, as in the quick bar. A group can be collapsed, and its
 heading then shows its values; that is the only way a setting is hidden, and nothing is until the
 user collapses it. A group of one row has its heading as the row's label and does not collapse. A new setting
 goes into the group of what it changes, after the row it belongs to: one entry in the list `rows` of
@@ -246,7 +252,7 @@ key: both take apart what holds the objects together and leave the objects.
 **An image's mode is a detail, cropping is on the bar.** Fill, Fit and Crop are three buttons at
 the top of the image's details, in the Details popover and in the inspector: the mode is chosen
 seldom. Cropping a screenshot down to what matters happens often in a call, so Crop also stands
-in the image's quick bar beside Details, and a double-click on the image opens it as one opens a
+in the image's quick bar beside Details, and a double-click on the image or Enter opens it as one opens a
 text. Cropping happens on the board itself, with no panel of its own; while it is open, Reset
 takes Crop's place in the bar, and Enter, Escape or a click elsewhere ends it. The line at the bottom
 names the two keys, also with the key hints off, because nothing else on the board says how to get out.

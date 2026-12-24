@@ -381,8 +381,8 @@ export interface Engine {
    * field or source edit of an object that is gone closes (shared-board spec). The history
    * stays. The engine keeps the objects: the caller must not change them afterwards.
    * `changedBy` names, by object id, the people whose changes in it touched the object; an
-   * open field whose text someone changed says who. `changed` is false when the server only
-   * confirmed changes of the user's, which `onBoardChange` has told already. */
+   * open field whose text someone changed says who. `changed` is false when the
+   * board is the one the user has already, such as after the server confirmed a change of theirs. */
   receive(objects: BoardEntry[], changedBy?: ReadonlyMap<string, string>, changed?: boolean): void;
   /** What the user shows in place of the shared board right now: the object being drawn,
    * dragged or written in a diagram's source, and the objects being erased. Texts and notes
@@ -643,10 +643,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (keepTool || toolName === "select") return;
       setTool("select");
       if (id === null) return;
-      selection.clear();
       // A text that was emptied is gone.
-      if (objectById(id)) selection.pick(new Set([id]));
-      context.selectionChanged();
+      if (objectById(id)) selectOnly(id);
+    },
+    written(id) {
+      if (!(tool instanceof SelectTool)) context.used(id);
+      else if (objectById(id)) selectOnly(id);
+    },
+    writtenUntil(p) {
+      context.used(null);
+      if (tool instanceof SelectTool) tool.pick(p);
     },
     openDiagramEditor(id, at) {
       const [x, y] = at ? toScreen(view, at.x, at.y) : [0, 0];
@@ -678,6 +684,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return images.look(o);
     },
   };
+
+  function selectOnly(id: string): void {
+    selection.clear();
+    selection.pick(new Set([id]));
+    context.selectionChanged();
+  }
+
   const shapeWriter = new ShapeWriter(context);
   const connectorWriter = new ConnectorWriter(context);
   const frameNamer = new FrameNamer(context);
@@ -984,10 +997,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function applyStyle(changes: StyleChanges, ids?: string[]): void {
     layers.showAs(null);
-    const forNotes = selection.size ? selectedObjects().every((o) => o.type === "note") : toolName === "note";
+    const selected = selectedObjects();
+    const notes = selected.some((o) => o.type === "note");
+    const written = selected.some((o) => o.type === "shape" || o.type === "connector" || o.type === "text");
+    const forNotes = selection.size ? notes && !written : toolName === "note";
     run(restyle(board.objects, ids ? new Set(ids) : selection, changes, measure));
     if (ids) return;
-    const next = styleAfter(style, changes, forNotes);
+    const own = styleAfter(style, changes, forNotes);
+    // Markdown picked for notes and others together is for both kinds of new objects.
+    const next = notes && written ? styleAfter(own, changes, true) : own;
     // The colour, the Markdown switch and the font reach the open note also when new notes have them
     // already: the note may be another one.
     if (next === style && !(forNotes && (changes.noteColor !== undefined || changes.markdown !== undefined || changes.font !== undefined))) return;
@@ -1525,12 +1543,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return true;
   }
 
-  /** Opens the one selected shape, connector, note, text or frame's name for writing (selection spec, "Enter to write");
-   * false when there is none. */
-  function writeSelected(): false | void {
-    const selected = selectedObjects();
-    if (!(tool instanceof SelectTool) || selected.length !== 1 || !holdsText(selected[0]) || selected[0].locked) return false;
-    tool.writeText(selected[0].id);
+  /** Opens the one selected object as a double-click on it does: for writing, a diagram's editor, or cropping
+   * (selection spec, "Enter to write"); false when there is none that opens. */
+  function openSelected(): false | void {
+    const [only, ...others] = selectedObjects();
+    if (!(tool instanceof SelectTool) || !only || others.length || new Groups(board.objects).locked(only.id)) return false;
+    if (only.type === "mermaid") context.openDiagramEditor(only.id);
+    else if (only.type === "image") tool.crop(only.id);
+    else if (holdsText(only)) tool.writeText(only.id);
+    else return false;
   }
 
   /** Opens the arrow that words are offered for; false when there is none. */
@@ -1592,7 +1613,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       insertDiagram: () => void insertDiagram(),
       toggleGrid: () => setGrid({ on: !board.grid().on }),
       toggleKeepTool: () => setKeepTool(!keepTool),
-      writeSelected,
+      openSelected,
       offering: () => offeredArrow !== null,
       writeOffered,
       endOffer,

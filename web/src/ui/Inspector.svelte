@@ -341,7 +341,8 @@
             <h3 class="ui-title">Details</h3>
             <ImageFields {engine} {image} />
           </section>
-        {:else if strokes}
+        {/if}
+        {#if strokes}
           <section>
             <h3 class="ui-title">Shapes</h3>
             <Button class="ui-button" tip={{ label: "Tidy up", detail: "Turns strokes that look like shapes into shapes" }} text="Tidy up" onclick={tidyUp} takesFocus />
@@ -349,7 +350,7 @@
               <p class="ui-hint" role="status">No shape found.</p>
             {/if}
           </section>
-        {:else if !frame && !selectionStyle.kind && es.selection.alignable < MIN_TO_ALIGN}
+        {:else if !es.diagramLook && !image && !frame && !selectionStyle.kind && !selectionStyle.font && es.selection.alignable < MIN_TO_ALIGN}
           <p class="ui-hint footnote">
             Select a Mermaid diagram to see and edit its source here, an image to see its details and name it, or pen strokes to tidy them up
             into shapes.
