@@ -1,7 +1,9 @@
 // The names of a mind map's nodes (mindmap-editor spec, "Any text as a name", "Markdown in a
-// name", "Open a name with its marks"): how a typed name is written into the Mermaid source, and
+// name", "Open a name with its marks", "What a renamed node keeps"): how a typed name is written into the Mermaid source, and
 // how one in the source opens for editing. Mermaid's rule for emphasis is looser than malzeit's,
-// so the marks that format are written as typed and all others as entities.
+// so the marks that format are written as typed and all others as entities. A changed name keeps what the
+// user did not touch as the source has it.
+import { cooked, signAt } from "./entities";
 
 /** Text with the places in it that format. The marks are part of the text. */
 interface Name {
@@ -10,6 +12,8 @@ interface Name {
   marks: Set<number>;
   /** The places of the characters between the backticks of code. */
   code: Set<number>;
+  /** Where in what was read each character starts, a backslash before it included. */
+  from: number[];
 }
 
 const MARK = /[*_`]/;
@@ -31,11 +35,12 @@ const NOT_IN_CODE = /[()[\]{}"<>]|[#&](?=#?\w+;)|%%|\\n/i;
  * dash next to a bracket belongs to the shape. `written` leaves out the underscores inside a word. */
 const SPECIAL = /[()[\]{}"`<>*\\]|_|[#&](?=#?\w+;)|%(?=%)|^:|^-|-$/g;
 
-const NAMED: Record<string, string> = { quot: '"', amp: "&", lt: "<", gt: ">" };
-
 /** Underscores inside a word, such as snake_case, which Mermaid leaves alone. It knows only the
  * Latin letters without accents there. */
 const INSIDE_WORD = /(?<=[A-Za-z0-9])_+(?=[A-Za-z0-9])/g;
+
+/** The places in `text` of what Mermaid would not show as it is; it also knows some names without a semicolon. */
+const specials = (text: string) => new Set([...text.matchAll(SPECIAL), ...text.matchAll(/&/g)].map((m) => m.index).filter((i) => text[i] !== "&" || /^&#?\w+;/.test(text.slice(i)) || signAt(text, i)));
 
 /** Whether something other than white space is at `i`. */
 const solid = (text: string, i: number) => i >= 0 && i < text.length && !SPACE.test(text[i]);
@@ -51,8 +56,10 @@ function parse(raw: string, fixed: ReadonlySet<number>, escape: RegExp): Name {
   const open = new Set<number>();
   const marks = new Set<number>();
   const code = new Set<number>();
+  const from: number[] = [];
   for (let i = 0; i < raw.length; i++) {
     escape.lastIndex = i;
+    from.push(i);
     if (escape.test(live)) {
       text += raw[++i];
       continue;
@@ -66,14 +73,14 @@ function parse(raw: string, fixed: ReadonlySet<number>, escape: RegExp): Name {
         for (let k = 1; k <= inner.length; k++) code.add(text.length + k);
       }
       text += raw.slice(i, end + 1);
-      i = end;
+      while (i < end) from.push(++i);
       continue;
     }
     if (live[i] === "*" || live[i] === "_") open.add(text.length);
     text += raw[i];
   }
   for (const at of emphasis(text, open)) marks.add(at);
-  return { text, marks, code };
+  return { text, marks, code, from };
 }
 
 /** Marks of the same character side by side; three are bold and italic at once. */
@@ -129,32 +136,164 @@ function emphasis(text: string, candidates: ReadonlySet<number>): Set<number> {
 
 const typed = (text: string) => parse(text, new Set(), FIELD_ESCAPE);
 
-/** The name `typedName` as it is written into the source. Plain signs that mean something to
- * Mermaid are entities, the one form that works in every shape. A name still empty is written as
- * "…", since a node needs one. */
-export function written(typedName: string): string {
-  const { text, marks, code } = typed(typedName.replace(/\s+/g, " ").trim() || "…");
+/** A typed name as it is read: one still empty is "…", since a node needs a name. */
+const nameTyped = (typedName: string) => typed(typedName.replace(/\s+/g, " ").trim() || "…");
+
+/** The places in `name` that are written as entities, since Mermaid would not show the sign there. */
+function escapedIn({ text, marks, code }: Name): Set<number> {
   const asTyped = new Set([...marks, ...code]);
   for (const { 0: run, index } of text.matchAll(INSIDE_WORD)) {
     const places = Array.from(run, (_, k) => index + k);
     // Beside a mark that formats, Mermaid would read a plain one as part of it.
     if (!places.some((i) => marks.has(i))) for (const i of places) asTyped.add(i);
   }
-  const escaped = text.replace(SPECIAL, (c, i: number) => (asTyped.has(i) ? c : `#${c.charCodeAt(0)};`));
-  return /^mindmap\b/.test(escaped) ? `#109;${escaped.slice(1)}` : escaped;
+  return new Set([...specials(text)].filter((i) => !asTyped.has(i)));
+}
+
+const entity = (c: string) => `#${c.charCodeAt(0)};`;
+
+/** What Mermaid would take for the first word of a mind map. */
+const KEYWORD = /^mindmap\b/;
+const noKeyword = (text: string) => (KEYWORD.test(text) ? entity(text[0]) + text.slice(1) : text);
+
+/** The name `typedName` as it is written into the source. Plain signs that mean something to
+ * Mermaid are entities, the one form that works in every shape. */
+export function written(typedName: string): string {
+  const name = nameTyped(typedName);
+  const escaped = escapedIn(name);
+  return noKeyword(Array.from({ length: name.text.length }, (_, i) => (escaped.has(i) ? entity(name.text[i]) : name.text[i])).join(""));
+}
+
+/** A piece of a label that is read as a whole: a sign written as an entity, blanks with the line breaks
+ * among them, a tag, an unknown entity, or one character. */
+interface Piece {
+  text: string;
+  /** Where it is in the label. */
+  at: number;
+  end: number;
+  /** Whether it is an entity, whose sign is never a mark, or the letters of one behind a backslash. */
+  fixed: boolean;
+}
+
+const BREAK = /\s|<br\s*\/?>|\\n/iy;
+const WHOLE = /<\/?[a-z][^<>]*>|[#&]\w+;/iy;
+
+function startsWith(pattern: RegExp, text: string, at: number): boolean {
+  pattern.lastIndex = at;
+  return pattern.test(text);
+}
+
+/** The pieces of `label` between the blanks at its ends. */
+function piecesOf(label: string): Piece[] {
+  const pieces: Piece[] = [];
+  for (let at = 0; at < label.length; ) {
+    // The sign behind a backslash is only itself, unless a line break starts there.
+    SOURCE_ESCAPE.lastIndex = at;
+    if (SOURCE_ESCAPE.test(label) && !startsWith(BREAK, label, at) && !startsWith(BREAK, label, at + 1)) {
+      const reference = signAt(label, at + 1);
+      if (reference) {
+        const end = at + 1 + reference[1];
+        pieces.push({ text: label.slice(at + 1, end), at, end, fixed: true });
+        at = end;
+        continue;
+      }
+      for (const i of [at, at + 1]) pieces.push({ text: label[i], at: i, end: i + 1, fixed: false });
+      at += 2;
+      continue;
+    }
+    BREAK.lastIndex = WHOLE.lastIndex = at;
+    const sign = signAt(label, at);
+    const blank = sign?.[0] === " " ? sign[1] : (BREAK.exec(label)?.[0].length ?? 0);
+    const text = blank ? " " : (sign?.[0] ?? WHOLE.exec(label)?.[0] ?? label[at]);
+    const end = at + (blank || (sign?.[1] ?? text.length));
+    const last = pieces.at(-1);
+    if (blank && last?.text === " ") last.end = end;
+    else pieces.push({ text, at, end, fixed: !blank && sign !== undefined });
+    at = end;
+  }
+  if (pieces.at(-1)?.text === " ") pieces.pop();
+  if (pieces[0]?.text === " ") pieces.shift();
+  return pieces;
+}
+
+function nameOf(pieces: readonly Piece[]): Name {
+  const fixed = new Set<number>();
+  let raw = "";
+  for (const { text, fixed: isFixed } of pieces) {
+    if (isFixed) for (let k = 0; k < text.length; k++) fixed.add(raw.length + k);
+    raw += text;
+  }
+  return parse(raw, fixed, SOURCE_ESCAPE);
+}
+
+const sameSet = (a: ReadonlySet<number>, b: ReadonlySet<number>) => a.size === b.size && [...a].every((x) => b.has(x));
+
+/** The name `typedName` for a node whose text is `source`, which Mermaid reads as `label`: what the user did
+ * not touch stays as it was written, such as a line break, `#copy;` or a tag. It goes between the same
+ * brackets and quotes as before, or with `bare` on a line without any, where only entities and breaks can
+ * stay. */
+export function rewritten(label: string, source: string, typedName: string, bare = false): string {
+  const { label: read, at: places } = cooked(source);
+  // Such as a directive in the middle of the text.
+  if (read !== label) return written(typedName);
+  const pieces = piecesOf(label);
+  const old = nameOf(pieces);
+  const name = nameTyped(typedName);
+  const [a, b] = [old.text, name.text];
+  let head = 0;
+  while (head < Math.min(a.length, b.length) && a[head] === b[head]) head++;
+  let tail = 0;
+  while (tail < Math.min(a.length, b.length) - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  const by = b.length - a.length;
+  if (!bare && a === b && sameSet(old.marks, name.marks) && sameSet(old.code, name.code)) return source;
+  const kindAt = (n: Name, i: number) => (n.marks.has(i) ? "mark" : n.code.has(i) ? "code" : "plain");
+  /** Whether the character at `i` of the old name is still there and formats as before. */
+  const stays = (i: number) => (i < head || i >= a.length - tail) && kindAt(old, i) === kindAt(name, i < head ? i : i + by);
+  /** Whether the same as before follows the old character before `i`. */
+  const goesOn = (i: number) => i < head || i > a.length - tail || a === b;
+
+  // Which piece each character of the old name begins in.
+  const owner: number[] = [];
+  let raw = 0;
+  for (const [k, { text }] of pieces.entries()) for (const end = raw + text.length; raw < end; raw++) owner[raw] = k;
+  const ownerAt = (i: number) => (i < a.length ? owner[old.from[i]] : pieces.length);
+
+  // Marks that Mermaid may read by its looser rule stay only when all of them do and none is new.
+  const near = a.slice(Math.max(0, head - 1), a.length - tail + 1) + b.slice(head, b.length - tail);
+  const sameMarks = !MARK.test(near) && Array.from(a, (_, i) => i).every((i) => !MARK.test(a[i]) || stays(i));
+  const [special, before] = [escapedIn(name), specials(a)];
+
+  const out = Array.from({ length: b.length }, (_, i) => (special.has(i) ? entity(b[i]) : b[i]));
+  for (let i = 0, end; i < a.length; i = end) {
+    end = i + 1;
+    while (end < a.length && ownerAt(end) === ownerAt(i)) end++;
+    const whole = Array.from({ length: end - i }, (_, k) => i + k);
+    if (!whole.every(stays) || (i < head && end > head)) continue;
+    const text = a.slice(i, end);
+    const spelled = source.slice(places[pieces[ownerAt(i)].at], places[pieces[ownerAt(end)]?.at ?? pieces[pieces.length - 1].end]);
+    const to = i < head ? i : i + by;
+    if (spelled === text) {
+      if (bare) continue;
+      if (end === i + 1 && special.has(to)) {
+        // A backslash is itself between backticks, as long as they stay.
+        const needsMarks = MARK.test(text) || (text === "\\" && a.includes("`"));
+        if (!before.has(i) || (needsMarks && !sameMarks) || (/[\\<&#]/.test(text) && !goesOn(end))) continue;
+      }
+    } else if (/^&[^;]*$|[#&]$/.test(spelled) && !goesOn(end)) continue;
+    else if (bare && /[()[\]{}"`]/.test(spelled)) continue;
+    // A line without brackets cannot go on in the next one.
+    out[to] = bare && spelled.includes("\n") ? "<br>" : spelled;
+    for (let k = to + 1; k < to + text.length; k++) out[k] = "";
+  }
+  const text = bare || !KEYWORD.test(source) ? noKeyword(out.join("")) : out.join("");
+  if (bare || !pieces.length) return text;
+  return source.slice(0, places[pieces[0].at]) + text + source.slice(places[pieces[pieces.length - 1].end]);
 }
 
 /** The name for a label of the source, as one would type it: entities as characters, a break as
  * a blank, and a backslash before each plain sign that would format without one. */
 export function shown(label: string): string {
-  let raw = "";
-  const fixed = new Set<number>();
-  for (const [part, code, name] of label.replace(/\s*(?:<br\s*\/?>|\n)\s*/g, " ").matchAll(/&(?:#(\d+)|(\w+));|[^]/g)) {
-    const entity = code ? String.fromCodePoint(Number(code)) : name && NAMED[name];
-    if (entity) for (let k = 0; k < entity.length; k++) fixed.add(raw.length + k);
-    raw += entity || part;
-  }
-  const name = parse(raw, fixed, SOURCE_ESCAPE);
+  const name = nameOf(piecesOf(label));
   const plain = [...name.text.matchAll(/[*_`]/g)].map((m) => m.index).filter((i) => !name.marks.has(i) && !name.code.has(i));
   const escaped = new Set<number>();
   for (;;) {

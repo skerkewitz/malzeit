@@ -55,6 +55,7 @@ export type { Drawing } from "./mermaid";
 export type { DrawnFlowchart, FlowchartLosses } from "./flowchart";
 export { canSetColors, isFlowchart, isMindmap, mindmapPalette, ownColors, setColors, setOwnColors, setPaletteColor, shownColors, type MindmapColors } from "./mindmapSettings";
 export { MAX_FRAME_NAME } from "./objects/frame";
+export { MAX_SOURCE } from "./mermaid";
 export { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, withKind, type GridAlign, type GridKind, type LayoutGrid } from "./layoutGrid";
 export type { BoardEntry, BoardObject, DashStyle, HeadShape, Route, OutlineStyle, PaletteEntry, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextPlace, View } from "./types";
 export { IMAGE_FITS } from "./objects/image";

@@ -4,6 +4,7 @@
 // board never end each other's edit.
 import type { Drawing, Engine } from "../engine";
 import { drawnNodes } from "./drawnNodes";
+import { tooLong } from "./sourceDrafts";
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -25,13 +26,20 @@ export function sourceOf(engine: Engine, id: string): string {
   return o?.type === "mermaid" ? o.source : "";
 }
 
-/** One edit of the diagram `id`, from here until `end`. */
+/** What is said when a change would make the source of a mind map too long, or null. */
+export function noRoom(source: string): string | null {
+  const why = tooLong(source, "mind map");
+  return why && `${why} It keeps the last change that fits.`;
+}
+
+/** One edit of the diagram `id`, from here until `end`; `say` tells the user why a change is not made. */
 export class DiagramEdit {
   private latest: object | null = null;
 
   constructor(
     private readonly engine: Engine,
     private readonly id: string,
+    private readonly say: (message: string) => void,
   ) {
     void enqueue(() => engine.editSource(id));
   }
@@ -40,7 +48,12 @@ export class DiagramEdit {
    * later one waits already. */
   show(change: (source: string) => string): void {
     const mine = (this.latest = {});
-    void enqueue(() => this.latest === mine && this.engine.drawSource(change(sourceOf(this.engine, this.id)), keepRoot));
+    void enqueue(() => {
+      if (this.latest !== mine) return null;
+      const next = change(sourceOf(this.engine, this.id));
+      const why = noRoom(next);
+      return why ? this.say(why) : this.engine.drawSource(next, keepRoot);
+    });
   }
 
   /** Puts back what the edit changed so far. */
