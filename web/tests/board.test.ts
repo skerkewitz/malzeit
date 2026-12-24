@@ -317,3 +317,19 @@ describe("ticking a box (undo-history spec, \"Ticks in the history\")", () => {
     }
   });
 });
+
+it("a reset takes back what a drag showed, and leaves what other work in progress did and what others changed", () => {
+  const board = new Board();
+  const [a, b, c] = ["a", "b", "c"].map(line);
+  board.replace([a, b, c]);
+  const edited = w(a, { width: 9 });
+  board.objects[0] = edited;
+  const { objects: live } = board.live();
+  expect(live).toEqual([edited]);
+  // The drag moves the edited one and another, and takes the third away; meanwhile someone recolours that and adds one.
+  board.objects.splice(0, 3, w(edited, { x1: 50 }), w(b, { x1: 50 }));
+  board.receive([a, w(b, { color: "#00f" }), w(c, { color: "#00f" }), line("d")]);
+  board.reset(live);
+  expect(board.objects).toEqual([edited, w(b, { color: "#00f" }), w(c, { color: "#00f" }), line("d")]);
+  expect(board.canUndo).toBe(false);
+});

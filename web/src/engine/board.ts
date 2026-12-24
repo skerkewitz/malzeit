@@ -264,9 +264,11 @@ export class Board {
     this.receive(this.shared);
   }
 
-  /** Shows the shared board as it is, dropping what a gesture changed on screen only. */
-  reset(): void {
-    this.objects.splice(0, this.objects.length, ...inOrder(this.sharedList()));
+  /** Shows the shared board as it is, dropping what a gesture changed on screen only. The objects `live`
+   * show in place of its own: what other work in progress, such as cropping, had changed before. */
+  reset(live: readonly BoardObject[] = []): void {
+    const instead = new Map(live.map((o) => [o.id, o] as [string, BoardObject]));
+    this.objects.splice(0, this.objects.length, ...inOrder(this.sharedList()).map((o) => instead.get(o.id) ?? o));
   }
 
   /** Shows the shared board's own object `id` again, after a change on screen that came to nothing,

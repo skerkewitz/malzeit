@@ -113,7 +113,7 @@ and width; the key comes from the same place as the one in the menus. Tooltips a
 the panels: colour would look like a state.
 
 The keys that change an action stand in a line at the bottom centre while it goes on: Shift and Ctrl
-during a drag, Enter, Backspace and Escape for a polygon. The line names only keys that do something right then, so it is
+during a drag, Enter and Backspace for a polygon, and Escape during every drag. The line names only keys that do something right then, so it is
 worth reading when it appears. A held key looks pressed and its words are underlined, and nothing moves. The tool or drag that
 reads a key brings its words along (ADR-6J149YDE), so a new key is not listed anywhere else. The line lies below all controls and takes
 no press. Key hints in the menu switches it off, which people do once they know the keys.
@@ -121,6 +121,10 @@ no press. Key hints in the menu switches it off, which people do once they know 
 **Enter opens, Escape goes back to the object.** Enter does what a double-click does on the one selected object, and every control that opens
 the same shows the key. Escape ends writing, cropping and the editors of diagrams with the object selected; a press on the board ends them and does what it always
 does (ADR-6J38DJX5).
+
+**Escape during a drag means "never mind".** Whatever the tool, everything goes back to how it was at the press, the view too, and the
+rest of the drag does nothing (ADR-6J3F77ZY). Of several things begun, it ends the innermost: a drag before cropping, the corner being
+set before the polygon.
 
 **Fingers move the view, and a phone is for looking.** A finger on the board pans and two zoom, whatever tool is
 active; they never change anything (ADR-6J0Z7ER7). Where a finger is the main input, as on phones and tablets,
