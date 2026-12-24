@@ -116,7 +116,7 @@ test("A note and a shape together; Plain for a note and a shape: all but the lin
 });
 
 test("A note and an image together: the note colours change the note", async ({ board }) => {
-  await pastePicture(board, "png", 120, 80, 600, 300);
+  await pastePicture(board, "screenshot", 120, 80, 600, 300);
   await board.press("n");
   await board.click(200, 600);
   await board.press("Escape");
