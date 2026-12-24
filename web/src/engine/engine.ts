@@ -381,8 +381,8 @@ export interface Engine {
    * field or source edit of an object that is gone closes (shared-board spec). The history
    * stays. The engine keeps the objects: the caller must not change them afterwards.
    * `changedBy` names, by object id, the people whose changes in it touched the object; an
-   * open field whose text someone changed says who. `changed` is false when the server only
-   * confirmed changes of the user's, which `onBoardChange` has told already. */
+   * open field whose text someone changed says who. `changed` is false when the
+   * board is the one the user has already, such as after the server confirmed a change of theirs. */
   receive(objects: BoardEntry[], changedBy?: ReadonlyMap<string, string>, changed?: boolean): void;
   /** What the user shows in place of the shared board right now: the object being drawn,
    * dragged or written in a diagram's source, and the objects being erased. Texts and notes
