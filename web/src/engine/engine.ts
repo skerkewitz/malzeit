@@ -655,8 +655,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     openLink(href) {
       window.open(href, "_blank", "noopener,noreferrer");
     },
-    tick(id, line) {
-      const patches = board.tick(id, line);
+    tick(id, line, place) {
+      const patches = board.tick(id, line, place);
       if (patches.length === 0) return;
       changed(patches);
       boardChanged();
@@ -698,20 +698,28 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let toolName: ToolName = "pen";
   let tool: Tool = tools.pen;
 
+  /** Line and Arrow are one connector tool: each choice sets the heads of new connectors (shape-tools
+   * spec, "Choose Line or Arrow") and is kept, as the shape tool keeps its kind. False for another tool. */
+  function chooseConnector(name: ToolName): boolean {
+    if (name !== "line" && name !== "arrow") return false;
+    style = { ...style, connectorKind: name, connector: { ...style.connector, ...headsFor(name) } };
+    return true;
+  }
+
   function setTool(name: ToolName): void {
-    if (!(name in tools) || name === toolName) return;
-    if (gesture.kind === "tool") return;
+    if (!(name in tools) || gesture.kind === "tool") return;
+    if (name === toolName) {
+      // Choosing Line or Arrow again sets its heads again.
+      if (chooseConnector(name)) emitState();
+      return;
+    }
     tool.finish?.();
     tool.leave?.();
     context.targetHovered(null);
     toolName = name;
     offeredArrow = null;
     tool = tools[name];
-    // Line and Arrow are one connector tool; the choice sets the heads of new connectors and
-    // is kept, as the shape tool keeps its kind.
-    if ((name === "line" || name === "arrow") && name !== style.connectorKind) {
-      style = { ...style, connectorKind: name, connector: { ...style.connector, ...headsFor(name) } };
-    }
+    chooseConnector(name);
     tool.altChanged?.(keyboard.alt());
     if (name !== "select" && name !== "lasso") clearSelection();
     hoverAgain();

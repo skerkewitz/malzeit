@@ -1,9 +1,10 @@
-// Ticking the boxes of a checklist (formatted-text spec, "Ticking a box"; ADR-6HX080GS, ADR-6HXAY505). A tick
-// changes one line of a text, and the text is one property that the last change wins. So a tick
+// Ticking the boxes of a checklist (formatted-text spec, "Ticking a box"; ADR-6HX080GS, ADR-6HXAY505, ADR-6J37YK5G). A tick
+// changes one line of a text, and the text is one property that the last change wins; a connector has
+// three of them, each by itself. So a tick
 // is kept beside the text it gave, on its patch, and put on whatever text the object has by then:
 // when it is undone, and when a colleague's text arrives while it is on its way.
 import { IndexedObjects, type Patch } from "./patch";
-import type { BoardEntry } from "./types";
+import type { BoardEntry, TextPlace } from "./types";
 
 /** A box set to ticked or not. Its line is named by what it says, so that it is found again after
  * lines above it came or went. */
@@ -13,6 +14,8 @@ export interface Tick {
   /** Which of the lines that say this it is, from 0. */
   nth: number;
   checked: boolean;
+  /** Which text of a connector it is in; left out for `text`, the only one of other objects. */
+  place?: TextPlace;
 }
 
 /** A list item with a box, as markdown.ts reads one: up to the box's state, the state, the rest. */
@@ -55,10 +58,11 @@ export function reticked(base: readonly BoardEntry[], patches: readonly Patch[])
   for (const patch of patches) {
     let next = patch;
     if ("set" in patch && patch.tick) {
-      const text = textIn(work.get(patch.set));
+      const place = patch.tick.place ?? "text";
+      const text = textIn(work.get(patch.set), place);
       const after = text === null ? null : withTick(text, patch.tick);
       if (after === null || after === text) continue;
-      next = { ...patch, props: { text: after } };
+      next = { ...patch, props: { [place]: after } };
     }
     work.apply(next);
     out.push(next);
@@ -66,13 +70,14 @@ export function reticked(base: readonly BoardEntry[], patches: readonly Patch[])
   return out;
 }
 
-/** The text of an object that has one. */
-function textIn(o: BoardEntry | undefined): string | null {
-  return o && "text" in o && typeof o.text === "string" ? o.text : null;
+/** The text of an object at `place`, or null when it has none there. */
+export function textIn(o: BoardEntry | null | undefined, place: TextPlace): string | null {
+  const text = (o as Partial<Record<TextPlace, unknown>> | null | undefined)?.[place];
+  return typeof text === "string" ? text : null;
 }
 
 /**
- * What a colleague's new text for the object `id` means for the user's changes on their way. The
+ * What a colleague's new text, or texts, for the object `id` means for the user's changes on their way. The
  * server put that text first, so a tick already sent, which holds a whole text, will replace it.
  * `changes` are the user's changes in order, made on `confirmed`: ticks not sent yet are made anew on
  * the colleague's text, in place. Returns the patches that set the text right after the ones already
@@ -92,16 +97,18 @@ export function mended(confirmed: readonly BoardEntry[], changes: readonly { pat
     const isTick = (p: Patch) => "set" in p && p.set === id && p.tick !== undefined;
     const own = change.patches.filter((p) => ("add" in p ? p.add.id : "remove" in p ? p.remove : p.set) === id);
     if (own.length === 0) continue;
-    for (const p of own) if ("set" in p && p.tick) ticks.set(`${p.tick.nth} ${p.tick.item}`, p.tick);
+    for (const p of own) if ("set" in p && p.tick) ticks.set(`${p.tick.place ?? "text"} ${p.tick.nth} ${p.tick.item}`, p.tick);
     const anew = reticked(meant, own);
     apply(meant, anew);
     if (!change.sent && own.some(isTick)) change.patches = [...change.patches.filter((p) => !own.includes(p)), ...anew];
     apply(coming, change.sent ? own : anew);
   }
   if (ticks.size === 0 || meant.length === 0) return [];
-  // A shape whose text the colleague deleted has none, and a tick already sent must not bring it back.
-  const text = textIn(meant[0]);
-  if (text === textIn(coming[0])) return [];
   // One patch for each tick, all with the right text, so that they can be made anew once more.
-  return [...ticks.values()].map((tick) => ({ set: id, props: { text }, tick }));
+  return [...ticks.values()].flatMap((tick) => {
+    const place = tick.place ?? "text";
+    // A shape whose text the colleague deleted has none, and a tick already sent must not bring it back.
+    const text = textIn(meant[0], place);
+    return text === textIn(coming[0], place) ? [] : [{ set: id, props: { [place]: text }, tick }];
+  });
 }

@@ -104,9 +104,9 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
     openLink(href) {
       opened.push(`link ${href}`);
     },
-    tick(id, line) {
+    tick(id, line, place) {
       opened.push(`tick ${id} ${line}`);
-      board.tick(id, line);
+      board.tick(id, line, place);
     },
     targetHovered: () => undefined,
     openDiagramEditor(id) {

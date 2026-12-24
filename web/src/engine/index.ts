@@ -24,7 +24,7 @@ export type { Background, Shown } from "./export";
 export { boardData, checkedEntry, FORMAT_VERSION, parseBoard, readStored, storedForm, storedObject, storedPatch, type BoardError } from "./format";
 export { applyPatches, IndexedObjects, patchedIds, type Patch } from "./patch";
 export { decodePoints } from "./strokes";
-export { mended } from "./ticks";
+export { mended, textIn } from "./ticks";
 export {
   DEFAULT_PICTURE_SETTINGS,
   PICTURE_LIMITS,
@@ -56,5 +56,5 @@ export type { DrawnFlowchart, FlowchartLosses } from "./flowchart";
 export { canSetColors, isFlowchart, isMindmap, mindmapPalette, ownColors, setColors, setOwnColors, setPaletteColor, shownColors, type MindmapColors } from "./mindmapSettings";
 export { MAX_FRAME_NAME } from "./objects/frame";
 export { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, withKind, type GridAlign, type GridKind, type LayoutGrid } from "./layoutGrid";
-export type { BoardEntry, BoardObject, DashStyle, HeadShape, Route, OutlineStyle, PaletteEntry, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, View } from "./types";
+export type { BoardEntry, BoardObject, DashStyle, HeadShape, Route, OutlineStyle, PaletteEntry, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextPlace, View } from "./types";
 export { IMAGE_FITS } from "./objects/image";

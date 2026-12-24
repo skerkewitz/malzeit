@@ -119,7 +119,7 @@ Dragging the body of a single selected straight or curved connector with a stuck
 a control point where it was grabbed, which follows the pointer, instead of moving the
 connector; its ends stay where they stick. On such an elbow the drag SHALL move the segment it
 was grabbed by, as that segment's handle does. A connector with no stuck end
-SHALL move as a whole.
+SHALL move as a whole. For a drag that starts on a text of it, see `connector-text`.
 
 #### Scenario: A slip on a connected arrow
 - **WHEN** an arrow runs between two rectangles, the user selects it and drags it 5 pixels by a slip of the mouse
@@ -262,3 +262,12 @@ centre SHALL stay at the centre of the box. All SHALL still stick.
 #### Scenario: An arrow at a corner that moves away
 - **WHEN** an arrow ends on the right side of a polygon and the user drags the corner there 100 pixels to the left
 - **THEN** the arrow still sticks and ends on the new outline
+
+### Requirement: The nearest handle of a connector
+Of all handles of a selected connector in reach of the pointer, those of its ends, its control points and its segments,
+a press SHALL take the nearest, and the pointer SHALL show that one. A double-click SHALL remove a control point only
+where a press would take it.
+
+#### Scenario: The start of a short arrow
+- **WHEN** an arrow 10 pixels long is selected and the user presses on its start and drags it 100 pixels down
+- **THEN** its start is at the new place, and its end where it was
