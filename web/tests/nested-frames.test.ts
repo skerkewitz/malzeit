@@ -11,7 +11,9 @@ import { withContents } from "../src/engine/frameTree";
 import { flowchartOf } from "../src/engine/flowchartSource";
 import { inOrder } from "../src/engine/order";
 import type { BoardObject, FrameObject } from "../src/engine/types";
-import { box, measure } from "./fakeToolContext";
+import { smallestSquares, squaresGrid } from "../src/engine/layoutGrid";
+import { ShapeTool } from "../src/engine/tools/shape";
+import { box, drag, fakeToolContext, measure } from "./fakeToolContext";
 
 const frame = (id: string, x: number, y: number, w: number, h: number, more: Partial<FrameObject> = {}): FrameObject => ({ id, type: "frame", x, y, w, h, name: id, ...more });
 const put = (o: BoardObject, more: Partial<BoardObject>): BoardObject => ({ ...o, ...more }) as BoardObject;
@@ -228,4 +230,18 @@ describe("a flowchart", () => {
     const { source } = flowchartOf(objects, ["Shop", "out"], measure)!;
     expect(source.split("\n").slice(1, 8)).toEqual(['  subgraph shop ["Shop"]', '    cart["cart"]', '    subgraph till ["Till"]', '      pay["pay"]', "    end", "  end", '  out["out"]']);
   });
+});
+
+it("a new frame starts with the smallest squares that show in the frame around it, not with the board's", () => {
+  const grids = [squaresGrid(40), { ...squaresGrid(20), color: "#1971c2" }, { ...squaresGrid(10), hidden: true as const }];
+  expect(smallestSquares(grids)).toEqual(grids[1]);
+  const drawn = (more: Partial<FrameObject>, to: number) => {
+    const ctx = fakeToolContext([frame("o", 0, 0, 600, 600, more)]);
+    drag(new ShapeTool(ctx, "frame"), [{ x: 10, y: 10 }, { x: to, y: to }]);
+    return (ctx.board.objects.find((o) => o.id !== "o") as FrameObject).grids;
+  };
+  expect(drawn({ grids }, 200)).toEqual([grids[1]]);
+  expect(drawn({}, 200)).toBeUndefined();
+  // Larger than the other one, it is in none, and the board's grid is off.
+  expect(drawn({ grids }, 900)).toBeUndefined();
 });

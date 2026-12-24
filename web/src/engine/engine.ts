@@ -575,9 +575,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     style: () => style,
     pen: () => pen,
     recognition: () => recognition,
-    snapTargets: (moving, frame = false) => ({
+    snapTargets: (moving) => ({
       boxes: snapToObjects ? snapBoxes(board.objects, moving, visibleArea(), MIN_STROKE_TARGET / view.zoom, measure) : [],
-      grid: layers.gridFor(frame || board.objects.some((o) => isFrame(o) && moving.has(o.id))),
+      grid: layers.gridFor(moving),
     }),
     changeCount: () => ownChanges,
     commit(op: Op) {

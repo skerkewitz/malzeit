@@ -23,6 +23,12 @@ export function frameAt(objects: readonly BoardObject[], x: number, y: number, w
   return null;
 }
 
+/** The frame that something with its middle at (x, y) goes into: the topmost there that is larger than
+ * `area`, which is that of a frame and 0 for all else, and that `wanted` takes. */
+export function frameAround(objects: readonly BoardObject[], x: number, y: number, area: number, wanted: (f: FrameObject) => boolean = () => true): FrameObject | null {
+  return frameAt(objects, x, y, (f) => f.w * f.h > area && wanted(f));
+}
+
 /** Those of `objects`, in drawing order, that a frame does not hide at (x, y): what is behind the
  * topmost frame there cannot be seen, nor pointed at. */
 export function uncovered(objects: readonly BoardObject[], x: number, y: number): readonly BoardObject[] {
@@ -91,8 +97,8 @@ function isWithin(held: ReadonlyMap<string, string>, id: string, frame: string):
  * into itself or what it holds, nor into one that is no larger: of two, the larger is around the other. */
 function frameFor({ members, box }: Unit, objects: readonly BoardObject[], held: ReadonlyMap<string, string>): string | undefined {
   const [first] = members;
-  const fits = (f: FrameObject) => !isFrame(first) || (f.w * f.h > first.w * first.h && !isWithin(held, f.id, first.id));
-  return frameAt(objects, box.x + box.w / 2, box.y + box.h / 2, fits)?.id;
+  const area = isFrame(first) ? first.w * first.h : 0;
+  return frameAround(objects, box.x + box.w / 2, box.y + box.h / 2, area, (f) => !isFrame(first) || !isWithin(held, f.id, first.id))?.id;
 }
 
 /**
