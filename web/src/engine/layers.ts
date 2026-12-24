@@ -6,9 +6,10 @@ import type { Board } from "./board";
 import type { Writing } from "./connectorText";
 import { deriveConnectors } from "./connectors";
 import type { Area, Other } from "./engine";
-import { frameAt, innerFrames, isFrame } from "./frames";
+import { frameAround, innerFrames, isFrame } from "./frames";
+import { withContents } from "./frameTree";
 import { inOrder } from "./order";
-import { bands, shown, type LayoutGrid } from "./layoutGrid";
+import { bands, shown, smallestSquares, type LayoutGrid } from "./layoutGrid";
 import { fixedUnit } from "./align";
 import type { DiagramLook } from "./painter";
 import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
@@ -63,9 +64,9 @@ export interface Layers {
   visibleArea(): Area;
   /** See Engine.pixelsAt. */
   pixelsAt(x: number, y: number, reach: number): ImageData | null;
-  /** The grids to snap to at a point: those of the frame there, or the board's, which is also that
-   * of frames themselves (`ofBoard`). */
-  gridFor(ofBoard: boolean): SnapTargets["grid"];
+  /** The grids the objects `moving`, or a new one for none, snap to at a point: those of the frame
+   * there, or the board's. The frames among them and what they hold are not looked at. */
+  gridFor(moving: ReadonlySet<string>): SnapTargets["grid"];
   /** Shows the objects `ids` as `look` makes them, without changing them; null ends it. */
   showAs(look: ((o: BoardObject) => BoardObject) | null, ids?: Iterable<string>): void;
   /** `o` as it shows now: with the look `showAs` gives it. */
@@ -306,7 +307,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
   function frameGrids(frame: FrameObject): GridsAt {
     const { zoom } = context.view();
     const grids = shown(frame.grids);
-    const steps = grids.flatMap((g) => (g.kind === "squares" ? [g.step] : []));
+    const squares = smallestSquares(grids);
     const lines = (kind: "columns" | "rows"): BandLine[] => {
       const { x, y, w, h } = frame;
       const [start, length, from, to] = kind === "columns" ? [x, w, y, y + h] : [y, h, x, x + w];
@@ -319,15 +320,16 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
         ]);
     };
     return {
-      squares: steps.length ? { step: gridStep(Math.min(...steps), zoom), x: frame.x, y: frame.y } : null,
+      squares: squares ? { step: gridStep(squares.step, zoom), x: frame.x, y: frame.y } : null,
       lines: { x: lines("columns"), y: lines("rows") },
       reach: SNAP_REACH / zoom,
     };
   }
 
-  function gridFor(ofBoard: boolean): SnapTargets["grid"] {
-    return (x, y) => {
-      const frame = ofBoard ? null : frameAt(board.objects, x, y);
+  function gridFor(moving: ReadonlySet<string>): SnapTargets["grid"] {
+    const along = withContents(board.objects, moving);
+    return (x, y, area = 0) => {
+      const frame = frameAround(board.objects, x, y, area, (f) => !along.has(f.id));
       return frame ? frameGrids(frame) : { squares: boardGrid(), lines: { x: [], y: [] }, reach: 0 };
     };
   }

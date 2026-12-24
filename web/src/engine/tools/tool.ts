@@ -27,9 +27,9 @@ export interface ToolContext {
   style(): Style;
   pen(): PenSettings;
   recognition(): Recognition;
-  /** What the objects `moving`, or a new object for none, snap to now (layout spec). `frame`: it is
-   * a new frame, which goes by the board's grid. */
-  snapTargets(moving: ReadonlySet<string>, frame?: boolean): SnapTargets;
+  /** What the objects `moving`, or a new object for none, snap to now (layout spec). For
+   * frames, withGridAround (snap.ts) says which grid counts. */
+  snapTargets(moving: ReadonlySet<string>): SnapTargets;
   /** Counts the user's own changes to the board, undo and redo included, not others'. */
   changeCount(): number;
   /** Applies a new change to the board and records it for undo. */

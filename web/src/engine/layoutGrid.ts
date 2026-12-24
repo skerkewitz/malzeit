@@ -125,6 +125,11 @@ export function bands(grid: BandsGrid, from: number, length: number): [number, n
   return out;
 }
 
+/** The smallest visible squares of `grids`, which things lie on (frames spec, "Squares"), or null. */
+export function smallestSquares(grids: readonly LayoutGrid[] | undefined): SquaresGrid | null {
+  return shown(grids).reduce<SquaresGrid | null>((best, g) => (g.kind === "squares" && (!best || g.step < best.step) ? g : best), null);
+}
+
 /** The visible grids of `grids`. */
 export function shown(grids: readonly LayoutGrid[] | undefined): LayoutGrid[] {
   return (grids ?? []).filter((g) => !g.hidden);
