@@ -18,7 +18,7 @@
 ## 4. Documents and checks
 
 - [x] 4.1 README, `docs/vision.md`, `docs/missing-features.md`, ADR-6J0YKWCT; check with a read-through
-- [ ] 4.2 `python3 dev/verify.py` passes in full
+- [x] 4.2 `python3 dev/verify.py` passes in full
 
 ## Workflow follow-up
 

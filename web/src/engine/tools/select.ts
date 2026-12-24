@@ -94,7 +94,7 @@ export class SelectTool implements Tool {
   /** The frames that what is moved would go into now (frames spec). */
   private entered: FrameObject[] = [];
   /** What letting go of what is moved would change of its frame and its place in the drawing order. */
-  private landing: Change[] = [];
+  private landing: ReadonlyMap<BoardObject, BoardObject> = new Map();
   /** What the frame being resized will hold, which is marked meanwhile. */
   private held: BoardObject[] = [];
   /** Where what is dragged lines up now (layout spec). */
@@ -259,7 +259,7 @@ export class SelectTool implements Tool {
     this.drag = { kind: "none" };
     this.guides = [];
     this.entered = [];
-    this.landing = [];
+    this.landing = new Map();
     this.held = [];
     const { selection } = this.ctx;
     switch (drag.kind) {
@@ -331,7 +331,7 @@ export class SelectTool implements Tool {
     this.drag = { kind: "none" };
     this.guides = [];
     this.entered = [];
-    this.landing = [];
+    this.landing = new Map();
     this.held = [];
     if (drag.kind === "dot") this.connecting.cancel();
     else if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
@@ -388,7 +388,7 @@ export class SelectTool implements Tool {
   }
 
   landed(o: BoardObject): BoardObject {
-    return this.landing.find((c) => c.before === o)?.after ?? o;
+    return this.landing.get(o) ?? o;
   }
 
   busy(): boolean {
@@ -953,10 +953,11 @@ export class SelectTool implements Tool {
   private showEntered(originals: readonly BoardObject[]): void {
     const objects = this.ctx.board.objects;
     this.entered = [];
-    this.landing = [];
+    this.landing = new Map();
     if (!objects.some(isFrame)) return;
-    this.landing = joins(objects, this.changeOf(originals), this.ctx.measure);
-    const into = new Set(this.landing.flatMap((c) => (c.after.frame === c.before.frame ? [] : [c.after.frame])));
+    const changes = joins(objects, this.changeOf(originals), this.ctx.measure);
+    this.landing = new Map(changes.map((c) => [c.before, c.after]));
+    const into = new Set(changes.flatMap((c) => (c.after.frame === c.before.frame ? [] : [c.after.frame])));
     this.entered = objects.filter(isFrame).filter((f) => into.has(f.id));
   }
 
