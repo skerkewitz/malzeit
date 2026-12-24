@@ -13,6 +13,9 @@ test("Toolbar on load: the nine tools with their keys, the shape button showing 
 });
 
 test("On load: the toolbar at the top centre", async ({ board, page }) => {
+  // Wide enough that the board's name leaves it in the middle.
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await board.frame();
   const box = (await toolbar(page).boundingBox())!;
   const canvas = (await page.locator("canvas").first().boundingBox())!;
   expect(box.y).toBeLessThan(30);

@@ -10,6 +10,7 @@
   import Button from "./Button.svelte";
   import type { IconName } from "./icons";
   import { KEYS } from "./keys";
+  import { SECOND_LINE } from "./placement";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
   import { colorName, kindIcon, KINDS, nameOf, noteFills } from "./styleLists";
 
@@ -21,6 +22,9 @@
     onpick,
     recognizing,
     onrecognize,
+    x,
+    second,
+    width = $bindable(0),
   }: {
     engine: Engine;
     state: EngineState;
@@ -32,6 +36,11 @@
     onpick: () => void;
     recognizing: boolean;
     onrecognize: () => void;
+    /** Its left side on the board, and whether it is on the second line (`topPlace`). */
+    x: number;
+    second: boolean;
+    /** Its width, for its place. */
+    width?: number;
   } = $props();
 
   const keyOf = Object.fromEntries(Object.entries(TOOL_KEYS).map(([key, tool]) => [tool, key.toUpperCase()]));
@@ -78,7 +87,7 @@
   const isActive = (name: ToolName) => state.tool === name || (name === "arrow" && state.tool === "line");
 </script>
 
-<div class="toolbar ui-panel" role="toolbar" aria-label="Drawing tools">
+<div class="toolbar ui-panel" role="toolbar" aria-label="Drawing tools" style:left="{x}px" style:top="{10 + (second ? SECOND_LINE : 0)}px" bind:offsetWidth={width}>
   <!-- Not a tool: whether the others stay active after use (tool-selection spec, "Keep the tool"). -->
   <Button
     class="keep"
@@ -124,9 +133,6 @@
 <style>
   .toolbar {
     position: absolute;
-    top: 10px;
-    left: 50%;
-    transform: translateX(-50%);
     display: flex;
     align-items: center;
     width: max-content;

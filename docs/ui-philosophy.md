@@ -16,6 +16,7 @@ about 95% of the time.
 |                   +---------------------+                    |  style    |
 |                      [ selection ]  [ popover ]              |  details  |
 |                                                              |  room     |
+|                         [ a notice ]                         |           |
 |                   [ keys of the action ]                     |           |
 | [- 100% +] [undo redo]                                       |  hint     |
 +--------------------------------------------------------------+-----------+
@@ -131,6 +132,17 @@ covers the line being written, and marks no name in advance, so that Enter does 
 While something is
 drawn, moved, written or the board is panned, the quick bar hides. The quick bar shows only with
 Select and Lasso, which have no row, so it never ends up under the active tool's row.
+
+**The controls keep clear of each other.** No control lies over another one, since what is covered can be neither
+read nor clicked. At the top the toolbar has the middle as long as there is room. Then it moves aside, just as far as the
+name, or the people and Share beside a collapsed inspector, need. Then the name gets shorter. A board too narrow even for
+that, such as one beside the open inspector in a window of 800 pixels, has the toolbar on a second line below the menu,
+because a name of a few letters tells nobody which board it is. The row goes along with the toolbar, and the quick bar keeps below both lines. The toolbar rests while the
+name is written: buttons that move with every letter are hard to hit. At the bottom a notice gives way to the quick bar, not
+the other way round, since the quick bar is what the user is working with. It also stands above the line with the keys. Somebody is reading it, so it moves only when
+something would cover it, and then far enough not to be pushed along. What opens from a button for a moment, such as a menu, may lie over
+anything. A new bar over the board reports its place with `takesPlace` (`overBoard.svelte.ts`), and one more control at the top
+goes into `topPlace` (`placement.ts`).
 
 **Keep the frame quiet.** The board is a light neutral grey and is the page: grey sets it apart from
 the white panels around it, and white frames and notes stand out on it, as on Miro's board. It is

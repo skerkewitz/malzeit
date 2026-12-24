@@ -54,6 +54,8 @@
   import { loadPictureSettings } from "./pictureSettings";
   import { loadKeepFirst, loadKeepTool, loadKeyHints, loadSnapToObjects, saveKeepFirst, saveKeepTool, saveKeyHints, saveSnapToObjects } from "./switches";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
+  import { bands } from "./overBoard.svelte";
+  import { BANDS, SECOND_LINE, topPlace } from "./placement";
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
   import TuningPanel from "./TuningPanel.svelte";
@@ -205,6 +207,18 @@
   /** The size of the board's area, for the quick bar. */
   let stageWidth = $state(0);
   let stageHeight = $state(0);
+  const area = $derived({ w: stageWidth, h: stageHeight });
+  /** The widths of the controls at the top, for their places (page-layout spec, "The controls at the top
+   * keep clear of each other"). */
+  let toolsWidth = $state(0);
+  let nameWidth = $state(0);
+  let inspectorWidth = $state(0);
+  let namingBoard = $state(false);
+  const atTop = $derived(topPlace(stageWidth, toolsWidth, nameWidth, collapsed ? inspectorWidth : 0, namingBoard));
+  const lowered = $derived(!viewing && atTop.second ? SECOND_LINE : 0);
+  $effect.pre(() => {
+    bands.top = BANDS.top + lowered;
+  });
   /** Whether the export dialog is open. */
   let exporting = $state(false);
   /** Whether the help on what shapes and words mean is open. */
@@ -704,7 +718,7 @@
 <div class="stage" style:right="{viewing ? 0 : collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
   <div class="board" bind:this={board}></div>
   <!-- Before the controls, so that they lie over it. -->
-  {#if shownHints.length && !viewing}<KeyLine label="Keys" hints={shownHints} />{/if}
+  {#if shownHints.length && !viewing}<KeyLine label="Keys" hints={shownHints} {area} />{/if}
   {#if engine}
     {#if mindmap && board}
       {const { id, start } = $derived(mindmap)}
@@ -716,7 +730,7 @@
             state={engineState}
             {id}
             {board}
-            area={{ w: stageWidth, h: stageHeight }}
+            {area}
             {start}
             onclose={() => (mindmap = null)}
             onsource={() => {
@@ -727,12 +741,14 @@
         {/key}
       {/await}
     {/if}
+    <!-- Before the quick bar, whose popups may lie over it. -->
+    {#if message}<Notice {message} {area} ondismiss={() => (message = null)} />{/if}
     {#if viewing}
       <ViewingPage name={name ?? placeholder} {zoom} onreset={() => engine?.resetZoom()} onstep={zoomStep} />
     {:else}
       <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={(id) => openEditor(id)} onconvert={convertFlowchart} ontomermaid={convertToMermaid} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
-      {#if choosingFor}<StyleParts {engine} state={engineState} ids={choosingFor} area={{ w: stageWidth, h: stageHeight }} onclose={() => (choosingFor = null)} />{/if}
-      {#if engineState.connecting}<ConnectMenu {engine} end={engineState.connecting} area={{ w: stageWidth, h: stageHeight }} />{/if}
+      {#if choosingFor}<StyleParts {engine} state={engineState} ids={choosingFor} {area} onclose={() => (choosingFor = null)} />{/if}
+      {#if engineState.connecting}<ConnectMenu {engine} end={engineState.connecting} {area} />{/if}
       <MainMenu
         {name}
         {placeholder}
@@ -749,17 +765,20 @@
         }}
         onnew={() => void startNew()}
         onrename={rename}
+        most={atTop.name}
+        bind:width={nameWidth}
+        bind:naming={namingBoard}
       />
       <Toolbar {engine} state={engineState} {types} ontypes={() => (types = !types)} onpick={() => {
         types = false;
         mindmap = null;
         // Also for the tool that is active already.
         if (source) engine?.endEdit();
-      }} {recognizing} onrecognize={toggleRecognition} />
+      }} {recognizing} onrecognize={toggleRecognition} x={atTop.x} second={atTop.second} bind:width={toolsWidth} />
       <ToolRow {engine} state={engineState} {types} ontype={(source) => {
         types = false;
         void engine?.insertDiagram(source);
-      }} {recognizing} onrecognize={toggleRecognition} />
+      }} {recognizing} onrecognize={toggleRecognition} middle={atTop.x + toolsWidth / 2} board={stageWidth} second={atTop.second} />
       <BottomBar
         {zoom}
         onreset={() => engine?.resetZoom()}
@@ -780,7 +799,7 @@
     {/if}
   {/if}
   {#if room.phase === "lost" && room.you}
-    <span class="lost" role="status">{viewing ? "Connection lost. The board is up to date again when it is back." : "Connection lost. Keep drawing: your changes are sent when it is back."}</span>
+    <span class="lost" role="status" style:top="{60 + lowered}px">{viewing ? "Connection lost. The board is up to date again when it is back." : "Connection lost. Keep drawing: your changes are sent when it is back."}</span>
   {/if}
 </div>
 {#if engine && !viewing}
@@ -791,6 +810,7 @@
     shortLink={room.shortLink}
     onnew={() => void startNew()}
     bind:collapsed
+    bind:width={inspectorWidth}
     oneditor={(id) => openEditor(id)}
     onconvert={convertFlowchart}
     inRoom={room.id !== null && room.you !== null}
@@ -851,9 +871,6 @@
   <ExportDialog selected={engineState.selection.count} bind:background canCopy={canCopyImage} onanswer={exportAs} />
 {/if}
 {#if dropping}<DropHintLabel {...dropping} />{/if}
-{#if message}
-  <Notice {message} ondismiss={() => (message = null)} />
-{/if}
 {#if tuning && engine && !viewing}
   <TuningPanel {engine} />
 {/if}
@@ -877,7 +894,6 @@
 
   .lost {
     position: absolute;
-    top: 60px;
     left: 50%;
     transform: translateX(-50%);
     padding: 6px 12px;
