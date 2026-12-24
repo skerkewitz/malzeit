@@ -48,9 +48,9 @@ export interface ToolContext {
   /** The ids of the selected objects; tools change it and then call selectionChanged. */
   readonly selection: Selection;
   selectionChanged(): void;
-  /** Opens the text or note at `p` for writing with the text or note tool's field, while the
+  /** Opens the text or note `id` for writing with the text or note tool's field, while the
    * active tool stays; returns that tool, which then owns the open field. */
-  openForWriting(type: "text" | "note", p: Point): Tool;
+  openForWriting(type: "text" | "note", id: string): Tool;
   /** Opens the text of the shape `id` for writing, while the active tool stays; returns the
    * tool that owns the open field (shape-text spec). */
   openShapeText(id: string): Tool;

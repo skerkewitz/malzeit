@@ -102,6 +102,22 @@ describe("SelectTool: picking", () => {
     expect(selected(lasso)).toEqual(["a"]);
   });
 
+  it("picks a group that frames hide in part, and nothing of one they hide wholly", () => {
+    const frame = { id: "f", type: "frame", x: 0, y: 0, w: 200, h: 200, name: "" } as BoardObject;
+    // A key that puts an object behind the frames.
+    const under = "A" + "0".repeat(25) + "1";
+    const pair = (group: string, x: number): BoardObject[] => [20, x].map((at, i) => ({ ...box(`${group}${i + 1}`, at, 20, 30, 30), groups: [group], order: under }));
+    const ctx = fakeToolContext([...pair("p", 300), ...pair("q", 100), frame]);
+    const loop = [{ x: 10, y: 10 }, { x: 400, y: 10 }, { x: 400, y: 100 }, { x: 10, y: 100 }];
+    drag(new SelectTool(ctx, true), loop);
+    expect(selected(ctx)).toEqual(["p1", "p2"]);
+    expect(ctx.opened).toEqual(["used null"]);
+    // A loop that picks nothing keeps the Lasso.
+    const none = fakeToolContext([...pair("q", 100), frame]);
+    drag(new SelectTool(none, true), loop);
+    expect([selected(none), none.opened]).toEqual([[], []]);
+  });
+
   it("starts a loop with the Lasso tool also on an object that is not selected", () => {
     const ctx = fakeToolContext([box("a", 0, 0, 50, 50)]);
     const lasso = new SelectTool(ctx, true);
@@ -347,19 +363,27 @@ describe("SelectTool: moving and resizing", () => {
 });
 
 describe("SelectTool: double-click", () => {
-  it("opens a note for writing through its middle, and a press finishes it", () => {
+  it("opens a note for writing, and a press finishes it", () => {
     const ctx = fakeToolContext([note]);
     ctx.selection.add("n");
     const tool = new SelectTool(ctx, false);
     tool.doubleClick({ x: 450, y: 50 });
-    expect(ctx.opened).toEqual(["note at 450,50"]);
+    expect(ctx.opened).toEqual(["note n"]);
     expect(selected(ctx)).toEqual([]);
     ctx.editing.add("n");
     tool.viewChanged();
     drag(tool, [{ x: 0, y: 0 }]);
-    expect(ctx.opened).toEqual(["note at 450,50", "finished"]);
+    expect(ctx.opened).toEqual(["note n", "finished"]);
     // The press only finished the note.
     expect(ctx.calls.preview).toBe(0);
+  });
+
+  it("opens the note that is meant, also when another one lies on its middle", () => {
+    const ctx = fakeToolContext([note, { ...note, id: "high", x: 420 } as BoardObject]);
+    const tool = new SelectTool(ctx, false);
+    tool.doubleClick({ x: 410, y: 50 });
+    tool.writeText("n");
+    expect(ctx.opened.filter((o) => o !== "finished")).toEqual(["note n", "note n"]);
   });
 
   it("forgets a field that closed by itself", () => {
@@ -369,14 +393,14 @@ describe("SelectTool: double-click", () => {
     // Escape closed the field: nothing is being written any more.
     drag(tool, [{ x: 450, y: 0 }]);
     expect(selected(ctx)).toEqual(["n"]);
-    expect(ctx.opened).toEqual(["note at 450,50"]);
+    expect(ctx.opened).toEqual(["note n"]);
   });
 
   it("opens a text, the editor of a diagram, and the text of a shape", () => {
     const ctx = fakeToolContext([text, diagram, box("s", 0, 0)]);
     const tool = new SelectTool(ctx, false);
     tool.doubleClick({ x: 410, y: 310 });
-    expect(ctx.opened[0]).toMatch(/^text at /);
+    expect(ctx.opened[0]).toBe("text t");
     tool.doubleClick({ x: 50, y: 350 });
     expect(ctx.opened[1]).toBe("diagram m");
     expect(selected(ctx)).toEqual(["m"]);
@@ -404,7 +428,7 @@ describe("SelectTool: double-click", () => {
     const tool = new SelectTool(ctx, false);
     tool.doubleClick({ x: 430, y: 350 });
     tool.doubleClick({ x: 500, y: 350 });
-    expect(ctx.opened.filter((o) => o !== "finished")).toEqual(["note at 500,350", "text of l"]);
+    expect(ctx.opened.filter((o) => o !== "finished")).toEqual(["note n", "text of l"]);
   });
 
   it("opens a line inside a shape without fill, and the shape beside the line", () => {
@@ -510,7 +534,7 @@ describe("SelectTool: boxes in notes (formatted-text spec, \"Ticking a box\")", 
     drag(tool, [first, { x: 90, y: 82 }], { ctrlKey: true });
     expect(text(ctx)).toBe("- [ ] a\n- [x] b");
     tool.doubleClick(first);
-    expect(ctx.opened).toEqual(["note at 150,100"]);
+    expect(ctx.opened).toEqual(["note k"]);
   });
 
   // One line in the middle of the shape, and one at the top left corner of the text.

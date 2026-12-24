@@ -1,4 +1,5 @@
 // selection, and selecting in tool-selection and undo-history.
+import { openFile } from "./files";
 import { expect, test, type Board, kindOf } from "./fixtures";
 
 async function rect(board: Board, x1: number, y1: number, x2: number, y2: number): Promise<void> {
@@ -210,6 +211,31 @@ test("a double-click on a text opens it for writing", { tag: "@regression" }, as
   expect(await board.objects()).toEqual([expect.objectContaining({ type: "text", text: "Hello!" })]);
   expect(await board.tool()).toBe("Select");
 });
+
+for (const type of ["note", "text"] as const) {
+  test(`a double-click and Enter open the ${type} they are for, also with its middle under another`, { tag: "@regression" }, async ({ board, page }) => {
+    const low = type === "note" ? { type, x: 300, y: 300, w: 200, h: 200, color: "#ffec99" } : { type, x: 300, y: 390, size: 40, color: "#1e1e1e" };
+    const high = { ...low, x: low.x + 60 };
+    const objects = [{ ...low, id: "low", text: "low low low low" }, { ...high, id: "high", text: "high high high" }];
+    await openFile(board, "two.malzeit", JSON.stringify({ malzeit: 19, objects }));
+    await expect.poll(() => board.ids()).toEqual(["low", "high"]);
+    const v = await board.view();
+    const field = type === "note" ? board.noteField() : board.textField();
+    await board.press("v");
+    await page.mouse.dblclick(320 - v.x, 410 - v.y);
+    await expect(field).toHaveValue("low low low low");
+    await page.keyboard.type("1");
+    await board.press("Escape");
+    await board.press("Escape");
+    await board.click(320 - v.x, 410 - v.y);
+    expect(await board.selection()).toEqual(["low"]);
+    await board.press("Enter");
+    await expect(field).toBeFocused();
+    await page.keyboard.type("2");
+    await board.press("Escape");
+    expect((await board.objects()).map((o) => o.text)).toEqual(["low low low low12", "high high high"]);
+  });
+}
 
 test("Enter on a note: Enter opens the selected note for writing and Select stays", async ({ board, page }) => {
   await note(board, 400, 400, "API");
