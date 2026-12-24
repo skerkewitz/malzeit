@@ -108,7 +108,7 @@ When a change touches what a document describes, update that document in the sam
 | `docs/vision.md` | The product: the problem, the users, the first and second version, open questions | The scope changes or an open question is answered |
 | `docs/missing-features.md` | What malzeit lacks compared with similar tools, and what it should get when | A missing feature is built, or its priority changes |
 | `agent/malzeit-room/SKILL.md` | How a coding agent works in a room: the commands, the objects, what malzeit cannot draw yet | One of those changes |
-| `docs/glossary.md` | The official name of everything people see or talk about, and the words not to use for it | Something gets a name, a new name or a new meaning. Use its names in specs, issues, docs and the texts on the page |
+| `docs/glossary.md` | The official name of everything people see or talk about, and the words not to use for it | Something gets a name, a new name or a new meaning, or a control its pictures show changes (`web/e2e/glossary-pictures.spec.ts` makes them again). Use its names in specs, issues, docs and the texts on the page |
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes | A control is added or moved, or the look changes |
 | `web/CLAUDE.md` | What work in `web/` needs to know: how the browser tests read the board, their port, the dev server, the load test, the checks | One of those changes |
 | `openspec/specs/` | What malzeit does, per capability | Archiving an OpenSpec change, in the same pull request |

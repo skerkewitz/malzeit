@@ -8,40 +8,31 @@ at the end lists what is still called something else.
 
 The code's name is given only where it differs from the official one.
 
+The pictures are screenshots labelled in malzeit. `web/e2e/glossary-pictures.spec.ts` makes them again and says how.
+
 ## Find a name by where it is
 
-```
-+--------------------------------------------------------------+-----------+
-| (1) Board name          (2) toolbar                          | (4)       |
-|                         (3) tool option bar                  | inspector |
-|                                                              |           |
-|              (5) quick bar                                   |           |
-|                                                              |           |
-|                     o  (8)                                   |           |
-|              #-------------#  (7)                            |           |
-|              |             |                                 |           |
-|           o  |   object    |  o                              |           |
-|              |             |  (6) the line around it         |           |
-|              #-------------#                                 |           |
-|                     o                                        |           |
-|                         (9) notice                           |           |
-| (11) zoom, undo, grid   (10) hint bar                        |           |
-+--------------------------------------------------------------+-----------+
-```
+With a shape selected:
 
-| No. | Name | What it is | In the code |
-|---|---|---|---|
-| 1 | main menu | The menu at the top left, beside the board's name: open, save, export and the like | `MainMenu.svelte` |
-| 2 | toolbar | The bar at the top with all tools | |
-| 3 | tool option bar | The bar below the toolbar with the options of the active tool, or the diagram types after a click on the Mermaid button. Only the pen, the shape tool and the connector tool have one | `ToolRow.svelte` |
-| 4 | inspector | The panel on the right with everything about the selection, or about new objects when nothing is selected | |
-| 5 | quick bar | The small bar at the selection with what is changed most often | `Bar.svelte` is one bar, `QuickBar.svelte` all of them |
-| 6 | selection border | The line around what is selected | |
-| 7 | handle | A point on the selection that is dragged to resize or reshape it | |
-| 8 | connect dot | One of the four dots outside a selected shape or note. A click adds a connected copy, a drag draws an arrow | |
-| 9 | notice | A short message at the bottom that goes by itself | |
-| 10 | hint bar | The bar at the bottom centre with the keys that change what the user is doing right now. What it shows are key hints, as the switch in the main menu says | `KeyLine.svelte` |
-| 11 | bottom bar | Zoom, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte` |
+![The page with a selected shape. Labels name the main menu, the tool selection lock, the toolbar, the inspector and one of its sections, the quick bar, the selection border, a connect dot, a handle and the bottom bar.](pictures/page.png)
+
+While an arrow is drawn, just after a file could not be opened:
+
+![The page while an arrow is drawn from one shape to another. Labels name the tool option bar, the notice, the hint bar and a connection point.](pictures/drawing.png)
+
+| Name | What it is | In the code |
+|---|---|---|
+| main menu | The menu at the top left, beside the board's name: open, save, export and the like | `MainMenu.svelte` |
+| toolbar | The bar at the top with all tools | |
+| tool option bar | The bar below the toolbar with the options of the active tool, or the diagram types after a click on the Mermaid button. Only the pen, the shape tool and the connector tool have one | `ToolRow.svelte` |
+| inspector | The panel on the right with everything about the selection, or about new objects when nothing is selected | |
+| quick bar | The small bar at the selection with what is changed most often | `Bar.svelte` is one bar, `QuickBar.svelte` all of them |
+| selection border | The line around what is selected | |
+| handle | A point on the selection that is dragged to resize or reshape it | |
+| connect dot | One of the four dots outside a selected shape or note. A click adds a connected copy, a drag draws an arrow | |
+| notice | A short message at the bottom that goes by itself | |
+| hint bar | The bar at the bottom centre with the keys that change what the user is doing right now. What it shows are key hints, as the switch in the main menu says | `KeyLine.svelte` |
+| bottom bar | Zoom, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte` |
 
 More parts of the page:
 
@@ -71,6 +62,8 @@ More parts of the page:
 
 ## Objects
 
+![One of each: pen stroke, line, arrow, shape, text, sticky note, frame, image and Mermaid diagram.](pictures/objects.png)
+
 | Name | What it is | In the code |
 |---|---|---|
 | pen stroke | What the pen draws | `stroke` |
@@ -92,6 +85,8 @@ Close to these:
 - **Legend** is an ordinary group of objects that explains the meanings used on the board.
 
 ## Connectors
+
+![A selected curved arrow between two shapes. Labels name its start, its control point, its head and its end.](pictures/connector.png)
 
 | Name | What it is | In the code |
 |---|---|---|
