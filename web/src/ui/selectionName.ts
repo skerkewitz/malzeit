@@ -1,7 +1,7 @@
 // What the inspector's heading calls the selected objects (inspector spec, "What is selected").
 import { definitionOf, type BoardObject } from "../engine";
 
-/** "Sticky note", "3 sticky notes", or "5 objects" with the `kinds` they are of: "3 sticky notes, 2 arrows",
+/** "Note", "3 notes", or "5 objects" with the `kinds` they are of: "3 notes, 2 arrows",
  * the most frequent first. */
 export function selectionName(objects: readonly BoardObject[]): { name: string; kinds?: string } {
   const kinds = new Map<string, { many: string; count: number }>();

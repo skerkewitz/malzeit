@@ -28,10 +28,10 @@ async function pick(board: Board, id: string): Promise<void> {
 const heading = (board: Board) => board.inspector().getByRole("heading", { level: 3 }).first();
 const idButton = (board: Board) => board.inspector().getByRole("button", { name: /^Copy the ID/ });
 
-test("One object: a sticky note and a rectangle say what they are, with the start of their IDs", async ({ board }) => {
+test("One object: a note and a rectangle say what they are, with the start of their IDs", async ({ board }) => {
   await open(board, rect(ID, 100), note(OTHER, 100));
   await pick(board, OTHER);
-  await expect(heading(board)).toHaveText("Sticky note");
+  await expect(heading(board)).toHaveText("Note");
   await expect(idButton(board)).toHaveText("91bc3f2a");
   await pick(board, ID);
   await expect(heading(board)).toHaveText("Rectangle");
@@ -54,23 +54,23 @@ test("A Mermaid diagram: its type is read after settings and remarks", async ({ 
   await expect(heading(board)).toHaveText("Mermaid diagram");
 });
 
-test("Several of one kind: 3 sticky notes, and no ID", async ({ board }) => {
+test("Several of one kind: 3 notes, and no ID", async ({ board }) => {
   await open(board, note("a", 100), note("b", 250), note("c", 400));
-  await expect(heading(board)).toHaveText("3 sticky notes");
+  await expect(heading(board)).toHaveText("3 notes");
   await expect(idButton(board)).toHaveCount(0);
 });
 
 test("Mixed objects: their number, and the kinds in the tooltip", async ({ board }) => {
   await open(board, rect("r", 100), note("a", 100), note("b", 250));
   await expect(heading(board)).toContainText("3 objects");
-  expect(await board.tip(heading(board))).toBe("3 objects 2 sticky notes, 1 rectangle");
-  await expect(board.inspector().getByRole("heading", { name: "3 objects (2 sticky notes, 1 rectangle)" })).toBeVisible();
+  expect(await board.tip(heading(board))).toBe("3 objects 2 notes, 1 rectangle");
+  await expect(board.inspector().getByRole("heading", { name: "3 objects (2 notes, 1 rectangle)" })).toBeVisible();
 });
 
-test("A locked object is named too: Sticky note, and that it is locked", async ({ board }) => {
+test("A locked object is named too: Note, and that it is locked", async ({ board }) => {
   await open(board, { ...note(ID, 100), locked: true });
   await pick(board, ID);
-  await expect(heading(board)).toHaveText("Sticky note");
+  await expect(heading(board)).toHaveText("Note");
   await expect(board.inspector().getByText("Locked", { exact: true })).toBeVisible();
   await expect(idButton(board)).toHaveText("3f2a91bc");
 });

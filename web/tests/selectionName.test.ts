@@ -18,7 +18,7 @@ const diagram = (source: string): BoardObject => ({ id: "m", type: "mermaid", ..
 describe("the name of one object", () => {
   it("is that of its kind", () => {
     const named: [BoardObject, string][] = [
-      [note, "Sticky note"],
+      [note, "Note"],
       [{ id: "t", type: "text", x: 0, y: 0, text: "API", size: 24, color: "#1e1e1e" }, "Text"],
       [{ id: "s", type: "stroke", points: [0, 0, 9, 9], ...line }, "Pen stroke"],
       [{ id: "i", type: "image", ...box, picture: "sha256-00" }, "Image"],
@@ -43,13 +43,13 @@ describe("the name of one object", () => {
 
 describe("the name of several objects", () => {
   it("counts objects of one kind, in the plural", () => {
-    expect(selectionName([note, note, note])).toEqual({ name: "3 sticky notes" });
+    expect(selectionName([note, note, note])).toEqual({ name: "3 notes" });
     expect(selectionName([{ ...rect, radius: 4 }, { ...rect, radius: 9 }]).name).toBe("2 rounded boxes");
     expect(selectionName([diagram("graph TD\nA"), diagram("flowchart LR\nA")]).name).toBe("2 flowcharts (Mermaid)");
   });
 
   it("counts mixed objects, and says their kinds, the most frequent first", () => {
-    expect(selectionName([rect, note, arrow, note, note])).toEqual({ name: "5 objects", kinds: "3 sticky notes, 1 rectangle, 1 arrow" });
+    expect(selectionName([rect, note, arrow, note, note])).toEqual({ name: "5 objects", kinds: "3 notes, 1 rectangle, 1 arrow" });
   });
 });
 

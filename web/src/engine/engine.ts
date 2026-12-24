@@ -2,7 +2,7 @@
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
 import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
-import { arrange, type ArrangeCommand } from "./arrange";
+import { arrange, framesLeftOut, type ArrangeCommand } from "./arrange";
 import { createArrivals } from "./arrivals";
 import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
@@ -1044,7 +1044,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function arrangeObjects(command: ArrangeCommand, ids?: string[]): void {
-    const op = arrange(command, board.objects, ids ? new Set(ids) : selection, measure);
+    if (gesture.kind !== "none") return;
+    const wanted = ids ? new Set(ids) : selection;
+    const op = arrange(command, board.objects, wanted, measure);
+    const notice = command === "group" ? framesLeftOut(board.objects, wanted, op !== null) : null;
+    if (notice) images.say(notice);
     if (!run(op) || !op || ids) return;
     // Grouping and locking take whole groups; the selection shows what they took.
     if (command === "group" || command === "lock") for (const id of touchedIds(op)) selection.add(id);

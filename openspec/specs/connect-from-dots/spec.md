@@ -107,7 +107,7 @@ add nothing, whatever lies under, around or beside that object; only what lies o
 
 ### Requirement: Choose what comes at the end
 When a connector dragged from a dot is released on the empty board, a menu SHALL offer Same again, Text,
-Sticky note and the shapes of the shape tool. A pick SHALL add that object at the end, open for writing,
+Note and the shapes of the shape tool. A pick SHALL add that object at the end, open for writing,
 with the connector stuck to its facing connection point. Enter SHALL pick Same again. A new shape SHALL
 have the size of the first object, and its look when that is a shape.
 
