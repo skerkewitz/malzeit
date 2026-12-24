@@ -9,6 +9,10 @@ import type { ImageObject, MermaidObject, TextFont } from "./types";
 /** Where the glyphs of a line start below the top of its line box, as in a textarea. */
 export const HALF_LEADING = (LINE_HEIGHT - 1) / 2;
 
+/** The soft shadow of paper, in canvas units: how blurred it is, as a standard deviation, how far down
+ * it lies, and how far it is seen around the paper before that. */
+export const SHADOW = { blur: 3, down: 2, reach: 9 };
+
 /** The words in a diagram's box when its source has never been drawn (mermaid-diagrams spec). */
 export const DIAGRAM_ERROR = "Mermaid error";
 /** The grey of a diagram's or picture's box while there is nothing to show. */

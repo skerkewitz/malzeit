@@ -5,6 +5,7 @@ import { TITLE_HEIGHT } from "../src/engine/objects/frame";
 import { LINE_HEIGHT, type Measure } from "../src/engine/text";
 import type { DiagramState } from "../src/engine/mermaid";
 import { pictureFrom, toBase64 } from "../src/engine/picture";
+import { boundsOf } from "../src/engine/transform";
 import type { BoardObject } from "../src/engine/types";
 import { pngHeader } from "./pictureBytes";
 
@@ -19,7 +20,66 @@ const svg = (objects: BoardObject[], background: "white" | "transparent" = "whit
 describe("exportArea", () => {
   it("widens the bounds by the margin on every side", () => {
     expect(EXPORT_MARGIN).toBe(24);
-    expect(exportArea([rect], measure)).toEqual({ x: 76, y: 26, w: 248, h: 148 });
+    expect(exportArea([rect], measure)).toEqual({ x: 73, y: 23, w: 254, h: 154 });
+  });
+
+  const box = { x: 100, y: 100, w: 200, h: 60 };
+  const eight = "a\nb\nc\nd\ne\nf\ng\nh";
+  const note: BoardObject = { id: "n", type: "note", x: 0, y: 0, w: 200, h: 200, text: "", color: "#ffec99" };
+  const line: BoardObject = { id: "l", type: "connector", x1: 0, y1: 0, x2: 400, y2: 0, color: "#1e1e1e", width: 2 };
+  const frame: BoardObject = { id: "f", type: "frame", x: 0, y: 0, w: 400, h: 300, name: "Lane" };
+  /** How far the area reaches beyond the margin on the left, top, right and bottom of `b`. */
+  const beyond = (objects: BoardObject[], b: { x: number; y: number; w: number; h: number }) => {
+    const { x, y, w, h } = exportArea(objects, measure)!;
+    return [b.x - x, b.y - y, x + w - b.x - b.w, y + h - b.y - b.h].map((v) => Math.round((v - EXPORT_MARGIN) * 100) / 100);
+  };
+
+  it("holds the text that runs out of a shape, as typed and with Markdown (issue #376)", () => {
+    // Eight lines of 30 in a shape 60 high: 90 more above and below.
+    for (const markdown of [{}, { markdown: true as const }]) {
+      const shape: BoardObject = { id: "s", type: "shape", shape: "rect", ...box, color: "#1e1e1e", width: 2, text: eight.replace("a", "**a**"), fit: "overflow", ...markdown };
+      expect(beyond([shape], box)).toEqual([1, 90, 1, 90]);
+      expect(boundsOf([shape], measure)).toEqual(box);
+    }
+  });
+
+  it("measures the text in the font it is drawn in", () => {
+    const wide: Measure = (text, size, style) => text.length * size * (style?.family === "mono" ? 1 : 0.5);
+    const shape: BoardObject = { id: "s", type: "shape", shape: "rect", x: 0, y: 0, w: 20, h: 60, color: "#1e1e1e", width: 2, text: "W", textSize: 100, fit: "overflow" };
+    expect(exportArea([shape], wide)!.w).toBeCloseTo(50 + 48);
+    expect(exportArea([{ ...shape, font: "mono" }], wide)!.w).toBeCloseTo(100 + 48);
+  });
+
+  it("holds the whole width of lines, strokes and dots, and the heads", () => {
+    const flat = { x: 0, y: 0, w: 400, h: 0 };
+    expect(beyond([{ ...line, width: 50 }], flat)).toEqual([25, 25, 25, 25]);
+    expect(beyond([{ id: "p", type: "stroke", points: [0, 0, 400, 0], color: "#1e1e1e", width: 50 }], flat)).toEqual([25, 25, 25, 25]);
+    expect(beyond([{ id: "d", type: "stroke", points: [5, 5], color: "#1e1e1e", width: 10 }], { x: 5, y: 5, w: 0, h: 0 })).toEqual([5, 5, 5, 5]);
+    const [, top, , bottom] = beyond([{ ...line, width: 24, endHead: "arrow" }], flat);
+    expect(top).toBeGreaterThan(24);
+    expect(bottom).toBe(top);
+  });
+
+  it("holds a text on a connector", () => {
+    // Four lines of 20 in the middle of the line.
+    expect(beyond([{ ...line, text: "a\nb\nc\nd" }], { x: 0, y: 0, w: 400, h: 0 })).toEqual([1, 40, 1, 40]);
+  });
+
+  it("holds the title of a frame where it is drawn", () => {
+    expect(beyond([frame], frame)).toEqual([0.5, TITLE_HEIGHT, 0.5, 0.5]);
+    expect(exportArea([frame], measure, new Set(["f"]))).toEqual({ x: -24.5, y: -24.5, w: 449, h: 349 });
+  });
+
+  it("holds a note's shadow, and no text the note cuts off", () => {
+    expect(beyond([note], note)).toEqual([9, 7, 9, 11]);
+    const small: BoardObject = { ...note, w: 20, h: 10, text: "x\n".repeat(60) };
+    expect(beyond([small], small)).toEqual([9, 7, 9, 11]);
+  });
+
+  it("stays the selection's box and the margin for what draws nothing outside it", () => {
+    const text: BoardObject = { id: "t", type: "text", x: 0, y: 0, w: 300, text: "one", size: 20, color: "#1e1e1e" };
+    const diagram: BoardObject = { id: "m", type: "mermaid", x: 0, y: 0, w: 300, h: 200, source: "" };
+    for (const o of [text, { ...text, markdown: true as const, text: "**one**" }, diagram]) expect(beyond([o], boundsOf([o], measure)!)).toEqual([0, 0, 0, 0]);
   });
 
   it("is null for no objects", () => {
@@ -50,7 +110,7 @@ describe("a picture of the board for an agent", () => {
   it("shows the area asked for, or one frame", () => {
     const area = { x: 5, y: 6, w: 70, h: 80 };
     expect(pictureArea([rect], { area }, measure)).toBe(area);
-    expect(pictureArea([rect, { ...frame, w: 200, h: 100 }], { frame: "f" }, measure)).toEqual({ x: -24, y: -24, w: 248, h: 148 });
+    expect(pictureArea([rect, { ...frame, w: 200, h: 100 }], { frame: "f" }, measure)).toEqual({ x: -24.5, y: -24 - TITLE_HEIGHT, w: 249, h: 148.5 + TITLE_HEIGHT });
   });
 
   it("is none for an empty board, a frame that is gone and an object that is no frame", () => {
@@ -70,12 +130,12 @@ describe("a picture of the board for an agent", () => {
 describe("toSvg", () => {
   it("is measured in board units over the export area", () => {
     const out = svg([rect]);
-    expect(out).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="248" height="148" viewBox="76 26 248 148">/);
+    expect(out).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="254" height="154" viewBox="73 23 254 154">/);
     expect(out.trimEnd().endsWith("</svg>")).toBe(true);
   });
 
   it("fills the area white, or leaves it out when transparent", () => {
-    expect(svg([rect])).toContain('<rect x="76" y="26" width="248" height="148" fill="#ffffff"/>');
+    expect(svg([rect])).toContain('<rect x="73" y="23" width="254" height="154" fill="#ffffff"/>');
     expect(svg([rect], "transparent")).not.toContain('fill="#ffffff"');
   });
 
