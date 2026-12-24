@@ -21,6 +21,8 @@
     onlegend,
     onnew,
     onmeanings,
+    keyHints,
+    onkeyhints,
     onrename,
   }: {
     /** The board's name, or null before it is saved, opened or named. */
@@ -35,6 +37,9 @@
     onnew: () => void;
     /** Opens the help on what shapes and words mean. */
     onmeanings: () => void;
+    /** Whether the keys of the present action show. */
+    keyHints: boolean;
+    onkeyhints: (on: boolean) => void;
     onrename: (name: string) => void;
   } = $props();
 
@@ -101,6 +106,10 @@
       <span class="keys">{item.keys}</span>
     </Button>
   {/each}
+  <Button role="menuitemcheckbox" aria-checked={keyHints} name="Key hints" icon="keyboard" onclick={() => choose(() => onkeyhints(!keyHints))}>
+    <span class="label">Key hints</span>
+    <span class="keys">{keyHints ? "On" : "Off"}</span>
+  </Button>
   <a role="menuitem" href={infoUrl(BUILD)} target="_blank" rel="noopener" onmousedown={keepFocus} onclick={() => (open = false)}>
     <Icon name="info" />
     <span class="label">About malzeit</span>
@@ -191,11 +200,11 @@
     color: var(--ui-menu-text);
   }
 
-  :global(.main-menu [role="menuitem"]) {
+  :global(.main-menu [role^="menuitem"]) {
     height: var(--ui-control);
   }
 
-  :global(.main-menu [role="menuitem"]:is(:hover, :focus-visible)) {
+  :global(.main-menu [role^="menuitem"]:is(:hover, :focus-visible)) {
     background: var(--ui-accent);
   }
 
@@ -208,7 +217,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  :global([role="menuitem"]:hover) .keys {
+  :global([role^="menuitem"]:hover) .keys {
     color: var(--ui-menu-text);
   }
 

@@ -106,3 +106,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J0Y5C5V | [A text has a width only when it is given one, and its height always follows from its lines](adr/6J0Y5C5V-a-text-has-a-width-only-when-it-is-given-one-and.md) | Accepted; amends ADR-6HZZ24D6 | 2026-12-23 |
 | ADR-6J0YKWCT | [A frame can be in a frame, and stands in the drawing order as one thing once somebody gives it a place](adr/6J0YKWCT-a-frame-can-be-in-a-frame-and-stands-in-the.md) | Accepted; amends ADR-6HV1C5HJ, ADR-6HYGENM0 | 2026-12-23 |
 | ADR-6J0Z795P | [A polygon is a kind of shape whose corners are shares of its box](adr/6J0Z795P-a-polygon-is-a-kind-of-shape-whose-corners-are.md) | Accepted; amends ADR-6HPC35GD | 2026-12-23 |
+| ADR-6J149YDE | [The tool or drag that reads a key says what it does, and one line shows it](adr/6J149YDE-the-tool-or-drag-that-reads-a-key-says-what-it.md) | Accepted | 2026-12-24 |

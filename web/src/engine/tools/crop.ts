@@ -5,6 +5,7 @@ import { croppedTo, pictureBox } from "../objects/image";
 import { sizeOf } from "../render";
 import type { ImageObject } from "../types";
 import { cornersOf, HANDLE_REACH, MIN_SIZE, sameSpot } from "./handles";
+import type { KeyHint } from "./keyHints";
 import type { Point, ToolContext } from "./tool";
 
 /** The picture of the image being cropped, moved (no `corner`) or scaled by a corner about the
@@ -17,6 +18,9 @@ export interface PictureDrag {
   corner: Point | null;
   anchor: Point;
 }
+
+/** The keys that end it (keyboard.ts). */
+const CROP_HINT: KeyHint = { keys: ["enter", "escape"], does: "finish cropping", always: true };
 
 export class Cropping {
   /** The image being cropped: as it was before, and as cropping started, in Crop. */
@@ -60,6 +64,10 @@ export class Cropping {
     const o = id === undefined ? undefined : this.ctx.board.objects.find((x) => x.id === id);
     const { selection } = this.ctx;
     return o?.type === "image" && (id !== this.open?.id || (selection.size === 1 && selection.has(o.id))) ? o : null;
+  }
+
+  hints(): KeyHint[] {
+    return this.image() ? [CROP_HINT] : [];
   }
 
   /** Where the picture of `o` is seen now, in canvas units. */

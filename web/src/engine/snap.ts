@@ -52,6 +52,13 @@ export interface SnapTargets {
   grid(x: number, y: number): GridsAt;
 }
 
+/** Whether there is anything to snap to for something at (x, y). */
+export function snapsAt(targets: SnapTargets, x: number, y: number): boolean {
+  if (targets.boxes.length) return true;
+  const { squares, lines } = targets.grid(x, y);
+  return squares !== null || lines.x.length > 0 || lines.y.length > 0;
+}
+
 /** Edges line up with edges and middles with middles. */
 type Kind = "edge" | "middle";
 interface Line {

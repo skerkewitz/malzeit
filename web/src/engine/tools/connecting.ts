@@ -7,8 +7,9 @@ import { drawObject } from "../render";
 import { drawGuides } from "../snap";
 import { bounds } from "../transform";
 import type { BoardObject, ConnectorObject } from "../types";
-import { addedAt, connectionPoint, connectorLike, copyBeside, dotAt, drawDots, drawLine, drawPoints, drawPlace, opposite, endingAt, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
+import { addedAt, connectionPoint, connectorLike, copyBeside, dotAt, drawDots, drawLine, drawPoints, drawPlace, opposite, endingAt, endingHints, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
 import { drawHighlight } from "./handles";
+import type { KeyHint } from "./keyHints";
 import type { Point, ToolContext } from "./tool";
 
 /** What connecting needs from the tool it belongs to. */
@@ -65,6 +66,11 @@ export class Connecting {
     drag.last = { p, shift };
     drag.line = withBinding(this.lineFrom(drag.source, drag.side, to, drag.id), "end", ending.target && bindTo(ending.target, to.x, to.y, ctx.measure, ending.exact));
     ctx.previewChanged();
+  }
+
+  hints(): KeyHint[] {
+    const { drag, ctx } = this;
+    return drag?.line && drag.last ? endingHints(ctx, drag.last.p, () => ctx.snapTargets(new Set()), new Set([drag.source.id])) : [];
   }
 
   /** Ctrl was pressed or released while the connector is drawn. */

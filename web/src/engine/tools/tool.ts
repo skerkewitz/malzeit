@@ -9,6 +9,7 @@ import type { Style } from "../style";
 import type { Box } from "../box";
 import type { Measure } from "../text";
 import type { BoardObject, ConnectorObject, ImageObject, TextPlace, View } from "../types";
+import type { KeyHint } from "./keyHints";
 import type { TextConflict } from "./textWatch";
 
 export type ToolName = "select" | "lasso" | "pen" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser";
@@ -153,6 +154,9 @@ export interface Tool {
   /** Takes a key, or undo or redo, while something is drawn click by click; false leaves it to the
    * board. */
   takesKey?(key: DrawingKey): boolean;
+  /** The keys that change what is going on now, and what each does; none while nothing is (key-hints spec). A
+   * key that is read during a drag belongs in here. */
+  hints?(): KeyHint[];
   /** The selected colour or width changed. */
   styleChanged?(changes: StyleChanges): void;
 }

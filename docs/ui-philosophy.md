@@ -16,6 +16,7 @@ about 95% of the time.
 |                   +---------------------+                    |  style    |
 |                      [ selection ]  [ popover ]              |  details  |
 |                                                              |  room     |
+|                   [ keys of the action ]                     |           |
 | [- 100% +] [undo redo]                                       |  hint     |
 +--------------------------------------------------------------+-----------+
 ```
@@ -38,7 +39,7 @@ the keys that are held, and "move" only where the whole object moves; the handle
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
 sits at the edge: zoom and undo at the bottom left, the inspector on the right. What is used a
 few times a session goes into the menu at the top left: open, save, export, a legend, a new board or room, and
-the help on what shapes mean.
+the help on what shapes mean. The switch for the key hints is there too.
 The version is the menu's last item, with the longer one on the server's page `/info`.
 
 **One button for a family of tools.** All shapes share one toolbar button with one key,
@@ -108,6 +109,12 @@ so a button is never only reachable by key. Every control has a tooltip with its
 key, and with the current setting in a second line where that matters, such as the pen's colour
 and width; the key comes from the same place as the one in the menus. Tooltips are white like
 the panels: colour would look like a state.
+
+The keys that change an action stand in a line at the bottom centre while it goes on: Shift and Ctrl
+during a drag, Enter, Backspace and Escape for a polygon. The line names only keys that do something right then, so it is
+worth reading when it appears. A held key looks pressed and its words are underlined, and nothing moves. The tool or drag that
+reads a key brings its words along (ADR-6J149YDE), so a new key is not listed anywhere else. The line lies below all controls and takes
+no press. Key hints in the menu switches it off, which people do once they know the keys.
 
 **Never cover what is being edited.** The quick bar goes above the selection, below it when
 there is no room above, and inside the board in any case. Popovers and the Mermaid source
@@ -216,12 +223,14 @@ the top of the image's details, in the Details popover and in the inspector: the
 seldom. Cropping a screenshot down to what matters happens often in a call, so Crop also stands
 in the image's quick bar beside Details, and a double-click on the image opens it as one opens a
 text. Cropping happens on the board itself, with no panel of its own; while it is open, Reset
-takes Crop's place in the bar, and Enter, Escape or a click elsewhere ends it.
+takes Crop's place in the bar, and Enter, Escape or a click elsewhere ends it. The line at the bottom
+names the two keys, also with the key hints off, because nothing else on the board says how to get out.
 
 **A mind map is edited where it is.** Its editor has no window: the nodes of the drawing take
 clicks and keys on the board, and the quick bar holds the shapes of the selected node, Edit source
 and Done instead of what it holds for the diagram. The keys stand in a line at the bottom centre,
-because this is the one place where most of the work is done with keys that no button shows. The
+in the same look as the keys of an action, because here most of the work is done with keys that no
+button shows; that line stays while the editor is open. The
 colours are changed seldom and are only in the inspector. Text stays the way to edit every other
 diagram, and an editor like this one is for types where text is the worse tool (ADR-6HX1JT4X).
 
@@ -283,6 +292,7 @@ Build it from the shared components in `web/src/ui/`, so that it behaves like th
   `PaletteAdd.svelte` and `PaletteEditor.svelte` change the board's palette, which `boardPalette.svelte.ts`
   holds for all of them.
 - `Loupe.svelte` lies over the page while a colour is taken from the board. The picker opens it.
+- `KeyLine.svelte` is the line at the bottom centre with keys and what they do.
 - `DropHint.svelte` is the line beside the pointer while files are dragged; `dropHint.ts` holds what it says.
 - `Popup.svelte` is whatever drops from a button, such as a menu or the width. It decides whether it
   opens below or above, closes on Escape and on a press elsewhere, and moves through a menu's items

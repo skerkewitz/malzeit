@@ -16,8 +16,9 @@ import { drawGuides, guidesOf, SNAP_REACH, snapCorner, snapEnd, type SnapTargets
 import type { Style } from "../style";
 import type { Box } from "../box";
 import type { ConnectorObject, FrameObject, ShapeObject } from "../types";
-import { drawLine, drawPlace, drawPoints, endingAt, endsExactly, stickAt, type Ending, type Stick } from "./dots";
+import { drawLine, drawPlace, drawPoints, endingAt, endingHints, endsExactly, stickAt, type Ending, type Stick } from "./dots";
 import { drawHighlight, SELECTION_COLOR } from "./handles";
+import { snapHints, type KeyHint } from "./keyHints";
 import { PolygonDraft } from "./polygonDraft";
 import { placesFreely, type DrawingKey, type Held, type Point, type Tool, type ToolContext } from "./tool";
 
@@ -105,6 +106,19 @@ export class ShapeTool implements Tool {
   /** The second click of a double-click that closed a polygon starts no other one. */
   doubleClick(): void {
     if (this.justClosed) this.polygon.giveUp();
+  }
+
+  hints(): KeyHint[] {
+    if (this.polygon.started || this.polygon.pressed) return this.polygon.hints();
+    if (!this.drag) return [];
+    const { end, targets, style } = this.drag;
+    if (this.isLine) return endingHints(this.ctx, end, () => targets);
+    return [...(this.evenAlways(style) ? [] : [{ keys: ["shift"], does: "equal sides" } satisfies KeyHint]), ...snapHints(targets, end)];
+  }
+
+  /** Square and Circle draw equal sides without Shift (shape-tools spec, "Square and Circle"). */
+  private evenAlways(style: Style): boolean {
+    return this.kind !== "frame" && isEven(style.shapeKind);
   }
 
   private get isLine(): boolean {
@@ -336,8 +350,7 @@ export class ShapeTool implements Tool {
       const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width, ...newTextIn(style) };
       return stuck(this.ctx, reconnected(line, style.connector) as ConnectorObject, startTarget, ending.target, { start: startExact, end: ending.exact });
     }
-    // Square and Circle draw equal sides without Shift (shape-tools spec, "Square and Circle").
-    if (shift || (this.kind !== "frame" && isEven(style.shapeKind))) [dx, dy] = constrainBox(dx, dy);
+    if (shift || this.evenAlways(style)) [dx, dy] = constrainBox(dx, dy);
     const box = normaliseBox(start.x, start.y, dx, dy);
     if (this.kind === "frame") {
       // It begins with the board's grid, so that nothing changes where it is drawn (frames spec).

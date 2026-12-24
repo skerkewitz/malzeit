@@ -55,6 +55,7 @@ import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
+import { shownHints, type ShownHint } from "./tools/keyHints";
 import { NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
 import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, View } from "./types";
 
@@ -392,6 +393,9 @@ export interface Engine {
    * coordinates, or null when it leaves it, for the tooltip (formatted-text spec, "Opening a
    * link" and "What the pointer shows on a box"). */
   onTargetHover(listener: (hover: TargetHover | null) => void): () => void;
+  /** Calls `listener` whenever the keys that change what the user is doing, or which of them are held, become
+   * others (key-hints spec). Returns a function to stop. */
+  onKeyHints(listener: (hints: ShownHint[]) => void): () => void;
   /** Starts editing the source of the diagram `id`; the changes up to endEdit are one step. Undo,
    * exporting, a new object and others end the edit too, which `writer` is told. A change to the
    * diagram itself meanwhile, such as moving it, stands between two steps of the edit. */
@@ -480,6 +484,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const targetListeners = new Set<(hover: TargetHover | null) => void>();
   /** What was last told to targetListeners, as text, "" for nothing. */
   let hoveredTarget = "";
+  const hintListeners = new Set<(hints: ShownHint[]) => void>();
+  /** What was last told to hintListeners, as text. */
+  let toldHints = "[]";
   const conflictListeners = new Set<(conflict: TextConflict) => void>();
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
@@ -560,7 +567,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       // The dots around what is written in move with it, and are on the live layer.
       liveChanged();
     },
-    previewChanged: liveChanged,
+    previewChanged() {
+      liveChanged();
+      // A key can end or change what is drawn click by click without a move of the pointer.
+      tellHints();
+    },
     measure,
     editing,
     container,
@@ -702,7 +713,17 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     updateCursor();
   }
 
+  /** Tells which keys change what is going on now, when they are others than before. */
+  function tellHints(): void {
+    const hints = shownHints(tool.hints?.() ?? [], held);
+    const now = JSON.stringify(hints);
+    if (now === toldHints) return;
+    toldHints = now;
+    for (const listener of hintListeners) listener(hints);
+  }
+
   function updateCursor(): void {
+    tellHints();
     if (gesture.kind === "pan") canvas.style.cursor = "grabbing";
     else if (keyboard.space() && gesture.kind === "none") canvas.style.cursor = "grab";
     else canvas.style.cursor = tool.cursor;
@@ -1015,6 +1036,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function emitState(): void {
+    // Cropping begins and ends with a change of the state.
+    tellHints();
     const current = state();
     for (const listener of stateListeners) listener(current);
   }
@@ -1742,6 +1765,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       targetListeners.add(listener);
       return () => targetListeners.delete(listener);
     },
+    onKeyHints(listener) {
+      hintListeners.add(listener);
+      return () => hintListeners.delete(listener);
+    },
     editSource: (id, by) => beginEdit(id, "mermaid", by),
     setLook: (look, ids = [...selection]) => giveStyle(ids, { look }),
     setSource: diagrams.setSource,
@@ -1785,6 +1812,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       boardListeners.clear();
       editorListeners.clear();
       targetListeners.clear();
+      hintListeners.clear();
       changeListeners.clear();
       userViewListeners.clear();
       images.destroy();

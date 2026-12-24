@@ -1,0 +1,32 @@
+// The keys that change what is going on, for the line that shows them (key-hints spec, ADR-6J149YDE). A
+// tool says in `hints` what each key it reads does; the words stand beside the code that reads the key. Which
+// keys there are must not depend on the ones that are held, or the line would change under the user's hand.
+import { snapsAt, type SnapTargets } from "../snap";
+import type { Held, Point } from "./tool";
+
+/** A key as a hint names it; ctrl is Command on macOS. A double-click stands beside the key that does the same. */
+export type HintKey = "shift" | "ctrl" | "enter" | "escape" | "backspace" | "undo" | "double-click";
+
+export interface KeyHint {
+  /** Each of them does it. */
+  keys: readonly HintKey[];
+  /** What it does, in a few words. */
+  does: string;
+  /** Shows also with the key hints switched off: a mode that needs its keys explained. */
+  always?: true;
+}
+
+/** A hint as it shows now. */
+export interface ShownHint extends KeyHint {
+  held: boolean;
+}
+
+/** Ctrl for what snaps to `targets` around `p` (tool.ts, placesFreely); none where nothing is to snap to. */
+export function snapHints(targets: SnapTargets, p: Point): KeyHint[] {
+  return snapsAt(targets, p.x, p.y) ? [{ keys: ["ctrl"], does: "snap to nothing" }] : [];
+}
+
+/** `hints` with whether a key of each is `held`. */
+export function shownHints(hints: readonly KeyHint[], held: Held): ShownHint[] {
+  return hints.map((hint) => ({ ...hint, held: hint.keys.some((key) => (key === "shift" && held.shift) || (key === "ctrl" && held.ctrl)) }));
+}

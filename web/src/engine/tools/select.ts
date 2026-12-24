@@ -21,9 +21,10 @@ import { bounds, boundsOf, insideBox, insideLoop, pointInLoop, scalingAbout, tra
 import type { BoardObject, ConnectorObject, FrameObject, ShapeObject, TextObject, TextPlace } from "../types";
 import { cornerCursor, Cropping, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
-import { dotAt, dotSource, drawPlace, drawPoints, endingAt, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
+import { dotAt, dotSource, drawPlace, drawPoints, endingAt, endingHints, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
 import { ERASER_REACH } from "./eraser";
 import { connectorHandles, cornersOf, END_REACH, drawHighlight, drawNewCorner, endHandles, frameGap, HANDLE_REACH, MIN_SIZE, polygonHandles, selectedObjects, singleLine, singlePolygon, textSides, widen, type TextSide } from "./handles";
+import { snapHints, type KeyHint } from "./keyHints";
 import { LOCKED, NEW_CORNER, SELECT_LESS, SELECT_MORE, SLIDE_TEXT } from "./pointers";
 import { NONE_HELD, placesFreely, type Held, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
 
@@ -99,6 +100,8 @@ export class SelectTool implements Tool {
   private readonly followed = new Map<string, BoardObject>();
   /** Ctrl is held: the drag does not snap, and an end is drawn at its very place. */
   private freely = false;
+  /** Where the pointer was last during a drag. */
+  private at: Point = { x: 0, y: 0 };
   /** The frames that what is moved would go into now (frames spec). */
   private entered: FrameObject[] = [];
   /** What letting go of what is moved would change of its frame and its place in the drawing order. */
@@ -194,6 +197,7 @@ export class SelectTool implements Tool {
     const p = points[points.length - 1];
     const drag = this.drag;
     this.freely = placesFreely(e);
+    this.at = p;
     switch (drag.kind) {
       case "pressed": {
         if (this.distance(drag.start, p) < CLICK_DISTANCE) return;
@@ -434,6 +438,41 @@ export class SelectTool implements Tool {
     else if (drag.kind === "end" && drag.moved) {
       this.freely = ctrl;
       this.endTo();
+    }
+  }
+
+  hints(): KeyHint[] {
+    return [...this.cropping.hints(), ...this.dragHints()];
+  }
+
+  /** The keys that dragTo reads. Without a default, so that a new kind of drag has to say which it has. */
+  private dragHints(): KeyHint[] {
+    const { drag, at } = this;
+    switch (drag.kind) {
+      case "none":
+      case "swallowed":
+      case "pressed":
+      case "target":
+      case "elbow":
+      case "point":
+      case "picture":
+      // Shift and Alt count at the press.
+      case "box":
+      case "lasso":
+        return [];
+      case "move":
+        return snapHints(drag.targets, at);
+      case "resize":
+        return [...(drag.keepRatio ? [] : [{ keys: ["shift"], does: "keep the proportions" } satisfies KeyHint]), ...snapHints(drag.targets, at)];
+      case "side":
+      case "corner":
+        return drag.moved ? snapHints(drag.targets, at) : [];
+      case "end":
+        return drag.moved ? endingHints(this.ctx, at, () => this.ctx.snapTargets(new Set())) : [];
+      case "dot":
+        return this.connecting.hints();
+      case "label":
+        return [{ keys: ["ctrl"], does: "do not stop at the middle" }];
     }
   }
 
