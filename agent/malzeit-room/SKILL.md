@@ -68,6 +68,7 @@ The tool estimates how large texts are, with nobody's browser. It is usually wit
 - What the change left as it was is not told again: when you move a frame, you hear of what it covers now, not of what
   it holds. `--try` gives no sizes for what only moves either.
 - Give shrunk text a larger shape or fewer words. Take a connector round with another `route`, other sides (`fx`, `fy`) or `legs`.
+  An elbow without `legs` goes round the two objects it connects by itself, as long as they are 24 apart or more, but round no others.
 - An overlap you want is no mistake. Objects in one group get no warning about each other. `--no-warnings` turns the list
   off.
 - No warning does not mean that all is well. Only `look` shows handwriting, diagrams and images, colours that cannot be read,

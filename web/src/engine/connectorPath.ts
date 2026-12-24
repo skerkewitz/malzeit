@@ -3,6 +3,8 @@
 // All of it follows from the connector's ends, bindings, control points, legs and bend, and from
 // its targets' outlines, so every board derives the same (ADR-6HRMMRE9, ADR-6HRP3AY2,
 // ADR-6HRZN130, ADR-6HS6GHSY).
+import { boxOf } from "./box";
+import { runsThrough, wayRound, type ElbowEnd } from "./elbowWay";
 import { ARROW_HEAD_ANGLE, arrowHeadLength } from "./geometry";
 import type { Binding, ConnectorObject, ElbowLeg, HeadShape, Route, ViaPoint } from "./types";
 
@@ -273,7 +275,42 @@ function elbow(o: ConnectorObject, outlines: Outlines): Elbow {
     pts.push({ x: a.x, y: b.y });
   }
   pts.push(b, { x: o.x2, y: o.y2 });
-  return { points: corners(pts), middle };
+  const points = corners(pts);
+  // One the user bent stays as it was left.
+  if (bend || !isInTheWay(o, points, d1, d2, outlines)) return { points, middle };
+  const end = (which: Which, d: Vec, stub: Vec): ElbowEnd => {
+    const loop = outlineAt(o, which, outlines);
+    const gap = gapOf(o, which, outlines);
+    const at = which === "start" ? { x: o.x1, y: o.y1 } : { x: o.x2, y: o.y2 };
+    return { at, d, stub, box: loop && boxOf(loop), margin: beyondTip(ELBOW_STUB, gap), least: beyondTip(LEG_CLEARANCE, gap) };
+  };
+  const round = wayRound(end("start", d1, a), end("end", d2, b), o.start !== undefined && o.start.id === o.end?.id);
+  return round ? { points: corners(round), middle: null } : { points, middle };
+}
+
+/** The outline an elbow goes round at an end, null where there is none in its way. */
+function outlineAt(o: ConnectorObject, which: Which, outlines: Outlines): number[] | null {
+  const loop = o[which] ? solid(o, outlines, which) : null;
+  return loop && loop.length >= 6 ? loop : null;
+}
+
+/** Nearer to the outline than this, an end is on it. */
+const ON_OUTLINE = 1e-3;
+
+/** Whether the elbow along `points`, which leaves its ends along `d1` and `d2`, runs through an object it
+ * connects. What is not drawn, from the place an end sticks to up to the outline, does not count. */
+function isInTheWay(o: ConnectorObject, points: number[], d1: Vec, d2: Vec, outlines: Outlines): boolean {
+  const [first, last] = [outlineAt(o, "start", outlines), outlineAt(o, "end", outlines)];
+  if (!first && !last) return false;
+  const drawn = (which: Which, way: number[], d: Vec, loop: number[] | null) => {
+    if (!loop) return way;
+    const outwards = (way[2] - way[0]) * d.x + (way[3] - way[1]) * d.y > 0;
+    // Back through the object, from a place that is drawn or on the outline.
+    if (!outwards && (isExact(o, which, outlines) || exitDistance(way[0], way[1], d, loop) < ON_OUTLINE)) return way;
+    return leavingAt(way, loop);
+  };
+  const way = drawn("end", reversed(drawn("start", points, d1, first)), d2, last);
+  return Boolean((first && runsThrough(way, first)) || (last && runsThrough(way, last)));
 }
 
 /** The unit normal of the chord, to the left of the way from start to end. */
@@ -609,6 +646,27 @@ const plain = new WeakMap<ConnectorObject, ConnectorGeometry>();
 /** Keeps `geometry` as how `o` is drawn until it is derived again. */
 export function keepGeometry(o: ConnectorObject, geometry: ConnectorGeometry): void {
   derived.set(o, geometry);
+  derivedFrom.delete(o);
+}
+
+/** The outlines the geometry of a connector was derived from last. */
+const derivedFrom = new WeakMap<ConnectorObject, Outlines>();
+
+function sameOutlines(a: Outlines, b: Outlines): boolean {
+  return (["start", "end"] as const).every((which) => {
+    const [p, q] = [a[which], b[which]];
+    if (a.widths?.[which] !== b.widths?.[which] || a.open?.[which] !== b.open?.[which]) return false;
+    return p === q || (p !== null && q !== null && p.length === q.length && p.every((v, i) => v === q[i]));
+  });
+}
+
+/** Derives how `o` is drawn with `outlines` and keeps it. A board derives all its connectors after every change,
+ * and most of them stay as they were: a changed one is a new object, or has other outlines. */
+export function deriveGeometry(o: ConnectorObject, outlines: Outlines): void {
+  const before = derivedFrom.get(o);
+  if (before && sameOutlines(before, outlines)) return;
+  keepGeometry(o, connectorGeometry(o, outlines));
+  derivedFrom.set(o, outlines);
 }
 
 /** How `o` is drawn: as its board derived it, else without cuts at outlines. */
