@@ -1,14 +1,15 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
-import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, pickedTextSize, ROUNDED_RADIUS, storedCorners } from "./shapes";
+import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, pickedTextSize, ROUNDED_RADIUS, shapePaths, storedCorners } from "./shapes";
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { CONNECTOR_TEXT_SIZE } from "./connectorText";
 import { colorIn } from "./color";
 import { hasCodeBlock } from "./markdown";
 import { definitionOf } from "./objects";
+import { PENTAGON, polygonThrough } from "./polygon";
 import { COLORS, isHeadShape, isTextFont, NOTE_COLORS } from "./palette";
 import { withTextWidth } from "./textObject";
-import type { BoardObject, ConnectorObject, DashStyle, HeadShape, NoteObject, OutlineStyle, Route, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject } from "./types";
+import type { BoardObject, ConnectorObject, DashStyle, HeadShape, NoteObject, OutlineStyle, PolygonCorner, Route, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject } from "./types";
 
 /** The widths to pick from (drawing-style spec, "Line widths"): each step looks as large as the
  * last, since widths are seen in ratios, and the three widths of before are among them. */
@@ -213,7 +214,7 @@ export function rewidened(object: BoardObject, width: number): BoardObject {
  * kept as the meaning; a plain one takes the meaning away (shape-meanings spec). Square, Circle and the double circle make both sides the shorter
  * one, about the centre, and keep the proportions; the other rectangles and the ellipse
  * do not keep them; the other kinds leave that as it is ("Square or Circle for a selected
- * shape"). */
+ * shape"). The polygon starts with the corners the shape had ("Turn a shape into a polygon"). */
 export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
   if (object.type !== "shape" || !isShapeEntry(kind)) return object;
   const next = { ...object, shape: kindOf(kind) };
@@ -224,6 +225,8 @@ export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
     if (radius) next.radius = radius;
     else delete next.radius;
   }
+  if (kind === "polygon") next.corners = cornersFrom(object);
+  else delete next.corners;
   if (isFormMeaning(kind)) next.meaning = kind;
   else delete next.meaning;
   if (isEven(kind)) {
@@ -231,6 +234,18 @@ export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
     Object.assign(next, { x: object.x + (object.w - side) / 2, y: object.y + (object.h - side) / 2, w: side, h: side, keepRatio: true });
   } else if (next.shape === "rect" || kind === "ellipse") delete next.keepRatio;
   return next;
+}
+
+/** The corners `o` begins with as a polygon: its own, or where its straight sides meet, without the
+ * rounding of a rectangle; a pentagon's for a shape with curves. */
+function cornersFrom(o: ShapeObject): PolygonCorner[] {
+  if (o.shape === "polygon" && o.corners) return o.corners;
+  const sharp = { ...o };
+  delete sharp.radius;
+  const { outline } = shapePaths(sharp);
+  const points = outline.flatMap((s) => (s.op === "M" || s.op === "L" ? [{ x: s.p[0], y: s.p[1] }] : []));
+  const straight = o.shape !== "polygon" && outline.every((s) => s.op !== "C" && s.op !== "Q");
+  return straight && o.w > 0 && o.h > 0 ? polygonThrough(points).corners : [...PENTAGON];
 }
 
 /** A shape, image or note that keeps its proportions when `on`, without changing its size;

@@ -33,7 +33,7 @@ import { inOrder } from "../src/engine/order";
 import { applyPatches, type Patch, type Props } from "../src/engine/patch";
 import { DEFAULT_TEXT_SIZE, isShapeKind, MORE_SHAPES, SHAPE_KINDS, TEXT_SIZES } from "../src/engine/shapes";
 import { COLORS, FILL_COLORS, NOTE_COLORS, TEXT_FONTS } from "../src/engine/style";
-import type { BoardObject, ShapeObject } from "../src/engine/types";
+import type { BoardObject, PolygonCorner, ShapeObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
 import { RESEND_DELAY, RoomSession, SEND_INTERVAL } from "../src/room/session";
 import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "../src/room/transport";
@@ -979,6 +979,7 @@ const WIDE = [1.5, 3, 6];
 const SIZES = TEXT_SIZES;
 const SAID = ["todo", "ask Anna", "two\nlines", "- [ ] a\n- [ ] b\n- [x] c", "- [ ] b\n- [ ] a"];
 const WORDS = ["", ...SAID];
+const POLYGONS: PolygonCorner[][] = [[[0.5, 0], [1, 1], [0, 1]], [[0, 0], [1, 0.25], [0.75, 1], [0, 0.5]]];
 const KINDS_OF_SHAPE = [...[...SHAPE_KINDS, ...MORE_SHAPES].map((k) => k.kind).filter(isShapeKind), "person" as const, "document" as const];
 const MEANT = ["start", "step", "decision", "system", "store"] as const;
 const RADII_KEPT: (number | [number, number, number, number])[] = [8, 9999, [0, 30, 0, 30]];
@@ -1152,6 +1153,7 @@ class Generator {
       case "shape": {
         // Properties at their default are left out, as the tools leave them out.
         const shape: ShapeObject = { id, type: "shape", shape: r.pick(KINDS_OF_SHAPE), x, y, w, h, color, width };
+        if (shape.shape === "polygon") shape.corners = r.pick(POLYGONS);
         if (r.chance(0.4)) shape.fill = r.pick(FILLS);
         if (r.chance(0.3)) shape.outline = r.pick(OUTLINES);
         if (r.chance(0.4)) shape.text = r.pick(SAID);
@@ -1221,7 +1223,9 @@ class Generator {
         return r.pick<Props>([
           { color: r.pick(LINE) },
           { width: r.pick(WIDE) },
-          { shape: r.pick(KINDS_OF_SHAPE) },
+          { shape: r.pick(KINDS_OF_SHAPE.filter((k) => k !== "polygon")) },
+          { shape: "polygon", corners: r.pick(POLYGONS) },
+          { shape: "rect", corners: null },
           { fill: r.pick([...FILLS, null]) },
           { outline: r.pick([...OUTLINES, null]) },
           { text: r.pick([...SAID, null]) },

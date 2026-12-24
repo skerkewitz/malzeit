@@ -130,6 +130,7 @@ describe("shapes", () => {
       system: "square",
       store: "cylinder",
       document: "doc",
+      polygon: "square",
     });
   });
 

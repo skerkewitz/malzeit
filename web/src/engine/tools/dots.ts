@@ -9,6 +9,7 @@ import { Groups } from "../groups";
 import { newId } from "../ids";
 import { NOTE_SIZE } from "../note";
 import { onTitle } from "../objects/frame";
+import { PENTAGON } from "../polygon";
 import { drawObject } from "../render";
 import { guidesOfEnd, snapEnd, type Guide, type SnapTargets } from "../snap";
 import { newTextIn, reconnected, reshaped, type Style } from "../style";
@@ -266,6 +267,10 @@ export function addedAt(choice: ConnectChoice, source: Source, from: Point, to: 
   return { object: { ...object, x: object.x + to.x - at.x, y: object.y + to.y - at.y }, side };
 }
 
+/** A new polygon in the box of `o`. One with the corners of a rectangle would not look like what was
+ * picked. */
+const pentagon = (o: ShapeObject): ShapeObject => ({ ...(reshaped(o, "polygon") as ShapeObject), corners: [...PENTAGON] });
+
 function madeFor(choice: ConnectChoice, source: Source, style: Style): Source | TextObject {
   if (choice === "same") return blank(source, 0, 0);
   if (choice === "text") return { id: newId(), type: "text", x: 0, y: 0, text: "", size: style.textSize, color: style.color, ...newTextIn(style) };
@@ -273,11 +278,14 @@ function madeFor(choice: ConnectChoice, source: Source, style: Style): Source | 
     if (source.type === "note") return blank(source, 0, 0);
     return { id: newId(), type: "note", x: 0, y: 0, w: NOTE_SIZE, h: NOTE_SIZE, text: "", color: style.noteColor, ...(style.noteMarkdown && { markdown: true as const }), font: style.font };
   }
-  if (source.type === "shape") return reshaped(blank(source, 0, 0), choice) as ShapeObject;
+  if (source.type === "shape") {
+    const made = reshaped(blank(source, 0, 0), choice) as ShapeObject;
+    return choice === "polygon" && source.shape !== "polygon" ? pentagon(made) : made;
+  }
   const shape: ShapeObject = { id: newId(), type: "shape", shape: "rect", x: 0, y: 0, w: source.w, h: source.h, color: style.color, width: style.width, ...newTextIn(style) };
   if (style.fill !== null) shape.fill = style.fill;
   if (style.outline !== "solid") shape.outline = style.outline;
-  return reshaped(shape, choice) as ShapeObject;
+  return choice === "polygon" ? pentagon(shape) : (reshaped(shape, choice) as ShapeObject);
 }
 
 // --- drawing ----------------------------------------------------------------------------

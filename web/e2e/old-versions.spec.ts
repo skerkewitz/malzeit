@@ -82,7 +82,13 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         break;
       }
       case "shape":
-        // The left end of the middle line is on the outline of every kind the fixtures have.
+        // From format 19 a polygon, of which the first corner is where it says.
+        if (o.shape === "polygon") {
+          const [[fx, fy]] = o.corners as [number, number][];
+          expect(await shows(board, await at(n.x + fx * n.w, n.y + fy * n.h), String(o.color)), `${o.shape} ${o.id}`).toBe(true);
+          break;
+        }
+        // The left end of the middle line is on the outline of every other kind the fixtures have.
         expect(await shows(board, await at(n.x, n.y + n.h / 2), String(o.color)), `${o.shape} ${o.id}`).toBe(true);
         if (o.fill) {
           const [x, y] = await at(n.x + n.w / 4 + 4, n.y + n.h / 2);

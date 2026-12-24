@@ -217,3 +217,12 @@ frame is too low on the screen to tell them from those at the corners.
 #### Scenario: One text selected
 - **WHEN** a text is selected on its own, and then together with a rectangle
 - **THEN** its frame has handles at the four corners and at both sides, and the frame around both objects only at the corners
+
+### Requirement: How a polygon shows
+A single selected polygon SHALL show, besides its frame, a handle on each of its corners and a smaller one in the middle
+of each side, which look like those of a connector's control points and segments (see "Shape a polygon by its corners" in
+`move-and-resize`). With other objects in the selection it SHALL show only the frames.
+
+#### Scenario: A polygon selected
+- **WHEN** a polygon that is a rectangle is selected on its own
+- **THEN** a handle is on each of its corners and in the middle of each side, and the four handles of the frame are clear of them

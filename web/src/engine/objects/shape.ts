@@ -4,6 +4,7 @@ import { colorIn, opacityOf, opaque } from "../color";
 import { around, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
 import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isShapeKind, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout } from "../shapes";
 import type { Painter } from "../painter";
+import { checkedPolygon } from "../polygon";
 import { drawRich, type PlacedText } from "../richText";
 import { LINE_HEIGHT } from "../text";
 import type { ShapeObject } from "../types";
@@ -34,7 +35,8 @@ export const shape: ObjectDefinition<ShapeObject> = {
    * and a rounded box of format 12 and older a rectangle with the radius it was drawn with
    * (ADR-6HVT8MTV). Only rectangles draw a radius; one left on another kind, as by a change of
    * kind and a change of radius meeting in a room, is kept and not drawn. So is a meaning whose
-   * form the shape does not have; it does not count (`meaningOf`). */
+   * form the shape does not have; it does not count (`meaningOf`). And so are the corners of a polygon
+   * left on another kind; a polygon without them is none. */
   check(raw) {
     const held = raw.type === "shape" ? raw.shape : raw.type;
     const old = held === "roundrect";
@@ -51,6 +53,9 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const radius = old && raw.radius === undefined ? cornerRadius(box.w, box.h) : checkedCorners(raw.radius);
     if (radius === null) return null;
     if (radius !== undefined) shape.radius = radius;
+    const corners = checkedPolygon(raw.corners);
+    if (corners === null || (kind === "polygon" && !corners)) return null;
+    if (corners) shape.corners = corners;
     if (meaning !== undefined) {
       if (!isFormMeaning(meaning)) return null;
       shape.meaning = meaning;
@@ -105,11 +110,13 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const color = opaque(o.color);
     const line = { color, width: o.width, dash: dashPattern(o) };
     const { x, y, w, h } = o;
+    // Where a polygon crosses itself, it is filled where it is hit (pointInLoop).
+    const evenOdd = o.shape === "polygon" && { evenOdd: true };
     const as = ((o.shape === "rect" && !cornersOf(o).some((r) => r > 0)) || o.shape === "ellipse") && { as: { kind: o.shape, box: { x, y, w, h } } };
     const opacity = opacityOf(o.color);
     // The fill has an opacity of its own, so it is drawn apart where the line's is another.
     const apart = opacity < 1 && o.fill;
-    if (apart) painter.path(paths.outline, { fill: o.fill!, ...as });
+    if (apart) painter.path(paths.outline, { fill: o.fill!, ...as, ...evenOdd });
     const text = withoutText || !o.text ? null : (shapeFormatted(o, measure) ?? shapeTextLayout(o, measure));
     // A text in a colour of its own has the opacity of that colour, and is drawn after the outline.
     const along = text && !o.textColor ? text : null;
@@ -117,7 +124,7 @@ export const shape: ObjectDefinition<ShapeObject> = {
     if (opacity < 1 && !along) painter.path([...paths.outline, ...paths.detail], { line: { ...line, color: o.color }, ...(!paths.detail.length && as) });
     else {
       painter.faded(opacity, around(along ? withText(o, along) : o, o.width), (p) => {
-        p.path(paths.outline, { ...(o.fill && !apart && { fill: o.fill }), line, ...as });
+        p.path(paths.outline, { ...(o.fill && !apart && { fill: o.fill }), line, ...as, ...evenOdd });
         if (paths.detail.length) p.path(paths.detail, { line });
         if (along) drawWords(p, o, along, color);
       });

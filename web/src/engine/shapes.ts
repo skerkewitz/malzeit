@@ -8,6 +8,7 @@ import { kindName, type KindName } from "./kindNames";
 import { layoutCache } from "./layoutCache";
 import { formattedText } from "./markdown";
 import { polySegs, sample, type Seg } from "./path";
+import { cornerPoints, PENTAGON, roomInside } from "./polygon";
 import { layoutRich, type PlacedText } from "./richText";
 import { inFont, LINE_HEIGHT, type Measure } from "./text";
 import { blockHeight, layoutText, type TextLayout } from "./textLayout";
@@ -26,9 +27,9 @@ export const SHAPE_KINDS: readonly { kind: ShapeEntry; name: string; many?: stri
   { kind: "cloud", name: "Cloud" },
 ];
 
-/** The other shapes of a flowchart, under "More shapes" (shape-tools spec, "More shapes"); each
- * sentence says what it usually stands for there, which the board does not hold it to. */
-export const MORE_SHAPES: readonly { kind: FlowKind; name: string; many?: string; says?: string }[] = [
+/** The other shapes of a flowchart and the polygon, under "More shapes" (shape-tools spec, "More
+ * shapes" and "Draw a polygon"); each sentence says what it usually stands for there, which the board does not hold it to. */
+export const MORE_SHAPES: readonly { kind: FlowKind | "polygon"; name: string; many?: string; says?: string }[] = [
   { kind: "hexagon", name: "Hexagon", says: "In a flowchart often a preparation" },
   { kind: "parallelogram-right", name: "Parallelogram right", many: "parallelograms right", says: "In a flowchart often input or output" },
   { kind: "parallelogram-left", name: "Parallelogram left", many: "parallelograms left", says: "In a flowchart often input or output" },
@@ -37,6 +38,7 @@ export const MORE_SHAPES: readonly { kind: FlowKind; name: string; many?: string
   { kind: "double-box", name: "Double-sided box", many: "double-sided boxes", says: "In a flowchart often a subprocess, described elsewhere" },
   { kind: "double-circle", name: "Double circle", says: "In a flowchart often the end" },
   { kind: "flag", name: "Notched flag" },
+  { kind: "polygon", name: "Polygon", says: "Click to set each corner" },
 ];
 
 /** A shape in the help, with the text in it. */
@@ -268,7 +270,7 @@ export interface ShapePaths {
   detail: Seg[];
 }
 
-type ShapeBox = Pick<ShapeObject, "shape" | "x" | "y" | "w" | "h" | "radius">;
+type ShapeBox = Pick<ShapeObject, "shape" | "x" | "y" | "w" | "h" | "radius" | "corners">;
 
 /** Appends an arc of the ellipse around (cx, cy) from angle a0 to a1, as cubic curves of at
  * most a quarter turn each; with `move`, starts with a move to its first point. */
@@ -503,6 +505,8 @@ export function shapePaths(o: ShapeBox): ShapePaths {
       const s = slant(w, h);
       return { outline: polySegs([x, y, x + w, y, x + w - s, y + h, x + s, y + h], true), detail: [] };
     }
+    case "polygon":
+      return { outline: polySegs(cornerPoints(o).flatMap((p) => [p.x, p.y]), true), detail: [] };
     case "flag":
       return { outline: polySegs([x, y, x + w, y, x + w, y + h, x, y + h, x + slant(w, h), cy], true), detail: [] };
     case "double-box": {
@@ -538,6 +542,9 @@ export function shapePolygon(o: ShapeObject): { outline: number[]; detail: numbe
   }
   return known;
 }
+
+/** The narrowest place beside the outline of a polygon that its text is put into, without the margin. */
+const MIN_ROOM = 24;
 
 /** The area a shape's text is laid out in: the part of the box inside its outline, less
  * TEXT_MARGIN on every side. */
@@ -593,6 +600,12 @@ export function textArea(o: ShapeBox): Box {
       // The slope itself leaves room beside most lines, so half the margin is enough.
       const s = Math.max(0, slant(w, h) - TEXT_MARGIN / 2);
       area = { x: x + s, y, w: w - 2 * s, h };
+      break;
+    }
+    case "polygon": {
+      const room = roomInside(o.corners ?? PENTAGON);
+      const fits = room && room.w * w >= MIN_ROOM + 2 * TEXT_MARGIN;
+      area = fits ? { x: x + room.x * w, y: y + room.y * h, w: room.w * w, h: room.h * h } : { x, y, w, h };
       break;
     }
     case "flag": {
