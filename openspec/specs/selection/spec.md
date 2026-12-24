@@ -52,7 +52,8 @@ already selected; a box or lasso SHALL add what it encloses to the selection.
 
 ### Requirement: Select with a box
 With the Select tool, a drag that starts where there is no object SHALL show a box from the
-start point to the pointer, and on release select every object that lies entirely inside it.
+start point to the pointer, and on release select every object that lies entirely inside it, but
+for what frames hide (see "Behind a frame" in `frames`).
 
 #### Scenario: Box around two shapes
 - **WHEN** the user drags a box around two rectangles and through the middle of a third
@@ -60,7 +61,8 @@ start point to the pointer, and on release select every object that lies entirel
 
 ### Requirement: Select with a lasso
 With the Lasso tool, a drag SHALL draw a loop along the pointer's path, and on release select
-every object that lies entirely inside the loop closed from its end back to its start. With the
+every object that lies entirely inside the loop closed from its end back to its start, but for what
+frames hide (see "Behind a frame" in `frames`). With the
 Select tool, holding Alt SHALL make a drag on an empty spot a lasso, for as long as Alt is held
 when the drag starts.
 

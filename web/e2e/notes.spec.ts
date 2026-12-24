@@ -1,4 +1,5 @@
 // sticky-notes, and notes in tool-selection, drawing-style, eraser and undo-history.
+import { openFile } from "./files";
 import { expect, test, type Board } from "./fixtures";
 
 const YELLOW = "#ffec99";
@@ -164,6 +165,37 @@ test("Recolour a note: picking a colour recolours the open note", async ({ board
   expect(await board.colorAt(310, 310, 0)).toBe("#a5d8ff");
   await board.press("Escape");
   expect((await board.objects())[0]).toMatchObject({ color: "#a5d8ff", text: "x" });
+});
+
+/** Opens a board with the note `look` around (400, 400), and that note with the note tool. */
+async function openNote(board: Board, look: object): Promise<void> {
+  const written = { id: "n", type: "note", x: 300, y: 300, w: 200, h: 200, text: "x", ...look };
+  await openFile(board, "note.malzeit", JSON.stringify({ malzeit: 19, objects: [written] }));
+  await expect.poll(() => board.ids()).toEqual(["n"]);
+  await board.press("n");
+  const v = await board.view();
+  await board.click(400 - v.x, 400 - v.y);
+  await expect(board.noteField()).toBeFocused();
+}
+
+test("another format and font leave the colour of an open note", { tag: "@regression" }, async ({ board }) => {
+  await openNote(board, { color: "#a5d8ff", markdown: true });
+  await board.style("Plain").click();
+  await board.inspector().getByRole("group", { name: "Font", exact: true }).getByRole("button", { name: "Mono font", exact: true }).click();
+  await board.press("Escape");
+  const [note] = await board.objects();
+  expect(note).toMatchObject({ color: "#a5d8ff", font: "mono" });
+  expect(note.markdown).toBeUndefined();
+});
+
+test("another colour leaves the format of an open note, also the colour that new notes have", { tag: "@regression" }, async ({ board }) => {
+  await openNote(board, { color: "#a5d8ff" });
+  await board.style("Yellow").click();
+  await board.press("Escape");
+  const [note] = await board.objects();
+  expect(note).toMatchObject({ color: YELLOW });
+  expect(note.markdown).toBeUndefined();
+  expect(note.font).toBeUndefined();
 });
 
 test("Stroke across a note; Note over a stroke: a note covers what is under it, and what is drawn later shows on it", async ({ board }) => {
