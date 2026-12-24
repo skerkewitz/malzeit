@@ -44,7 +44,9 @@
   import FrameFields from "./FrameFields.svelte";
   import ImageFields from "./ImageFields.svelte";
   import PeopleRow from "./PeopleRow.svelte";
+  import { DRAFT_KEPT, drafts, tooLong } from "./sourceDrafts";
   import { editSource, type SourceEditing } from "./sourceEditing";
+  import TooLong from "./TooLong.svelte";
   import SelectionHeading from "./SelectionHeading.svelte";
   import StyleControls from "./StyleControls.svelte";
   import StyleGroups from "./StyleGroups.svelte";
@@ -69,6 +71,7 @@
     onshare,
     onlink,
     onleave,
+    onsay,
   }: {
     engine: Engine;
     state: EngineState;
@@ -91,6 +94,8 @@
     onshare: () => void;
     onlink: () => void;
     onleave: () => void;
+    /** Tells the user something. */
+    onsay: (message: string) => void;
   } = $props();
 
   let diagram = $derived(es.diagram);
@@ -160,30 +165,44 @@
   let text = $state("");
   let editing: SourceEditing | null = null;
   let shownId: string | null = null;
+  const long = $derived(tooLong(text));
+  /** The diagram for which a source that is too long was typed here. */
+  let typedLong: string | null = null;
 
   // The text follows the diagram, except while the user types in it: the board gets the text
   // only after a pause, and its echo must not undo the keys typed meanwhile.
   $effect(() => {
+    if (typedLong && typedLong !== diagram?.id) {
+      if (drafts.has(typedLong) && engine.objectsOf([typedLong]).length) onsay(DRAFT_KEPT);
+      typedLong = null;
+    }
     if (!diagram) {
       shownId = null;
       return;
     }
     if (editing?.open && diagram.id === shownId) return;
     shownId = diagram.id;
-    text = diagram.source;
+    text = drafts.get(diagram.id) ?? diagram.source;
   });
 
   function focus(): void {
     if (!diagram) return;
     editing = editSource(engine, diagram.id);
     // What the source editor had not sent yet is on the board now.
-    text = sourceOf(engine, diagram.id);
+    text = drafts.get(diagram.id) ?? sourceOf(engine, diagram.id);
   }
 
   function input(): void {
     // Undo and others end the edit while the box keeps the focus.
     if (diagram && !editing?.open) editing = editSource(engine, diagram.id);
     editing?.input(text);
+    typedLong = diagram && drafts.has(diagram.id) ? diagram.id : null;
+  }
+
+  function discard(): void {
+    if (!diagram) return;
+    drafts.delete(diagram.id);
+    text = sourceOf(engine, diagram.id);
   }
 
   function blur(): void {
@@ -286,7 +305,7 @@
             {#if diagram}
               <section>
                 <h3 class="ui-title">Colours</h3>
-                {#key diagram.id}<MindmapFields {engine} {diagram} />{/key}
+                {#key diagram.id}<MindmapFields {engine} {diagram} {onsay} />{/key}
               </section>
             {/if}
           {/await}
@@ -306,7 +325,9 @@
                 oninput={input}
                 {@attach textField()}
               ></textarea>
-              {#if diagram.error}
+              {#if long}
+                <TooLong message={long} ondiscard={discard} />
+              {:else if diagram.error}
                 <pre class="error" role="status">{diagram.error}</pre>
               {/if}
               <Button class="ui-button" tip={{ label: "Open editor", detail: "Edits the source in a larger window" }} icon="edit" iconSize={14} text="Open editor" onclick={() => diagram && oneditor(diagram.id)} takesFocus />

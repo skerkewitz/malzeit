@@ -12,7 +12,9 @@
   import { KEYS } from "./keys";
   import { popoverPlace, type Point } from "./placement";
   import { editSource, type SourceEditing } from "./sourceEditing";
+  import { drafts, tooLong } from "./sourceDrafts";
   import SourceField from "./SourceField.svelte";
+  import TooLong from "./TooLong.svelte";
   import { tooltip } from "./tooltip.svelte";
 
   let {
@@ -34,19 +36,21 @@
     board: HTMLElement;
     /** Where the double-click was that opened the editor, from the board's corner. */
     at?: Point | null;
-    onclose: () => void;
+    /** The editor closed on the diagram `id`. */
+    onclose: (id: string) => void;
   } = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
   let field: SourceField | undefined = $state();
   let shown = untrack(() => sourceOf(engine, id));
-  let text = $state(shown);
+  let text = $state(untrack(() => drafts.get(id) ?? shown));
   let editing: SourceEditing | null = null;
-  const error = $derived(es.diagram?.id === id ? es.diagram.error : null);
+  const long = $derived(tooLong(text));
+  const error = $derived(!long && es.diagram?.id === id ? es.diagram.error : null);
   const tool = untrack(() => es.tool);
 
   onMount(() => {
-    editing = editSource(engine, id, onclose);
+    editing = editSource(engine, id, () => onclose(id));
     if (dialog && near) {
       const rect = dialog.getBoundingClientRect();
       const room = { w: window.innerWidth, h: window.innerHeight };
@@ -101,6 +105,11 @@
     // Without the language package there are no colours either.
     const place = await import("./sourceColors").then(({ placeOf }) => placeOf(asked.replace(/\r\n?/g, "\n"), part)).catch(() => null);
     if (place !== null && latest === p && text === asked && field?.selected() === selected) field?.placeCursor(place);
+  }
+
+  function discard(): void {
+    if (editing) text = editing.discard();
+    field?.focusEnd();
   }
 
   const close = () => editing?.end();
@@ -175,7 +184,9 @@
     </div>
   </header>
   <SourceField bind:this={field} bind:value={text} {error} oninput={() => editing?.input(text)} />
-  {#if error}
+  {#if long}
+    <TooLong message={long} ondiscard={discard} />
+  {:else if error}
     <pre class="error" role="status">{error}</pre>
   {/if}
 </dialog>

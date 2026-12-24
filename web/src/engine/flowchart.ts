@@ -6,6 +6,7 @@ import { colorIn, isDark } from "./color";
 import { bindTo, withBinding, withEndOn } from "./connectors";
 import { FLOWCHART_COLORS, PAPER, type Look } from "./diagramLooks";
 import { FLOWCHART_SHAPES } from "./flowchartShapes";
+import { withSigns } from "./entities";
 import { newId } from "./ids";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { DEFAULT_TEXT_SIZE, kindOf, layoutShapeText, shapeFormatted, textArea, textSizeOf } from "./shapes";
@@ -97,8 +98,14 @@ const HEADS: Record<string, HeadShape> = { point: "arrow", circle: "circle", cro
 
 // --- texts ---------------------------------------------------------------------------------------
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const ICON = /(?<![\w:])fa[bklrs]?:fa-[\w-]+[ \t]*/g;
+
+/** What malzeit's Markdown would read as a mark, anywhere or at the start of a line. */
+const MARK = /[*_`~[\]\\]/;
+const LINE_MARK = /[-+#>]/;
+
+/** A sign written as an entity in a Markdown label: it is itself there and never a mark. */
+const asPlainSign = (sign: string, before: string): string => (MARK.test(sign) || (LINE_MARK.test(sign) && /(?:^|\n)\s*$/.test(before)) ? `\\${sign}` : sign);
 
 /** A label as the text it shows: `<br>` starts a line, other tags of HTML go, and `&…;` is the
  * character it stands for. */
@@ -107,15 +114,11 @@ function textOf(label: string, labelType: string, losses: FlowchartLosses): stri
     losses.leftOut.add("icons");
     return "";
   });
-  return (labelType === "markdown" ? text : text.replace(/\\n/g, "\n"))
+  const markdown = labelType === "markdown";
+  const plain = (markdown ? text : text.replace(/\\n/g, "\n"))
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/?(?:a|b|big|code|del|div|em|font|i|p|pre|s|small|span|strong|sub|sup|u)(?:\s[^<>]*)?>/gi, "")
-    .replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(\w{1,8}));/gi, (all, decimal, hex, name) => {
-      if (name) return ENTITIES[name.toLowerCase()] ?? all;
-      const code = decimal ? Number(decimal) : parseInt(hex, 16);
-      return code > 31 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
-    })
-    .trim();
+    .replace(/<\/?(?:a|b|big|code|del|div|em|font|i|p|pre|s|small|span|strong|sub|sup|u)(?:\s[^<>]*)?>/gi, "");
+  return withSigns(plain, markdown ? asPlainSign : undefined).trim();
 }
 
 // --- styles --------------------------------------------------------------------------------------

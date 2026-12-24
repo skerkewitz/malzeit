@@ -85,3 +85,17 @@ test("Share while editing: the room has the last keys", { tag: "@regression" }, 
   const anna = await people.join("Anna", link);
   await expect.poll(() => sourceOf(anna, id)).toBe(STARTER + TYPED);
 });
+
+test("Someone changes the source while mine is too long: the editor keeps the long text, and Discard shows theirs", async ({ people }) => {
+  const { stefan, anna, id } = await typing(people, "");
+  const long = `${STARTER}\n%% ${"x".repeat(50_000)}`;
+  await sourceText(anna.page).fill(long);
+  const theirs = "flowchart LR\n  X --> Y";
+  await select(stefan, id);
+  await stefan.inspector().getByRole("textbox", { name: "Mermaid source" }).fill(theirs);
+  await stefan.click(300, 700);
+  await expect.poll(() => sourceOf(anna, id)).toBe(theirs);
+  await expect(sourceText(anna.page)).toHaveValue(long);
+  await sourceEditor(anna.page).getByRole("button", { name: "Discard" }).click();
+  await expect(sourceText(anna.page)).toHaveValue(theirs);
+});
