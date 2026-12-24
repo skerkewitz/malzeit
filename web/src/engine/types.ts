@@ -30,6 +30,9 @@ export interface Binding {
   id: string;
   fx: number;
   fy: number;
+  /** The line and its head end at that place, also inside the object; left out when they end at its
+   * outline (ADR-6J0Y2S6V). */
+  exact?: true;
 }
 
 /** The heads a connector's end can have (connectors spec, "Connector heads"). */

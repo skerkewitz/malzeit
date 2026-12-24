@@ -9,17 +9,31 @@ export interface ConnectorChoice {
   endHead: HeadShape | null;
   dash: DashStyle | null;
   route: Route | null;
+  /** Whether the ends that stick to an object, except to a frame, are drawn at their place in it, null when
+   * they differ; no entry where none sticks. */
+  startExact?: { on: boolean | null };
+  endExact?: { on: boolean | null };
 }
+
+/** The object with an id, for what the ends of connectors stick to. */
+type Lookup = (id: string) => BoardObject | undefined;
 
 type Lineish = Extract<BoardObject, { type: "connector" }>;
 
-function connectorsChoice(lines: Lineish[]): ConnectorChoice | null {
+function connectorsChoice(lines: Lineish[], find: Lookup): ConnectorChoice | null {
   if (lines.length === 0) return null;
+  const exact = (which: "start" | "end") => {
+    const ends = lines.flatMap((l) => l[which] ?? []).filter((b) => (find(b.id)?.type ?? "frame") !== "frame");
+    return ends.length ? { on: shared(ends.map((b) => !!b.exact)) } : null;
+  };
+  const [startExact, endExact] = [exact("start"), exact("end")];
   return {
     startHead: shared(lines.map((l) => l.startHead ?? "none")),
     endHead: shared(lines.map((l) => l.endHead ?? "none")),
     dash: shared(lines.map((l) => l.dash ?? "solid")),
     route: shared(lines.map((l) => l.route ?? "straight")),
+    ...(startExact && { startExact }),
+    ...(endExact && { endExact }),
   };
 }
 
@@ -120,8 +134,9 @@ function codeChoice(objects: BoardObject[]): StyleChoice["wrapCode"] {
 
 /** For objects on the board: line colours and widths when some take them and the others are
  * diagrams or images, which keep their look; note colours when all are notes; otherwise nothing.
- * With the colour and width the styled objects share, and what their shapes share. */
-export function objectsStyle(objects: BoardObject[]): StyleChoice {
+ * With the colour and width the styled objects share, and what their shapes share. `find` looks up what
+ * connectors stick to; without it nothing is offered for their stuck ends. */
+export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefined): StyleChoice {
   if (objects.length === 0) return NOTHING;
   const boxes = objects.filter((o) => o.type === "shape" || o.type === "image" || o.type === "note");
   const base: StyleChoice = { ...NOTHING, keepRatio: boxes.length ? { on: shared(boxes.map((o) => !!o.keepRatio)) } : null };
@@ -139,7 +154,7 @@ export function objectsStyle(objects: BoardObject[]): StyleChoice {
   const marked = objects.flatMap((o) => (o.type === "text" || o.type === "shape" || o.type === "connector" ? [!!o.markdown] : []));
   return {
     ...base,
-    connector: connectorsChoice(lines),
+    connector: connectorsChoice(lines, find),
     lines: styled.some((o) => o.type === "connector" || o.type === "stroke"),
     onlyConnectors: lines.length === objects.length,
     kind: "line",

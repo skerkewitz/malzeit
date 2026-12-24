@@ -13,7 +13,7 @@ import { drawObject } from "../render";
 import { drawGuides, guidesOf, SNAP_REACH, snapCorner, snapEnd, type SnapTargets } from "../snap";
 import type { Style } from "../style";
 import type { ConnectorObject, FrameObject, ShapeObject } from "../types";
-import { drawPoints, endingAt, stickAt, type Ending, type Stick } from "./dots";
+import { drawLine, drawPlace, drawPoints, endingAt, endsExactly, stickAt, type Ending, type Stick } from "./dots";
 import { drawHighlight, SELECTION_COLOR } from "./handles";
 import { placesFreely, type Held, type Point, type Tool, type ToolContext } from "./tool";
 
@@ -27,18 +27,19 @@ export function stickTarget(ctx: ToolContext, x: number, y: number): Target | nu
   return targetAt(ctx.board.objects, x, y, STICK_REACH / ctx.view().zoom, ctx.measure, ctx.editing);
 }
 
-/** `line` with its ends stuck to `start` and `end` where they are given. */
-export function stuck(ctx: ToolContext, line: ConnectorObject, start: Target | null, end: Target | null): ConnectorObject {
+/** `line` with its ends stuck to `start` and `end` where they are given, and drawn at that very place where
+ * `exact` says so. */
+export function stuck(ctx: ToolContext, line: ConnectorObject, start: Target | null, end: Target | null, exact = { start: false, end: false }): ConnectorObject {
   let out = line;
-  if (start) out = withEndOn(out, "start", start, ctx.measure);
-  if (end) out = withEndOn(out, "end", end, ctx.measure);
+  if (start) out = withEndOn(out, "start", start, ctx.measure, exact.start);
+  if (end) out = withEndOn(out, "end", end, ctx.measure, exact.end);
   return out;
 }
 
 export class ShapeTool implements Tool {
   readonly cursor = "crosshair";
   /** `start` is snapped, `pressed` is where the pointer went down; `freely`: Ctrl is held, so the
-   * end does not snap. */
+   * end does not snap. `startExact`: it was held at the press, so the start is drawn at its very place. */
   private drag: {
     id: string;
     pressed: Point;
@@ -49,6 +50,7 @@ export class ShapeTool implements Tool {
     targets: SnapTargets;
     style: Style;
     startTarget: Target | null;
+    startExact: boolean;
   } | null = null;
 
   /** Where the pointer rests before a line is drawn, and what is marked for it: the object the start
@@ -87,7 +89,7 @@ export class ShapeTool implements Tool {
     this.finish();
     const freely = placesFreely(e);
     const { pressed, start, targets, target } = this.startAt(p, { shift: e.shiftKey, ctrl: freely });
-    this.drag = { id: newId(), pressed, start, end: pressed, shift: e.shiftKey, freely, targets, style: this.ctx.style(), startTarget: target };
+    this.drag = { id: newId(), pressed, start, end: pressed, shift: e.shiftKey, freely, targets, style: this.ctx.style(), startTarget: target, startExact: freely };
     this.ctx.previewChanged();
   }
 
@@ -107,7 +109,7 @@ export class ShapeTool implements Tool {
     if (!this.isLine) return;
     this.over = { p, held };
     const { stick, target } = this.startAt(p, held);
-    this.mark([target?.id, stick?.near?.id, stick?.spot].join(" "));
+    this.mark([target?.id, stick?.near?.id, stick?.spot, held.ctrl && `${p.x} ${p.y}`].join(" "));
   }
 
   leave(): void {
@@ -128,6 +130,8 @@ export class ShapeTool implements Tool {
     const { zoom } = this.ctx.view();
     if (target) drawHighlight(c, target, this.ctx.measure, zoom);
     if (stick) drawPoints(c, stick, this.ctx.measure, zoom);
+    // The pointer marks the place itself, so only an end that will be drawn there shows more.
+    if (stick && endsExactly(stick, this.over.held.ctrl)) drawPlace(c, stick, true, zoom);
   }
 
   move(points: Point[], e: PointerEvent): void {
@@ -143,14 +147,9 @@ export class ShapeTool implements Tool {
     this.drag.end = p;
     this.drag.shift = e.shiftKey;
     this.drag.freely = placesFreely(e);
-    const target = this.isLine ? this.ending().target : null;
-    let shape = this.shape();
-    const { pressed, end, startTarget } = this.drag;
+    const shape = this.shape();
+    const { pressed, end } = this.drag;
     this.drag = null;
-    if (shape && shape.type === "connector") {
-      // The ends stick to what they were drawn on (connectors spec).
-      shape = stuck(this.ctx, shape, startTarget, target);
-    }
     if (shape && Math.hypot(end.x - pressed.x, end.y - pressed.y) * this.ctx.view().zoom >= MIN_DRAG_PIXELS) {
       if (shape.type === "frame") this.addFrame(shape);
       else this.ctx.commit({ kind: "add", items: [{ object: shape, index: this.ctx.board.objects.length }] });
@@ -180,6 +179,12 @@ export class ShapeTool implements Tool {
     this.ctx.previewChanged();
   }
 
+  ctrlChanged(ctrl: boolean): void {
+    if (!this.drag) return;
+    this.drag.freely = ctrl;
+    this.ctx.previewChanged();
+  }
+
   shiftChanged(shift: boolean): void {
     if (!this.drag) return;
     this.drag.shift = shift;
@@ -198,12 +203,15 @@ export class ShapeTool implements Tool {
       c.restore();
       // What it will hold (frames spec).
       for (const { before } of this.adoptedBy(shape)) drawHighlight(c, before, this.ctx.measure, this.ctx.view().zoom);
-    } else drawObject(c, shape, this.ctx.measure);
+    } else if (shape.type === "shape") drawObject(c, shape, this.ctx.measure);
     if (shape.type === "connector") {
+      // As it will be: up to the outline of what an end sticks to, or to its place in it.
+      drawLine(c, shape, this.ctx.board.objects, this.ctx.measure);
       const ending = this.ending();
       for (const target of new Set([this.drag!.startTarget, ending.target])) if (target) drawHighlight(c, target, this.ctx.measure, this.ctx.view().zoom);
       drawGuides(c, ending.guides, this.ctx.view().zoom);
       drawPoints(c, ending, this.ctx.measure, this.ctx.view().zoom);
+      drawPlace(c, ending, ending.exact, this.ctx.view().zoom);
     } else if (this.drag && !this.drag.freely) drawGuides(c, guidesOf(shape, this.drag.targets), this.ctx.view().zoom);
   }
 
@@ -235,26 +243,27 @@ export class ShapeTool implements Tool {
   }
 
   /** Where the drag ends on the board: snapped, unless Ctrl is held or it would leave a box
-   * without a width or a height. */
+   * without a width or a height. Of a line, `ending` says it. */
   private endPoint(): Point {
-    if (this.isLine) return this.ending().point;
     const { start, end, freely, targets } = this.drag!;
     if (freely) return end;
     const to = this.snapped(end, targets);
     return { x: to.x === start.x ? end.x : to.x, y: to.y === start.y ? end.y : to.y };
   }
 
-  /** The shape the current drag would make. */
+  /** The shape the current drag would make, a line with its ends stuck to what they are drawn on
+   * (connectors spec). */
   private shape(): ConnectorObject | ShapeObject | FrameObject | null {
     if (!this.drag) return null;
-    const { id, start, shift, style } = this.drag;
-    const end = this.endPoint();
+    const { id, start, shift, style, startTarget, startExact } = this.drag;
+    const ending = this.isLine ? this.ending() : null;
+    const end = ending?.point ?? this.endPoint();
     const { color, width } = style;
     let dx = end.x - start.x;
     let dy = end.y - start.y;
-    if (this.isLine) {
+    if (ending) {
       const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width, ...newTextIn(style) };
-      return reconnected(line, style.connector) as ConnectorObject;
+      return stuck(this.ctx, reconnected(line, style.connector) as ConnectorObject, startTarget, ending.target, { start: startExact, end: ending.exact });
     }
     // Square and Circle draw equal sides without Shift (shape-tools spec, "Square and Circle").
     if (shift || (this.kind !== "frame" && isEven(style.shapeKind))) [dx, dy] = constrainBox(dx, dy);

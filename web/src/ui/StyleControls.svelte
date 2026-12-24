@@ -75,6 +75,12 @@
     { value: "cut", name: "Cut off", detail: "Long lines of code end at the edge" },
   ];
 
+  /** Where the line stops at an object that its start or end sticks to. */
+  const placesOf = (end: "Start" | "End"): Choice[] => [
+    { value: "edge", name: "At the edge", detail: "The line stops at the object's outline", spoken: `${end} at the edge` },
+    { value: "place", name: "At its place", detail: "The line goes on to the place in the object it sticks to", spoken: `${end} at its place` },
+  ];
+
   let lineMenu = $derived(colorMenu && choice.kind === "line");
   /** The line colour follows the fill, in the shapes' group, when there is one. */
   let colorFirst = $derived(lineMenu && !!shape && choice.onlyShapes);
@@ -117,7 +123,9 @@
       { group: strokes, label: both ? "Line" : "Style", control: dashes, ...apart(dashBrief), says: styleSays("line", nameOf(DASHES, c.dash)) },
       { group: strokes, label: "Route", control: routes, ...apart(routeBrief), says: nameOf(ROUTE_CHOICES, c.route) },
       { group: strokes, label: "Start", control: starts, ...apart(startBrief), says: `start ${nameOf(STARTS, c.startHead)}` },
+      ...when(c.startExact, (e): StyleRow[] => [{ group: strokes, label: "", control: startPlaces, ...(e.on && { says: "start at its place" }) }]),
       { group: strokes, label: "End", control: ends, ...apart(endBrief), says: `end ${nameOf(ENDS, c.endHead)}` },
+      ...when(c.endExact, (e): StyleRow[] => [{ group: strokes, label: "", control: endPlaces, ...(e.on && { says: "end at its place" }) }]),
     ]),
     ...when(shape?.textColor, (t): StyleRow[] => [{ group: "text", label: "Colour", control: textColorsOfShapes, brief: textColorBrief, says: colorName(t.value) }]),
     ...when(choice.texts && !ofTexts && !shape?.textColor, (): StyleRow[] => [{ group: "text", label: "Colour", control: follows, brief: followsBrief, says: following }]),
@@ -276,6 +284,11 @@
 {#snippet routeBrief()}{#if connector!.route}<Icon name={routeIcon(connector!.route)} size={15} />{/if}{/snippet}
 {#snippet starts()}<ChoiceRow label="Start head" look="fives" items={STARTS} selected={connector!.startHead} onpick={(startHead) => onchange({ connector: { startHead } })} />{/snippet}
 {#snippet startBrief()}{#if connector!.startHead && connector!.startHead !== "none"}<Icon name={headIcon("start", connector!.startHead)} size={15} />{/if}{/snippet}
+{#snippet places(of: "Start" | "End", on: boolean | null, change: (exact: boolean) => StyleChanges)}
+  <ChoiceRow label="{of} stops" items={placesOf(of)} selected={on === null ? null : on ? "place" : "edge"} onpick={(v) => onchange(change(v === "place"))} />
+{/snippet}
+{#snippet startPlaces()}{@render places("Start", connector!.startExact!.on, (startExact) => ({ startExact }))}{/snippet}
+{#snippet endPlaces()}{@render places("End", connector!.endExact!.on, (endExact) => ({ endExact }))}{/snippet}
 {#snippet ends()}<ChoiceRow label="End head" look="fives" items={ENDS} selected={connector!.endHead} onpick={(endHead) => onchange({ connector: { endHead } })} />{/snippet}
 {#snippet endBrief()}{#if connector!.endHead && connector!.endHead !== "none"}<Icon name={headIcon("end", connector!.endHead)} size={15} />{/if}{/snippet}
 

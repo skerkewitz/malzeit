@@ -145,7 +145,8 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
   the rows. `:-:` centres a column and `--:` aligns it right. Leave an empty line after it, or the next line becomes
   a row. Give three columns or more a wide note, or the text gets small.
 - A connector sticks to what its ends name and follows it. It takes the sides that face each other;
-  `fx` and `fy` choose another place, from 0, 0 (top left) to 1, 1. An end cannot stick to a connector or
+  `fx` and `fy` choose another place, from 0, 0 (top left) to 1, 1. The line stops at the object's outline. To point at something inside,
+  such as a button in a screenshot, add `"exact": true`: `{"id": "shot", "fx": 0.3, "fy": 0.7, "exact": true}`. An end cannot stick to a connector or
   to handwriting.
 - An object is in a frame when its `frame` names it; lying on it is not enough. Moving a frame
   here does not move what it holds: set those objects as well.

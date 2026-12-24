@@ -24,6 +24,7 @@
   {"name": "Markdown that is a word", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "markdown": "yes"}},
   {"name": "A connector without its end", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "y2": 100, "color": "#1971c2", "width": 3}},
   {"name": "An end without its place", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1971c2", "width": 3, "end": {"id": "b"}}},
+  {"name": "An end at its place, switched off by a value", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1971c2", "width": 3, "end": {"id": "b", "fx": 0.3, "fy": 0.7, "exact": false}}},
   {"name": "An unknown head", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1971c2", "width": 3, "endHead": "star"}},
   {"name": "An unknown route", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1971c2", "width": 3, "route": "round"}},
   {"name": "An unknown dash", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1971c2", "width": 3, "dash": "none"}},
