@@ -42,7 +42,9 @@ finds out again each time.
   change. Two waits stay, because time passing is what they test: the load test's pace and the
   room that must outlive the expiry time in `shared-server.spec.ts`. A test that waits for a
   file chooser clicks only after a frame (`openFile` in `e2e/files.ts`), or the click can come
-  first and the wait never ends.
+  first and the wait never ends. A test that opens the source editor by a double-click on
+  a diagram and then fills it in uses `openAt` (`e2e/sources.ts`): the cursor goes to its place a moment
+  after the editor opened.
 - Touch is tested through the browser's own protocol (`fingersOn` in `e2e/fingers.ts`). Playwright's `hasTouch`
   makes a finger the page's main input, so malzeit shows its viewing page: `people.open` and `people.join` do that
   with `phone`, and a test of a notebook with a touchscreen leaves it out.
