@@ -442,3 +442,11 @@ refuses the file as one of a newer version. Boards of version 18 and older SHALL
 #### Scenario: A polygon comes back
 - **WHEN** the user saves a board with a filled polygon with text and opens the file again
 - **THEN** the polygon has the same corners, fill and text
+
+### Requirement: Overlapping frames of older malzeit
+In a board saved before format version 19, frames SHALL stay apart where they lie on each other, and everything
+SHALL be drawn in the order it had.
+
+#### Scenario: An old board with a frame on a frame
+- **WHEN** the user opens a file of format version 18 with a small frame on a large one, a rectangle behind a note in the small one, and moves the large frame
+- **THEN** the board looks as it did, and the small frame stays where it was

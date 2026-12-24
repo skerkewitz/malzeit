@@ -148,7 +148,7 @@ After undo or redo, the selection SHALL hold those of its objects that are still
 
 ### Requirement: Enter to write
 With the Select tool, Enter while exactly one note, text, shape, connector or frame is selected SHALL open it, or
-the frame's name, for writing, as a double-click on it does, of a connector the text on its line, and the tool SHALL stay Select. With anything else
+the frame's name if the board draws it, for writing, as a double-click on it does, of a connector the text on its line, and the tool SHALL stay Select. With anything else
 selected, or several objects, Enter SHALL do nothing.
 
 #### Scenario: Enter on a note

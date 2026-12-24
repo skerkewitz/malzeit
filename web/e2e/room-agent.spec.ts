@@ -72,6 +72,26 @@ test("An agent's diagram: without a look it has Board, and with plain none", asy
   expect(await find(stefan, added.plain)).not.toHaveProperty("look");
 });
 
+test("The agent adds a frame in a frame: it moves along with Stefan's", async ({ people, agent }) => {
+  const stefan = await people.open("Stefan");
+  await agent.join(await stefan.share());
+  await stefan.press("f");
+  await stefan.drag([[200, 250], [700, 650]]);
+  await stefan.synced();
+  const outer = (await stefan.objects())[0] as BoardObject & { x: number; y: number };
+  const { added } = await agent.run<Changed>(["change", "-"], [{ add: { id: "in", type: "frame", name: "Inner", x: outer.x + 50, y: outer.y + 50, w: 200, h: 200, frame: outer.id } }]);
+  await expect.poll(async () => (await find(stefan, added.in))?.frame).toBe(outer.id);
+  const v = await stefan.view();
+  await stefan.press("Escape");
+  await stefan.page.keyboard.press("v");
+  const [x, y] = [outer.x - v.x + 10, outer.y - v.y - 9];
+  await stefan.drag([[x, y], [x + 60, y + 40]]);
+  const [now, inner] = [await find(stefan, outer.id), await find(stefan, added.in)];
+  expect(now!.x as number).toBeGreaterThan(outer.x + 30);
+  expect((inner!.x as number) - (now!.x as number)).toBeCloseTo(50, 6);
+  expect((inner!.y as number) - (now!.y as number)).toBeCloseTo(50, 6);
+});
+
 test("Every object the tool takes is drawn: with all its properties, as the person's browser holds it", async ({ people, agent }) => {
   const stefan = await people.open("Stefan");
   await agent.join(await stefan.share());

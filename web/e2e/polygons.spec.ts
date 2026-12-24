@@ -333,3 +333,70 @@ test("A star that crosses itself: its points are filled and its middle is empty,
   await empty.close();
   expect(colours).toEqual([[0xd0, 0xeb, 0xff], [255, 255, 255]]);
 });
+
+test.describe("in frames in frames", () => {
+  const frame = (id: string, x: number, y: number, w: number, h: number, more: object = {}) => ({ id, type: "frame", x, y, w, h, name: id, ...more });
+  const SHOP = frame("Shop", 200, 200, 600, 400);
+  const TILL = frame("Till", 300, 300, 200, 200, { frame: "Shop" });
+  const open = async (board: Board, objects: object[]) => {
+    await openFile(board, "frames.malzeit", JSON.stringify({ malzeit: 19, objects }));
+    await expect.poll(async () => (await board.objects()).length).toBe(objects.length);
+    // Where the board's units are on the page.
+    const { x, y } = await board.view();
+    return (places: Places): Places => places.map(([px, py]) => [px - x, py - y]);
+  };
+  const find = async (board: Board, id?: string) => (await board.objects()).find((o) => (id ? o.id === id : o.shape === "polygon")) as Polygon & { frame?: string };
+
+  test("a polygon belongs to the inner frame it is drawn in, and a corner dragged far enough takes it to the outer one", { tag: "@regression" }, async ({ board }) => {
+    const on = await open(board, [SHOP, TILL]);
+    await polygon(board, on([[340, 460], [400, 340], [460, 460]]));
+    const drawn = await find(board);
+    expect(drawn.frame).toBe("Till");
+    await board.press("v");
+    await board.click(...on([[370, 400]])[0]);
+    expect(await board.selection()).toEqual([drawn.id]);
+    await board.drag(on([[460, 460], [600, 470], [740, 460]]));
+    expect(await find(board)).toMatchObject({ w: 400, frame: "Shop" });
+    // The corner and the frame are one step.
+    await board.press("Control+z");
+    expect(await find(board)).toEqual(drawn);
+  });
+
+  test("a polygon two frames deep moves with the outer frame", { tag: "@regression" }, async ({ board }) => {
+    const deep = { id: "p", type: "shape", shape: "polygon", x: 340, y: 340, w: 120, h: 120, color: "#1e1e1e", width: 3, corners: [[0.5, 0], [1, 1], [0, 1]], frame: "Till" };
+    const on = await open(board, [SHOP, TILL, deep]);
+    await board.press("v");
+    await board.drag(on([[200, 560], [230, 580], [260, 600]]));
+    const [shop, p] = [await find(board, "Shop"), await find(board, "p")];
+    expect(shop.x).not.toBe(200);
+    expect([p.x - shop.x, p.y - shop.y, p.corners]).toEqual([140, 140, deep.corners]);
+  });
+
+  test("a frame brought to the front hides a polygon, also from clicks, and the notch of one lets them through", { tag: "@regression" }, async ({ board }) => {
+    const L = { id: "p", type: "shape", shape: "polygon", x: 300, y: 300, w: 200, h: 200, color: "#1e1e1e", width: 3, fill: "#ffc9c9", corners: [[0, 0], [0.25, 0], [0.25, 0.5], [1, 0.5], [1, 1], [0, 1]] };
+    const under = { id: "r", type: "shape", shape: "rect", x: 420, y: 320, w: 60, h: 60, color: "#1e1e1e", width: 3, fill: "#d0ebff" };
+    const on = await open(board, [under, L, frame("Front", 280, 420, 100, 100, { layer: true })]);
+    const [notch, foot, hidden] = on([[450, 350], [450, 450], [330, 450]]);
+    expect(await board.colorAt(...notch)).toBe("#d0ebff");
+    expect(await board.colorAt(...foot)).toBe("#ffc9c9");
+    expect(await board.colorAt(...hidden)).toBe("#ffffff");
+    await board.press("v");
+    await board.click(...notch);
+    expect(await board.selection()).toEqual(["r"]);
+    await board.click(...foot);
+    expect(await board.selection()).toEqual(["p"]);
+    await board.press("Escape");
+    await board.click(...hidden);
+    expect(await board.selection()).not.toContain("p");
+  });
+
+  test("a polygon in a frame in a frame is a box in a subgraph in a subgraph", { tag: "@regression" }, async ({ board, page }) => {
+    await open(board, [SHOP, TILL, { id: "p", type: "shape", shape: "polygon", x: 340, y: 340, w: 120, h: 120, color: "#1e1e1e", width: 3, text: "Yard", corners: [[0.5, 0], [1, 1], [0, 1]], frame: "Till" }]);
+    await board.press("Control+a");
+    await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Convert to Mermaid" }).click();
+    await expect.poll(async () => (await board.objects()).length).toBe(4);
+    const source = String((await board.objects()).find((o) => o.type === "mermaid")!.source);
+    expect(source).toMatch(/subgraph[^\n]*Shop[^\n]*\n\s*subgraph[^\n]*Till[^\n]*\n\s*yard\["?Yard"?\]\n\s*end\n\s*end/);
+  });
+});

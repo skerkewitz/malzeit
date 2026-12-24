@@ -3,8 +3,8 @@
 // step (`run` in engine.ts), so a new command is a function here and a key or a method there.
 // Locked objects are left as they are (arranging spec, "Locked objects stay as they are").
 import { colorIn } from "./color";
-import { placesOf, type Change, type Op } from "./board";
-import { isFrame, withContents } from "./frames";
+import type { Change, Op } from "./board";
+import { deletedWith, isFrame, without } from "./frames";
 import { paletteOf } from "./boardPalette";
 import { gridOf, isObject } from "./grid";
 import { checkedGrids, type LayoutGrid } from "./layoutGrid";
@@ -133,9 +133,7 @@ export function label(objects: readonly BoardObject[], ids: ReadonlySet<string>,
 
 /** Takes the objects `ids` off the board, frames with everything in them that is not locked. */
 export function remove(objects: readonly BoardObject[], ids: ReadonlySet<string>): Op | null {
-  const groups = new Groups(objects);
-  const items = placesOf(objects, groups.free(withContents(objects, groups.free(ids))));
-  return items.length ? { kind: "remove", items } : null;
+  return without(objects, deletedWith(objects, ids, new Groups(objects)));
 }
 
 /** What a frame can be given: a name, or its whole list of grids. */

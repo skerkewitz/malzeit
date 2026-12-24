@@ -389,6 +389,15 @@ test("make the fixtures of this version", async ({ page }) => {
   await page.mouse.click(520, 484);
   if (!(await inspector.getByRole("button", { name: "End at its place", exact: true }).isVisible())) await page.keyboard.press("Delete");
   await page.keyboard.press("Escape");
+  // And a frame in the frame "Shapes", brought to the front there. An older version draws one
+  // that is in none, which goes again.
+  await page.keyboard.press("f");
+  await drag(page, [[400, 290], [440, 310]]);
+  const inner = (await objects(page)).find((o) => (o as { frame?: string }).frame !== undefined && o.type === "frame");
+  if (inner) await page.keyboard.press("PageUp");
+  else await page.keyboard.press("Control+z");
+  await page.keyboard.press("v");
+  await page.keyboard.press("Escape");
   // From format 19: a polygon with three corners on the grid.
   await page.keyboard.press("r");
   if (await press(page, "Polygon")) {

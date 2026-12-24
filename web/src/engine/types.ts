@@ -11,7 +11,7 @@ export interface Arranged {
   locked?: true;
   /** The object's place in the drawing order; without it, its place in the list (order.ts). */
   order?: string;
-  /** The id of the frame the object is in (frames.ts); one that is not there counts as none. */
+  /** The id of the frame the object is in, also for a frame; read it through `holders` (frameTree.ts). */
   frame?: string;
 }
 
@@ -259,6 +259,9 @@ export interface FrameObject extends Arranged {
   name: string;
   /** Its layout grids (layoutGrid.ts), in the order they are drawn; without them, it has none. */
   grids?: LayoutGrid[];
+  /** It stands in the drawing order with all it holds as one thing; without it, it lies below
+   * everything beside it (order.ts). */
+  layer?: true;
 }
 
 export type BoardObject = Stroke | ConnectorObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject | FrameObject;

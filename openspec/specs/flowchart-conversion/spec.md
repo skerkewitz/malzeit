@@ -31,11 +31,11 @@ its text. A box of a shape malzeit has not SHALL become the nearest one.
 
 ### Requirement: Subgraphs become frames
 A subgraph SHALL become a frame with its title as the name, and hold the shapes in it. A subgraph inside another
-one SHALL become a frame that lies on the outer one; the outer one does not hold it, since frames hold no frames.
+one SHALL become a frame in the frame of the outer one.
 
 #### Scenario: A subgraph in a subgraph
 - **WHEN** the user converts a flowchart with a box in a subgraph that is in another subgraph
-- **THEN** the board has two frames, the inner one on top, and the box is in the inner one
+- **THEN** the board has a frame in a frame, the box is in the inner one, and all three move with the outer one
 
 ### Requirement: Arrows become connectors
 An arrow SHALL become a connector that sticks to the boxes or frames at its ends, with its text on the line, its
@@ -77,7 +77,7 @@ written as entities are those characters. A label Mermaid reads as Markdown SHAL
 
 ### Requirement: Say what is different
 When the shapes do not show everything as the diagram did, one message SHALL say what: how many boxes took the
-nearest shape, how many arrows have one colour for two, that frames lie in frames, and what was left out, such
+nearest shape, how many arrows have one colour for two, and what was left out, such
 as links, icons, pictures, diagrams inside boxes and colours of subgraphs, which every look but Plain gives them. Otherwise there SHALL be no message.
 
 #### Scenario: Told what was left out

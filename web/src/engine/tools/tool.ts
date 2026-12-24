@@ -136,6 +136,9 @@ export interface Tool {
   hover?(p: Point, held: Held): void;
   /** The handle of the selection that is under the pointer or dragged, which shows larger. */
   hotHandle?(): Point | null;
+  /** `o`, which is dragged, with the frame and the place in the drawing order it would have if it were
+   * let go now. */
+  landed?(o: BoardObject): BoardObject;
   /** The objects a press would remove, which the scene shows faint. */
   fading?(): ReadonlySet<string>;
   /** The pointer left the canvas, or another tool becomes active. */

@@ -29,7 +29,8 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * Version 19, of malzeit 0.13.0, adds:
  * - ends of connectors that are drawn at their place inside an object (ADR-6J0Y2S6V),
  * - texts with a width (ADR-6J0Y5C5V),
- * - polygons (ADR-6J0Z795P).
+ * - polygons (ADR-6J0Z795P),
+ * - frames in frames, and frames that are a layer in the drawing order (ADR-6J0YKWCT).
  * Files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 19;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
@@ -172,7 +173,9 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // Nor the one to version 19, which only adds:
   // - `exact` of a stuck end: without it the end is drawn at the outline, as before (ADR-6J0Y2S6V),
   // - `w` and `cutCode` of texts: without a width their lines break only where typed (ADR-6J0Y5C5V),
-  // - `corners` and the kind `polygon`: no shape before it is one (ADR-6J0Z795P).
+  // - `corners` and the kind `polygon`: no shape before it is one (ADR-6J0Z795P),
+  // - `frame` and `layer` of frames: without them a frame is in none and lies below what is beside it,
+  //   as before (ADR-6J0YKWCT).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);
@@ -246,9 +249,8 @@ export function checkedObject(raw: unknown): BoardObject | null {
   const object = definitionNamed(raw.type)?.check(raw as Raw) ?? null;
   const place = object && arranged(raw);
   if (place && raw.type === "frame") {
-    // Frames are in no group and in no frame (frames.ts).
+    // Frames are in no group (frames.ts).
     delete place.groups;
-    delete place.frame;
   }
   // The type's fields and those every object has are together all of its type.
   return place && (Object.assign(object, place) as BoardObject);
