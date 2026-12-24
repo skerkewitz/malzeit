@@ -181,7 +181,8 @@ with all it holds, and an object sent to the back lies behind the frames. Each f
 columns and rows, each with its own colour and opacity, which can be hidden. Grids in the frame's quick bar, or
 the inspector, adds and changes them. Inside the frame they replace the board's grid, and what is
 moved, resized or drawn there snaps to the edges of the columns and rows. What you move, and the loose
-end of a connector, also snaps to their middles, so that rows work as lanes.
+end of a connector, also snaps to their middles, so that rows work as lanes. A frame in a frame snaps to
+the outer one's grids too, and a new one starts with its squares.
 
 With a drawing tool active, the inspector shows six colours, a button for all others and the width for what you draw next.
 With objects selected it shows theirs, and picking one changes them and what you draw next.
