@@ -1,5 +1,10 @@
 // The ids of the selected objects, and which was picked first (layout spec, "Keep the first in
 // place"). Only picking one by one makes a first: a box, a lasso or select all has none.
+export interface KeptSelection {
+  ids: readonly string[];
+  first: string | null;
+}
+
 export class Selection extends Set<string> {
   private firstId: string | null = null;
 
@@ -25,6 +30,17 @@ export class Selection extends Set<string> {
   override clear(): void {
     super.clear();
     this.firstId = null;
+  }
+
+  /** The selection as it is now, for `restore`. */
+  kept(): KeptSelection {
+    return { ids: [...this], first: this.firstId };
+  }
+
+  restore({ ids, first }: KeptSelection): void {
+    this.clear();
+    for (const id of ids) this.add(id);
+    this.firstId = first;
   }
 
   private oldest(): string | null {

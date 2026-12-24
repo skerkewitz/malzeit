@@ -282,3 +282,51 @@ test("a size typed while an image is cropped ends the cropping", { tag: "@regres
   await expect(board.quickBar().getByRole("button", { name: "Reset" })).toHaveCount(0);
   expect((await images(board))[0]).toMatchObject({ w: 200, h: 150 });
 });
+
+test("Escape gives up a move and a resize, and the fields show the values from before", { tag: "@regression" }, async ({ board, page }) => {
+  await open(board, FRAME, rect("a", 140, 260, 120, 80, { frame: "f" }), rect("far", 700, 600, 50, 50));
+  await pick(board, [160, 260]);
+  await shows(board, "40", "60", "120", "80");
+  await page.keyboard.down("Control");
+  // Out of the frame, where X and Y count from the origin.
+  await page.mouse.move(...(await onPage(board, 160, 260)));
+  await page.mouse.down();
+  await page.mouse.move(...(await onPage(board, 560, 260)), { steps: 3 });
+  await shows(board, "540", "260", "120", "80");
+  await page.keyboard.press("Escape");
+  await shows(board, "40", "60", "120", "80");
+  await page.mouse.up();
+  await shows(board, "40", "60", "120", "80");
+  expect(await board.tip(board.placeField("X"))).toBe("X From the top left corner of Frame 1");
+  // The handle is 4 pixels outside the corner.
+  await page.mouse.move(...(await onPage(board, 264, 344)));
+  await page.mouse.down();
+  await page.mouse.move(...(await onPage(board, 324, 364)), { steps: 3 });
+  await shows(board, "40", "60", "180", "100");
+  await page.keyboard.press("Escape");
+  await shows(board, "40", "60", "120", "80");
+  await page.mouse.up();
+  await page.keyboard.up("Control");
+  expect(await board.selection()).toEqual(["a"]);
+  expect(await get(board, "a")).toMatchObject({ x: 140, y: 260, w: 120, h: 80, frame: "f" });
+  await expect(board.history("Undo")).toBeDisabled();
+});
+
+test("Escape in a field drops the number and gives up nothing on the board", { tag: "@regression" }, async ({ board }) => {
+  await open(board, rect("a", 300, 200, 200, 100));
+  await pick(board, [350, 200]);
+  const [x, y] = await onPage(board, 350, 200);
+  await board.page.keyboard.down("Control");
+  await board.drag([[x, y], [x + 50, y]]);
+  await board.page.keyboard.up("Control");
+  await shows(board, "350", "200", "200", "100");
+  await board.placeField("X").fill("7");
+  await board.placeField("X").press("Escape");
+  await shows(board, "350", "200", "200", "100");
+  expect(await board.selection()).toEqual(["a"]);
+  expect(await get(board, "a")).toMatchObject({ x: 350 });
+  // The drag before is still the one step to undo.
+  await board.press("Control+z");
+  await shows(board, "300", "200", "200", "100");
+  await expect(board.history("Undo")).toBeDisabled();
+});

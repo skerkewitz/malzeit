@@ -377,6 +377,10 @@ export class SelectTool implements Tool {
     this.ctx.previewChanged();
   }
 
+  givesUp(): boolean {
+    return this.drag.kind !== "swallowed" && this.drag.kind !== "target";
+  }
+
   preview(c: CanvasRenderingContext2D): void {
     const drag = this.drag;
     const px = 1 / this.ctx.view().zoom;

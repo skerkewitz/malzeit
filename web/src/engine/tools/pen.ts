@@ -46,6 +46,12 @@ export class PenTool implements Tool {
     this.end(false);
   }
 
+  /** The stroke is dropped, and the next one can still be the head of the line before it. */
+  giveUp(): void {
+    this.drawing = null;
+    this.ctx.previewChanged();
+  }
+
   preview(c: CanvasRenderingContext2D): void {
     for (const object of this.previewObjects()) drawObject(c, object, this.ctx.measure);
   }
