@@ -265,7 +265,7 @@ test.describe("Moving and pinning", () => {
     expect(await buttons(board.quickBar())).not.toContain("Details");
   });
 
-  test("Change through a pinned bar: the rectangle turns red, the ellipse keeps its colour", async ({ board }) => {
+  test("Change through a pinned bar: the rectangle turns red, the ellipse keeps its colour, and the next object is red", async ({ board }) => {
     await rect(board, 200, 300, 300, 400);
     await ellipse(board, 600, 300, 700, 400);
     await select(board, 200, 350);
@@ -276,9 +276,9 @@ test.describe("Moving and pinning", () => {
     const [r, e] = await board.objects();
     expect(r).toMatchObject({ type: "shape", shape: "rect", color: RED });
     expect(e).toMatchObject({ type: "shape", shape: "ellipse", color: BLACK });
-    // A pinned bar changes only its own objects, not the style of new ones.
-    await board.press("p");
-    await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
+    // The pick is the style of new objects too.
+    await rect(board, 200, 500, 300, 600);
+    expect((await board.objects()).at(-1)).toMatchObject({ color: RED });
   });
 
   test("Unpin the bar: the bar and the popover pinned from it go away", async ({ board }) => {

@@ -234,6 +234,7 @@ describe("connectorLike (connect-from-dots spec, 'Looks like the last connector'
 
   it("follows the style of new connectors without one", () => {
     expect(connectorLike(null, DEFAULT_STYLE, "new", from, to)).toEqual({ id: "new", type: "connector", x1: 0, y1: 0, x2: 100, y2: 50, color: DEFAULT_STYLE.color, width: DEFAULT_STYLE.width, endHead: "arrow", markdown: true, font: "sans" });
+    expect(connectorLike(null, { ...DEFAULT_STYLE, connectorTextSize: 36 }, "new", from, to).textSize).toBe(36);
   });
 });
 
