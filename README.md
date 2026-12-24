@@ -138,7 +138,7 @@ a frame that an arrow sticks to only the frame is taken, not what is in it. Esca
 Backspace removes the selection. A double-click opens a text, a note or a text of a line or arrow for writing, or the
 source editor of a diagram; on a mind map it opens the mind map editor. Ctrl+C,
 Ctrl+X and Ctrl+V copy, cut and paste through the system clipboard, also between tabs and
-from the Windows clipboard history (Windows+V); a paste lands under the pointer, and text
+from the Windows clipboard history (Windows+V); a paste is centred under the pointer, and text
 from another program becomes a text, or a diagram if Mermaid reads it as one. Ctrl+D
 duplicates the selection: the copies go 40 units to the right of it and are selected, so
 pressing it again makes a row, and the clipboard keeps what it had. Ctrl+Shift+C copies the style
@@ -155,6 +155,7 @@ and the text grows downwards. A double-click on the side, or the button beside W
 inspector, takes the width away again.
 
 Ctrl+G groups the selected objects and Ctrl+Shift+G takes a group apart; a group can hold groups.
+Frames cannot be in a group: Ctrl+G leaves them out and says so.
 A click picks the whole group, a double-click goes into it to one of its objects, and Escape goes
 back out. Page Up brings the selection to the front and Page Down sends it to the back; with Shift
 it goes one step, past the next object it overlaps. Ctrl+Shift+L locks the selection: it can then

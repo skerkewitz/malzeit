@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyOp } from "../src/engine/board";
-import { arrange, type ArrangeCommand } from "../src/engine/arrange";
+import { arrange, framesLeftOut, type ArrangeCommand } from "../src/engine/arrange";
 import { copiesAt } from "../src/engine/clipboard";
-import { Groups } from "../src/engine/groups";
+import { Groups, MAX_GROUPS } from "../src/engine/groups";
 import { inOrder } from "../src/engine/order";
 import type { BoardObject } from "../src/engine/types";
 import { box, measure } from "./fakeToolContext";
@@ -97,6 +97,29 @@ describe("group and ungroup", () => {
     expect(arrange("group", plain, set("a"), measure)).toBeNull();
     expect(arrange("group", one, set("ab"), measure)).toBeNull();
     expect(arrange("ungroup", plain, set("ab"), measure)).toBeNull();
+  });
+});
+
+describe("framesLeftOut", () => {
+  const frame = (id: string, more: object = {}): BoardObject => ({ id, type: "frame", x: 0, y: 0, w: 400, h: 300, name: id, ...more });
+  const objects = [frame("f"), frame("g"), member("a"), member("b"), member("c", "x"), member("d", "x")];
+  const said = (ids: string, all = objects) => framesLeftOut(all, set(ids), arrange("group", all, set(ids), measure) !== null);
+
+  it("says how many frames a group was made without", () => {
+    expect(said("fab")).toBe("Frames cannot be grouped, so the frame was left out.");
+    expect(said("fgab")).toBe("Frames cannot be grouped, so the frames were left out.");
+  });
+
+  it("says why nothing was grouped: fewer than two others, a group counting as one", () => {
+    for (const ids of ["f", "fg", "fa", "fcd"]) expect(said(ids)).toBe("Frames cannot be grouped, so nothing was grouped.");
+  });
+
+  it("says nothing without a frame, for a locked one, and when something else is in the way", () => {
+    expect(said("ab")).toBeNull();
+    expect(said("a")).toBeNull();
+    expect(said("f", [frame("f", { locked: true })])).toBeNull();
+    const deep = Array.from({ length: MAX_GROUPS }, (_, i) => `x${i}`);
+    expect(said("fab", [frame("f"), member("a", ...deep), member("b")])).toBeNull();
   });
 });
 

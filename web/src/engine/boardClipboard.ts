@@ -14,6 +14,7 @@ import type { Pictures } from "./picture";
 import type { Selection } from "./selection";
 import { newTextIn, type Style } from "./style";
 import type { Measure } from "./text";
+import { bounds } from "./transform";
 import type { BoardObject, TextObject } from "./types";
 
 /** The kinds of picture file malzeit takes (images spec, "Drop a picture"). */
@@ -141,10 +142,12 @@ export function createBoardClipboard(context: BoardClipboardContext): BoardClipb
     else context.addSelected([newText(text, x, y)]);
   }
 
-  /** A text object with `text` in the style of new texts. */
+  /** A text object with `text` in the style of new texts, its middle at (x, y) as with everything pasted. */
   function newText(text: string, x: number, y: number): TextObject {
     const style = context.style();
-    return { id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color, ...newTextIn(style) };
+    const made: TextObject = { id: newId(), type: "text", x, y, text, size: style.textSize, color: style.color, ...newTextIn(style) };
+    const { w, h } = bounds(made, measure);
+    return { ...made, x: x - w / 2, y: y - h / 2 };
   }
 
   /** Pasted text becomes a diagram when Mermaid reads it as one, else a text (clipboard spec). */
