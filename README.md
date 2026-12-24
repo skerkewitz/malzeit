@@ -371,7 +371,8 @@ into the browser's IndexedDB, which has more room, and those no kept board shows
 removed when malzeit starts.
 
 Ctrl+Shift+E or Export in the menu exports the selected objects, or the whole board
-when nothing is selected, as an image cropped to them with a small margin. Pick a white or a
+when nothing is selected, as an image cropped to all that is drawn of them, text outside a
+shape included, with a small margin. Pick a white or a
 transparent background, then download a PNG, at two pixels per board unit, or an SVG, whose
 texts stay text, the labels of diagrams included. The file takes the board's name, such as `architecture.png`. Copy image puts
 the PNG on the clipboard, ready to paste into a chat; browsers allow that only on `localhost`,

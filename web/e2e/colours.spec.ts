@@ -390,7 +390,7 @@ async function along(board: Board, file: "PNG" | "SVG"): Promise<string[]> {
     const canvas = Object.assign(document.createElement("canvas"), { width: image.naturalWidth, height: image.naturalHeight });
     const ctx = canvas.getContext("2d")!;
     ctx.drawImage(image, 0, 0);
-    const scale = canvas.width / 348;
+    const scale = canvas.width / 372;
     return Array.from({ length: 70 }, (_, i) => [...ctx.getImageData(Math.round((30 + i * 4) * scale), Math.round(canvas.height / 2), 1, 1).data.slice(0, 3)].map((v) => v.toString(16).padStart(2, "0")).join(""));
   }, `data:image/${file === "SVG" ? "svg+xml" : "png"};base64,${bytes.toString("base64")}`);
   await page.close();

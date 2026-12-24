@@ -202,8 +202,8 @@ test("Selection only: with a selection, only the selected objects are exported",
   await openExport(board);
   await expect(dialog(board)).toContainText("The selected object");
   const png = await download(board, "Download PNG");
-  const { width, height, regions } = await readPng(board.page, png.bytes, [whole(496, 296)]);
-  expect([width, height]).toEqual([496, 296]);
+  const { width, height, regions } = await readPng(board.page, png.bytes, [whole(502, 302)]);
+  expect([width, height]).toEqual([502, 302]);
   expect(regions[0].green).toBeGreaterThan(100);
   expect(regions[0].red).toBe(0);
   // The selection outline and its handles are blue.
@@ -217,20 +217,75 @@ test("Nothing selected: the whole board is exported", async ({ board }) => {
   await board.style("Green").click();
   await board.drag([[600, 200], [800, 300]]);
   const png = await exportPng(board);
-  // From x 200 to 800 and y 200 to 300, with the margin, at two pixels per unit.
-  const { width, height, regions } = await readPng(board.page, png, [whole(1296, 296)]);
-  expect([width, height]).toEqual([1296, 296]);
+  // From x 200 to 800 and y 200 to 300, with half the line and the margin, at two pixels per unit.
+  const { width, height, regions } = await readPng(board.page, png, [whole(1302, 302)]);
+  expect([width, height]).toEqual([1302, 302]);
   expect(regions[0].red).toBeGreaterThan(100);
   expect(regions[0].green).toBeGreaterThan(100);
 });
 
-test("A single rectangle: an SVG covers the objects with 24 units around them", async ({ board }) => {
+test("A single rectangle: an SVG covers its line with 24 units around them", async ({ board }) => {
   await rect(board, 300, 200, 500, 300);
   const svg = await exportSvg(board);
-  expect(svg).toContain('width="248" height="148" viewBox="276 176 248 148"');
+  expect(svg).toContain('width="251" height="151" viewBox="274.5 174.5 251 151"');
   expect(svg).toContain('<rect x="300" y="200" width="200" height="100" fill="none"');
   const wellFormed = await board.page.evaluate((text) => new DOMParser().parseFromString(text, "image/svg+xml").querySelector("parsererror") === null, svg);
   expect(wellFormed).toBe(true);
+});
+
+const LINES = ["one", "two", "three", "four", "five", "six", "seven", "eight"];
+const OVERFLOWING = { id: "s", type: "shape", shape: "rect", x: 300, y: 300, w: 200, h: 60, color: "#1971c2", width: 3, text: LINES.join("\n"), textColor: "#1e1e1e", fit: "overflow" };
+
+for (const [name, more] of [["as typed", {}], ["with Markdown in the handwritten font", { markdown: true, font: "hand" }]] as const) {
+  test(`Text that runs out of a shape: ${name}, a PNG and an SVG show all eight lines`, async ({ board }) => {
+    await openFile(board, "overflow.malzeit", JSON.stringify({ malzeit: 19, objects: [{ ...OVERFLOWING, ...more }] }));
+    await expect.poll(async () => (await board.objects()).length).toBe(1);
+    const svg = await exportSvg(board);
+    for (const line of LINES) expect(svg).toContain(`>${line}</text>`);
+    // The room around the letters as a browser draws them.
+    const room = await inEmptyPage(board, (svg) => {
+      document.body.innerHTML = svg;
+      const image = document.querySelector("svg")!;
+      const [, top, , height] = image.getAttribute("viewBox")!.split(" ").map(Number);
+      const boxes = [...image.querySelectorAll("text")].map((t) => t.getBBox());
+      return { above: Math.min(...boxes.map((b) => b.y)) - top, below: top + height - Math.max(...boxes.map((b) => b.y + b.height)), height };
+    }, svg);
+    // Eight lines of 30 and the space around them.
+    expect(room.height).toBeCloseTo(288);
+    expect(room.above).toBeGreaterThan(20);
+    expect(room.below).toBeGreaterThan(20);
+    const { width, height, regions } = await readPng(board.page, await exportPng(board), [
+      ...LINES.map((_, i) => ({ x: 100, y: 48 + i * 60, w: 300, h: 60 })),
+      { x: 0, y: 0, w: 502, h: 48 },
+      { x: 0, y: 528, w: 502, h: 48 },
+    ]);
+    expect([width, height]).toEqual([502, 576]);
+    for (const line of regions.slice(0, 8)) expect(line.dark).toBeGreaterThan(20);
+    for (const margin of regions.slice(8)) expect(margin.dark).toBe(0);
+  });
+}
+
+test("A thick line: the image holds its whole width", async ({ board }) => {
+  await openBoard(board, "thick.malzeit", [{ id: "l", type: "line", x1: 0, y1: 0, x2: 300, y2: 0, color: "#1e1e1e", width: 50 }]);
+  expect(await exportSvg(board)).toContain('width="398" height="98" viewBox="-49 -49 398 98"');
+  const { height, regions } = await readPng(board.page, await exportPng(board), [{ x: 398, y: 0, w: 1, h: 196 }]);
+  expect(height).toBe(196);
+  expect(regions[0].dark).toBe(100);
+  expect(regions[0].white).toBe(96);
+});
+
+test("A frame at the top of the image: 24 units above its name", async ({ board }) => {
+  await openFile(board, "frame.malzeit", JSON.stringify({ malzeit: 19, objects: [{ id: "f", type: "frame", x: 0, y: 0, w: 400, h: 300, name: "Lane" }] }));
+  await expect.poll(async () => (await board.objects()).length).toBe(1);
+  // The name takes 20.25 units above the frame, and the frame's own line is 1 wide.
+  expect(await exportSvg(board)).toContain('width="449" height="368.75" viewBox="-24.5 -44.25 449 368.75"');
+});
+
+test("Objects without lines: an image has 24 units around its box, as before", async ({ board }) => {
+  await pastePicture(board, "screenshot", 200, 100);
+  const [{ x, y, w, h }] = await images(board);
+  const [, left, top, width, height] = /viewBox="(\S+) (\S+) (\S+) (\S+)"/.exec(await exportSvg(board))!.map(Number);
+  expect([left, top, width, height]).toEqual([x - 24, y - 24, w + 48, h + 48].map((v) => Math.round(v * 100) / 100));
 });
 
 test("White: the background of the first choice", async ({ board }) => {
@@ -270,9 +325,9 @@ test("The choice stays: the background stays for the next export", async ({ boar
 
 test("Size: a PNG has two pixels per board unit and shows the rectangle's line", async ({ board }) => {
   await rect(board, 300, 200, 500, 300);
-  // Default black, medium: the line runs along the box 48 pixels in from the edges.
-  const { width, height, regions } = await readPng(board.page, await exportPng(board), [{ x: 40, y: 40, w: 16, h: 216 }]);
-  expect([width, height]).toEqual([496, 296]);
+  // Default black, medium: the line is 6 pixels wide, 48 in from the edges.
+  const { width, height, regions } = await readPng(board.page, await exportPng(board), [{ x: 44, y: 44, w: 16, h: 216 }]);
+  expect([width, height]).toEqual([502, 302]);
   expect(regions[0].dark).toBeGreaterThan(216 * 3);
 });
 
@@ -282,8 +337,8 @@ test("A very large board: it is scaled to 8192 pixels and keeps both ends", asyn
     { id: "b", type: "stroke", points: [9900, 0, 10000, 0], color: "#1e1e1e", width: 6 },
   ]);
   const png = await exportPng(board);
-  const scale = 8192 / 10048;
-  const height = Math.round(48 * scale);
+  const scale = 8192 / 10054;
+  const height = Math.round(54 * scale);
   const { width, height: h, regions } = await readPng(board.page, png, [
     { x: 0, y: 0, w: 100, h: height },
     { x: 8092, y: 0, w: 100, h: height },
@@ -583,7 +638,7 @@ test.describe("clipboard", () => {
       }
       return null;
     });
-    expect(size).toEqual([496, 296]);
+    expect(size).toEqual([502, 302]);
   });
 });
 

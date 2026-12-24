@@ -2,22 +2,21 @@
 // the board's own drawing code, and an SVG written from the same geometry, with each Mermaid
 // diagram as the SVG Mermaid drew.
 import { innerFrames } from "./frames";
-import type { Box } from "./box";
+import { around, type Box } from "./box";
 import { opacityOf, opaque } from "./color";
+import { drawnBox } from "./drawnBox";
 import { fitInto, withRootAttributes } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
-import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
+import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { svgPath, type Seg } from "./path";
 import { dataUrl, type Picture } from "./picture";
 import { drawObject, type PictureLook } from "./render";
 import { embeddedFonts, UsedCharacters } from "./fonts";
 import { familyOf, FONT_FAMILY, type FontStyle, type Measure } from "./text";
-import { boundsOf } from "./transform";
 import type { BoardObject, ImageObject, MermaidObject } from "./types";
 
-/** The room around the objects, in board units: it holds half the thickest line, the ends of
- * an arrow head's lines and a note's shadow, which lie outside the box along the centres. */
+/** The room around what is drawn of the objects, in board units. */
 export const EXPORT_MARGIN = 24;
 /** Pixels per board unit in a PNG. */
 export const PNG_SCALE = 2;
@@ -29,11 +28,11 @@ export type Background = "white" | "transparent";
 /** How far the alphabetic baseline lies below the top of a line at a font size, in a font. */
 export type Ascent = (size: number, style: FontStyle) => number;
 
-/** The part of the board an image of `objects` shows, or null for none. */
-export function exportArea(objects: BoardObject[], measure: Measure): Box | null {
-  const box = boundsOf(objects, measure);
-  if (!box) return null;
-  return { x: box.x - EXPORT_MARGIN, y: box.y - EXPORT_MARGIN, w: box.w + 2 * EXPORT_MARGIN, h: box.h + 2 * EXPORT_MARGIN };
+/** The part of the board an image of `objects` shows, or null for none: all that is drawn of them,
+ * without the titles of the frames in `untitled`, and the margin around it (board-export spec, "Crop"). */
+export function exportArea(objects: BoardObject[], measure: Measure, untitled: ReadonlySet<string> = innerFrames(objects)): Box | null {
+  const box = drawnBox(objects, measure, untitled);
+  return box && around(box, EXPORT_MARGIN);
 }
 
 /** Pixels per board unit for an image of `area`: PNG_SCALE, or less for a very large area. */
@@ -52,12 +51,12 @@ export type Shown = { frame: string } | { area: Box } | null;
  * there. */
 export function pictureArea(objects: BoardObject[], shown: Shown, measure: Measure): Box | null {
   if (shown && "area" in shown) return shown.area;
-  const box = boundsOf(shown ? objects.filter((o) => o.type === "frame" && o.id === shown.frame) : objects, measure);
+  const box = drawnBox(shown ? objects.filter((o) => o.type === "frame" && o.id === shown.frame) : objects, measure, innerFrames(objects));
   if (!box) return null;
   // The title above a frame keeps its size in pixels, so on a picture made smaller it takes more units.
   const longest = Math.max(box.w, box.h);
   const margin = Math.max(EXPORT_MARGIN, (EXPORT_MARGIN * longest) / (PICTURE_SIDE - 2 * EXPORT_MARGIN));
-  return { x: box.x - margin, y: box.y - margin, w: box.w + 2 * margin, h: box.h + 2 * margin };
+  return around(box, margin);
 }
 
 /** Pixels per board unit for a picture of `area`. */
@@ -101,7 +100,7 @@ export function drawPng(
   picture?: PictureLook,
   untitled?: ReadonlySet<string>,
 ): HTMLCanvasElement | null {
-  const area = exportArea(objects, measure);
+  const area = exportArea(objects, measure, untitled);
   return area && drawArea(objects, area, pngScale(area), measure, background, look, picture, 1, untitled);
 }
 
@@ -117,7 +116,7 @@ export function toSvg(
   pictureOf?: (name: string) => Picture | undefined,
   untitled: ReadonlySet<string> = innerFrames(objects),
 ): string | null {
-  const area = exportArea(objects, measure);
+  const area = exportArea(objects, measure, untitled);
   if (!area) return null;
   const painter = new SvgPainter(ascent, look, pictureOf);
   for (const o of objects) definitionOf(o).draw(painter, o, measure, untitled.has(o.id));
@@ -177,7 +176,7 @@ class SvgPainter implements Painter {
     if (this.papers++ === 0) {
       this.defs.push(
         '<filter id="note-shadow" x="-20%" y="-20%" width="140%" height="140%">' +
-          '<feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.18"/></filter>',
+          `<feDropShadow dx="0" dy="${SHADOW.down}" stdDeviation="${SHADOW.blur}" flood-color="#000000" flood-opacity="0.18"/></filter>`,
       );
     }
     if (opacityOf(color) === 1) {
@@ -188,7 +187,7 @@ class SvgPainter implements Painter {
     if (this.throughs++ === 0) {
       this.defs.push(
         '<filter id="note-shadow-around" x="-20%" y="-20%" width="140%" height="140%">' +
-          '<feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.18"/><feComposite in2="SourceAlpha" operator="out"/></filter>',
+          `<feDropShadow dx="0" dy="${SHADOW.down}" stdDeviation="${SHADOW.blur}" flood-color="#000000" flood-opacity="0.18"/><feComposite in2="SourceAlpha" operator="out"/></filter>`,
       );
     }
     this.body.push(`<rect ${boxAttributes(box)} fill="${opaque(color)}" filter="url(#note-shadow-around)"/>`, `<rect ${boxAttributes(box)} ${colored("fill", color)}/>`);
