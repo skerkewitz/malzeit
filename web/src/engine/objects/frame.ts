@@ -1,7 +1,7 @@
 // A frame: a named area that holds objects (frames.ts says which). Its title stands above it and
 // is as large on the screen at every zoom; that of a frame in another frame is not drawn, which who
 // draws it says, as the object alone does not (frames spec, "How a frame looks").
-import { distanceToPolyline } from "../box";
+import { distanceToPolyline, type Box } from "../box";
 import { kindName } from "../kindNames";
 import type { Painter, TextBlock } from "../painter";
 import { checkedGrids } from "../layoutGrid";
@@ -41,10 +41,16 @@ function titleOf(o: FrameObject, measure: Measure, pixel: number): TextBlock {
   return { lines: [text], x: o.x, top: o.y - TITLE_HEIGHT * pixel, size, color: FRAME_TEXT_COLOR };
 }
 
+/** The box the title of `o` takes up above it. */
+export function titleBox(o: FrameObject, measure: Measure, zoom: number): Box {
+  const { top, lines } = titleOf(o, measure, 1 / zoom);
+  return { x: o.x, y: top, w: measure(lines[0], TITLE_SIZE) / zoom, h: o.y - top };
+}
+
 /** Whether (x, y) is on the title of `o`. */
 export function onTitle(o: FrameObject, x: number, y: number, measure: Measure, zoom: number): boolean {
-  const { top, lines } = titleOf(o, measure, 1 / zoom);
-  return y >= top && y <= o.y && x >= o.x && x <= o.x + measure(lines[0], TITLE_SIZE) / zoom;
+  const title = titleBox(o, measure, zoom);
+  return y >= title.y && y <= o.y && x >= o.x && x <= o.x + title.w;
 }
 
 const edge = ({ x, y, w, h }: FrameObject) => [x, y, x + w, y, x + w, y + h, x, y + h];

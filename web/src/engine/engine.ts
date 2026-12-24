@@ -610,9 +610,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       liveChanged();
       emitState();
     },
-    openForWriting(type, p) {
+    openForWriting(type, id) {
       const writer = type === "text" ? textTool : noteTool;
-      writer.open(p);
+      writer.openObject(id);
       return writer;
     },
     openShapeText(id) {
@@ -987,9 +987,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     run(restyle(board.objects, ids ? new Set(ids) : selection, changes, measure));
     if (ids) return;
     const next = styleAfter(style, changes, forNotes);
-    // The Markdown switch and the font reach the open note also when new notes have them already: the
-    // note may be an older one without.
-    if (next === style && !(forNotes && (changes.markdown !== undefined || changes.font !== undefined))) return;
+    // The colour, the Markdown switch and the font reach the open note also when new notes have them
+    // already: the note may be another one.
+    if (next === style && !(forNotes && (changes.noteColor !== undefined || changes.markdown !== undefined || changes.font !== undefined))) return;
     style = next;
     tool.styleChanged?.(changes);
     emitState();

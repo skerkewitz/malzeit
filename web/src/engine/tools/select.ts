@@ -8,6 +8,7 @@ import { normaliseBox } from "../geometry";
 import { heldAfter, innerFrames, isFrame, joins, uncovered } from "../frames";
 import { withContents } from "../frameTree";
 import { Groups } from "../groups";
+import { hiddenByFrames } from "../hidden";
 import { hits, insideShape } from "../hit";
 import { definitionOf, keepsRatio } from "../objects";
 import { onTitle } from "../objects/frame";
@@ -18,7 +19,7 @@ import { grown } from "../shapes";
 import { textWidthOf, withTextWidth } from "../textObject";
 import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, withGridAround, type Guide, type SnapTargets } from "../snap";
 import { placed } from "../box";
-import { bounds, boundsOf, insideBox, insideLoop, pointInLoop, scalingAbout, transform, translation, type Box } from "../transform";
+import { boundsOf, insideBox, insideLoop, pointInLoop, scalingAbout, transform, translation, type Box } from "../transform";
 import type { BoardObject, ConnectorObject, FrameObject, ShapeObject, TextObject, TextPlace } from "../types";
 import { cornerCursor, Cropping, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
@@ -343,12 +344,17 @@ export class SelectTool implements Tool {
           if (this.ctx.editing.has(o.id) || groups.locked(o.id)) continue;
           if (box ? insideBox(o, box, this.ctx.measure) : drag.kind === "lasso" && insideLoop(o, drag.points, this.ctx.measure)) inside.add(o.id);
         }
-        // A group is picked when all of it is inside.
+        // Not what frames hide wholly (frames spec, "Behind a frame").
+        const seen = new Set(objects.filter((o) => inside.has(o.id) && !hiddenByFrames(objects, o, this.ctx.measure, this.ctx.view().zoom)).map((o) => o.id));
+        // A group is picked when all of it is inside and some of it is seen.
         const context = groups.context(selection);
-        for (const id of inside) if ([...groups.unit(id, context)].every((x) => inside.has(x))) selection.add(id);
+        for (const id of inside) {
+          const unit = [...groups.unit(id, context)];
+          if (unit.every((x) => inside.has(x)) && unit.some((x) => seen.has(x))) selection.add(id);
+        }
         this.ctx.selectionChanged();
         this.ctx.previewChanged();
-        if (this.lasso && inside.size > 0) this.ctx.used(null);
+        if (this.lasso && seen.size > 0) this.ctx.used(null);
         return;
       }
     }
@@ -680,9 +686,7 @@ export class SelectTool implements Tool {
     }
     this.ctx.selection.clear();
     this.ctx.selectionChanged();
-    // Opened through its middle, so the text tool cannot miss it and start a new text.
-    const box = bounds(target, this.ctx.measure);
-    this.writing = this.ctx.openForWriting(target.type, { x: box.x + box.w / 2, y: box.y + box.h / 2 });
+    this.writing = this.ctx.openForWriting(target.type, id);
   }
 
   /** Opens the text of the shape `id` for writing, with nothing selected (shape-text spec,
@@ -778,10 +782,7 @@ export class SelectTool implements Tool {
   /** Opens `o`, just added and selected, for writing. */
   private openNew(o: BoardObject): void {
     if (o.type === "shape") this.writing = this.ctx.openShapeText(o.id);
-    else if (o.type === "note" || o.type === "text") {
-      const b = bounds(o, this.ctx.measure);
-      this.writing = this.ctx.openForWriting(o.type, { x: b.x + b.w / 2, y: b.y + b.h / 2 });
-    }
+    else if (o.type === "note" || o.type === "text") this.writing = this.ctx.openForWriting(o.type, o.id);
   }
 
   // --- helpers ------------------------------------------------------------------------

@@ -13,6 +13,8 @@ type Way = [number, number][];
 const RED = "#ffc9c9";
 const YELLOW = "#ffec99";
 const WHITE = "#ffffff";
+/** The key of an object that was sent behind the frames. */
+const UNDER = "A" + "0".repeat(25) + "1";
 
 const frame = (id: string, x: number, y: number, w: number, h: number, more: object = {}) => ({ id, type: "frame", x, y, w, h, name: id, ...more });
 const note = (id: string, x: number, y: number, more: object = {}) => ({ id, type: "note", x, y, w: 100, h: 100, text: "", color: YELLOW, ...more });
@@ -281,6 +283,51 @@ test("Send an object behind a frame: it is seen and picked only where it sticks 
   expect(await board.selection()).toEqual([]);
   await board.click(...(await onPage(board, 600, 350)));
   expect(await board.selection()).toEqual(["r"]);
+});
+
+/** "Shop" from (200, 250) to (500, 550) before a note, a text and a rectangle that it hides and one that
+ * sticks out on its right; a note in it is in front. */
+const hiding = () => [
+  box("hidden", 230, 280, 60, 60, { order: UNDER }),
+  note("low", 230, 420, { order: UNDER, text: "low" }),
+  { id: "words", type: "text", x: 400, y: 500, text: "words", size: 20, color: "#1e1e1e", order: UNDER },
+  box("half", 450, 300, 100, 60, { order: UNDER }),
+  frame("Shop", 200, 250, 300, 300),
+  note("n", 340, 400, { frame: "Shop", w: 60, h: 60 }),
+];
+
+test("A box over what a frame hides: it picks what is in the frame and what sticks out, and Delete leaves the rest", async ({ board }) => {
+  await open(board, hiding());
+  await board.press("v");
+  await drag(board, [[215, 265], [310, 350]]);
+  expect(await board.selection()).toEqual([]);
+  await drag(board, [[210, 260], [580, 540]]);
+  expect(await board.selection()).toEqual(["half", "n"]);
+  await board.press("Delete");
+  expect((await board.ids()).sort()).toEqual(["Shop", "hidden", "low", "words"]);
+});
+
+test("A lasso over what a frame hides: it picks what is in the frame and what sticks out", async ({ board }) => {
+  await open(board, hiding());
+  await board.press("v");
+  await board.page.keyboard.down("Alt");
+  await drag(board, [[210, 260], [580, 260], [580, 540], [210, 540]]);
+  await board.page.keyboard.up("Alt");
+  expect(await board.selection()).toEqual(["half", "n"]);
+});
+
+test("Write over what a frame hides: the note and the text tool add a new one", async ({ board, page }) => {
+  await open(board, hiding());
+  await board.press("n");
+  await board.click(...(await onPage(board, 260, 500)));
+  await page.keyboard.type("new");
+  await board.press("Escape");
+  await board.press("t");
+  await board.click(...(await onPage(board, 410, 512)));
+  await page.keyboard.type("more");
+  await board.press("Escape");
+  const written = (await board.objects()).filter((o) => o.type === "note" || o.type === "text").map((o) => o.text);
+  expect(written.sort()).toEqual(["", "low", "more", "new", "words"]);
 });
 
 test("Drag out of an ordered frame: the note lies in front of it, already while it is dragged", async ({ board }) => {

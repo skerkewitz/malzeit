@@ -78,8 +78,8 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
     selectionChanged: () => void calls.selection++,
     textConflict: (conflict) => void conflicts.push(conflict),
     conflicts,
-    openForWriting(type, p: Point) {
-      opened.push(`${type} at ${p.x},${p.y}`);
+    openForWriting(type, id) {
+      opened.push(`${type} ${id}`);
       return writer;
     },
     openShapeText(id) {

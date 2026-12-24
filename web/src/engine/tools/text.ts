@@ -95,7 +95,16 @@ export class TextTool extends WritingTool {
 
   /** Opens the text at `p`, or a new one there. */
   open(p: Point): void {
-    const original = this.openedAt(p);
+    this.write(this.openedAt(p), p);
+  }
+
+  openObject(id: string): void {
+    const text = this.ctx.board.objects.find((o) => o.id === id);
+    if (text?.type === "text") this.write(text, text);
+  }
+
+  /** Opens the field over `original`, or for null at `p` for a new text. */
+  private write(original: TextObject | null, p: Point): void {
     const style = this.ctx.style();
     const field = new EditField(this.ctx.container, this, { label: "Text", wrap: original?.w === undefined ? false : "left", markdownKeys: () => this.editing?.look.markdown === true });
     this.editing = original

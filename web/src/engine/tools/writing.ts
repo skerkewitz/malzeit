@@ -1,6 +1,7 @@
 // What the text tool and the note tool share: a press finishes the field that is open, and
 // the release opens one where the pointer is, so the press does not take the focus away from
 // the new field again (text-tool and sticky-notes specs).
+import { uncovered } from "../frames";
 import { Groups } from "../groups";
 import { hits } from "../hit";
 import type { BoardObject } from "../types";
@@ -46,6 +47,9 @@ export abstract class WritingTool implements Tool, FieldOwner {
   /** Opens the object at `p` for writing, or a new one there. */
   abstract open(p: Point): void;
 
+  /** Opens the object `id` for writing, wherever it lies and whatever lies on it. */
+  abstract openObject(id: string): void;
+
   /** Puts the field over what is being written. */
   abstract place(): void;
 
@@ -87,10 +91,11 @@ export abstract class WritingTool implements Tool, FieldOwner {
     this.place();
   }
 
-  /** The topmost object of `type` at `p` that is not locked, within `reach` canvas units. */
+  /** The topmost object of `type` at `p` that is neither locked nor behind a frame there, within `reach`
+   * canvas units. */
   protected topmost<K extends BoardObject["type"]>(type: K, p: Point, reach: number): Extract<BoardObject, { type: K }> | null {
-    const objects = this.ctx.board.objects;
-    const groups = new Groups(objects);
+    const objects = uncovered(this.ctx.board.objects, p.x, p.y);
+    const groups = new Groups(this.ctx.board.objects);
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
       if (o.type === type && !groups.locked(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) return o as Extract<BoardObject, { type: K }>;
