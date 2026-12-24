@@ -137,3 +137,78 @@ describe("what is ready late", () => {
     expect(board).toEqual([]);
   });
 });
+
+describe("a change that waits", () => {
+  /** Waits for the promises one after the other, as long as there are some. */
+  const inTurn = (...waits: Promise<unknown>[]) => () => waits.shift() ?? null;
+  /** A promise and what fulfils it. */
+  function held() {
+    let give!: () => void;
+    const wait = new Promise<void>((resolve) => (give = resolve));
+    return { wait, give };
+  }
+
+  it("is made at once when there is nothing to wait for", () => {
+    const { arrivals } = setup();
+    const make = vi.fn();
+    void arrivals.change(() => null, make);
+    expect(make).toHaveBeenCalledOnce();
+  });
+
+  it("is made when a drag ends, once nothing is left to wait for by then", async () => {
+    const { user, arrivals } = setup();
+    user.dragging = true;
+    const [first, again] = [held(), held()];
+    let waits: Promise<void>[] = [first.wait];
+    const make = vi.fn();
+    const done = arrivals.change(() => waits.shift() ?? null, make);
+    first.give();
+    await settled();
+    expect(arrivals.waiting()).toBe(1);
+    // Something new to wait for came up during the drag.
+    waits = [again.wait];
+    user.dragging = false;
+    arrivals.dragEnded();
+    await settled();
+    expect(make).not.toHaveBeenCalled();
+    // And another drag is going on when that is done.
+    user.dragging = true;
+    again.give();
+    await settled();
+    expect(make).not.toHaveBeenCalled();
+    user.dragging = false;
+    arrivals.dragEnded();
+    await done;
+    expect(make).toHaveBeenCalledOnce();
+    expect(arrivals.waiting()).toBe(0);
+  });
+
+  it("is dropped without a message when another board is open", async () => {
+    const { user, dropped, arrivals } = setup();
+    user.dragging = true;
+    const { wait, give } = held();
+    const make = vi.fn();
+    const all = [arrivals.change(() => null, make), arrivals.change(inTurn(wait), make)];
+    arrivals.boardReplaced();
+    give();
+    user.dragging = false;
+    arrivals.dragEnded();
+    await Promise.all(all);
+    expect(make).not.toHaveBeenCalled();
+    expect(dropped).not.toHaveBeenCalled();
+  });
+
+  it("is something the user did only for what was asked for before it", async () => {
+    const { user, arrivals, ask } = setup();
+    const { wait, give } = held();
+    const before = ask([object("before")]);
+    const done = arrivals.change(inTurn(wait), () => user.changes++);
+    const after = ask([object("after")]);
+    give();
+    await done;
+    before.come();
+    expect(await before.landed).toBe("beside");
+    after.come();
+    expect(await after.landed).toBe("selected");
+  });
+});

@@ -338,7 +338,7 @@ export interface Engine {
   finishWriting(): void;
   /** Whether a drag is in progress. */
   busy(): boolean;
-  /** How many pasted or inserted things are ready and wait for the end of the drag, for the browser tests. */
+  /** How many things asked for are ready and wait for the end of the drag, for the browser tests. */
   waitingForDrag(): number;
   /** Calls `listener` after every change to the board's objects: each recorded change, undo
    * and redo. Live steps of a drag are not changes. Returns a function to stop. */
@@ -995,21 +995,33 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     emitState();
   }
 
+  /** The styles that are being given and may still wait. */
+  const giving = new Set<{ ids: string[]; done: Promise<void> }>();
+
   /** Gives the objects `ids` what they can take of `given` as one step; diagrams that change their look
-   * are drawn in it first, since their size follows the drawing (mermaid-diagrams spec). An open edit of
-   * a source goes on: what was typed so far is a step of its own before this one. */
+   * are drawn in it first, since their size follows the drawing (mermaid-diagrams spec), and a drag ends
+   * first (ADR-6J2ZX14D). An open edit of a source goes on: what was typed so far is a step of its own
+   * before this one. */
   async function giveStyle(ids: string[], given: CopiedStyle, only?: StyleAttribute[]): Promise<void> {
-    const { look } = given;
-    if (look && (!only || only.includes("look"))) {
-      takeTyped();
-      // The source may change while Mermaid draws, and then has to be drawn as well.
-      for (;;) {
-        const waiting = ids.map(objectById).filter((o) => o?.type === "mermaid").filter((o) => lookOf(o) !== look && !(diagrams.settled(o) && diagrams.settled(o, look)));
-        if (!waiting.length) break;
-        await Promise.all(waiting.flatMap((o) => [diagrams.whenDone(o), diagrams.whenDone(o, look)]));
-      }
+    const look = !only || only.includes("look") ? given.look : undefined;
+    if (look) takeTyped();
+    // The style asked for last wins, also when it is ready first.
+    const earlier = [...giving].filter((g) => g.ids.some((id) => ids.includes(id)));
+    const toWaitFor = (): Promise<unknown> | null => {
+      const before = earlier.filter((g) => giving.has(g));
+      if (before.length) return Promise.allSettled(before.map((g) => g.done));
+      if (!look) return null;
+      // The source may change meanwhile, and then has to be drawn as well.
+      const waiting = ids.map(objectById).filter((o) => o?.type === "mermaid").filter((o) => lookOf(o) !== look && !(diagrams.settled(o) && diagrams.settled(o, look)));
+      return waiting.length ? Promise.all(waiting.flatMap((o) => [diagrams.whenDone(o), diagrams.whenDone(o, look)])) : null;
+    };
+    const mine = { ids, done: arrivals.change(toWaitFor, () => void run(pasteStyle(board.objects, new Set(ids), given, { measure, resized: diagrams.resized }, only))) };
+    giving.add(mine);
+    try {
+      await mine.done;
+    } finally {
+      giving.delete(mine);
     }
-    run(pasteStyle(board.objects, new Set(ids), given, { measure, resized: diagrams.resized }, only));
   }
 
   function arrangeObjects(command: ArrangeCommand, ids?: string[]): void {
@@ -1137,7 +1149,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const diagrams = createBoardDiagrams({ board, edit, show: liveChange, amend, sceneChanged, stateChanged: emitState });
   /** Resolves once the diagram or image `o` is drawn, or cannot be. */
   const doneDrawing = (o: MermaidObject | ImageObject): Promise<unknown> => (o.type === "mermaid" ? diagrams.whenDone(o) : images.pictures.whenSettled(o.picture));
-  /** Adds what is asked for and ready only later: everything here that waits before it adds objects. */
+  /** What is asked for and ready only later: everything here that waits before it adds or changes objects. */
   const arrivals = createArrivals({
     now: () => ({ tool: toolName, selection: [...selection], changes: ownChanges, viewOnly }),
     present: (id) => objectById(id) !== undefined,

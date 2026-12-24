@@ -1,6 +1,7 @@
 // What is asked for and ready only later: pasted text and pictures, new diagrams, conversions
 // (clipboard spec, "What is ready late"; ADR-6J2T828A). By then the user may do something else, which a
-// late arrival leaves alone. Everything that waits before it adds objects goes through here.
+// late arrival leaves alone. Everything that waits before it adds objects goes through here, and so does
+// a style that waits for Mermaid before it changes them (ADR-6J2ZX14D).
 import type { BoardObject } from "./types";
 
 /** What an arrival would take from the user if it were selected, as it was at one moment. */
@@ -38,7 +39,11 @@ export type Landed = "selected" | "beside" | null;
 export interface Arrivals {
   /** Adds what `coming` brings, at once or when the drag in progress ends. */
   add(coming: Promise<Coming>): Promise<Landed>;
-  /** A drag ended: adds what waited for that. */
+  /** Makes a change to objects that are there, as soon as there is nothing more to wait for: `toWaitFor`
+   * says what there is for the board as it is, null for nothing, and is asked again after each wait. Made at
+   * once if it can be, and not during a drag nor on another board. */
+  change(toWaitFor: () => Promise<unknown> | null, make: () => void): Promise<void>;
+  /** A drag ended: goes on with what waited for that. */
   dragEnded(): void;
   /** Another board is open: what was asked for on the one before is not added to it. */
   boardReplaced(): void;
@@ -64,6 +69,14 @@ export function createArrivals(context: ArrivalsContext): Arrivals {
     return a.tool === b.tool && a.changes === b.changes && a.viewOnly === b.viewOnly && left.length === b.selection.length && left.every((id) => b.selection.includes(id));
   }
 
+  /** Makes the change `make`, which is not the user's doing for `others`, still to come. */
+  function unnoticed(others: Iterable<Expected>, make: () => void): void {
+    const before = context.now();
+    make();
+    const after = context.now();
+    for (const other of others) if (same(other.since, before)) other.since = after;
+  }
+
   function land(mine: Expected, coming: Coming, alone: boolean): Landed {
     if (mine.replaced) {
       if (coming) context.dropped();
@@ -71,13 +84,8 @@ export function createArrivals(context: ArrivalsContext): Arrivals {
     }
     const added = typeof coming === "function" ? coming() : coming;
     if (!added?.length) return null;
-    const before = context.now();
-    const select = alone && same(mine.since, before);
-    if (select) context.addSelected(added);
-    else context.addBeside(added);
-    // What an arrival changes is not the user's doing for those still to come.
-    const after = context.now();
-    for (const other of expected) if (same(other.since, before)) other.since = after;
+    const select = alone && same(mine.since, context.now());
+    unnoticed(expected, () => (select ? context.addSelected(added) : context.addBeside(added)));
     return select ? "selected" : "beside";
   }
 
@@ -97,6 +105,24 @@ export function createArrivals(context: ArrivalsContext): Arrivals {
             }
           });
         });
+      } finally {
+        expected.delete(mine);
+      }
+    },
+    async change(toWaitFor, make) {
+      const mine: Expected = { since: context.now(), replaced: false };
+      expected.add(mine);
+      try {
+        while (!mine.replaced) {
+          const wait = toWaitFor() ?? (context.dragging() ? new Promise<void>((resolve) => ready.push(resolve)) : null);
+          if (!wait) {
+            // For what was asked for before it, the change is something the user did since.
+            const all = [...expected];
+            unnoticed(all.slice(all.indexOf(mine) + 1), make);
+            return;
+          }
+          await wait;
+        }
       } finally {
         expected.delete(mine);
       }

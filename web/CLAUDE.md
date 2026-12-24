@@ -9,7 +9,7 @@ finds out again each time.
   and links, as the tests read no glyphs; `noteLayout` gives a note's layout alone), and where the texts
   of a connector lie (`connectorLabels`), at which size a text is set and how much room it takes (`textSize`), and Mermaid's drawing of a diagram (`drawing`)
   and whether it is the one of its present source (`diagramSettled`; until then the earlier one shows),
-  and how many pasted or inserted things wait for the end of a drag (`late`).
+  and how many pasted or inserted things and styles wait for the end of a drag (`late`).
   `src/ui/App.svelte` sets that
   hook only when the address has `?test` (look for `params.has("test")`). `e2e/fixtures.ts`
   wraps it as `Board`, and `e2e/room.ts` puts several people into one room. The tests compare
@@ -31,7 +31,7 @@ finds out again each time.
   browser cannot show are in its `ELSEWHERE`, with the test that proves them or the reason none
   does; those of `server` and `room-server` are proven by `../server/tests/`.
 - `e2e/late.ts` holds back the scripts or the pictures a page asks for until the test lets them come, for what is
-  pasted or inserted and ready only later (ADR-6J2T828A).
+  pasted, inserted or restyled and ready only later (ADR-6J2T828A, ADR-6J2ZX14D).
 - `Board.tip(control)` rests the pointer on a control and gives its tooltip as
   "Name [key] detail"; the controls have no `title` to read.
 - A test waits for the state it needs, never for a fixed time: `expect.poll` on the board, the

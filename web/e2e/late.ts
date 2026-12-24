@@ -30,7 +30,7 @@ export async function holdPictures(page: Page): Promise<() => Promise<void>> {
   return () => page.evaluate(() => (window as unknown as { malzeitGivePictures: () => void }).malzeitGivePictures());
 }
 
-/** Waits until `count` pasted or inserted things are ready and wait for the end of a drag. */
+/** Waits until `count` pasted or inserted things or styles are ready and wait for the end of a drag. */
 export async function waitForDragEnd(board: Board, count = 1): Promise<void> {
   await expect.poll(() => board.page.evaluate(() => (window as unknown as { malzeit: { late(): number } }).malzeit.late())).toBe(count);
 }
