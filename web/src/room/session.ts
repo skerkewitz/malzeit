@@ -4,6 +4,7 @@
 // engine knows nothing of rooms, the transport nothing of boards.
 import { applyPatches, checkedEntry, decodePoints, IndexedObjects, isObject, mended, patchedIds, readStored, storedObject, storedPatch, toBase64, type Area, type BoardEntry, type Engine, type Other, type Patch, type Progress, type Shown } from "../engine";
 import type { RoomPictures } from "./pictures";
+import { sameBoard } from "./sameBoard";
 import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
 
 /** How often work in progress and the pointer are sent at most, in milliseconds (design,
@@ -197,7 +198,8 @@ export class RoomSession {
   private lastProgress = JSON.stringify(NO_PROGRESS);
   private lastPresence = "";
   private boardDirty = false;
-  /** The server confirmed a change of the user's, which is on the board already. */
+  /** The server sent what is on the board already: a change of the user's it confirmed, a change that
+   * did nothing, or the same board with a new connection. */
   private echoed = false;
   private othersDirty = false;
   private frame = 0;
@@ -493,6 +495,7 @@ export class RoomSession {
     if (!you) return;
     this.you = you;
     this.limits = limitsOf(m.limits);
+    const shown = this.board();
     // The board as it would be had nobody else changed it since the drop.
     const expected = [...this.confirmed];
     this.confirmed = objects;
@@ -518,6 +521,7 @@ export class RoomSession {
     this.lastPresence = this.lastProgress = "";
     for (const o of objects) if (o.type === "image") this.pictures.arrived(o.picture);
     if (first) this.engine.load(this.board());
+    else if (sameBoard(shown, this.board())) this.echoed = true;
     else this.boardDirty = true;
     this.othersDirty = true;
     this.schedule();
@@ -528,7 +532,7 @@ export class RoomSession {
 
   private change(m: Incoming): void {
     const patches = drawablePatches(this.confirmed, m.patches);
-    applyPatches(this.confirmed, patches);
+    const { applied } = applyPatches(this.confirmed, patches);
     for (const name of picturesOf(patches)) this.pictures.arrived(name);
     if (m.from === this.client) {
       const at = this.pending.findIndex((c) => c.id === m.id);
@@ -548,7 +552,9 @@ export class RoomSession {
         this.othersDirty = true;
       }
     }
-    this.boardDirty = true;
+    // Nothing applies of a change to an object that was deleted before it came.
+    if (applied.length) this.boardDirty = true;
+    else this.echoed = true;
     this.schedule();
   }
 
