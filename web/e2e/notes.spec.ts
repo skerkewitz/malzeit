@@ -27,6 +27,21 @@ test("Place a note: a click places a yellow note centred on the pointer and open
   expect(await board.darkPixels(400, 400, 40)).toBeGreaterThan(20);
 });
 
+test("One name everywhere: the toolbar, the inspector and the menu at an arrow's end say Note", async ({ board, page }) => {
+  const heading = board.inspector().getByRole("heading", { level: 3 }).first();
+  await expect(board.button("Note")).toBeVisible();
+  await board.press("n");
+  await expect(heading).toHaveText("Note New objects");
+  await board.click(400, 400);
+  await board.press("Escape");
+  await board.press("v");
+  await board.click(330, 330);
+  await expect(heading).toHaveText("Note");
+  await board.drag([[518, 400], [700, 400]]);
+  await expect(page.getByRole("menu", { name: "Add at the end" }).getByRole("menuitem", { name: "Note", exact: true })).toBeVisible();
+  await expect(page.getByText(/sticky/i)).toHaveCount(0);
+});
+
 test("Two lines: Enter starts a new line in a note", async ({ board, page }) => {
   await board.press("n");
   await board.click(400, 400);

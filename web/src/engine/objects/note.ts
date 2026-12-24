@@ -40,6 +40,6 @@ export const note: ObjectDefinition<NoteObject> = {
   look: "paper",
   keepsRatio: false,
   opens: true,
-  name: () => kindName("sticky note"),
+  name: () => kindName("note"),
   words: (o) => o.text,
 };

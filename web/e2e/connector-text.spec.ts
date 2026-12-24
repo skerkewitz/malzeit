@@ -3,6 +3,8 @@
 import { readFile } from "node:fs/promises";
 import { Board, expect, test, toolbar, type BoardObject, type ConnectorLabel } from "./fixtures";
 import { openFile, save } from "./files";
+import { test as inRoom } from "./room";
+import { boxPoint, held, tick } from "./ticks";
 
 type Place = ConnectorLabel["place"];
 
@@ -265,14 +267,167 @@ test("A link on an arrow: Ctrl+click opens it in a new tab", async ({ board, con
   await tab.close();
 });
 
-test("A box on an arrow: a click does not tick it", async ({ board }) => {
+test("A box on an arrow; Undo a tick on an arrow: Ctrl+click ticks a box in each of the three texts, and Ctrl+Z empties one at a time", async ({ board }) => {
+  const id = await arrow(board, 200, 400, 800, 400);
+  for (const [x, place] of [[230, "startText"], [500, "text"], [770, "endText"]] as const) {
+    await write(board, x, 400, "- [ ] slides");
+    expect(await object(board, id)).toHaveProperty(place);
+  }
+  await board.press("Escape");
+  const texts = async () => {
+    const { startText, text, endText } = await object(board, id);
+    return [startText, text, endText].map((t) => t === "- [x] slides");
+  };
+  const tip = board.page.getByRole("tooltip");
+  await board.page.mouse.move(...(await boxPoint(board, id, 0, "endText")));
+  await expect(tip.locator(".ui-tooltip-name")).toHaveText("Tick");
+  await tick(board, id, 0, "startText");
+  expect(await texts()).toEqual([true, false, false]);
+  await tick(board, id, 0, "text");
+  await tick(board, id, 0, "endText");
+  expect(await texts()).toEqual([true, true, true]);
+  expect(await board.selection()).toEqual([]);
+  for (const want of [[true, true, false], [true, false, false], [false, false, false]]) {
+    await board.press("Control+z");
+    expect(await texts()).toEqual(want);
+  }
+  await board.press("Control+y");
+  expect(await texts()).toEqual([true, false, false]);
+  await tick(board, id, 0, "startText");
+  expect(await texts()).toEqual([false, false, false]);
+});
+
+test("A box on a locked arrow: Ctrl+click leaves it empty", async ({ board }) => {
   const id = await arrow(board);
   await write(board, 450, 400, "- [ ] slides");
-  const { box, formatted } = await label(board, id);
-  expect(formatted!.layout.lines[0].marker!.kind).toBe("check");
-  await ctrlClick(board, box.x + formatted!.layout.lines[0].marker!.x + 7, box.y + box.h / 2);
+  await board.click(330, 400);
+  await board.press("Control+Shift+l");
+  await tick(board, id, 0, "text");
   expect(await object(board, id)).toMatchObject({ text: "- [ ] slides" });
+  await board.click(330, 400);
+  await board.press("Control+Shift+l");
+  await tick(board, id, 0, "text");
+  expect(await object(board, id)).toMatchObject({ text: "- [x] slides" });
+});
+
+inRoom("Two people tick on an arrow: both ticks in the text at its end stay when they cross", async ({ people }) => {
+  const stefan = await people.open("Stefan");
+  const id = await arrow(stefan);
+  await stefan.page.mouse.dblclick(580, 400);
+  await stefan.page.keyboard.type("- [ ] slides");
+  await stefan.page.keyboard.press("Enter");
+  // Without the marker that Enter puts in a list.
+  await stefan.page.keyboard.press("Shift+Home");
+  await stefan.page.keyboard.type("- [ ] room");
+  await stefan.press("Escape");
+  const textOf = async (board: Board) => (await object(board, id))?.endText;
+  expect(await textOf(stefan)).toBe("- [ ] slides\n- [ ] room");
+  const anna = await people.join("Anna", await stefan.share());
+  await anna.press("v");
+  const release = await held(anna);
+  await tick(anna, id, 0, "endText");
+  await tick(stefan, id, 1, "endText");
+  await expect.poll(() => textOf(anna)).toBe("- [x] slides\n- [x] room");
+  release();
+  await expect.poll(() => textOf(stefan)).toBe("- [x] slides\n- [x] room");
+  await anna.synced();
+  expect(await textOf(anna)).toBe("- [x] slides\n- [x] room");
+});
+
+test("Drag a text at an end: the connected arrow stays as it was, and the pointer shows no drag", async ({ board }) => {
+  await rect(board, 200, 360);
+  await rect(board, 600, 360);
+  const id = await arrow(board, 300, 400, 600, 400);
+  await write(board, 325, 400, "one");
+  await board.click(450, 400);
+  const before = await object(board, id);
+  expect(before).toMatchObject({ startText: "one", start: {}, end: {} });
+  const { x, y } = await middle(board, id, "startText");
+  const cursor = () => board.page.evaluate(() => getComputedStyle(document.querySelectorAll("canvas")[1]!).cursor);
+  await board.page.mouse.move(450, 400);
+  await expect.poll(cursor).not.toBe("default");
+  await board.page.mouse.move(x, y);
+  await expect.poll(cursor).toBe("default");
+  await board.drag([[x, y], [x + 20, y - 80]]);
+  expect(await object(board, id)).toEqual(before);
   expect(await board.selection()).toEqual([id]);
+});
+
+test("While a text at the end of a connected arrow is open, a press and drag beside its caret or on another arrow's text bends neither", { tag: "@regression" }, async ({ board, page }) => {
+  for (const y of [260, 500]) {
+    await rect(board, 200, y);
+    await rect(board, 600, y);
+  }
+  const first = await arrow(board, 300, 300, 600, 300);
+  const second = await arrow(board, 300, 540, 600, 540);
+  await write(board, 325, 300, "one");
+  await write(board, 325, 540, "two");
+  await board.press("Escape");
+  const field = page.getByRole("textbox", { name: "Text at start" });
+  const own = await middle(board, first, "startText");
+  const other = await middle(board, second, "startText");
+  const before = [await object(board, first), await object(board, second)];
+  const seen = async () => [await object(board, first), await object(board, second)];
+
+  // On the open text itself the drag belongs to the field.
+  await page.mouse.dblclick(own.x, own.y);
+  await expect(field).toBeFocused();
+  await board.drag([[own.x, own.y], [own.x + 10, own.y - 80]]);
+  expect(await seen()).toEqual(before);
+  await expect(field).toBeFocused();
+
+  // On the text of the other arrow it ends writing and selects that arrow.
+  await page.keyboard.press("End");
+  await page.keyboard.type("s");
+  await board.drag([[other.x, other.y], [other.x + 10, other.y - 80]]);
+  await expect(field).toHaveCount(0);
+  expect(await board.selection()).toEqual([second]);
+  expect(await seen()).toEqual([{ ...before[0], startText: "ones" }, before[1]]);
+  // Now that it is selected, the same drag still changes nothing.
+  await board.drag([[other.x, other.y], [other.x + 10, other.y - 80]]);
+  expect(await seen()).toEqual([{ ...before[0], startText: "ones" }, before[1]]);
+});
+
+test("Ctrl+click on a box of an arrow ends writing in a note, and in another text of the same arrow, and ticks the box", { tag: "@regression" }, async ({ board, page }) => {
+  const id = await arrow(board, 200, 400, 800, 400);
+  await write(board, 770, 400, "- [ ] slides");
+  await board.press("n");
+  await board.click(400, 650);
+  await page.keyboard.type("hello");
+  await board.press("Escape");
+  await board.press("v");
+  const noteId = (await board.ids()).at(-1)!;
+
+  await page.mouse.dblclick(400, 650);
+  await expect(board.noteField()).toBeFocused();
+  await page.keyboard.type("!");
+  await tick(board, id, 0, "endText");
+  await expect(board.noteField()).toHaveCount(0);
+  expect((await object(board, noteId)).text).toContain("!");
+  expect(await object(board, id)).toMatchObject({ endText: "- [x] slides" });
+  // The words and the tick are two steps.
+  await board.press("Control+z");
+  expect(await object(board, id)).toMatchObject({ endText: "- [ ] slides" });
+  expect((await object(board, noteId)).text).toContain("!");
+
+  await page.mouse.dblclick(500, 400);
+  await expect(page.getByRole("textbox", { name: "Connector text" })).toBeFocused();
+  await page.keyboard.type("reads");
+  await tick(board, id, 0, "endText");
+  expect(await object(board, id)).toMatchObject({ text: "reads", endText: "- [x] slides" });
+  await board.press("Control+z");
+  expect(await object(board, id)).toMatchObject({ text: "reads", endText: "- [ ] slides" });
+});
+
+test("Drag a text at an end of a free arrow: the arrow moves as a whole", async ({ board }) => {
+  const id = await arrow(board);
+  await write(board, 320, 400, "one");
+  const { x, y } = await middle(board, id, "startText");
+  await board.drag([[x, y], [x + 40, y + 90]]);
+  const o = await object(board, id);
+  expect(o).not.toHaveProperty("via");
+  expect([(o.x2 as number) - (o.x1 as number), o.y1, o.y2]).toEqual([300, o.y2, o.y1]);
+  expect(o.y1).toBeGreaterThan(450);
 });
 
 test("Enter on an arrow: it opens the text on the line", async ({ board, page }) => {

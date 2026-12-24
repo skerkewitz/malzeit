@@ -88,6 +88,47 @@ test("Back to Arrow: after Line, Arrow draws a connector with an open arrow at i
   expect((await board.objects())[0]).toMatchObject({ type: "connector", endHead: "arrow" });
 });
 
+test("Choosing Arrow again: the key, the row and the button bring its head back, and Line takes heads away", async ({ board }) => {
+  const row = (name: string) => board.toolRow("Connector choices").getByRole("button", { name, exact: true });
+  const noHead = () => board.style("End: No head").click();
+  const heads = async () => {
+    const { startHead, endHead } = (await board.objects()).at(-1)!;
+    return [startHead ?? "none", endHead ?? "none"];
+  };
+  let y = 200;
+  const draw = async () => {
+    y += 60;
+    await board.drag([[200, y], [500, y]]);
+    return heads();
+  };
+  await board.press("a");
+  // A head picked with the tool active holds from one connector to the next.
+  await noHead();
+  expect(await draw()).toEqual(["none", "none"]);
+  expect(await draw()).toEqual(["none", "none"]);
+  await board.press("a");
+  expect(await draw()).toEqual(["none", "arrow"]);
+  await noHead();
+  await row("Arrow").click();
+  expect(await draw()).toEqual(["none", "arrow"]);
+  await noHead();
+  await board.press("v");
+  await board.button("Connector").click();
+  expect(await draw()).toEqual(["none", "arrow"]);
+  // One picked for a selected arrow becomes the style of new ones until Arrow is chosen.
+  await board.press("v");
+  await board.click(350, y);
+  await noHead();
+  expect(await heads()).toEqual(["none", "none"]);
+  await board.press("a");
+  expect(await draw()).toEqual(["none", "arrow"]);
+  await board.press("l");
+  await board.style("End: Arrow").click();
+  expect(await draw()).toEqual(["none", "arrow"]);
+  await board.press("l");
+  expect(await draw()).toEqual(["none", "none"]);
+});
+
 test("Almost horizontal line: Shift makes it horizontal", async ({ board, page }) => {
   await board.press("l");
   await page.keyboard.down("Shift");

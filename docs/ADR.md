@@ -72,7 +72,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HX1JT4X | [A UI editor for a Mermaid diagram is a layer over its drawing that edits the source](adr/6HX1JT4X-a-ui-editor-for-a-mermaid-diagram-is-a-layer-over.md) | Accepted; amends ADR-6HKVVHXA | 2026-12-22 |
 | ADR-6HX9EB3K | [A Mermaid flowchart is edited as shapes and connectors and converted both ways, without an editor of its own](adr/6HX9EB3K-a-mermaid-flowchart-is-edited-as-shapes-and.md) | Accepted; amends ADR-6HX1JT4X | 2026-12-22 |
 | ADR-6HXAY505 | [Boxes in shapes and text objects are ticked as in notes, by one search under the pointer](adr/6HXAY505-boxes-in-shapes-and-text-objects-are-ticked-as-in.md) | Accepted; amends ADR-6HX080GS; amended by ADR-6HXBF8E1 | 2026-12-22 |
-| ADR-6HXBF8E1 | [Connectors carry three texts, each a property, placed from the line and in a gap of it](adr/6HXBF8E1-connectors-carry-three-texts-each-a-property.md) | Accepted; amends ADR-6HXAY505 | 2026-12-22 |
+| ADR-6HXBF8E1 | [Connectors carry three texts, each a property, placed from the line and in a gap of it](adr/6HXBF8E1-connectors-carry-three-texts-each-a-property.md) | Accepted; amends ADR-6HXAY505; amended by ADR-6J37YK5G | 2026-12-22 |
 | ADR-6HXBGJKS | [The source editor keeps the browser's text box and draws colours and line numbers behind it, with Mermaid's language package](adr/6HXBGJKS-the-source-editor-keeps-the-browser-s-text-box-and.md) | Accepted | 2026-12-22 |
 | ADR-6HXCGJQ8 | [A mind map name is typed in Markdown, and only bold, italic and code format it](adr/6HXCGJQ8-a-mind-map-name-is-typed-in-markdown-and-only-bold.md) | Accepted | 2026-12-22 |
 | ADR-6HXDHHVG | [Arrows get their meaning from seven words offered in the tool's row, not beside the arrow](adr/6HXDHHVG-arrows-get-their-meaning-from-seven-words-offered.md) | Accepted; amended by ADR-6HZZWB72 | 2026-12-22 |
@@ -120,6 +120,8 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J36864M | [A tab's name and saved state are kept only while its board is the one the browser keeps](adr/6J36864M-a-tab-s-name-and-saved-state-are-kept-only-while.md) | Accepted | 2026-12-24 |
 | ADR-6J37SAJG | [A Mermaid source that is too long stays in the page until it fits or is discarded](adr/6J37SAJG-a-mermaid-source-that-is-too-long-stays-in-the.md) | Accepted | 2026-12-24 |
 | ADR-6J37SARZ | [Signs written by name are looked up in Mermaid's own table, and a renamed node keeps what was not touched](adr/6J37SARZ-signs-written-by-name-are-looked-up-in-mermaid-s.md) | Accepted | 2026-12-24 |
+| ADR-6J37YK5G | [Boxes in the three texts of a connector are ticked, and a tick names its text](adr/6J37YK5G-boxes-in-the-three-texts-of-a-connector-are-ticked.md) | Accepted; amends ADR-6HXBF8E1 | 2026-12-24 |
 | ADR-6J38DJX5 | [Escape selects what was written in, and a press that ends writing does what it does anywhere](adr/6J38DJX5-escape-selects-what-was-written-in-and-a-press.md) | Accepted | 2026-12-24 |
 | ADR-6J3BG09F | [An export holds all that is drawn, measured by drawing it](adr/6J3BG09F-an-export-holds-all-that-is-drawn-measured-by.md) | Accepted | 2026-12-24 |
+| ADR-6J3BVZ3D | [The server prints one address per network interface, that of the default route first](adr/6J3BVZ3D-the-server-prints-one-address-per-network.md) | Accepted | 2026-12-24 |
 | ADR-6J3C6DPN | [The agent's undo keeps an object it added once somebody else changed or used it](adr/6J3C6DPN-the-agent-s-undo-keeps-an-object-it-added-once.md) | Accepted | 2026-12-24 |

@@ -5,7 +5,7 @@
 import { Board, type Change, type Op, type Placed } from "../src/engine/board";
 import type { BoardPicture, Other, Progress, Shown } from "../src/engine";
 import type { Patch } from "../src/engine/patch";
-import type { BoardEntry, BoardObject } from "../src/engine/types";
+import type { BoardEntry, BoardObject, TextPlace } from "../src/engine/types";
 
 type Gesture = { kind: "move"; originals: BoardObject[] } | { kind: "erase"; removed: Placed[]; original: Map<string, number> };
 
@@ -84,9 +84,9 @@ export class FakeEngine {
     this.make({ kind: "update", items: [{ before, after: { ...before, ...props } as BoardObject }] });
   }
   /** The user ticks the box on line `line` of the text of `id` (engine.ts, `tick`). */
-  tick(id: string, line: number) {
+  tick(id: string, line: number, place?: TextPlace) {
     if (this.gesture) return;
-    this.changed(this.board.tick(id, line));
+    this.changed(this.board.tick(id, line, place));
   }
   /** Undo and redo (engine.ts): not while a drag runs. */
   undo() {

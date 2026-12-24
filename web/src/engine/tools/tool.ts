@@ -70,8 +70,9 @@ export interface ToolContext {
   textConflict(conflict: TextConflict): void;
   /** Opens the checked address `href` in a new tab that cannot reach this page (ADR-6HWPPGJK). */
   openLink(href: string): void;
-  /** Ticks or unticks the box on line `line` of the text of the object `id`, as one change. */
-  tick(id: string, line: number): void;
+  /** Ticks or unticks the box on line `line` of the text of the object `id`, of a connector the one at
+   * `place`, as one change. */
+  tick(id: string, line: number, place?: TextPlace): void;
   /** The pointer rests on `target` in a formatted text, or on nothing that Ctrl+click acts on. */
   targetHovered(target: TextTarget | null): void;
   /** The active tool did what it was picked for: it made or wrote the object `id`, or null when it
@@ -94,7 +95,7 @@ export interface ToolContext {
 
 /** What Ctrl+click or Cmd+click acts on in a formatted text, with its box on the board: a link,
  * which it opens (ADR-6HWPPGJK), or a box of a checklist, which it ticks (ADR-6HX080GS). */
-export type TextTarget = { kind: "link"; href: string; box: Box } | { kind: "check"; id: string; line: number; checked: boolean; box: Box };
+export type TextTarget = { kind: "link"; href: string; box: Box } | { kind: "check"; id: string; place: TextPlace; line: number; checked: boolean; box: Box };
 
 export interface Point {
   x: number;

@@ -182,7 +182,7 @@ tooltip with the address and the click that opens it, and a hand while Ctrl or C
 - **THEN** a tooltip shows "https://example.com/plan" and Ctrl+click, and the pointer is a hand once the user holds Ctrl
 
 ### Requirement: Ticking a box
-With Select or Lasso active, Ctrl+click or Cmd+click on a box in a note, shape or text with Markdown
+With Select or Lasso active, Ctrl+click or Cmd+click on a box in a note, shape, text or connector with Markdown
 on SHALL tick it, or untick a ticked one, without opening the object and without changing the
 selection. Both keys SHALL count on every system. A click without them, a drag and a double-click on
 a box SHALL do what they do on the rest of the object.
@@ -204,8 +204,8 @@ a box SHALL do what they do on the rest of the object.
 - **THEN** the tooltip "Tick" shows before the click, with a hand once Ctrl is held, and after it the box is ticked and the selection does not change
 
 ### Requirement: Which boxes can be ticked
-A box in a locked object SHALL NOT be ticked; one in a grouped object SHALL. The boxes of a connector's
-texts SHALL NOT be ticked (see "Links and boxes in a connector's texts" in `connector-text`).
+A box in a locked object SHALL NOT be ticked; one in a grouped object SHALL. Of a connector, the
+boxes in all three texts count (see "Links and boxes in a connector's texts" in `connector-text`).
 
 #### Scenario: A box in a locked note
 - **WHEN** a note with an empty box is locked and the user Ctrl+clicks the box

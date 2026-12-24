@@ -74,6 +74,8 @@ finds out again each time.
   keeps it, frames a second while panning, memory. `MALZEIT_BENCHMARK_BOARDS=empty,9-dense`
   picks boards; "100-dense" runs only when named. Numbers move with the machine's load: compare
   two builds back to back. The pan rate of the empty board is what redrawing the window costs.
+- `e2e/glossary-pictures.spec.ts` makes the labelled screenshots of `docs/glossary.md` and is skipped unless
+  asked for: `MALZEIT_PICTURES=1 npx playwright test e2e/glossary-pictures.spec.ts`, on a fresh build.
 - `npm run check` compiles with `exactOptionalPropertyTypes`, `noUnusedLocals` and
   `noUnusedParameters`: leave an optional property out, do not set it to `undefined`.
 - `npm run knip` fails on a file, dependency or export that nothing uses. `knip.json` lets

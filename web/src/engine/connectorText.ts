@@ -282,7 +282,7 @@ function placesAround(wanted: number, length: number): number[] {
 
 function labelled(o: ConnectorObject, place: TextPlace, laid: Laid, box: Box, inLine: boolean): ConnectorLabel {
   const { size, lines, rich } = laid;
-  return { place, box, size, lines, formatted: rich && { layout: rich, family: o.font, x: box.x, top: box.y }, inLine };
+  return { place, box, size, lines, formatted: rich && { layout: rich, family: o.font, x: box.x, top: box.y, place }, inLine };
 }
 
 function placedTexts(o: ConnectorObject, geometry: ConnectorGeometry, measure: Measure, writing: Writing | null): ConnectorTexts {
