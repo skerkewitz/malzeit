@@ -17,7 +17,8 @@ const MAX_VIA = 200;
 function binding(v: unknown): Binding | undefined | null {
   if (v === undefined) return undefined;
   if (!isRecord(v) || typeof v.id !== "string" || !numbers(v, ["fx", "fy"])) return null;
-  return { id: v.id, fx: v.fx as number, fy: v.fy as number };
+  if (v.exact !== undefined && v.exact !== true) return null;
+  return { id: v.id, fx: v.fx as number, fy: v.fy as number, ...(v.exact && { exact: true as const }) };
 }
 
 /** The control points of `v`: undefined when there are none, null when it is not a list of

@@ -124,6 +124,8 @@ export interface Tool {
   busy(): boolean;
   /** Shift was pressed or released. */
   shiftChanged?(shift: boolean): void;
+  /** Ctrl, or Command on macOS, was pressed or released during a drag. */
+  ctrlChanged?(ctrl: boolean): void;
   /** Alt was pressed or released. */
   altChanged?(alt: boolean): void;
   /** The pointer is at `p` over the canvas without a button pressed, with these keys `held`: after

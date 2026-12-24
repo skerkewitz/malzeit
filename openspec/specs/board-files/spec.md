@@ -413,6 +413,14 @@ as any file of a newer malzeit.
 - **WHEN** the user saves a board with a diagram in each look, starts a new board and opens the file
 - **THEN** each diagram has its look and its size again
 
+### Requirement: Ends at their place in a file
+A file SHALL hold which ends of connectors are drawn at their place, and so SHALL the clipboard, what the browser keeps, and
+a room. In files saved before format version 19 every stuck end SHALL stop at the outline, as it did.
+
+#### Scenario: An arrow into a picture comes back
+- **WHEN** the user draws an arrow to its place inside a rectangle, saves the board and opens the file again
+- **THEN** the arrow is drawn to that place
+
 ### Requirement: Overlapping frames of older malzeit
 In a board saved before format version 19, frames SHALL stay apart where they lie on each other, and everything
 SHALL be drawn in the order it had.

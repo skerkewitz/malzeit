@@ -100,7 +100,9 @@ def has_numbers(v: Any, keys: str) -> bool:
 
 
 def _is_end(v: Any) -> bool:
-    return has_numbers(v, "fx fy") and isinstance(v.get("id"), str) and len(v) == 3
+    if not has_numbers(v, "fx fy") or not isinstance(v.get("id"), str) or v.get("exact", True) is not True:
+        return False
+    return set(v) <= {"id", "fx", "fy", "exact"}
 
 
 def _is_via(v: Any) -> bool:
@@ -182,7 +184,7 @@ KINDS: dict[str, tuple[Check, str]] = {
     "fill": (_is_colour, "#rrggbb or #rrggbbaa"),
     "picture": (lambda v: isinstance(v, str) and PICTURE.fullmatch(v) is not None, "the picture of an image on the board"),
     "crop": (lambda v: has_numbers(v, "x y w h") and v["w"] > 0 and v["h"] > 0, "{x, y, w, h}"),
-    "end": (_is_end, "an object's id, {id}, or {id, fx, fy}"),
+    "end": (_is_end, "an object's id, {id}, or {id, fx, fy}; with \"exact\": true the line ends at that place inside the object"),
     "via": (_is_via, "a list of at most %d {t, dx, dy} in the order of t, each t between 0 and 1" % LIMITS["via"]),
     "legs": (_are_legs, "a list of at most %d {axis, t, d} whose axes x and y take turns" % LIMITS["legs"]),
     "corners": (_are_corners, "a number from 0 to %d, or four of them" % LIMITS["radius"]),

@@ -117,3 +117,18 @@ test("Every object the tool takes is drawn: with all its properties, as the pers
     }
   }
 });
+
+test("The agent points into a picture: the arrow's head is at that place in the image", async ({ people, agent }) => {
+  const stefan = await people.open("Stefan");
+  await agent.join(await stefan.share());
+  await pastePicture(stefan, "screenshot", 400, 300);
+  await stefan.synced();
+  const [image] = await images(stefan);
+  const [x, y] = [image.x + 0.7 * image.w, image.y + 0.5 * image.h];
+  const end = { id: image.id, fx: 0.7, fy: 0.5, exact: true };
+  const { added } = await agent.run<Changed>(["change", "-"], [{ add: { id: "line", type: "connector", x1: image.x - 200, y1: y, end, endHead: "arrow" } }]);
+  await expect.poll(() => find(stefan, added.line)).toMatchObject({ end });
+  await stefan.frame();
+  const view = await stefan.view();
+  expect(await stefan.darkPixels((x - view.x) * view.zoom - 8, (y - view.y) * view.zoom, 6)).toBeGreaterThan(5);
+});

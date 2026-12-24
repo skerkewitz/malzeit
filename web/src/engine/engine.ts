@@ -1404,6 +1404,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     dragging: () => gesture.kind !== "none",
     heldChanged(now) {
       held = now;
+      if (gesture.kind === "tool") tool.ctrlChanged?.(now.ctrl);
       hoverAgain();
     },
     cursorChanged: updateCursor,
