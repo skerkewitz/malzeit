@@ -22,6 +22,8 @@ engine.
   overlaps come together. It goes to `join` as another command, so that a `join` from before this version refuses it and
   does not make the change.
 - **Warnings are for the board as this change leaves it.** A connector whose end sticks to a moved object counts as changed.
+  Objects that were moved alike are to each other as before, so a frame moved with all it holds (ADR-6J13PW9N) brings only
+  warnings about what it meets at its new place.
 - **A failure of the check never looks like a failed change**: the change is made by then, so the answer says that the board could not be
   checked.
 - **Speed**: objects are looked up in a grid of squares, and layouts are kept between commands. On 2000 objects a small change takes

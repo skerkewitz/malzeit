@@ -122,25 +122,35 @@ allowed there.
 - **THEN** Stefan's browser shows every one of them
 
 ### Requirement: Locked objects
-The tool SHALL refuse to change or remove a locked object, unless the same step unlocks it.
+The tool SHALL refuse to change or remove a locked object, unless the same step unlocks it. A locked
+object in a frame SHALL go along when the frame is moved, as in a browser.
 
 #### Scenario: A locked screenshot
 - **WHEN** the agent moves an image that Stefan has locked
 - **THEN** the tool refuses it and says that the image is locked
 
+#### Scenario: A locked object in a frame that the agent moves
+- **WHEN** a frame holds a locked note and the agent moves the frame
+- **THEN** the note moves along and is still locked
+
 ### Requirement: Find a free place
 On request, the tool SHALL move all new objects of a list together to a place where they cover nothing: near the
 middle of what the person who last moved their view sees, or beside the board's objects when no view is known.
+New objects whose place is relative to a frame that was on the board before SHALL keep that place.
 
 #### Scenario: Next to what Stefan sees
 - **WHEN** Stefan looks at two notes and the agent adds a drawing at a free place
 - **THEN** the drawing covers neither note, and its parts lie to each other as the agent gave them
 
+#### Scenario: Relative to a frame on the board
+- **WHEN** the agent adds a new frame and, relative to a frame of Stefan's, a note, at a free place
+- **THEN** the new frame goes to the free place, and the note is in Stefan's frame where the agent put it
+
 ### Requirement: Take back a change
 The tool SHALL take back the agent's last change, whole, and on repeat the ones before it. It SHALL leave a property
 that somebody else has changed since, and an object somebody else has deleted, as they are, and SHALL say which it
 left. It SHALL take back only the agent's own changes. A name that the change moved to a new object SHALL mean the
-earlier object again.
+earlier object again. Moving a frame SHALL be taken back with all that went along, locked objects too.
 
 #### Scenario: Undo a drawing
 - **WHEN** the agent has added ten objects in one list and takes it back
@@ -157,6 +167,10 @@ earlier object again.
 #### Scenario: Undo gives a name back
 - **WHEN** the agent adds an object named "legend" twice, in two changes, takes the second back and then changes "legend"
 - **THEN** the first object changes
+
+#### Scenario: Undo a moved frame
+- **WHEN** the agent moved a frame that holds a note and a locked note, and takes it back
+- **THEN** the frame and both notes are where they were
 
 ### Requirement: The commands are the user's alone
 Only the user who started the tool SHALL be able to give it commands: no other user of the machine and nobody on
@@ -299,6 +313,50 @@ give every frame's name, also of one whose title the board does not draw.
 - **WHEN** the agent removes a frame that holds a note and is in another frame
 - **THEN** the note belongs to the other frame
 
+### Requirement: Places relative to a frame
+A patch that adds an object or sets its properties SHALL be able to say that its places count from the top left corner of
+the frame the object is in after the patch, and patches with and without this SHALL be able to stand in one list. It
+SHALL hold for everything of the object that is a place on the board. When the object is in no frame, the tool SHALL
+refuse the list and say so. The room SHALL get places on the board.
+
+#### Scenario: Fill a frame
+- **WHEN** a frame is at 1000, 500 and the agent adds a note, a pen stroke and an arrow to it with relative places
+- **THEN** Stefan sees each at that distance from the frame's top left corner
+
+#### Scenario: Relative and not in one list
+- **WHEN** a list adds one note at 5, 6 relative to its frame and another at 5, 6 without saying so
+- **THEN** the first is 5, 6 from the frame's corner and the second at 5, 6 on the board
+
+#### Scenario: Relative without a frame
+- **WHEN** the agent gives a relative place to a note that is in no frame, and in the same list a new colour to another
+- **THEN** the board is unchanged, and the tool says that the note is in no frame
+
+### Requirement: Move a frame with what it holds
+When the agent sets the place of a frame, everything the frame holds SHALL move along, through all levels, as it does in a
+browser. A new size alone SHALL move nothing. An object that the same list gives a place SHALL have that place and not be
+moved again. All of it SHALL be one change.
+
+#### Scenario: Move the frame below down
+- **WHEN** the agent makes one frame taller and sets a new `y` for the frame below it, which holds a frame with notes
+- **THEN** the lower frame, the frame in it and the notes move down together, and what the first frame holds stays
+
+#### Scenario: A place of its own
+- **WHEN** a list moves a frame and gives one of its two notes a place
+- **THEN** that note is at the place it was given and the other moved with the frame, whichever patch comes first
+
+#### Scenario: An arrow to something outside
+- **WHEN** the agent moves a frame with an arrow that sticks to a note outside
+- **THEN** the arrow still ends at that note
+
+### Requirement: Read places relative to the frame
+On request, reading the board SHALL give the places of each object in a frame relative to that frame, marked as such,
+and those of all others on the board. Such places SHALL be taken back by a patch that says they are relative, and leave
+the object where it is. Without the request, all places SHALL be on the board.
+
+#### Scenario: Read and give back
+- **WHEN** the agent reads a note in a frame with relative places and sets the same place again, saying it is relative
+- **THEN** the note is exactly where it was
+
 ### Requirement: How large a text is
 When the agent reads the board, the tool SHALL give the width and height of every text object, and for a shape or a note
 the size its text is shrunk to when it is. It SHALL mark these as estimates, apart from the object's properties. It SHALL
@@ -354,7 +412,8 @@ SHALL be at most ten, the worst first, with the number of the rest. The agent SH
 ### Requirement: Few warnings, and true ones
 The tool SHALL leave out objects that lie inside another, objects of one group, handwriting, what is wrong by less than the error
 of its estimates, a text that a filled object keeps clear of the connector behind it, and what a change
-only recoloured. When an object covers another and something in it, or a group covers it with several parts, that SHALL be told once. A change on a board of 2000 objects
+only recoloured. It SHALL not tell again what the change left as it was: objects that keep their places to each other, such as
+those in a frame that was moved, and the text of an object that was only moved. When an object covers another and something in it, or a group covers it with several parts, that SHALL be told once. A change on a board of 2000 objects
 SHALL still be answered within a few seconds.
 
 #### Scenario: Labels on a background
@@ -364,6 +423,10 @@ SHALL still be answered within a few seconds.
 #### Scenario: An icon in a group
 - **WHEN** the agent adds an icon of overlapping shapes in one group
 - **THEN** there is no warning
+
+#### Scenario: What a moved frame holds
+- **WHEN** the agent moves a frame that holds overlapping notes and shrunk text, so that it covers a corner of a box outside
+- **THEN** the only warning is that the frame and the box partly cover each other
 
 #### Scenario: A large board
 - **WHEN** the agent adds a box that covers another one on a board of 2000 objects

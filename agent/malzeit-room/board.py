@@ -7,9 +7,9 @@ Boards are lists of objects in the order the room holds them, as in the welcome 
 from __future__ import annotations
 
 import uuid
-from typing import Any, NamedTuple
+from typing import Any, Iterable, NamedTuple
 
-from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, is_number, mistakes, with_colour, with_defaults
+from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, has_numbers, is_number, mistakes, with_colour, with_defaults
 
 Object = dict[str, Any]
 Patch = dict[str, Any]
@@ -17,6 +17,8 @@ Box = tuple[float, float, float, float]
 
 GEOMETRY = ("x", "y", "w", "h", "x1", "y1", "x2", "y2", "start", "end", "size", "points", "corners")
 """An object's place and size: one property as far as changes meeting go, as in web/src/engine/patch.ts."""
+PLACE = frozenset(("x", "y", "x1", "y1", "x2", "y2", "points"))
+"""What of GEOMETRY is a place on the board. A connector's control points count from its ends (web/src/engine/types.ts)."""
 FREE_GAP = 60
 """How far from other objects a free place keeps."""
 NOT_OBJECTS = ("grid", "palette")
@@ -220,16 +222,43 @@ def free_place(boxes: list[Box], view: dict[str, float] | None, w: float, h: flo
         x = max(b[0] + b[2] for b in hit) + FREE_GAP
 
 
-def moved(obj: Object, dx: float, dy: float) -> Object:
-    """`obj` moved by (dx, dy)."""
+def moved(obj: dict[str, Any], dx: float, dy: float, keys: Iterable[str] = PLACE) -> dict[str, Any]:
+    """`obj`, an object or some properties of one, moved by (dx, dy), or only the places `keys` of it.
+    What is no place stays as it is, for `mistakes` to tell."""
     out = dict(obj)
-    for keys, by in ((("x", "x1", "x2"), dx), (("y", "y1", "y2"), dy)):
-        for key in keys:
-            if key in out:
-                out[key] += by
-    if isinstance(out.get("points"), str):
-        out["points"] = encode_points([v + (dy if i % 2 else dx) for i, v in enumerate(decode_points(out["points"]) or [])])
+    for key in out.keys() & set(keys):
+        value = out[key]
+        if key != "points":
+            if is_number(value):
+                out[key] = value + (dx if key.startswith("x") else dy)
+            continue
+        points = decode_points(value) if isinstance(value, str) else value
+        if isinstance(points, list) and all(map(is_number, points)):
+            points = [v + (dy if i % 2 else dx) for i, v in enumerate(points)]
+            out[key] = encode_points(points) if isinstance(value, str) else points
     return out
+
+
+def frame_around(obj: Object, held: dict[str, Object], held_by: dict[str, str] | None = None) -> Object | None:
+    """The frame that a relative place of `obj` counts from: the one it is in, None for none."""
+    name = obj.get("frame") if held_by is None else held_by.get(obj["id"])
+    frame = held.get(name) if isinstance(name, str) else None
+    return frame if frame and frame.get("type") == "frame" else None
+
+
+def relative_to(obj: Object, frame: Object | None) -> Object:
+    """`obj`, as `shown` gives it, with its places counted from the top left corner of `frame`, and
+    marked so (room-agent spec, "Read places relative to the frame")."""
+    if frame is None or not has_numbers(frame, "x y"):
+        return obj
+    out = moved(obj, -frame["x"], -frame["y"])
+    for key in out.keys() & PLACE:
+        value = out[key]
+        if is_number(value) and key != "points":
+            out[key] = round(value, 6)
+        elif isinstance(value, list):
+            out[key] = [round(v, 6) for v in value]
+    return {"relative": True, **out}
 
 
 def key_on_top(top: str, index: int) -> str:
@@ -265,6 +294,12 @@ class _Request:
         self.added: set[str] = set()
         """The names of this list whose object the list has added so far."""
         self.plan: list[tuple[int, str, str, dict[str, Any]]] = []
+        self.placed: dict[str, set[str]] = {}
+        """What of its place the list gave each object on the board: a frame that moves leaves it there."""
+        self.counted: dict[str, str] = {}
+        """The frame that the place the list gave an object counts from, by the ids of both."""
+        self.along: set[str] = set()
+        """What went along with a frame that the list moved."""
 
     def result(self) -> Prepared:
         self.name_new()
@@ -331,8 +366,64 @@ class _Request:
             props["points"] = encode_points(points)
         return props
 
+    def on_board(self, object_id: str, now: Object, props: dict[str, Any]) -> dict[str, Any]:
+        """`props`, whose places count from the frame the object is in with them, with places on the
+        board. `now` is the object before them."""
+        after = {**now, **props}
+        if isinstance(props.get("frame"), str):
+            after["frame"] = self.find(props["frame"])
+        # Only a circle that two people made needs the whole board to tell the frame.
+        circle = object_id in self.held and "frame" not in props and self.in_itself(object_id)
+        frame = frame_around(after, self.held, holders(list(self.held.values())) if circle else None)
+        if frame is None:
+            if after.get("frame") in self.names.values() and after["frame"] not in self.held:
+                raise Refused("its place is relative to a frame that comes further down in the list; add the frame first")
+            raise Refused("its place is relative, but it is in no frame")
+        self.counted[object_id] = frame["id"]
+        if not has_numbers(frame, "x y"):
+            return props  # a mistake of the frame, which `finish` tells
+        out = moved(props, frame["x"], frame["y"])
+        # What `read` gave and comes back is the place as it was, to the last digit.
+        return {k: now[k] if k in PLACE and is_number(v) and is_number(now.get(k)) and abs(v - now[k]) < 1e-5 else v for k, v in out.items()}
+
+    def give_place(self, object_id: str, props: dict[str, Any], relative: bool) -> None:
+        """Notes which places the list gave the object, and whether they are places on the board."""
+        given = props.keys() & PLACE
+        if relative:
+            self.placed.get(object_id, set()).difference_update(given)
+        elif given:
+            self.placed.setdefault(object_id, set()).update(given)
+            self.counted.pop(object_id, None)
+
+    def take_along(self, at: int, frame: str, dx: float, dy: float) -> None:
+        """Moves what the frame `frame` holds by (dx, dy), through all levels and locked objects too, as a
+        browser does (frames spec, "Pick and move a frame"). A place on the board that the list gave
+        stays, and with it what a frame placed so holds."""
+        inside: dict[str, list[str]] = {}
+        for object_id, around in holders(list(self.held.values())).items():
+            inside.setdefault(around, []).append(object_id)
+        new = set(self.names.values())
+        waiting = [(frame, dx, dy)]
+        while waiting:
+            around, dx, dy = waiting.pop()
+            for object_id in inside.get(around, []):
+                placed = self.placed.get(object_id, set())
+                obj = self.held[object_id]
+                keys = (obj.keys() & PLACE) - placed
+                self.held[object_id] = moved(obj, dx, dy, keys)
+                if keys and object_id not in new and object_id not in self.along:
+                    self.along.add(object_id)
+                    self.plan.append((at, "along", object_id, dict.fromkeys(keys)))
+                if obj.get("type") == "frame":
+                    waiting.append((object_id, 0 if "x" in placed else dx, 0 if "y" in placed else dy))
+
     def take(self, at: int, patch: Any) -> None:
         keys = set(patch) if isinstance(patch, dict) else set()
+        relative = patch["relative"] if "relative" in keys and "remove" not in keys else False
+        if not isinstance(relative, bool):
+            raise Refused('"relative" has to be true or false')
+        if "remove" not in keys:
+            keys.discard("relative")
         if keys == {"add"} and isinstance(patch["add"], dict):
             obj = patch["add"]
             name = obj.get("id", "#%d" % at)
@@ -340,6 +431,9 @@ class _Request:
                 raise Refused("the id %r is taken, or no text" % (name,))
             self.added.add(name)
             new = {**with_defaults(obj), "id": self.names[name]}
+            if relative:
+                new = self.on_board(new["id"], {}, new)
+            self.give_place(new["id"], new, relative)
             self.held[new["id"]] = with_colour(self.linked(new), new.get("type"))
             self.plan.append((at, "add", new["id"], {}))
         elif keys == {"set", "props"} and isinstance(patch["props"], dict):
@@ -347,15 +441,21 @@ class _Request:
             old = self.held.get(object_id)
             if old is None:
                 raise Refused("%r is not on the board at this place of the list" % patch["set"])
-            props = with_colour(self.linked(patch["props"]), old.get("type"))
+            given = self.on_board(object_id, old, patch["props"]) if relative else patch["props"]
+            props = with_colour(self.linked(given), old.get("type"))
             if props.keys() & {"id", "type"}:
                 raise Refused("an object's id and type cannot be changed")
             if old.get("type") not in TYPES:
                 raise Refused("a %s cannot be changed" % old.get("type"))
             unlocks = "locked" in props and not props["locked"] and old.get("locked")
             self.refuse_locked(object_id, patch["set"], bool(unlocks))
-            self.held[object_id] = with_props(old, props)
+            now = self.held[object_id] = with_props(old, props)
             self.plan.append((at, "set", object_id, props))
+            self.give_place(object_id, props, relative)
+            if old.get("type") == "frame" and has_numbers(old, "x y") and has_numbers(now, "x y"):
+                dx, dy = now["x"] - old["x"], now["y"] - old["y"]
+                if dx or dy:
+                    self.take_along(at, object_id, dx, dy)
         elif keys == {"remove"}:
             object_id = self.target(patch["remove"])
             if object_id not in self.held:
@@ -365,7 +465,7 @@ class _Request:
             del self.held[object_id]
             self.plan.append((at, "remove", object_id, {}))
         else:
-            raise Refused('a patch is {"add": object}, {"set": id, "props": {...}} or {"remove": id}')
+            raise Refused('a patch is {"add": object}, {"set": id, "props": {...}} or {"remove": id}; "relative": true may stand beside add and set')
 
     def move_out(self, at: int, removed: str) -> None:
         """Puts what the frame `removed` holds into the frame around it, as Remove frame does."""
@@ -391,7 +491,7 @@ class _Request:
             for n, object_id in enumerate(added):
                 self.held[object_id].setdefault("order", key_on_top(max(tops), n))
         if self.free and not self.wrong:
-            self.move_free(added)
+            self.move_free(self.free_to_move(added))
         before = {o["id"]: o for o in self.board}
         for at, kind, object_id, props in self.plan:
             obj = self.held.get(object_id)
@@ -399,6 +499,8 @@ class _Request:
                 continue
             if obj.get("type") == "connector" and (kind == "add" or props.keys() & set(GEOMETRY)):
                 obj = self.held[object_id] = place_ends(obj, self.held)
+            if kind == "along":
+                continue  # only its place is new, so any mistake in it was there before
             # What was wrong before is not the agent's; the property may have come from a newer malzeit.
             old = mistakes(before[object_id]) if object_id in before else {}
             self.wrong += [(at, text) for key, text in mistakes(obj).items() if key in props or old.get(key) != text]
@@ -427,6 +529,21 @@ class _Request:
             out.append("frame is the id of a %s, not of a frame" % frame.get("type"))
         if obj.get("type") == "image" and "picture" not in mistakes(obj) and obj["picture"] not in self.pictures:
             out.append("the room does not have this picture; only pictures of images on the board can be used")
+        return out
+
+    def free_to_move(self, added: list[str]) -> list[str]:
+        """Those of `added` that may go to a free place: not what counts from a frame that stays."""
+        new, out = set(added), []
+        for object_id in added:
+            at, passed = object_id, set()
+            while at in self.counted and at not in passed:
+                passed.add(at)
+                at = self.counted[at]
+            if at in new:
+                out.append(object_id)
+        for at, kind, object_id, _ in self.plan:
+            if kind == "set" and object_id not in new and self.counted.get(object_id) in out:
+                self.wrong.append((at, "--free moves only new objects, so an object on the board cannot be placed relative to a new frame with it"))
         return out
 
     def move_free(self, added: list[str]) -> None:
@@ -487,14 +604,17 @@ class Step(NamedTuple):
     after: Object | None
     index: int
     """Where the object was in the board's list before."""
+    locked: bool = False
+    """Whether it was locked after the change: a locked object goes along with its frame."""
 
 
 def steps_of(before: list[Object], after: list[Object]) -> list[Step]:
     """What differs between two boards, object by object."""
     old = {o["id"]: (n, o) for n, o in enumerate(before)}
     new = {o["id"]: o for o in after}
-    changed = [Step(i, o, new.get(i), n) for i, (n, o) in old.items() if new.get(i) != o]
-    return changed + [Step(i, None, o, -1) for i, o in new.items() if i not in old]
+    locked = locked_ids(after)
+    changed = [Step(i, o, new.get(i), n, i in locked) for i, (n, o) in old.items() if new.get(i) != o]
+    return changed + [Step(i, None, o, -1, i in locked) for i, o in new.items() if i not in old]
 
 
 def taking_back(board: list[Object], steps: list[Step]) -> tuple[list[Patch], list[str]]:
@@ -510,7 +630,7 @@ def taking_back(board: list[Object], steps: list[Step]) -> tuple[list[Patch], li
             continue
         if obj is None:
             left.append("%s: deleted since" % step.id)
-        elif step.id in locked and not step.after.get("locked"):
+        elif step.id in locked and not step.locked:
             left.append("%s: locked since" % step.id)
         elif step.before is None:
             patches.append({"remove": step.id})

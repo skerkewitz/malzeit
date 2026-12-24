@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 from typing import Any, Iterable, Iterator, NamedTuple
 
-from board import GEOMETRY, NOT_OBJECTS, Step, holders, in_order, place_ends
+from board import GEOMETRY, NOT_OBJECTS, PLACE, Step, holders, in_order, place_ends
 from drawn import NOTE_SIZE, TEXT_MARGIN, TEXT_SIZE, WRAP, Box, Loop, Way, box_around, corners_of, crosses, labels_of, outline, overlap, room_in, text_area, text_in, way_of
 from measure import text_layout, text_size
 from objects import mistakes
@@ -33,6 +33,8 @@ COUNTS = {
     "route", "via", "legs", "bend", "frame",
 }  # fmt: skip
 """The properties that say where something is and how large its text: only a change of these is looked at."""
+Shift = "tuple[float, float] | None"
+STILL = (0.0, 0.0)
 AREAS = ("shape", "note", "text", "mermaid", "image", "frame")
 
 
@@ -54,10 +56,24 @@ def _set_size(obj: Object) -> float:
     return NOTE_SIZE if obj["type"] == "note" else obj.get("textSize", TEXT_SIZE)
 
 
+def only_moved(step: Step) -> bool:
+    """Whether a change of an object is one of its place alone."""
+    before, after = step.before, step.after
+    return before is not None and after is not None and all(before.get(k) == after.get(k) for k in {**before, **after} if k not in PLACE)
+
+
+def _shift(before: Object | None, after: Object, x: str = "x", y: str = "y") -> Shift:
+    """How far an object, or the end of a connector at `x` and `y`, was moved; None when it is new or more of it
+    changed than its place."""
+    if before is None or any(before.get(k) != after.get(k) for k in COUNTS - PLACE):
+        return None
+    return round(after[x] - before.get(x, math.inf), 3), round(after[y] - before.get(y, math.inf), 3)
+
+
 def warnings(board: list[Object], steps: list[Step], names: dict[str, str]) -> dict[str, Any]:
     """The warnings for `board` after `steps`, for the answer of a change. `names` has the agent's names by id."""
-    changed = {s.id for s in steps if s.after is not None and (s.before is None or any(s.before.get(k) != s.after.get(k) for k in COUNTS))}
-    found = sorted(_Look(board, changed, names).all(), key=lambda w: -w.weight) if changed else []
+    counted = [s for s in steps if s.after is not None and (s.before is None or any(s.before.get(k) != s.after.get(k) for k in COUNTS))]
+    found = sorted(_Look(board, counted, names).all(), key=lambda w: -w.weight) if counted else []
     out: dict[str, Any] = {"warnings": [w.text for w in found[:MOST]]}
     if len(found) > MOST:
         out["more_warnings"] = len(found) - MOST
@@ -101,7 +117,7 @@ class _Grid:
 
 
 class _Look:
-    def __init__(self, board: list[Object], changed: set[str], names: dict[str, str]):
+    def __init__(self, board: list[Object], steps: list[Step], names: dict[str, str]):
         self.board, self.names = board, names
         self.held = {o["id"]: o for o in board if o.get("type") not in NOT_OBJECTS and not mistakes(o)}
         self.at = {i: n for n, i in enumerate(self.held)}
@@ -122,9 +138,28 @@ class _Look:
                 if loop:
                     self.loops[i] = loop
                     self.areas.add(i, box_around(loop) if obj["type"] == "text" else (obj["x"], obj["y"], obj["w"], obj["h"]))
-        # A connector goes along with what its ends stick to.
-        self.changed = {i for i in changed if i in self.held}
-        self.changed |= {i for i in self.ways if any(self.held[i].get(end, {}).get("id") in changed for end in ("start", "end"))}
+        self.shifts: dict[str, Shift] = {}
+        """How far the change moved each object that it did not leave where it was; None for what is new or otherwise
+        different. Two that were moved alike, as a frame moves what it holds, are to each other as before."""
+        before = {s.id: s.before for s in steps}
+        for i in before.keys() & self.loops.keys():
+            self.shifts[i] = _shift(before[i], self.held[i])
+        for i in self.ways:
+            self.shifts[i] = self.shift_of_line(self.held[i], before.get(i, self.held[i]))
+        self.changed = {i for i, shift in self.shifts.items() if shift != STILL}
+
+    def shift_of_line(self, line: Object, before: Object | None) -> Shift:
+        """A connector goes along with what its ends stick to."""
+        ends = []
+        for end, x, y in (("start", "x1", "y1"), ("end", "x2", "y2")):
+            own, to = _shift(before, line, x, y), line.get(end, {}).get("id")
+            ends.append(self.shifts.get(to, STILL) if own is not None and to in self.held else own)
+        return ends[0] if ends[0] == ends[1] else None
+
+    def as_before(self, i: str, j: str) -> bool:
+        """Whether the change left two objects to each other as they were, so that nothing new is to be said of them."""
+        shift = self.shifts.get(i, STILL)
+        return shift is not None and shift == self.shifts.get(j, STILL)
 
     def add_connector(self, i: str, obj: Object) -> None:
         line = self.held[i] = place_ends(obj, self.held)
@@ -160,7 +195,7 @@ class _Look:
     def badly_set(self) -> Iterator[Warned]:
         for i in sorted(self.changed, key=self.at.__getitem__):
             obj = self.held[i]
-            text = text_in(obj) if obj["type"] in ("shape", "note") else None
+            text = text_in(obj) if obj["type"] in ("shape", "note") and self.shifts[i] is None else None
             if text is None:
                 continue
             at_best = text_in(obj, ERROR) or text
@@ -182,7 +217,7 @@ class _Look:
         out: dict[str, list[tuple[float, str]]] = {}
         for i in self.loops:
             frame = self.frames.get(i)
-            if frame not in self.loops or not {i, frame} & self.changed:
+            if frame not in self.loops or self.as_before(i, frame):
                 continue
             (x, y, w, h), (fx, fy, fw, fh) = self.areas.boxes[i], self.areas.boxes[frame]
             by = max(fx - x, fy - y, x + w - fx - fw, y + h - fy - fh)
@@ -202,7 +237,7 @@ class _Look:
         for i in self.changed & self.loops.keys():
             for j in self.areas.near(self.areas.boxes[i]):
                 pair = (i, j) if self.at[i] < self.at[j] else (j, i)
-                if i == j or pair in pairs or self.belong(i, j):
+                if i == j or pair in pairs or self.as_before(i, j) or self.belong(i, j):
                     continue
                 a, b = self.areas.boxes[i], self.areas.boxes[j]
                 w, h = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
@@ -250,7 +285,7 @@ class _Look:
                 pairs |= {(i, j) for i in self.lines.near(box)}
         for i, j in sorted(pairs, key=lambda p: (self.at[p[0]], self.at[p[1]])):
             line = self.held[i]
-            if i == j or any(line.get(end, {}).get("id") == j for end in ("start", "end")) or self.belong(i, j):
+            if i == j or any(line.get(end, {}).get("id") == j for end in ("start", "end")) or self.as_before(i, j) or self.belong(i, j):
                 continue
             if any(crosses(self.ways[i].points, box) and not self.behind(i, box) for box in self.words(j)):
                 yield Warned(0.65, "%s runs through the text of %s" % (self.called(i), self.called(j)))

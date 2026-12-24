@@ -219,6 +219,22 @@ class CommandTest(RoomCase):
         self.stefan({"remove": first["added"]["legend"]})
         self.assertIn("no longer on the board", self.refused("change", "-", stdin=[{"remove": "legend"}]))
 
+    def test_a_frame_moves_with_what_it_holds_as_one_step(self):
+        self.join()
+        lane = {"id": "lane", "type": "frame", "x": 1000, "y": 500, "w": 400, "h": 300, "name": "Lane"}
+        inside = {"id": "in", "type": "note", "x": 10, "y": 20, "text": "Tea", "frame": "lane"}
+        ids = self.ok("change", "-", stdin=[{"add": lane}, {"add": inside, "relative": True}])["added"]
+        drawn = self.room.objects
+        seq = self.room.seq
+        self.assertEqual(sorted(self.ok("change", "-", stdin=[{"set": "lane", "props": {"x": 0}}])["changed"]), sorted(ids.values()))
+        self.assertEqual(self.room.seq, seq + 1)
+        notes = [[o["x"], o["y"], o.get("relative")] for o in self.ok("read", "--type", "note")["objects"]]
+        self.assertEqual(notes, [[0, 0, None], [10, 520, None]])
+        notes = [[o["x"], o["y"], o.get("relative")] for o in self.ok("read", "--type", "note", "--relative")["objects"]]
+        self.assertEqual(notes, [[0, 0, None], [10, 20, True]])
+        self.assertEqual(self.ok("undo")["left_as_it_is"], [])
+        self.assertEqual(self.room.objects, drawn)
+
     def test_the_same_drawing_again_after_undo(self):
         self.join()
         drawing = [{"add": {"id": "legend", "type": "text", "x": 0, "y": 300, "text": "Legend"}}]
@@ -307,6 +323,16 @@ class KeyTest(RoomCase):
         self.assertEqual(len(self.room.objects), 3)
         self.assertNotIn("warnings", self.ok("change", "-", "--no-warnings", stdin=[{"set": "a", "props": {"x": 160}}]))
         self.assertEqual(self.ok("change", "-", stdin=[{"set": "a", "props": {"x": 300}}])["warnings"], [])
+
+    def test_a_moved_frame_in_a_try_and_places_beside_sizes(self):
+        self.join()
+        words = {"type": "text", "x": 40, "y": 30, "text": "Quarterly plan", "frame": "lane"}
+        self.ok("change", "-", stdin=[{"add": {"id": "lane", "type": "frame", "name": "Lane", "x": 500, "y": 500, "w": 600, "h": 400}}, {"relative": True, "add": {"id": "t", **words}}])
+        read = next(o for o in self.ok("read", "--relative")["objects"] if o.get("goes_by") == "t")
+        self.assertEqual((read["relative"], read["x"], read["y"], read["estimate"]["h"]), (True, 40, 30, 30))
+        tried = self.ok("change", "-", "--try", stdin=[{"set": "lane", "props": {"x": 900}}, {"relative": True, "add": {"id": "new", **words, "y": 200}}])
+        self.assertEqual(list(tried["estimates"]), ["new"])
+        self.assertEqual(tried["warnings"], [])
 
     def test_try_changes_nothing(self):
         self.join()

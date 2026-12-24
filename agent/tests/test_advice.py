@@ -77,9 +77,35 @@ class TextTest(AdviceCase):
         self.assert_one(found, '"listing" runs out of its frame "Code" by about')
         self.assertEqual(self.warned({"set": "listing", "props": {"w": 260}}), [])
 
-    def test_a_frame_moved_without_what_it_holds(self):
-        self.change(frame("Lane", 0, 0, 600, 200), *(shape("s%d" % n, 20 + 190 * n, 20, 150, frame="Lane") for n in range(3)))
-        self.assert_one(self.warned({"set": "Lane", "props": {"x": 2000}}), '3 objects run out of their frame "Lane"')
+    def test_a_frame_made_too_small_for_what_it_holds(self):
+        self.change(frame("Lane", 0, 0, 900, 400), *(shape("s%d" % n, 40 + 280 * n, 40, frame="Lane") for n in range(3)))
+        self.assert_one(self.warned({"set": "Lane", "props": {"h": 100}}), '3 objects run out of their frame "Lane"')
+
+    def full_frame(self):
+        """A frame with what looks wrong in every way, and an arrow from it to a box outside."""
+        inside = [
+            shape("a", 40, 40, frame="Lane", text="Orders all changes and keeps the board in its memory, until it stops"),
+            shape("b", 200, 100, frame="Lane"),
+            text("title", 500, 180, "Quarterly plan", frame="Lane"),
+            shape("wide", 800, 300, frame="Lane"),
+            line("through", (450, 195), (780, 195), frame="Lane"),
+        ]
+        return self.warned(frame("Lane", 0, 0, 900, 600), *inside, shape("box", 1500, 0), line("arrow", "wide", "box"))
+
+    def test_a_frame_moved_with_what_it_holds(self):
+        self.assertEqual(len(self.full_frame()), 4)
+        self.assertEqual(self.warned({"set": "Lane", "props": {"y": 1000}}), [])
+        self.assert_one(self.warned({"set": "Lane", "props": {"x": 800, "y": 50}}), '"Lane" and "box" partly cover each other')
+
+    def test_one_object_with_a_place_of_its_own_in_a_moved_frame(self):
+        self.full_frame()
+        found = self.warned({"set": "Lane", "props": {"y": 1000}}, {"relative": True, "set": "b", "props": {"x": 700, "y": 250}})
+        self.assert_one(found, '"b" and "wide" partly cover each other')
+
+    def test_an_arrow_that_a_moved_frame_pulls_through_a_text(self):
+        self.full_frame()
+        self.assertEqual(self.warned(text("far", 1200, 400, "In the way")), [])
+        self.assert_one(self.warned({"set": "Lane", "props": {"y": 450}}), '"arrow" runs through the text of "far"')
 
 
 class CoverTest(AdviceCase):

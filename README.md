@@ -435,9 +435,9 @@ room's link and say what you want. For another agent that can run commands, tell
 After an upgrade of malzeit copy the folder again: a room refuses a tool that is older than its board.
 
 The agent shows as "Claude (AI)" in the row of people. It can take back its own changes, and until it leaves it knows
-its own objects by the names it gave them, so that it can correct a drawing. After each change its tool tells it what
-probably looks wrong, such as text that does not fit or an arrow through a word
-([ADR-6J145SFH](docs/adr/6J145SFH-the-agent-s-tool-estimates-how-large-texts-are.md)). It leaves when you tell it to. Before you
+its own objects by the names it gave them, so that it can correct a drawing. A frame it moves takes along what it
+holds, as yours do. After each change its tool tells it what probably looks wrong, such as text that does not fit or an
+arrow through a word ([ADR-6J145SFH](docs/adr/6J145SFH-the-agent-s-tool-estimates-how-large-texts-are.md)). It leaves when you tell it to. Before you
 use it, know this:
 
 - **The board leaves your machine.** What the agent reads and sees, handwriting and names included, goes to the company that
