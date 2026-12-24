@@ -119,8 +119,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         type=_count,
         default=MAX_ROOMS,
         metavar="ROOMS",
-        help="the most rooms held at a time; at the limit a new room takes the place of the "
-        "one that has been empty longest (default: %(default)s)",
+        help="the most rooms held at a time; at the limit a new room takes the place of one "
+        "nobody is in: first the oldest that nobody ever joined, unless it was made in the last minute, "
+        "then the one that has been empty longest (default: %(default)s)",
     )
     parser.add_argument(
         "--max-objects",

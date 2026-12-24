@@ -5,8 +5,8 @@ import { checkedPalette, DEFAULT_PALETTE, PALETTE_ID, paletteOf } from "./boardP
 import { GRID_ID, gridEntry, gridOf, isObject, type Grid } from "./grid";
 import { inOrder } from "./order";
 import { applyPatches, patchedIds, patchesOf, type Patch } from "./patch";
-import { reticked, tickAt, withTick } from "./ticks";
-import type { BoardEntry, BoardObject, PaletteEntry } from "./types";
+import { reticked, textIn, tickAt, withTick } from "./ticks";
+import type { BoardEntry, BoardObject, PaletteEntry, TextPlace } from "./types";
 
 export interface Placed {
   object: BoardObject;
@@ -169,15 +169,15 @@ export class Board {
     return patches;
   }
 
-  /** Ticks or unticks the box on line `line` of the text of the object `id`, as a change that can be
-   * undone (formatted-text spec, "Ticking a box"); returns its patches, empty when there is no box. */
-  tick(id: string, line: number): Patch[] {
-    const o = this.sharedObject(id);
-    const text = o && "text" in o ? (o.text ?? "") : "";
+  /** Ticks or unticks the box on line `line` of the text of the object `id`, of a connector the one at
+   * `place`, as a change that can be undone (formatted-text spec, "Ticking a box"); returns its patches,
+   * empty when there is no box. */
+  tick(id: string, line: number, place: TextPlace = "text"): Patch[] {
+    const text = textIn(this.sharedObject(id), place) ?? "";
     const tick = tickAt(text, line);
     if (!tick) return [];
     this.redoStack.length = 0;
-    return this.take([{ set: id, props: { text: withTick(text, tick) }, tick }], this.undoStack);
+    return this.take([{ set: id, props: { [place]: withTick(text, tick) }, tick: place === "text" ? tick : { ...tick, place } }], this.undoStack);
   }
 
   /** Takes back the last step; returns the patches that did it, empty when nothing changed. */

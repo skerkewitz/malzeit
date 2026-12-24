@@ -45,6 +45,13 @@ only your own machine, `--allow-host <name>` for a name the server should answer
 `./malzeit.sh --help` lists them all. "Run it as a shared server"
 below is for a server that stays up and that a team shares.
 
+Of several addresses for colleagues the first is that of the default route, and mostly the one to send. On Linux
+and macOS the server lists one for each network the machine is connected to, a VPN included, and also those of
+containers and virtual machines, which no colleague reaches. On Windows it lists what the system gives for the
+machine's name, and an address can be missing. `--host` with that address, such as `--host 10.8.0.5`, makes the
+server listen there alone and print it
+([ADR-6J3BVZ3D](docs/adr/6J3BVZ3D-the-server-prints-one-address-per-network.md)).
+
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
 drag with the left mouse button. After one object, malzeit goes back to Select with the
 new object selected; the pen and the eraser stay active. The lock at the start of the toolbar, or `Q`, keeps every
@@ -52,7 +59,7 @@ tool active until you pick another, for several objects in a row; the browser re
 shape tool or the connector tool is active, a row below the toolbar shows its choices: six
 colours and a button for all others, the width and the recognition switch for the pen, the shapes, with a meaning and plain, and Line, Arrow
 and the three routes for connectors, with the lock on also seven words to put on the arrow just drawn. The menu at the
-top left opens, saves and exports boards, inserts a legend, explains what shapes mean, starts a new one, switches the key hints and shows malzeit's version, next to the board's name; zoom
+top left opens, saves and exports boards, inserts a legend, explains what shapes mean, starts a new one, switches the key hints and shows malzeit's version, next to the board's name; zoom,
 undo and the switches for grid and snapping are at the bottom left, and the inspector on the right shows everything about the
 selection.
 
@@ -65,7 +72,7 @@ Key hints in the menu at the top left switches it off, and the browser remembers
 | `V` | Select | On an object: moves it, or the whole selection. On empty space: selects what lies inside the box; with Alt held, inside a lasso |
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
-| `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it, and one drawn to the edge or the name of a frame to the frame; what an end will stick to is highlighted, for the start already before you press. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar |
+| `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it, and one drawn to the edge or the name of a frame to the frame; what an end will stick to is highlighted, for the start already before you press. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar. Choosing Line or Arrow sets the heads again |
 | `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, Square or Circle, which draw equal sides without Shift, one of eight further shapes for flowcharts, or Polygon, whose corners you click one by one; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
 | `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do. Word in the quick bar puts a word on it, such as "calls" or "reads", and Enter opens it for a word of your own. With the lock on, the words for an arrow between two objects are in the tool's row. An arrow starts at whoever acts: "Service reads Database" points to the database |
@@ -240,8 +247,7 @@ notes have Markdown on; Plain shows the text as typed, centred, as notes of olde
 open note shows its source; in a Markdown note Ctrl+B and Ctrl+I put the marks for bold and
 italic around the selection or take them away, and Enter in a list item starts the next one (an
 empty item ends the list), each one step of the field's Ctrl+Z. Shapes, texts, lines and arrows read
-Markdown in the same way, links and checklists included (a box on a line or arrow is not ticked by a
-click), with a switch of their own: new ones have it on, those of older boards show their text as
+Markdown in the same way, links and checklists included, with a switch of their own: new ones have it on, those of older boards show their text as
 typed, and a heading in a text is larger than the text's size. Diagrams and images keep their
 look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z redoes it
 (Command on macOS), as do the buttons at the bottom left. One eraser drag is one change, and so
@@ -264,8 +270,9 @@ place change it afterwards for each end that sticks.
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and the width (a text size and a font for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
 Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
-Duplicate, Edit text for a shape, note or text (and for each of the three texts of a line or arrow), Edit source for a diagram or Rename for a frame, Group, Ungroup or Remove frame, the four steps in the
-drawing order, Lock, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
+Duplicate, Copy style and, once a style is copied, the two ways to paste it; Edit text for a shape, note or text (and for each of the three texts of a line or arrow), Edit source for a diagram
+(with Edit mind map or Convert to shapes where they apply) or Rename for a frame; Select connected, Group, Ungroup or Remove frame, the four steps in the
+drawing order and Lock; Convert to Mermaid, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
 keep it open for its own objects while you select others. A dashed line shows what it belongs
 to. What you pick in a pinned bar also counts for the next object you draw. A pinned panel goes away when you unpin it (unpinning a bar closes its popovers too), pick a
@@ -386,7 +393,7 @@ so a colleague who opens malzeit at a network address downloads the image instea
 
 Share in the inspector's header turns the board into a room: malzeit asks for your screen name the first
 time, and the address becomes the room's link, which the dialog lets you copy. On the machine
-running the server it shows one link per network address, for colleagues to open. Whoever
+running the server it shows one link for each address the server prints for colleagues, in the same order. Whoever
 opens the link types a screen name and is in. Everyone in the room draws at the same time; a
 stroke, a move or an erase shows on the other boards while it happens. Each person's pointer
 shows on the others' boards as a dot in their colour with their name. The inspector's
@@ -668,11 +675,12 @@ to be a problem ([ADR-6HPH4VR6](docs/adr/6HPH4VR6-live-updates-stay-on-server-se
 |---|---|
 | `POST /api/rooms` with `{"objects": [...], "version": 5}` | Creates a room with that board; answers `{"id": "<uuid>"}`, or 503 when it has no free room; the header `Malzeit-Refusal` says why: `rooms-in-use`, or `rooms-waiting` when it helps to try again in a minute |
 | `GET /r/<uuid>` | The app's page, which then joins the room |
-| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>&version=5` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left`, and `outdated` when a newer malzeit joins, after which the stream ends |
-| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "version": 5, "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order; 403 from someone not in the room |
-| `PUT /api/rooms/<uuid>/pictures/<hex>` with a PNG or JPEG | Adds a picture to the room under the hex SHA-256 of its bytes, before the change that shows it; refused with 400 for a wrong name, type or hash, and with 413 above 4 MB or when the room's pictures would pass 100 MB |
+| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>&version=5` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left`, and `outdated` when a newer malzeit joins, after which the stream ends. For [pictures of the board](docs/adr/6HZYZN9P-an-agent-sees-a-picture-of-the-board-that-an-open.md): `draw` asks a page that joined with `&draws=1` for one, `picture` brings it to whoever asked, or says why there is none, and `looked` tells the others |
+| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "version": 5, "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order, and those for a picture of the board: `look` asks for one, `drawn` is a page's answer to `draw`; 403 from someone not in the room, 413 for a change or a board above the limits, 429 when too many pictures are asked for |
+| `PUT /api/rooms/<uuid>/pictures/<hex>` with a PNG or JPEG | Adds a picture to the room under the hex SHA-256 of its bytes, before the change that shows it; refused with 400 for a wrong name, type or hash, and with 413 above 4 MB, for more than 16 million pixels, or when the room's pictures would pass 100 MB |
 | `GET /api/rooms/<uuid>/pictures/<hex>` | The picture's bytes, which never change |
-| `GET /api/addresses` | The links for colleagues the server printed at start |
+| `POST /api/rooms/<uuid>/short-link` with `{"link": "<the room's link>"}` | The room's short link, as `{"link": "https://is.gd/…"}`, with `null` when is.gd gives none; 404 on a server without [short links](#short-links-for-a-demo) |
+| `GET /api/addresses` | The addresses for colleagues as `{"links": [...]}`, in the order of the start output, but looked up again for each request |
 
 Objects travel as a `.malzeit` file holds them: a stroke's `points` is compact text
 ([ADR-6HRH9JCS](docs/adr/6HRH9JCS-pen-strokes-are-stored-as-rounded-steps-in-a.md)), which
@@ -702,6 +710,7 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `testdata/rooms/` | Cases for the rules of a room as JSON: changes with the board they end with, and messages the server takes or refuses. The server's tests and the browser's run them, and those of the agent's tool run the changes |
 | `docs/vision.md` | The product: the problem, the users, the first and second version, open questions |
 | `docs/missing-features.md` | What malzeit lacks compared with Miro, Figma and Excalidraw, and what it should get |
+| `docs/glossary.md` | The official names of the things in malzeit |
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |

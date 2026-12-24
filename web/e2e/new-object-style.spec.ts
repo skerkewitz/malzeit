@@ -99,3 +99,26 @@ test("A size for a recognized box: 36 picked for the shape tool, drawn with the 
   expect(await board.ids()).toHaveLength(2);
   expect(await last(board)).toMatchObject({ type: "shape", shape: "rect", textSize: 36 });
 });
+
+test("choosing Line or Arrow sets the heads back and keeps the text size of new connectors", { tag: "@regression" }, async ({ board }) => {
+  await board.press("a");
+  await size(board, 36).click();
+  await board.style("End: No head").click();
+  let y = 150;
+  const draw = async () => {
+    y += 80;
+    await board.drag([[200, y], [500, y]]);
+    const { startHead, endHead, textSize } = await last(board);
+    return [startHead ?? "none", endHead ?? "none", textSize];
+  };
+  // The heads that were picked hold for one connector after the other.
+  expect(await draw()).toEqual(["none", "none", 36]);
+  expect(await draw()).toEqual(["none", "none", 36]);
+  await board.press("a");
+  expect(await draw()).toEqual(["none", "arrow", 36]);
+  await board.style("Start: Filled circle").click();
+  expect(await draw()).toEqual(["circle", "arrow", 36]);
+  await board.press("l");
+  await expect(size(board, 36)).toHaveAttribute("aria-pressed", "true");
+  expect(await draw()).toEqual(["none", "none", 36]);
+});

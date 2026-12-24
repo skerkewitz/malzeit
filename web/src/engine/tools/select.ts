@@ -316,7 +316,7 @@ export class SelectTool implements Tool {
         if (drag.target.kind === "link") this.ctx.openLink(drag.target.href);
         else {
           this.ticked = true;
-          this.ctx.tick(drag.target.id, drag.target.line);
+          this.ctx.tick(drag.target.id, drag.target.line, drag.target.place);
         }
         return;
       case "elbow":
@@ -841,9 +841,8 @@ export class SelectTool implements Tool {
       for (const formatted of definitionOf(o).formatted?.(o, this.ctx.measure) ?? []) {
         const link = linkAt(formatted, p.x, p.y);
         if (link) return { kind: "link", ...link };
-        // A tick is a line of the property `text`, and a connector has three texts (ADR-6HXBF8E1).
-        const check = o.type === "connector" ? null : checkAt(formatted, p.x, p.y);
-        if (check) return { kind: "check", id: o.id, ...check };
+        const check = checkAt(formatted, p.x, p.y);
+        if (check) return { kind: "check", id: o.id, place: formatted.place ?? "text", ...check };
       }
       return null;
     };
@@ -874,26 +873,32 @@ export class SelectTool implements Tool {
     if (line) {
       const handles = connectorHandles(line, board.objects, measure, zoom);
       const seen = endHandles(line, board.objects, measure, zoom);
+      // The nearest in reach is taken, of two as near the first of these.
+      let least = Infinity;
+      let taken: (() => Drag) | null = null;
+      const offer = (at: Point, reach: number, drag: () => Drag) => {
+        const distance = this.distance(p, at);
+        if (distance <= reach && distance < least) [least, taken] = [distance, drag];
+      };
       for (const which of [2, 1] as const) {
         const end = which === 1 ? { x: line.x1, y: line.y1 } : { x: line.x2, y: line.y2 };
         const at = seen[which - 1];
         // From where the line is seen to end, the end itself comes to the pointer.
         const start = { x: p.x + end.x - at.x, y: p.y + end.y - at.y };
-        // Another handle that is nearer goes first, as on a short arrow.
-        const distance = this.distance(p, at);
-        const nearer = [...handles.points, ...handles.segments, ...handles.elbow].some((h) => near(h.shown) && this.distance(p, h.shown) < distance);
-        if (distance <= END_REACH && !nearer) return { kind: "end", pressed: p, start, original: line, which, shift, last: p, ending: null, moved: false };
+        offer(at, END_REACH, () => ({ kind: "end", pressed: p, start, original: line, which, shift, last: p, ending: null, moved: false }));
       }
-      const index = handles.points.findIndex((h) => near(h.shown));
-      if (index >= 0) return { kind: "point", start: p, original: line, shaped: line, index, grab: { x: handles.points[index].x, y: handles.points[index].y }, adds: false, moved: false };
-      const segment = handles.segments.find((h) => near(h.shown));
-      if (segment) {
-        // The point is added only once the handle is dragged.
-        const added = withPointAdded(line, segment.segment, 0.5, segment);
-        return { kind: "point", start: p, original: line, shaped: added.connector, index: added.index, grab: { x: segment.x, y: segment.y }, adds: true, moved: false };
+      handles.points.forEach(({ x, y, shown }, index) =>
+        offer(shown, HANDLE_REACH, () => ({ kind: "point", start: p, original: line, shaped: line, index, grab: { x, y }, adds: false, moved: false })),
+      );
+      for (const segment of handles.segments) {
+        offer(segment.shown, HANDLE_REACH, () => {
+          // The point is added only once the handle is dragged.
+          const added = withPointAdded(line, segment.segment, 0.5, segment);
+          return { kind: "point", start: p, original: line, shaped: added.connector, index: added.index, grab: { x: segment.x, y: segment.y }, adds: true, moved: false };
+        });
       }
-      const elbow = handles.elbow.find((h) => near(h.shown));
-      return elbow ? { kind: "elbow", start: p, original: line, handle: elbow, moved: false } : null;
+      for (const handle of handles.elbow) offer(handle.shown, HANDLE_REACH, () => ({ kind: "elbow", start: p, original: line, handle, moved: false }));
+      return (taken as (() => Drag) | null)?.() ?? null;
     }
     const groups = new Groups(board.objects);
     const box = boundsOf(selectedObjects(board.objects, selection), measure);
@@ -947,11 +952,13 @@ export class SelectTool implements Tool {
     return line?.id === id ? (this.labelDrag(start, line) ?? this.reshapeDrag(start, line)) : null;
   }
 
-  /** The drag that slides the text on the line of `line` pressed at `start`; null when `start`
-   * is not on the text. */
+  /** The drag that slides the text on the line of `line` pressed at `start`. A text at an end does not
+   * slide: it holds a line that sticks where it is, and moves a free one (connector-text
+   * spec, "A drag on a text at an end"). Null when the drag is one of the line. */
   private labelDrag(start: Point, line: ConnectorObject): Drag | null {
     const label = labelAt(line, start, this.ctx.measure);
-    if (label?.place !== "text") return null;
+    if (!label) return null;
+    if (label.place !== "text") return line.start || line.end ? { kind: "swallowed" } : null;
     const { x, y, w, h } = label.box;
     return { kind: "label", start, original: line, at: { x: x + w / 2, y: y + h / 2 } };
   }
@@ -985,13 +992,10 @@ export class SelectTool implements Tool {
   /** Removes the control point of the single selected connector at `p`, if there is one, as one
    * step. */
   private removePointAt(p: Point): boolean {
-    const { board, selection, measure } = this.ctx;
-    const line = singleLine(board.objects, selection);
-    if (!line) return false;
-    const index = connectorHandles(line, board.objects, measure, this.ctx.view().zoom).points.findIndex((q) => this.distance(p, q.shown) <= HANDLE_REACH);
-    if (index < 0) return false;
-    this.put([withPointRemoved(line, index)], false);
-    this.recordChanges([line]);
+    const drag = this.handleAt(p, false);
+    if (drag?.kind !== "point" || drag.adds) return false;
+    this.put([withPointRemoved(drag.original, drag.index)], false);
+    this.recordChanges([drag.original]);
     return true;
   }
 

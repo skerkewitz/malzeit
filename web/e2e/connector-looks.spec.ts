@@ -177,7 +177,7 @@ test("The place it sticks to stays: a taller box keeps where the arrow aims, and
   expect(await board.ink(450, 237.5, 2)).toBe(0);
 });
 
-test("Heads for the selection: a start head picked for an arrow and a rectangle goes to the arrow and to new connectors", async ({ board }) => {
+test("Heads for the selection: a start head picked for an arrow and a rectangle goes to the arrow, and the next arrow has none again", async ({ board }) => {
   await rect(board, 600, 200, 800, 300);
   const c = await connector(board, 200, 400, 500, 400);
   await board.press("v");
@@ -187,7 +187,9 @@ test("Heads for the selection: a start head picked for an arrow and a rectangle 
   expect(await at(board, c.id)).toMatchObject({ startHead: "circle", endHead: "arrow" });
   expect(await at(board, r)).not.toHaveProperty("startHead");
   await board.press("Escape");
-  expect(await connector(board, 200, 600, 500, 600)).toMatchObject({ startHead: "circle" });
+  const next = await connector(board, 200, 600, 500, 600);
+  expect(next).toMatchObject({ endHead: "arrow" });
+  expect(next).not.toHaveProperty("startHead");
 });
 
 test("Style for new connectors: elbow and dashed picked with the connector tool give a dashed elbow", async ({ board }) => {
