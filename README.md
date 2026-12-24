@@ -162,6 +162,9 @@ that is moved or resized, and lets go when the end is dragged off it or the line
 other objects but without it. Dragging a stuck line or arrow on its own bends it instead of
 moving it, so a slip of the mouse never tears it off.
 
+The arrow keys move the selected objects by one unit, with Shift by ten, without snapping. Presses that follow each other are one change for Ctrl+Z. A stuck line or
+arrow on its own stays, and so do locked objects.
+
 A text is as wide as its longest line until it gets a width: drag the left or right side of a single
 selected text, or type the width in the inspector. Its lines then wrap there, at the same text size,
 and the text grows downwards. A double-click on the side, or the button beside Width in the

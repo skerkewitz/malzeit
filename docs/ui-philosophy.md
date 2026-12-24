@@ -151,7 +151,8 @@ covers the line being written, and marks no name in advance, so that Enter does 
 What the board cannot take is said below the text at once and never stops anybody from closing the editor: the text is there again when
 it opens next, with a button to discard it (ADR-6J37SAJG).
 While something is
-drawn, moved, written or the board is panned, the quick bar hides. The quick bar shows only with
+drawn, moved, written or the board is panned, the quick bar hides. When the arrow keys move the selection, no pointer runs into the bar,
+so it goes along and does not flicker at each press. The quick bar shows only with
 Select and Lasso, which have no row, so it never ends up under the active tool's row.
 
 **The controls keep clear of each other.** No control lies over another one, since what is covered can be neither

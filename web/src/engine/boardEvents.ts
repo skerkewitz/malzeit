@@ -8,6 +8,14 @@ export function notForBoard(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement && !["range", "checkbox", "radio", "button"].includes(target.type);
 }
 
+/** Whether an arrow key pressed at `target` is for a control or an open menu, and does not move the selection
+ * (move-and-resize spec, "Move with the arrow keys"). */
+export function keepsArrows(target: EventTarget | null): boolean {
+  if (target instanceof Element && target.closest("a, button, input, select, textarea, [tabindex]")) return true;
+  // A menu opened with the mouse leaves the focus where it was.
+  return document.querySelector('[role="menu"]') !== null;
+}
+
 /** Whether `focused` takes what the user types: a field, a dialog, or an editor on the board such as the
  * mind map's (ADR-6HX1JT4X). */
 export function takesTyping(focused: Element | null): boolean {

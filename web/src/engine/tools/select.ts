@@ -3,7 +3,8 @@
 import type { Change, Op } from "../board";
 import { elbowSegmentAt, elbowSegmentLinesUp, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
 import { labelAt, placeToWrite, withTextAt } from "../connectorText";
-import { bindTo, followUps, heldOutside, outlinesIn, withBinding } from "../connectors";
+import { bindTo, followUps, outlinesIn, withBinding } from "../connectors";
+import { movedBy, scaledBy } from "../dragged";
 import { normaliseBox } from "../geometry";
 import { heldAfter, innerFrames, isFrame, joins, uncovered } from "../frames";
 import { withContents } from "../frameTree";
@@ -12,14 +13,12 @@ import { hiddenByFrames } from "../hidden";
 import { hits, insideShape } from "../hit";
 import { definitionOf, keepsRatio } from "../objects";
 import { onTitle } from "../objects/frame";
-import { windowed } from "../objects/image";
 import { checkAt, linkAt } from "../richText";
 import { cornerPoints, MIN_CORNERS, nearestOnOutline, polygonThrough, withCornerAdded } from "../polygon";
 import { grown } from "../shapes";
 import { textWidthOf, withTextWidth } from "../textObject";
 import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, withGridAround, type Guide, type SnapTargets } from "../snap";
-import { placed } from "../box";
-import { boundsOf, insideBox, insideLoop, pointInLoop, scalingAbout, transform, translation, type Box } from "../transform";
+import { boundsOf, insideBox, insideLoop, pointInLoop, scalingAbout, type Box } from "../transform";
 import type { BoardObject, ConnectorObject, FrameObject, ShapeObject, TextObject, TextPlace } from "../types";
 import { cornerCursor, Cropping, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
@@ -46,6 +45,8 @@ type Drag =
   | { kind: "pressed"; start: Point; id: string; unit: ReadonlySet<string>; wasSelected: boolean }
   /** `around` in a move and a resize: `targets` with the grid that counts for frames where they are now. */
   | { kind: "move"; start: Point; originals: BoardObject[]; targets: SnapTargets; around: SnapTargets }
+  /** The arrow keys move `originals`, the objects of `selected` with what its frames hold, by (dx, dy) so far. */
+  | { kind: "nudge"; selected: ReadonlySet<string>; originals: BoardObject[]; dx: number; dy: number }
   | { kind: "resize"; around: SnapTargets; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; targets: SnapTargets; keepRatio: boolean; shift: boolean; last: Point }
   /** A side of a text's frame, which sets its width; nothing changes until the pointer has `moved` past
    * a click. */
@@ -382,18 +383,6 @@ export class SelectTool implements Tool {
     return this.drag.kind !== "swallowed" && this.drag.kind !== "target";
   }
 
-  /** `o` without the bindings to objects that do not move with the selection (connectors spec,
-   * "Unstick"). */
-  private unbindOutside(o: BoardObject, moving: ReadonlySet<string> = this.ctx.selection): BoardObject {
-    if (o.type !== "connector") return o;
-    let next = o;
-    for (const which of ["start", "end"] as const) {
-      const binding = next[which];
-      if (binding && !moving.has(binding.id)) next = withBinding(next, which, null);
-    }
-    return next;
-  }
-
   preview(c: CanvasRenderingContext2D): void {
     const drag = this.drag;
     const px = 1 / this.ctx.view().zoom;
@@ -464,6 +453,8 @@ export class SelectTool implements Tool {
         return [];
       case "move":
         return snapHints(drag.around, at);
+      case "nudge":
+        return [{ keys: ["shift"], does: "steps of 10" }];
       case "resize":
         return [...(drag.keepRatio ? [] : [{ keys: ["shift"], does: "keep the proportions" } satisfies KeyHint]), ...snapHints(drag.around, at)];
       case "side":
@@ -592,7 +583,7 @@ export class SelectTool implements Tool {
   private dragCursor(): string | null {
     const { drag } = this;
     if (drag.kind === "dot") return this.connecting.drawing() ? "crosshair" : "pointer";
-    if (drag.kind === "none" || drag.kind === "swallowed" || drag.kind === "pressed" || drag.kind === "target" || drag.kind === "box" || drag.kind === "lasso") return null;
+    if (drag.kind === "none" || drag.kind === "swallowed" || drag.kind === "pressed" || drag.kind === "nudge" || drag.kind === "target" || drag.kind === "box" || drag.kind === "lasso") return null;
     return this.cursorOfDrag(drag, true);
   }
 
@@ -764,6 +755,7 @@ export class SelectTool implements Tool {
   }
 
   finish(): void {
+    this.endNudge();
     this.connecting.choose(null);
     this.endCrop();
     const writing = this.writing;
@@ -1134,13 +1126,45 @@ export class SelectTool implements Tool {
         dy += by.y;
       }
     }
-    const t = translation(dx, dy);
-    const ids = new Set(drag.originals.map((o) => o.id));
-    // What goes along with a frame was not picked itself, so its ends hold on to what stays.
-    const { selection } = this.ctx;
-    this.put(drag.originals.map((o) => (selection.has(o.id) ? this.unbindOutside(transform(o, t), ids) : heldOutside(o, transform(o, t), ids))));
+    this.put(movedBy(drag.originals, this.ctx.selection, dx, dy));
     this.showGuides(picked, drag.around);
     this.showEntered(drag.originals);
+  }
+
+  /** Moves the selection by (dx, dy) for a press of an arrow key (move-and-resize spec, "Move with the arrow
+   * keys"). The presses up to `endNudge` are one move, as a drag is, so that the frame things go into is decided
+   * at its end. False when nothing can move: a locked object, or a connector alone with an end that sticks. */
+  nudge(dx: number, dy: number): boolean {
+    const { board, selection } = this.ctx;
+    const selected = new Groups(board.objects).free(selection);
+    // Someone locked or removed a part of what moved so far.
+    if (this.drag.kind === "nudge" && !sameIds(this.drag.selected, selected)) this.endNudge();
+    if (this.drag.kind === "none") {
+      const line = singleLine(board.objects, selected);
+      if (!selected.size || line?.start || line?.end) return false;
+      this.drag = { kind: "nudge", selected, originals: this.originalsOf(withContents(board.objects, selected)), dx: 0, dy: 0 };
+    }
+    const { drag } = this;
+    if (drag.kind !== "nudge") return false;
+    drag.dx += dx;
+    drag.dy += dy;
+    this.put(movedBy(drag.originals, drag.selected, drag.dx, drag.dy));
+    this.showEntered(drag.originals);
+    return true;
+  }
+
+  nudging(): boolean {
+    return this.drag.kind === "nudge";
+  }
+
+  /** Records what the arrow keys moved, as one step. */
+  endNudge(): void {
+    const { drag } = this;
+    if (drag.kind !== "nudge") return;
+    this.drag = { kind: "none" };
+    this.entered = [];
+    this.landing = new Map();
+    this.recordChanges(drag.originals);
   }
 
   /** Shows the frames that `originals` would go into if they were let go here. */
@@ -1211,12 +1235,7 @@ export class SelectTool implements Tool {
         if (next.length) sx = sy = next[0];
       }
     }
-    const t = scalingAbout(anchor.x, anchor.y, sx, sy);
-    // A shape that grows stays as tall as its text needs (shape-text spec); a cropped image alone
-    // is a window, its picture stays where it is (images spec).
-    const alone = drag.originals.length === 1;
-    const resized = (o: BoardObject) => (alone && o.type === "image" && o.fit === "crop" ? windowed(o, placed(o, t)) : transform(o, t));
-    this.put(drag.originals.map((o) => this.unbindOutside(resized(o))).map((o) => (o.type === "shape" ? grown(o, this.ctx.measure) : o)));
+    this.put(scaledBy(drag.originals, scalingAbout(anchor.x, anchor.y, sx, sy), this.ctx.measure));
     this.showGuides(drag.originals, drag.around);
     this.showHeld(drag.originals);
   }
@@ -1265,6 +1284,10 @@ export class SelectTool implements Tool {
     if (items.length) this.ctx.record({ kind: "update", items });
     this.ctx.previewChanged();
   }
+}
+
+function sameIds(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  return a.size === b.size && [...a].every((id) => b.has(id));
 }
 
 function boxBetween(a: Point, b: Point): Box {
