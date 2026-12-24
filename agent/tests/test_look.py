@@ -94,6 +94,19 @@ class LookTest(RoomCase):
         self.assertIn("above 0", self.refused("look", "--area", "nan", "0", "5", "5"))
         self.assertEqual(len(self.questions), 3)
 
+    def test_a_frame_by_the_name_the_agent_gave_it(self):
+        self.page()
+        self.start().stdout.readline()
+        lane = self.ok("change", "-", stdin=[{"add": {"id": "lane", "type": "frame", "name": "Checkout", "x": 0, "y": 0, "w": 300, "h": 200}}])["added"]["lane"]
+        self.ok("look", "--frame", "lane")
+        self.assertEqual(self.questions[-1]["frame"], lane)
+        self.ok("undo")
+        self.assertIn("no longer on the board", self.refused("look", "--frame", "lane"))
+        # A title still counts when the agent's own frame of that name is gone.
+        self.stefan({"add": {"id": "f-one", "type": "frame", "name": "lane", "x": 0, "y": 0, "w": 300, "h": 200}})
+        self.ok("look", "--frame", "lane")
+        self.assertEqual(self.questions[-1]["frame"], "f-one")
+
     def test_an_image_that_is_missing(self):
         self.page(missing=1)
         self.start().stdout.readline()

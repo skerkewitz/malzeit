@@ -119,13 +119,29 @@ function exitDistance(x: number, y: number, d: Vec, loop: number[] | null): numb
 /** Whether an end bound at `b` sticks to the centre of its target. */
 const isCentre = (b: Binding) => Math.abs(b.fx - 0.5) < 1e-6 && Math.abs(b.fy - 0.5) < 1e-6;
 
-/** The outline whose inside an elbow has to get out of at an end: a frame's is no obstacle. */
-const solid = (outlines: Outlines, which: "start" | "end") => (outlines.open?.[which] ? null : outlines[which]);
+type Which = "start" | "end";
+
+/** Whether the end `which` is drawn at the very place it sticks to (ADR-6J0Y2S6V). An end at a frame is on
+ * its edge in any case. */
+const isExact = (o: ConnectorObject, which: Which, outlines: Outlines) => Boolean(o[which]?.exact && !outlines.open?.[which]);
+
+/** Whether `o` stays inside the object its exact end `which` sticks to, such as an arrow within a
+ * screenshot: the other end is in its box as well. */
+function staysInside(o: ConnectorObject, which: Which, outlines: Outlines): boolean {
+  const loop = outlines[which];
+  if (!loop || !isExact(o, which, outlines)) return false;
+  return which === "start" ? isWithin(o.x2, o.y2, loop) : isWithin(o.x1, o.y1, loop);
+}
+
+/** The outline whose inside an elbow has to get out of at an end: a frame's is no obstacle, nor is that
+ * of an object the elbow stays inside. */
+const solid = (o: ConnectorObject, outlines: Outlines, which: Which) => (outlines.open?.[which] || staysInside(o, which, outlines) ? null : outlines[which]);
 
 /** The side an elbow leaves its target by at an end that sticks to it, null for a free end. At the
  * edge of a frame it is inwards when the other end is inside the frame. From
  * the centre, which is as far from every side, it is the one that faces the other end: with the
- * more room between the outline and that end. */
+ * more room between the outline and that end. One that stays inside the object just goes towards the
+ * other end. */
 function leaving(o: ConnectorObject, which: "start" | "end", outlines: Outlines): Vec | null {
   const binding = o[which];
   if (!binding) return null;
@@ -135,6 +151,7 @@ function leaving(o: ConnectorObject, which: "start" | "end", outlines: Outlines)
     const side = sideOf(binding);
     return isWithin(tx, ty, loop) ? { x: -side.x || 0, y: -side.y || 0 } : side;
   }
+  if (staysInside(o, which, outlines)) return dominant(tx - x, ty - y);
   if (!isCentre(binding)) return sideOf(binding);
   const across = { x: Math.sign(tx - x) || 1, y: 0 };
   const along = { x: 0, y: Math.sign(ty - y) || 1 };
@@ -143,9 +160,10 @@ function leaving(o: ConnectorObject, which: "start" | "end", outlines: Outlines)
 }
 
 /** How far the tip of a head keeps from the middle of its target's outline, so that its painted
- * end just touches the outline's outer edge; 0 for an end without a head, which joins the outline. */
+ * end just touches the outline's outer edge; 0 for an end without a head, which joins the outline, and for
+ * one that is drawn at its place. */
 function gapOf(o: ConnectorObject, which: "start" | "end", outlines: Outlines): number {
-  return headsOf(o)[which] === "none" ? 0 : (o.width + (outlines.widths?.[which] ?? 0)) / 2;
+  return headsOf(o)[which] === "none" || isExact(o, which, outlines) ? 0 : (o.width + (outlines.widths?.[which] ?? 0)) / 2;
 }
 
 /** `least`, or more for a head that ends farther from the outline, so that an elbow turns only
@@ -188,7 +206,7 @@ function exitOf(o: ConnectorObject, which: "start" | "end", outlines: Outlines):
   const d = leaving(o, which, outlines);
   if (!d) return null;
   const [x, y] = which === "start" ? [o.x1, o.y1] : [o.x2, o.y2];
-  return { d, axis: d.x !== 0 ? "x" : "y", out: exitDistance(x, y, d, solid(outlines, which)) };
+  return { d, axis: d.x !== 0 ? "x" : "y", out: exitDistance(x, y, d, solid(o, outlines, which)) };
 }
 
 /** The point of an elbow with legs at one end and those that lead from there to the leg next to
@@ -234,8 +252,8 @@ function elbow(o: ConnectorObject, outlines: Outlines): Elbow {
   const dy = o.y2 - o.y1;
   const d1 = leaving(o, "start", outlines) ?? dominant(dx, dy);
   const d2 = leaving(o, "end", outlines) ?? dominant(-dx, -dy);
-  const s1 = o.start ? exitDistance(o.x1, o.y1, d1, solid(outlines, "start")) + beyondTip(ELBOW_STUB, gapOf(o, "start", outlines)) : 0;
-  const s2 = o.end ? exitDistance(o.x2, o.y2, d2, solid(outlines, "end")) + beyondTip(ELBOW_STUB, gapOf(o, "end", outlines)) : 0;
+  const s1 = o.start ? exitDistance(o.x1, o.y1, d1, solid(o, outlines, "start")) + beyondTip(ELBOW_STUB, gapOf(o, "start", outlines)) : 0;
+  const s2 = o.end ? exitDistance(o.x2, o.y2, d2, solid(o, outlines, "end")) + beyondTip(ELBOW_STUB, gapOf(o, "end", outlines)) : 0;
   const a = { x: o.x1 + d1.x * s1, y: o.y1 + d1.y * s1 };
   const b = { x: o.x2 + d2.x * s2, y: o.y2 + d2.y * s2 };
   const bend = o.bend ?? 0;
@@ -420,10 +438,10 @@ function clearOf(points: number[], loop: number[], gap: number, open: boolean): 
 /** `points`, a way or a part of it that begins at the start of `o`, as drawn from there: from where
  * it leaves the outline of the object it sticks to and is as far away as its head needs. Where there
  * is no room for that, or the way comes through the object to an end on its far side, it is only cut
- * at the outline. The end at a frame is on its edge already. */
+ * at the outline. The end at a frame is on its edge already, and one drawn at its place is not cut. */
 function cutAt(o: ConnectorObject, which: "start" | "end", points: number[], outlines: Outlines): number[] {
   const loop = outlines[which];
-  if (!o[which] || !loop || loop.length < 6) return points;
+  if (!o[which] || !loop || loop.length < 6 || isExact(o, which, outlines)) return points;
   const open = outlines.open?.[which] ?? false;
   const gap = gapOf(o, which, outlines);
   const cut = open ? points : leavingAt(points, loop);
@@ -554,7 +572,8 @@ export interface ConnectorGeometry {
   path: number[];
   /** Every point of the line and its heads, for bounds and hit tests. */
   outline: number[];
-  /** The outlines of the objects its ends stick to, which its texts keep clear of. */
+  /** The outlines of the objects its ends stick to, which its texts keep clear of; `open` also where an
+   * end is drawn inside, as its text then belongs there too. */
   outlines: Outlines;
 }
 
@@ -578,7 +597,8 @@ export function connectorGeometry(o: ConnectorObject, outlines: Outlines = NO_OU
   const endDepth = headDepth(shapes.end, o.width);
   if (startDepth) line = shortenStart(line, startDepth);
   if (endDepth) line = reversed(shortenStart(reversed(line), endDepth));
-  return { line, heads, path, outline: [...path, ...heads.flatMap((h) => h.points)], outlines };
+  const open = { start: outlines.open?.start || isExact(o, "start", outlines), end: outlines.open?.end || isExact(o, "end", outlines) };
+  return { line, heads, path, outline: [...path, ...heads.flatMap((h) => h.points)], outlines: { ...outlines, open } };
 }
 
 /** The geometry each board derived for its connectors, with their targets' outlines. */
@@ -715,6 +735,12 @@ function stubLeg(o: ConnectorObject, which: "start" | "end", handle: ElbowHandle
   const p = which === "start" ? { x: o.x1, y: o.y1 } : { x: o.x2, y: o.y2 };
   const s = exit.out + Math.min(Math.max(handle.length / 2, LEG_CLEARANCE), ELBOW_STUB);
   return { axis: exit.axis, t: which === "start" ? 0 : 1, place: p[exit.axis] + exit.d[exit.axis] * s };
+}
+
+/** Whether the segment `handle` of the elbow `o` has a parallel neighbour to line up with while it is moved; the
+ * middle one of three has none. */
+export function elbowSegmentLinesUp(o: ConnectorObject, handle: ElbowHandle, outlines: Outlines = NO_OUTLINES): boolean {
+  return handle.adds || !elbow(o, outlines).middle;
 }
 
 /** The elbow `o` with its segment `segment` moved across to `place`, the other segments as they

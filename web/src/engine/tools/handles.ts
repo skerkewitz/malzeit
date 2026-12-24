@@ -4,14 +4,17 @@ import { connectorTexts, inBox } from "../connectorText";
 import { connectorGeometry, controlPoints, elbowHandles, segmentHandles, type ElbowHandle, type SegmentHandle } from "../connectorPath";
 import { outlinesIn } from "../connectors";
 import { Groups } from "../groups";
+import { cornerPoints, MAX_CORNERS } from "../polygon";
 import type { Measure } from "../text";
 import { boundsOf, outlinePoints, type Box } from "../transform";
-import type { BoardObject, ConnectorObject } from "../types";
+import type { BoardObject, ConnectorObject, ShapeObject, TextObject } from "../types";
 import type { Point } from "./tool";
 
 export const SELECTION_COLOR = "#1971c2";
 /** Gap between an object and its frame. */
 export const FRAME_GAP = 4;
+/** The same for a single polygon, so that the handles of its frame are clear of those on its corners. */
+const POLYGON_GAP = 12;
 export const HANDLE_SIZE = 8;
 /** How many screen pixels further out the handle under the pointer reaches. */
 const HOT_GROWS = 2;
@@ -21,8 +24,8 @@ export const HANDLE_REACH = 6;
 export const END_REACH = 12;
 /** The smallest side a resized selection, or a cropped picture, keeps, in screen pixels. */
 export const MIN_SIZE = 8;
-/** The shortest drawn segment of a connector that shows a segment handle (move-and-resize
- * spec, "Where a connector's handles sit"). */
+/** The shortest drawn segment of a connector, or side of a polygon, that shows a handle in its middle
+ * (move-and-resize spec, "Where a connector's handles sit" and "Shape a polygon by its corners"). */
 export const MIN_SEGMENT_HANDLE = 32;
 
 /** A handle, and where it shows: at its place, or just below the text that covers that
@@ -75,6 +78,46 @@ export function singleLine(objects: BoardObject[], selection: ReadonlySet<string
   return only?.type === "connector" && !only.locked ? only : null;
 }
 
+/** The side of a text's frame that sets its width. */
+export type TextSide = "left" | "right";
+/** The lowest frame, in screen pixels, that has handles at its sides: they stay clear of the corners'. */
+const MIN_SIDE = 4 * HANDLE_REACH;
+
+/** The sides of the frame that set the width of the only selected object, when that is a text that is not
+ * locked (move-and-resize spec, "The sides of a text"): each as the middle of its line; none on a frame too
+ * low for them. */
+export function textSides(objects: BoardObject[], selection: Set<string>, measure: Measure, zoom: number): { text: TextObject; height: number; sides: Record<TextSide, Point> } | null {
+  if (selection.size !== 1) return null;
+  const text = objects.find((o) => selection.has(o.id));
+  const frame = text?.type === "text" && !text.locked && selectionFrame(objects, selection, measure, zoom);
+  if (!frame || frame.h * zoom < MIN_SIDE) return null;
+  const y = frame.y + frame.h / 2;
+  return { text, height: frame.h, sides: { left: { x: frame.x, y }, right: { x: frame.x + frame.w, y } } };
+}
+
+/** The selected polygon when it is the only selected object and not locked, else null. */
+export function singlePolygon(objects: BoardObject[], selection: ReadonlySet<string>): ShapeObject | null {
+  if (selection.size !== 1) return null;
+  const only = objects.find((o) => selection.has(o.id));
+  return only?.type === "shape" && only.shape === "polygon" && !new Groups(objects).locked(only.id) ? only : null;
+}
+
+/** The handles of a polygon besides those of its frame: on its corners, and in the middle of each side
+ * that is long enough, where a drag adds a corner after the corner `side`. */
+export function polygonHandles(o: ShapeObject, zoom: number): { corners: Point[]; sides: (Point & { side: number })[] } {
+  const corners = cornerPoints(o);
+  const sides = corners.flatMap((a, side) => {
+    const b = corners[(side + 1) % corners.length];
+    return Math.hypot(b.x - a.x, b.y - a.y) * zoom >= MIN_SEGMENT_HANDLE ? [{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, side }] : [];
+  });
+  return { corners, sides: corners.length < MAX_CORNERS ? sides : [] };
+}
+
+/** The gap between what is selected and its frame, in screen pixels. */
+export function frameGap(objects: BoardObject[], selection: ReadonlySet<string>): number {
+  return singlePolygon(objects, selection) ? POLYGON_GAP : FRAME_GAP;
+}
+
 /** `box` widened by `gap` screen pixels on every side. */
 export function widen(box: Box, gap: number, zoom: number): Box {
   const g = gap / zoom;
@@ -86,7 +129,7 @@ export function widen(box: Box, gap: number, zoom: number): Box {
 export function selectionFrame(objects: BoardObject[], selection: Set<string>, measure: Measure, zoom: number): Box | null {
   if (singleLine(objects, selection)) return null;
   const box = boundsOf(selectedObjects(objects, selection), measure);
-  return box && widen(box, FRAME_GAP, zoom);
+  return box && widen(box, frameGap(objects, selection), zoom);
 }
 
 /** The corners of a box, clockwise from the top left. */
@@ -115,6 +158,17 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
     ctx.fill();
     ctx.stroke();
   };
+  /** Small and light, for what adds a point: unlike the ends of a line and the points. */
+  const addsHandle = (p: Point) => handle(p, HANDLE_SIZE / 2 - 1, "#d0ebff", (r) => ctx.arc(p.x, p.y, r, 0, Math.PI * 2));
+  /** A small diamond, for a point that only moves. */
+  const pointHandle = (p: Point) =>
+    handle(p, HANDLE_SIZE / 2 + 1, "#fff", (r) => {
+      ctx.moveTo(p.x, p.y - r);
+      ctx.lineTo(p.x + r, p.y);
+      ctx.lineTo(p.x, p.y + r);
+      ctx.lineTo(p.x - r, p.y);
+      ctx.closePath();
+    });
   const groups = new Groups(objects);
   const boxOf = (ids: ReadonlySet<string>) => boundsOf(objects.filter((o) => ids.has(o.id)), measure);
   const dashed = (box: Box | null, gap: number) => {
@@ -145,21 +199,9 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
       handle(h, HANDLE_SIZE / 2, "#fff", (r) => ctx.arc(h.x, h.y, r, 0, Math.PI * 2));
     });
     const handles = connectorHandles(line, objects, measure, zoom);
-    // Handles that add a point or segments: small and light, so they do not look like the ends
-    // or the points.
-    for (const { shown: h } of [...handles.segments, ...handles.elbow.filter((e) => e.adds)]) {
-      handle(h, HANDLE_SIZE / 2 - 1, "#d0ebff", (r) => ctx.arc(h.x, h.y, r, 0, Math.PI * 2));
-    }
-    // Control points and an elbow's inner segments, which only move: small diamonds.
-    for (const { shown: mid } of [...handles.points, ...handles.elbow.filter((e) => !e.adds)]) {
-      handle(mid, HANDLE_SIZE / 2 + 1, "#fff", (r) => {
-        ctx.moveTo(mid.x, mid.y - r);
-        ctx.lineTo(mid.x + r, mid.y);
-        ctx.lineTo(mid.x, mid.y + r);
-        ctx.lineTo(mid.x - r, mid.y);
-        ctx.closePath();
-      });
-    }
+    for (const { shown } of [...handles.segments, ...handles.elbow.filter((e) => e.adds)]) addsHandle(shown);
+    // Control points and an elbow's inner segments.
+    for (const { shown } of [...handles.points, ...handles.elbow.filter((e) => !e.adds)]) pointHandle(shown);
     ctx.restore();
     return;
   }
@@ -182,7 +224,14 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
       ctx.restore();
       return;
     }
-    for (const c of cornersOf(frame)) handle(c, HANDLE_SIZE / 2, "#fff", (r) => ctx.rect(c.x - r, c.y - r, 2 * r, 2 * r));
+    const sides = textSides(objects, selection, measure, zoom)?.sides;
+    for (const c of [...cornersOf(frame), ...(sides ? [sides.left, sides.right] : [])]) handle(c, HANDLE_SIZE / 2, "#fff", (r) => ctx.rect(c.x - r, c.y - r, 2 * r, 2 * r));
+    const polygon = singlePolygon(objects, selection);
+    if (polygon) {
+      const { corners, sides } = polygonHandles(polygon, zoom);
+      sides.forEach(addsHandle);
+      corners.forEach(pointHandle);
+    }
   }
   ctx.restore();
 }

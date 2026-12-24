@@ -190,3 +190,75 @@ mouse does before the release. A drag that starts on its text SHALL slide the te
 #### Scenario: A slip while selecting
 - **WHEN** an arrow runs between two rectangles and is not selected, and the user presses on it and moves 5 pixels before the release
 - **THEN** the arrow is selected and runs as before
+
+### Requirement: The sides of a text
+When a single text is selected, dragging the left or right side of its frame SHALL set its width (see "The width of a
+text" in `text-tool`): the opposite side stays, the text size stays, and the height follows from the lines. The side
+SHALL snap as a resized edge does (see `layout`), and the width SHALL NOT become less than the text size. A click on a
+side SHALL change nothing, and a double-click SHALL take the width away.
+
+#### Scenario: Make a caption narrower
+- **WHEN** a text without a width is selected and the user drags its right side to half its length
+- **THEN** its left side and its size are as before, its lines wrap at the new width, and Ctrl+Z makes it one line again
+
+#### Scenario: Drag the left side
+- **WHEN** a text with a width is selected and the user drags its left side 40 pixels to the left
+- **THEN** the text is 40 wider, and its right side is where it was
+
+#### Scenario: A side snaps
+- **WHEN** the user drags the right side of a text to 4 pixels short of the right edge of a rectangle below it
+- **THEN** the right edges are in line
+
+#### Scenario: Take the width away at a side
+- **WHEN** a text with a width is selected and the user double-clicks its right side
+- **THEN** the text has no width, its lines break only where typed, and it is not open for writing
+
+### Requirement: The width of a text at a corner
+Dragging a corner SHALL scale the width of a text with its size, so that the lines break where they did.
+
+#### Scenario: A corner scales the width
+- **WHEN** a text of size 24 with a width of 200 is selected and the user drags a corner until the selection is twice as wide
+- **THEN** the text has the size 48 and a width of 400, and its lines break where they did
+
+### Requirement: Shape a polygon by its corners
+When a single polygon is selected, dragging the handle on a corner SHALL move that corner, snapped as the corner of a
+drawn box unless Ctrl is held. Dragging the handle in the middle of a side SHALL make a new corner there that follows the
+pointer. A double-click on a corner SHALL remove it, unless only three are left, and SHALL never open the text. The other
+corners SHALL stay where they are, and the box SHALL fit the corners again.
+
+#### Scenario: Move a corner out of the box
+- **WHEN** a triangle with the corners (300, 500), (400, 300) and (500, 500) is selected and the user drags the corner on the right to (600, 560)
+- **THEN** its box is 300 wide and 260 high, and its other corners are where they were
+
+#### Scenario: Add a corner
+- **WHEN** a triangle is selected and the user drags the handle in the middle of its lower side 80 pixels down
+- **THEN** it has four corners, the new one 80 pixels below that side
+
+#### Scenario: Remove a corner
+- **WHEN** a polygon with four corners is selected and the user double-clicks one of them
+- **THEN** it has the other three, and no text is open
+
+#### Scenario: Three corners stay
+- **WHEN** a triangle is selected and the user double-clicks a corner
+- **THEN** it is unchanged, and no text is open
+
+#### Scenario: Resize a polygon
+- **WHEN** a triangle is selected and the user drags the lower right handle of its frame so that it is twice as wide
+- **THEN** its corners are twice as far apart from left to right and as high as before
+
+### Requirement: Where a polygon's handles sit
+A side shorter than 32 screen pixels, and any side of a polygon with 100 corners, SHALL have no handle in its middle. The
+frame of a polygon SHALL be further out than that of other objects, so that its handles are clear of the corners'.
+
+#### Scenario: Handles on a short side
+- **WHEN** a polygon with sides of 200, 200 and 20 pixels is selected
+- **THEN** the long sides have a handle in their middle and the short one has none
+
+### Requirement: Connectors at a polygon
+While a corner is moved, added or removed, an end of a connector stuck to the polygon SHALL stay at its place on the
+board as long as that is inside the outline, and else go to the nearest place on the outline. An end at the
+centre SHALL stay at the centre of the box. All SHALL still stick.
+
+#### Scenario: An arrow at a corner that moves away
+- **WHEN** an arrow ends on the right side of a polygon and the user drags the corner there 100 pixels to the left
+- **THEN** the arrow still sticks and ends on the new outline

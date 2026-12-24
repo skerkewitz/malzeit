@@ -16,6 +16,7 @@ about 95% of the time.
 |                   +---------------------+                    |  style    |
 |                      [ selection ]  [ popover ]              |  details  |
 |                                                              |  room     |
+|                   [ keys of the action ]                     |           |
 | [- 100% +] [undo redo]                                       |  hint     |
 +--------------------------------------------------------------+-----------+
 ```
@@ -25,7 +26,8 @@ about 95% of the time.
 **Show what will happen before it happens.** Where one action can have several outcomes, people see
 which one it will be before they press, drop or confirm, and need not try it and undo. Pointing at a dot
 beside a shape shows the copy a click would add; the object either end of an arrow would stick to is
-highlighted, and so are the frame a dragged object would go into and what a frame being drawn will hold; what the eraser would take is faint. The hint stands where the action is:
+highlighted, the line stops where it will after the release, with a ring around an end that goes to its place inside the object;
+the frame a dragged object would go into and what a frame being drawn will hold are highlighted too; what the eraser would take is faint. The hint stands where the action is:
 in the mouse pointer, on the handle, or as a faint picture of the result on the board. A tooltip
 explains more, but is not enough alone, since it comes late. A name says what an action reaches: Delete
 frame and contents, Lock group. While files are dragged over the page, a line beside the pointer says what the
@@ -37,7 +39,7 @@ the keys that are held, and "move" only where the whole object moves; the handle
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
 sits at the edge: zoom and undo at the bottom left, the inspector on the right. What is used a
 few times a session goes into the menu at the top left: open, save, export, a legend, a new board or room, and
-the help on what shapes mean.
+the help on what shapes mean. The switch for the key hints is there too.
 The version is the menu's last item, with the longer one on the server's page `/info`.
 
 **One button for a family of tools.** All shapes share one toolbar button with one key,
@@ -57,17 +59,17 @@ routes for new connectors and the words for arrows; the pen's six colours with a
 click picks, the chosen ones look pressed, and the row goes away with another tool. The small
 arrow beside the pen, shape and connector buttons picks the tool and so opens its row; it
 opens no menu. The row is a shortcut to the inspector's tool section, which stays the full
-view: both show the same style, and fills, outlines and heads are only in the inspector. The
+view: both show the same style, and fills, outlines, heads and where a stuck end stops are only in the inspector. The
 recognition switch is one switch shown in two places, at the end of the toolbar and in the
 pen's row.
 
 **Shapes by what they mean, then the plain ones.** Wherever a shape is chosen, the seven with a meaning
 come first, under "What happens" and "What exists", then the plain shapes, and last, under "More shapes", the further
-ones of a flowchart. The headings teach the
+ones of a flowchart and the polygon. The headings teach the
 difference while people pick. The tool's row and the quick bar's menu write the names out; the inspector and
 the menu at an arrow's end have icons with tooltips, because they have less room. The tooltip of a shape with a meaning says in a sentence
 what it stands for, the same sentence as in the help and in a legend. That of a further shape says what it often
-means in a flowchart, which the board does not hold it to.
+means in a flowchart, which the board does not hold it to, and that of the polygon how it is drawn.
 
 The words in the connector tool's row are the one part that is about an object already drawn: a click
 puts a word on the arrow drawn last. They are there only while the lock is on; without it the new arrow is
@@ -108,6 +110,17 @@ key, and with the current setting in a second line where that matters, such as t
 and width; the key comes from the same place as the one in the menus. Tooltips are white like
 the panels: colour would look like a state.
 
+The keys that change an action stand in a line at the bottom centre while it goes on: Shift and Ctrl
+during a drag, Enter, Backspace and Escape for a polygon. The line names only keys that do something right then, so it is
+worth reading when it appears. A held key looks pressed and its words are underlined, and nothing moves. The tool or drag that
+reads a key brings its words along (ADR-6J149YDE), so a new key is not listed anywhere else. The line lies below all controls and takes
+no press. Key hints in the menu switches it off, which people do once they know the keys.
+
+**Fingers move the view, and a phone is for looking.** A finger on the board pans and two zoom, whatever tool is
+active; they never change anything (ADR-6J0Z7ER7). Where a finger is the main input, as on phones and tablets,
+the controls above are not there: the board fills the window, with its name and "View only" at the top left and the
+zoom at the bottom left, in buttons of 44 pixels. A new control does not go onto that page unless it helps with looking.
+
 **Never cover what is being edited.** The quick bar goes above the selection, below it when
 there is no room above, and inside the board in any case. Popovers and the Mermaid source
 editor open beside their object, to the right, else the left, else below. The source editor leaves
@@ -147,6 +160,8 @@ two buttons Markdown and Plain, is changed seldom and is only in the inspector t
 the note colours, for shapes, connectors and texts with their other text settings. Right below it stand Wrap and Cut off for
 long lines of code, only while something selected shows a code block. There a shape's text
 colour, whose first choice is that of the outline, comes first, and its alignment, left or centre, stands between the text size and the text fit.
+A text's width, a number with a button that takes it away, stands below the font. It is mostly set
+by dragging a side of the text, so the quick bar does not have it.
 
 **The inspector's settings stand in groups by what they are about.** The groups keep one order for every
 selection and every tool, so that a setting is always looked for in the same place:
@@ -155,8 +170,8 @@ selection and every tool, so that a setting is always looked for in the same pla
 |---|---|
 | Shape | The kinds of shapes, the corners, Keep proportions |
 | Fill | The fill, or a note's colour |
-| Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads |
-| Text | Colour, size, font, alignment, fit, Markdown or plain, long lines of code |
+| Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads, and under the heads of an end that sticks whether it stops at the edge or at its place |
+| Text | Colour, size, font, the width of texts, alignment, fit, Markdown or plain, long lines of code |
 | Size | Keep proportions of notes and images |
 
 The heading says what a setting is about, so its label is short: Colour under Text, not Text colour. Shapes
@@ -213,12 +228,14 @@ the top of the image's details, in the Details popover and in the inspector: the
 seldom. Cropping a screenshot down to what matters happens often in a call, so Crop also stands
 in the image's quick bar beside Details, and a double-click on the image opens it as one opens a
 text. Cropping happens on the board itself, with no panel of its own; while it is open, Reset
-takes Crop's place in the bar, and Enter, Escape or a click elsewhere ends it.
+takes Crop's place in the bar, and Enter, Escape or a click elsewhere ends it. The line at the bottom
+names the two keys, also with the key hints off, because nothing else on the board says how to get out.
 
 **A mind map is edited where it is.** Its editor has no window: the nodes of the drawing take
 clicks and keys on the board, and the quick bar holds the shapes of the selected node, Edit source
 and Done instead of what it holds for the diagram. The keys stand in a line at the bottom centre,
-because this is the one place where most of the work is done with keys that no button shows. The
+in the same look as the keys of an action, because here most of the work is done with keys that no
+button shows; that line stays while the editor is open. The
 colours are changed seldom and are only in the inspector. Text stays the way to edit every other
 diagram, and an editor like this one is for types where text is the worse tool (ADR-6HX1JT4X).
 
@@ -280,6 +297,7 @@ Build it from the shared components in `web/src/ui/`, so that it behaves like th
   `PaletteAdd.svelte` and `PaletteEditor.svelte` change the board's palette, which `boardPalette.svelte.ts`
   holds for all of them.
 - `Loupe.svelte` lies over the page while a colour is taken from the board. The picker opens it.
+- `KeyLine.svelte` is the line at the bottom centre with keys and what they do.
 - `DropHint.svelte` is the line beside the pointer while files are dragged; `dropHint.ts` holds what it says.
 - `Popup.svelte` is whatever drops from a button, such as a menu or the width. It decides whether it
   opens below or above, closes on Escape and on a press elsewhere, and moves through a menu's items

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import {
     createEngine,
     FORMAT_VERSION,
@@ -17,6 +18,7 @@
     type Area,
     type BoardEntry,
     type EngineState,
+    type ShownHint,
     type TextConflict,
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
@@ -50,7 +52,7 @@
   import { leftOutText } from "./leftOut";
   import { loadPenSettings } from "./penSettings";
   import { loadPictureSettings } from "./pictureSettings";
-  import { loadKeepFirst, loadKeepTool, loadSnapToObjects, saveKeepFirst, saveKeepTool, saveSnapToObjects } from "./switches";
+  import { loadKeepFirst, loadKeepTool, loadKeyHints, loadSnapToObjects, saveKeepFirst, saveKeepTool, saveKeyHints, saveSnapToObjects } from "./switches";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
@@ -58,8 +60,10 @@
   import { provideLoupe } from "./Loupe.svelte";
   import MainMenu from "./MainMenu.svelte";
   import { nextZoom } from "./zoomSteps";
+  import ViewingPage from "./ViewingPage.svelte";
   import { tipAt } from "./tooltip.svelte";
-  import { KEYS, keyLabel } from "./keys";
+  import { HINT_KEYS, KEYS, keyLabel } from "./keys";
+  import KeyLine from "./KeyLine.svelte";
 
   let board: HTMLDivElement | undefined = $state();
   let engine: Engine | undefined = $state();
@@ -72,6 +76,13 @@
     engine?.setRecognition({ on: recognizing });
     saveRecognizing(recognizing);
   }
+  // The keys of what the user is doing now (key-hints spec), and whether they show.
+  let hints: ShownHint[] = $state.raw([]);
+  let keyHints = $state(loadKeyHints());
+  /** Whether the last press was a finger's, which has no keys. */
+  let byTouch = $state(false);
+  const shownHints = $derived(byTouch ? [] : hints.filter((h) => keyHints || h.always).map((h) => ({ ...h, keys: h.keys.map((key) => HINT_KEYS[key]) })));
+
   let zoom = $state(1);
 
   /** Zooms to the next step out or in, around the middle of the board, as the wheel does. */
@@ -178,6 +189,19 @@
   function closeTypesOnPress(e: PointerEvent): void {
     if (e.target instanceof Element && e.target.closest(".board, .mindmap")) types = false;
   }
+  /** Whether the main input is a finger: then the page is for looking (page-layout spec, "The viewing
+   * page"; ADR-6J0Z7ER7). It can change while the page is open, as with a mouse at a tablet. */
+  const mainInput = new MediaQuery("(pointer: coarse)");
+  const viewing = $derived(mainInput.current);
+  $effect(() => {
+    const [current, on] = [engine, viewing];
+    untrack(() => current?.setViewOnly(on));
+    if (!on) return;
+    source = null;
+    mindmap = null;
+    choosingFor = null;
+    types = false;
+  });
   /** The size of the board's area, for the quick bar. */
   let stageWidth = $state(0);
   let stageHeight = $state(0);
@@ -485,8 +509,8 @@
   function onDragOver(e: DragEvent): void {
     if (!carriesFiles(e)) return;
     e.preventDefault();
-    e.dataTransfer!.dropEffect = "copy";
-    if (!engine || asking || exporting) return;
+    e.dataTransfer!.dropEffect = viewing ? "none" : "copy";
+    if (viewing || !engine || asking || exporting) return;
     const types = [...e.dataTransfer!.items].filter((i) => i.kind === "file").map((i) => i.type);
     dropping = { hint: dropHint(types, room.id ? "room" : isEmpty(engine) ? "empty" : "own"), x: e.clientX, y: e.clientY };
   }
@@ -502,6 +526,7 @@
     dropping = null;
     if (!carriesFiles(e)) return;
     e.preventDefault();
+    if (viewing) return;
     const files = [...e.dataTransfer!.files];
     const pictures = files.filter((f) => PICTURE_FILE_TYPES.includes(f.type));
     if (pictures.length) {
@@ -547,6 +572,8 @@
     const key = e.key.toLowerCase();
     if (e.shiftKey ? key !== "e" : key !== "s" && key !== "o") return;
     e.preventDefault();
+    // Opening a file changes the board.
+    if (viewing && key === "o") return;
     // A dialog waits for its answer first.
     if (asking || exporting || naming || links || room.phase === "gone" || room.phase === "outdated" || confirming) return;
     if (key === "e") openExport();
@@ -605,6 +632,7 @@
       const { target } = hover;
       tipAt(hover.rect, target.kind === "link" ? { label: "Open link", key, detail: target.href } : { label: target.checked ? "Untick" : "Tick", key });
     });
+    const stopHints = created.onKeyHints((next) => (hints = next));
     const stopConflicts = created.onTextConflict((next) => (conflict = next));
     const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {
@@ -630,6 +658,7 @@
           noteLayout: (id: string) => created.formattedText(id)?.layout ?? null,
           formattedText: (id: string) => created.formattedText(id),
           connectorLabels: (id: string) => created.connectorLabels(id),
+          textSize: (id: string) => created.textSize(id),
           room: () => rooms.people(),
           area: () => created.visibleArea(),
           picture: (name: string) => {
@@ -646,6 +675,7 @@
       stopBoard();
       stopEditor();
       stopTargets();
+      stopHints();
       tipAt(null);
       stopConflicts();
       stopMessages();
@@ -659,7 +689,10 @@
     closeTypesOnKey(e);
     onKeyDown(e);
   }}
-  onpointerdowncapture={closeTypesOnPress}
+  onpointerdowncapture={(e) => {
+    byTouch = e.pointerType === "touch";
+    closeTypesOnPress(e);
+  }}
   ondragover={onDragOver}
   ondragleave={onDragLeave}
   ondrop={onDrop}
@@ -668,8 +701,10 @@
   onpopstate={onPopState}
 />
 <!-- The board, with its menu, tool bar, zoom and quick bar, takes the window beside the inspector. -->
-<div class="stage" style:right="{collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
+<div class="stage" style:right="{viewing ? 0 : collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
   <div class="board" bind:this={board}></div>
+  <!-- Before the controls, so that they lie over it. -->
+  {#if shownHints.length && !viewing}<KeyLine label="Keys" hints={shownHints} />{/if}
   {#if engine}
     {#if mindmap && board}
       {const { id, start } = $derived(mindmap)}
@@ -692,54 +727,63 @@
         {/key}
       {/await}
     {/if}
-    <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={(id) => openEditor(id)} onconvert={convertFlowchart} ontomermaid={convertToMermaid} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
-    {#if choosingFor}<StyleParts {engine} state={engineState} ids={choosingFor} area={{ w: stageWidth, h: stageHeight }} onclose={() => (choosingFor = null)} />{/if}
-    {#if engineState.connecting}<ConnectMenu {engine} end={engineState.connecting} area={{ w: stageWidth, h: stageHeight }} />{/if}
-    <MainMenu
-      {name}
-      {placeholder}
-      inRoom={room.id !== null}
-      onopen={chooseFile}
-      onsave={save}
-      onexport={openExport}
-      onlegend={insertLegend}
-      onmeanings={openMeanings}
-      onnew={() => void startNew()}
-      onrename={rename}
-    />
-    <Toolbar {engine} state={engineState} {types} ontypes={() => (types = !types)} onpick={() => {
-      types = false;
-      mindmap = null;
-      // Also for the tool that is active already.
-      if (source) engine?.endEdit();
-    }} {recognizing} onrecognize={toggleRecognition} />
-    <ToolRow {engine} state={engineState} {types} ontype={(source) => {
-      types = false;
-      void engine?.insertDiagram(source);
-    }} {recognizing} onrecognize={toggleRecognition} />
-    <BottomBar
-      {zoom}
-      onreset={() => engine?.resetZoom()}
-      onstep={zoomStep}
-      canUndo={engineState.canUndo}
-      canRedo={engineState.canRedo}
-      inRoom={room.id !== null}
-      onundo={() => inHistory(() => engine?.undo())}
-      onredo={() => inHistory(() => engine?.redo())}
-      grid={engineState.grid}
-      ongrid={(changes) => engine?.setGrid(changes)}
-      snapToObjects={engineState.snapToObjects}
-      onsnaptoobjects={(on) => {
-        engine?.setSnapToObjects(on);
-        saveSnapToObjects(on);
-      }}
-    />
+    {#if viewing}
+      <ViewingPage name={name ?? placeholder} {zoom} onreset={() => engine?.resetZoom()} onstep={zoomStep} />
+    {:else}
+      <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} oneditor={(id) => openEditor(id)} onconvert={convertFlowchart} ontomermaid={convertToMermaid} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
+      {#if choosingFor}<StyleParts {engine} state={engineState} ids={choosingFor} area={{ w: stageWidth, h: stageHeight }} onclose={() => (choosingFor = null)} />{/if}
+      {#if engineState.connecting}<ConnectMenu {engine} end={engineState.connecting} area={{ w: stageWidth, h: stageHeight }} />{/if}
+      <MainMenu
+        {name}
+        {placeholder}
+        inRoom={room.id !== null}
+        onopen={chooseFile}
+        onsave={save}
+        onexport={openExport}
+        onlegend={insertLegend}
+        onmeanings={openMeanings}
+        {keyHints}
+        onkeyhints={(on) => {
+          keyHints = on;
+          saveKeyHints(on);
+        }}
+        onnew={() => void startNew()}
+        onrename={rename}
+      />
+      <Toolbar {engine} state={engineState} {types} ontypes={() => (types = !types)} onpick={() => {
+        types = false;
+        mindmap = null;
+        // Also for the tool that is active already.
+        if (source) engine?.endEdit();
+      }} {recognizing} onrecognize={toggleRecognition} />
+      <ToolRow {engine} state={engineState} {types} ontype={(source) => {
+        types = false;
+        void engine?.insertDiagram(source);
+      }} {recognizing} onrecognize={toggleRecognition} />
+      <BottomBar
+        {zoom}
+        onreset={() => engine?.resetZoom()}
+        onstep={zoomStep}
+        canUndo={engineState.canUndo}
+        canRedo={engineState.canRedo}
+        inRoom={room.id !== null}
+        onundo={() => inHistory(() => engine?.undo())}
+        onredo={() => inHistory(() => engine?.redo())}
+        grid={engineState.grid}
+        ongrid={(changes) => engine?.setGrid(changes)}
+        snapToObjects={engineState.snapToObjects}
+        onsnaptoobjects={(on) => {
+          engine?.setSnapToObjects(on);
+          saveSnapToObjects(on);
+        }}
+      />
+    {/if}
   {/if}
   {#if room.phase === "lost" && room.you}
-    <span class="lost" role="status">Connection lost. Keep drawing: your changes are sent when it is back.</span>
+    <span class="lost" role="status">{viewing ? "Connection lost. The board is up to date again when it is back." : "Connection lost. Keep drawing: your changes are sent when it is back."}</span>
   {/if}
 </div>
-{#if engine}
+{#if engine && !viewing}
   <Inspector
     {engine}
     state={engineState}
@@ -810,7 +854,7 @@
 {#if message}
   <Notice {message} ondismiss={() => (message = null)} />
 {/if}
-{#if tuning && engine}
+{#if tuning && engine && !viewing}
   <TuningPanel {engine} />
 {/if}
 
@@ -841,6 +885,8 @@
     background: var(--ui-warning);
     box-shadow: var(--ui-shadow);
     font: var(--ui-font);
-    white-space: nowrap;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100% - 24px);
   }
 </style>

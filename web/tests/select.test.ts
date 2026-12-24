@@ -293,7 +293,7 @@ describe("SelectTool: moving and resizing", () => {
     tool.down(corner, pointer());
     tool.move([{ x: corner.x + 100, y: corner.y }], pointer());
     expect(ctx.at("a")).toMatchObject({ w: 200, h: 100 });
-    tool.shiftChanged(true);
+    tool.move([{ x: corner.x + 100, y: corner.y }], pointer({ shiftKey: true }));
     expect(ctx.at("a")).toMatchObject({ w: 200, h: 200 });
     tool.up({ x: corner.x + 100, y: corner.y }, pointer({ shiftKey: true }));
 
@@ -338,7 +338,7 @@ describe("SelectTool: moving and resizing", () => {
     tool.down({ x: 0, y: 0 }, pointer());
     tool.move([{ x: 10, y: 20 }], pointer());
     expect(ctx.at("l")).toMatchObject({ x1: 10, y1: 20 });
-    tool.shiftChanged(true);
+    tool.move([{ x: 10, y: 20 }], pointer({ shiftKey: true }));
     const l = ctx.at("l") as { x1: number; y1: number };
     expect(Math.abs(l.y1) < 1e-9 || Math.abs(Math.abs(l.y1) - Math.abs(l.x1 - 100)) < 1e-9).toBe(true);
     tool.cancel();

@@ -92,6 +92,17 @@ describe("connectors in the quick bar and the inspector (quick-bar and inspector
     expect(objectsStyle([rect]).connector).toBeNull();
   });
 
+  it("offers where a stuck end stops, only for ends that stick to an object that is there and no frame (inspector spec)", () => {
+    const find = (id: string): BoardObject | undefined => (id === "r" ? rect : id === "f" ? { id, type: "frame", x: 0, y: 0, w: 9, h: 9, name: "F" } : undefined);
+    const to = (id: string, exact: boolean): BoardObject => ({ ...straight, end: { id, fx: 0.5, fy: 0.2, ...(exact && { exact: true }) } });
+    const choice = (...objects: BoardObject[]) => objectsStyle(objects, find).connector;
+    expect(choice(to("r", false))).toMatchObject({ endExact: { on: false } });
+    expect(choice(to("r", true), curved)).toMatchObject({ endExact: { on: true } });
+    expect(choice(to("r", true), to("r", false))).toMatchObject({ endExact: { on: null } });
+    for (const o of [straight, to("f", false), to("gone", false)]) expect(choice(o)).not.toHaveProperty("endExact");
+    expect(choice(to("r", true))).not.toHaveProperty("startExact");
+  });
+
   it("shows the style of new connectors for the connector tool", () => {
     const style = { color: red, width: 3, textSize: 24, font: "sans", noteColor: "#ffec99", noteMarkdown: true, textMarkdown: false, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "none", dash: "dashed", route: "elbow" } } as const;
     expect(toolStyle({ tool: "line", ...style })).toMatchObject({ onlyConnectors: true, connector: { endHead: "none", dash: "dashed", route: "elbow" } });

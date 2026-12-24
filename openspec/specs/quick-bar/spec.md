@@ -194,10 +194,10 @@ every connector of the bar.
 - **THEN** the arrow shows "asks"
 
 ### Requirement: The More menu
-More SHALL open a menu of actions on the bar's objects, each with its key (Command for Ctrl on
+More SHALL open a menu of actions on the bar's objects with their keys (Command for Ctrl on
 macOS): Copy (Ctrl+C), Cut (Ctrl+X), Duplicate (Ctrl+D); Edit text (Enter) for one shape, note, text
-or connector, and Edit text at start and at end for a connector, Edit source for one Mermaid diagram,
-Rename for one frame; the arranging items; Export… (Ctrl+Shift+E); and Delete (Delete) last. An item
+or connector, and Edit text at start and end for a connector, Edit source for one Mermaid diagram,
+Rename for an outer frame; the arranging items; Export… (Ctrl+Shift+E); and Delete (Delete) last. An item
 SHALL act on the bar's objects, also a pinned bar's. Escape or a click elsewhere SHALL only close it.
 
 #### Scenario: The items and their keys
@@ -243,6 +243,10 @@ SHALL act on the bar's objects, also a pinned bar's. Escape or a click elsewhere
 #### Scenario: Edit the texts of an arrow from the menu
 - **WHEN** one arrow is selected, and the user chooses Edit text at start in More and types "1"
 - **THEN** the arrow shows "1" at its start, and More also has Edit text Enter and Edit text at end
+
+#### Scenario: The items of an inner frame
+- **WHEN** one frame that is in another one is selected and the user opens More
+- **THEN** the menu shows Remove frame Ctrl+Shift+G and no Rename
 
 ### Requirement: Arranging in the More menu
 Between editing and Export…, More SHALL hold Group (Ctrl+G) when the bar's objects are more than one

@@ -17,17 +17,19 @@ certain.
 | Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
 |---|---|---|---|---|
 | Pen ready at once, smoothed | Pen, behind a tool | Marker | Yes | **Yes, pen ready on load** |
-| Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow, and Square and Circle as presets; eight further flowchart shapes (hexagon, parallelograms, trapezoids, double-sided box, double circle, notched flag); seven shapes with a meaning, person and document among them, with a help dialog and a legend to insert; rectangles take any corner radius, for all corners or each; shapes, images and notes can keep their proportions |
+| Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow, and Square and Circle as presets; eight further flowchart shapes (hexagon, parallelograms, trapezoids, double-sided box, double circle, notched flag); polygons with corners set by clicks and moved by handles; seven shapes with a meaning, person and document among them, with a help dialog and a legend to insert; rectangles take any corner radius, for all corners or each; shapes, images and notes can keep their proportions |
 | Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Any colour with any opacity for lines, fills, notes and the text in shapes, from the board's own palette, a picker or the board itself with a loupe; dashed and dotted outlines and connectors, widths from 0.5 to 50 with ten stops. |
 | Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
-| Arrows that stick to shapes | Yes | Yes | Yes | Yes, anywhere on them, and snapping to the middles of their sides and their centre; to frames at their edge |
+| Arrows that stick to shapes | Yes | Yes | Yes | Yes, anywhere on them, and snapping to the middles of their sides and their centre; the line stops at the outline, or with Ctrl at the exact place inside, such as a button in a screenshot; to frames at their edge |
 | Next shape from the selected one | Yes, dots around it | Yes | Yes, with Ctrl and an arrow key | Yes: dots around a shape or note, a click for a connected copy, a drag to another object or a menu of what to add, also while writing; no key for it |
+| Text that wraps at a width | Yes | Yes | Yes | Yes: a text without a width is as wide as its longest line; dragging a side gives it one (ADR-6J0Y5C5V) |
 | Text sizes | Yes | Yes, five or a typed number | Yes, four | Yes: 16, 24, 36, 64 and 96, or any typed from 4 to 400, for texts, shapes and connectors |
 | Fonts | Yes, many | Yes, a few | Yes, a few, hand-drawn ones among them | Yes, four that come with malzeit: sans, serif, mono and handwritten; also Greek and Cyrillic. No fonts of one's own |
 | Text on connectors | Yes | Yes | Yes | Yes: one on the line, which can be dragged along it, and one at each end; with Markdown. Seven words are offered for a new arrow (ADR-6HXDHHVG) |
 | Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with nine heads; straight and curved run through control points added by dragging a segment's handle, elbows go round things by dragging their segments |
 | Shape recognition | Yes | Not known | No | **Yes: live, and tidy-up afterwards** |
 | Eraser | Yes | Yes | Yes | Yes, whole objects |
+| Keys that change the present action, shown while it goes on | Not known | Not known | Yes, a line of hints | Yes: a line at the bottom centre with only the keys that do something then, the held one highlighted; can be switched off |
 | Mermaid | Through apps or AI | Through plugins | One-way conversion into shapes | **Live block, source stays editable** |
 | Sticky notes | Yes | Yes | No real notes | Yes, with Markdown: bold, italic, strikethrough, code, code blocks, tables, headings, lists and checklists, and keys for bold, italic and the next list item while writing |
 | Pasted pictures | Yes | Yes | Yes | Yes: Fill, Fit and Crop, cropped on the board |
@@ -37,7 +39,7 @@ certain.
 
 | Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
 |---|---|---|---|---|
-| Frames or sections | Yes | Yes | Yes | Yes: hold what is put in them, each with its own layout grids of squares, columns and rows, as in Figma; no frames in frames, no constraints |
+| Frames or sections | Yes | Yes | Yes | Yes: hold what is put in them, each with its own layout grids of squares, columns and rows, as in Figma, and frames in frames; no constraints |
 | Group, lock, bring to front or back | Yes | Yes | Yes | Yes: groups within groups, locks, front, back and one step past what overlaps |
 | Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, and to a grid in three sizes that belongs to the board; not yet to equal gaps |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
@@ -64,7 +66,7 @@ certain.
 | Export | PNG, PDF | PNG, SVG, PDF | PNG, SVG with the board inside | PNG, SVG, copy as image |
 | Open file format | No | No | JSON | JSON |
 | Runs without the internet | No | No | Self-hosting needs Node and a collaboration server | **Zip and Python, contacts nothing unless told to** |
-| Phone and touch | Apps | View only | Works | Works, but awkward |
+| Phone and touch | Apps | View only | Works | View only; fingers pan and zoom |
 
 ### UI design (Figma's area)
 
@@ -94,7 +96,7 @@ Nothing is left: everything planned for the second version is built.
 | Search | Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one. |
 | Comments | Would be nice. People in a call can talk, and a sticky note does much of the job, so it is not urgent. How it should work is open. |
 | Voting, timer, stamps | Nice to have. |
-| Phone and touch | Works, but awkward. Owners of a tablet or a touchscreen notebook will rate it higher. |
+| Drawing with touch | Fingers pan and zoom, and phones and tablets show a page for looking only (ADR-6J0Z7ER7). Drawing with a pen on a tablet, selecting with a finger and tapping links are left (issue #86). Owners of a tablet will rate it higher. |
 | Overview map | A small map of the whole board in a corner, showing where the view is, to jump across a large board. Came up while trying the interface prototypes. |
 | Presentation mode | Came up again while trying the interface prototypes: step through parts of the board full screen. Probably built on frames, which are there now. |
 | Customisable toolbar | Choosing which tools the toolbar shows and in what order. Came up while trying the interface prototypes; `docs/ui-philosophy.md` says where controls go meanwhile. |
@@ -105,7 +107,7 @@ Nothing is left: everything planned for the second version is built.
 |---|---|
 | Shape recognition | Works for lines, arrows, lines with corners, rectangles and ellipses, but not yet for the newer shapes (diamond, cylinder, cloud, rounded box). It can learn them later (issue #94). |
 | Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours, which a click on a part of the diagram takes to its place in the source, and which suggests keywords, arrows and names, though nothing inside a diagram that stands in another one. A whole diagram takes one of three looks (ADR-6J002XBZ); a single part is coloured with style lines in the source, for which there are no controls outside mind maps. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; #95 lists those that may get such an editor later. A flowchart gets none: Convert to shapes adds it as shapes and connectors beside the diagram, edited like everything else on the board (ADR-6HYGENM0); Convert to Mermaid makes a flowchart of any shapes and connectors (ADR-6HYGAVFX); neither has an editor of its own (ADR-6HX9EB3K). |
-| AI | A coding agent joins a room through a command-line tool, reads the board and draws on it; malzeit holds no AI, which would need an outside service (ADR-6HYG7N48). It sees a picture of the board while somebody has the room open in a browser (ADR-6HZYZN9P), but not what is selected, and is asked in its own window, not on the board. |
+| AI | A coding agent joins a room through a command-line tool, reads the board and draws on it, in frames too, which it moves with what they hold (ADR-6J13PW9N); malzeit holds no AI, which would need an outside service (ADR-6HYG7N48). It sees a picture of the board while somebody has the room open in a browser (ADR-6HZYZN9P), and without one an estimate of how large texts are and warnings of what probably looks wrong (ADR-6J145SFH), but not what is selected, and is asked in its own window, not on the board. |
 
 ### Unclear
 
@@ -119,7 +121,7 @@ Nothing is left: everything planned for the second version is built.
 | Feature | Why |
 |---|---|
 | Several versions of a board | Out of scope. |
-| Pen tool for Bezier paths, boolean operations | Curves come with connectors and shapes; a Bezier pen is slow with a mouse. |
+| Pen tool for Bezier paths, boolean operations | Curves come with connectors and shapes, and polygons have straight sides; a Bezier pen is slow with a mouse. |
 | Clickable prototypes | malzeit is a quick tool for sketching ideas, brainstorming and explaining things to colleagues. People who design user interfaces for a living use Figma. |
 | Hand-off to developers | Rather a job for AI, and probably not malzeit's. |
 

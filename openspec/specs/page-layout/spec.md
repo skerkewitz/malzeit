@@ -8,12 +8,10 @@ is used once a session stays out of the way of the drawing.
 ## Requirements
 
 ### Requirement: The controls around the board
-The page SHALL place its controls around the board: the toolbar at the top centre with the
-active tool's row below it (see `tool-selection`), the menu and the board's name at the top left,
-the view and history controls at the bottom left, and the inspector on the right (see
-`inspector`), as small floating panels. Nothing else SHALL show over the board but the quick bar
-(see `quick-bar`), which shows only with Select and Lasso and so never covers a row, dialogs and
-notices.
+Except on the viewing page, the page SHALL place its controls around the board as small floating panels: the toolbar at the
+top centre with the active tool's row below it (see `tool-selection`), the menu and the board's name at the top left, the
+view and history controls at the bottom left, and the inspector on the right (see `inspector`). Nothing else SHALL show over
+the board but the quick bar (see `quick-bar`), the line with the keys of the present action, dialogs and notices.
 
 #### Scenario: On load
 - **WHEN** malzeit is opened on an empty board
@@ -28,11 +26,10 @@ notices.
 - **THEN** the quick bar is gone and the pen's row shows
 
 ### Requirement: The menu
-A menu button at the top left SHALL open a menu with Open, Save, Export, Insert legend and New board,
-in a room New room instead of New board, What shapes mean (see `shape-meanings` for both), and last About malzeit (see "The version in the menu"), each item
-showing its key where it has one. Choosing an item
-SHALL do what its key does, where it has one (see `board-files`, `board-export`, `rooms`) and close the menu.
-Escape or a click elsewhere SHALL close the menu without doing anything.
+A menu button at the top left SHALL open a menu with Open, Save, Export, Insert legend and New board, in a room New room
+instead of it, What shapes mean (see `shape-meanings` for both), Key hints and last About malzeit, each item showing its key
+where it has one. Choosing an item SHALL do what its key does, where it has one (see `board-files`, `board-export`,
+`rooms`), and close the menu. Escape or a click elsewhere SHALL close the menu without doing anything.
 
 #### Scenario: Save from the menu
 - **WHEN** the board has a rectangle and the user opens the menu and chooses Save
@@ -196,9 +193,61 @@ what is below it.
 
 ### Requirement: Keys shown while a mind map is edited
 While the mind map editor is open, a line at the bottom centre of the board SHALL show its keys:
-those for a selected node, and while a node is named those for naming. It SHALL NOT cover the
+those for a selected node, while a node is named those for naming, and while one is dragged the one that gives the drag up. It SHALL NOT cover the
 controls at the bottom left. A click on it SHALL NOT draw or change the selection.
 
 #### Scenario: The keys change while naming
 - **WHEN** the mind map editor is open and the user presses F2
 - **THEN** the line shows the keys that finish and take back a name instead of those for a selected node
+
+#### Scenario: The key while a node is dragged
+- **WHEN** the user drags a node of a mind map onto another one
+- **THEN** the line says that Esc leaves the node where it is, and Escape does that
+
+### Requirement: Where the keys of the present action show
+The line with the keys of the present action (see `key-hints`) SHALL be at the bottom centre of the board, above the
+controls at the bottom left, and wrap in a narrow window. It SHALL NOT cover any control, and presses and drags SHALL go
+through it to the board.
+
+#### Scenario: In a narrow window
+- **WHEN** the board is 480 pixels wide and the user has set three corners of a polygon
+- **THEN** the line is inside the board and above the controls at the bottom left
+
+#### Scenario: A press on the line
+- **WHEN** the line shows and the user clicks in the middle of it to set a corner of a polygon
+- **THEN** the corner is set there
+
+### Requirement: Switch the key hints
+Key hints in the menu SHALL switch the line with the keys of the present action off and on, and show which it is. It SHALL be on in a new
+browser, and the browser SHALL remember the choice.
+
+#### Scenario: Switch them off
+- **WHEN** the user chooses Key hints in the menu, reloads the page and draws a rectangle
+- **THEN** no line shows, and the menu says that they are off
+
+### Requirement: The viewing page
+On a device whose main input is a finger, as the browser reports it, the board SHALL fill the whole window. Over it
+the page SHALL show only the board's name at the top left, with the words "View only", the zoom with its two buttons at the bottom
+left, large enough for a finger, and dialogs and notices. The name SHALL NOT be a field. When the browser reports another main input, the page SHALL
+change over without being loaded again, and the board and the view SHALL stay.
+
+#### Scenario: Open a room on a phone
+- **WHEN** a user opens a room's link on a phone and types a screen name
+- **THEN** all of the board shows over the whole window, with its name and the zoom, and without the toolbar and the inspector
+
+#### Scenario: A notebook with a touchscreen
+- **WHEN** malzeit is opened on a notebook whose main input is a touchpad and that also has a touchscreen
+- **THEN** the whole page shows, with the toolbar and the inspector
+
+### Requirement: The viewing page does not change the board
+On the viewing page every press on the canvas SHALL move the view, and the keys that change the board, pasting and
+dropping files SHALL do nothing. Joining a room SHALL work as on the whole page (see `rooms`), and changes of
+others SHALL show.
+
+#### Scenario: A colleague draws
+- **WHEN** Anna looks at a room on her phone and Stefan draws a rectangle on his notebook
+- **THEN** Anna sees the rectangle
+
+#### Scenario: A keyboard at the tablet
+- **WHEN** a tablet shows the viewing page and the user presses Ctrl+A and Delete, or pastes a text
+- **THEN** the board is as it was

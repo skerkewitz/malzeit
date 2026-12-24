@@ -4,7 +4,8 @@
 import type { Box } from "./box";
 import { headsOf } from "./connectorPath";
 import { FLOWCHART_SHAPES } from "./flowchartShapes";
-import { isFrame, withContents } from "./frames";
+import { isFrame } from "./frames";
+import { holders, withContents } from "./frameTree";
 import { labelOf, wholeLine, wordsOf } from "./mermaidLabel";
 import { noteTextColor } from "./note";
 import { cornersOf, drawnCorners, entryOf } from "./shapes";
@@ -33,6 +34,8 @@ interface Parts {
   chosen: BoardObject[];
   nodes: Node[];
   frames: FrameObject[];
+  /** The nodes and frames directly in each of the frames, and under null those in none of them. */
+  inside: Map<string | null, Part[]>;
   arrows: Joined[];
 }
 
@@ -48,17 +51,27 @@ function partsOf(objects: readonly BoardObject[], ids: Iterable<string>): Parts 
   const all = withContents(objects, ids);
   const chosen = objects.filter((o) => all.has(o.id));
   const ends = new Map(chosen.filter((o): o is Part => o.type === "shape" || o.type === "note" || isFrame(o)).map((o) => [o.id, o]));
+  const holder = holders(objects);
+  const isIn = (id: string, frame: string) => {
+    for (let at = holder.get(id); at !== undefined; at = holder.get(at)) if (at === frame) return true;
+    return false;
+  };
   const arrows = chosen.filter((o): o is Joined => {
     if (o.type !== "connector" || !o.start || !o.end) return false;
     const [from, to] = [ends.get(o.start.id), ends.get(o.end.id)];
     // Mermaid draws no arrow between a subgraph and what is in it.
-    return !!from && !!to && from.frame !== to.id && to.frame !== from.id && !(isFrame(from) && from === to);
+    return !!from && !!to && !isIn(from.id, to.id) && !isIn(to.id, from.id) && !(isFrame(from) && from === to);
   });
   const joined = new Set(arrows.flatMap((o) => [o.start.id, o.end.id]));
   const nodes = chosen.filter((o): o is Node => o.type === "shape" || (o.type === "note" && joined.has(o.id)));
-  const held = new Set(nodes.map((o) => o.frame));
-  // An empty frame is a box only for an arrow.
-  return { chosen, nodes, frames: chosen.filter(isFrame).filter((o) => held.has(o.id) || joined.has(o.id)), arrows };
+  // An empty frame is a box only for an arrow, and then the frames around it hold one.
+  const frames = chosen.filter(isFrame).filter((f) => joined.has(f.id) || nodes.some((o) => isIn(o.id, f.id)) || [...joined].some((id) => isIn(id, f.id)));
+  const inside = new Map<string | null, Part[]>([null, ...frames.map((f) => f.id)].map((id) => [id, []]));
+  for (const o of [...frames, ...nodes]) {
+    const around = holder.get(o.id);
+    (inside.get(around ?? null) ?? inside.get(null)!).push(o);
+  }
+  return { chosen, nodes, frames, inside, arrows };
 }
 
 /** Whether the objects `ids`, with what the frames among them hold, have anything for a flowchart. */
@@ -70,12 +83,20 @@ export function hasFlowchart(objects: readonly BoardObject[], ids: readonly stri
 /** The flowchart the objects `ids` make up, or null when there is none. */
 export function flowchartOf(objects: readonly BoardObject[], ids: readonly string[], measure: Measure): Flowchart | null {
   const parts = partsOf(objects, ids);
-  const { chosen, nodes, frames, arrows } = parts;
+  const { chosen, nodes, frames, inside, arrows } = parts;
   if (nodes.length + arrows.length === 0) return null;
   const boxes = new Map<string, Box>([...nodes, ...frames].map((o) => [o.id, bounds(o, measure)]));
-  const inside = new Map(frames.map((f) => [f.id, readingOrder(nodes.filter((n) => n.frame === f.id), (o) => boxes.get(o.id)!)]));
   // A frame stands where its first box is read, since it reaches over many rows.
-  const readAt = (o: Part) => boxes.get(inside.get(o.id)?.[0]?.id ?? o.id)!;
+  const readAt = new Map<string, Box>();
+  const read = (id: string | null): Part[] => {
+    for (const f of inside.get(id)!.filter(isFrame)) {
+      const [first] = read(f.id);
+      readAt.set(f.id, first ? (readAt.get(first.id) ?? boxes.get(first.id)!) : boxes.get(f.id)!);
+    }
+    const inOrder = readingOrder(inside.get(id)!, (o) => readAt.get(o.id) ?? boxes.get(o.id)!);
+    inside.set(id, inOrder);
+    return inOrder;
+  };
 
   const names = new Names();
   /** The parts in the order of the source. */
@@ -91,7 +112,7 @@ export function flowchartOf(objects: readonly BoardObject[], ids: readonly strin
     for (const held of inside.get(o.id)!) place(held, `${indent}  `);
     lines.push(`${indent}end`);
   };
-  for (const o of readingOrder<Part>([...frames, ...nodes.filter((n) => n.frame === undefined || !inside.has(n.frame))], readAt)) place(o, "  ");
+  for (const o of read(null)) place(o, "  ");
 
   const at = new Map(written.map((o, i) => [o.id, i]));
   const partOf = (id: string) => written[at.get(id)!];
@@ -144,8 +165,8 @@ function directionOf(arrows: readonly Arrow[], boxes: ReadonlyMap<string, Box>):
 // --- boxes ----------------------------------------------------------------------------------------
 
 /** The entries the table lacks, and the nearest one Mermaid has: the forms of the meanings, and the
- * three it has no brackets for. */
-const NEAREST: Partial<Record<ShapeEntry, ShapeEntry>> = { square: "rect", step: "roundrect", decision: "diamond", system: "rect", store: "cylinder", person: "roundrect", cloud: "ellipse", document: "rect" };
+ * four it has no brackets for. */
+const NEAREST: Partial<Record<ShapeEntry, ShapeEntry>> = { square: "rect", step: "roundrect", decision: "diamond", system: "rect", store: "cylinder", person: "roundrect", cloud: "ellipse", document: "rect", polygon: "rect" };
 
 function boxOf(o: Node): string {
   const entry = o.type === "note" ? "rect" : isPill(o) ? "start" : entryOf(o);

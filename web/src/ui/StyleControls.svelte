@@ -24,6 +24,7 @@
   import type { GroupId, StyleRow } from "./inspectorGroups.svelte";
   import TextSizeControl from "./TextSizeControl.svelte";
   import TextSizeMenu from "./TextSizeMenu.svelte";
+  import TextWidthControl from "./TextWidthControl.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, SYSTEM_FONT, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
@@ -74,6 +75,12 @@
     { value: "cut", name: "Cut off", detail: "Long lines of code end at the edge" },
   ];
 
+  /** Where the line stops at an object that its start or end sticks to. */
+  const placesOf = (end: "Start" | "End"): Choice[] => [
+    { value: "edge", name: "At the edge", detail: "The line stops at the object's outline", spoken: `${end} at the edge` },
+    { value: "place", name: "At its place", detail: "The line goes on to the place in the object it sticks to", spoken: `${end} at its place` },
+  ];
+
   let lineMenu = $derived(colorMenu && choice.kind === "line");
   /** The line colour follows the fill, in the shapes' group, when there is one. */
   let colorFirst = $derived(lineMenu && !!shape && choice.onlyShapes);
@@ -116,12 +123,15 @@
       { group: strokes, label: both ? "Line" : "Style", control: dashes, ...apart(dashBrief), says: styleSays("line", nameOf(DASHES, c.dash)) },
       { group: strokes, label: "Route", control: routes, ...apart(routeBrief), says: nameOf(ROUTE_CHOICES, c.route) },
       { group: strokes, label: "Start", control: starts, ...apart(startBrief), says: `start ${nameOf(STARTS, c.startHead)}` },
+      ...when(c.startExact, (e): StyleRow[] => [{ group: strokes, label: "", control: startPlaces, ...(e.on && { says: "start at its place" }) }]),
       { group: strokes, label: "End", control: ends, ...apart(endBrief), says: `end ${nameOf(ENDS, c.endHead)}` },
+      ...when(c.endExact, (e): StyleRow[] => [{ group: strokes, label: "", control: endPlaces, ...(e.on && { says: "end at its place" }) }]),
     ]),
     ...when(shape?.textColor, (t): StyleRow[] => [{ group: "text", label: "Colour", control: textColorsOfShapes, brief: textColorBrief, says: colorName(t.value) }]),
     ...when(choice.texts && !ofTexts && !shape?.textColor, (): StyleRow[] => [{ group: "text", label: "Colour", control: follows, brief: followsBrief, says: following }]),
     ...when(shape?.text ?? choice.texts, (): StyleRow[] => [{ group: "text", label: "Size", control: textSizes, brief: sizeBrief, says: `size ${shownSize(size) || "mixed"}` }]),
     ...when(choice.font, (f): StyleRow[] => [{ group: "text", label: "Font", control: fonts, brief: fontBrief, says: f.value ? nameOf([...FONTS, SYSTEM_FONT], f.value) : "fonts mixed" }]),
+    ...when(choice.textWidth, (t): StyleRow[] => [{ group: "text", label: "Width", control: textWidths, says: t.value === "auto" ? "no width" : `text width ${shownSize(t.value) || "mixed"}` }]),
     ...when(shape?.text, (t): StyleRow[] => [
       { group: "text", label: "Align", control: aligns, brief: alignBrief, says: nameOf(ALIGNS, t.align) },
       { group: "text", label: "Fit", control: fits, brief: fitBrief, says: nameOf(FITS, t.fit) },
@@ -186,6 +196,8 @@
 
 {#snippet fonts()}<FontControl value={choice.font!.value} {onchange} {onpreview} />{/snippet}
 {#snippet fontBrief()}{const own = $derived(FONTS.find((f) => f.value === choice.font!.value))}{#if own}<span style:font-family={own.family}>Aa</span>{/if}{/snippet}
+
+{#snippet textWidths()}<TextWidthControl value={choice.textWidth!.value} onwidth={(textWidth) => onchange({ textWidth })} />{/snippet}
 
 {#snippet textLetter(now: string | null)}
   <span class={["letter", { mixed: now === null }]} style:--ink={now === AS_OUTLINE.value ? (choice.color ?? undefined) : swatchOf(now)}>A</span>
@@ -272,6 +284,11 @@
 {#snippet routeBrief()}{#if connector!.route}<Icon name={routeIcon(connector!.route)} size={15} />{/if}{/snippet}
 {#snippet starts()}<ChoiceRow label="Start head" look="fives" items={STARTS} selected={connector!.startHead} onpick={(startHead) => onchange({ connector: { startHead } })} />{/snippet}
 {#snippet startBrief()}{#if connector!.startHead && connector!.startHead !== "none"}<Icon name={headIcon("start", connector!.startHead)} size={15} />{/if}{/snippet}
+{#snippet places(of: "Start" | "End", on: boolean | null, change: (exact: boolean) => StyleChanges)}
+  <ChoiceRow label="{of} stops" items={placesOf(of)} selected={on === null ? null : on ? "place" : "edge"} onpick={(v) => onchange(change(v === "place"))} />
+{/snippet}
+{#snippet startPlaces()}{@render places("Start", connector!.startExact!.on, (startExact) => ({ startExact }))}{/snippet}
+{#snippet endPlaces()}{@render places("End", connector!.endExact!.on, (endExact) => ({ endExact }))}{/snippet}
 {#snippet ends()}<ChoiceRow label="End head" look="fives" items={ENDS} selected={connector!.endHead} onpick={(endHead) => onchange({ connector: { endHead } })} />{/snippet}
 {#snippet endBrief()}{#if connector!.endHead && connector!.endHead !== "none"}<Icon name={headIcon("end", connector!.endHead)} size={15} />{/if}{/snippet}
 

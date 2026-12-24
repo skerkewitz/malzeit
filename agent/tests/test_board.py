@@ -74,6 +74,14 @@ class PrepareTest(unittest.TestCase):
         line = find(board, names["#0"])
         self.assertEqual((line["x1"], line["y1"], line["x2"], line["y2"]), (0, 60, 50, 300))
 
+    def test_an_end_can_be_drawn_at_its_place(self):
+        ends = {"start": {"id": "a", "exact": True}, "end": {"id": "b", "fx": 0.3, "fy": 0.5, "exact": True}}
+        board, names = changed([box("a"), box("b", y=300)], [{"add": {"type": "connector", **ends}}])
+        line = find(board, names["#0"])
+        self.assertEqual(line["start"], {"id": "a", "fx": 0.5, "fy": 1, "exact": True})
+        self.assertEqual((line["x2"], line["y2"], line["end"]["exact"]), (30, 330, True))
+        self.assertIn("exact", self.refused([box("a")], [{"add": {"type": "connector", "x1": 0, "y1": 0, "x2": 9, "y2": 9, "end": {"id": "a", "exact": 1}}}]))
+
     def test_an_end_sticks_to_a_frame_and_not_to_a_line(self):
         frame = {"id": "f", "type": "frame", "x": 300, "y": 0, "w": 100, "h": 60, "name": "Lane"}
         line = {"id": "l", "type": "connector", "x1": 0, "y1": 0, "x2": 9, "y2": 9, "color": "#1e1e1e", "width": 2}
@@ -91,6 +99,13 @@ class PrepareTest(unittest.TestCase):
     def test_a_misspelt_property(self):
         text = self.refused([box("a")], [{"set": "a", "props": {"colour": "red"}}])
         self.assertIn('a shape has no "colour"; it can have shape, x, y', text)
+
+    def test_a_polygon_and_its_corners(self):
+        triangle = {**box("t"), "shape": "polygon", "corners": [[0.5, 0], [1, 1], [0, 1]]}
+        board, names = changed([], [{"add": triangle}])
+        self.assertEqual(find(board, names["t"])["corners"], triangle["corners"])
+        self.assertIn("corners is missing", self.refused([], [{"add": {**box("t"), "shape": "polygon"}}]))
+        self.assertIn("corners has to be a list of 3 to 100", self.refused([], [{"add": {**triangle, "corners": [[0, 0], [1, 1]]}}]))
 
     def test_every_mistake_is_told_with_its_place(self):
         text = self.refused([], [{"add": box("a", shape="star")}, {"remove": "nobody"}, {"move": "a"}, 5, {"add": box("a")}])
@@ -113,6 +128,38 @@ class PrepareTest(unittest.TestCase):
 
     def test_a_whole_id_wins_over_a_longer_one(self):
         self.assertEqual([o["id"] for o in changed([box("a"), box("ab")], [{"remove": "a"}])[0]], ["ab"])
+
+    def test_a_name_of_an_earlier_change(self):
+        frame = {"id": "f0", "type": "frame", "x": 0, "y": 0, "w": 900, "h": 900, "name": "Lane"}
+        known = {"web": "a1", "lane": "f0"}
+        after, names = changed([box("a1"), box("b2", x=300), frame], [
+            {"set": "web", "props": {"y": 40, "frame": "lane"}},
+            {"add": {"type": "connector", "start": "web", "end": {"id": "b2", "fx": 0, "fy": 0}, "frame": "lane"}},
+        ], known=known)
+        self.assertEqual((find(after, "a1")["y"], find(after, "a1")["frame"]), (40, "f0"))
+        line = find(after, names["#1"])
+        self.assertEqual((line["start"]["id"], line["frame"]), ("a1", "f0"))
+        self.assertEqual([o["id"] for o in changed([box("a1"), box("b2")], [{"remove": "web"}], known=known)[0]], ["b2"])
+
+    def test_what_a_name_wins_over(self):
+        board = [box("a1"), box("abc9"), box("whole")]
+        known = {"abc": "a1", "whole": "a1"}
+        self.assertEqual(find(changed(board, [{"set": "abc", "props": {"x": 7}}], known=known)[0], "a1")["x"], 7)
+        self.assertEqual(find(changed(board, [{"set": "whole", "props": {"x": 7}}], known=known)[0], "whole")["x"], 7)
+
+    def test_a_name_whose_object_is_gone(self):
+        # "abc" is also the start of an id, which the name must not fall back to.
+        for patch in ({"set": "abc", "props": {"x": 1}}, {"remove": "abc"}, {"add": {"type": "connector", "start": "abc", "end": "abc9"}}):
+            with self.assertRaisesRegex(Refused, "you named 'abc' is no longer on the board"):
+                prepare([box("abc9")], [patch], known={"abc": "a1"})
+
+    def test_one_list_replaces_an_object_by_its_name(self):
+        after, names = changed([box("a1"), box("b2", x=300)], [
+            {"set": "web", "props": {"text": "old"}}, {"remove": "web"}, {"add": box("web", y=200)}, {"set": "web", "props": {"text": "new"}},
+            {"add": {"type": "connector", "start": "web", "end": "b2"}},
+        ], known={"web": "a1"})
+        self.assertEqual([o["id"] for o in after], ["b2", names["web"], names["#4"]])
+        self.assertEqual((find(after, names["web"])["text"], find(after, names["#4"])["start"]["id"]), ("new", names["web"]))
 
     def test_an_objects_id_and_type_stay(self):
         self.assertIn("cannot be changed", self.refused([box("a")], [{"set": "a", "props": {"type": "note"}}]))
@@ -214,6 +261,11 @@ class TakingBackTest(unittest.TestCase):
         self.assertEqual(board, [box("b", x=5, locked=True)])
         self.assertEqual(left, ["a: deleted since", "b: locked since"])
 
+    def test_a_polygon_moved_since_gets_its_corners_back(self):
+        triangle = {**box("t"), "shape": "polygon", "corners": [[0.5, 0], [1, 1], [0, 1]]}
+        asked = [{"set": "t", "props": {"shape": "rect", "corners": None}}]
+        self.assertEqual(self.back([triangle], asked, [{"set": "t", "props": {"x": 50}}]), ([{**triangle, "x": 50}], []))
+
     def test_a_property_the_agent_added_goes_again(self):
         self.assertEqual(self.back([note("n")], [{"set": "n", "props": {"markdown": True}}]), ([note("n")], []))
 
@@ -222,7 +274,7 @@ class SkillTest(unittest.TestCase):
     def test_every_example_in_the_skill_is_a_change_the_tool_takes(self):
         examples = re.findall(r"```json\n(.*?)```", (TOOL / "SKILL.md").read_text(encoding="utf-8"), re.S)
         self.assertGreater(len(examples), 3)
-        board = [note("3f2a77"), box("91bc02"), {"id": "f00d", "type": "frame", "x": 0, "y": 0, "w": 400, "h": 300, "name": "Lane"}]
+        board = [note("3f2a77"), box("91bc02"), {"id": "f00d", "type": "frame", "x": 0, "y": 0, "w": 400, "h": 300, "name": "Lane"}, {"id": "ca5e", "type": "frame", "x": 0, "y": 500, "w": 400, "h": 300, "name": "Below"}]
         for example in examples:
             with self.subTest(example=example[:60]):
                 changed(board, json.loads(example))

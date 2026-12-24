@@ -65,6 +65,12 @@ describe("pasteStyle", () => {
     expect(pasted(text({ size: 33 }), shape())).toMatchObject({ textSize: 33 });
   });
 
+  it("takes the width of a text only for one that has a width", () => {
+    expect(pasted(text({ w: 200 }), text({ id: "x", w: 300 }))).toEqual(text({ id: "x", w: 200 }));
+    expect(pasted(text({ size: 33, w: 200 }), text({ id: "x" }))).toEqual(text({ id: "x", size: 33 }));
+    expect(pasted(text({ size: 33 }), text({ id: "x", w: 300 }))).toEqual(text({ id: "x", size: 33, w: 300 }));
+  });
+
   it("takes the colour of a shape's text, and that it has none", () => {
     expect(pasted(shape({ textColor: "#ffffff" }), shape({ id: "x" }))).toEqual(shape({ id: "x", textColor: "#ffffff" }));
     expect(pasted(shape(), shape({ id: "x", textColor: "#ffffff" }))).toEqual(shape({ id: "x" }));

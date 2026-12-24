@@ -36,9 +36,9 @@ export function toolbar(page: Page) {
 }
 
 /** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
-export async function openMenu(page: Page, item: string): Promise<void> {
+export async function openMenu(page: Page, item: string, role: "menuitem" | "menuitemcheckbox" = "menuitem"): Promise<void> {
   await page.getByRole("button", { name: "Main menu" }).click();
-  await page.getByRole("menuitem", { name: item, exact: true }).click();
+  await page.getByRole(role, { name: item, exact: true }).click();
 }
 
 export class Board {
@@ -141,6 +141,11 @@ export class Board {
   /** The texts of the connector `id` where they are drawn, on the board. */
   async connectorLabels(id: string): Promise<ConnectorLabel[]> {
     return this.page.evaluate((id) => (window as unknown as { malzeit: { connectorLabels(id: string): ConnectorLabel[] } }).malzeit.connectorLabels(id), id);
+  }
+
+  /** The size at which the text of the object `id` is set, and how much room it takes. */
+  async textSize(id: string): Promise<{ size: number; w: number; h: number } | null> {
+    return this.page.evaluate((id) => (window as unknown as { malzeit: { textSize(id: string): { size: number; w: number; h: number } | null } }).malzeit.textSize(id), id);
   }
 
   /** The ids of the selected objects, in drawing order. */

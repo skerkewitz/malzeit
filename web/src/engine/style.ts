@@ -1,13 +1,15 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
-import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, pickedTextSize, ROUNDED_RADIUS, storedCorners } from "./shapes";
+import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, pickedTextSize, ROUNDED_RADIUS, shapePaths, storedCorners } from "./shapes";
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { CONNECTOR_TEXT_SIZE } from "./connectorText";
 import { colorIn } from "./color";
 import { hasCodeBlock } from "./markdown";
 import { definitionOf } from "./objects";
+import { PENTAGON, polygonThrough } from "./polygon";
 import { COLORS, isHeadShape, isTextFont, NOTE_COLORS } from "./palette";
-import type { BoardObject, ConnectorObject, DashStyle, HeadShape, OutlineStyle, Route, ShapeEntry, TextAlign, TextFit, TextFont } from "./types";
+import { withTextWidth } from "./textObject";
+import type { BoardObject, ConnectorObject, DashStyle, HeadShape, NoteObject, OutlineStyle, PolygonCorner, Route, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject } from "./types";
 
 /** The widths to pick from (drawing-style spec, "Line widths"): each step looks as large as the
  * last, since widths are seen in ratios, and the three widths of before are among them. */
@@ -90,6 +92,18 @@ export function reconnected(object: BoardObject, changes: Partial<ConnectorStyle
   return next;
 }
 
+/** A connector whose stuck end `which` is drawn at the very place it sticks to when `on`, else at the
+ * outline there; a loose end, and anything else, is left as it is (connectors spec, "Ends at their
+ * place"). */
+export function reended(object: BoardObject, which: "start" | "end", on: boolean): BoardObject {
+  const binding = object.type === "connector" && object[which];
+  if (!binding) return object;
+  const next = { ...binding };
+  if (on) next.exact = true;
+  else delete next.exact;
+  return { ...object, [which]: next };
+}
+
 export { COLORS, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, TEXT_COLORS, TEXT_FONTS } from "./palette";
 
 export interface Style {
@@ -157,18 +171,28 @@ export function refonted(object: BoardObject, font: TextFont | null): BoardObjec
   return next;
 }
 
+/** A text at the width `width`, or without one for null; anything else is left as it is (text-tool spec,
+ * "The width of a text"). */
+export function retextWidened(object: BoardObject, width: number | null): BoardObject {
+  return object.type === "text" && (width === null || Number.isFinite(width)) ? withTextWidth(object, width) : object;
+}
+
+/** Whether `object` can hold a line of code that is too long for it: a text without a width cannot. */
+const boundsCode = (object: BoardObject): object is NoteObject | ShapeObject | ConnectorObject | TextObject =>
+  object.type === "note" || object.type === "shape" || object.type === "connector" || (object.type === "text" && object.w !== undefined);
+
 /** Whether the long lines of code in `object` wrap; null when it shows no code block that they could
- * be long for: the lines of a text never wrap. */
+ * be long for. */
 export function wrapsCode(object: BoardObject): boolean | null {
-  if ((object.type !== "note" && object.type !== "shape" && object.type !== "connector") || !object.markdown) return null;
+  if (!boundsCode(object) || !object.markdown) return null;
   const texts = object.type === "connector" ? [object.text, object.startText, object.endText] : [object.text];
   return texts.some((text) => text && hasCodeBlock(text)) ? !object.cutCode : null;
 }
 
-/** A note, shape or connector whose long lines of code wrap, or are cut off; anything else is left
- * as it is (formatted-text spec, "Long lines of code"). */
+/** A note, shape, connector or text with a width whose long lines of code wrap, or are cut off; anything
+ * else is left as it is (formatted-text spec, "Long lines of code" and "Long lines of code in a text"). */
 export function rewrapped(object: BoardObject, wrap: boolean): BoardObject {
-  if ((object.type !== "note" && object.type !== "shape" && object.type !== "connector") || !object.cutCode === wrap) return object;
+  if (!boundsCode(object) || !object.cutCode === wrap) return object;
   const next = { ...object };
   if (wrap) delete next.cutCode;
   else next.cutCode = true;
@@ -190,7 +214,7 @@ export function rewidened(object: BoardObject, width: number): BoardObject {
  * kept as the meaning; a plain one takes the meaning away (shape-meanings spec). Square, Circle and the double circle make both sides the shorter
  * one, about the centre, and keep the proportions; the other rectangles and the ellipse
  * do not keep them; the other kinds leave that as it is ("Square or Circle for a selected
- * shape"). */
+ * shape"). The polygon starts with the corners the shape had ("Turn a shape into a polygon"). */
 export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
   if (object.type !== "shape" || !isShapeEntry(kind)) return object;
   const next = { ...object, shape: kindOf(kind) };
@@ -201,6 +225,8 @@ export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
     if (radius) next.radius = radius;
     else delete next.radius;
   }
+  if (kind === "polygon") next.corners = cornersFrom(object);
+  else delete next.corners;
   if (isFormMeaning(kind)) next.meaning = kind;
   else delete next.meaning;
   if (isEven(kind)) {
@@ -208,6 +234,18 @@ export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
     Object.assign(next, { x: object.x + (object.w - side) / 2, y: object.y + (object.h - side) / 2, w: side, h: side, keepRatio: true });
   } else if (next.shape === "rect" || kind === "ellipse") delete next.keepRatio;
   return next;
+}
+
+/** The corners `o` begins with as a polygon: its own, or where its straight sides meet, without the
+ * rounding of a rectangle; a pentagon's for a shape with curves. */
+function cornersFrom(o: ShapeObject): PolygonCorner[] {
+  if (o.shape === "polygon" && o.corners) return o.corners;
+  const sharp = { ...o };
+  delete sharp.radius;
+  const { outline } = shapePaths(sharp);
+  const points = outline.flatMap((s) => (s.op === "M" || s.op === "L" ? [{ x: s.p[0], y: s.p[1] }] : []));
+  const straight = o.shape !== "polygon" && outline.every((s) => s.op !== "C" && s.op !== "Q");
+  return straight && o.w > 0 && o.h > 0 ? polygonThrough(points).corners : [...PENTAGON];
 }
 
 /** A shape, image or note that keeps its proportions when `on`, without changing its size;

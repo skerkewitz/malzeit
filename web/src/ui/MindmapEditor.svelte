@@ -12,7 +12,7 @@
   import ChoiceRow from "./ChoiceRow.svelte";
   import { DiagramEdit, enqueue, sourceOf } from "./diagramEdit";
   import { drawnNodes } from "./drawnNodes";
-  import { keepFocus } from "./keepFocus";
+  import KeyLine from "./KeyLine.svelte";
   import { keyLabel } from "./keys";
   import { BANDS, barPlace, followDrawn, onScreen, sameRect, type Point, type Rect, type Size } from "./placement";
 
@@ -244,10 +244,14 @@
 
   // --- the pointer ---------------------------------------------------------------------------------
 
+  /** Whether the last press on a node was a finger's; a double click does not say what made it. */
+  let byFinger = false;
+
   function onDown(e: PointerEvent, i: number): void {
     e.preventDefault();
-    if (e.button === 1) {
-      // The middle button pans, also from a node.
+    byFinger = e.pointerType === "touch";
+    if (e.button === 1 || byFinger) {
+      // The middle button and fingers move the view, also from a node.
       [...board.querySelectorAll("canvas")].at(-1)?.dispatchEvent(new PointerEvent(e.type, e));
       return;
     }
@@ -322,8 +326,11 @@
   const fieldBox = $derived((lastBox = boxes[selected] ?? lastBox));
   const onLeft = $derived((boxes[selected]?.x ?? 0) < (boxes[0]?.x ?? 0));
 
-  const HINTS: [string, string][] = [["Tab", "sub-node"], ["Enter", "sibling"], ["F2", "or type to name"], ["Del", "remove"], ["Drag", "onto a node to move"], [keyLabel("Alt+↑↓"), "order"], ["Esc", "done"]];
-  const NAME_HINTS: [string, string][] = [["Enter", "done"], ["Tab", "done, and a sub-node"], ["Esc", "take back"]];
+  type Hint = { keys: string[]; does: string };
+  const HINTS: Hint[] = [{ keys: ["Tab"], does: "sub-node" }, { keys: ["Enter"], does: "sibling" }, { keys: ["F2"], does: "or type to name" }, { keys: ["Del"], does: "remove" }, { keys: ["Drag"], does: "onto a node to move" }, { keys: [keyLabel("Alt+↑↓")], does: "order" }, { keys: ["Esc"], does: "done" }];
+  const NAME_HINTS: Hint[] = [{ keys: ["Enter"], does: "done" }, { keys: ["Tab"], does: "done, and a sub-node" }, { keys: ["Esc"], does: "take back" }];
+  /** While a node is dragged. */
+  const DRAG_HINTS: Hint[] = [{ keys: ["Esc"], does: "leave the node where it is" }];
 
   // --- opening, following the board, closing -------------------------------------------------------
 
@@ -395,7 +402,9 @@
         onpointermove={onMove}
         onpointerup={onUp}
         onpointercancel={() => (drag = null)}
-        ondblclick={() => startRename(nodes[selected].label)}
+        ondblclick={() => {
+          if (!byFinger) startRename(nodes[selected].label);
+        }}
         oncontextmenu={(e) => e.preventDefault()}
       ></div>
     {/if}
@@ -443,12 +452,7 @@
   </div>
 {/if}
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="hints ui-panel" role="note" aria-label="Mind map keys" onmousedown={keepFocus}>
-  {#each naming ? NAME_HINTS : HINTS as [key, does] (key)}
-    <span><kbd>{key}</kbd> {does}</span>
-  {/each}
-</div>
+<KeyLine label="Mind map keys" hints={drag?.moved ? DRAG_HINTS : naming ? NAME_HINTS : HINTS} solid />
 
 <style>
   .mindmap {
@@ -556,30 +560,5 @@
   .bar :global(.shape[aria-pressed="true"]) {
     background: var(--ui-accent-soft);
     color: var(--ui-accent);
-  }
-
-  /* Above the controls at the bottom left, so that it covers none of them in a narrow window. */
-  .hints {
-    position: absolute;
-    left: 50%;
-    bottom: 60px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 4px 14px;
-    width: max-content;
-    max-width: calc(100% - 24px);
-    padding: 7px 12px;
-    transform: translateX(-50%);
-  }
-
-  kbd {
-    padding: 1px 4px;
-    border: 1px solid var(--ui-line);
-    border-radius: 4px;
-    background: var(--ui-field);
-    color: var(--ui-text-2);
-    font: inherit;
-    font-size: var(--ui-small);
   }
 </style>

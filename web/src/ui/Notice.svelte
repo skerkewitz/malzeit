@@ -23,6 +23,8 @@
     bottom: 76px;
     left: 50%;
     transform: translateX(-50%);
+    width: max-content;
+    box-sizing: border-box;
     max-width: min(560px, calc(100% - 48px));
     display: flex;
     align-items: center;

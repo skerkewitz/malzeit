@@ -29,7 +29,7 @@ or its source is too long, nothing SHALL be added and a notice SHALL say so.
 Shapes SHALL become boxes of the same or the nearest shape, and so SHALL sticky notes with a converted connector.
 A connector stuck to two of the boxes or frames SHALL become an arrow with its text, with the nearest head, dotted
 when dashed or dotted, and thick when about twice as wide as most lines of the selection. Its only head SHALL be at the end it points to. A
-frame SHALL become a subgraph; an empty one only when an arrow is at it.
+frame SHALL become a subgraph, a frame in it a subgraph in that one; an empty one only when an arrow is at it.
 
 #### Scenario: A frame becomes a subgraph
 - **WHEN** a frame "Shop" with two boxes and an arrow from a box outside to the frame are converted
@@ -42,6 +42,10 @@ frame SHALL become a subgraph; an empty one only when an arrow is at it.
 #### Scenario: Shapes and heads Mermaid lacks
 - **WHEN** a cloud with an arrow with a hollow diamond to a rectangle is converted
 - **THEN** the diagram has an ellipse, and an arrow with a circle to a box
+
+#### Scenario: A frame in a frame becomes a subgraph in a subgraph
+- **WHEN** a frame "Shop" with a box and a frame "Till", which holds another box, is converted
+- **THEN** the diagram has the subgraph "Till" inside the subgraph "Shop", each with its box
 
 ### Requirement: The source
 The same objects SHALL give the same source: boxes in reading order, then arrows, then colours. The direction
@@ -98,3 +102,10 @@ tables in its texts.
 #### Scenario: A table goes along as typed
 - **WHEN** a box with Markdown on and the lines "| a | b |", "|---|---|" and "| 1 | 2 |" is converted
 - **THEN** the diagram shows the three lines as typed
+
+### Requirement: Polygons in a converted flowchart
+A polygon SHALL become a rectangle with its text and colours, since Mermaid has no shape with free corners.
+
+#### Scenario: A polygon becomes a box
+- **WHEN** a polygon "Yard" with an arrow to a diamond "Open?" is converted
+- **THEN** the diagram has a rectangle "Yard" with an arrow to the diamond

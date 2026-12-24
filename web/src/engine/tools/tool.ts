@@ -9,6 +9,7 @@ import type { Style } from "../style";
 import type { Box } from "../box";
 import type { Measure } from "../text";
 import type { BoardObject, ConnectorObject, ImageObject, TextPlace, View } from "../types";
+import type { KeyHint } from "./keyHints";
 import type { TextConflict } from "./textWatch";
 
 export type ToolName = "select" | "lasso" | "pen" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser";
@@ -101,17 +102,29 @@ export interface Held {
 
 export const NONE_HELD: Held = { shift: false, ctrl: false };
 
+/** What a drag reads of a pointer event besides its place. */
+export type HeldKeys = Pick<PointerEvent, "shiftKey" | "ctrlKey" | "metaKey">;
+
 /** Whether the user holds Ctrl, or Command on macOS, to place something freely (layout spec). */
-export function placesFreely(e: PointerEvent): boolean {
+export function placesFreely(e: HeldKeys): boolean {
   return e.ctrlKey || e.metaKey;
 }
+
+/** The keys held during `e`. */
+export const heldBy = (e: HeldKeys): Held => ({ shift: e.shiftKey, ctrl: placesFreely(e) });
+
+/** What a drawing made click by click takes before the board does. */
+export type DrawingKey = "enter" | "escape" | "backspace" | "undo" | "redo";
 
 export interface Tool {
   /** The pointer over the canvas; read again after hover, Shift and Alt changes. */
   readonly cursor: string;
   down(p: Point, e: PointerEvent): void;
   /** `points` are the positions since the last move, oldest first; the last is where the pointer is. */
-  move(points: Point[], e: PointerEvent): void;
+  move(points: Point[], e: HeldKeys): void;
+  /** Its drags read Shift or Ctrl: when one goes down or up while the pointer rests, the engine moves the
+   * drag to its present place again. Not for a tool that adds something with every move, such as the pen. */
+  readonly readsKeys?: true;
   up(p: Point, e: PointerEvent): void;
   /** The drag ended without a release, such as a lost pointer. */
   cancel(): void;
@@ -122,8 +135,6 @@ export interface Tool {
   previewObjects?(): BoardObject[];
   /** Whether a drag is in progress. */
   busy(): boolean;
-  /** Shift was pressed or released. */
-  shiftChanged?(shift: boolean): void;
   /** Alt was pressed or released. */
   altChanged?(alt: boolean): void;
   /** The pointer is at `p` over the canvas without a button pressed, with these keys `held`: after
@@ -131,6 +142,9 @@ export interface Tool {
   hover?(p: Point, held: Held): void;
   /** The handle of the selection that is under the pointer or dragged, which shows larger. */
   hotHandle?(): Point | null;
+  /** `o`, which is dragged, with the frame and the place in the drawing order it would have if it were
+   * let go now. */
+  landed?(o: BoardObject): BoardObject;
   /** The objects a press would remove, which the scene shows faint. */
   fading?(): ReadonlySet<string>;
   /** The pointer left the canvas, or another tool becomes active. */
@@ -142,6 +156,12 @@ export interface Tool {
   /** Ends what the tool has open, such as a text being written: before another tool becomes
    * active, before undo and redo, and when the engine goes away. */
   finish?(): void;
+  /** Takes a key, or undo or redo, while something is drawn click by click; false leaves it to the
+   * board. */
+  takesKey?(key: DrawingKey): boolean;
+  /** The keys that change what is going on now, and what each does; none while nothing is (key-hints spec). A
+   * key that is read during a drag belongs in here. */
+  hints?(): KeyHint[];
   /** The selected colour or width changed. */
   styleChanged?(changes: StyleChanges): void;
 }

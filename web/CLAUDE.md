@@ -7,7 +7,7 @@ finds out again each time.
   selection, the view, the people in the room, the pictures, and how the formatted text of a
   Markdown note, shape or text is laid out (`formattedText`: its place, lines, runs, fonts, what each run of code is, markers
   and links, as the tests read no glyphs; `noteLayout` gives a note's layout alone), and where the texts
-  of a connector lie (`connectorLabels`), and Mermaid's drawing of a diagram (`drawing`)
+  of a connector lie (`connectorLabels`), at which size a text is set and how much room it takes (`textSize`), and Mermaid's drawing of a diagram (`drawing`)
   and whether it is the one of its present source (`diagramSettled`; until then the earlier one shows).
   `src/ui/App.svelte` sets that
   hook only when the address has `?test` (look for `params.has("test")`). `e2e/fixtures.ts`
@@ -40,6 +40,9 @@ finds out again each time.
   room that must outlive the expiry time in `shared-server.spec.ts`. A test that waits for a
   file chooser clicks only after a frame (`openFile` in `e2e/files.ts`), or the click can come
   first and the wait never ends.
+- Touch is tested through the browser's own protocol (`fingersOn` in `e2e/fingers.ts`). Playwright's `hasTouch`
+  makes a finger the page's main input, so malzeit shows its viewing page: `people.open` and `people.join` do that
+  with `phone`, and a test of a notebook with a touchscreen leaves it out.
 - Playwright starts the Python server itself (`playwright.config.ts`), and the server serves
   `dist/`: without `npm run build` first, `npm run e2e` tests the old build. The port is
   `MALZEIT_E2E_PORT`, 8765 by default, so a second checkout running the tests at the same

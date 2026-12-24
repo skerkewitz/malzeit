@@ -4,7 +4,7 @@
 import type { AlignCommand } from "./align";
 import type { ArrangeCommand } from "./arrange";
 import { notForBoard } from "./boardEvents";
-import { NONE_HELD, type Held, type Tool, type ToolName } from "./tools/tool";
+import { NONE_HELD, type DrawingKey, type Held, type Tool, type ToolName } from "./tools/tool";
 import type { ShapeEntry } from "./types";
 
 /** The single-letter keys that pick a tool (tool-selection spec). */
@@ -52,9 +52,11 @@ export interface KeyCommands {
 }
 
 export interface KeyboardContext {
-  /** The active tool, which is told of Shift and Alt. */
+  /** The active tool, which is told of Alt. */
   tool(): Tool;
   dragging(): boolean;
+  /** Whether the board is only looked at, so that no key does anything to it but Space, which pans. */
+  viewOnly(): boolean;
   /** Shift, Ctrl or Command was pressed or released: which are held now. */
   heldChanged(held: Held): void;
   /** Space or Alt was pressed or released. */
@@ -129,6 +131,9 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     },
   };
 
+  /** The keys a drawing made click by click takes first (shape-tools spec, "Draw a polygon"). */
+  const drawingKeys: Record<string, DrawingKey> = { enter: "enter", escape: "escape", backspace: "backspace" };
+
   /** The keys with Alt that align, and with Shift distribute, by the letter on the key; on macOS
    * Option changes what the key types, so there its place on the keyboard counts. */
   const altKeys: Record<string, AlignCommand> = {
@@ -155,7 +160,6 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
   function onKeyDown(e: KeyboardEvent): void {
     if (notForBoard(e.target)) return;
     tellHeld(e);
-    if (e.key === "Shift") context.tool().shiftChanged?.(true);
     if (e.key === "Alt") {
       // Keeps Firefox from showing its menu bar when Alt is released.
       e.preventDefault();
@@ -170,6 +174,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
       }
       return;
     }
+    if (context.viewOnly()) return;
     if (e.altKey && !e.ctrlKey && !e.metaKey && board.selected()) {
       const command = altCommand(e);
       if (command) {
@@ -182,6 +187,10 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     const key = e.key.toLowerCase();
     const chord = (e.ctrlKey || e.metaKey) && !e.altKey;
     if (!chord && (e.altKey || e.ctrlKey || e.metaKey || context.dragging())) return;
+    if (!chord && drawingKeys[key] && context.tool().takesKey?.(drawingKeys[key])) {
+      e.preventDefault();
+      return;
+    }
     const command = chord ? chordKeys[e.shiftKey ? `shift+${key}` : key] : plainKeys[key];
     if (command) {
       if (command(e) !== false) e.preventDefault();
@@ -195,7 +204,6 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
 
   function onKeyUp(e: KeyboardEvent): void {
     tellHeld(e);
-    if (e.key === "Shift") context.tool().shiftChanged?.(false);
     if (e.key === "Alt") setAlt(false);
     if (e.code !== "Space") return;
     spaceDown = false;
@@ -205,7 +213,6 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
   function onBlur(): void {
     context.heldChanged(NONE_HELD);
     spaceDown = false;
-    context.tool().shiftChanged?.(false);
     setAlt(false);
     context.cursorChanged();
   }

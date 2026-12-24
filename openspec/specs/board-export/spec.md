@@ -37,7 +37,8 @@ too.
 ### Requirement: What is exported
 When objects are selected, an export SHALL hold only the selected objects, and
 with a frame everything in it; otherwise it SHALL
-hold the whole board. Objects SHALL appear in their drawing order. Selection outlines,
+hold the whole board. Objects SHALL appear in their drawing order, and
+frames with their titles where the board draws them. Selection outlines,
 handles, the pointer and the lasso SHALL NOT appear in the image.
 
 #### Scenario: Selection only
@@ -51,6 +52,10 @@ handles, the pointer and the lasso SHALL NOT appear in the image.
 #### Scenario: Export one frame
 - **WHEN** the board has a frame with a note and a rectangle outside, and the user selects the frame and downloads an SVG
 - **THEN** the image holds the frame with its name and the note, and not the rectangle
+
+#### Scenario: Export an inner frame
+- **WHEN** the user selects a frame that is in another one and downloads an SVG
+- **THEN** the image holds the frame with what is in it, without its title
 
 ### Requirement: An empty board
 When the board has no objects, export SHALL show a message that there is nothing to export and
@@ -288,3 +293,19 @@ to click. A PNG SHALL show it as the board does.
 #### Scenario: A table in an SVG
 - **WHEN** the user exports a note with a table of the header "a" and "b" and the row "1" and "2" as SVG
 - **THEN** the file holds the four texts, "a" and "b" in bold, and the grid, and no pipes
+
+### Requirement: Texts with a width in an export
+An exported PNG or SVG SHALL show a text with a width on the same lines as the board, and an export of the whole board
+SHALL reach to the edge of that width.
+
+#### Scenario: Export a wrapped caption
+- **WHEN** the board has only a text with a width that wraps into three lines, and the user exports it as SVG
+- **THEN** the SVG shows the same three lines one below the other
+
+### Requirement: Polygons in an export
+A PNG and an SVG SHALL show a polygon as the board does. Where its sides cross each other, a part SHALL be filled when a
+line from there to the outside crosses an odd number of sides, and a click there SHALL hit it only then.
+
+#### Scenario: A star that crosses itself
+- **WHEN** the user draws a five-pointed star in one line with a fill and exports it as SVG
+- **THEN** its points are filled and its middle is empty, on the board and in the SVG

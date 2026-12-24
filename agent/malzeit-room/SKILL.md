@@ -18,8 +18,9 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 
 | Command | What it does |
 |---|---|
-| `room.py read [--type note] [--full]` | The people and the objects, the lowest first, as JSON. `--full` gives every point of the handwriting |
-| `room.py change <file or -> [--free]` | Adds, sets and removes objects, as one step. `-` reads standard input |
+| `room.py read [--type note] [--full] [--relative]` | The people and the objects, the lowest first, as JSON, with how large texts are. `--full` gives every point of the handwriting, `--relative` places relative to the frame, see "Places in a frame" |
+| `room.py change <file or -> [--free]` | Adds, sets and removes objects, as one step, and warns of what probably looks wrong now. `-` reads standard input |
+| `room.py change <file or -> --try` | Changes nothing. Says how large the texts of the list would be, and what it would warn of |
 | `room.py look [file] [--frame <name>] [--area X Y W H]` | Saves a picture of the board, of one frame or of an area, as a PNG and says where. Then open the file |
 | `room.py undo` | Takes back your last change, whole; again for the one before. What others changed since stays |
 | `room.py leave` | Leaves the room; what you drew stays |
@@ -32,7 +33,8 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 - Read the board again before each change: people draw while you think.
 - Put all of one request into one change, so that one `undo` takes it back.
 - Change the room only through `room.py`, never by requests of your own.
-- Look at your drawing with `look` before you say that it is done, and repair what overlaps or cannot be read.
+- Read the `warnings` in the answer of every change, and repair what you did not mean. Then look at your drawing with
+  `look` before you say that it is done.
 - Nobody tells you what is selected. Find "this note" by its text, and ask when several fit.
 - People may name an object by the first eight characters of its id, as in "make 3f2a91bc green": malzeit shows and
   copies them where it says what is selected. Use them as they are; `read` has the whole id.
@@ -52,6 +54,26 @@ says so: ask your user to open the link.
 - The pictures are deleted when you leave. Give a file name for one that your user wants to keep.
 - The people in the room see that you looked. Look when you need to, not all the time: a room gives 30 pictures a minute.
 
+## Sizes and warnings
+
+The tool estimates how large texts are, with nobody's browser. It is usually within 2%, and rarely more than 5% off.
+
+- `read` has an `estimate` beside the properties, which is none itself: `w` and `h` of a text, and `textSize` of a shape or
+  note whose text is shrunk to that size. Without one, its text fits. Leave a text a little more room than its estimate.
+- To know a size before you draw, run the list with `--try`. `estimates` has the sizes by your names, only of texts
+  and of what would shrink.
+- `warnings` names text that is shrunk to much less than its size, text that runs out of its shape, objects that run out of their frame,
+  objects that partly cover each other, and connectors that run through a text. The change is made all the same. The worst come first;
+  `more_warnings` counts those left out.
+- What the change left as it was is not told again: when you move a frame, you hear of what it covers now, not of what
+  it holds. `--try` gives no sizes for what only moves either.
+- Give shrunk text a larger shape or fewer words. Take a connector round with another `route`, other sides (`fx`, `fy`) or `legs`.
+- An overlap you want is no mistake. Objects in one group get no warning about each other. `--no-warnings` turns the list
+  off.
+- No warning does not mean that all is well. Only `look` shows handwriting, diagrams and images, colours that cannot be read,
+  a word broken in its middle, a line that crosses a box beside its text, and whether the whole is clear. When nobody has the room open, the warnings are all you have:
+  say that you could not look.
+
 ## Changing the board
 
 A list of patches. All are made, or none when something is wrong; then every mistake is listed.
@@ -66,14 +88,19 @@ A list of patches. All are made, or none when something is wrong; then every mis
 ]
 ```
 
-- A new object's `id` is a name for this list; the answer says which real id it got. Objects on the
-  board go by their id or its start.
+- A new object's `id` is a name you give it. It is good in this list and in every later change until you leave, as in
+  `{"set": "server", "props": {"x": 400}}`, also for the ends of connectors, for `frame` and for `look --frame`.
+  Only you see it: `read` shows it as `goes_by` beside the id, which is no property.
+- Other objects go by their id or its start. The answer says which id each new object got.
+- A name you give again means the newer object from then on; `names_moved_from` in the answer has the id of the one
+  before. In one list you can remove `server` and then add a new `server`.
 - `null` takes a property away. An object's `id` and `type` never change.
 - `x` grows to the right and `y` downwards. `x`, `y` is the top left corner. One unit is one pixel at
   100% zoom.
 - `--free` moves all new objects together to where they cover nothing, near what somebody looks at.
   Use it for a new drawing; leave it out when the place matters.
-- What you add last lies on top. Frames lie below everything.
+- What you add last lies on top; a new frame lies below everything beside it. What a frame holds lies in front of it.
+  With `"layer": true`, a frame stands in the drawing order at its own `order`, with all it holds as one thing.
 
 A plain note into Markdown. It keeps its place and size, so keep the words and add nothing:
 
@@ -90,18 +117,39 @@ out. A mistake in the source shows only on the board:
 [{"add": {"type": "mermaid", "x": 0, "y": 0, "w": 900, "h": 400, "source": "stateDiagram-v2\n  direction LR\n  [*] --> Idle\n  Idle --> Drawing : press\n  Drawing --> Idle : release"}}]
 ```
 
-A frame that holds what is in it, a text, an elbow and a dashed curve:
+A frame that holds what is in it, a text, an elbow and a dashed curve. With `"relative": true` the places count from the
+frame's top left corner:
 
 ```json
 [
-  {"add": {"id": "lane", "type": "frame", "name": "Checkout", "x": 0, "y": 0, "w": 700, "h": 400}},
-  {"add": {"type": "text", "x": 40, "y": 30, "text": "Happy path", "size": 24, "color": "grey", "frame": "lane"}},
-  {"add": {"id": "pay", "type": "shape", "shape": "diamond", "meaning": "decision", "x": 40, "y": 120, "w": 180, "h": 120, "text": "Paid?", "frame": "lane"}},
-  {"add": {"id": "db", "type": "shape", "shape": "cylinder", "x": 460, "y": 240, "w": 140, "h": 120, "text": "Orders", "frame": "lane"}},
-  {"add": {"id": "todo", "type": "note", "x": 460, "y": 20, "w": 180, "h": 160, "text": "Refunds?", "color": "yellow", "frame": "lane"}},
+  {"add": {"id": "lane", "type": "frame", "name": "Checkout", "x": 1200, "y": 300, "w": 700, "h": 400}},
+  {"relative": true, "add": {"type": "text", "x": 40, "y": 30, "text": "Happy path", "size": 24, "color": "grey", "frame": "lane"}},
+  {"relative": true, "add": {"id": "pay", "type": "shape", "shape": "diamond", "meaning": "decision", "x": 40, "y": 120, "w": 180, "h": 120, "text": "Paid?", "frame": "lane"}},
+  {"relative": true, "add": {"id": "db", "type": "shape", "shape": "cylinder", "x": 460, "y": 240, "w": 140, "h": 120, "text": "Orders", "frame": "lane"}},
+  {"relative": true, "add": {"id": "todo", "type": "note", "x": 460, "y": 20, "w": 180, "h": 160, "text": "Refunds?", "color": "yellow", "frame": "lane"}},
   {"add": {"type": "connector", "start": {"id": "pay", "fx": 0.5, "fy": 1}, "end": "db", "route": "elbow", "endHead": "triangle", "text": "yes", "color": "green", "frame": "lane"}},
   {"add": {"type": "connector", "start": "pay", "end": "todo", "route": "curve", "dash": "dashed", "endHead": "arrow", "startText": "no", "frame": "lane"}}
 ]
+```
+
+### Places in a frame
+
+Let the tool do the sums: place what is in a frame relative to it, and move a frame by its own `x` and `y` alone.
+
+- `"relative": true` stands beside `add` or `set`, not among the properties. The places in that patch then count from the
+  top left corner of the frame the object is in after it: `x` and `y`, a connector's `x1 y1 x2 y2`, a stroke's `points`.
+  Patches with and without it can stand in one list. Add a new frame before what is relative to it. An object in no
+  frame has no relative place, and the list is refused.
+- Setting the `x` or `y` of a frame moves everything it holds along, through all levels and locked objects too. Do not
+  set those objects as well. One that gets a place of its own in the same list has that place. A new `w` or `h` moves
+  nothing.
+- `read --relative` gives the places as `"relative": true` takes them and marks each such object with `"relative": true`.
+  That mark goes beside `set` and is no property. Objects in no frame have no mark, and their place is the board's.
+
+This makes a frame 200 taller and moves the frame below it down with all it holds:
+
+```json
+[{"set": "f00d", "props": {"h": 500}}, {"set": "ca5e", "props": {"y": 700}}]
 ```
 
 ## The objects
@@ -110,18 +158,21 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill` (`#rrggbb`), `outline` (`dashed`, `dotted`), `radius` (only `rect`), `color`, `width` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill` (`#rrggbb`), `outline` (`dashed`, `dotted`), `radius` (only `rect`), `corners` (only `polygon`), `color`, `width` |
 | `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
-| `text` | `x y`, `text` | `size` (24), `font`, `markdown`, `color` |
+| `text` | `x y`, `text` | `w`, `size` (24), `font`, `markdown`, `cutCode`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
-| `frame` | `x y w h`, `name` | `grids` |
+| `frame` | `x y w h`, `name` | `grids`, `layer` |
 | `image` | only copies of images on the board | |
 | `stroke` | `points` (`[x0, y0, x1, y1, ...]`) | `color`, `width` |
 
 - Shapes: `rect`, `ellipse`, `diamond`, `cylinder`, `cloud`, `person`, `document`, and for flowcharts `hexagon`,
   `parallelogram-right`, `parallelogram-left`, `trapezoid`, `trapezoid-down`, `double-box`, `double-circle`,
   `flag`.
+- A `polygon` has any other form with straight sides. It needs `corners`: 3 to 100 of them in their order, each
+  `[x, y]` as shares of its box, from `[0, 0]` (top left) to `[1, 1]`, as `"corners": [[0.5, 0], [1, 1], [0, 1]]` for
+  a triangle. Let them touch all four sides of the box. Its text goes into the largest rectangle between the sides.
 - Heads: `arrow`, `triangle`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `bar`, `cross`. Without one a
   connector is a plain line.
 - `color` is any `#rrggbb`, or `#rrggbbaa` to let things show through. Some have names: black, red, blue,
@@ -133,18 +184,24 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 - With `"markdown": true` a text may hold code between two lines of three backticks. It keeps its spaces and
   shows monospaced on a background; `gosu`, `java`, `sql`, `json`, `js` or `ts` after the first fence gives
   it colours. Lines too long for the object wrap, or are cut off with `"cutCode": true`. Give code a wide
-  note, or a `text`, which never wraps.
+  note, or a `text` without a `w`, which never wraps.
+- A `text` with a `w` wraps its lines at that width and grows downwards; use it for every caption of more than a
+  few words, instead of breaking lines by hand. It has no `h`; `read` and `--try` estimate it. At size 24 a line is 30 high
+  and holds about `w` / 13 characters. Without a `w` its lines break only where you break them.
 - With `"markdown": true` a text may also hold a table as on GitHub: `| Who | What |`, below it `|---|---|`, then
   the rows. `:-:` centres a column and `--:` aligns it right. Leave an empty line after it, or the next line becomes
   a row. Give three columns or more a wide note, or the text gets small.
 - A connector sticks to what its ends name and follows it. It takes the sides that face each other;
-  `fx` and `fy` choose another place, from 0, 0 (top left) to 1, 1. An end cannot stick to a connector or
+  `fx` and `fy` choose another place, from 0, 0 (top left) to 1, 1. The line stops at the object's outline. To point at something inside,
+  such as a button in a screenshot, add `"exact": true`: `{"id": "shot", "fx": 0.3, "fy": 0.7, "exact": true}`. An end cannot stick to a connector or
   to handwriting.
-- An object is in a frame when its `frame` names it; lying on it is not enough. Moving a frame
-  here does not move what it holds: set those objects as well.
+- An object is in a frame when its `frame` names it; lying on it is not enough. A frame can be in a larger
+  frame the same way. A frame that is moved takes along what it holds, see "Places in a frame".
+- The board does not draw the title of a frame that is in another one. Its `name` is still there to read, and
+  people see it in the inspector. Put a text into the frame when it needs a heading.
 - Objects with the same name in `groups` are one group, such as `"groups": ["icon"]`.
-- A locked object cannot be changed, nor one grouped with it. Unlock it (`"locked": null`) only when the
-  user says so.
+- A locked object cannot be changed, nor one grouped with it, but it goes along when its frame is moved. Unlock it
+  (`"locked": null`) only when the user says so.
 - Text sizes are any number above 0. The people's controls offer 16, 24, 36, 64 and 96: 64 or 96 suit the heading of a
   whole area.
 - `font` is `sans` (which what you add gets), `serif`, `mono` or `hand`, a handwriting. An object without one is
@@ -156,7 +213,7 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
 ## What malzeit cannot draw yet
 
 - Text on a connector in another colour than its line.
-- Icons: put a simple one together from small shapes and lines, and group them.
+- Icons: put a simple one together from small shapes, polygons and lines, and group them.
 - Swimlanes, and tables with other objects in their cells: large rectangles added first, as a background. Offer
   to lock it. A table of words is Markdown, see above.
-- Turned text, text aligned right, shapes without an outline, and elbows with round corners.
+- Turned text, text aligned right, shapes without an outline, polygons with curved sides, and elbows with round corners.

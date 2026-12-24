@@ -1,7 +1,10 @@
 // Frames (frames spec): named areas that hold objects. Which frame an object is in is the
-// object's own property (ADR-6HRMMRE9), set when it is put down: the frame its middle is in.
-// Frames lie below everything else (order.ts), do not hold frames, and have no groups.
-import type { Change, Op } from "./board";
+// object's own property (ADR-6HRMMRE9), set when it is put down: the frame its middle is in. A
+// frame can be in another one as well (frameTree.ts, ADR-6J0YKWCT), and is in no group. How they lie
+// is in order.ts.
+import { placesOf, type Change, type Op } from "./board";
+import { rehomed } from "./frameOrder";
+import { holders, withContents } from "./frameTree";
 import { Groups } from "./groups";
 import type { Measure } from "./text";
 import { bounds, boundsOf, type Box } from "./transform";
@@ -11,21 +14,26 @@ export function isFrame(o: BoardObject): o is FrameObject {
   return o.type === "frame";
 }
 
-/** `ids` with everything the frames among them hold. */
-export function withContents(objects: readonly BoardObject[], ids: Iterable<string>): Set<string> {
-  const all = new Set(ids);
-  const frames = new Set(objects.filter((o) => isFrame(o) && all.has(o.id)).map((o) => o.id));
-  if (frames.size) for (const o of objects) if (o.frame !== undefined && frames.has(o.frame)) all.add(o.id);
-  return all;
-}
-
-/** The topmost frame of `objects`, in drawing order, that (x, y) is in. */
-export function frameAt(objects: readonly BoardObject[], x: number, y: number): FrameObject | null {
+/** The topmost frame of `objects`, in drawing order, that (x, y) is in, of those `wanted` takes. */
+export function frameAt(objects: readonly BoardObject[], x: number, y: number, wanted: (f: FrameObject) => boolean = () => true): FrameObject | null {
   for (let i = objects.length - 1; i >= 0; i--) {
     const o = objects[i];
-    if (isFrame(o) && contains(o, x, y)) return o;
+    if (isFrame(o) && contains(o, x, y) && wanted(o)) return o;
   }
   return null;
+}
+
+/** Those of `objects`, in drawing order, that a frame does not hide at (x, y): what is behind the
+ * topmost frame there cannot be seen, nor pointed at. */
+export function uncovered(objects: readonly BoardObject[], x: number, y: number): readonly BoardObject[] {
+  const top = frameAt(objects, x, y);
+  return top ? objects.slice(objects.indexOf(top)) : objects;
+}
+
+/** The ids of the frames in another frame, whose titles the board does not draw. */
+export function innerFrames(objects: readonly BoardObject[]): Set<string> {
+  const held = holders(objects);
+  return new Set(objects.filter((o) => isFrame(o) && held.has(o.id)).map((o) => o.id));
 }
 
 function contains(box: Box, x: number, y: number): boolean {
@@ -52,7 +60,7 @@ interface Unit {
   box: Box;
 }
 
-/** The objects and groups of `objects` that `ids` are in, each once; frames are none. */
+/** The objects and groups of `objects` that `ids` are in, each once. */
 function unitsOf(objects: readonly BoardObject[], ids: Iterable<string>, measure: Measure): Unit[] {
   const groups = new Groups(objects);
   const byId = new Map(objects.map((o) => [o.id, o] as [string, BoardObject]));
@@ -60,7 +68,7 @@ function unitsOf(objects: readonly BoardObject[], ids: Iterable<string>, measure
   const out: Unit[] = [];
   for (const id of ids) {
     const o = byId.get(id);
-    if (!o || isFrame(o) || seen.has(id)) continue;
+    if (!o || seen.has(id)) continue;
     const members = [...groups.unit(id)].map((x) => byId.get(x)!);
     for (const m of members) seen.add(m.id);
     out.push({ members, box: boundsOf(members, measure)! });
@@ -70,25 +78,78 @@ function unitsOf(objects: readonly BoardObject[], ids: Iterable<string>, measure
 
 const middleIn = (frame: Box, { box }: Unit) => contains(frame, box.x + box.w / 2, box.y + box.h / 2);
 
+/** The frame `unit` is in by `held`, or undefined. */
+const homeOf = (held: ReadonlyMap<string, string>, { members }: Unit) => members.map((m) => held.get(m.id)).find((id) => id !== undefined);
+
+/** Whether `id` is `frame` or in it, at any level. */
+function isWithin(held: ReadonlyMap<string, string>, id: string, frame: string): boolean {
+  for (let at: string | undefined = id; at !== undefined; at = held.get(at)) if (at === frame) return true;
+  return false;
+}
+
+/** The frame that `unit` belongs to where it is: the topmost its middle is in. A frame goes neither
+ * into itself or what it holds, nor into one that is no larger: of two, the larger is around the other. */
+function frameFor({ members, box }: Unit, objects: readonly BoardObject[], held: ReadonlyMap<string, string>): string | undefined {
+  const [first] = members;
+  const fits = (f: FrameObject) => !isFrame(first) || (f.w * f.h > first.w * first.h && !isWithin(held, f.id, first.id));
+  return frameAt(objects, box.x + box.w / 2, box.y + box.h / 2, fits)?.id;
+}
+
 /**
- * The changes that put what a frame drawn as `frame` lies under into it: the objects and groups in
- * no other frame whose middle is in it.
+ * The changes that put what a frame drawn as `frame` lies under into it: the objects, groups and
+ * smaller frames whose middle is in it and that are beside it, so in the same frame or in none.
  */
 export function adopted(frame: FrameObject, objects: readonly BoardObject[], measure: Measure): Change[] {
-  const frames = new Set(objects.filter(isFrame).map((o) => o.id));
-  const units = unitsOf(objects, objects.map((o) => o.id), measure);
-  return units
-    .filter((u) => middleIn(frame, u) && !u.members.some((m) => m.frame !== undefined && frames.has(m.frame)))
+  const held = holders(objects);
+  const around = frameFor({ members: [frame], box: frame }, objects, held);
+  return unitsOf(objects, objects.map((o) => o.id), measure)
+    .filter((u) => middleIn(frame, u) && homeOf(held, u) === around && u.members.every((m) => !isFrame(m) || m.w * m.h < frame.w * frame.h))
     .flatMap((u) => u.members.map((before) => ({ before, after: inFrame(before, frame.id) })));
 }
 
-/** What the frames `ids` hold once `op`, already applied to `objects`, has had its effect on them. */
+/** What the frames `ids` hold, through all levels, once `op`, already applied to `objects`, has had
+ * its effect on them. */
 export function heldAfter(objects: readonly BoardObject[], ids: ReadonlySet<string>, op: Op, measure: Measure): BoardObject[] {
-  const next = new Map(joins(objects, op, measure).map(({ after }) => [after.id, after.frame]));
-  return objects.filter((o) => {
-    const frame = next.has(o.id) ? next.get(o.id) : o.frame;
-    return frame !== undefined && ids.has(frame);
-  });
+  const all = withContents(withChanges(objects, joins(objects, op, measure)), ids);
+  return objects.filter((o) => all.has(o.id) && !ids.has(o.id));
+}
+
+function withChanges(objects: readonly BoardObject[], changes: readonly Change[]): BoardObject[] {
+  const next = new Map(changes.map(({ after }) => [after.id, after] as [string, BoardObject]));
+  return objects.map((o) => next.get(o.id) ?? o);
+}
+
+/** `changes` with the places in the drawing order that follow from them, for `objects`, which were
+ * `before`. */
+function withPlaces(objects: readonly BoardObject[], before: readonly BoardObject[], changes: readonly Change[]): Change[] {
+  const out = new Map(changes.map((c) => [c.before.id, c] as [string, Change]));
+  for (const { before: o, after } of rehomed(before, withChanges(objects, changes))) out.set(o.id, { before: out.get(o.id)?.before ?? o, after });
+  return [...out.values()];
+}
+
+/** Takes the objects `gone` off the board. What is left of what a removed frame held goes to the frame
+ * around that one, and keeps its place in the drawing order. */
+export function without(objects: readonly BoardObject[], gone: ReadonlySet<string>): Op | null {
+  const items = placesOf(objects, gone);
+  if (!items.length) return null;
+  const held = holders(objects);
+  const left: Change[] = [];
+  for (const before of objects) {
+    let at = held.get(before.id);
+    if (at === undefined || gone.has(before.id) || !gone.has(at)) continue;
+    while (at !== undefined && gone.has(at)) at = held.get(at);
+    // Outside every frame it goes on naming the one that is gone, which counts as none.
+    if (at !== undefined) left.push({ before, after: inFrame(before, at) });
+  }
+  const changes = withPlaces(objects.filter((o) => !gone.has(o.id)), objects, left);
+  const remove: Op = { kind: "remove", items };
+  return changes.length ? { kind: "batch", ops: [{ kind: "update", items: changes }, remove] } : remove;
+}
+
+/** What deleting the objects `ids` takes away: those that are not locked, frames with all they hold,
+ * through all levels. What is locked stays, a locked frame with what it holds. */
+export function deletedWith(objects: readonly BoardObject[], ids: Iterable<string>, groups: Groups): Set<string> {
+  return withContents(objects, groups.free(ids), (id) => !groups.locked(id));
 }
 
 /** What `op` added or changed, by id, as it was before; null for what it added. */
@@ -107,35 +168,53 @@ function moved(before: BoardObject, after: BoardObject, measure: Measure): boole
 }
 
 /**
- * The changes of frame that follow from `op`, already applied to `objects`: what it added or
- * moved belongs to the frame its middle is in now, a group as a whole, and a frame that was
- * resized takes in what it now covers and lets go of what it no longer does. What a moved frame
- * holds stays in it, and what it is moved over stays out.
+ * The changes of frame, and of the place in the drawing order with it, that follow from `op`,
+ * already applied to `objects`: what it added or moved belongs to the frame its middle is in now, a
+ * group as a whole, and a frame that was resized takes in what it now covers beside it and lets go of
+ * what it no longer does. What a moved frame holds stays in it, and what it is moved over stays out.
  */
 export function joins(objects: readonly BoardObject[], op: Op, measure: Measure): Change[] {
   const frames = objects.filter(isFrame);
   const byId = new Map(objects.map((o) => [o.id, o] as [string, BoardObject]));
   const changed = changedBy(op);
   if (frames.length === 0 && ![...changed.keys()].some((id) => byId.get(id)?.frame !== undefined)) return [];
-  const present = new Set(frames.map((f) => f.id));
+  const held = holders(objects);
   const along = new Set(frames.filter((f) => changed.has(f.id)).map((f) => f.id));
   const put = [...changed].filter(([id, before]) => byId.has(id) && (before === null || moved(before, byId.get(id)!, measure))).map(([id]) => id);
-  const units = unitsOf(objects, put, measure).filter((u) => !u.members.some((m) => m.frame !== undefined && along.has(m.frame)));
+  const units = unitsOf(objects, put, measure).filter((u) => !u.members.some((m) => along.has(held.get(m.id) ?? "")));
+
+  const next = new Map<string, string | undefined>();
+  // One after the other: a frame that went into another one is in it for those that follow, so that
+  // two moved at once do not go into each other.
+  const settle = ({ members }: Unit, to: string | undefined) => {
+    for (const m of members) {
+      next.set(m.id, to);
+      if (to === undefined) held.delete(m.id);
+      else held.set(m.id, to);
+    }
+  };
+  for (const u of units) settle(u, frameFor(u, objects, held));
 
   for (const f of frames) {
     const before = changed.get(f.id);
     if (!before || !isFrame(before) || (before.w === f.w && before.h === f.h)) continue;
     for (const u of unitsOf(objects, byId.keys(), measure)) {
-      const mine = u.members.some((m) => m.frame === f.id);
-      const loose = !u.members.some((m) => m.frame !== undefined && present.has(m.frame));
-      if (middleIn(f, u) ? loose : mine) units.push(u);
+      if (u.members[0].id === f.id) continue;
+      const home = homeOf(held, u);
+      const inside = middleIn(f, u);
+      if (!(inside ? home === held.get(f.id) : home === f.id)) continue;
+      const to = frameFor(u, objects, held);
+      // Frames beside it that only lie on another one stay apart until somebody moves them.
+      if (inside && isFrame(u.members[0]) && !(to !== undefined && isWithin(held, to, f.id))) continue;
+      settle(u, to);
     }
   }
 
-  const out = new Map<string, Change>();
-  for (const { members, box } of units) {
-    const to = frameAt(frames, box.x + box.w / 2, box.y + box.h / 2)?.id;
-    for (const before of members) if (before.frame !== to) out.set(before.id, { before, after: inFrame(before, to) });
+  const changes: Change[] = [];
+  for (const [id, to] of next) {
+    const before = byId.get(id)!;
+    if (before.frame !== to) changes.push({ before, after: inFrame(before, to) });
   }
-  return [...out.values()];
+  const was = objects.flatMap((o) => (changed.has(o.id) ? (changed.get(o.id) ?? []) : o));
+  return withPlaces(objects, was, changes);
 }

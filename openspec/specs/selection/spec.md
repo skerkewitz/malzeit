@@ -148,7 +148,7 @@ After undo or redo, the selection SHALL hold those of its objects that are still
 
 ### Requirement: Enter to write
 With the Select tool, Enter while exactly one note, text, shape, connector or frame is selected SHALL open it, or
-the frame's name, for writing, as a double-click on it does, of a connector the text on its line, and the tool SHALL stay Select. With anything else
+the frame's name if the board draws it, for writing, as a double-click on it does, of a connector the text on its line, and the tool SHALL stay Select. With anything else
 selected, or several objects, Enter SHALL do nothing.
 
 #### Scenario: Enter on a note
@@ -209,3 +209,20 @@ the search SHALL go on through the other connectors that stick to it, but not th
 #### Scenario: An arrow to a frame
 - **WHEN** an arrow goes from a rectangle to a frame that holds a note, and the user selects the rectangle and chooses Select connected
 - **THEN** the rectangle, the arrow and the frame are selected, and the note is not
+
+### Requirement: The sides of a selected text show
+A single selected text SHALL also show a handle in the middle of the left and right side of its frame, unless the
+frame is too low on the screen to tell them from those at the corners.
+
+#### Scenario: One text selected
+- **WHEN** a text is selected on its own, and then together with a rectangle
+- **THEN** its frame has handles at the four corners and at both sides, and the frame around both objects only at the corners
+
+### Requirement: How a polygon shows
+A single selected polygon SHALL show, besides its frame, a handle on each of its corners and a smaller one in the middle
+of each side, which look like those of a connector's control points and segments (see "Shape a polygon by its corners" in
+`move-and-resize`). With other objects in the selection it SHALL show only the frames.
+
+#### Scenario: A polygon selected
+- **WHEN** a polygon that is a rectangle is selected on its own
+- **THEN** a handle is on each of its corners and in the middle of each side, and the four handles of the frame are clear of them

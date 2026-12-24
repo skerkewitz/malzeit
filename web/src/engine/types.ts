@@ -11,7 +11,7 @@ export interface Arranged {
   locked?: true;
   /** The object's place in the drawing order; without it, its place in the list (order.ts). */
   order?: string;
-  /** The id of the frame the object is in (frames.ts); one that is not there counts as none. */
+  /** The id of the frame the object is in, also for a frame; read it through `holders` (frameTree.ts). */
   frame?: string;
 }
 
@@ -30,6 +30,9 @@ export interface Binding {
   id: string;
   fx: number;
   fy: number;
+  /** The line and its head end at that place, also inside the object; left out when they end at its
+   * outline (ADR-6J0Y2S6V). */
+  exact?: true;
 }
 
 /** The heads a connector's end can have (connectors spec, "Connector heads"). */
@@ -106,8 +109,9 @@ export interface ConnectorObject extends Arranged {
 /** The further shapes of a flowchart, each with brackets of its own in Mermaid (ADR-6HYD84K8): in
  * their order there `{{ }}`, `[/ /]`, `[\ \]`, `[/ \]`, `[\ /]`, `[[ ]]`, `((( )))` and `> ]`. */
 export type FlowKind = "hexagon" | "parallelogram-right" | "parallelogram-left" | "trapezoid" | "trapezoid-down" | "double-box" | "double-circle" | "flag";
-/** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV, ADR-6HXYHFKM and ADR-6HYD84K8). */
-export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document" | FlowKind;
+/** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV, ADR-6HXYHFKM, ADR-6HYD84K8 and
+ * ADR-6J0Z795P). */
+export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document" | "polygon" | FlowKind;
 /** The meanings that draw a form a plain shape has too, so that the shape holds them beside its
  * form (shape-meanings spec). A person and a document have forms of their own, which say it. */
 export type FormMeaning = "start" | "step" | "decision" | "system" | "store";
@@ -119,6 +123,8 @@ export type ShapeEntry = ShapeKind | "roundrect" | "square" | "circle" | FormMea
 /** A rectangle's corner radius in canvas units: one for all four corners, or one per corner,
  * top left, top right, bottom right, bottom left (shape-tools spec, "Corner radius"). */
 export type Corners = number | [number, number, number, number];
+/** A corner of a polygon as shares of its box, from [0, 0] at the top left to [1, 1] (ADR-6J0Z795P). */
+export type PolygonCorner = [number, number];
 export type OutlineStyle = "solid" | "dashed" | "dotted";
 /** How a shape's text fits (shape-text spec, "How the text fits"). */
 export type TextFit = "shrink" | "grow" | "overflow";
@@ -157,6 +163,8 @@ export interface ShapeObject extends Arranged {
   cutCode?: true;
   /** Drawn on rectangles only; none for sharp corners. A number when the four corners are equal. */
   radius?: Corners;
+  /** The corners of a polygon in their order, which has at least three; other kinds do not draw them. */
+  corners?: PolygonCorner[];
   /** Keep proportions: every resize keeps w / h (move-and-resize spec); left out when off. */
   keepRatio?: true;
 }
@@ -171,11 +179,16 @@ export interface TextObject extends Arranged {
   type: "text";
   x: number;
   y: number;
+  /** The width its lines wrap at (ADR-6J0Y5C5V); left out when they break only where typed. Its height
+   * always follows from its lines. */
+  w?: number;
   text: string;
   size: number;
   color: string;
   markdown?: true;
   font?: TextFont;
+  /** Long lines in its code blocks are cut off at the edge; only with a width (ADR-6HZZ24D6). */
+  cutCode?: true;
 }
 
 /** A sticky note: (x, y) is its top left corner. Its font size follows from text and size. With
@@ -246,6 +259,9 @@ export interface FrameObject extends Arranged {
   name: string;
   /** Its layout grids (layoutGrid.ts), in the order they are drawn; without them, it has none. */
   grids?: LayoutGrid[];
+  /** It stands in the drawing order with all it holds as one thing; without it, it lies below
+   * everything beside it (order.ts). */
+  layer?: true;
 }
 
 export type BoardObject = Stroke | ConnectorObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject | FrameObject;
