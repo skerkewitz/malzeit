@@ -1,0 +1,626 @@
+"""How shapes and connectors are drawn, as far as it says where their texts are: the outline of a shape and the
+area of its text, the way of a connector and the boxes of its texts (ADR-IDHERE). The app has it in
+web/src/engine/shapes.ts, connectorPath.ts and connectorText.ts, and testdata/texts/ holds cases that
+both are tested with. A kind of shape that is not known here has neither outline nor area.
+"""
+
+from __future__ import annotations
+
+import math
+from functools import lru_cache
+from typing import Any, NamedTuple
+
+from measure import Laid, lay_out, text_size
+
+Object = dict[str, Any]
+Box = tuple[float, float, float, float]
+Point = tuple[float, float]
+Loop = list[Point]
+
+TEXT_MARGIN, TEXT_SIZE = 8, 24
+NOTE_PADDING, NOTE_SIZE = 16, 32
+STEPS = 12
+"""The parts a quarter of an ellipse is cut into."""
+SLOPED = ("hexagon", "parallelogram-right", "parallelogram-left", "trapezoid", "trapezoid-down")
+
+
+# --- shapes ------------------------------------------------------------------------------------
+
+
+def _arc(cx: float, cy: float, rx: float, ry: float, start: float, end: float) -> Loop:
+    n = max(1, math.ceil(abs(end - start) / (math.pi / 2) - 1e-9)) * STEPS
+    return [(cx + rx * math.cos(start + (end - start) * i / n), cy + ry * math.sin(start + (end - start) * i / n)) for i in range(n + 1)]
+
+
+def _corners(obj: Object) -> list[float]:
+    """The radii of a rectangle's corners as drawn, top left first and clockwise."""
+    w, h, radius = obj["w"], obj["h"], obj.get("radius") or 0
+    tl, tr, br, bl = radius if isinstance(radius, list) else [radius] * 4
+    f = min([1.0, *(side / (a + b) for side, a, b in ((w, tl, tr), (h, tr, br), (w, br, bl), (h, bl, tl)) if a + b > side)])
+    return [tl * f, tr * f, br * f, bl * f]
+
+
+@lru_cache(maxsize=500)
+def _cloud(aspect: float) -> tuple[Loop, Box]:
+    """The outline of a cloud in the unit box, and the ellipse its bulges sit on: its centre and half axes."""
+    rx, ry = aspect / 2, 0.5
+    count = min(12, max(8, math.floor(6 + 2 * max(rx, ry) / min(rx, ry) + 0.5)))
+    around = [(rx * math.cos(t), ry * math.sin(t)) for t in (-math.pi / 2 + i / 360 * math.pi * 2 for i in range(361))]
+    lengths = [0.0]
+    for a, b in zip(around, around[1:]):
+        lengths.append(lengths[-1] + math.dist(a, b))
+    points, j = [], 0
+    for k in range(count):
+        at = (k + 0.5) / count * lengths[-1]
+        while lengths[j + 1] < at:
+            j += 1
+        f = (at - lengths[j]) / ((lengths[j + 1] - lengths[j]) or 1)
+        points.append((around[j][0] + f * (around[j + 1][0] - around[j][0]), around[j][1] + f * (around[j + 1][1] - around[j][1])))
+    loop: Loop = []
+    for p, q in zip(points, points[1:] + points[:1]):
+        mx, my, r = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, math.dist(p, q) / 2
+        a = math.atan2(p[1] - my, p[0] - mx)
+        out = math.hypot(mx + r * math.cos(a + math.pi / 2), my + r * math.sin(a + math.pi / 2)) > math.hypot(mx, my)
+        loop += _arc(mx, my, r, r, a, a + math.pi if out else a - math.pi)
+    x, y, w, h = box_around(loop)
+    return [((px - x) / w, (py - y) / h) for px, py in loop], (-x / w, -y / h, rx / w, ry / h)
+
+
+def _person(w: float, h: float) -> tuple[float, float, float, float]:
+    r = min(w * 0.3, h * 0.2)
+    top, neck = 1.8 * r, r * 0.6
+    return r, top, neck, max(0, min(w / 2 - neck, (h - top) / 2, 1.4 * r))
+
+
+def _aspect(w: float, h: float) -> float:
+    return max(math.floor(w / h * 1000 + 0.5) / 1000, 0.001)
+
+
+def outline(obj: Object) -> Loop | None:
+    """The outline of an object that connectors can stick to, or None when it is not known."""
+    if obj["type"] == "text":
+        w, h = text_size(obj)
+        return corners_of((obj["x"], obj["y"], w, h))
+    x, y, w, h = obj["x"], obj["y"], obj["w"], obj["h"]
+    box = corners_of((x, y, w, h))
+    if obj["type"] != "shape":
+        return box
+    kind, cx, cy, s = obj["shape"], x + w / 2, y + h / 2, min(w, h) / 4
+    if kind == "rect":
+        out: Loop = []
+        centres = ((1, 1), (-1, 1), (-1, -1), (1, -1))
+        for n, (r, corner, (dx, dy)) in enumerate(zip(_corners(obj), box, centres)):
+            out += _arc(corner[0] + dx * r, corner[1] + dy * r, r, r, math.pi + n * math.pi / 2, math.pi + (n + 1) * math.pi / 2) if r else [corner]
+        return out
+    if kind in ("double-box", "document", "cylinder"):
+        if kind == "double-box":
+            return box
+        if kind == "cylinder":
+            ry = min(w, h) / 6
+            return _arc(cx, y + ry, w / 2, ry, math.pi, 2 * math.pi) + _arc(cx, y + h - ry, w / 2, ry, 0, math.pi)
+        a = min(w / 10, h / 12)
+        wave = [(x + w * (1 - i / 24), y + h - a - a * 3 * math.sqrt(3) * 2 * (i / 24) * (1 - i / 24) * (1 - 2 * i / 24)) for i in range(25)]
+        return box[:2] + wave
+    if kind in ("ellipse", "double-circle"):
+        return _arc(cx, cy, w / 2, h / 2, 0, 2 * math.pi)[:-1]
+    if kind == "cloud":
+        return [(x + u * w, y + v * h) for u, v in _cloud(_aspect(w, h))[0]] if w > 0 and h > 0 else box
+    if kind == "person":
+        r, top, neck, shoulder = _person(w, h)
+        meets = math.asin(0.8)
+        left = _arc(x + shoulder, y + top + shoulder, shoulder, shoulder, math.pi, 1.5 * math.pi)
+        right = _arc(x + w - shoulder, y + top + shoulder, shoulder, shoulder, -math.pi / 2, 0)
+        return [(x, y + h), *left, *_arc(cx, y + r, r, r, math.pi - meets, 2 * math.pi + meets), *right, (x + w, y + h)]
+    right, bottom = x + w, y + h
+    return {
+        "diamond": [(cx, y), (right, cy), (cx, bottom), (x, cy)],
+        "hexagon": [(x + s, y), (right - s, y), (right, cy), (right - s, bottom), (x + s, bottom), (x, cy)],
+        "parallelogram-right": [(x + s, y), (right, y), (right - s, bottom), (x, bottom)],
+        "parallelogram-left": [(x, y), (right - s, y), (right, bottom), (x + s, bottom)],
+        "trapezoid": [(x + s, y), (right - s, y), (right, bottom), (x, bottom)],
+        "trapezoid-down": [(x, y), (right, y), (right - s, bottom), (x + s, bottom)],
+        "flag": [(x, y), (right, y), (right, bottom), (x, bottom), (x + s, cy)],
+    }.get(kind)
+
+
+def text_area(obj: Object) -> Box | None:
+    """The area the text of a shape is laid out in, or None when it is not known."""
+    x, y, w, h, kind = obj["x"], obj["y"], obj["w"], obj["h"], obj["shape"]
+    least = min(w, h)
+    left = top = right = bottom = 0.0
+    """What the outline takes away on each side."""
+    if kind == "rect":
+        tl, tr, br, bl = (max(0, r * (1 - math.sqrt(0.5)) - TEXT_MARGIN) for r in _corners(obj))
+        left, top, right, bottom = max(tl, bl), max(tl, tr), max(tr, br), max(br, bl)
+    elif kind in ("ellipse", "double-circle"):
+        gap = least / 12 if kind == "double-circle" else 0
+        left = right = (w - (w - 2 * gap) * math.sqrt(0.5)) / 2
+        top = bottom = (h - (h - 2 * gap) * math.sqrt(0.5)) / 2
+    elif kind == "diamond":
+        left, top, right, bottom = w / 4, h / 4, w / 4, h / 4
+    elif kind == "cylinder":
+        top, bottom = least / 3, least / 6
+    elif kind == "cloud":
+        if w > 0 and h > 0:
+            cx, cy, rx, ry = _cloud(_aspect(w, h))[1]
+            left, right = (cx - rx * math.sqrt(0.5)) * w, (1 - cx - rx * math.sqrt(0.5)) * w
+            top, bottom = (cy - ry * math.sqrt(0.5)) * h, (1 - cy - ry * math.sqrt(0.5)) * h
+    elif kind == "person":
+        r, _, _, shoulder = _person(w, h)
+        left = right = min(w / 2, max(0, shoulder * (1 - math.sqrt(0.5)) - TEXT_MARGIN))
+        top = 2 * r
+    elif kind == "document":
+        bottom = 2 * min(w / 10, h / 12)
+    elif kind in SLOPED:
+        left = right = max(0, least / 4 - TEXT_MARGIN / 2)
+    elif kind == "flag":
+        left = least / 4
+    elif kind == "double-box":
+        left = right = least / 8
+    else:
+        return None
+    return x + left + TEXT_MARGIN, y + top + TEXT_MARGIN, max(1, max(0, w - left - right) - 2 * TEXT_MARGIN), max(1, max(0, h - top - bottom) - 2 * TEXT_MARGIN)
+
+
+class Placed(NamedTuple):
+    """The text of an object where it lies on the board."""
+
+    laid: Laid
+    x: float
+    top: float
+
+    def lines(self) -> list[Box]:
+        return [(self.x + line.x, self.top + line.top, line.w, line.h) for line in self.laid.lines if line.w > 0]
+
+
+def text_in(obj: Object, narrow: float = 0) -> Placed | None:
+    """The text inside a shape or a note, None without one or when the shape is not known. With `narrow` as
+    if its letters were narrower by that share."""
+    text = obj.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return None
+    markdown = bool(obj.get("markdown"))
+    if obj["type"] == "note":
+        area = (obj["x"] + NOTE_PADDING, obj["y"] + NOTE_PADDING, max(1, obj["w"] - 2 * NOTE_PADDING), max(1, obj["h"] - 2 * NOTE_PADDING))
+        size, shrink, centred = NOTE_SIZE, True, not markdown
+    else:
+        found = text_area(obj)
+        if found is None:
+            return None
+        area = found
+        size, shrink, centred = obj.get("textSize", TEXT_SIZE), obj.get("fit", "shrink") == "shrink", obj.get("textAlign") != "left"
+    x, y, w, h = area
+    laid = lay_out(text, obj.get("font"), size, w * (1 + narrow), h, markdown=markdown, always=obj["type"] == "note", shrink=shrink, centred=centred, cut=bool(obj.get("cutCode")))
+    return Placed(laid, x, y + (h - laid.h) / 2)
+
+
+# --- geometry ----------------------------------------------------------------------------------
+
+
+def corners_of(box: Box) -> Loop:
+    x, y, w, h = box
+    return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+
+
+def box_around(points: Loop) -> Box:
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
+
+
+def _inside(p: Point, loop: Loop) -> bool:
+    result = False
+    for (ax, ay), (bx, by) in zip(loop, loop[-1:] + loop[:-1]):
+        if (ay > p[1]) != (by > p[1]) and p[0] < (bx - ax) * (p[1] - ay) / (by - ay) + ax:
+            result = not result
+    return result
+
+
+def _crossing(a: Point, b: Point, loop: Loop) -> float | None:
+    """The share of the way from `a` to `b` at which it first crosses `loop`."""
+    best = None
+    rx, ry = b[0] - a[0], b[1] - a[1]
+    for (cx, cy), (ex, ey) in zip(loop, loop[1:] + loop[:1]):
+        dx, dy = ex - cx, ey - cy
+        below = rx * dy - ry * dx
+        if abs(below) < 1e-12:
+            continue
+        t = ((cx - a[0]) * dy - (cy - a[1]) * dx) / below
+        u = ((cx - a[0]) * ry - (cy - a[1]) * rx) / below
+        if 0 <= t <= 1 and 0 <= u <= 1 and (best is None or t < best):
+            best = t
+    return best
+
+
+def crosses(points: Loop, box: Box) -> bool:
+    """Whether the way along `points` runs through the inside of `box`."""
+    x, y, w, h = box
+    for a, b in zip(points, points[1:]):
+        start, end = 0.0, 1.0
+        for at, by, low, high in ((a[0], b[0] - a[0], x, x + w), (a[1], b[1] - a[1], y, y + h)):
+            if by == 0:
+                if at <= low or at >= high:
+                    start = 2.0
+                continue
+            t, u = (low - at) / by, (high - at) / by
+            start, end = max(start, min(t, u)), min(end, max(t, u))
+        if start < end:
+            return True
+    return False
+
+
+def _length(points: Loop) -> float:
+    return sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+
+
+def _along(points: Loop, distance: float) -> Point:
+    for a, b in zip(points, points[1:]):
+        length = math.dist(a, b)
+        if length >= distance and length > 0:
+            t = distance / length
+            return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+        distance -= length
+    return points[-1]
+
+
+def _after(points: Loop, distance: float) -> Loop:
+    """`points` without the first `distance` of their way."""
+    for i, (a, b) in enumerate(zip(points, points[1:])):
+        length = math.dist(a, b)
+        if length > distance:
+            return [_along([a, b], distance), *points[i + 1 :]]
+        distance -= length
+    return [points[-1], points[-1]]
+
+
+# --- the way of a connector --------------------------------------------------------------------
+
+STUB, CLEARANCE = 24, 12
+"""How far an elbow runs out of an object before it turns, and what its segments keep from it."""
+
+
+class _End(NamedTuple):
+    at: Point
+    bound: Object | None
+    """What the connector holds of the object this end sticks to."""
+    loop: Loop | None
+    """The outline of that object, None when it is not there or not known."""
+    frame: bool
+    exact: bool
+    gap: float
+    """How far the tip of the head keeps from the middle of the outline."""
+
+
+HEADS = {
+    "arrow": (0.866, 0.866, 0.5), "triangle": (0.866, 0.866, 0.5), "hollow-triangle": (0.866, 0.866, 0.5),
+    "diamond": (1, 0.5, 0.333), "hollow-diamond": (1, 0.5, 0.333), "circle": (0.667, 0.333, 0.333), "bar": (0, 0, 0.5), "cross": (0.667, 0.667, 0.333),
+}  # fmt: skip
+"""How long each head is, and how far back from its tip it is widest and by how much to each side, in the
+lengths of an arrow's two lines."""
+
+
+def _head(shape: str, line_width: float) -> tuple[float, float, float]:
+    long, back, side = HEADS.get(shape, (0, 0, 0))
+    return tuple(v * (8 + 3 * line_width) for v in (long, back, side))
+
+
+def _within(p: Point, loop: Loop) -> bool:
+    x, y, w, h = box_around(loop)
+    return x + 1e-6 < p[0] < x + w - 1e-6 and y + 1e-6 < p[1] < y + h - 1e-6
+
+
+def _end(line: Object, which: str, at: Point, held: dict[str, Object]) -> _End:
+    bound = line.get(which)
+    target = held.get(bound["id"]) if bound else None
+    loop = outline(target) if target and target["type"] not in ("connector", "stroke") else None
+    frame = bool(target) and target["type"] == "frame"
+    exact = bool(bound and bound.get("exact")) and not frame
+    painted = target["width"] if loop and target["type"] == "shape" else 0
+    head = line.get(which + "Head", "none")
+    return _End(at, bound, loop, frame, exact, 0 if head == "none" or exact else (line["width"] + painted) / 2)
+
+
+def _exit_distance(p: Point, d: Point, loop: Loop | None) -> float:
+    if not loop or not _inside(p, loop):
+        return 0
+    t = _crossing(p, (p[0] + d[0] * 1e6, p[1] + d[1] * 1e6), loop)
+    return 0 if t is None else t * 1e6
+
+
+def _sign(v: float) -> int:
+    return (v > 0) - (v < 0)
+
+
+def _towards(dx: float, dy: float) -> Point:
+    return (_sign(dx) or 1, 0) if abs(dx) >= abs(dy) else (0, _sign(dy) or 1)
+
+
+def _leaving(end: _End, other: Point) -> Point | None:
+    """The direction in which an elbow leaves the object the end sticks to."""
+    if not end.bound:
+        return None
+    dx, dy = other[0] - end.at[0], other[1] - end.at[1]
+    fx, fy = end.bound.get("fx", 0.5), end.bound.get("fy", 0.5)
+    far = [fx, 1 - fx, fy, 1 - fy]
+    side = ((-1, 0), (1, 0), (0, -1), (0, 1))[far.index(min(far))]
+    if end.frame and end.loop:
+        return (-side[0], -side[1]) if _within(other, end.loop) else side
+    if end.exact and end.loop and _within(other, end.loop):
+        return _towards(dx, dy)
+    if abs(fx - 0.5) >= 1e-6 or abs(fy - 0.5) >= 1e-6:
+        return side
+    across, down = (_sign(dx) or 1, 0), (0, _sign(dy) or 1)
+    return across if abs(dx) - _exit_distance(end.at, across, end.loop) >= abs(dy) - _exit_distance(end.at, down, end.loop) else down
+
+
+def _solid(end: _End, other: Point) -> Loop | None:
+    return None if end.frame or (end.exact and end.loop and _within(other, end.loop)) else end.loop
+
+
+def _beyond(least: float, gap: float) -> float:
+    return max(least, gap + 1 if gap else 0)
+
+
+def _turns(points: Loop) -> Loop:
+    """The points of an elbow without those in the middle of a straight run."""
+    kept: Loop = []
+
+    def same(a: float, b: float) -> bool:
+        return abs(a - b) < 1e-6
+
+    for p in points:
+        if kept and same(kept[-1][0], p[0]) and same(kept[-1][1], p[1]):
+            continue
+        if len(kept) > 1 and any(same(kept[-2][i], kept[-1][i]) and same(kept[-1][i], p[i]) for i in (0, 1)):
+            kept.pop()
+        kept.append(p)
+    return kept if len(kept) > 1 else [points[0], points[-1]]
+
+
+def _elbow(line: Object, start: _End, end: _End) -> Loop:
+    legs = line.get("legs")
+    if legs:
+        return _legged(legs, start, end)
+    (x1, y1), (x2, y2) = start.at, end.at
+    d1 = _leaving(start, end.at) or _towards(x2 - x1, y2 - y1)
+    d2 = _leaving(end, start.at) or _towards(x1 - x2, y1 - y2)
+
+    def turned(e: _End, d: Point, other: Point) -> Point:
+        far = _exit_distance(e.at, d, _solid(e, other)) + _beyond(STUB, e.gap) if e.bound else 0
+        return e.at[0] + d[0] * far, e.at[1] + d[1] * far
+
+    a, b = turned(start, d1, end.at), turned(end, d2, start.at)
+    bend = line.get("bend") or 0
+    if d1[0] and d2[0]:
+        middle = (a[0] + b[0]) / 2 + bend
+        between = [(middle, a[1]), (middle, b[1])]
+    elif d1[1] and d2[1]:
+        middle = (a[1] + b[1]) / 2 + bend
+        between = [(a[0], middle), (b[0], middle)]
+    else:
+        between = [(b[0], a[1])] if d1[0] else [(a[0], b[1])]
+    return _turns([start.at, a, *between, b, end.at])
+
+
+def _legged(legs: list[Object], start: _End, end: _End) -> Loop:
+    def place(leg: Object) -> float:
+        i = "xy".index(leg["axis"])
+        return start.at[i] + leg["t"] * (end.at[i] - start.at[i]) + leg["d"]
+
+    def from_end(e: _End, other: Point, leg: Object) -> tuple[Loop, float]:
+        i, at, d = "xy".index(leg["axis"]), place(leg), _leaving(e, other)
+        if d is None:
+            return [e.at], at
+        out = _exit_distance(e.at, d, _solid(e, other))
+        if not d[i]:
+            far = out + _beyond(STUB, e.gap)
+            return [e.at, (e.at[0] + d[0] * far, e.at[1] + d[1] * far)], at
+        nearest = e.at[i] + d[i] * (out + _beyond(CLEARANCE, e.gap))
+        return [e.at], nearest if len(legs) > 1 and (at - nearest) * d[i] < 0 else at
+
+    first, first_place = from_end(start, end.at, legs[0])
+    last, last_place = from_end(end, start.at, legs[-1])
+    points = list(first)
+    at = list(points[-1])
+    for n, leg in enumerate(legs):
+        at["xy".index(leg["axis"])] = first_place if n == 0 else last_place if n == len(legs) - 1 else place(leg)
+        points.append((at[0], at[1]))
+    i = 1 - "xy".index(legs[-1]["axis"])
+    at[i] = last[-1][i]
+    return _turns([*points, (at[0], at[1]), *reversed(last)])
+
+
+def _curve(nodes: Loop) -> Loop:
+    """The smooth line through `nodes`: a centripetal Catmull-Rom spline."""
+    first, last = nodes[0], nodes[-1]
+    around = [(2 * first[0] - nodes[1][0], 2 * first[1] - nodes[1][1]), *nodes, (2 * last[0] - nodes[-2][0], 2 * last[1] - nodes[-2][1])]
+    out = [first]
+    for four in zip(around, around[1:], around[2:], around[3:]):
+        knots = [0.0]
+        for p, q in zip(four, four[1:]):
+            knots.append(knots[-1] + max(math.sqrt(math.dist(p, q)), 1e-6))
+        steps = max(8, min(64, math.ceil(math.dist(four[1], four[2]) / 6)))
+        for i in range(1, steps):
+            t = knots[1] + (knots[2] - knots[1]) * i / steps
+            row = list(four)
+            for size in (1, 2):
+                # Of three points two, and of these one, between the outer knots of what they come from.
+                row = [
+                    tuple(p[k] + (q[k] - p[k]) * (t - knots[n]) / (knots[n + size] - knots[n]) for k in (0, 1))
+                    for n, (p, q) in enumerate(zip(row, row[1:]))
+                ]
+            (a, b), share = row, (t - knots[1]) / (knots[2] - knots[1])
+            out.append((a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share))
+        out.append(four[2])
+    return out
+
+
+def _cut(points: Loop, end: _End) -> Loop:
+    """`points` from where they leave the object at their first point, with room for the head."""
+    if not end.bound or not end.loop or end.exact:
+        return points
+    if not end.frame and _inside(points[0], end.loop):
+        for i, (a, b) in enumerate(zip(points, points[1:])):
+            t = _crossing(a, b, end.loop)
+            if t is not None:
+                points = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), *points[i + 1 :]]
+                break
+    return _after(points, end.gap) if end.gap else points
+
+
+class Way(NamedTuple):
+    points: Loop
+    start: _End
+    end: _End
+
+
+def way_of(line: Object, held: dict[str, Object]) -> Way:
+    """The way of a connector as drawn, whose ends are in their place already."""
+    start, end = _end(line, "start", (line["x1"], line["y1"]), held), _end(line, "end", (line["x2"], line["y2"]), held)
+    (x1, y1), (x2, y2) = start.at, end.at
+    route = line.get("route", "straight")
+    if route == "elbow":
+        points = _elbow(line, start, end)
+    else:
+        via = line.get("via")
+        if via is None and route == "curve" and line.get("bend"):
+            length = math.dist(start.at, end.at) or 1
+            via = [{"t": 0.5, "dx": -line["bend"] * (y2 - y1) / length, "dy": line["bend"] * (x2 - x1) / length}]
+        nodes = [start.at, *((x1 + v["t"] * (x2 - x1) + v["dx"], y1 + v["t"] * (y2 - y1) + v["dy"]) for v in via or []), end.at]
+        points = _curve(nodes) if route == "curve" and len(nodes) > 2 else nodes
+    return Way(_cut(_cut(points, start)[::-1], end)[::-1], start, end)
+
+
+# --- the texts of a connector ------------------------------------------------------------------
+
+LABEL_SIZE, WRAP, GAP, TAIL, STEP = 16, 12.5, 4, 12, 6
+
+
+def _grown(box: Box, by: float) -> Box:
+    return box[0] - by, box[1] - by, box[2] + 2 * by, box[3] + 2 * by
+
+
+def overlap(a: Box, b: Box) -> bool:
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+
+class _Labels:
+    """Finds room for the texts of a connector as the app does."""
+
+    def __init__(self, line: Object, way: Way):
+        self.points, self.length, self.pad = way.points, _length(way.points), GAP + line["width"] / 2
+        self.heads: list[float] = []
+        """How far each head reaches along the line."""
+        self.wings: list[Loop] = []
+        for which, points in (("start", way.points), ("end", way.points[::-1])):
+            long, back, side = _head(line.get(which + "Head", "none"), line["width"])
+            self.heads.append(long)
+            (x, y), (nx, ny) = points[0], points[1]
+            far = math.dist(points[0], points[1]) or 1
+            ux, uy = (nx - x) / far, (ny - y) / far
+            wings = [(x + ux * back - sign * uy * side, y + uy * back + sign * ux * side) for sign in (1, -1)]
+            self.wings += [[wings[0], (x, y), wings[1]]] if side else []
+        self.loops = [e.loop for e in way[1:] if e.loop]
+        self.solid = [e.loop for e in way[1:] if e.loop and not e.frame and not e.exact]
+
+    def around(self, d: float, w: float, h: float) -> Box:
+        x, y = _along(self.points, d)
+        return x - w / 2, y - h / 2, w, h
+
+    def in_line(self, wanted: float, w: float, h: float) -> Box | None:
+        first, last = self.heads[0] + TAIL, self.length - self.heads[1] - TAIL
+        if last <= first:
+            return None
+        back = self.points[::-1]
+        ends = [_after(back, self.length - first)[::-1], _after(self.points, last)]
+
+        def fits(d: float) -> bool:
+            box = _grown(self.around(d, w, h), self.pad)
+            return not any(crosses(end, box) for end in ends)
+
+        if fits(wanted):
+            return self.around(wanted, w, h)
+        step = max(1, self.length / 60)
+        for n in range(1, math.ceil(self.length / step)):
+            for sign in (-1, 1):
+                good = wanted + sign * n * step
+                if not 0 <= good <= self.length or not fits(good):
+                    continue
+                bad = good - sign * step
+                for _ in range(8):
+                    middle = (good + bad) / 2
+                    good, bad = (middle, bad) if fits(middle) else (good, middle)
+                return self.around(good, w, h)
+        return None
+
+    def direction(self, d: float) -> Point:
+        a, b = _along(self.points, max(0, d - 1)), _along(self.points, min(self.length, d + 1))
+        far = math.dist(a, b)
+        return ((b[0] - a[0]) / far, (b[1] - a[1]) / far) if far > 1e-9 else (1, 0)
+
+    def beside(self, places: list[float], w: float, h: float, taken: list[Box]) -> Box:
+        def is_free(box: Box) -> bool:
+            middle = (box[0] + box[2] / 2, box[1] + box[3] / 2)
+            return not (
+                any(crosses(line, box) for line in [self.points, *self.wings]) or any(crosses(loop + loop[:1], box) for loop in self.loops)
+                or any(_inside(middle, loop) for loop in self.solid) or any(overlap(box, other) for other in taken)
+            )  # fmt: skip
+
+        first = None
+        for ring in range(3):
+            for d in places:
+                x, y = _along(self.points, d)
+                ux, uy = self.direction(d)
+                n = (-uy, ux) if -uy * 0.5 - ux > 0 else (uy, -ux)
+                off = (abs(n[0]) * w + abs(n[1]) * h) / 2 + self.pad + ring * h
+                for sign in (1, -1):
+                    box = (x + sign * n[0] * off - w / 2, y + sign * n[1] * off - h / 2, w, h)
+                    if is_free(box):
+                        return box
+                    first = first or box
+        return first or self.around(0, w, h)
+
+    def at_end(self, which: int, w: float, h: float) -> list[float]:
+        ux, uy = self.direction(self.length if which else 0)
+        d = min(self.length, self.heads[which] + (abs(ux) * w + abs(uy) * h) / 2 + GAP)
+        out = [d]
+        while d + STEP <= self.length / 2:
+            d += STEP
+            out.append(d)
+        return [self.length - d for d in out] if which else out
+
+
+def labels_of(line: Object, way: Way) -> dict[str, Placed]:
+    """The texts of a connector where they lie, by the property that holds each."""
+    laid: dict[str, Laid] = {}
+    size = line.get("textSize", LABEL_SIZE)
+    for key in ("text", "startText", "endText"):
+        text = line.get(key)
+        if not text:
+            continue
+        markdown = bool(line.get("markdown")) and not _only_marker(text)
+        look = {"markdown": markdown, "cut": bool(line.get("cutCode"))}
+        natural = lay_out(text, line.get("font"), size, WRAP * size, **look)
+        # As wide as its widest line, and a little more, so that it does not wrap again.
+        laid[key] = lay_out(text, line.get("font"), size, natural.w + 0.01, centred=True, **look)._replace(w=natural.w)
+    if not laid:
+        return {}
+    room = _Labels(line, way)
+    out: dict[str, Placed] = {}
+    boxes: list[Box] = []
+    for key, text in laid.items():
+        w, h = text.w, text.h
+        if key == "text":
+            wanted = line.get("textAt", 0.5) * room.length
+            near = [wanted] + [d for n in range(1, math.ceil(room.length / STEP)) for d in (wanted - n * STEP, wanted + n * STEP) if 0 <= d <= room.length]
+            box = room.in_line(wanted, w, h) or room.beside(near, w, h, [])
+        else:
+            box = room.beside(room.at_end(int(key == "endText"), w, h), w, h, [_grown(b, GAP) for b in boxes])
+        boxes.append(box)
+        out[key] = Placed(text, box[0], box[1])
+    return out
+
+
+def _only_marker(text: str) -> bool:
+    """Whether a text is nothing but what starts a list item, such as "*" for many; it shows as typed."""
+    mark = text.strip()
+    return mark in ("-", "*", "+") or (mark[-1:] in (".", ")") and mark[:-1].isdigit())

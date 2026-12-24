@@ -1,0 +1,200 @@
+"""What the tool warns of after a change, and what it leaves out (room-agent spec, "Warn of what probably looks
+wrong")."""
+
+from __future__ import annotations
+
+import time
+import unittest
+
+from tests import TOOL  # noqa: F401 - puts the tool on the path
+
+from advice import MOST, estimate, warnings
+from board import apply_patches, prepare, steps_of
+
+
+def shape(name, x, y, w=200, h=100, kind="rect", **more):
+    return {"add": {"id": name, "type": "shape", "shape": kind, "x": x, "y": y, "w": w, "h": h, **more}}
+
+
+def text(name, x, y, words, **more):
+    return {"add": {"id": name, "type": "text", "x": x, "y": y, "text": words, **more}}
+
+
+def line(name, start, end, **more):
+    ends = {"start": start, "end": end} if isinstance(start, str) else dict(zip(("x1", "y1", "x2", "y2"), (*start, *end)))
+    return {"add": {"id": name, "type": "connector", **ends, **more}}
+
+
+def frame(name, x, y, w, h, **more):
+    return {"add": {"id": name, "type": "frame", "name": name, "x": x, "y": y, "w": w, "h": h, **more}}
+
+
+class AdviceCase(unittest.TestCase):
+    maxDiff = None
+
+    def setUp(self):
+        self.board, self.names = [], {}
+
+    def change(self, *patches):
+        """Makes a change as the tool does, and gives the whole answer about it."""
+        prepared = prepare(self.board, list(patches), None, False, self.names)
+        after = apply_patches(self.board, prepared.patches)
+        steps = steps_of(self.board, after)
+        self.board = after
+        self.names.update(prepared.names)
+        return warnings(after, steps, {i: name for name, i in self.names.items()})
+
+    def warned(self, *patches):
+        return self.change(*patches)["warnings"]
+
+    def assert_one(self, found, *words):
+        self.assertEqual(len(found), 1, found)
+        for word in words:
+            self.assertIn(word, found[0])
+
+
+class TextTest(AdviceCase):
+    def test_text_that_shrinks(self):
+        self.assert_one(self.warned(shape("server", 0, 0, 120, 60, text="Orders all changes and keeps the board")), '"server"', "shrunk from 24 to about")
+
+    def test_text_that_fits_or_nearly(self):
+        self.assertEqual(self.warned(shape("a", 0, 0, text="Browser"), shape("b", 300, 0, 180, 80, text="Orders all the changes")), [])
+
+    def test_a_note_only_when_it_is_small(self):
+        note = {"type": "note", "w": 200, "h": 200, "y": 0}
+        self.assertEqual(self.warned({"add": {**note, "x": 0, "text": "The server orders the changes. " * 3}}), [])
+        self.assert_one(self.warned({"add": {**note, "id": "full", "x": 300, "text": "The server orders the changes. " * 20}}), '"full"', "shrunk to about")
+
+    def test_text_that_runs_out_of_its_shape(self):
+        words = "The server orders the changes, and the last value of a property wins"
+        for fit in ("overflow", "grow"):
+            self.assert_one(self.warned(shape(fit, 0, 0, 200, 60, text=words, fit=fit)), '"%s"' % fit, "runs out of it", "more height")
+            self.board = []
+        self.assertEqual(self.warned(shape("room", 0, 0, 200, 160, text=words, fit="overflow")), [])
+
+    def test_text_that_runs_out_of_its_frame(self):
+        found = self.warned(frame("Code", 0, 0, 300, 200), text("listing", 20, 20, "for each change in the order of the room", frame="Code"))
+        self.assert_one(found, '"listing" runs out of its frame "Code" by about')
+        self.assertEqual(self.warned({"set": "listing", "props": {"w": 260}}), [])
+
+    def test_a_frame_moved_without_what_it_holds(self):
+        self.change(frame("Lane", 0, 0, 600, 200), *(shape("s%d" % n, 20 + 190 * n, 20, 150, frame="Lane") for n in range(3)))
+        self.assert_one(self.warned({"set": "Lane", "props": {"x": 2000}}), '3 objects run out of their frame "Lane"')
+
+
+class CoverTest(AdviceCase):
+    def test_objects_that_partly_cover_each_other(self):
+        self.assert_one(self.warned(shape("a", 0, 0), shape("b", 150, 60)), '"a" and "b" partly cover each other, by about 50 x 40')
+
+    def test_one_inside_the_other_or_side_by_side(self):
+        self.assertEqual(self.warned(shape("back", 0, 0, 600, 400), shape("a", 20, 20), text("label", 40, 50, "Server"), shape("b", 220, 20), shape("c", 417, 20, 100)), [])
+
+    def test_the_corners_of_a_round_shape(self):
+        # Their boxes cover each other, and the shapes do not.
+        self.assertEqual(self.warned(shape("a", 0, 0, kind="diamond"), shape("b", 160, 70, kind="ellipse")), [])
+
+    def test_a_group_that_belongs_together(self):
+        self.assertEqual(self.warned(shape("a", 0, 0, groups=["icon"]), shape("b", 150, 60, groups=["icon"])), [])
+        # Against what is outside it counts once.
+        self.assert_one(self.warned(shape("c", 100, 30, 120, 60)), '"c"', "partly cover each other")
+
+    def test_what_lies_in_an_object_that_is_named_already(self):
+        found = self.warned(shape("box", 0, 0, 400, 200), shape("inner", 300, 50, 90, 60), shape("across", 330, 40, 300, 100))
+        self.assert_one(found, '"across"', '"box"')
+
+    def test_text_within_the_error_of_the_estimate(self):
+        size = estimate({**text("t", 0, 0, "Quarterly plan")["add"], "size": 24, "color": "#1e1e1e", "font": "sans"})
+        self.assertEqual(self.warned(text("t", 0, 0, "Quarterly plan"), shape("a", round(size["w"]) - 4, 0)), [])
+        self.assertEqual(len(self.warned({"set": "a", "props": {"x": round(size["w"]) - 40}})), 1)
+
+    def test_only_what_changed_and_what_it_touches(self):
+        self.change(shape("a", 0, 0), shape("b", 150, 60))
+        self.assertEqual(self.warned(shape("c", 1000, 0)), [])
+        self.assertEqual(self.warned({"set": "a", "props": {"color": "red", "fill": "#a5d8ff"}}), [])
+        self.assert_one(self.warned({"set": "c", "props": {"x": 300, "y": 100}}), '"b"', '"c"')
+
+
+class ThroughTest(AdviceCase):
+    def setUp(self):
+        super().setUp()
+        self.change(shape("a", 0, 0, 100), shape("b", 800, 0, 100))
+
+    def test_through_the_text_of_a_shape(self):
+        self.assert_one(self.warned(shape("middle", 350, 0, text="Server"), line("asks", "a", "b")), '"asks" runs through the text of "middle"')
+
+    def test_through_a_free_text(self):
+        self.assert_one(self.warned(line("asks", "a", "b"), text("heading", 400, 35, "A loop")), '"asks" runs through the text of "heading"')
+
+    def test_through_the_text_of_another_connector(self):
+        self.assert_one(self.warned(line("asks", "a", "b", text="reads"), line("other", (450, -200), (450, 300))), '"other" runs through the text of "asks"')
+
+    def test_not_when_it_ends_there(self):
+        self.assertEqual(self.warned(shape("middle", 350, 0, text="Server"), line("to", "a", "middle"), line("from", "middle", "b"), text("t", 1100, 35, "Free"), line("free", "b", "t")), [])
+
+    def test_beside_a_text_or_between_its_lines(self):
+        self.assertEqual(self.warned(line("asks", "a", "b", text="reads"), text("above", 200, 12, "Just above"), text("below", 600, 54, "Just below")), [])
+
+    def test_behind_a_filled_shape(self):
+        self.assertEqual(self.warned(line("asks", "a", "b"), shape("middle", 350, 0, text="Server", fill="#a5d8ff")), [])
+        self.assertEqual(len(self.warned({"set": "middle", "props": {"fill": "#a5d8ff80", "x": 360}})), 1)
+
+    def test_a_connector_that_follows_a_moved_object(self):
+        self.change(text("t", 400, 300, "Free"), line("asks", "a", "b"))
+        self.assert_one(self.warned({"set": "b", "props": {"y": 540}}), '"asks" runs through the text of "t"')
+
+    def test_an_elbow_goes_round(self):
+        self.assertEqual(self.warned(shape("middle", 350, 0, text="Server"), line("asks", "a", "b", route="elbow", legs=[{"axis": "x", "t": 0, "d": 130}, {"axis": "y", "t": 0, "d": 200}, {"axis": "x", "t": 1, "d": -30}])), [])
+
+
+class ListTest(AdviceCase):
+    def test_the_worst_first_and_the_rest_counted(self):
+        boxes = [shape("s%d" % n, 300 * n, 0, 100, 40, text="Orders the changes " * (1 + n % 7)) for n in range(MOST + 10)]
+        answer = self.change(*boxes)
+        self.assertEqual(len(answer["warnings"]), MOST)
+        self.assertEqual(answer["more_warnings"], 10)
+        sizes = [int(w.split("to about ")[1].split(":")[0]) for w in answer["warnings"]]
+        self.assertEqual(sizes, sorted(sizes))
+
+    def test_objects_without_a_name_of_the_agent(self):
+        self.board = [
+            {"id": "3f2a91bc-0", "type": "note", "x": 0, "y": 0, "w": 200, "h": 200, "text": "Ask Tom about\nthe release next week", "color": "#ffec99"},
+            {"id": "77777777-0", "type": "frame", "x": 1000, "y": 0, "w": 200, "h": 200, "name": "Checkout"},
+        ]
+        self.assert_one(self.warned(shape("a", 150, 150)), 'the note 3f2a91bc ("Ask Tom about the relea…")')
+        self.assert_one(self.warned(shape("b", 1150, 20)), 'the frame 77777777 ("Checkout")')
+
+    def test_what_a_newer_malzeit_has_is_left_out(self):
+        star = {"type": "shape", "shape": "star", "x": 0, "y": 0, "w": 200, "h": 100, "color": "#1e1e1e", "width": 2, "text": "Server"}
+        self.board = [{**star, "id": "star"}, {"id": "new", "type": "sound", "x": 0}, {**star, "id": "odd", "shape": "rect", "w": "wide"}]
+        self.assertEqual(self.warned(shape("a", 150, 60), line("through", (-100, 50), (300, 50))), [])
+        self.assertIsNone(estimate(self.board[0]))
+
+    def test_a_shape_the_rules_know_and_the_measuring_does_not(self):
+        from objects import WORDS
+
+        WORDS["shape"].append("star")
+        self.addCleanup(WORDS["shape"].remove, "star")
+        self.assertEqual(self.warned(shape("star", 0, 0, 40, 40, "star", text="Orders the changes"), shape("a", 20, 20), line("at", "star", "a", text="reads")), [])
+
+    def test_nothing_changed_or_removed(self):
+        self.change(shape("a", 0, 0), shape("b", 150, 60))
+        self.assertEqual(self.change({"remove": "b"}), {"warnings": []})
+
+
+class SpeedTest(AdviceCase):
+    def test_a_board_of_2000_objects(self):
+        patches = []
+        for n in range(400):
+            x, y = n % 20 * 600, n // 20 * 400
+            patches += [shape("a%d" % n, x, y, text="Server"), shape("b%d" % n, x + 350, y, kind="ellipse", text="Browser"), text("t%d" % n, x, y + 150, "What the server orders", w=200)]
+            patches += [line("c%d" % n, "a%d" % n, "b%d" % n, text="asks", route="elbow"), {"add": {"type": "note", "x": x + 350, "y": y + 150, "text": "# Plan\n- one\n- two", "markdown": True}}]
+        self.assertEqual(self.warned(*patches), [])
+        self.assertEqual(len(self.board), 2000)
+        started = time.process_time()
+        self.assertEqual(len(self.warned(shape("new", 100, 50))), 1)
+        # About a quarter of a second; far more would be a search of everything for everything.
+        self.assertLess(time.process_time() - started, 5)
+
+
+if __name__ == "__main__":
+    unittest.main()
