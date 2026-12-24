@@ -29,6 +29,8 @@
   /** The width before the first one shown: `value` follows what is shown. */
   let before: number | null = null;
   let dragging = false;
+  /** Where the pointer is on the track during a drag. */
+  let at = 0;
   let burst: ReturnType<typeof setTimeout> | undefined;
   let track: HTMLElement | undefined = $state();
   let shown = $derived(draft ?? value);
@@ -95,11 +97,23 @@
     e.preventDefault();
     track!.setPointerCapture(e.pointerId);
     dragging = true;
-    show(widthAt(pointAt(e), e.shiftKey));
+    move(e);
   }
 
   function move(e: PointerEvent): void {
-    if (dragging) show(widthAt(pointAt(e), e.shiftKey));
+    if (!dragging) return;
+    at = pointAt(e);
+    show(widthAt(at, e.shiftKey));
+  }
+
+  /** Shift takes effect in a drag without a move of the pointer, as on the board. */
+  function shiftKey(e: KeyboardEvent): void {
+    if (dragging && e.key === "Shift") show(widthAt(at, e.shiftKey));
+  }
+
+  /** The window lost the focus, and will not hear a key come up. */
+  function left(): void {
+    if (dragging) show(widthAt(at, false));
   }
 
   function up(): void {
@@ -142,6 +156,8 @@
     if (burst !== undefined || dragging) commit();
   });
 </script>
+
+<svelte:window onkeydowncapture={shiftKey} onkeyupcapture={shiftKey} onblur={left} />
 
 <div class="width">
   <div

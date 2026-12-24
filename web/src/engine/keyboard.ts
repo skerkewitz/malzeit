@@ -52,7 +52,7 @@ export interface KeyCommands {
 }
 
 export interface KeyboardContext {
-  /** The active tool, which is told of Shift and Alt. */
+  /** The active tool, which is told of Alt. */
   tool(): Tool;
   dragging(): boolean;
   /** Shift, Ctrl or Command was pressed or released: which are held now. */
@@ -158,7 +158,6 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
   function onKeyDown(e: KeyboardEvent): void {
     if (notForBoard(e.target)) return;
     tellHeld(e);
-    if (e.key === "Shift") context.tool().shiftChanged?.(true);
     if (e.key === "Alt") {
       // Keeps Firefox from showing its menu bar when Alt is released.
       e.preventDefault();
@@ -202,7 +201,6 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
 
   function onKeyUp(e: KeyboardEvent): void {
     tellHeld(e);
-    if (e.key === "Shift") context.tool().shiftChanged?.(false);
     if (e.key === "Alt") setAlt(false);
     if (e.code !== "Space") return;
     spaceDown = false;
@@ -212,7 +210,6 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
   function onBlur(): void {
     context.heldChanged(NONE_HELD);
     spaceDown = false;
-    context.tool().shiftChanged?.(false);
     setAlt(false);
     context.cursorChanged();
   }

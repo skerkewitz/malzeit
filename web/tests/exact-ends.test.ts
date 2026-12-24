@@ -102,9 +102,9 @@ describe("Ctrl while drawing and dragging", () => {
     tool.move([way[1]], pointer());
     const end = () => (tool.previewObjects()[0] as ConnectorObject).end;
     expect(end()).toEqual({ id: "t", fx: 0.3, fy: 0.5 });
-    tool.ctrlChanged(true);
+    tool.move([way[1]], pointer({ ctrlKey: true }));
     expect(end()).toHaveProperty("exact", true);
-    tool.ctrlChanged(false);
+    tool.move([way[1]], pointer());
     expect(end()).not.toHaveProperty("exact");
   });
 
@@ -115,7 +115,7 @@ describe("Ctrl while drawing and dragging", () => {
     tool.down({ x: 100, y: 300 }, pointer());
     tool.move([{ x: 260, y: 60 }], pointer());
     expect(last(ctx).end).toEqual({ id: "t", fx: 0.3, fy: 0.3 });
-    tool.ctrlChanged(true);
+    tool.move([{ x: 260, y: 60 }], pointer({ ctrlKey: true }));
     expect(last(ctx).end).toHaveProperty("exact", true);
     tool.up({ x: 260, y: 60 }, pointer({ ctrlKey: true }));
     expect(last(ctx)).toMatchObject({ x2: 260, y2: 60, end: { exact: true } });

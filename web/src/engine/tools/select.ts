@@ -1,7 +1,7 @@
 // The Select and Lasso tools: pick objects, move them, resize them, move the ends of a line
 // (selection and move-and-resize specs, design of add-selection).
 import type { Change, Op } from "../board";
-import { elbowSegmentAt, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
+import { elbowSegmentAt, elbowSegmentLinesUp, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
 import { labelAt, placeToWrite, withTextAt } from "../connectorText";
 import { bindTo, followUps, heldOutside, outlinesIn, withBinding } from "../connectors";
 import { heldAfter, innerFrames, isFrame, joins, uncovered } from "../frames";
@@ -26,7 +26,7 @@ import { ERASER_REACH } from "./eraser";
 import { connectorHandles, cornersOf, END_REACH, drawHighlight, drawNewCorner, endHandles, frameGap, HANDLE_REACH, MIN_SIZE, polygonHandles, selectedObjects, singleLine, singlePolygon, textSides, widen, type TextSide } from "./handles";
 import { snapHints, type KeyHint } from "./keyHints";
 import { LOCKED, NEW_CORNER, SELECT_LESS, SELECT_MORE, SLIDE_TEXT } from "./pointers";
-import { NONE_HELD, placesFreely, type Held, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
+import { NONE_HELD, placesFreely, type Held, type HeldKeys, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
 
 /** Presses and releases closer than this many screen pixels are clicks. */
 export const CLICK_DISTANCE = 3;
@@ -86,6 +86,7 @@ type Press =
   | { kind: "empty" };
 
 export class SelectTool implements Tool {
+  readonly readsKeys = true;
   private drag: Drag = { kind: "none" };
   private alt = false;
   /** The last press ticked a box. */
@@ -188,12 +189,12 @@ export class SelectTool implements Tool {
     this.ctx.previewChanged();
   }
 
-  move(points: Point[], e: PointerEvent): void {
+  move(points: Point[], e: HeldKeys): void {
     this.dragTo(points, e);
     if (this.drag.kind !== "pressed") this.mark(this.handleOf(this.drag, points[points.length - 1]), null);
   }
 
-  private dragTo(points: Point[], e: PointerEvent): void {
+  private dragTo(points: Point[], e: HeldKeys): void {
     const p = points[points.length - 1];
     const drag = this.drag;
     this.freely = placesFreely(e);
@@ -243,7 +244,7 @@ export class SelectTool implements Tool {
         if (!drag.moved && this.distance(drag.start, p) < CLICK_DISTANCE) return;
         drag.moved = true;
         const { axis, segment, place } = drag.handle;
-        this.put([elbowSegmentMoved(drag.original, segment, place + p[axis] - drag.start[axis], this.outlines(drag.original), LINE_UP / this.ctx.view().zoom)], false);
+        this.put([elbowSegmentMoved(drag.original, segment, place + p[axis] - drag.start[axis], this.outlines(drag.original), this.freely ? 0 : LINE_UP / this.ctx.view().zoom)], false);
         return;
       }
       case "point":
@@ -421,26 +422,6 @@ export class SelectTool implements Tool {
     return this.drag.kind !== "none" || this.cropping.id !== null;
   }
 
-  shiftChanged(shift: boolean): void {
-    const drag = this.drag;
-    if (drag.kind === "resize") {
-      drag.shift = shift;
-      this.resizeTo();
-    } else if (drag.kind === "end") {
-      drag.shift = shift;
-      if (drag.moved) this.endTo();
-    }
-  }
-
-  ctrlChanged(ctrl: boolean): void {
-    const drag = this.drag;
-    if (drag.kind === "dot") this.connecting.ctrlChanged(ctrl);
-    else if (drag.kind === "end" && drag.moved) {
-      this.freely = ctrl;
-      this.endTo();
-    }
-  }
-
   hints(): KeyHint[] {
     return [...this.cropping.hints(), ...this.dragHints()];
   }
@@ -453,7 +434,6 @@ export class SelectTool implements Tool {
       case "swallowed":
       case "pressed":
       case "target":
-      case "elbow":
       case "point":
       case "picture":
       // Shift and Alt count at the press.
@@ -471,6 +451,8 @@ export class SelectTool implements Tool {
         return drag.moved ? endingHints(this.ctx, at, () => this.ctx.snapTargets(new Set())) : [];
       case "dot":
         return this.connecting.hints();
+      case "elbow":
+        return drag.moved && elbowSegmentLinesUp(drag.original, drag.handle, this.outlines(drag.original)) ? [{ keys: ["ctrl"], does: "snap to nothing" }] : [];
       case "label":
         return [{ keys: ["ctrl"], does: "do not stop at the middle" }];
     }

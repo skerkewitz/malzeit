@@ -20,7 +20,7 @@ import { drawLine, drawPlace, drawPoints, endingAt, endingHints, endsExactly, st
 import { drawHighlight, SELECTION_COLOR } from "./handles";
 import { snapHints, type KeyHint } from "./keyHints";
 import { PolygonDraft } from "./polygonDraft";
-import { placesFreely, type DrawingKey, type Held, type Point, type Tool, type ToolContext } from "./tool";
+import { placesFreely, type DrawingKey, type Held, type HeldKeys, type Point, type Tool, type ToolContext } from "./tool";
 
 export type DragKind = "line" | "arrow" | "shape" | "frame";
 
@@ -57,6 +57,8 @@ export class ShapeTool implements Tool {
     startTarget: Target | null;
     startExact: boolean;
   } | null = null;
+
+  readonly readsKeys = true;
 
   /** Where the pointer rests before a line is drawn, and what is marked for it: the object the start
    * will stick to, and its connection points (connectors spec). */
@@ -202,7 +204,7 @@ export class ShapeTool implements Tool {
     if (stick && endsExactly(stick, this.over.held.ctrl)) drawPlace(c, stick, true, zoom);
   }
 
-  move(points: Point[], e: PointerEvent): void {
+  move(points: Point[], e: HeldKeys): void {
     this.drafted()?.move(points[points.length - 1], { shift: e.shiftKey, ctrl: placesFreely(e) });
     if (!this.drag) return;
     this.drag.end = points[points.length - 1];
@@ -251,18 +253,6 @@ export class ShapeTool implements Tool {
   cancel(): void {
     this.drag = null;
     this.polygon.letGo();
-    this.ctx.previewChanged();
-  }
-
-  ctrlChanged(ctrl: boolean): void {
-    if (!this.drag) return;
-    this.drag.freely = ctrl;
-    this.ctx.previewChanged();
-  }
-
-  shiftChanged(shift: boolean): void {
-    if (!this.drag) return;
-    this.drag.shift = shift;
     this.ctx.previewChanged();
   }
 

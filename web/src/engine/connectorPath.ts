@@ -737,6 +737,12 @@ function stubLeg(o: ConnectorObject, which: "start" | "end", handle: ElbowHandle
   return { axis: exit.axis, t: which === "start" ? 0 : 1, place: p[exit.axis] + exit.d[exit.axis] * s };
 }
 
+/** Whether the segment `handle` of the elbow `o` has a parallel neighbour to line up with while it is moved; the
+ * middle one of three has none. */
+export function elbowSegmentLinesUp(o: ConnectorObject, handle: ElbowHandle, outlines: Outlines = NO_OUTLINES): boolean {
+  return handle.adds || !elbow(o, outlines).middle;
+}
+
 /** The elbow `o` with its segment `segment` moved across to `place`, the other segments as they
  * are and as many added as that needs. Within `snap` canvas units of a parallel neighbour the
  * segment lines up with it, so that the two can be joined again. */
