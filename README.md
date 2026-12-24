@@ -290,7 +290,8 @@ inspector: its boxes, arrows and subgraphs are added beside the diagram as shape
 frames, with their texts and colours. The diagram stays, and a message says what could not be taken over.
 The inspector shows the source of the one selected diagram, to edit in place, with a button
 that opens the editor. The button in the inspector's header collapses it to a small bar at the
-top right, and the browser remembers that. When a new source draws larger or smaller, the diagram keeps its top left
+top right, and the browser remembers that. What you type into one of its fields goes to the object you typed it for, whatever you
+click next. Enter takes it and gives the keys back to the board; Escape does so too, but drops a number. When a new source draws larger or smaller, the diagram keeps its top left
 corner and the scale you resized it to. Inserting a diagram is one change, and so is one edit
 of its source, from opening the editor to closing it. A copied diagram pastes into other
 programs as its source. A diagram loads nothing from outside: an image in a label shows as
@@ -314,7 +315,7 @@ click Edit mind map in its quick bar. Its keys are also shown at the bottom whil
 | Typing, `F2` | Replaces the node's name, or opens it as it is; a double-click on the node does too |
 | `Delete` | Removes the node with all below it |
 | `Alt+Up`, `Alt+Down` | Moves the node before or after its sibling |
-| `Escape` | While naming, brings the old name back; otherwise closes the editor |
+| `Escape` | While naming, ends that and keeps the name; otherwise closes the editor. A name left empty brings the old one back, and takes a new node away |
 
 In a name, `**bold**`, `*italic*` and `` `code` `` show formatted. The marks count at the edge of a
 word, so `2*3*4` stays as it is; a backslash before a mark (`\*`) keeps it as a plain sign. Every

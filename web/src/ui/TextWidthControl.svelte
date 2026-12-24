@@ -5,6 +5,7 @@
   import Button from "./Button.svelte";
   import { shownSize } from "./styleLists";
   import { tooltip } from "./tooltip.svelte";
+  import { numberField } from "./typedField";
 
   let {
     value,
@@ -16,27 +17,15 @@
     onwidth: (value: number | null) => void;
   } = $props();
 
-  let input: HTMLInputElement | undefined = $state();
   let shown = $derived(value === "auto" ? "" : shownSize(value));
 
-  function typed(field: HTMLInputElement): void {
-    const width = Number(field.value);
-    if (field.value.trim() !== "" && Number.isFinite(width) && width > 0) onwidth(width);
-    // What the board has now, also when that is what it had.
-    field.value = shown;
-  }
-
-  /** A press elsewhere takes the typed width first, for the texts it was typed for. */
-  function pressed(e: PointerEvent): void {
-    if (input && document.activeElement === input && e.target !== input) input.blur();
+  function typed(width: number): void {
+    if (width > 0) onwidth(width);
   }
 </script>
 
-<svelte:window onpointerdowncapture={pressed} />
-
 <div>
   <input
-    bind:this={input}
     class="ui-field"
     type="number"
     inputmode="decimal"
@@ -46,12 +35,7 @@
     max={MAX_TEXT_WIDTH}
     value={shown}
     placeholder={value === "auto" ? "Auto" : value === null ? "Mixed" : ""}
-    onchange={(e) => typed(e.currentTarget)}
-    onkeydown={(e) => {
-      // Keys are the field's; Enter takes the width and gives the keys back to the board.
-      e.stopPropagation();
-      if (e.key === "Enter") e.currentTarget.blur();
-    }}
+    {@attach numberField({ shown: () => shown, take: typed })}
   />
   <Button class="ui-icon-btn ui-small" tip={{ label: "No width", detail: "Lines break only where typed" }} icon="close" iconSize={14} disabled={value === "auto"} onclick={() => onwidth(null)} />
 </div>

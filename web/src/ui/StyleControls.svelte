@@ -26,6 +26,7 @@
   import TextSizeMenu from "./TextSizeMenu.svelte";
   import TextWidthControl from "./TextWidthControl.svelte";
   import { tooltip } from "./tooltip.svelte";
+  import { numberField } from "./typedField";
   import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, SYSTEM_FONT, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
@@ -153,33 +154,11 @@
   const LOSES_MEANING = "Other corners take the meaning away";
   const cornersTip = (label: string) => (shape?.cornersMean ? { label, detail: LOSES_MEANING } : undefined);
 
-  /** The radius typed into `field`, kept between 0 and MAX_RADIUS, or null for what is no number;
-   * a field left empty or wrong shows its value again. */
-  function typedRadius(field: HTMLInputElement, shown: number | null): number | null {
-    const value = field.value.trim() === "" ? NaN : Number(field.value);
-    if (!Number.isFinite(value)) {
-      field.value = shown === null ? "" : String(shown);
-      return null;
-    }
-    return Math.min(MAX_RADIUS, Math.max(0, Math.round(value * 10) / 10));
-  }
+  /** A typed radius, kept between 0 and MAX_RADIUS. */
+  const radiusOf = (typed: number) => Math.min(MAX_RADIUS, Math.max(0, Math.round(typed * 10) / 10));
 
-  function setAll(field: HTMLInputElement, shown: number | null): void {
-    const value = typedRadius(field, shown);
-    if (value !== null) onchange({ radius: value });
-  }
-
-  function setCorner(i: number, field: HTMLInputElement, shown: number | null): void {
-    const value = typedRadius(field, shown);
-    if (value !== null) onchange({ radius: [0, 1, 2, 3].map((j) => (j === i ? value : null)) });
-  }
-
-  /** Keys typed into a number field are the field's; Enter takes the number and gives the keys
-   * back to the board. */
-  function fieldKey(e: KeyboardEvent & { currentTarget: HTMLInputElement }): void {
-    e.stopPropagation();
-    if (e.key === "Enter") e.currentTarget.blur();
-  }
+  const setAll = (typed: number) => onchange({ radius: radiusOf(typed) });
+  const setCorner = (i: number, typed: number) => onchange({ radius: [0, 1, 2, 3].map((j) => (j === i ? radiusOf(typed) : null)) });
 </script>
 
 {#snippet colorSwatches()}
@@ -221,7 +200,7 @@
 {#snippet kindBrief()}<Icon name={kindIcon(shape!.kind)} size={15} />{/snippet}
 
 {#snippet cornerField()}
-  {const all = $derived(allCorners(shape!.corners!))}
+  {const all = $derived(shape?.corners ? allCorners(shape.corners) : null)}
   <div class="corners">
     <input
       class="ui-field"
@@ -233,15 +212,14 @@
       max={MAX_RADIUS}
       value={all ?? ""}
       placeholder={all === null ? "Mixed" : ""}
-      onchange={(e) => setAll(e.currentTarget, all)}
-      onkeydown={fieldKey}
+      {@attach numberField({ shown: () => String(all ?? ""), take: setAll })}
     />
     <Button class="ui-icon-btn ui-small" tip={{ label: "Each corner" }} icon="cornersEach" iconSize={15} aria-pressed={eachCorner} onclick={() => (eachCorner = !eachCorner)} />
   </div>
 {/snippet}
 
 {#snippet cornerFields()}
-  {const corners = $derived(shape!.corners!)}
+  {const corners = $derived(shape?.corners ?? [null, null, null, null])}
   <div class="each" role="group" aria-label="Each corner">
     {#each [0, 1, 3, 2] as i (i)}
       <input
@@ -254,8 +232,7 @@
         max={MAX_RADIUS}
         value={corners[i] ?? ""}
         placeholder={corners[i] === null ? "Mixed" : ""}
-        onchange={(e) => setCorner(i, e.currentTarget, corners[i])}
-        onkeydown={fieldKey}
+        {@attach numberField({ shown: () => String(corners[i] ?? ""), take: (radius) => setCorner(i, radius) })}
       />
     {/each}
   </div>

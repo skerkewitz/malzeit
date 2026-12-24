@@ -85,7 +85,7 @@
     {#if subject.kind === "image"}
       <ImageFields {engine} image={subject.image} />
     {:else}
-      <FrameGrids {engine} frame={subject.frame} />
+      {#key subject.frame.id}<FrameGrids {engine} frame={subject.frame} />{/key}
     {/if}
   </div>
 </div>

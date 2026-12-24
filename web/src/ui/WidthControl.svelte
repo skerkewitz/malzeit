@@ -8,6 +8,7 @@
   import { MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS } from "../engine";
   import { keepFocus } from "./keepFocus";
   import { tooltip } from "./tooltip.svelte";
+  import { numberField } from "./typedField";
 
   let {
     value,
@@ -139,16 +140,10 @@
     nudge(step(shown ?? 3, dir, e.shiftKey));
   }
 
-  /** A width typed into the field, kept between the limits; nothing for an empty field. */
-  function typed(field: HTMLInputElement): void {
-    const w = Number(field.value);
-    if (field.value.trim() === "" || !Number.isFinite(w)) {
-      field.value = value === null ? "" : String(value);
-      return;
-    }
-    field.value = String(clamp(w));
-    draft = clamp(w);
+  /** A width typed into the field, kept between the limits, after what the track still shows. */
+  function typed(w: number): void {
     commit();
+    onwidth(clamp(w));
   }
 
   // What is shown and not yet a change becomes one when the control goes away.
@@ -198,12 +193,7 @@
     max={MAX_WIDTH}
     step="0.1"
     value={shown ?? ""}
-    onchange={(e) => typed(e.currentTarget)}
-    onkeydown={(e) => {
-      // Keys are the field's; Enter takes the width and gives the keys back to the board.
-      e.stopPropagation();
-      if (e.key === "Enter") e.currentTarget.blur();
-    }}
+    {@attach numberField({ shown: () => String(shown ?? ""), take: typed })}
   />
 </div>
 

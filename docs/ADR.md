@@ -114,3 +114,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J2TJB5P | [An elbow goes round the two objects it connects, by a rule every board works out alike](adr/6J2TJB5P-an-elbow-goes-round-the-two-objects-it-connects-by.md) | Accepted; amends ADR-6HS6GHSY | 2026-12-24 |
 | ADR-6J2ZX14D | [What is ready late may also change objects, through the same place in the engine](adr/6J2ZX14D-what-is-ready-late-may-also-change-objects-through.md) | Accepted; amends ADR-6J2T828A | 2026-12-24 |
 | ADR-6J34SAMD | [An end goes onto the nearest connection point of any object, and a recognised line as one drawn with the line tool](adr/6J34SAMD-an-end-goes-onto-the-nearest-connection-point-of.md) | Accepted; amends ADR-6HXW913W, ADR-6HYDBT6B | 2026-12-24 |
+| ADR-6J34TPM6 | [Escape in a field keeps a text and drops a number](adr/6J34TPM6-escape-in-a-field-keeps-a-text-and-drops-a-number.md) | Accepted | 2026-12-24 |
