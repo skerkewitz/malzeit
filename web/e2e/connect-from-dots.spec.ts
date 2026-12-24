@@ -250,6 +250,20 @@ test.describe("a drag from a dot", () => {
     await expect(menu(board)).toHaveCount(0);
   });
 
+  test("Change of mind on a larger shape; To a shape on the shape: only what lies on the first object takes the end", async ({ board }) => {
+    await rect(board, 100, 200, 700, 600);
+    await first(board);
+    await board.drag([RIGHT, [400, 340], [250, 330]]);
+    expect(await lines(board)).toEqual([]);
+    await expect(menu(board)).toHaveCount(0);
+    await board.press("Escape");
+    await board.click(100, 250);
+    const [large, small] = await boxes(board);
+    expect(await board.selection()).toEqual([large.id]);
+    await board.drag([[718, 400], [500, 400], [270, 330]]);
+    expect(await lines(board)).toMatchObject([{ start: { id: large.id }, end: { id: small.id } }]);
+  });
+
   test("Pick a cloud: of the rectangle's size, the connector at the top of its outline", async ({ board, page }) => {
     await first(board);
     await board.drag([BELOW, [250, 450], [250, 500]]);

@@ -78,29 +78,30 @@ export function tidy(
 ): Tidied {
   /** What each changed index of `objects` becomes: an object, or nothing for a head stroke. */
   const result = new Map<number, BoardObject | null>();
-  const lines: { index: number; line: ConnectorObject }[] = [];
+  /** `drawn` is the line before its ends were stuck, which is what a head was drawn at. */
+  const lines: { index: number; line: ConnectorObject; drawn: ConnectorObject }[] = [];
   const heads: { index: number; stroke: Stroke }[] = [];
   objects.forEach((o, index) => {
     if (!selected.has(o.id)) return;
-    if (isPlainLine(o)) lines.push({ index, line: o });
+    if (isPlainLine(o)) lines.push({ index, line: o, drawn: o });
     if (o.type !== "stroke") return;
     const shape = recognize(o.points, zoom, settings);
     // A stroke that is no shape, or a V that is a line with one corner, may be a head.
     if (!shape || (shape.type === "corners" && shape.points.length === 3)) heads.push({ index, stroke: o });
     if (!shape) return;
-    let made = { ...shapeObject(shape, newId(), o.color, o.width, text), ...placeOf(o) };
-    if (made.type === "connector") made = stick(made);
+    const drawn = { ...shapeObject(shape, newId(), o.color, o.width, text), ...placeOf(o) };
+    const made = drawn.type === "connector" ? stick(drawn) : drawn;
     result.set(index, made);
-    if (isPlainLine(made)) lines.push({ index, line: made });
+    if (drawn.type === "connector" && isPlainLine(made)) lines.push({ index, line: made, drawn });
   });
   // Each line takes at most one head, the first that fits; a stroke used as a head is no line.
   const used = new Set<number>();
-  for (const { index, line } of lines.sort((a, b) => a.index - b.index)) {
+  for (const { index, line, drawn } of lines.sort((a, b) => a.index - b.index)) {
     if (used.has(index)) continue;
-    const head = heads.find((h) => h.index !== index && !used.has(h.index) && headEnd(h.stroke.points, line, zoom, settings));
+    const head = heads.find((h) => h.index !== index && !used.has(h.index) && headEnd(h.stroke.points, drawn, zoom, settings));
     if (!head) continue;
     used.add(head.index).add(index);
-    result.set(index, arrowFrom(line, headEnd(head.stroke.points, line, zoom, settings)!, newId()));
+    result.set(index, arrowFrom(line, headEnd(head.stroke.points, drawn, zoom, settings)!, newId()));
     result.set(head.index, null);
   }
   if (result.size === 0) return { op: null, selection: [...selected] };

@@ -249,6 +249,25 @@ test.describe("connection points", () => {
     for (const a of arrows) expect(a).toMatchObject({ x2: 400, y2: 380, end: { id, fx: 0, fy: 0.5 } });
   });
 
+  test("A small box in a large one; Between two boxes: the arrow goes onto the nearest point", async ({ board }) => {
+    await board.press("r");
+    await board.drag([[300, 200], [900, 640]]);
+    await board.press("r");
+    await board.drag([[400, 300], [500, 400]]);
+    await board.press("r");
+    await board.drag([[528, 300], [628, 400]]);
+    const [, small, beside] = await board.ids();
+    await board.press("a");
+    await board.drag([[200, 350], [300, 350], [392, 350]]);
+    expect(await last(board)).toMatchObject({ x2: 400, y2: 350, end: { id: small, fx: 0, fy: 0.5 } });
+    await board.press("a");
+    await board.drag([[514, 700], [514, 500], [508, 350]]);
+    expect(await last(board)).toMatchObject({ x2: 500, y2: 350, end: { id: small, fx: 1, fy: 0.5 } });
+    await board.press("a");
+    await board.drag([[514, 700], [514, 500], [520, 350]]);
+    expect(await last(board)).toMatchObject({ x2: 528, y2: 350, end: { id: beside, fx: 0, fy: 0.5 } });
+  });
+
   test("Arrows at a circle: from three places they stick to its centre and end around it", async ({ board }) => {
     const id = await target(board, "o");
     await board.press("a");
