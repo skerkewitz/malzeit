@@ -130,7 +130,7 @@ offered.
 ### Requirement: A server without a free room
 When the server refuses a new room because every room it can hold has someone in it (see "A
 limit on the number of rooms" in `room-server`), malzeit SHALL say in a message that the server has
-no free room, and the board SHALL stay as it was, not shared.
+no free room because every room is in use, and the board SHALL stay as it was, not shared.
 
 #### Scenario: Share on a full server
 - **WHEN** every room the server can hold has someone in it, and Anna, whose board has a rectangle, clicks Share
@@ -194,3 +194,13 @@ since that address is of no use to colleagues.
 #### Scenario: Short links are off
 - **WHEN** the user shares a board on a server started without the options for short links
 - **THEN** the dialog shows the room's link alone, and the page has not asked for a short one
+
+### Requirement: Too many rooms waiting to be joined
+When the server refuses a new room because too many rooms wait to be joined (see "Which room gives
+way" in `room-server`), the message SHALL say that, and to try again in a minute, and the board SHALL
+stay as it was, not shared. malzeit SHALL tell this from a server whose rooms are all in use by the
+reason the server names (see "Why there is no room for programs" in `room-server`).
+
+#### Scenario: Too many rooms waiting to be joined
+- **WHEN** the server can hold 100 rooms and holds only ten, made in the last minute, that nobody has joined, and Anna, whose board has a rectangle, clicks Share
+- **THEN** a message says that too many new rooms are waiting to be joined and to try again in a minute, the address is still malzeit's own, and Anna's board has the rectangle

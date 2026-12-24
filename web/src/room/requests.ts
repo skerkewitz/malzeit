@@ -1,6 +1,7 @@
 // Room links, the screen name the browser remembers, and the room interface's requests that
 // are not part of the transport (rooms spec).
 import { FORMAT_VERSION, storedObject, type BoardEntry } from "../engine";
+import { refusalOf } from "./transport";
 
 const NAME_KEY = "malzeit.name";
 /** The longest screen name (rooms spec, "Screen names and colours"). */
@@ -39,14 +40,13 @@ export function saveName(name: string): void {
   }
 }
 
-/** The status with which the server refuses a new room when every room it can hold has
- * someone in it (room-server spec, "A limit on the number of rooms"). */
-export const NO_FREE_ROOM = 503;
-
 /** Why the server made no room. */
 export class CreateError extends Error {
-  /** The HTTP status of the server's answer. */
-  constructor(readonly status: number) {
+  /** The HTTP status of the server's answer, and its reason if it named one. */
+  constructor(
+    readonly status: number,
+    readonly reason: string | null,
+  ) {
     super(`The server answered ${status}.`);
   }
 }
@@ -61,7 +61,7 @@ export async function createRoom(objects: BoardEntry[]): Promise<string> {
     // Strokes compact, as in every message of the room (ADR-6HRH9JCS).
     body: JSON.stringify({ objects: objects.map(storedObject), version: FORMAT_VERSION }),
   });
-  if (!response.ok) throw new CreateError(response.status);
+  if (!response.ok) throw new CreateError(response.status, refusalOf(response));
   const { id } = (await response.json()) as { id: string };
   if (!roomIdFromPath(roomPath(id))) throw new Error("The server sent no room id.");
   return id;

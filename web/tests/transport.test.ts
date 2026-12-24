@@ -44,13 +44,16 @@ describe("lastBatch", () => {
 const requests: { url: string; init: RequestInit & { body: string } }[] = [];
 /** What fetch answers: a status, or "unreachable" for a network error. */
 let answer: number | "unreachable" = 200;
+/** The headers of that answer. */
+let headers: Record<string, string> = {};
 
 function stubFetch(): void {
   requests.length = 0;
   answer = 200;
+  headers = {};
   vi.stubGlobal("fetch", (url: string, init: RequestInit & { body: string }) => {
     requests.push({ url, init });
-    return answer === "unreachable" ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(new Response(null, { status: answer }));
+    return answer === "unreachable" ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(new Response(null, { status: answer, headers }));
   });
 }
 
@@ -244,6 +247,10 @@ describe("SseTransport", () => {
     expect(refused).toBeInstanceOf(SendError);
     expect((refused as SendError).status).toBe(409);
     expect((refused as SendError).message).toBe("The server answered 409.");
+    expect((refused as SendError).reason).toBeNull();
+    answer = 413;
+    headers = { "Malzeit-Refusal": "too-many-objects" };
+    expect(await t.send([{ type: "change" }]).catch((e: unknown) => e)).toMatchObject({ status: 413, reason: "too-many-objects" });
     answer = "unreachable";
     const lost = await t.send([{ type: "change" }]).catch((e: unknown) => e);
     expect((lost as SendError).status).toBe(0);

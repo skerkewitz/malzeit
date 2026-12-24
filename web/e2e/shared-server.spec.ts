@@ -63,6 +63,21 @@ test.describe("a server that holds one room", () => {
   });
 });
 
+test("Too many rooms waiting to be joined: a message says so and to try again in a minute, and the board stays", async ({ people }) => {
+  const anna = await people.open("Anna");
+  await anna.press("r");
+  await anna.drag([[300, 300], [500, 420]]);
+  // Ten rooms that nobody joins, on a server that can hold a hundred.
+  const make = () => anna.page.request.post("/api/rooms", { data: { objects: [], version: FORMAT_VERSION } });
+  for (let i = 0; i < 10; i++) expect((await make()).status()).toBe(201);
+  await anna.inspector().getByRole("button", { name: "Share", exact: true }).click();
+  await expect(anna.page.getByRole("alert")).toContainText(
+    "The server has no free room right now: too many new rooms are waiting to be joined. The board was not shared. Try again in a minute.",
+  );
+  expect(new URL(anna.page.url()).pathname).toBe("/");
+  expect((await anna.objects()).map(kindOf)).toEqual(["rect"]);
+});
+
 test.describe("a server whose boards hold two objects", () => {
   test.use({ serverOptions: ["--max-objects", "2"] });
 

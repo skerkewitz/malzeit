@@ -15,7 +15,17 @@ from typing import ClassVar
 from urllib.parse import parse_qs, urlsplit
 
 from malzeit_server.info import info_page
-from malzeit_server.rooms import MAX_REQUEST, PICTURE_NAME, MessageError, Room, decode, version_from_query
+from malzeit_server.rooms import (
+    LARGE_REQUEST,
+    MAX_PICTURE,
+    MAX_REQUEST,
+    PICTURE_NAME,
+    REQUEST_TOO_LARGE,
+    MessageError,
+    Room,
+    decode,
+    version_from_query,
+)
 from malzeit_server.shortlink import only_this_machine
 
 # Set explicitly: on Windows, Python takes content types from the registry, where .js is
@@ -59,6 +69,15 @@ ROOM_PICTURE = re.compile(r"^/api/rooms/%s/pictures/([^/]*)$" % _UUID)
 
 REQUEST_TIMEOUT = 30.0
 """Seconds a connection may go without sending or taking a byte before it is closed."""
+
+MAX_SKIPPED = 100 * 1024 * 1024
+"""The most bytes of a refused request that are read, and dropped, before the answer."""
+
+PIECE = 64 * 1024
+"""How many bytes of a refused body are read, or characters of an event written, at a time."""
+
+REFUSAL = "Malzeit-Refusal"
+"""The header of a refusal that says why, for programs (ADR-6J34Q8J8)."""
 
 DEFAULT_PORTS = {"http": 80, "https": 443}
 
@@ -141,26 +160,33 @@ class AppHandler(SimpleHTTPRequestHandler):
             self._refuse_and_close()
             return self.send_error(404)
         try:
-            body = self._read_json()
-            if short_link:
-                room = self._room(short_link.group(1))
-                link = body.get("link") if isinstance(body, dict) else None
-                if not _is_own_link(link, room.id, self.headers.get("Host")):
-                    raise MessageError("the link to shorten is this room's own, at the address the page was opened at")
-                # Asks is.gd at most once a room, with no lock that anything else waits for.
-                return self._json(200, {"link": room.short_link(link)})
-            if messages:
-                room = self._room(messages.group(1))
-                if not isinstance(body, dict):
-                    raise MessageError("a batch is an object with client, version and messages")
-                room.handle(body.get("client"), body.get("messages"), body.get("version"))
-                return self._empty(204)
-            if not isinstance(body, dict):
-                raise MessageError("a new room is an object with objects and version")
-            room = self.server.rooms.create(body.get("objects"), body.get("version"))
-            return self._json(201, {"id": room.id})
+            data = self._read_body(LARGE_REQUEST if short_link else MAX_REQUEST)
+            # Read from the network before the lock, so that a slow line holds up nobody else.
+            with self.server.large_requests if len(data) > LARGE_REQUEST else contextlib.nullcontext():
+                return self._posted(data, messages, short_link)
         except MessageError as error:
-            return self.send_error(error.status, str(error))
+            return self._refuse(error)
+
+    def _posted(self, data: bytes, messages, short_link) -> None:
+        """Does what a POST with the body `data` asks for; raises MessageError."""
+        body = decode(data)
+        if short_link:
+            room = self._room(short_link.group(1))
+            link = body.get("link") if isinstance(body, dict) else None
+            if not _is_own_link(link, room.id, self.headers.get("Host")):
+                raise MessageError("the link to shorten is this room's own, at the address the page was opened at")
+            # Asks is.gd at most once a room, with no lock that anything else waits for.
+            return self._json(200, {"link": room.short_link(link)})
+        if messages:
+            room = self._room(messages.group(1))
+            if not isinstance(body, dict):
+                raise MessageError("a batch is an object with client, version and messages")
+            room.handle(body.get("client"), body.get("messages"), body.get("version"))
+            return self._empty(204)
+        if not isinstance(body, dict):
+            raise MessageError("a new room is an object with objects and version")
+        room = self.server.rooms.create(body.get("objects"), body.get("version"))
+        return self._json(201, {"id": room.id})
 
     def do_PUT(self):
         if self._refused(changes=True):
@@ -171,11 +197,11 @@ class AppHandler(SimpleHTTPRequestHandler):
             return self.send_error(404)
         try:
             # Read before the room is looked up, so that no answer leaves the body unread.
-            data = self._read_body()
+            data = self._read_body(MAX_PICTURE)
             self._room(picture.group(1)).put_picture(picture.group(2), data)
             return self._empty(204)
         except MessageError as error:
-            return self.send_error(error.status, str(error))
+            return self._refuse(error)
 
     def _refused(self, changes: bool = False) -> bool:
         """Refuses a request for a name the server does not answer to, which is how DNS
@@ -199,13 +225,24 @@ class AppHandler(SimpleHTTPRequestHandler):
         return False
 
     def _refuse_and_close(self) -> None:
-        """Reads the body a refused request announced, up to the size of a request the server
-        takes, and closes the connection after the answer. Closing a socket with unread data
-        makes Windows reset the connection, and the browser then sees no answer at all."""
+        """Reads and drops the body a refused request announced, up to MAX_SKIPPED, and closes the
+        connection after the answer. Closing a socket with unread data can reset the connection,
+        and the browser then sees no answer at all: a page would send its change again and again."""
         self.close_connection = True
         length = self.headers.get("Content-Length")
-        if length is not None and length.isdigit() and int(length) <= MAX_REQUEST:
-            self.rfile.read(int(length))
+        if length is None or not length.isdigit() or int(length) > MAX_SKIPPED:
+            return
+        left = int(length)
+        while left > 0:
+            piece = self.rfile.read(min(left, PIECE))
+            if not piece:
+                return
+            left -= len(piece)
+
+    def _refuse(self, error: MessageError) -> None:
+        """Answers with the error's status, its text for people and its reason for programs."""
+        self._reason = error.reason
+        self.send_error(error.status, str(error))
 
     def _picture(self, room_id: str, name: str) -> None:
         """The bytes of a picture of a room's images; they never change (room-server spec, "Room
@@ -218,7 +255,7 @@ class AppHandler(SimpleHTTPRequestHandler):
             if found is None:
                 raise MessageError("no such picture", 404)
         except MessageError as error:
-            return self.send_error(error.status, str(error))
+            return self._refuse(error)
         kind, data = found
         self.send_response(200)
         self.send_header("Content-Type", kind)
@@ -234,17 +271,14 @@ class AppHandler(SimpleHTTPRequestHandler):
             raise MessageError("no such room", 404)
         return room
 
-    def _read_body(self) -> bytes:
+    def _read_body(self, limit: int) -> bytes:
         length = self.headers.get("Content-Length")
         if length is None or not length.isdigit():
             raise MessageError("a length is needed", 411)
-        if int(length) > MAX_REQUEST:
-            self.close_connection = True
-            raise MessageError("the request is larger than %d bytes" % MAX_REQUEST, 413)
+        if int(length) > limit:
+            self._refuse_and_close()
+            raise MessageError("the request is larger than %d bytes" % limit, 413, REQUEST_TOO_LARGE)
         return self.rfile.read(int(length))
-
-    def _read_json(self):
-        return decode(self._read_body())
 
     def _json(self, status: int, data) -> None:
         body = json.dumps(data).encode("utf-8")
@@ -277,7 +311,7 @@ class AppHandler(SimpleHTTPRequestHandler):
             version = version_from_query(query.get("version", [""])[0])
             stream = room.join(client, query.get("name", [""])[0], version, draws=query.get("draws") == ["1"])
         except MessageError as error:
-            return self.send_error(error.status, str(error))
+            return self._refuse(error)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("X-Accel-Buffering", "no")
@@ -296,7 +330,10 @@ class AppHandler(SimpleHTTPRequestHandler):
                     data = ": keep-alive\n\n"
                 if data is None:
                     break
-                self.wfile.write(data.encode("utf-8"))
+                # In pieces: the timeout is for one write, and a slow line may take longer than that for
+                # a board. It also saves a copy of the whole event for each person.
+                for at in range(0, len(data), PIECE):
+                    self.wfile.write(data[at : at + PIECE].encode("utf-8"))
         except OSError:
             pass
         finally:
@@ -317,6 +354,9 @@ class AppHandler(SimpleHTTPRequestHandler):
             self.send_header("Cache-Control", LONG_CACHE)
         else:
             self.send_header("Cache-Control", "no-cache")
+        reason, self._reason = getattr(self, "_reason", None), None
+        if reason is not None:
+            self.send_header(REFUSAL, reason)
         self.send_header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
         super().end_headers()
 

@@ -268,6 +268,13 @@ class CommandTest(RoomCase):
         self.assertIn("more than 2 objects", self.refused("change", "-", stdin=[{"add": {"type": "text", "x": 0, "y": 0, "text": "a"}}]))
         self.assertIn("no change of yours", self.refused("undo"))
 
+    def test_a_change_larger_than_the_request_of_older_servers(self):
+        # A room takes a change as large as a board; the command that carries it has to fit as well.
+        self.join()
+        note = {"type": "note", "x": 0, "y": 0, "text": "x" * 3_000_000}
+        made = self.ok("change", "-", "--no-warnings", stdin=[{"add": {**note, "x": 300 * i}} for i in range(3)])
+        self.assertEqual(len(made["added"]), 3)
+
 
 class KeyTest(RoomCase):
     def state(self) -> dict[str, Any]:

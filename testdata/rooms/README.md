@@ -28,7 +28,7 @@ Each file is a list of cases. Each case is an object:
 |---|---|
 | `name` | What the case shows; unique across all files |
 | `note` | Optional: why, for a case that needs it |
-| `limits` | Optional: `{"objects": n, "patches": m}`, the limits of a server started with `--max-objects` and `--max-patches`; a key left out keeps the default, 20,000 |
+| `limits` | Optional: `{"objects": n, "patches": m}`, the limits of a server started with `--max-objects` and `--max-patches`; a key left out keeps the default, 20,000 objects and 40,000 patches |
 | `board` | The objects of the room's board at the start, in drawing order |
 | `changes` | The changes in the order the server takes them, each `{"patches": [...]}`; a change the server refuses has `"refused"` with the HTTP status |
 | `board_after` | The server's board after all changes |
@@ -41,7 +41,7 @@ A patch is what a change message carries, as `web/src/engine/patch.ts` types it:
 |---|---|
 | `rules.json` | Several changes in a row: the last value of a property wins, deletion wins, the server's order decides (ADR-6HM0645P) |
 | `patches.json` | The patches within one change: adds at an index, removes, sets, `null`, `id` and `type`, objects that are not there, and hundreds of inserts and removals |
-| `limits.json` | At most 20,000 objects on a board and 20,000 patches in a change (status 413), and other limits a server was started with; a refused change applies nothing |
+| `limits.json` | At most 20,000 objects on a board and 40,000 patches in a change (status 413), and other limits a server was started with; a refused change applies nothing |
 | `drawable.json` | Objects the server takes but malzeit cannot draw, which the browsers leave out |
 | `bindings.json` | Connector ends bound to another object: the server keeps what was set, and a browser draws a bound end on its target (ADR-6HRMMRE9) |
 | `connectors.json` | Connectors: each part of their look a property of its own, the last bend wins, an arrow an older malzeit left in the room, a bent connector that follows its target (ADR-6HRP3AY2) |

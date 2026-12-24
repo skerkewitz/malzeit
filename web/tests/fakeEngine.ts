@@ -3,7 +3,7 @@
 // patches, history and the board on screen are the real ones. The gestures follow the engine
 // and its tools; each method names the code it stands for.
 import { Board, type Change, type Op, type Placed } from "../src/engine/board";
-import type { BoardPicture, Other, Shown } from "../src/engine";
+import type { BoardPicture, Other, Progress, Shown } from "../src/engine";
 import type { Patch } from "../src/engine/patch";
 import type { BoardEntry, BoardObject } from "../src/engine/types";
 
@@ -50,7 +50,7 @@ export class FakeEngine {
     if (lost.length && this.gesture) this.cancel();
     if (lost.length) this.settle();
   }
-  progress() {
+  progress(): Progress {
     return { objects: [], hidden: [] };
   }
   pointerPosition() {

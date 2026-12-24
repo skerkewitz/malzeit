@@ -95,25 +95,41 @@
     ]
   },
   {
-    "name": "A change of 20,000 patches is taken",
+    "name": "A full board is replaced by another full board in one change",
+    "note": "As opening a file in a room does: every old object goes, every new one comes.",
+    "board": [
+      {"repeat": 20000, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+    ],
+    "changes": [
+      {"patches": [
+        {"repeat": 20000, "each": {"remove": "o{i}"}},
+        {"repeat": 20000, "each": {"add": {"id": "new{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}}
+      ]}
+    ],
+    "board_after": [
+      {"repeat": 20000, "each": {"id": "new{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
+    ]
+  },
+  {
+    "name": "A change of 40,000 patches is taken",
     "board": [
       {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
     ],
     "changes": [
-      {"patches": [{"repeat": 20000, "each": {"remove": "gone{i}"}}]}
+      {"patches": [{"repeat": 40000, "each": {"remove": "gone{i}"}}]}
     ],
     "board_after": [
       {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
     ]
   },
   {
-    "name": "A change of 20,001 patches is refused",
+    "name": "A change of 40,001 patches is refused",
     "board": [
       {"id": "a", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}
     ],
     "changes": [
       {"patches": [
-        {"repeat": 20000, "each": {"remove": "gone{i}"}},
+        {"repeat": 40000, "each": {"remove": "gone{i}"}},
         {"remove": "a"}
       ], "refused": 413}
     ],
@@ -145,13 +161,13 @@
   },
   {
     "name": "A server started with larger limits takes a board and a change above the default ones",
-    "limits": {"objects": 20005, "patches": 20010},
+    "limits": {"objects": 20005, "patches": 40010},
     "board": [
       {"repeat": 20000, "each": {"id": "o{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}
     ],
     "changes": [
       {"patches": [
-        {"repeat": 20005, "each": {"remove": "gone{i}"}},
+        {"repeat": 40005, "each": {"remove": "gone{i}"}},
         {"repeat": 5, "each": {"add": {"id": "new{i}", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}}
       ]},
       {"patches": [{"add": {"id": "one more", "type": "note", "x": 0, "y": 0, "w": 100, "h": 100, "text": "", "color": "#ffec99"}}], "refused": 413}

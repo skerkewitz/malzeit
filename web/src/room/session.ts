@@ -20,7 +20,7 @@ export interface RoomLimits {
 }
 
 /** The limits of a server started without options, used until a welcome names others. */
-export const DEFAULT_LIMITS: RoomLimits = { objects: 20_000, patches: 20_000 };
+export const DEFAULT_LIMITS: RoomLimits = { objects: 20_000, patches: 40_000 };
 
 const isLimit = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
 
@@ -31,16 +31,20 @@ export function limitsOf(raw: unknown): RoomLimits {
   return { objects: isLimit(l.objects) ? l.objects : DEFAULT_LIMITS.objects, patches: isLimit(l.patches) ? l.patches : DEFAULT_LIMITS.patches };
 }
 
-/** Whether the server refuses `patches` on a board of `objects` for the limits: more patches,
- * or more objects after them (shared-board spec, "The browser checks a change against the
- * room's limits"). `objects` is left as it is. */
-export function exceedsLimits(objects: readonly BoardEntry[], patches: readonly Patch[], limits: RoomLimits): boolean {
-  if (patches.length > limits.patches) return true;
+/** The most characters of JSON of the work in progress that is sent, every SEND_INTERVAL: the others
+ * see what is larger, such as a whole large board being dragged, once it is done. */
+export const MAX_PROGRESS = 4 * 1024 * 1024;
+
+/** The server's reason to refuse `patches` on a board of `objects` for the limits, or null when
+ * it takes them: more patches, or more objects after them (shared-board spec, "The browser checks
+ * a change against the room's limits"). `objects` is left as it is. */
+export function exceedsLimits(objects: readonly BoardEntry[], patches: readonly Patch[], limits: RoomLimits): "too-many-patches" | "too-many-objects" | null {
+  if (patches.length > limits.patches) return "too-many-patches";
   // Without an add the board cannot grow.
-  if (!patches.some((p) => "add" in p)) return false;
+  if (!patches.some((p) => "add" in p)) return null;
   const after = [...objects];
   applyPatches(after, patches);
-  return after.length > limits.objects;
+  return after.length > limits.objects ? "too-many-objects" : null;
 }
 
 export interface Person {
@@ -62,8 +66,8 @@ export interface RoomListener {
   welcomed(first: boolean, shortLinks: boolean): void;
   /** The person the user follows, or null. */
   following(client: string | null): void;
-  /** The server refused a change of the user's; it is taken back. */
-  refused(status: number): void;
+  /** The server refused a change of the user's, for `reason` if it named one; it is taken back. */
+  refused(reason: string | null): void;
   /** The server refused the picture of an image the user added; the image is taken back. */
   refusedPicture(status: number): void;
 }
@@ -261,11 +265,12 @@ export class RoomSession {
   // --- sending ----------------------------------------------------------------------------
 
   private ownChange(patches: Patch[]): void {
-    if (exceedsLimits(this.board(), patches, this.limits)) {
-      // The server would refuse it with 413: take it back without sending it.
+    const exceeds = exceedsLimits(this.board(), patches, this.limits);
+    if (exceeds) {
+      // The server would refuse it: take it back without sending it.
       this.boardDirty = true;
       this.schedule();
-      this.listener.refused(413);
+      this.listener.refused(exceeds);
       return;
     }
     const change = { id: `${this.client}-${++this.counter}`, patches };
@@ -341,7 +346,8 @@ export class RoomSession {
       messages.push({ type: "change", id: change.id, patches: change.patches.map(storedPatch) });
     }
     const { objects, hidden } = this.engine.progress();
-    const progress = JSON.stringify({ objects: objects.map(storedObject), hidden });
+    let progress = JSON.stringify({ objects: objects.map(storedObject), hidden });
+    if (progress.length > MAX_PROGRESS) progress = JSON.stringify(NO_PROGRESS);
     if (progress !== this.lastProgress) {
       messages.push({ type: "progress", ...(JSON.parse(progress) as object) });
       this.lastProgress = progress;
@@ -387,12 +393,14 @@ export class RoomSession {
           this.setState("outdated");
           return;
         }
+        // Without a change, only work in progress was refused: the user has lost nothing.
+        if (!sent.length) return;
         // Refused as wrong or too large: take the changes back.
         const refused = new Set(sent.map((c) => c.id));
         this.pending = this.pending.filter((c) => !refused.has(c.id));
         this.boardDirty = true;
         this.schedule();
-        this.listener.refused(status);
+        this.listener.refused(error instanceof SendError ? error.reason : null);
       },
     );
   }

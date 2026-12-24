@@ -16,10 +16,14 @@ import sys
 import threading
 import time
 import unittest
+from unittest import mock
 
+from malzeit_server.handler import MAX_SKIPPED, AppHandler
 from malzeit_server.rooms import (
     COLOURS,
     EXPIRY,
+    LARGE_REQUEST,
+    MAX_BOARD,
     MAX_DEPTH,
     MAX_OBJECTS,
     MAX_PATCHES,
@@ -470,7 +474,7 @@ class RoomTest(unittest.TestCase):
             module.MAX_BOARD = limit
 
     def test_a_change_has_a_patch_limit(self):
-        self.assertEqual(MAX_PATCHES, 20_000)
+        self.assertEqual(MAX_PATCHES, 40_000)
         self.room.join("anna", "Anna", V)
         too_many = [{"set": "n", "props": {"x": i}} for i in range(MAX_PATCHES + 1)]
         with self.assertRaises(MessageError) as refused:
@@ -855,7 +859,7 @@ class LimitTest(unittest.TestCase):
         self.assertEqual(sum(1 for r in used if rooms.get(r.id) is r), 10)
         with self.assertRaises(MessageError) as refused:
             rooms.create([], V)
-        self.assertEqual(refused.exception.status, 503)
+        self.assertEqual((refused.exception.status, refused.exception.reason), (503, "rooms-waiting"))
         self.assertIn("nobody has joined", str(refused.exception))
         # After the minute it only replaces its own rooms, the oldest first.
         self.clock.forward(61)
@@ -914,7 +918,8 @@ class StreamTest(unittest.TestCase):
         ended = []
         stream.on_end(lambda: ended.append(True))
         stream.put("a" * 100)
-        self.assertFalse(stream.put("b"))
+        stream.put("b" * 100)
+        self.assertFalse(stream.put("c"))
         self.assertTrue(stream.ended)
         self.assertEqual(ended, [True])
         # What waited is dropped, nothing more is taken, and the reader is told.
@@ -940,12 +945,29 @@ class StreamTest(unittest.TestCase):
         reader.join(5)
         self.assertEqual(got, [None])
 
-    def test_the_default_is_twice_the_largest_request(self):
+    def test_a_change_as_large_as_a_board_does_not_end_the_stream(self):
         self.assertEqual(MAX_WAITING, 8 * 1024 * 1024)
-        self.assertEqual(MAX_WAITING, 2 * MAX_REQUEST)
         stream = Stream()
         self.assertTrue(stream.put("x" * MAX_REQUEST))
+        # 8 MB fit behind it, and no more.
+        for _ in range(8):
+            self.assertTrue(stream.put("x" * 1024 * 1024))
+        self.assertFalse(stream.put("x"))
+        # A second one behind it does not fit: at most one is left out of the count.
+        stream = Stream()
         self.assertTrue(stream.put("x" * MAX_REQUEST))
+        self.assertFalse(stream.put("x" * MAX_REQUEST))
+
+    def test_the_bound_leaves_out_the_largest_event_that_still_waits(self):
+        stream = Stream(100)
+        for size in (30, 500, 20, 40):
+            self.assertTrue(stream.put("x" * size))
+        self.assertEqual(stream.waiting, 590)
+        stream.get_nowait()
+        stream.get_nowait()
+        # The 500 are taken: 40 is the largest now, and with 20 besides, 80 more fit.
+        self.assertTrue(stream.put("x" * 40))
+        self.assertTrue(stream.put("x" * 40))
         self.assertFalse(stream.put("x"))
 
 
@@ -1436,13 +1458,90 @@ class RoomHttpTest(unittest.TestCase):
         self.assertEqual(Events(self.port, "/api/rooms/%s/events?client=a&name=&version=3" % room).response.status, 400)
         self.assertEqual(self.send(room, "stranger", []), 403)
         self.assertEqual(self.request("POST", "/api/rooms", {"objects": [{"type": "note"}], "version": V})[0], 400)
-        # A request said to be too large is refused before its body is read.
+        # A request said to be far too large is refused before its body is read.
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         conn.putrequest("POST", "/api/rooms")
-        conn.putheader("Content-Length", str(MAX_REQUEST + 1))
+        conn.putheader("Content-Length", str(MAX_SKIPPED + 1))
         conn.endheaders()
         self.assertEqual(conn.getresponse().status, 413)
         conn.close()
+
+    def refusal(self, path, body):
+        """The status and the reason for programs with which the server answers a POST."""
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        try:
+            conn.request("POST", path, body=body if isinstance(body, bytes) else json.dumps(body).encode())
+            response = conn.getresponse()
+            response.read()
+            return response.status, response.getheader("Malzeit-Refusal")
+        finally:
+            conn.close()
+
+    def test_a_refusal_says_why_for_programs(self):
+        self.rooms.max_objects, self.rooms.max_patches = 3, 4
+        room = self.create([note("a"), note("b")])
+        self.events(room, "anna", "Anna").next("welcome")
+        messages = "/api/rooms/%s/messages" % room
+
+        def change(*patches):
+            return self.refusal(messages, {"client": "anna", "version": V, "messages": [{"type": "change", "id": "c", "patches": patches}]})
+
+        self.assertEqual(change({"add": note("c")}, {"add": note("d")}), (413, "too-many-objects"))
+        self.assertEqual(change(*[{"remove": "z"}] * 5), (413, "too-many-patches"))
+        self.assertEqual(change({"add": dict(note("c"), text="x" * MAX_BOARD)}), (413, "board-too-large"))
+        # Read to its end and dropped, so that the answer arrives and the page does not send it again.
+        self.assertEqual(self.refusal(messages, bytes(MAX_REQUEST + 1)), (413, "request-too-large"))
+        self.assertEqual(self.refusal("/api/rooms", bytes(MAX_REQUEST + 1)), (413, "request-too-large"))
+        self.assertEqual(self.refusal("/api/rooms", {"objects": [note("n%d" % i) for i in range(4)], "version": V}), (413, "too-many-objects"))
+        # What a program can do nothing about by itself has no reason of its own.
+        self.assertEqual(self.refusal(messages, b"no JSON"), (400, None))
+        self.assertEqual(self.rooms.get(room).objects, [note("a"), note("b")])
+
+    def test_why_there_is_no_room_for_programs(self):
+        self.rooms.max_rooms = 2
+        new = {"objects": [], "version": V}
+        first = self.create([])
+        self.events(first, "anna", "Anna").next("welcome")
+        second = self.create([])
+        # The second room gives way within the minute if nobody joins it.
+        self.assertEqual(self.refusal("/api/rooms", new), (503, "rooms-waiting"))
+        self.events(second, "stefan", "Stefan").next("welcome")
+        self.assertEqual(self.refusal("/api/rooms", new), (503, "rooms-in-use"))
+
+    def test_a_board_close_to_the_limit_replaces_another(self):
+        def board(name):
+            return [dict(note("%s%d" % (name, i)), text="x" * 190_000) for i in range(100)]
+
+        old, new = board("old"), board("new")
+        room = self.create(old)
+        people = [self.events(room, name, name) for name in ("anna", "stefan")]
+        for person in people:
+            person.next("welcome")
+        patches = [{"remove": o["id"]} for o in old] + [{"add": o} for o in new]
+        self.assertEqual(self.send(room, "anna", [{"type": "change", "id": "a1", "patches": patches}]), 204)
+        # Everyone gets it as one change, and nobody's stream ends for it.
+        for person in people:
+            self.assertEqual(len(person.next("change")["patches"]), 200)
+        self.assertEqual(self.send(room, "stefan", [{"type": "change", "id": "s1", "patches": [{"set": "new0", "props": {"x": 5}}]}]), 204)
+        for person in people:
+            self.assertEqual(person.next("change")["id"], "s1")
+        self.assertEqual([o["id"] for o in self.rooms.get(room).objects], [o["id"] for o in new])
+
+    def test_large_requests_are_worked_on_one_at_a_time(self):
+        room = self.create([note("n")])
+        self.events(room, "anna", "Anna").next("welcome")
+        large = [{"type": "change", "id": "a1", "patches": [{"add": dict(note("big"), text="x" * LARGE_REQUEST)}]}]
+        answers = []
+        sender = threading.Thread(target=lambda: answers.append(self.send(room, "anna", large)), daemon=True)
+        with self.server.large_requests:
+            sender.start()
+            sender.join(0.5)
+            self.assertEqual(answers, [])
+            # It holds up nobody who sends less.
+            self.assertEqual(self.send(room, "anna", [{"type": "change", "id": "a2", "patches": [{"add": note("m")}]}]), 204)
+        sender.join(10)
+        self.assertEqual(answers, [204])
+        self.assertEqual([o["id"] for o in self.rooms.get(room).objects], ["n", "m", "big"])
 
     def picture_request(self, method, room, name, data=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
@@ -1480,10 +1579,12 @@ class RoomHttpTest(unittest.TestCase):
         text = b"<svg/>"
         self.assertEqual(self.picture_request("PUT", room, name_of(text), text)[0], 400)
         self.assertEqual(self.request("POST", "/api/rooms/%s/pictures/%s" % (room, name_of(data)), {})[0], 404)
-        # A picture said to be too large is refused before its body is read.
+        large = b"\x89PNG" + bytes(MAX_PICTURE)
+        self.assertEqual(self.picture_request("PUT", room, name_of(large), large)[0], 413)
+        # A picture said to be far too large is refused before its body is read.
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         conn.putrequest("PUT", "/api/rooms/%s/pictures/%s" % (room, name_of(data)))
-        conn.putheader("Content-Length", str(MAX_REQUEST + 1))
+        conn.putheader("Content-Length", str(MAX_SKIPPED + 1))
         conn.endheaders()
         self.assertEqual(conn.getresponse().status, 413)
         conn.close()
@@ -1620,6 +1721,25 @@ class RoomHttpTest(unittest.TestCase):
         self.assertEqual(ids, [b"s%d" % i for i in range(8)])
         self.assertIn(b'"type":"welcome"', data)
         self.assertFalse(stream.ended)
+
+    @unittest.skipIf(sys.platform == "win32", "Windows takes the whole welcome into its loopback buffers at once")
+    def test_a_slow_line_may_take_longer_than_the_timeout_for_a_board(self):
+        # The timeout is for a line that stands still, not for one that is slow.
+        room = self.create([dict(note("n"), text="x" * 12_000_000)])
+        with mock.patch.object(AppHandler, "timeout", 0.5):
+            anna = socket.socket()
+            self.addCleanup(anna.close)
+            anna.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 65536)
+            anna.settimeout(5)
+            anna.connect(("127.0.0.1", self.port))
+            anna.sendall(("GET /api/rooms/%s/events?client=anna&name=Anna&version=3 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n" % room).encode())
+            got, start = 0, time.monotonic()
+            while got < 12_000_000:
+                chunk = anna.recv(1 << 16)
+                self.assertTrue(chunk, "the stream was closed after %d bytes" % got)
+                got += len(chunk)
+                # About 8 MB a second: 1.5 s in all, three times the timeout.
+                time.sleep(max(0.0, start + got / 8e6 - time.monotonic()))
 
     def test_addresses_for_colleagues(self):
         status, text = self.request("GET", "/api/addresses")
