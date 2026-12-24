@@ -366,7 +366,38 @@ test("make the fixtures of this version", async ({ page }) => {
   // And a handwritten text. What is drawn before it is in Sans by itself.
   await page.keyboard.press("t");
   if (await press(page, "Handwritten font")) await write(page, "t", 640, 620, "Lunch");
+  // From format 19: a caption with a width, which wraps. The inspector has the field for a selected text only.
   await page.keyboard.press("v");
+  await page.mouse.click(650, 635);
+  const textWidth = inspector.getByRole("spinbutton", { name: "Text width" });
+  const hasWidth = await textWidth.isVisible();
+  await page.keyboard.press("Escape");
+  if (hasWidth) {
+    await write(page, "t", 840, 420, "A caption that wraps");
+    await page.keyboard.press("v");
+    await page.mouse.click(850, 435);
+    await textWidth.fill("120");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+  }
+  // From format 19: an arrow drawn with Ctrl to its place inside the rounded box.
+  await page.keyboard.press("a");
+  await page.keyboard.down("Control");
+  await drag(page, [[560, 480], [380, 500]]);
+  await page.keyboard.up("Control");
+  await page.keyboard.press("v");
+  await page.mouse.click(520, 484);
+  if (!(await inspector.getByRole("button", { name: "End at its place", exact: true }).isVisible())) await page.keyboard.press("Delete");
+  await page.keyboard.press("Escape");
+  // And a frame in the frame "Shapes", brought to the front there. An older version draws one
+  // that is in none, which goes again.
+  await page.keyboard.press("f");
+  await drag(page, [[400, 290], [440, 310]]);
+  const inner = (await objects(page)).find((o) => (o as { frame?: string }).frame !== undefined && o.type === "frame");
+  if (inner) await page.keyboard.press("PageUp");
+  else await page.keyboard.press("Control+z");
+  await page.keyboard.press("v");
+  await page.keyboard.press("Escape");
   await frame(page);
 
   const held = await objects(page);

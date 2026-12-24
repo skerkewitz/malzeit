@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyOp, type Op } from "../src/engine/board";
 import { copiesAt } from "../src/engine/clipboard";
-import { adopted, frameAt, heldAfter, joins, nextFrameName, withContents } from "../src/engine/frames";
+import { adopted, frameAt, heldAfter, joins, nextFrameName } from "../src/engine/frames";
+import { withContents } from "../src/engine/frameTree";
 import { inOrder } from "../src/engine/order";
 import type { BoardObject, FrameObject } from "../src/engine/types";
 import { box, measure } from "./fakeToolContext";

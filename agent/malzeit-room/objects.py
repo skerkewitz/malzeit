@@ -31,6 +31,8 @@ MAX_SAFE = 2**53 - 1
 
 MIDDLE = "a0"
 """Where the objects without an order key stand among the keys (web/src/engine/order.ts)."""
+FLOOR = "B" + "0" * 25
+"""The keys below this one put an object behind the frames beside it (web/src/engine/order.ts)."""
 
 
 # --- strokes: rooms and files hold their points as compact text (ADR-6HRH9JCS) ---------------
@@ -98,7 +100,9 @@ def has_numbers(v: Any, keys: str) -> bool:
 
 
 def _is_end(v: Any) -> bool:
-    return has_numbers(v, "fx fy") and isinstance(v.get("id"), str) and len(v) == 3
+    if not has_numbers(v, "fx fy") or not isinstance(v.get("id"), str) or v.get("exact", True) is not True:
+        return False
+    return set(v) <= {"id", "fx", "fy", "exact"}
 
 
 def _is_via(v: Any) -> bool:
@@ -180,7 +184,7 @@ KINDS: dict[str, tuple[Check, str]] = {
     "fill": (_is_colour, "#rrggbb or #rrggbbaa"),
     "picture": (lambda v: isinstance(v, str) and PICTURE.fullmatch(v) is not None, "the picture of an image on the board"),
     "crop": (lambda v: has_numbers(v, "x y w h") and v["w"] > 0 and v["h"] > 0, "{x, y, w, h}"),
-    "end": (_is_end, "an object's id, {id}, or {id, fx, fy}"),
+    "end": (_is_end, "an object's id, {id}, or {id, fx, fy}; with \"exact\": true the line ends at that place inside the object"),
     "via": (_is_via, "a list of at most %d {t, dx, dy} in the order of t, each t between 0 and 1" % LIMITS["via"]),
     "legs": (_are_legs, "a list of at most %d {axis, t, d} whose axes x and y take turns" % LIMITS["legs"]),
     "corners": (_are_corners, "a number from 0 to %d, or four of them" % LIMITS["radius"]),
@@ -210,8 +214,8 @@ def properties(kind: str) -> dict[str, str]:
     """The properties an object of the type `kind` can have, each with its kind of value."""
     every = RULES["every"]
     if kind == "frame":
-        # A frame is in no group and in no frame (web/src/engine/frames.ts).
-        every = {k: v for k, v in every.items() if k not in ("groups", "frame")}
+        # A frame is in no group (web/src/engine/frames.ts).
+        every = {k: v for k, v in every.items() if k != "groups"}
     return {**TYPES[kind]["needs"], **TYPES[kind]["can"], **every}
 
 
@@ -255,8 +259,10 @@ def box_of(obj: dict[str, Any]) -> tuple[float, float, float, float] | None:
     guess: only a browser measures text."""
     kind = obj.get("type")
     if kind == "text" and has_numbers(obj, "x y size") and isinstance(obj.get("text"), str):
-        lines = obj["text"].split("\n")
-        return obj["x"], obj["y"], max(map(len, lines)) * obj["size"] * 0.55, len(lines) * obj["size"] * 1.25
+        widths = [len(line) * obj["size"] * 0.55 for line in obj["text"].split("\n")]
+        w = obj["w"] if has_numbers(obj, "w") and obj["w"] > 0 else None
+        lines = sum(max(1, math.ceil(width / w)) for width in widths) if w else len(widths)
+        return obj["x"], obj["y"], w or max(widths), lines * obj["size"] * 1.25
     if has_numbers(obj, "x y w h"):
         return obj["x"], obj["y"], obj["w"], obj["h"]
     points = obj.get("points")

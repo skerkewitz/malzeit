@@ -11,7 +11,7 @@ export interface Arranged {
   locked?: true;
   /** The object's place in the drawing order; without it, its place in the list (order.ts). */
   order?: string;
-  /** The id of the frame the object is in (frames.ts); one that is not there counts as none. */
+  /** The id of the frame the object is in, also for a frame; read it through `holders` (frameTree.ts). */
   frame?: string;
 }
 
@@ -30,6 +30,9 @@ export interface Binding {
   id: string;
   fx: number;
   fy: number;
+  /** The line and its head end at that place, also inside the object; left out when they end at its
+   * outline (ADR-6J0Y2S6V). */
+  exact?: true;
 }
 
 /** The heads a connector's end can have (connectors spec, "Connector heads"). */
@@ -171,11 +174,16 @@ export interface TextObject extends Arranged {
   type: "text";
   x: number;
   y: number;
+  /** The width its lines wrap at (ADR-6J0Y5C5V); left out when they break only where typed. Its height
+   * always follows from its lines. */
+  w?: number;
   text: string;
   size: number;
   color: string;
   markdown?: true;
   font?: TextFont;
+  /** Long lines in its code blocks are cut off at the edge; only with a width (ADR-6HZZ24D6). */
+  cutCode?: true;
 }
 
 /** A sticky note: (x, y) is its top left corner. Its font size follows from text and size. With
@@ -246,6 +254,9 @@ export interface FrameObject extends Arranged {
   name: string;
   /** Its layout grids (layoutGrid.ts), in the order they are drawn; without them, it has none. */
   grids?: LayoutGrid[];
+  /** It stands in the drawing order with all it holds as one thing; without it, it lies below
+   * everything beside it (order.ts). */
+  layer?: true;
 }
 
 export type BoardObject = Stroke | ConnectorObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject | FrameObject;

@@ -3,7 +3,7 @@
 // follows the target when that is moved or scaled, also unevenly.
 import type { Change } from "./board";
 import { connectorGeometry, keepGeometry, type Outlines } from "./connectorPath";
-import { isFrame } from "./frames";
+import { isFrame, uncovered } from "./frames";
 import { hits } from "./hit";
 import { definitionOf } from "./objects";
 import type { Measure } from "./text";
@@ -34,8 +34,9 @@ export function targetAt(
   measure: Measure,
   skip: ReadonlySet<string> = new Set(),
 ): Target | null {
-  for (let i = objects.length - 1; i >= 0; i--) {
-    const o = objects[i];
+  const seen = uncovered(objects, x, y);
+  for (let i = seen.length - 1; i >= 0; i--) {
+    const o = seen[i];
     if (isTarget(o) && !skip.has(o.id) && isOn(o, x, y, reach, measure)) return o;
   }
   return null;
@@ -56,18 +57,20 @@ export function onEdge({ x: left, y: top, w, h }: FrameObject, x: number, y: num
   return places.reduce((best, p) => (far(p) < far(best) ? p : best));
 }
 
-/** `line` with its end `which` stuck to `target` where it is; on a frame it goes onto the edge. */
-export function withEndOn(line: ConnectorObject, which: "start" | "end", target: Target, measure: Measure): ConnectorObject {
+/** `line` with its end `which` stuck to `target` where it is, drawn up to that place if `exact`; on a
+ * frame it goes onto the edge. */
+export function withEndOn(line: ConnectorObject, which: "start" | "end", target: Target, measure: Measure, exact = false): ConnectorObject {
   const at = which === "start" ? { x: line.x1, y: line.y1 } : { x: line.x2, y: line.y2 };
   const { x, y } = isFrame(target) ? onEdge(target, at.x, at.y) : at;
   const placed = which === "start" ? { ...line, x1: x, y1: y } : { ...line, x2: x, y2: y };
-  return withBinding(placed, which, bindTo(target, x, y, measure));
+  return withBinding(placed, which, bindTo(target, x, y, measure, exact));
 }
 
-/** The binding of an end at (x, y) to `target`. */
-export function bindTo(target: Target, x: number, y: number, measure: Measure): Binding {
+/** The binding of an end at (x, y) to `target`, which ends at that place if `exact` and else at the
+ * outline. At a frame the two are the same. */
+export function bindTo(target: Target, x: number, y: number, measure: Measure, exact = false): Binding {
   const b = bounds(target, measure);
-  return { id: target.id, fx: b.w ? (x - b.x) / b.w : 0.5, fy: b.h ? (y - b.y) / b.h : 0.5 };
+  return { id: target.id, fx: b.w ? (x - b.x) / b.w : 0.5, fy: b.h ? (y - b.y) / b.h : 0.5, ...(exact && !isFrame(target) && { exact: true as const }) };
 }
 
 /** Where an end bound by `binding` to `target` belongs. */

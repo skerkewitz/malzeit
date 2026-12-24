@@ -94,3 +94,11 @@ and in the list of parts. A diagram that takes a look SHALL be sized as when the
 #### Scenario: The look of a diagram goes along
 - **WHEN** the user copies the style of a diagram in the look Mermaid and pastes it onto one in Board
 - **THEN** the second has the look Mermaid, the size that gives it, and its own source
+
+### Requirement: The width of a text in a style
+The style of a text that has a width SHALL hold it. Only texts that have a width themselves SHALL take it, and the
+style of a text without one SHALL leave the width of others as it is.
+
+#### Scenario: The width of a text goes along
+- **WHEN** the user copies the style of a text 200 wide and pastes it onto a text 300 wide and a text without a width
+- **THEN** the first is 200 wide, and the second still has no width

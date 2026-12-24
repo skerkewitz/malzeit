@@ -5,7 +5,7 @@ import type { Board } from "./board";
 import type { BoardDiagrams } from "./boardDiagrams";
 import { notForBoard } from "./boardEvents";
 import { copiesAt, duplicatesOf, fromHtml, toClipboard } from "./clipboard";
-import { withContents } from "./frames";
+import { withContents } from "./frameTree";
 import { Groups } from "./groups";
 import { newId } from "./ids";
 import { worthAsking } from "./mermaid";

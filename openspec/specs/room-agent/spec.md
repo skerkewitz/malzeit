@@ -93,11 +93,16 @@ start of its id, in this order. A start that fits several objects SHALL be refus
 
 ### Requirement: Ends that stick
 A connector's end given only an object SHALL stick to the middle of the side of that object that faces the other end.
-An end given an object and a place on it SHALL stick to that place.
+An end given an object and a place on it SHALL stick to that place. An end SHALL stop at the outline of the object, or at its place when the agent
+says so (see "Ends at their place" in `connectors`).
 
 #### Scenario: Side by side
 - **WHEN** the agent connects a box to a box on its right, naming only the two boxes
 - **THEN** the arrow runs from the middle of the first box's right side to the middle of the second's left side
+
+#### Scenario: The agent points into a picture
+- **WHEN** the agent adds an arrow whose end names an image, a place on it and that it ends there
+- **THEN** everyone in the room sees the arrow's head at that place in the image
 
 ### Requirement: Refuse what malzeit cannot draw
 Before it sends a list, the tool SHALL check that every object would be one malzeit can draw. When anything in the
@@ -264,3 +269,20 @@ the other people.
 #### Scenario: The named object was deleted
 - **WHEN** Stefan deletes the agent's object "legend" and the agent then changes "legend"
 - **THEN** the tool refuses it, says that the object is no longer on the board, and the board is unchanged
+
+### Requirement: Frames in frames from the tool
+The tool SHALL put a frame into another one as it does any object, and SHALL refuse to put one into itself or
+into a frame it holds. When it removes a frame, what that held SHALL belong to the frame around it. It SHALL
+give every frame's name, also of one whose title the board does not draw.
+
+#### Scenario: The agent adds a frame in a frame
+- **WHEN** the agent adds a frame in a frame that Stefan drew, and he moves his frame
+- **THEN** the agent's frame moves along
+
+#### Scenario: A frame into what it holds
+- **WHEN** the agent sets the outer of two frames to be in the inner one
+- **THEN** the board is unchanged, and the tool says that a frame cannot be in a frame that it holds
+
+#### Scenario: The agent removes an inner frame
+- **WHEN** the agent removes a frame that holds a note and is in another frame
+- **THEN** the note belongs to the other frame

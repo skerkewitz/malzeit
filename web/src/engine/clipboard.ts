@@ -6,6 +6,7 @@ import { newId } from "./ids";
 import { isObject } from "./grid";
 import type { Measure } from "./text";
 import { definitionOf } from "./objects";
+import { isUnder } from "./order";
 import type { Picture } from "./picture";
 import { boundsOf, transform, translation } from "./transform";
 import type { BoardObject } from "./types";
@@ -55,8 +56,9 @@ export function copiesAt(objects: BoardObject[], cx: number, cy: number, measure
   return objects.map((o) => {
     const copy = { ...transform(o, t), id: ids.get(o.id)! };
     delete copy.locked;
-    delete copy.order;
     const frame = copy.frame && ids.get(copy.frame);
+    // In the copy of its frame it stays behind the frames there; all others keep their order as a list.
+    if (!(frame && isUnder(copy))) delete copy.order;
     if (frame) copy.frame = frame;
     else delete copy.frame;
     if (copy.groups) copy.groups = copy.groups.map((g) => groupIds.get(g) ?? groupIds.set(g, newId()).get(g)!);

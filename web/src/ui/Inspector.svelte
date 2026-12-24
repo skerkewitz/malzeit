@@ -118,7 +118,11 @@
     void es;
     return engine.objectsOf(engine.getSelection());
   });
-  let selectionStyle = $derived(objectsStyle(selected));
+  let selectionStyle = $derived.by(() => {
+    // What an end sticks to can change while the selection does not.
+    void es;
+    return objectsStyle(selected, (id) => engine.objectsOf([id])[0]);
+  });
   let newStyle = $derived(toolStyle(es));
 
   let hasConnected = $derived.by(() => {

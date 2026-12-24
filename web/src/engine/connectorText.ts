@@ -239,7 +239,7 @@ function besideAt(way: Way, places: readonly number[], w: number, h: number, tak
   const { path, heads, outlines } = geometry;
   const hasArea = (loop: number[] | null): loop is number[] => loop !== null && loop.length >= 6;
   const loops = [outlines.start, outlines.end].filter(hasArea);
-  // Inside a frame there is room for a text.
+  // Inside a frame there is room for a text, and beside an end drawn inside its object.
   const solid = [outlines.open?.start ? null : outlines.start, outlines.open?.end ? null : outlines.end].filter(hasArea);
   const closed = loops.map((loop) => [...loop, loop[0], loop[1]]);
   const isFree = (box: Box) =>

@@ -106,7 +106,7 @@ near the middle it snaps there unless Ctrl is held. The texts at the ends place 
 the line. All three share the line's colour, a text size and the Markdown switch in the inspector.
 
 Every board is saved in the newest file format, so an older malzeit may refuse a board a newer one saved:
-0.11.0 and older do not open boards of 0.12.0. A newer malzeit opens the boards of every older one.
+0.12.0 and older do not open boards of 0.13.0. A newer malzeit opens the boards of every older one.
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
@@ -135,6 +135,11 @@ that is moved or resized, and lets go when the end is dragged off it or the line
 other objects but without it. Dragging a stuck line or arrow on its own bends it instead of
 moving it, so a slip of the mouse never tears it off.
 
+A text is as wide as its longest line until it gets a width: drag the left or right side of a single
+selected text, or type the width in the inspector. Its lines then wrap there, at the same text size,
+and the text grows downwards. A double-click on the side, or the button beside Width in the
+inspector, takes the width away again.
+
 Ctrl+G groups the selected objects and Ctrl+Shift+G takes a group apart; a group can hold groups.
 A click picks the whole group, a double-click goes into it to one of its objects, and Escape goes
 back out. Page Up brings the selection to the front and Page Down sends it to the back; with Shift
@@ -155,11 +160,14 @@ Alt+W, V and S for top, middle and bottom. With three or more, Alt+Shift+H and A
 gaps between them equal. With "Keep first in place" switched on there, the object you clicked first
 stays where it is, marked by a thicker frame, and the ones you add with Shift+click come to it. Arrows that stick to something follow.
 
-`F` draws a frame: a named area below everything else that takes in what lies in it, highlighted while you draw or resize the frame. What is put down
+`F` draws a frame: a named area that takes in what lies in it, highlighted while you draw or resize the frame. What is put down
 with its middle in a frame belongs to it and goes along when the frame is moved, copied, exported or
 deleted; Delete says so in its name. Pick a frame by its title or its edge; inside it you work as on the empty board. A
 double-click on the title or Enter renames it. Remove frame in More, or Ctrl+Shift+G, takes away the
-frame and leaves what was in it. Each frame has layout grids of its own, as in Figma: squares,
+frame and leaves what was in it. A frame can be in a larger frame, and all of this works through
+every level. The board does not draw the title of such an inner frame; its name is in the inspector. A new
+frame lies below everything beside it. Bring to front and the other steps of the drawing order move it
+with all it holds, and an object sent to the back lies behind the frames. Each frame has layout grids of its own, as in Figma: squares,
 columns and rows, each with its own colour and opacity, which can be hidden. Grids in the frame's quick bar, or
 the inspector, adds and changes them. Inside the frame they replace the board's grid, and what is
 moved, resized or drawn there snaps to the edges of the columns and rows. What you move, and the loose
@@ -188,7 +196,7 @@ fonts their computer has. Objects from before malzeit had fonts stay in the syst
 one. An exported SVG holds the fonts its text needs.
 
 On a dark note the text is white. Boards
-saved by this version open in malzeit 0.12.0 or later; older versions say that the file is too new.
+saved by this version open in malzeit 0.13.0 or later; older versions say that the file is too new.
 
 The
 width is a track of ten stops from 1 to 24, with the exact width beside it: click or drag to a
@@ -228,8 +236,13 @@ Drag from a dot to another object to connect the two, or to the empty board to c
 at the end: the same again (Enter), a text, a note or a shape; Escape leaves the arrow as it is.
 The dots stay while you write, so you can go on to the next shape without Escape. The arrow looks
 like the last line or arrow you drew. While you drag an end near an object, the middles of its
-sides and its centre show, and the end snaps to one that is close; hold Ctrl to put it anywhere. An
+sides and its centre show, and the end snaps to one that is close. An
 arrow to the centre points at it from any direction and ends at the outline.
+
+Hold Ctrl to put an end exactly where you drop it, also inside an object: so an arrow can point at one
+button in a screenshot, and it stays there when the picture is moved or scaled. While you drag, the line shows
+where it will stop, and a ring marks an end that goes to its place. In the inspector, At the edge and At its
+place change it afterwards for each end that sticks.
 
 A quick bar appears above the selection, or below it when there is no room above, with the
 colours and the width (a text size and a font for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
@@ -275,7 +288,7 @@ text, and links do nothing.
 A flowchart drawn with shapes and connectors becomes a Mermaid diagram with Convert to Mermaid in the
 quick bar's More menu, for a README, a wiki or a pull request. The diagram appears beside the shapes,
 which stay as they are. Mermaid arranges it anew: boxes, arrows, texts and colours are the same, the
-layout is not. Frames become subgraphs, and a sticky note is a box when a connector sticks to it. A
+layout is not. Frames become subgraphs, one in another where a frame is in a frame, and a sticky note is a box when a connector sticks to it. A
 shape or head Mermaid lacks, such as the cloud, becomes the nearest one. A notice says what was left
 out, for instance connectors that do not join two boxes, or pen strokes.
 
@@ -654,6 +667,7 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `server/` | The Python server (standard library only) and its tests |
 | `web/` | The browser app: `src/engine/` is the canvas engine in plain TypeScript, `src/ui/` the Svelte components around it, `tests/` the unit tests, `e2e/` the browser tests |
 | `agent/` | `malzeit-room/`, the tool and skill through which a coding agent joins a room, one folder that works on its own; `tests/`, its tests |
+| `testdata/frames/` | Boards with frames in frames as JSON: which frame each object is in, and the drawing order. The browser's tests and those of the agent's tool both run them |
 | `testdata/objects/` | Objects malzeit draws and does not draw, as JSON. The browser's tests and those of the agent's tool both run them |
 | `testdata/rooms/` | Cases for the rules of a room as JSON: changes with the board they end with, and messages the server takes or refuses. The server's tests and the browser's run them, and those of the agent's tool run the changes |
 | `docs/vision.md` | The product: the problem, the users, the first and second version, open questions |

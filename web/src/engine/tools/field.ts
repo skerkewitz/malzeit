@@ -16,8 +16,9 @@ export interface FieldOwner {
 export interface FieldOptions {
   /** The accessible name, such as "Text". */
   label: string;
-  /** Whether lines wrap at the field's width (a note) or only at typed breaks (a text). */
-  wrap: boolean;
+  /** Whether lines wrap at the field's width, centred (a note) or aligned left (a text with a width), or
+   * only at typed breaks (a text without). */
+  wrap: boolean | "left";
   /** Whether Enter ends writing instead of starting a line. */
   oneLine?: boolean;
   /** Whether Ctrl+B, Ctrl+I, Enter and Tab help with Markdown now (formatted-text spec, "Formatting
@@ -50,7 +51,7 @@ export class EditField {
       overflow: "hidden",
       whiteSpace: options.wrap ? "pre-wrap" : "pre",
       overflowWrap: options.wrap ? "anywhere" : "normal",
-      textAlign: options.wrap ? "center" : "left",
+      textAlign: options.wrap === true ? "center" : "left",
       lineHeight: String(LINE_HEIGHT),
     });
     field.addEventListener("input", () => owner.place());

@@ -1,7 +1,7 @@
 // The eraser: removes every object the pointer touches that is neither locked nor a frame; one drag is one undo
 // step. Before the press, what it would remove shows faint (eraser spec).
 import type { Placed } from "../board";
-import { isFrame } from "../frames";
+import { isFrame, uncovered } from "../frames";
 import { Groups } from "../groups";
 import { hits } from "../hit";
 import type { BoardObject } from "../types";
@@ -68,7 +68,7 @@ export class EraserTool implements Tool {
   fading(): ReadonlySet<string> {
     if (!this.over || this.drag) return new Set();
     const groups = new Groups(this.ctx.board.objects);
-    return new Set(this.ctx.board.objects.filter((o) => this.touches(o, this.over!, groups)).map((o) => o.id));
+    return new Set(uncovered(this.ctx.board.objects, this.over.x, this.over.y).filter((o) => this.touches(o, this.over!, groups)).map((o) => o.id));
   }
 
   private showFaint(): void {
@@ -92,7 +92,8 @@ export class EraserTool implements Tool {
     if (!this.drag) return;
     const objects = this.ctx.board.objects;
     let changed = false;
-    for (let i = objects.length - 1; i >= 0; i--) {
+    const first = objects.length - uncovered(objects, p.x, p.y).length;
+    for (let i = objects.length - 1; i >= first; i--) {
       const o = objects[i];
       if (this.touches(o, p, this.drag.groups)) {
         objects.splice(i, 1);
