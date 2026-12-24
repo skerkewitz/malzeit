@@ -129,6 +129,18 @@ test("a shape without a fill leaves a stroke inside it visible", { tag: "@regres
   expect(await board.ink(300, 250)).toBeGreaterThan(100);
 });
 
+test("Click near a connection point: a click with the arrow or the line tool adds nothing", async ({ board }) => {
+  await board.press("r");
+  await board.drag([[300, 300], [500, 400]]);
+  for (const key of ["a", "l"]) {
+    for (const [x, y] of [[490, 350], [407, 356], [508, 350]] as const) {
+      await board.press(key);
+      await board.click(x, y);
+    }
+  }
+  expect(await board.objects()).toHaveLength(1);
+});
+
 test("Click with the rectangle tool: a click with a shape tool adds nothing", async ({ board }) => {
   for (const key of ["r", "o", "l", "a"]) {
     await board.press(key);

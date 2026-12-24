@@ -248,10 +248,10 @@ connector ends SHALL be able to stick to one point.
 
 ### Requirement: Ends snap to connection points
 An end drawn or moved to within 12 screen pixels of a connection point SHALL go onto it and stick there,
-also from outside the object. This SHALL hold for both ends drawn with the connector tool, for an end
-moved by its handle and for a connector drawn from a dot (see `connect-from-dots`). With Ctrl (Command on
-macOS), or with Shift, which keeps the line's angle, an end SHALL not snap to them. With Ctrl it SHALL also be
-drawn at its place (see "Ends at their place").
+also from outside the object. This SHALL hold for both ends drawn with the connector tool or recognised from the pen, for an end
+moved by its handle and for one drawn from a dot (see `connect-from-dots`). With Ctrl (Command on macOS), or
+with Shift, which keeps the line's angle, it SHALL not. With Ctrl it SHALL also be drawn at its
+place (see "Ends at their place").
 
 #### Scenario: Close to the middle of a side
 - **WHEN** the user draws an arrow that ends 8 pixels outside the middle of a rectangle's left side
@@ -289,7 +289,7 @@ by the side that has the most room between the outline and its other end.
 ### Requirement: Ends stick to a frame's edge
 An end placed on a frame's name, where the board draws it, or within 6 screen pixels of its edge, inside or outside, SHALL go onto the
 nearest place of the edge and stick there. Elsewhere inside a frame it SHALL NOT stick to it. Another object
-within reach SHALL win over the frame. With Shift the end SHALL move along its line to the edge, and SHALL NOT
+within reach SHALL win over the edge. With Shift the end SHALL move along its line to the edge, and SHALL NOT
 stick when the line runs beside it; with Ctrl (Command on macOS) the name SHALL NOT catch it.
 
 #### Scenario: Arrow to a frame
@@ -471,3 +471,21 @@ halfway between two opposite sides, as every connection point is, SHALL leave by
 #### Scenario: The left point of a wide triangle
 - **WHEN** an elbow starts at the left connection point of a triangle 400 wide and 80 high, which is nearer to the top of its box than to the left side, and ends lower and further left
 - **THEN** it leaves the triangle to the left
+
+### Requirement: The nearest connection point wins
+Within reach of several connection points or centres, of one object or of more, an end SHALL go onto the nearest,
+whichever object it belongs to, a frame among them. Of those at one place, it SHALL go to that of the object the end is on, else
+to that of the one drawn last. One that a frame hides SHALL NOT count. Without one within reach the end SHALL stick as described in "Ends stick
+where they are drawn".
+
+#### Scenario: A small box in a large one
+- **WHEN** a small rectangle lies in a large one and the user draws an arrow that ends 8 pixels left of the small one's left connection point
+- **THEN** the arrow ends at that point and sticks to the small rectangle
+
+#### Scenario: Between two boxes
+- **WHEN** two rectangles lie 28 pixels apart side by side, and the user draws an arrow that ends between them, 8 pixels from the connection point of the first and 20 from that of the second
+- **THEN** the arrow ends at the point of the first and sticks to it
+
+#### Scenario: A point behind a frame
+- **WHEN** a frame covers the right side of a rectangle, and the user draws an arrow to a place in the frame 8 pixels from where the rectangle's right connection point is
+- **THEN** the arrow ends where it was drawn and does not stick to the rectangle

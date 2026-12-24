@@ -12,7 +12,7 @@ import { createBoardDiagrams } from "./boardDiagrams";
 import { createBoardImages } from "./boardImages";
 import { takesTyping } from "./boardEvents";
 import { connected, ConnectedCheck } from "./connected";
-import { deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, withEndOn } from "./connectors";
+import { deriveConnectors, followUps, placeBoundEnds } from "./connectors";
 import { EditSession } from "./editSession";
 import { flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
 import { deletedWith, innerFrames, isFrame, joins } from "./frames";
@@ -48,7 +48,7 @@ import { FrameNamer } from "./tools/frameName";
 import { NoteTool } from "./tools/note";
 import { PenTool } from "./tools/pen";
 import { SelectTool } from "./tools/select";
-import { ShapeTool } from "./tools/shape";
+import { ShapeTool, stuckAsDrawn } from "./tools/shape";
 import { ConnectorWriter } from "./tools/connectorText";
 import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
@@ -1095,16 +1095,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function tidyUp(): number {
     if (gesture.kind === "tool") return 0;
     tool.finish?.();
-    const reach = STICK_REACH / view.zoom;
-    const stick = (line: ConnectorObject): ConnectorObject => {
-      let out = line;
-      const start = targetAt(board.objects, line.x1, line.y1, reach, measure, editing);
-      const end = targetAt(board.objects, line.x2, line.y2, reach, measure, editing);
-      if (start) out = withEndOn(out, "start", start, measure);
-      if (end) out = withEndOn(out, "end", end, measure);
-      return out;
-    };
-    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick, newTextIn(style));
+    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, (line) => stuckAsDrawn(context, line), newTextIn(style));
     if (!op || op.kind !== "batch") return 0;
     commit(op);
     selection.clear();
