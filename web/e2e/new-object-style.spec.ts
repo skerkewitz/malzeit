@@ -116,7 +116,7 @@ test("choosing Line or Arrow sets the heads back and keeps the text size of new 
   expect(await draw()).toEqual(["none", "none", 36]);
   await board.press("a");
   expect(await draw()).toEqual(["none", "arrow", 36]);
-  await board.style("Start: Filled circle").click();
+  await board.style("Start: Circle").click();
   expect(await draw()).toEqual(["circle", "arrow", 36]);
   await board.press("l");
   await expect(size(board, 36)).toHaveAttribute("aria-pressed", "true");
