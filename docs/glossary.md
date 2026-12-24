@@ -4,7 +4,7 @@ One name for each thing, for specs, issues, the texts on the page, the docs and 
 you want to talk about is not here, it has no official name yet: add it.
 
 The page, the specs and the other documents do not use all of these names yet. The section "Names to bring in"
-at the end lists what is still called something else. Names marked **(proposed)** are not decided.
+at the end lists what is still called something else.
 
 The code's name is given only where it differs from the official one.
 
@@ -13,7 +13,7 @@ The code's name is given only where it differs from the official one.
 ```
 +--------------------------------------------------------------+-----------+
 | (1) Board name          (2) toolbar                          | (4)       |
-|                         (3) tool row                         | inspector |
+|                         (3) tool option bar                  | inspector |
 |                                                              |           |
 |              (5) quick bar                                   |           |
 |                                                              |           |
@@ -25,7 +25,7 @@ The code's name is given only where it differs from the official one.
 |              #-------------#                                 |           |
 |                     o                                        |           |
 |                         (9) notice                           |           |
-| (11) zoom, undo, grid   (10) key hints                       |           |
+| (11) zoom, undo, grid   (10) hint bar                        |           |
 +--------------------------------------------------------------+-----------+
 ```
 
@@ -33,14 +33,14 @@ The code's name is given only where it differs from the official one.
 |---|---|---|---|
 | 1 | main menu | The menu at the top left, beside the board's name: open, save, export and the like | `MainMenu.svelte` |
 | 2 | toolbar | The bar at the top with all tools | |
-| 3 | tool row (proposed) | The second bar below the toolbar, with the choices of the active tool. Only the pen, the shape tool and the connector tool have one; the Mermaid button opens one with diagram types | `ToolRow.svelte` |
+| 3 | tool option bar | The bar below the toolbar with the options of the active tool, or the diagram types after a click on the Mermaid button. Only the pen, the shape tool and the connector tool have one | `ToolRow.svelte` |
 | 4 | inspector | The panel on the right with everything about the selection, or about new objects when nothing is selected | |
 | 5 | quick bar | The small bar at the selection with what is changed most often | `Bar.svelte` is one bar, `QuickBar.svelte` all of them |
 | 6 | selection border | The line around what is selected | |
 | 7 | handle | A point on the selection that is dragged to resize or reshape it | |
 | 8 | connect dot | One of the four dots outside a selected shape or note. A click adds a connected copy, a drag draws an arrow | |
 | 9 | notice | A short message at the bottom that goes by itself | |
-| 10 | key hints (proposed) | The line at the bottom centre with the keys that change the present action | `KeyLine.svelte` |
+| 10 | hint bar | The bar at the bottom centre with the keys that change what the user is doing right now. What it shows are key hints, as the switch in the main menu says | `KeyLine.svelte` |
 | 11 | bottom bar | Zoom, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte` |
 
 More parts of the page:
@@ -151,11 +151,11 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 
 ## Names to bring in
 
-| Today | Problem | Name | State |
-|---|---|---|---|
-| "The lock", and "Keep the tool" in its tooltip and requirement | Objects are locked too | tool selection lock | decided |
-| "Frame" for the line around a selection or a group | A frame is an object | selection border, and group border for a group's | decided |
-| "Dots around the selected object" | No short name, and easily mixed up with connection points | connect dots | decided |
-| "Group" for the parts of the inspector, such as Fill and Text | A group is several objects | inspector section | decided |
-| "The active tool's row", "the second row", "the connector tool's row" | No short name | tool row | proposed |
-| "The line with the keys of the present action" | "Line" is an object, and the menu already says Key hints | key hints | proposed |
+| Today | Problem | Name |
+|---|---|---|
+| "The lock", and "Keep the tool" in its tooltip and requirement | Objects are locked too | tool selection lock |
+| "Frame" for the line around a selection or a group | A frame is an object | selection border, and group border for a group's |
+| "Dots around the selected object" | No short name, and easily mixed up with connection points | connect dots |
+| "Group" for the parts of the inspector, such as Fill and Text | A group is several objects | inspector section |
+| "The active tool's row", "the second row", "the connector tool's row" | No short name | tool option bar |
+| "The line with the keys of the present action" | "Line" is an object | hint bar |
