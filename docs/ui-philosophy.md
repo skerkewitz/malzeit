@@ -18,7 +18,7 @@ about 95% of the time.
 |                                                              |  room     |
 |                         [ a notice ]                         |           |
 |                   [ keys of the action ]                     |           |
-| [- 100% +] [undo redo]                                       |  hint     |
+| [zen] [- 100% +] [undo redo]                                 |  hint     |
 +--------------------------------------------------------------+-----------+
 ```
 
@@ -38,7 +38,7 @@ the keys that are held, and "move" only where the whole object moves; the handle
 
 **Place a control by how often it is used.** What is used all the time is closest to the work:
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
-sits at the edge: zoom and undo at the bottom left, the inspector on the right. What is used a
+sits at the edge: Zen Mode, zoom and undo at the bottom left, the inspector on the right. What is used a
 few times a session goes into the menu at the top left: open, save, export, a legend, a new board or room, and
 the help on what shapes mean. The switch for the key hints is there too.
 The version is the menu's last item, with the longer one on the server's page `/info`.
@@ -125,6 +125,12 @@ does (ADR-6J38DJX5).
 active; they never change anything (ADR-6J0Z7ER7). Where a finger is the main input, as on phones and tablets,
 the controls above are not there: the board fills the window, with its name and "View only" at the top left and the
 zoom at the bottom left, in buttons of 44 pixels. A new control does not go onto that page unless it helps with looking.
+
+**Zen Mode leaves only the board.** For showing a board in a call, `Z` or the button in the bottom left corner takes every control away and
+makes the board read-only for this person (ADR-6J3F3EKB). The button that leaves it is at the same place, so a second click undoes the first. It is faint, so
+that it does not disturb what is shown, and says "Leave Zen Mode" with its key once the pointer or the keyboard focus is on it. That stands in the place
+of a tooltip, as Zen Mode shows no tooltips and no key hints. Notices and the message that the connection is lost still show. A new control does not
+show in Zen Mode, and what it has open ends before Zen Mode begins.
 
 **Typing ends the same way everywhere.** What was typed goes to the object it was typed for, also when the next press is on
 another one. Enter takes it, and Escape leaves the field: a text is kept, a number dropped (ADR-6J34TPM6). Then the keys are the
