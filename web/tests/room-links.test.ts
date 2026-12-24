@@ -19,6 +19,12 @@ describe("room links", () => {
     expect(await roomLinks(ID, at("http://localhost:8080/r/" + ID))).toEqual([`http://192.168.1.20:8080/r/${ID}`]);
   });
 
+  it("keeps the server's order of several addresses", async () => {
+    const links = ["http://192.168.1.20:8080/", "http://172.17.0.1:8080/", "http://10.8.0.5:8080/"];
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ links })));
+    expect(await roomLinks(ID, at("http://localhost:8080/"))).toEqual(links.map((l) => `${l}r/${ID}`));
+  });
+
   it("gives the page's own address elsewhere, and when the server has none to share", async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ links: [] })));
     vi.stubGlobal("fetch", fetch);
