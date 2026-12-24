@@ -643,10 +643,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (keepTool || toolName === "select") return;
       setTool("select");
       if (id === null) return;
-      selection.clear();
       // A text that was emptied is gone.
-      if (objectById(id)) selection.pick(new Set([id]));
-      context.selectionChanged();
+      if (objectById(id)) selectOnly(id);
+    },
+    written(id) {
+      if (!(tool instanceof SelectTool)) context.used(id);
+      else if (objectById(id)) selectOnly(id);
+    },
+    writtenUntil(p) {
+      context.used(null);
+      if (tool instanceof SelectTool) tool.pick(p);
     },
     openDiagramEditor(id, at) {
       const [x, y] = at ? toScreen(view, at.x, at.y) : [0, 0];
@@ -678,6 +684,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return images.look(o);
     },
   };
+
+  function selectOnly(id: string): void {
+    selection.clear();
+    selection.pick(new Set([id]));
+    context.selectionChanged();
+  }
+
   const shapeWriter = new ShapeWriter(context);
   const connectorWriter = new ConnectorWriter(context);
   const frameNamer = new FrameNamer(context);
@@ -1525,12 +1538,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return true;
   }
 
-  /** Opens the one selected shape, connector, note, text or frame's name for writing (selection spec, "Enter to write");
-   * false when there is none. */
-  function writeSelected(): false | void {
-    const selected = selectedObjects();
-    if (!(tool instanceof SelectTool) || selected.length !== 1 || !holdsText(selected[0]) || selected[0].locked) return false;
-    tool.writeText(selected[0].id);
+  /** Opens the one selected object as a double-click on it does: for writing, a diagram's editor, or cropping
+   * (selection spec, "Enter to write"); false when there is none that opens. */
+  function openSelected(): false | void {
+    const [only, ...others] = selectedObjects();
+    if (!(tool instanceof SelectTool) || !only || others.length || new Groups(board.objects).locked(only.id)) return false;
+    if (only.type === "mermaid") context.openDiagramEditor(only.id);
+    else if (only.type === "image") tool.crop(only.id);
+    else if (holdsText(only)) tool.writeText(only.id);
+    else return false;
   }
 
   /** Opens the arrow that words are offered for; false when there is none. */
@@ -1592,7 +1608,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       insertDiagram: () => void insertDiagram(),
       toggleGrid: () => setGrid({ on: !board.grid().on }),
       toggleKeepTool: () => setKeepTool(!keepTool),
-      writeSelected,
+      openSelected,
       offering: () => offeredArrow !== null,
       writeOffered,
       endOffer,

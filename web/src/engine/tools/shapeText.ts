@@ -7,7 +7,7 @@ import { alignOf, grownHeight, layoutShapeText, widthFor } from "../shapes";
 import { familyOf } from "../text";
 import { blockHeight } from "../textLayout";
 import type { ShapeObject } from "../types";
-import { EditField } from "./field";
+import { EditField, type FieldOwner } from "./field";
 import { textOf, TextWatch } from "./textWatch";
 import type { Tool, ToolContext } from "./tool";
 
@@ -22,9 +22,11 @@ interface Editing {
   grew: { from: { w: number; h: number }; to: { w: number; h: number } } | null;
 }
 
-export class ShapeWriter implements Tool {
+export class ShapeWriter implements Tool, FieldOwner {
   readonly cursor = "text";
   private editing: Editing | null = null;
+  /** What was written in last. */
+  private written: string | null = null;
 
   constructor(private readonly ctx: ToolContext) {}
 
@@ -94,6 +96,7 @@ export class ShapeWriter implements Tool {
     const editing = this.editing;
     if (!editing) return;
     this.editing = null;
+    this.written = editing.id;
     editing.field.close();
     this.ctx.editing.delete(editing.id);
     const shape = this.current(editing.id);
@@ -123,6 +126,10 @@ export class ShapeWriter implements Tool {
     }
     this.ctx.sceneChanged();
     if (conflict) this.ctx.textConflict(conflict);
+  }
+
+  ended(): void {
+    if (this.written !== null) this.ctx.written(this.written);
   }
 
   /** The open shape as it is on the board now. */

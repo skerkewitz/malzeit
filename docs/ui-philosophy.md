@@ -117,6 +117,10 @@ worth reading when it appears. A held key looks pressed and its words are underl
 reads a key brings its words along (ADR-6J149YDE), so a new key is not listed anywhere else. The line lies below all controls and takes
 no press. Key hints in the menu switches it off, which people do once they know the keys.
 
+**Enter opens, Escape goes back to the object.** Enter does what a double-click does on the one selected object, and every control that opens
+the same shows the key. Escape ends writing, cropping and the editors of diagrams with the object selected; a press on the board ends them and does what it always
+does (ADR-6J38DJX5).
+
 **Fingers move the view, and a phone is for looking.** A finger on the board pans and two zoom, whatever tool is
 active; they never change anything (ADR-6J0Z7ER7). Where a finger is the main input, as on phones and tablets,
 the controls above are not there: the board fills the window, with its name and "View only" at the top left and the
@@ -246,7 +250,7 @@ key: both take apart what holds the objects together and leave the objects.
 **An image's mode is a detail, cropping is on the bar.** Fill, Fit and Crop are three buttons at
 the top of the image's details, in the Details popover and in the inspector: the mode is chosen
 seldom. Cropping a screenshot down to what matters happens often in a call, so Crop also stands
-in the image's quick bar beside Details, and a double-click on the image opens it as one opens a
+in the image's quick bar beside Details, and a double-click on the image or Enter opens it as one opens a
 text. Cropping happens on the board itself, with no panel of its own; while it is open, Reset
 takes Crop's place in the bar, and Enter, Escape or a click elsewhere ends it. The line at the bottom
 names the two keys, also with the key hints off, because nothing else on the board says how to get out.

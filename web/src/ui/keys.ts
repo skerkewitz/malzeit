@@ -40,7 +40,8 @@ export const KEYS = {
   chooseStyle: keyLabel("Ctrl+Shift+Alt+V"),
   grid: "G",
   keepTool: "Q",
-  rename: "Enter",
+  /** Opens the one selected object: its text, a frame's name, a diagram's editor, cropping. */
+  edit: "Enter",
   // Control on macOS too, where ⌘ and Space open the system's search.
   suggest: MAC ? "⌃Space" : "Ctrl+Space",
   ellipse: "O",
