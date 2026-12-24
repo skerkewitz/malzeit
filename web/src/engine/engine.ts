@@ -47,7 +47,7 @@ import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
 import { NoteTool } from "./tools/note";
 import { PenTool } from "./tools/pen";
-import { SelectTool } from "./tools/select";
+import { CLICK_DISTANCE, SelectTool } from "./tools/select";
 import { ShapeTool, stuckAsDrawn } from "./tools/shape";
 import { ConnectorWriter } from "./tools/connectorText";
 import { ShapeWriter } from "./tools/shapeText";
@@ -250,8 +250,9 @@ export interface Engine {
   resetZoom(): void;
   /** Whether the board is only looked at: every press on it moves the view, and the keys and pasting
    * change nothing (page-layout spec, "The viewing page does not change the board"). Turning it on ends what
-   * is being drawn or written and selects nothing. The commands of this interface work as before. */
-  setViewOnly(on: boolean): void;
+   * is being drawn or written and selects nothing. The commands of this interface work as before. With
+   * `openLinks`, Ctrl+click opens a link (formatted-text spec, "Opening a link in Zen Mode"). */
+  setViewOnly(on: boolean, openLinks?: boolean): void;
   /** The box around the objects `ids` that are on the board, in screen pixels from the
    * canvas's top left corner; null when none is. Read-only, for controls placed beside them. */
   boxOf(ids: string[]): Area | null;
@@ -477,7 +478,8 @@ type Gesture =
   | { kind: "none" }
   /** `x` and `y`: where its pointer is, in screen pixels. */
   | { kind: "tool"; pointerId: number; x: number; y: number }
-  | { kind: "pan"; pointerId: number; lastX: number; lastY: number }
+  /** `link`: the link its press opens if it stays a click, and where that was. */
+  | { kind: "pan"; pointerId: number; lastX: number; lastY: number; link?: { href: string; at: ScreenPoint } | undefined }
   | FingerGesture;
 
 /** One or two fingers on the canvas, which move the view (ADR-6J0Z7ER7). */
@@ -525,6 +527,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let gesture: Gesture = { kind: "none" };
   /** Whether the board is only looked at (setViewOnly). */
   let viewOnly = false;
+  /** Whether Ctrl+click opens links while it is. */
+  let linksOpen = false;
   /** Whether the last press on the canvas was a finger's; a double click does not say what made it. */
   let byFinger = false;
   /** Where the pointer is over the canvas, in screen pixels, or null when it is elsewhere. */
@@ -701,7 +705,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const frameNamer = new FrameNamer(context);
   const textTool = new TextTool(context);
   const noteTool = new NoteTool(context);
-  const tools: Record<ToolName, Tool> = {
+  const tools: Record<ToolName, Tool> & { select: SelectTool } = {
     select: new SelectTool(context, false),
     lasso: new SelectTool(context, true),
     pen: new PenTool(context),
@@ -787,9 +791,17 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     for (const listener of hintListeners) listener(hints);
   }
 
+  /** The link that a click at `at` with the keys `keys` opens while the board is only looked at. */
+  function linkToOpen(at: ScreenPoint, keys: Held): string | null {
+    if (!viewOnly || !linksOpen || !keys.ctrl || keys.shift || keyboard.space()) return null;
+    const [x, y] = toCanvas(view, ...at);
+    return tools.select.linkAt({ x, y });
+  }
+
   function updateCursor(): void {
     tellHints();
     if (gesture.kind === "pan") canvas.style.cursor = "grabbing";
+    else if (gesture.kind === "none" && pointer && linkToOpen(pointer, held)) canvas.style.cursor = "pointer";
     else if ((keyboard.space() || viewOnly) && gesture.kind === "none") canvas.style.cursor = "grab";
     else canvas.style.cursor = tool.cursor;
   }
@@ -1485,7 +1497,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     canvas.setPointerCapture(e.pointerId);
     if (pan) {
       const [sx, sy] = screenPoint(e);
-      gesture = { kind: "pan", pointerId: e.pointerId, lastX: sx, lastY: sy };
+      const href = e.button === 0 ? linkToOpen([sx, sy], heldBy(e)) : null;
+      gesture = { kind: "pan", pointerId: e.pointerId, lastX: sx, lastY: sy, link: href === null ? undefined : { href, at: [sx, sy] } };
       updateCursor();
       return;
     }
@@ -1508,6 +1521,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (gesture.kind === "none" || gesture.kind === "fingers" || e.pointerId !== gesture.pointerId) return;
     if (gesture.kind === "pan") {
       const [sx, sy] = screenPoint(e);
+      if (gesture.link) {
+        // Not a click any more once it is this far from the press; the pan then starts from there.
+        if (Math.hypot(sx - gesture.link.at[0], sy - gesture.link.at[1]) < CLICK_DISTANCE) return;
+        gesture.link = undefined;
+      }
       const dx = sx - gesture.lastX;
       const dy = sy - gesture.lastY;
       gesture.lastX = sx;
@@ -1534,7 +1552,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (e.type === "pointercancel") tool.cancel();
       else tool.up(canvasPoint(e), e);
       settle();
-    }
+    } else if (ended.link && e.type === "pointerup") context.openLink(ended.link.href);
     hoverAgain();
     // A frame after every drag, also a pan that changed nothing at its end, so that controls
     // that step aside during a drag come back (onDrawn).
@@ -1580,7 +1598,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   /** See Engine. */
-  function setViewOnly(on: boolean): void {
+  function setViewOnly(on: boolean, openLinks = false): void {
+    linksOpen = openLinks;
     if (on === viewOnly) return;
     if (on) {
       if (gesture.kind === "tool") {

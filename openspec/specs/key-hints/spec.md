@@ -57,7 +57,7 @@ keys of a drag beside them.
 
 ### Requirement: Who sees the keys
 The line SHALL be a part of the page and not of the board: it SHALL NOT be in exports or show for others in a room. An action by
-touch and the viewing page (see `page-layout`) SHALL show none.
+touch, the viewing page and Zen Mode (see `page-layout`) SHALL show none.
 
 #### Scenario: In a room
 - **WHEN** Anna is drawing a rectangle in a room with Stefan

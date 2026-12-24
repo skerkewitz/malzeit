@@ -60,12 +60,16 @@ shape tool or the connector tool is active, a row below the toolbar shows its ch
 colours and a button for all others, the width and the recognition switch for the pen, the shapes, with a meaning and plain, and Line, Arrow
 and the three routes for connectors, with the lock on also seven words to put on the arrow just drawn. The menu at the
 top left opens, saves and exports boards, inserts a legend, explains what shapes mean, starts a new one, switches the key hints and shows malzeit's version, next to the board's name; zoom,
-undo and the switches for grid and snapping are at the bottom left, and the inspector on the right shows everything about the
+undo and the switches for grid and snapping are at the bottom left, beside the button for Zen Mode, and the inspector on the right shows everything about the
 selection.
 
 While you draw, move or resize something, a line at the bottom centre names the keys that change it, such as Shift for an
 arrow in steps of 45°, and highlights the one you hold. It shows only keys that do something at that moment, and none with touch.
 Key hints in the menu at the top left switches it off, and the browser remembers it; cropping shows its keys in any case.
+
+To show a board in a call, press `Z` or click the button at the far bottom left. Zen Mode hides all controls and leaves only the board, over
+the whole window: any drag pans, the wheel zooms, Ctrl+click opens a link, and nothing you do changes the board. Escape, `Z` or the faint button at
+the bottom left brings the controls back. In a room only your own page changes, and the others go on drawing. Zen Mode is not full screen, which is the browser's F11.
 
 | Key | Tool | What a drag does |
 |---|---|---|

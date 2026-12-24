@@ -32,7 +32,7 @@ While an arrow is drawn, just after a file could not be opened:
 | connect dot | One of the four dots outside a selected shape or note. A click adds a connected copy, a drag draws an arrow | |
 | notice | A short message at the bottom that goes by itself | |
 | hint bar | The bar at the bottom centre with the keys that change what the user is doing right now. What it shows are key hints, as the switch in the main menu says | `KeyLine.svelte` |
-| bottom bar | Zoom, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte` |
+| bottom bar | Zen Mode, zoom, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte`, `ZenButton.svelte` |
 
 More parts of the page:
 
@@ -46,6 +46,7 @@ More parts of the page:
 | mind map editor | Editing a mind map's nodes directly on the board. It has no window | |
 | inspector section | A part of the inspector with a heading, such as Fill, Text or Align. Not a group, which is several objects | `inspectorGroups.svelte.ts` holds those for style |
 | viewing page | What phones and tablets show: the board, to look at only | |
+| Zen Mode | Only the board shows, without the controls, and the person who switched it on cannot change it. Not the viewing page, not full screen and not a presentation, which would have slides | `zen` in `App.svelte` |
 
 ## The board
 
