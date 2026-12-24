@@ -219,6 +219,22 @@ class CommandTest(RoomCase):
         self.stefan({"remove": first["added"]["legend"]})
         self.assertIn("no longer on the board", self.refused("change", "-", stdin=[{"remove": "legend"}]))
 
+    def test_a_frame_moves_with_what_it_holds_as_one_step(self):
+        self.join()
+        lane = {"id": "lane", "type": "frame", "x": 1000, "y": 500, "w": 400, "h": 300, "name": "Lane"}
+        inside = {"id": "in", "type": "note", "x": 10, "y": 20, "text": "Tea", "frame": "lane"}
+        ids = self.ok("change", "-", stdin=[{"add": lane}, {"add": inside, "relative": True}])["added"]
+        drawn = self.room.objects
+        seq = self.room.seq
+        self.assertEqual(sorted(self.ok("change", "-", stdin=[{"set": "lane", "props": {"x": 0}}])["changed"]), sorted(ids.values()))
+        self.assertEqual(self.room.seq, seq + 1)
+        notes = [[o["x"], o["y"], o.get("relative")] for o in self.ok("read", "--type", "note")["objects"]]
+        self.assertEqual(notes, [[0, 0, None], [10, 520, None]])
+        notes = [[o["x"], o["y"], o.get("relative")] for o in self.ok("read", "--type", "note", "--relative")["objects"]]
+        self.assertEqual(notes, [[0, 0, None], [10, 20, True]])
+        self.assertEqual(self.ok("undo")["left_as_it_is"], [])
+        self.assertEqual(self.room.objects, drawn)
+
     def test_the_same_drawing_again_after_undo(self):
         self.join()
         drawing = [{"add": {"id": "legend", "type": "text", "x": 0, "y": 300, "text": "Legend"}}]

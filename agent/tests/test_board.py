@@ -262,7 +262,7 @@ class SkillTest(unittest.TestCase):
     def test_every_example_in_the_skill_is_a_change_the_tool_takes(self):
         examples = re.findall(r"```json\n(.*?)```", (TOOL / "SKILL.md").read_text(encoding="utf-8"), re.S)
         self.assertGreater(len(examples), 3)
-        board = [note("3f2a77"), box("91bc02"), {"id": "f00d", "type": "frame", "x": 0, "y": 0, "w": 400, "h": 300, "name": "Lane"}]
+        board = [note("3f2a77"), box("91bc02"), {"id": "f00d", "type": "frame", "x": 0, "y": 0, "w": 400, "h": 300, "name": "Lane"}, {"id": "ca5e", "type": "frame", "x": 0, "y": 500, "w": 400, "h": 300, "name": "Below"}]
         for example in examples:
             with self.subTest(example=example[:60]):
                 changed(board, json.loads(example))
