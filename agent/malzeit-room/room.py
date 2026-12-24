@@ -2,8 +2,10 @@
 """Take part in a malzeit room from the command line: made for a coding agent (room-agent spec).
 
     python3 room.py join <room link> --name Claude     stays in the room; run it in the background
-    python3 room.py read [--type note] [--full]        the people and the board as JSON
+    python3 room.py read [--type note] [--full] [--relative]
+                                                       the people and the board as JSON
     python3 room.py change <file or -> [--free]        add, set and remove objects, as one step
+    python3 room.py change <file or -> --try           only say how large texts would be and what would look wrong
     python3 room.py look [file] [--frame ...]          a picture of the board, as a PNG file
     python3 room.py undo                               take back the last change
     python3 room.py leave
@@ -39,7 +41,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from board import Refused, apply_patches, in_order, named, prepare, shown, steps_of, taking_back
+from advice import estimate, only_moved, warnings
+from board import Refused, apply_patches, frame_around, holders, in_order, named, prepare, relative_to, shown, steps_of, taking_back
 from objects import TYPES, VERSION
 
 LINK = re.compile(r"(https?://[^/?#\s]+)/r/([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})/?(?:[?#].*)?")
@@ -226,7 +229,7 @@ class Session:
                 if not self.connected:
                     raise Refused("there is no connection to the room at the moment; try again")
             return self.look(request)
-        commands = {"read": self.read, "change": self.change, "undo": self.undo, "leave": self.leave}
+        commands = {"read": self.read, "change": self.change, "try": self.change, "undo": self.undo, "leave": self.leave}
         with self.command:
             command = commands.get(request.get("do", ""))
             if command is None:
@@ -243,10 +246,16 @@ class Session:
         held = {o["id"]: o for o in board}
         wanted = request.get("type")
         names = {i: name for name, i in self.names.items()}
+        relative = bool(request.get("relative"))
+        held_by = holders(board) if relative else {}
 
         def seen(obj: dict[str, Any]) -> dict[str, Any]:
             name = {"goes_by": names[obj["id"]]} if obj["id"] in names else {}
-            return {"id": obj["id"], **name, **shown(obj, held, bool(request.get("full")))}
+            out = shown(obj, held, bool(request.get("full")))
+            if relative:
+                out = relative_to(out, frame_around(obj, held, held_by))
+            size = estimate(obj)
+            return {"id": obj["id"], **name, **out, **({"estimate": size} if size else {})}
 
         return {"people": people, "objects": [seen(o) for o in in_order(board) if wanted in (None, o["type"])]}
 
@@ -255,12 +264,16 @@ class Session:
             board = self.board
             view = list(self.views.values())[-1] if self.views else None
         prepared = prepare(board, request.get("patches"), view, bool(request.get("free")), self.names)
-        steps = steps_of(board, apply_patches(board, prepared.patches))
+        after = apply_patches(board, prepared.patches)
+        steps = steps_of(board, after)
         made = {s.id for s in steps if s.before is None}
         added = {name: i for name, i in prepared.names.items() if i in made}
         # Without those the tool made up for objects without a name, such as "#2".
         given = {p["add"].get("id") for p in request["patches"] if "add" in p}
         moved = {name: self.names[name] for name in added if name in self.names and name in given}
+        if request["do"] == "try":
+            tried = self.tried(steps, {**self.names, **added})
+            return tried if request.get("no_warnings") else {**tried, **warnings(after, steps, {i: name for name, i in {**self.names, **added}.items()})}
         if steps:
             self.send(prepared.patches)
             self.history.append((steps, moved))
@@ -272,7 +285,20 @@ class Session:
         }
         if moved:
             answer["names_moved_from"] = moved
+        if not request.get("no_warnings"):
+            try:
+                answer.update(warnings(after, steps, {i: name for name, i in self.names.items()}))
+            except Exception as error:  # the change is made, so the answer must not say that it failed
+                answer["warnings"] = ["the board could not be checked: %s: %s" % (type(error).__name__, error)]
         return answer
+
+    @staticmethod
+    def tried(steps: list[Any], names: dict[str, str]) -> dict[str, Any]:
+        """How large the texts of a change would be, which is not made (room-agent spec, "Try a change"). What only
+        goes along with its frame is as large as before."""
+        by_id = {i: name for name, i in names.items()}
+        sizes = {by_id.get(s.id, s.id): estimate(s.after) for s in steps if s.after is not None and not only_moved(s)}
+        return {"changed_nothing": True, "estimates": {name: size for name, size in sizes.items() if size}}
 
     def look(self, request: dict[str, Any]) -> dict[str, Any]:
         """Saves a picture of the board that an open malzeit tab in the room draws (room-agent spec, "See
@@ -517,9 +543,12 @@ def main(argv: list[str] | None = None) -> int:
     p = commands.add_parser("read", help="the people in the room and the objects of the board, as JSON")
     p.add_argument("--type", choices=sorted(TYPES), help="only the objects of this type")
     p.add_argument("--full", action="store_true", help="with every point of the handwriting")
+    p.add_argument("--relative", action="store_true", help="places count from the top left corner of the frame an object is in")
     p = commands.add_parser("change", help="add, set and remove objects in one step")
     p.add_argument("file", help="a file with the JSON list of patches, or - for standard input")
     p.add_argument("--free", action="store_true", help="move the new objects together to a free place")
+    p.add_argument("--no-warnings", action="store_true", help="do not list what probably looks wrong now")
+    p.add_argument("--try", action="store_true", help="change nothing; say how large the texts would be and what would look wrong")
     p = commands.add_parser("look", help="save a picture of the board, which an open malzeit tab in the room draws")
     p.add_argument("file", nargs="?", help="where to save the PNG; without it, a file that goes when you leave")
     part = p.add_mutually_exclusive_group()
@@ -543,6 +572,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise Refused("an area is x, y, a width and a height above 0")
         if args["do"] == "change":
             file = args.pop("file")
+            # A command of its own, so that a `join` from before it refuses it and does not make the change.
+            args["do"] = "try" if args.pop("try") else "change"
             try:
                 args["patches"] = json.loads(sys.stdin.read() if file == "-" else Path(file).read_text(encoding="utf-8"))
             except OSError as error:

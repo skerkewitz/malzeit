@@ -34,10 +34,13 @@ import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
 import { Selection } from "./selection";
+import { noteLayout } from "./note";
+import { shapeTextLayout } from "./shapes";
 import { MIN_STROKE_TARGET, snapBoxes } from "./snap";
 import type { LayoutGrid } from "./layoutGrid";
 import { DEFAULT_STYLE, headsFor, newTextIn, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
+import { blockHeight } from "./textLayout";
 import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
 import { NoteTool } from "./tools/note";
@@ -248,6 +251,8 @@ export interface Engine {
   formattedText(id: string): PlacedText | null;
   /** The texts of the connector `id` where they lie, in canvas units. */
   connectorLabels(id: string): ConnectorLabel[];
+  /** The size at which the text of the object `id` is set, and how much room it takes; for the browser tests. */
+  textSize(id: string): { size: number; w: number; h: number } | null;
   /** Removes the objects `ids` as one change, as the Delete key does for the selection. */
   deleteObjects(ids: string[]): void;
   /** Groups, orders or locks the objects `ids` as one change, or the selection without them
@@ -1616,6 +1621,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     connectorLabels(id) {
       const o = objectById(id);
       return o?.type === "connector" ? connectorTexts(o, measure).labels : [];
+    },
+    textSize(id) {
+      const o = objectById(id);
+      if (o?.type !== "text" && o?.type !== "note" && o?.type !== "shape") return null;
+      const formatted = definitionOf(o).formatted?.(o, measure)[0]?.layout;
+      if (o.type === "text") return { size: o.size, w: bounds(o, measure).w, h: bounds(o, measure).h };
+      if (formatted) return { size: formatted.size, w: formatted.width, h: formatted.height };
+      const { size, lines } = o.type === "note" ? noteLayout(o, measure) : shapeTextLayout(o, measure);
+      return { size, w: Math.max(...lines.map((line) => measure(line, size, { family: o.font }))), h: blockHeight(lines.length, size) };
     },
     deleteObjects(ids) {
       run(remove(board.objects, new Set(ids)));

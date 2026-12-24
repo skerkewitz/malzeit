@@ -219,6 +219,22 @@ class CommandTest(RoomCase):
         self.stefan({"remove": first["added"]["legend"]})
         self.assertIn("no longer on the board", self.refused("change", "-", stdin=[{"remove": "legend"}]))
 
+    def test_a_frame_moves_with_what_it_holds_as_one_step(self):
+        self.join()
+        lane = {"id": "lane", "type": "frame", "x": 1000, "y": 500, "w": 400, "h": 300, "name": "Lane"}
+        inside = {"id": "in", "type": "note", "x": 10, "y": 20, "text": "Tea", "frame": "lane"}
+        ids = self.ok("change", "-", stdin=[{"add": lane}, {"add": inside, "relative": True}])["added"]
+        drawn = self.room.objects
+        seq = self.room.seq
+        self.assertEqual(sorted(self.ok("change", "-", stdin=[{"set": "lane", "props": {"x": 0}}])["changed"]), sorted(ids.values()))
+        self.assertEqual(self.room.seq, seq + 1)
+        notes = [[o["x"], o["y"], o.get("relative")] for o in self.ok("read", "--type", "note")["objects"]]
+        self.assertEqual(notes, [[0, 0, None], [10, 520, None]])
+        notes = [[o["x"], o["y"], o.get("relative")] for o in self.ok("read", "--type", "note", "--relative")["objects"]]
+        self.assertEqual(notes, [[0, 0, None], [10, 20, True]])
+        self.assertEqual(self.ok("undo")["left_as_it_is"], [])
+        self.assertEqual(self.room.objects, drawn)
+
     def test_the_same_drawing_again_after_undo(self):
         self.join()
         drawing = [{"add": {"id": "legend", "type": "text", "x": 0, "y": 300, "text": "Legend"}}]
@@ -286,6 +302,50 @@ class KeyTest(RoomCase):
         again = self.start()
         self.assertIn("in the room", again.stdout.readline())
         self.ok("read")
+
+    def test_read_tells_how_large_a_text_is(self):
+        self.join()
+        shrunk = {"id": "s", "type": "shape", "shape": "rect", "x": 0, "y": 500, "w": 120, "h": 60, "text": "Orders all changes and keeps the board"}
+        self.ok("change", "-", stdin=[{"add": {"id": "t", "type": "text", "x": 0, "y": 300, "text": "Quarterly plan"}}, {"add": shrunk}, {"add": {**shrunk, "id": "f", "x": 500, "text": "Fits"}}])
+        read = {o.get("goes_by"): o for o in self.ok("read")["objects"]}
+        self.assertEqual(read["t"]["estimate"]["h"], 30)
+        self.assertAlmostEqual(read["t"]["estimate"]["w"], 160, delta=10)
+        self.assertNotIn("w", read["t"])
+        self.assertLess(read["s"]["estimate"]["textSize"], 18)
+        self.assertNotIn("estimate", read["f"])
+
+    def test_a_change_answers_with_warnings_unless_told_not_to(self):
+        self.join()
+        add = {"add": {"id": "a", "type": "shape", "shape": "rect", "x": 150, "y": 150, "w": 200, "h": 100}}
+        found = self.ok("change", "-", stdin=[add])["warnings"]
+        self.assertEqual(len(found), 1)
+        self.assertIn('the note note-1 ("Lunch") and "a" partly cover each other', found[0])
+        self.assertEqual(len(self.room.objects), 3)
+        self.assertNotIn("warnings", self.ok("change", "-", "--no-warnings", stdin=[{"set": "a", "props": {"x": 160}}]))
+        self.assertEqual(self.ok("change", "-", stdin=[{"set": "a", "props": {"x": 300}}])["warnings"], [])
+
+    def test_a_moved_frame_in_a_try_and_places_beside_sizes(self):
+        self.join()
+        words = {"type": "text", "x": 40, "y": 30, "text": "Quarterly plan", "frame": "lane"}
+        self.ok("change", "-", stdin=[{"add": {"id": "lane", "type": "frame", "name": "Lane", "x": 500, "y": 500, "w": 600, "h": 400}}, {"relative": True, "add": {"id": "t", **words}}])
+        read = next(o for o in self.ok("read", "--relative")["objects"] if o.get("goes_by") == "t")
+        self.assertEqual((read["relative"], read["x"], read["y"], read["estimate"]["h"]), (True, 40, 30, 30))
+        tried = self.ok("change", "-", "--try", stdin=[{"set": "lane", "props": {"x": 900}}, {"relative": True, "add": {"id": "new", **words, "y": 200}}])
+        self.assertEqual(list(tried["estimates"]), ["new"])
+        self.assertEqual(tried["warnings"], [])
+
+    def test_try_changes_nothing(self):
+        self.join()
+        text = {"add": {"id": "t", "type": "text", "x": 150, "y": 100, "text": "Quarterly plan"}}
+        tried = self.ok("change", "-", "--try", stdin=[text])
+        self.assertTrue(tried["changed_nothing"])
+        self.assertEqual(tried["estimates"]["t"]["h"], 30)
+        self.assertIn('"t" partly cover each other', tried["warnings"][0])
+        self.assertEqual(len(self.room.objects), 2)
+        # Neither the name nor a step to take back is left of it.
+        self.assertIn("no object has an id that starts with 't'", self.refused("change", "-", stdin=[{"set": "t", "props": {"x": 0}}]))
+        self.assertIn("no change of yours", self.refused("undo"))
+        self.assertIn("shape is missing", self.refused("change", "-", "--try", stdin=[{"add": {"type": "shape"}}]))
 
 
 if __name__ == "__main__":

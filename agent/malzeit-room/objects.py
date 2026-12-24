@@ -13,6 +13,8 @@ import re
 from pathlib import Path
 from typing import Any, Callable
 
+from measure import text_size
+
 RULES = json.loads((Path(__file__).resolve().parent / "objects.json").read_text(encoding="utf-8"))
 VERSION: int = RULES["version"]
 """The file format these rules are of. A room is told it, as a browser tells its own (ADR-6HR66APX)."""
@@ -264,14 +266,13 @@ def with_colour(props: dict[str, Any], kind: Any) -> dict[str, Any]:
 
 
 def box_of(obj: dict[str, Any]) -> tuple[float, float, float, float] | None:
-    """The box of `obj` as x, y, w, h, or None when it has none that can be told. A text's is a
-    guess: only a browser measures text."""
+    """The box of `obj` as x, y, w, h, or None when it has none that can be told. A text's is an
+    estimate: only a browser measures text."""
     kind = obj.get("type")
     if kind == "text" and has_numbers(obj, "x y size") and isinstance(obj.get("text"), str):
-        widths = [len(line) * obj["size"] * 0.55 for line in obj["text"].split("\n")]
-        w = obj["w"] if has_numbers(obj, "w") and obj["w"] > 0 else None
-        lines = sum(max(1, math.ceil(width / w)) for width in widths) if w else len(widths)
-        return obj["x"], obj["y"], w or max(widths), lines * obj["size"] * 1.25
+        if obj["size"] <= 0 or not is_number(obj.get("w", 1)) or obj.get("w", 1) <= 0:
+            return None
+        return (obj["x"], obj["y"], *text_size(obj))
     if has_numbers(obj, "x y w h"):
         return obj["x"], obj["y"], obj["w"], obj["h"]
     points = obj.get("points")

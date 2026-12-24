@@ -640,6 +640,7 @@
           noteLayout: (id: string) => created.formattedText(id)?.layout ?? null,
           formattedText: (id: string) => created.formattedText(id),
           connectorLabels: (id: string) => created.connectorLabels(id),
+          textSize: (id: string) => created.textSize(id),
           room: () => rooms.people(),
           area: () => created.visibleArea(),
           picture: (name: string) => {
