@@ -52,6 +52,11 @@ export class EraserTool implements Tool {
     this.endDrag();
   }
 
+  /** What was erased is still on the shared board, which the engine shows again. */
+  giveUp(): void {
+    this.drag = null;
+  }
+
   preview(): void {}
 
   hover(p: Point): void {

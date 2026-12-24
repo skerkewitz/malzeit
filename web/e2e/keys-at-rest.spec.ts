@@ -220,7 +220,7 @@ test("A segment of an elbow does not line up with Ctrl, and the line names the k
   expect(across(without)).toBeCloseTo(600, 5);
   expect(across(held)).toBeCloseTo(596, 5);
   await press(board, way);
-  await expect(page.getByRole("note", { name: "Keys", exact: true })).toHaveText("Ctrl snap to nothing");
+  await expect(page.getByRole("note", { name: "Keys", exact: true })).toHaveText("Ctrl snap to nothing Esc give up");
   await page.mouse.up();
 });
 

@@ -30,30 +30,48 @@ test("Draw an arrow; Not without an action: the line is there from the press to 
   await board.frame();
   await expect(line(page)).toHaveCount(0);
   await hold(board, [200, 300], [350, 320]);
-  await expect(line(page)).toHaveText("Shift steps of 45° Ctrl end exactly here");
+  await expect(line(page)).toHaveText("Shift steps of 45° Ctrl end exactly here Esc give up");
   await release(board);
   await expect(line(page)).toHaveCount(0);
 });
 
-test("Only keys that do something: Shift for a rectangle, nothing for a circle", async ({ board, page }) => {
+test("Only keys that do something: Shift for a rectangle, and Escape for both", async ({ board, page }) => {
   await board.press("r");
   await hold(board, [300, 300], [400, 350]);
-  await expect(line(page)).toHaveText("Shift equal sides");
+  await expect(line(page)).toHaveText("Shift equal sides Esc give up");
   await release(board);
   await board.press("Control+z");
   await board.chooseShape("Circle");
   await hold(board, [300, 300], [400, 350]);
-  await expect(line(page)).toHaveCount(0);
+  await expect(line(page)).toHaveText("Esc give up");
   await release(board);
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("No keys for the pen: no line while a stroke is drawn", async ({ board, page }) => {
+test("Only Escape for the pen; No line for a click: it comes once the pointer has moved", async ({ board, page }) => {
   await board.press("p");
-  await hold(board, [300, 300], [400, 350]);
+  await hold(board, [300, 300]);
   await expect(line(page)).toHaveCount(0);
+  await page.mouse.move(400, 350, { steps: 3 });
+  await expect(line(page)).toHaveText("Esc give up");
   await release(board);
+  await expect(line(page)).toHaveCount(0);
   expect(await board.objects()).toHaveLength(1);
+});
+
+test("Escape while the view is moved: the line names it, also with a polygon begun", async ({ board, page }) => {
+  await board.chooseShape("Polygon");
+  await board.click(300, 500);
+  for (const end of [() => page.mouse.up({ button: "middle" }), () => board.press("Escape")]) {
+    await page.mouse.move(500, 500);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(560, 540, { steps: 3 });
+    await expect(line(page)).toHaveText("Esc give up");
+    await end();
+    // The polygon's own keys are back.
+    await expect(line(page)).toContainText("take back a corner");
+    await page.mouse.up({ button: "middle" });
+  }
 });
 
 test("Move and resize: Ctrl while a rectangle moves, Shift and Ctrl while it is resized", async ({ board, page }) => {
@@ -62,11 +80,11 @@ test("Move and resize: Ctrl while a rectangle moves, Shift and Ctrl while it is 
   await board.drag([[500, 500], [600, 600]]);
   await board.press("v");
   await hold(board, [200, 250], [230, 280]);
-  await expect(line(page)).toHaveText("Ctrl snap to nothing");
+  await expect(line(page)).toHaveText("Ctrl snap to nothing Esc give up");
   await release(board);
   const { x2, y2 } = (await board.selectionBox())!;
   await hold(board, [x2 - 4, y2 - 4], [x2 + 30, y2 + 40]);
-  await expect(line(page)).toHaveText("Shift keep the proportions Ctrl snap to nothing");
+  await expect(line(page)).toHaveText("Shift keep the proportions Ctrl snap to nothing Esc give up");
   await release(board);
 });
 
@@ -105,8 +123,9 @@ test("Crop with the key hints off: Enter and Esc show until cropping ends", asyn
   await page.mouse.dblclick(400, 350);
   await expect(line(page)).toHaveText("Enter Esc finish cropping");
   await hold(board, [400, 350], [350, 320]);
-  await expect(line(page)).toHaveText("Enter Esc finish cropping");
+  await expect(line(page)).toHaveText("Esc give up");
   await release(board);
+  await expect(line(page)).toHaveText("Enter Esc finish cropping");
   await board.press("Enter");
   await expect(line(page)).toHaveCount(0);
 });

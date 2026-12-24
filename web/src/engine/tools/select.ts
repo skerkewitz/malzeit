@@ -378,6 +378,10 @@ export class SelectTool implements Tool {
     this.ctx.previewChanged();
   }
 
+  givesUp(): boolean {
+    return this.drag.kind !== "swallowed" && this.drag.kind !== "target";
+  }
+
   /** `o` without the bindings to objects that do not move with the selection (connectors spec,
    * "Unstick"). */
   private unbindOutside(o: BoardObject, moving: ReadonlySet<string> = this.ctx.selection): BoardObject {

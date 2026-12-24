@@ -229,3 +229,11 @@ the setting is on, and the picture SHALL stay where it is.
 #### Scenario: Crop keeps the window's proportions
 - **WHEN** a new image 400 by 300 in Crop is selected and the user drags its bottom right handle 200 pixels left and 150 pixels up
 - **THEN** the box is 200 by 150, and the picture stays where it was on the board
+
+### Requirement: Escape during a drag while cropping
+While an image is cropped, Escape during a drag SHALL give up only that drag (see `giving-up`); what was dragged before SHALL stay and
+cropping SHALL go on.
+
+#### Scenario: Give up a drag while cropping
+- **WHEN** the user moves the picture, moves it again and presses Escape before letting go, and then presses Escape once more
+- **THEN** the picture is where the first drag put it, and cropping ends with the second Escape
