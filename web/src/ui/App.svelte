@@ -652,6 +652,7 @@
           selection: () => created.getSelection(),
           view: () => ({ ...view }),
           boardChanges: () => boardChanges,
+          late: () => created.waitingForDrag(),
           diagramState: (id: string) => created.diagramState(id),
           diagramSettled: (id: string) => created.diagramSettled(id),
           drawing: (id: string) => created.drawingOf(id)?.drawing.svg ?? null,

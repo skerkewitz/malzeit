@@ -7,3 +7,9 @@ export function notForBoard(target: EventTarget | null): boolean {
   if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
   return target instanceof HTMLInputElement && !["range", "checkbox", "radio", "button"].includes(target.type);
 }
+
+/** Whether `focused` takes what the user types: a field, a dialog, or an editor on the board such as the
+ * mind map's (ADR-6HX1JT4X). */
+export function takesTyping(focused: Element | null): boolean {
+  return notForBoard(focused) || !!focused?.closest('[role="application"]');
+}

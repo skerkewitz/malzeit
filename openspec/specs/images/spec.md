@@ -11,7 +11,8 @@ a room.
 ### Requirement: Paste a picture
 When the clipboard holds a picture and no copied malzeit objects, pasting SHALL add the picture
 as an image, centred under the pointer when the pointer is over the canvas, otherwise in the
-middle of the canvas. The image SHALL be selected and the Select tool active. Copied malzeit
+middle of the canvas. The image SHALL be selected and the Select tool active, unless
+the user went on meanwhile (see "What is ready late" in `clipboard`). Copied malzeit
 objects SHALL win over a picture, and a picture over text. A picture that the clipboard holds
 only as a web address SHALL NOT be loaded.
 
@@ -30,7 +31,8 @@ only as a web address SHALL NOT be loaded.
 ### Requirement: Drop a picture
 A PNG, JPEG, GIF, WebP or BMP file dropped onto the canvas SHALL become an image centred where
 it was dropped. Several picture files dropped at once SHALL each become an image, placed side
-by side from the drop point to the right, and SHALL be selected together. Of an animated
+by side from the drop point to the right, and SHALL be selected together, unless the user
+went on meanwhile (see "What is ready late" in `clipboard`). Of an animated
 picture, the first frame SHALL be taken.
 
 #### Scenario: Drop a screenshot file
