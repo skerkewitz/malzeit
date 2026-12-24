@@ -140,6 +140,10 @@ The steps are the `sker-pr` skill. For this project:
   neither ruff nor pipx is installed. CI runs the same on every pull request, the server
   tests on Python 3.9 and 3.14 and on Windows, the browser tests in Chromium. A check added
   to CI belongs in the script too.
+- Issues and pull requests share one row of numbers, so `#363` alone does not say which it is. In
+  text for people (chat, pull requests, comments, docs) write "issue #357" or "PR #363", in tables
+  too, unless the words around it or a column heading already say it. Keywords and commit subjects
+  keep the form GitHub expects.
 - What follows, in a description: the OpenSpec change it implements and archives, the
   documents of the table above that it brought in step, and any new record with what it
   decides.
