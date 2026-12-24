@@ -59,13 +59,13 @@ class CanvasPainter implements Painter {
     private readonly picture?: PictureLook,
   ) {}
 
-  path(segs: readonly Seg[], { fill, line }: Paint): void {
+  path(segs: readonly Seg[], { fill, line, evenOdd }: Paint): void {
     const { ctx } = this;
     ctx.beginPath();
     tracePath(ctx, segs);
     if (fill) {
       ctx.fillStyle = fill;
-      ctx.fill();
+      ctx.fill(evenOdd ? "evenodd" : "nonzero");
     }
     if (!line) return;
     ctx.lineWidth = line.width;

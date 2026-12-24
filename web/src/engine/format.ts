@@ -28,7 +28,8 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - the look of a diagram (ADR-6J002XBZ).
  * Version 19, of malzeit 0.13.0, adds:
  * - ends of connectors that are drawn at their place inside an object (ADR-6J0Y2S6V),
- * - texts with a width (ADR-6J0Y5C5V).
+ * - texts with a width (ADR-6J0Y5C5V),
+ * - polygons (ADR-6J0Z795P).
  * Files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 19;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
@@ -170,7 +171,8 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // - `look`: without one a diagram is Plain, as before (ADR-6J002XBZ).
   // Nor the one to version 19, which only adds:
   // - `exact` of a stuck end: without it the end is drawn at the outline, as before (ADR-6J0Y2S6V),
-  // - `w` and `cutCode` of texts: without a width their lines break only where typed (ADR-6J0Y5C5V).
+  // - `w` and `cutCode` of texts: without a width their lines break only where typed (ADR-6J0Y5C5V),
+  // - `corners` and the kind `polygon`: no shape before it is one (ADR-6J0Z795P).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);

@@ -104,3 +104,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J0Y2C07 | [The names an agent gives its objects stay in its tool](adr/6J0Y2C07-the-names-an-agent-gives-its-objects-stay-in-its.md) | Accepted | 2026-12-23 |
 | ADR-6J0Y2S6V | [The end of a connector can say that it ends at its place inside an object, and Ctrl sets it](adr/6J0Y2S6V-the-end-of-a-connector-can-say-that-it-ends-at-its.md) | Accepted; amends ADR-6HXW913W, ADR-6HY9VH73 | 2026-12-23 |
 | ADR-6J0Y5C5V | [A text has a width only when it is given one, and its height always follows from its lines](adr/6J0Y5C5V-a-text-has-a-width-only-when-it-is-given-one-and.md) | Accepted; amends ADR-6HZZ24D6 | 2026-12-23 |
+| ADR-6J0Z795P | [A polygon is a kind of shape whose corners are shares of its box](adr/6J0Z795P-a-polygon-is-a-kind-of-shape-whose-corners-are.md) | Accepted; amends ADR-6HPC35GD | 2026-12-23 |

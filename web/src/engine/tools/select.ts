@@ -11,17 +11,18 @@ import { definitionOf, keepsRatio } from "../objects";
 import { onTitle } from "../objects/frame";
 import { windowed } from "../objects/image";
 import { checkAt, linkAt } from "../richText";
+import { cornerPoints, MIN_CORNERS, nearestOnOutline, polygonThrough, withCornerAdded } from "../polygon";
 import { grown } from "../shapes";
 import { textWidthOf, withTextWidth } from "../textObject";
 import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
 import { placed } from "../box";
-import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
-import type { BoardObject, ConnectorObject, FrameObject, TextObject, TextPlace } from "../types";
+import { bounds, boundsOf, insideBox, insideLoop, pointInLoop, scalingAbout, transform, translation, type Box } from "../transform";
+import type { BoardObject, ConnectorObject, FrameObject, ShapeObject, TextObject, TextPlace } from "../types";
 import { cornerCursor, Cropping, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
 import { dotAt, dotSource, drawPlace, drawPoints, endingAt, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
 import { ERASER_REACH } from "./eraser";
-import { connectorHandles, cornersOf, END_REACH, drawHighlight, drawNewCorner, endHandles, FRAME_GAP, HANDLE_REACH, MIN_SIZE, selectedObjects, singleLine, textSides, widen, type TextSide } from "./handles";
+import { connectorHandles, cornersOf, END_REACH, drawHighlight, drawNewCorner, endHandles, frameGap, HANDLE_REACH, MIN_SIZE, polygonHandles, selectedObjects, singleLine, singlePolygon, textSides, widen, type TextSide } from "./handles";
 import { LOCKED, NEW_CORNER, SELECT_LESS, SELECT_MORE, SLIDE_TEXT } from "./pointers";
 import { NONE_HELD, placesFreely, type Held, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
 
@@ -53,6 +54,9 @@ type Drag =
   /** A control point of `shaped`, which is `original` or `original` with the point just added;
    * nothing changes until the pointer has `moved` past a click. */
   | { kind: "point"; start: Point; original: ConnectorObject; shaped: ConnectorObject; index: number; grab: Point; adds: boolean; moved: boolean }
+  /** The corner `index` of the polygon through `points`, which is `original` or `original` with the
+   * corner just added; nothing changes until the pointer has `moved` past a click. */
+  | { kind: "corner"; start: Point; original: ShapeObject; points: Point[]; index: number; adds: boolean; moved: boolean; targets: SnapTargets }
   /** The text on a connector's line, slid along it; `at` is where its middle was (connector-text
    * spec, "Slide the text along the line"). */
   | { kind: "label"; start: Point; original: ConnectorObject; at: Point }
@@ -240,6 +244,11 @@ export class SelectTool implements Tool {
         drag.moved = true;
         this.put([withPointMoved(drag.shaped, drag.index, { x: drag.grab.x + p.x - drag.start.x, y: drag.grab.y + p.y - drag.start.y })], false);
         return;
+      case "corner":
+        if (!drag.moved && this.distance(drag.start, p) < CLICK_DISTANCE) return;
+        drag.moved = true;
+        this.cornerTo(p);
+        return;
       case "label":
         this.put([withTextAt(drag.original, { x: drag.at.x + p.x - drag.start.x, y: drag.at.y + p.y - drag.start.y }, this.freely ? 0 : MIDDLE_REACH / this.ctx.view().zoom)], false);
         return;
@@ -298,6 +307,7 @@ export class SelectTool implements Tool {
         return;
       case "end":
       case "point":
+      case "corner":
       case "label":
       case "side":
         this.recordChanges([drag.original]);
@@ -340,7 +350,7 @@ export class SelectTool implements Tool {
     this.held = [];
     if (drag.kind === "dot") this.connecting.cancel();
     else if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
-    else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "label" || drag.kind === "side" || drag.kind === "picture") this.restore([drag.original]);
+    else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "corner" || drag.kind === "label" || drag.kind === "side" || drag.kind === "picture") this.restore([drag.original]);
     this.ctx.previewChanged();
   }
 
@@ -517,6 +527,7 @@ export class SelectTool implements Tool {
       case "elbow":
         return drag.handle.axis === "x" ? "ew-resize" : "ns-resize";
       case "point":
+      case "corner":
         return going ? "grabbing" : drag.adds ? NEW_CORNER : "grab";
       case "label":
         return SLIDE_TEXT;
@@ -540,10 +551,16 @@ export class SelectTool implements Tool {
     const nearest = (points: Point[]) => points.reduce<Point | null>((best, q) => (!best || this.distance(p, q) < this.distance(p, best) ? q : best), null);
     if (drag.kind === "resize") {
       const box = boundsOf(selectedObjects(board.objects, selection), measure);
-      return box && nearest(cornersOf(widen(box, FRAME_GAP, zoom)));
+      return box && nearest(cornersOf(widen(box, frameGap(board.objects, selection), zoom)));
     }
     if (drag.kind === "side") return textSides(board.objects, selection, measure, zoom)?.sides[drag.side] ?? null;
     if (drag.kind === "picture") return drag.corner && nearest(this.cropping.corners());
+    if (drag.kind === "corner") {
+      const polygon = singlePolygon(board.objects, selection);
+      if (!polygon) return null;
+      const { corners, sides } = polygonHandles(polygon, zoom);
+      return drag.adds && polygon === drag.original ? nearest(sides) : (corners[drag.index] ?? null);
+    }
     const line = singleLine(board.objects, selection);
     if (!line) return null;
     if (drag.kind === "end") return endHandles(line, board.objects, measure, zoom)[drag.which - 1];
@@ -560,7 +577,7 @@ export class SelectTool implements Tool {
     if (this.ticked || this.onDot) return;
     // A double-click on a control point removes it (move-and-resize spec), but its handle is never
     // under a text (handles.ts).
-    if (this.removePointAt(p) || this.removeWidthAt(p)) return;
+    if (this.removePointAt(p) || this.removeCornerAt(p) || this.removeWidthAt(p)) return;
     // A text of a connector on top opens, also over a note or a shape (connector-text spec).
     const top = this.objectAt(p);
     const onText = top?.type === "connector" && labelAt(top, p, this.ctx.measure) ? top : null;
@@ -830,7 +847,10 @@ export class SelectTool implements Tool {
     if (!box || [...selection].some((id) => groups.locked(id))) return null;
     // The handles sit on the frame; the scaling goes by the objects' own corners, so the
     // corner of the objects follows the pointer.
-    const handles = cornersOf(widen(box, FRAME_GAP, zoom));
+    const polygon = singlePolygon(board.objects, selection);
+    const corner = polygon && this.cornerDrag(p, polygon);
+    if (corner) return corner;
+    const handles = cornersOf(widen(box, frameGap(board.objects, selection), zoom));
     const corners = cornersOf(box);
     for (let i = 0; i < 4; i++) {
       if (!near(handles[i])) continue;
@@ -928,6 +948,70 @@ export class SelectTool implements Tool {
     if (text.w !== undefined) {
       this.put([withTextWidth(text, null)]);
       this.recordChanges([text]);
+    }
+    return true;
+  }
+
+  /** The drag of the corner of `polygon` at `p`, or of a new one from the middle of a side. */
+  private cornerDrag(p: Point, polygon: ShapeObject): Drag | null {
+    const { corners, sides } = polygonHandles(polygon, this.ctx.view().zoom);
+    const at = <T extends Point>(handles: T[]): T | null => handles.reduce<T | null>((best, h) => (this.distance(p, h) <= HANDLE_REACH && (!best || this.distance(p, h) < this.distance(p, best)) ? h : best), null);
+    const targets = this.targetsFor([polygon]);
+    const corner = at(corners);
+    if (corner) return { kind: "corner", start: p, original: polygon, points: corners, index: corners.indexOf(corner), adds: false, moved: false, targets };
+    const side = at(sides);
+    return side && { kind: "corner", start: p, original: polygon, points: withCornerAdded(corners, side.side, { x: side.x, y: side.y }), index: side.side + 1, adds: true, moved: false, targets };
+  }
+
+  /** Puts the dragged corner where the pointer is at `p`, snapped unless Ctrl is held. */
+  private cornerTo(p: Point): void {
+    const drag = this.drag;
+    if (drag.kind !== "corner") return;
+    const { index, points, start, original, targets } = drag;
+    const at = { x: points[index].x + p.x - start.x, y: points[index].y + p.y - start.y };
+    const to = this.freely ? at : snapCorner(at, targets, SNAP_REACH / this.ctx.view().zoom);
+    this.putPolygon(original, points.map((q, i) => (i === index ? to : q)));
+    this.guides = this.freely ? [] : guidesOf({ ...to, w: 0, h: 0 }, targets);
+  }
+
+  /** Puts `original` with its corners at `points`, in a box that fits them. An end of a connector
+   * stuck to it keeps its place on the board, or goes to the outline when it would be outside
+   * (move-and-resize spec, "Connectors at a polygon"). */
+  private putPolygon(original: ShapeObject, points: Point[]): void {
+    const { measure, board } = this.ctx;
+    const polygon = grown({ ...original, ...polygonThrough(points) }, measure);
+    const outline = cornerPoints(polygon);
+    const loop = outline.flatMap((q) => [q.x, q.y]);
+    const lines = board.objects.flatMap((now) => {
+      const line = this.followed.get(now.id) ?? now;
+      if (line.type !== "connector") return [];
+      let next = line;
+      for (const which of ["start", "end"] as const) {
+        const binding = next[which];
+        // An end at the centre stays at the centre.
+        if (binding?.id !== original.id || (binding.fx === 0.5 && binding.fy === 0.5)) continue;
+        const [x, y] = which === "start" ? [next.x1, next.y1] : [next.x2, next.y2];
+        const place = pointInLoop(x, y, loop) ? { x, y } : nearestOnOutline(outline, { x, y });
+        next = withBinding(which === "start" ? { ...next, x1: place.x, y1: place.y } : { ...next, x2: place.x, y2: place.y }, which, bindTo(polygon, place.x, place.y, measure, binding.exact));
+      }
+      if (next === line) return [];
+      this.followed.set(line.id, line);
+      return [next];
+    });
+    // Also brings the ends at the centre along.
+    this.put([polygon, ...lines]);
+  }
+
+  /** Removes the corner of the single selected polygon at `p`, as one step; true also where nothing
+   * can be removed, so that a double-click on a corner opens no text. */
+  private removeCornerAt(p: Point): boolean {
+    const { board, selection } = this.ctx;
+    const polygon = singlePolygon(board.objects, selection);
+    const drag = polygon && this.cornerDrag(p, polygon);
+    if (drag?.kind !== "corner" || drag.adds) return false;
+    if (drag.points.length > MIN_CORNERS) {
+      this.putPolygon(drag.original, drag.points.filter((_, i) => i !== drag.index));
+      this.recordChanges([drag.original]);
     }
     return true;
   }

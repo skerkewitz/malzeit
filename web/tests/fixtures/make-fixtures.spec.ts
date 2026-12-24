@@ -389,6 +389,13 @@ test("make the fixtures of this version", async ({ page }) => {
   await page.mouse.click(520, 484);
   if (!(await inspector.getByRole("button", { name: "End at its place", exact: true }).isVisible())) await page.keyboard.press("Delete");
   await page.keyboard.press("Escape");
+  // From format 19: a polygon with three corners on the grid.
+  await page.keyboard.press("r");
+  if (await press(page, "Polygon")) {
+    for (const [x, y] of [[320, 560], [400, 560], [360, 600]] as const) await page.mouse.click(x, y);
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.press("v");
   await frame(page);
 
   const held = await objects(page);

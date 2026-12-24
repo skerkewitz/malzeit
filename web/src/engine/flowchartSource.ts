@@ -144,8 +144,8 @@ function directionOf(arrows: readonly Arrow[], boxes: ReadonlyMap<string, Box>):
 // --- boxes ----------------------------------------------------------------------------------------
 
 /** The entries the table lacks, and the nearest one Mermaid has: the forms of the meanings, and the
- * three it has no brackets for. */
-const NEAREST: Partial<Record<ShapeEntry, ShapeEntry>> = { square: "rect", step: "roundrect", decision: "diamond", system: "rect", store: "cylinder", person: "roundrect", cloud: "ellipse", document: "rect" };
+ * four it has no brackets for. */
+const NEAREST: Partial<Record<ShapeEntry, ShapeEntry>> = { square: "rect", step: "roundrect", decision: "diamond", system: "rect", store: "cylinder", person: "roundrect", cloud: "ellipse", document: "rect", polygon: "rect" };
 
 function boxOf(o: Node): string {
   const entry = o.type === "note" ? "rect" : isPill(o) ? "start" : entryOf(o);

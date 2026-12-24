@@ -109,8 +109,9 @@ export interface ConnectorObject extends Arranged {
 /** The further shapes of a flowchart, each with brackets of its own in Mermaid (ADR-6HYD84K8): in
  * their order there `{{ }}`, `[/ /]`, `[\ \]`, `[/ \]`, `[\ /]`, `[[ ]]`, `((( )))` and `> ]`. */
 export type FlowKind = "hexagon" | "parallelogram-right" | "parallelogram-left" | "trapezoid" | "trapezoid-down" | "double-box" | "double-circle" | "flag";
-/** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV, ADR-6HXYHFKM and ADR-6HYD84K8). */
-export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document" | FlowKind;
+/** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV, ADR-6HXYHFKM, ADR-6HYD84K8 and
+ * ADR-6J0Z795P). */
+export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document" | "polygon" | FlowKind;
 /** The meanings that draw a form a plain shape has too, so that the shape holds them beside its
  * form (shape-meanings spec). A person and a document have forms of their own, which say it. */
 export type FormMeaning = "start" | "step" | "decision" | "system" | "store";
@@ -122,6 +123,8 @@ export type ShapeEntry = ShapeKind | "roundrect" | "square" | "circle" | FormMea
 /** A rectangle's corner radius in canvas units: one for all four corners, or one per corner,
  * top left, top right, bottom right, bottom left (shape-tools spec, "Corner radius"). */
 export type Corners = number | [number, number, number, number];
+/** A corner of a polygon as shares of its box, from [0, 0] at the top left to [1, 1] (ADR-6J0Z795P). */
+export type PolygonCorner = [number, number];
 export type OutlineStyle = "solid" | "dashed" | "dotted";
 /** How a shape's text fits (shape-text spec, "How the text fits"). */
 export type TextFit = "shrink" | "grow" | "overflow";
@@ -160,6 +163,8 @@ export interface ShapeObject extends Arranged {
   cutCode?: true;
   /** Drawn on rectangles only; none for sharp corners. A number when the four corners are equal. */
   radius?: Corners;
+  /** The corners of a polygon in their order, which has at least three; other kinds do not draw them. */
+  corners?: PolygonCorner[];
   /** Keep proportions: every resize keeps w / h (move-and-resize spec); left out when off. */
   keepRatio?: true;
 }

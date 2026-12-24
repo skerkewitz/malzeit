@@ -1,5 +1,6 @@
 // Line, arrow, the shape tool and the frame tool: drag from one point to another (shape-tools and
-// frames specs). The shape tool draws the kind, fill and outline of the style.
+// frames specs). The shape tool draws the kind, fill and outline of the style; a polygon it draws
+// click by click (polygonDraft.ts).
 import type { Change, Op } from "../board";
 import { takesWords } from "../connectorText";
 import { STICK_REACH, targetAt, withEndOn, type Target } from "../connectors";
@@ -8,14 +9,17 @@ import { constrainBox, normaliseBox } from "../geometry";
 import { isEven } from "../shapes";
 import { newTextIn, reconnected, reshaped } from "../style";
 import { newId } from "../ids";
+import { MIN_CORNERS } from "../polygon";
 import { squaresGrid } from "../layoutGrid";
 import { drawObject } from "../render";
 import { drawGuides, guidesOf, SNAP_REACH, snapCorner, snapEnd, type SnapTargets } from "../snap";
 import type { Style } from "../style";
+import type { Box } from "../box";
 import type { ConnectorObject, FrameObject, ShapeObject } from "../types";
 import { drawLine, drawPlace, drawPoints, endingAt, endsExactly, stickAt, type Ending, type Stick } from "./dots";
 import { drawHighlight, SELECTION_COLOR } from "./handles";
-import { placesFreely, type Held, type Point, type Tool, type ToolContext } from "./tool";
+import { PolygonDraft } from "./polygonDraft";
+import { placesFreely, type DrawingKey, type Held, type Point, type Tool, type ToolContext } from "./tool";
 
 export type DragKind = "line" | "arrow" | "shape" | "frame";
 
@@ -61,10 +65,47 @@ export class ShapeTool implements Tool {
   /** Owns the field while the text of a new arrow is written. */
   private writing: Tool | null = null;
 
+  private readonly polygon: PolygonDraft;
+  /** The press before closed a polygon, so that this one may be the second of a double-click. */
+  private justClosed = false;
+
   constructor(
     private readonly ctx: ToolContext,
     readonly kind: DragKind,
-  ) {}
+  ) {
+    this.polygon = new PolygonDraft(ctx, (box) => this.styled(newId(), box));
+  }
+
+  /** The polygon being drawn, or null when the tool draws something else, as after another shape was
+   * chosen, which gives it up. */
+  private drafted(): PolygonDraft | null {
+    if (this.kind === "shape" && this.ctx.style().shapeKind === "polygon") return this.polygon;
+    this.polygon.giveUp();
+    return null;
+  }
+
+  /** Adds the polygon that was closed. */
+  private addPolygon(polygon: ShapeObject): void {
+    this.ctx.commit({ kind: "add", items: [{ object: polygon, index: this.ctx.board.objects.length }] });
+    this.ctx.used(polygon.id);
+  }
+
+  takesKey(key: DrawingKey): boolean {
+    const draft = this.drafted();
+    if (!draft?.started) return false;
+    if (key === "escape") draft.giveUp();
+    else if (key === "backspace" || key === "undo") draft.back();
+    else if (key === "enter") {
+      const polygon = draft.closed();
+      if (polygon) this.addPolygon(polygon);
+    }
+    return true;
+  }
+
+  /** The second click of a double-click that closed a polygon starts no other one. */
+  doubleClick(): void {
+    if (this.justClosed) this.polygon.giveUp();
+  }
 
   private get isLine(): boolean {
     return this.kind === "line" || this.kind === "arrow";
@@ -77,6 +118,11 @@ export class ShapeTool implements Tool {
   }
 
   finish(): void {
+    this.finishWriting();
+    this.polygon.giveUp();
+  }
+
+  private finishWriting(): void {
     this.writing?.finish?.();
     this.writing = null;
   }
@@ -86,8 +132,14 @@ export class ShapeTool implements Tool {
   }
 
   down(p: Point, e: PointerEvent): void {
-    this.finish();
+    this.finishWriting();
     const freely = placesFreely(e);
+    const draft = this.drafted();
+    if (draft) {
+      if (draft.started) this.justClosed = false;
+      draft.down(p, { shift: e.shiftKey, ctrl: freely });
+      return;
+    }
     const { pressed, start, targets, target } = this.startAt(p, { shift: e.shiftKey, ctrl: freely });
     this.drag = { id: newId(), pressed, start, end: pressed, shift: e.shiftKey, freely, targets, style: this.ctx.style(), startTarget: target, startExact: freely };
     this.ctx.previewChanged();
@@ -106,6 +158,7 @@ export class ShapeTool implements Tool {
   }
 
   hover(p: Point, held: Held): void {
+    this.drafted()?.move(p, held);
     if (!this.isLine) return;
     this.over = { p, held };
     const { stick, target } = this.startAt(p, held);
@@ -113,6 +166,7 @@ export class ShapeTool implements Tool {
   }
 
   leave(): void {
+    this.polygon.leave();
     this.over = null;
     this.mark("");
   }
@@ -135,6 +189,7 @@ export class ShapeTool implements Tool {
   }
 
   move(points: Point[], e: PointerEvent): void {
+    this.drafted()?.move(points[points.length - 1], { shift: e.shiftKey, ctrl: placesFreely(e) });
     if (!this.drag) return;
     this.drag.end = points[points.length - 1];
     this.drag.shift = e.shiftKey;
@@ -143,6 +198,11 @@ export class ShapeTool implements Tool {
   }
 
   up(p: Point, e: PointerEvent): void {
+    const polygon = this.drafted()?.up(p, { shift: e.shiftKey, ctrl: placesFreely(e) });
+    if (polygon) {
+      this.justClosed = true;
+      this.addPolygon(polygon);
+    }
     if (!this.drag) return;
     this.drag.end = p;
     this.drag.shift = e.shiftKey;
@@ -176,6 +236,7 @@ export class ShapeTool implements Tool {
 
   cancel(): void {
     this.drag = null;
+    this.polygon.letGo();
     this.ctx.previewChanged();
   }
 
@@ -192,6 +253,13 @@ export class ShapeTool implements Tool {
   }
 
   preview(c: CanvasRenderingContext2D): void {
+    const draft = this.drafted();
+    if (draft) {
+      const shown = draft.shown();
+      if (shown) drawObject(c, shown, this.ctx.measure);
+      draft.draw(c);
+      return;
+    }
     const shape = this.shape();
     if (!shape) return this.previewStart(c);
     if (shape.type === "frame") {
@@ -216,6 +284,9 @@ export class ShapeTool implements Tool {
   }
 
   previewObjects(): (ConnectorObject | ShapeObject | FrameObject)[] {
+    // Two corners are no polygon yet that a browser would draw (objects/shape.ts).
+    const shown = this.drafted()?.shown();
+    if (shown) return shown.corners!.length < MIN_CORNERS ? [] : [shown];
     const shape = this.shape();
     return shape ? [shape] : [];
   }
@@ -233,7 +304,7 @@ export class ShapeTool implements Tool {
   }
 
   busy(): boolean {
-    return this.drag !== null;
+    return this.drag !== null || this.polygon.pressed;
   }
 
   private snapped(p: Point, targets: SnapTargets): Point {
@@ -273,8 +344,14 @@ export class ShapeTool implements Tool {
       const grid = this.ctx.board.grid();
       return { id, type: "frame", ...box, name: nextFrameName(this.ctx.board.objects), ...(grid.on && { grids: [squaresGrid(grid.step)] }) };
     }
+    return this.styled(id, box, style);
+  }
+
+  /** A shape on `box` in `style`, of the kind that is chosen there. */
+  private styled(id: string, box: Box & Pick<ShapeObject, "corners">, style: Style = this.ctx.style()): ShapeObject {
+    const { color, width } = style;
     // The rounded box is a rectangle with round corners (ADR-6HVT8MTV).
-    const shape = reshaped({ id, type: "shape", shape: "rect", ...box, color, width, ...newTextIn(style) }, style.shapeKind) as ShapeObject;
+    const shape = reshaped({ id, type: "shape", shape: box.corners ? "polygon" : "rect", ...box, color, width, ...newTextIn(style) }, style.shapeKind) as ShapeObject;
     if (style.fill !== null) shape.fill = style.fill;
     if (style.outline !== "solid") shape.outline = style.outline;
     return shape;

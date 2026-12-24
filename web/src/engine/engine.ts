@@ -1008,6 +1008,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function chooseShape(kind: ShapeEntry): void {
     if (kind === style.shapeKind) return;
     style = { ...style, shapeKind: kind };
+    liveChanged();
     emitState();
   }
 
@@ -1039,6 +1040,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function undo(): void {
     if (gesture.kind === "tool") return;
+    if (tool.takesKey?.("undo")) return;
     tool.finish?.();
     endEdit();
     const patches = board.undo();
@@ -1051,6 +1053,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function redo(): void {
     if (gesture.kind === "tool") return;
+    if (tool.takesKey?.("redo")) return;
     tool.finish?.();
     endEdit();
     const patches = board.redo();
@@ -1304,6 +1307,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return { x, y };
   }
 
+  /** The tools that took the last two presses. A double-click is one for a tool that had both: a click
+   * that closes a polygon goes back to Select, which had only the second, or none. */
+  let pressed: [Tool | null, Tool | null] = [null, null];
+
   function onPointerDown(e: PointerEvent): void {
     if (gesture.kind !== "none") return;
     context.targetHovered(null);
@@ -1319,6 +1326,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     }
     endOffer();
     gesture = { kind: "tool", pointerId: e.pointerId };
+    pressed = [pressed[1], tool];
     tool.down(canvasPoint(e), e);
     updateCursor();
   }
@@ -1444,6 +1452,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   canvas.addEventListener("mousedown", onMouseDown);
   canvas.addEventListener("auxclick", preventDefault);
   const onDoubleClick = (e: MouseEvent) => {
+    if (pressed.some((by) => by !== tool)) return;
     const [x, y] = toCanvas(view, e.clientX - size.left, e.clientY - size.top);
     tool.doubleClick?.({ x, y });
   };

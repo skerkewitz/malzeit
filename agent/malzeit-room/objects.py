@@ -125,6 +125,12 @@ def _are_corners(v: Any) -> bool:
     return _is_radius(v) or (isinstance(v, list) and len(v) == 4 and all(map(_is_radius, v)))
 
 
+def _is_polygon(v: Any) -> bool:
+    if not isinstance(v, list) or not 3 <= len(v) <= LIMITS["polygon"]:
+        return False
+    return all(isinstance(c, list) and len(c) == 2 and all(between(at, 0, 1) for at in c) for c in v)
+
+
 def _are_points(v: Any) -> bool:
     if isinstance(v, str):
         v = decode_points(v)
@@ -186,6 +192,7 @@ KINDS: dict[str, tuple[Check, str]] = {
     "via": (_is_via, "a list of at most %d {t, dx, dy} in the order of t, each t between 0 and 1" % LIMITS["via"]),
     "legs": (_are_legs, "a list of at most %d {axis, t, d} whose axes x and y take turns" % LIMITS["legs"]),
     "corners": (_are_corners, "a number from 0 to %d, or four of them" % LIMITS["radius"]),
+    "polygon": (_is_polygon, "a list of 3 to %d corners [x, y], as shares of the box from 0 to 1" % LIMITS["polygon"]),
     "points": (_are_points, "a flat list x0, y0, x1, y1, ..."),
     "groups": (_are_groups, "a list of different names, the innermost group first"),
     "order": (_is_order, "an order key; leave it out to lie on top"),
@@ -235,6 +242,8 @@ def mistakes(obj: dict[str, Any]) -> dict[str, str]:
             out[key] = "%s has to be %s" % (key, allowed)
     if kind == "image" and obj.get("fit") == "crop" and "crop" not in obj:
         out["crop"] = "crop is missing"
+    if kind == "shape" and obj.get("shape") == "polygon" and "corners" not in obj:
+        out["corners"] = "corners is missing"
     return out
 
 
