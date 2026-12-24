@@ -53,6 +53,11 @@
     area?.focus();
   }
 
+  /** The first letter selected and the one behind the last: the same twice for a cursor alone. */
+  export function selected(): string {
+    return area ? `${area.selectionStart} ${area.selectionEnd}` : "";
+  }
+
   /** Puts the cursor before the letter at `offset` and shows its line. */
   export function placeCursor(offset: number): void {
     area?.focus();

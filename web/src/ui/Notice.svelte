@@ -1,18 +1,36 @@
 <script lang="ts">
-  // A short message at the bottom of the window, such as why a file was not opened
+  // A short message at the bottom of the board, such as why a file was not opened
   // (board-files and board-storage specs). It goes after a while or with its close button.
+  // It keeps off the quick bars and the lines of keys (page-layout spec, "Where a notice shows").
+  import { untrack } from "svelte";
+  import { bands, takenPlaces } from "./overBoard.svelte";
+  import { noticePlace, NOTICE_USUAL, type Size } from "./placement";
   import { tooltip } from "./tooltip.svelte";
 
-  let { message, ondismiss }: { message: string; ondismiss: () => void } = $props();
+  let { message, area, ondismiss }: { message: string; /** The size of the board's area. */ area: Size; ondismiss: () => void } = $props();
 
   $effect(() => {
     void message;
     const timer = setTimeout(ondismiss, 8000);
     return () => clearTimeout(timer);
   });
+
+  let w = $state(0);
+  let h = $state(0);
+  let space = $state(NOTICE_USUAL);
+  let placed: string | null = null;
+
+  $effect(() => {
+    // Not laid out yet.
+    if (!w) return;
+    // A new message starts at the usual place.
+    const now = placed === message ? untrack(() => space) : null;
+    placed = message;
+    space = noticePlace({ w, h }, area, bands.top, takenPlaces(), now);
+  });
 </script>
 
-<div class="notice" role="alert">
+<div class="notice" role="alert" style:bottom="{space}px" bind:offsetWidth={w} bind:offsetHeight={h}>
   <span>{message}</span>
   <button type="button" aria-label="Dismiss" {@attach tooltip(() => ({ label: "Dismiss" }))} onclick={ondismiss}>×</button>
 </div>
@@ -20,7 +38,6 @@
 <style>
   .notice {
     position: absolute;
-    bottom: 76px;
     left: 50%;
     transform: translateX(-50%);
     width: max-content;

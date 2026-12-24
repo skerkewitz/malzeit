@@ -46,10 +46,18 @@ export interface GridsAt {
   reach: number;
 }
 
-/** What to snap to: the boxes of the objects around, and the grids at a point. */
+/** What to snap to: the boxes of the objects around, and the grids at a point. A frame that snaps
+ * gives its middle and its `area`, as only a larger frame can be around it. */
 export interface SnapTargets {
   boxes: Box[];
-  grid(x: number, y: number): GridsAt;
+  grid(x: number, y: number, area?: number): GridsAt;
+}
+
+/** `targets` for a frame of `area` in `box`, or for several things in `box` of which the largest frame
+ * has that area: the grids around it hold for all of it (frames spec, "Frames snap to the grid around them"). */
+export function withGridAround(targets: SnapTargets, box: Box, area: number): SnapTargets {
+  const grids = targets.grid(box.x + box.w / 2, box.y + box.h / 2, area);
+  return { boxes: targets.boxes, grid: () => grids };
 }
 
 /** Whether there is anything to snap to for something at (x, y). */

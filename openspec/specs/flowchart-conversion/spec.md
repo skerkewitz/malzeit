@@ -10,8 +10,8 @@ arranged by hand like everything else on the board.
 ### Requirement: Convert a flowchart
 Convert to shapes SHALL add the flowchart of a Mermaid diagram to the board as shapes, connectors and frames,
 placed and sized as in its drawing, beside the diagram: to its right, or on another side when only there nothing
-is in the way. The diagram SHALL stay as it is. The new objects SHALL all be selected and in no group, and
-SHALL be one step in the history. Nothing SHALL tie them to the diagram afterwards.
+is in the way. The diagram SHALL stay as it is. The new objects SHALL all be selected, unless the user
+went on meanwhile (see "What is ready late" in `clipboard`). They SHALL be in no group and be one step in the history. Nothing SHALL tie them to the diagram afterwards.
 
 #### Scenario: A flowchart becomes shapes
 - **WHEN** the user converts a flowchart of two boxes and an arrow

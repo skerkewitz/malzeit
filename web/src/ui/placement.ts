@@ -53,6 +53,77 @@ export function barPlace(box: Rect, bar: Size, area: Size, bands: Bands, gap = G
   return { x, y: clamp(y, bands.top, area.h - bands.bottom - bar.h), below };
 }
 
+/** The space between two controls at the top, and from there to the board's sides. */
+const TOP_GAP = 8;
+export const TOP_EDGE = 12;
+/** The menu and the board's name with the name at its least width (`.name` in MainMenu.svelte). */
+export const NAME_LEAST = 155;
+/** How far down the second line is, on which the toolbar goes in a narrow board. */
+export const SECOND_LINE = 44;
+/** Where the row starts below the toolbar, which is 10px from the top and 40px high. */
+export const ROW_TOP = 54;
+
+/** The toolbar's left side, the most width of the menu with the board's name, and whether the toolbar
+ * is on a second line: centred over the board, else moved aside just as far as needed, else with a
+ * shorter name (page-layout spec, "The controls at the top keep clear of each other"). `board`,
+ * `tools`, `name` and `folded` are the widths of the board, the toolbar, the menu with the name, and
+ * the collapsed inspector's bar, 0 without one. While the name is written (`naming`), `name` is the
+ * width before that, and the field ends at the toolbar. */
+export function topPlace(board: number, tools: number, name: number, folded: number, naming: boolean): { x: number; name: number; second: boolean } {
+  const right = board - TOP_EDGE - (folded && folded + TOP_GAP);
+  const middle = Math.round((board - tools) / 2);
+  const most = right - tools - TOP_GAP - TOP_EDGE;
+  if (most < NAME_LEAST) return { x: Math.max(TOP_EDGE, middle), name: Math.max(NAME_LEAST, right - TOP_EDGE), second: true };
+  const x = clamp(middle, TOP_EDGE + Math.min(name, most) + TOP_GAP, right - tools);
+  return { x, name: naming ? x - TOP_GAP - TOP_EDGE : most, second: false };
+}
+
+/** The usual space below a notice: above the controls at the bottom left and a line of keys. */
+export const NOTICE_USUAL = 100;
+/** The least space, right above those controls, where a line of keys would push it away. */
+export const NOTICE_LOW = 54;
+const NOTICE_GAP = 8;
+
+/** The space below a notice at the bottom centre of `area`, so that it keeps off the `taken` places:
+ * the one it has (`now`) while that is free, else the usual one, else the low one, else above what is there. A notice that shows
+ * already goes so far up that what pushed it fits below: moving on up, that would push it ahead otherwise
+ * (page-layout spec, "Where a notice shows"). */
+export function noticePlace(size: Size, area: Size, top: number, taken: Rect[], now: number | null): number {
+  const first = [...(now === null ? [] : [now]), NOTICE_USUAL, NOTICE_LOW];
+  return clearSpace(size, area, top, taken, first, NOTICE_USUAL, now !== null) ?? NOTICE_USUAL;
+}
+
+/** The space above the message about a lost connection at the top centre of `area`, so that it keeps off
+ * the `taken` places: `top`, right below the controls at the top, while that is free, else the one it has (`now`),
+ * else below what is there, with room for what pushed it if it shows already. Unlike a notice it goes
+ * back to its usual place, since it can show for long (page-layout spec, "What the message about a lost
+ * connection gives way to"). */
+export function lostPlace(size: Size, area: Size, top: number, taken: Rect[], now: number | null): number {
+  // The same as for a notice, upside down.
+  const turned = taken.map((r) => ({ ...r, y: area.h - r.y - r.h }));
+  const first = [top, ...(now !== null && now > top ? [now] : [])];
+  return clearSpace(size, area, BANDS.bottom, turned, first, top, now !== null) ?? top;
+}
+
+/** The first space below a box in the middle of `area` with which it is off the `taken` places and not above
+ * `top`: one of `first`, else one above what is there and more than `least`; if it is `moving`, with room below it for what pushed it. */
+function clearSpace(size: Size, area: Size, top: number, taken: Rect[], first: number[], least: number, moving: boolean): number | undefined {
+  const x = (area.w - size.w) / 2;
+  // Half a pixel less than the gap it takes, for places that are not whole pixels.
+  const near = NOTICE_GAP - 0.5;
+  const free = (space: number): boolean => {
+    const y = area.h - space - size.h;
+    return y >= top && !taken.some((r) => r.x < x + size.w + near && r.x + r.w > x - near && r.y < y + size.h + near && r.y + r.h > y - near);
+  };
+  const above = (spare: (r: Rect) => number) =>
+    taken
+      .map((r) => area.h - r.y + NOTICE_GAP + spare(r))
+      .filter((space) => space > least)
+      .sort((a, b) => a - b);
+  const passing = moving ? above((r) => r.h + size.h + 2 * NOTICE_GAP) : [];
+  return [...first, ...passing, ...above(() => 0)].find(free);
+}
+
 /** A popover's place beside the selection: to the right if there is room, else to the left,
  * else below `under` (the lower edge of the selection, or of the quick bar when that is below
  * the selection). */

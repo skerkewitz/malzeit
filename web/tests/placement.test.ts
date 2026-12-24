@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barPlace, DOTS_GAP, GAP, keepInside, linkLine, MARGIN, popoverPlace, tipPlace } from "../src/ui/placement";
+import { barPlace, DOTS_GAP, GAP, keepInside, linkLine, lostPlace, MARGIN, NAME_LEAST, NOTICE_LOW, NOTICE_USUAL, noticePlace, popoverPlace, tipPlace, topPlace } from "../src/ui/placement";
 
 const area = { w: 960, h: 800 };
 const bands = { top: 60, bottom: 60 };
@@ -84,5 +84,104 @@ describe("tipPlace (page-layout spec, 'Where a tooltip goes')", () => {
   it("stays inside at the sides, with the arrow still at the control", () => {
     expect(tipPlace({ x: 6, y: 300, w: 28, h: 28 }, tip, area)).toMatchObject({ x: 4, arrow: 16 });
     expect(tipPlace({ x: 926, y: 300, w: 28, h: 28 }, tip, area)).toMatchObject({ x: 856, arrow: 84 });
+  });
+});
+
+describe("topPlace (page-layout spec, 'The controls at the top keep clear of each other')", () => {
+  it("centres the toolbar while there is room", () => {
+    expect(topPlace(1360, 526, 222, 0, false)).toMatchObject({ x: 417, second: false });
+  });
+
+  it("moves it aside just as far as needed, from the name and from the collapsed inspector", () => {
+    expect(topPlace(860, 526, 222, 0, false)).toMatchObject({ x: 12 + 222 + 8, second: false });
+    expect(topPlace(1000, 526, 155, 250, false)).toMatchObject({ x: 1000 - 12 - 250 - 8 - 526, second: false });
+  });
+
+  it("shortens the name when there is no room to move", () => {
+    const at = topPlace(784, 526, 340, 0, false);
+    expect(at).toEqual({ x: 784 - 12 - 526, name: 784 - 24 - 526 - 8, second: false });
+  });
+
+  it("takes a second line when the name would be shorter than its least width", () => {
+    const least = 24 + 526 + 8 + NAME_LEAST;
+    expect(topPlace(least, 526, 340, 0, false)).toMatchObject({ name: NAME_LEAST, second: false });
+    expect(topPlace(least - 1, 526, 340, 0, false)).toMatchObject({ x: 93, second: true });
+    // Narrower than the toolbar: its left end shows.
+    expect(topPlace(400, 526, 340, 0, false).x).toBe(12);
+  });
+
+  it("ends the field at the toolbar while the name is written", () => {
+    expect(topPlace(860, 526, 155, 0, true)).toEqual({ x: 175, name: 155, second: false });
+    expect(topPlace(1360, 526, 155, 0, true).name).toBe(417 - 20);
+  });
+});
+
+describe("noticePlace (page-layout spec, 'Where a notice shows')", () => {
+  const size = { w: 400, h: 40 };
+  const usual = { x: 380, y: 690, w: 200, h: 36 };
+
+  it("takes the usual place when it is free", () => {
+    expect(noticePlace(size, area, 60, [], null)).toBe(NOTICE_USUAL);
+    expect(noticePlace(size, area, 60, [{ ...usual, x: 20 }], null)).toBe(NOTICE_USUAL);
+  });
+
+  it("goes below a bar that leaves the room for it", () => {
+    expect(noticePlace(size, area, 60, [{ ...usual, y: 640 }], null)).toBe(NOTICE_LOW);
+  });
+
+  it("goes above what is there, and above the next one", () => {
+    const above = noticePlace(size, area, 60, [usual], null);
+    expect(area.h - above).toBe(690 - 8);
+    expect(area.h - noticePlace(size, area, 60, [usual, { ...usual, y: 640 }], null)).toBe(640 - 8);
+  });
+
+  it("stays while its place is free, and takes the lowest free one otherwise", () => {
+    expect(noticePlace(size, area, 60, [], 300)).toBe(300);
+    expect(noticePlace(size, area, 60, [{ ...usual, y: 480 }], 300)).toBe(NOTICE_USUAL);
+  });
+
+  it("goes far enough up that the bar fits below, unless there is no room for that", () => {
+    const space = noticePlace(size, area, 60, [usual], NOTICE_USUAL);
+    expect(area.h - space).toBe(690 - 8 - 36 - 40 - 16);
+    // The bar moves on up until it reaches the notice: the usual place is free by then.
+    expect(noticePlace(size, area, 60, [{ ...usual, y: area.h - space }], space)).toBe(NOTICE_USUAL);
+    expect(area.h - noticePlace(size, area, 600, [usual], NOTICE_USUAL)).toBe(690 - 8);
+  });
+
+  it("stays below the toolbar", () => {
+    expect(noticePlace(size, { w: 960, h: 300 }, 60, [{ ...usual, y: 100, h: 150 }], null)).toBe(NOTICE_USUAL);
+  });
+});
+
+describe("lostPlace (page-layout spec, 'What the message about a lost connection gives way to')", () => {
+  const area = { w: 960, h: 800 };
+  const size = { w: 400, h: 30 };
+  const bar = { x: 300, y: 70, w: 300, h: 40 };
+
+  it("is right below the controls at the top while that is free", () => {
+    expect(lostPlace(size, area, 60, [], null)).toBe(60);
+    expect(lostPlace(size, area, 60, [{ ...bar, x: 0, w: 200 }], null)).toBe(60);
+    // Back there when what pushed it is gone, and with the row when that comes or goes.
+    expect(lostPlace(size, area, 60, [], 200)).toBe(60);
+    expect(lostPlace(size, area, 190, [], 60)).toBe(190);
+  });
+
+  it("goes below a quick bar that is there", () => {
+    expect(lostPlace(size, area, 60, [bar], null)).toBe(110 + 8);
+  });
+
+  it("goes so far down that a bar on its way down fits above it, and stays until the bar passed or reaches it", () => {
+    const y = lostPlace(size, area, 60, [bar], 60);
+    expect(y).toBe(110 + 8 + 40 + 30 + 16);
+    expect(lostPlace(size, area, 60, [{ ...bar, y: 90 }], y)).toBe(y);
+    expect(lostPlace(size, area, 60, [{ ...bar, y: 98 }], y)).toBe(60);
+  });
+
+  it("does not stay above a row that opened", () => {
+    expect(lostPlace(size, area, 190, [{ ...bar, y: 190 }], 118)).toBeGreaterThanOrEqual(238);
+  });
+
+  it("stays at the top where nothing is free", () => {
+    expect(lostPlace(size, { w: 960, h: 200 }, 60, [{ ...bar, h: 100 }], null)).toBe(60);
   });
 });

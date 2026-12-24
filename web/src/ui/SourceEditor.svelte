@@ -85,7 +85,9 @@
   /** The last click whose place in the source is still looked for, until a key or a press in the editor. */
   let latest: Point | null = null;
 
-  /** Puts the cursor where the source describes the part of the drawing at `p`, from the board's corner. */
+  /** Puts the cursor where the source describes the part of the drawing at `p`, from the board's corner.
+   * Not when the text or what is selected in it changed meanwhile: a menu of the browser, an input method
+   * and dictation do that without a key or a press, and the next text would land in the wrong place. */
   async function jump(p: Point): Promise<void> {
     const now = engine.drawingOf(id);
     if (!now) return;
@@ -95,9 +97,10 @@
     if (part === null) return;
     latest = p;
     const asked = text;
+    const selected = field?.selected();
     // Without the language package there are no colours either.
     const place = await import("./sourceColors").then(({ placeOf }) => placeOf(asked.replace(/\r\n?/g, "\n"), part)).catch(() => null);
-    if (place !== null && latest === p && text === asked) field?.placeCursor(place);
+    if (place !== null && latest === p && text === asked && field?.selected() === selected) field?.placeCursor(place);
   }
 
   const close = () => editing?.end();

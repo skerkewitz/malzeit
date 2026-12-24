@@ -9,6 +9,7 @@
   import type { Choice, ChoiceGroup } from "./choice";
   import ChoiceRow from "./ChoiceRow.svelte";
   import { KEYS } from "./keys";
+  import { ROW_TOP, SECOND_LINE, TOP_EDGE } from "./placement";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
   import StyleControls from "./StyleControls.svelte";
   import { toolStyle } from "./styleChoice";
@@ -22,6 +23,10 @@
     ontype,
     recognizing,
     onrecognize,
+    middle,
+    board,
+    second,
+    height = $bindable(0),
   }: {
     engine: Engine;
     state: EngineState;
@@ -31,6 +36,12 @@
     ontype: (source: string) => void;
     recognizing: boolean;
     onrecognize: () => void;
+    /** The toolbar's middle and the board's width, and whether the toolbar is on the second line. */
+    middle: number;
+    board: number;
+    second: boolean;
+    /** Its height, 0 while there is no row, for what goes below it. */
+    height?: number;
   } = $props();
 
   let row = $derived(rowOf(state.tool));
@@ -44,6 +55,13 @@
    * place and their tooltips. */
   let offered = $derived(state.offeredArrow);
   let wordDetail = $derived(offered ? ARROW_RULE : "First draw an arrow from one object to another");
+
+  let top = $derived(ROW_TOP + (second ? SECOND_LINE : 0));
+  $effect(() => {
+    if (!types && !row) height = 0;
+  });
+  /** Centred below the toolbar, but inside the board; the percentages are of the row's own width. */
+  let shift = $derived(`translateX(clamp(${TOP_EDGE - middle}px, -50%, calc(${board - TOP_EDGE - middle}px - 100%)))`);
 
   function pickWord(word: string): void {
     if (offered) engine.labelConnectors([offered], word);
@@ -60,13 +78,13 @@
 {/snippet}
 
 {#if types}
-  <div class="row ui-panel" role="toolbar" aria-label="Diagram types">
+  <div class="row ui-panel" role="toolbar" aria-label="Diagram types" style:left="{middle}px" style:top="{top}px" style:transform={shift} bind:offsetHeight={height}>
     {#each DIAGRAM_TYPES as t (t.name)}
       <Button class="ui-text-btn" text={t.name} onclick={() => ontype(t.source)} />
     {/each}
   </div>
 {:else if row}
-  <div class={["row ui-panel", { shapes: row === "shape" }]} role="toolbar" aria-label={names[row]}>
+  <div class={["row ui-panel", { shapes: row === "shape" }]} role="toolbar" aria-label={names[row]} style:left="{middle}px" style:top="{top}px" style:transform={shift} bind:offsetHeight={height}>
     {#if row === "shape"}
       {#each KIND_GROUPS.slice(0, 2) as group, i (group.name)}
         {#if i > 0}<span class="divider tall"></span>{/if}
@@ -100,12 +118,8 @@
 {/if}
 
 <style>
-  /* Centred below the toolbar, which is 10px from the top and 40px high. */
   .row {
     position: absolute;
-    top: 54px;
-    left: 50%;
-    transform: translateX(-50%);
     display: flex;
     flex-wrap: wrap;
     align-items: center;

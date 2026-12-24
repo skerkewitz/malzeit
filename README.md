@@ -126,7 +126,7 @@ arrow to move that end; on an arrow connected to the middle of a shape, take it 
 connected arrow selects it, and only then does a drag of its line bend it. The mouse pointer shows what a drag would do. Dragging the small handle in the middle of a segment of a selected line or
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
 segment of an elbow has a handle that moves it across; moving the first or last one adds segments,
-so that an elbow can go round something, and lining a segment up with the next parallel one joins
+so that an elbow can go round something (it goes round the two objects it connects by itself), and lining a segment up with the next parallel one joins
 them. Ctrl+A selects everything that is not locked. Select connected, in the inspector and in More, adds everything
 that lines and arrows connect to the selection, so a click on one box and this command select a whole diagram, also
 when another one lies close to it. Only ends that stick to an object count. Locked objects stay out, and of
@@ -181,7 +181,8 @@ with all it holds, and an object sent to the back lies behind the frames. Each f
 columns and rows, each with its own colour and opacity, which can be hidden. Grids in the frame's quick bar, or
 the inspector, adds and changes them. Inside the frame they replace the board's grid, and what is
 moved, resized or drawn there snaps to the edges of the columns and rows. What you move, and the loose
-end of a connector, also snaps to their middles, so that rows work as lanes.
+end of a connector, also snaps to their middles, so that rows work as lanes. A frame in a frame snaps to
+the outer one's grids too, and a new one starts with its squares.
 
 With a drawing tool active, the inspector shows six colours, a button for all others and the width for what you draw next.
 With objects selected it shows theirs, and picking one changes them and what you draw next.

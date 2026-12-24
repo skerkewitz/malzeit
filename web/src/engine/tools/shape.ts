@@ -4,15 +4,15 @@
 import type { Change, Op } from "../board";
 import { takesWords } from "../connectorText";
 import { STICK_REACH, targetAt, withEndOn, type Target } from "../connectors";
-import { adopted, nextFrameName } from "../frames";
+import { adopted, frameAround, nextFrameName } from "../frames";
 import { constrainBox, normaliseBox } from "../geometry";
 import { isEven } from "../shapes";
 import { newTextIn, reconnected, reshaped } from "../style";
 import { newId } from "../ids";
 import { MIN_CORNERS } from "../polygon";
-import { squaresGrid } from "../layoutGrid";
+import { smallestSquares, squaresGrid } from "../layoutGrid";
 import { drawObject } from "../render";
-import { drawGuides, guidesOf, SNAP_REACH, snapCorner, snapEnd, type SnapTargets } from "../snap";
+import { drawGuides, guidesOf, SNAP_REACH, snapCorner, snapEnd, withGridAround, type SnapTargets } from "../snap";
 import type { Style } from "../style";
 import type { Box } from "../box";
 import type { ConnectorObject, FrameObject, ShapeObject } from "../types";
@@ -113,7 +113,8 @@ export class ShapeTool implements Tool {
   hints(): KeyHint[] {
     if (this.polygon.started || this.polygon.pressed) return this.polygon.hints();
     if (!this.drag) return [];
-    const { end, targets, style } = this.drag;
+    const { end, style } = this.drag;
+    const targets = this.targetsNow();
     if (this.isLine) return endingHints(this.ctx, end, () => targets);
     return [...(this.evenAlways(style) ? [] : [{ keys: ["shift"], does: "equal sides" } satisfies KeyHint]), ...snapHints(targets, end)];
   }
@@ -167,7 +168,7 @@ export class ShapeTool implements Tool {
     const stick = this.isLine ? stickAt(this.ctx, p, held.ctrl || held.shift) : null;
     const pressed = stick?.point ?? p;
     const on = this.targetAt(pressed.x, pressed.y);
-    const targets = this.ctx.snapTargets(new Set(), this.kind === "frame");
+    const targets = this.ctx.snapTargets(new Set());
     const start = on || held.ctrl ? pressed : this.snapped(pressed, targets);
     // The grid can bring it onto something, such as the edge of a frame.
     return { pressed, start, targets, stick, target: on ?? this.targetAt(start.x, start.y) };
@@ -284,7 +285,7 @@ export class ShapeTool implements Tool {
       drawGuides(c, ending.guides, this.ctx.view().zoom);
       drawPoints(c, ending, this.ctx.measure, this.ctx.view().zoom);
       drawPlace(c, ending, ending.exact, this.ctx.view().zoom);
-    } else if (this.drag && !this.drag.freely) drawGuides(c, guidesOf(shape, this.drag.targets), this.ctx.view().zoom);
+    } else if (this.drag && !this.drag.freely) drawGuides(c, guidesOf(shape, this.targetsNow()), this.ctx.view().zoom);
   }
 
   previewObjects(): (ConnectorObject | ShapeObject | FrameObject)[] {
@@ -311,18 +312,31 @@ export class ShapeTool implements Tool {
     return this.drag !== null || this.polygon.pressed;
   }
 
+  begun(): boolean {
+    return this.drafted()?.started ?? false;
+  }
+
   private snapped(p: Point, targets: SnapTargets): Point {
     // A line's ends stick to objects instead of lining up with them (connectors spec).
     if (this.isLine) return snapEnd(p, targets);
     return snapCorner(p, targets, SNAP_REACH / this.ctx.view().zoom);
   }
 
+  /** What the end of the drag snaps to. For a frame it is the grid around the frame as it is now. */
+  private targetsNow(): SnapTargets {
+    const { start, end, shift, targets } = this.drag!;
+    if (this.kind !== "frame") return targets;
+    const size: [number, number] = [end.x - start.x, end.y - start.y];
+    const box = normaliseBox(start.x, start.y, ...(shift ? constrainBox(...size) : size));
+    return withGridAround(targets, box, box.w * box.h);
+  }
+
   /** Where the drag ends on the board: snapped, unless Ctrl is held or it would leave a box
    * without a width or a height. Of a line, `ending` says it. */
   private endPoint(): Point {
-    const { start, end, freely, targets } = this.drag!;
+    const { start, end, freely } = this.drag!;
     if (freely) return end;
-    const to = this.snapped(end, targets);
+    const to = this.snapped(end, this.targetsNow());
     return { x: to.x === start.x ? end.x : to.x, y: to.y === start.y ? end.y : to.y };
   }
 
@@ -343,9 +357,12 @@ export class ShapeTool implements Tool {
     if (shift || this.evenAlways(style)) [dx, dy] = constrainBox(dx, dy);
     const box = normaliseBox(start.x, start.y, dx, dy);
     if (this.kind === "frame") {
-      // It begins with the board's grid, so that nothing changes where it is drawn (frames spec).
+      // It begins with the squares that show there, so that nothing changes where it is drawn (frames spec).
+      const { objects } = this.ctx.board;
       const grid = this.ctx.board.grid();
-      return { id, type: "frame", ...box, name: nextFrameName(this.ctx.board.objects), ...(grid.on && { grids: [squaresGrid(grid.step)] }) };
+      const around = frameAround(objects, box.x + box.w / 2, box.y + box.h / 2, box.w * box.h);
+      const squares = around ? smallestSquares(around.grids) : grid.on ? squaresGrid(grid.step) : null;
+      return { id, type: "frame", ...box, name: nextFrameName(objects), ...(squares && { grids: [{ ...squares }] }) };
     }
     return this.styled(id, box, style);
   }

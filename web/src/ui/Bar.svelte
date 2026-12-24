@@ -22,8 +22,9 @@
   import type { StyleAction } from "./copiedStyle";
   import StyleControls from "./StyleControls.svelte";
   import { objectsStyle } from "./styleChoice";
+  import { bands, takesPlace } from "./overBoard.svelte";
   import { tooltip } from "./tooltip.svelte";
-  import { BANDS, barPlace, DOTS_GAP, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
+  import { barPlace, DOTS_GAP, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
 
   let {
     engine,
@@ -228,11 +229,12 @@
   let barH = $state(0);
   let shown = $derived(!hidden && objects.length > 0 && (pinned ? !dragged : box !== null && onScreen(box, area) && !busy && !es.connecting));
   let dotted = $derived(live && !locked && objects.length === 1 && (objects[0].type === "shape" || objects[0].type === "note"));
-  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, BANDS, dotted ? DOTS_GAP : undefined) : null);
+  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, bands, dotted ? DOTS_GAP : undefined) : null);
   let bar: Rect | null = $derived.by(() => {
     if (at) return { ...keepInside(at, { w: barW, h: barH }, area), w: barW, h: barH };
     return auto ? { x: auto.x, y: auto.y, w: barW, h: barH } : null;
   });
+  takesPlace(() => (shown ? bar : null));
 
   // --- the Details or Grids popover, while not pinned ---------------------------------------
 
@@ -250,7 +252,7 @@
     if (!box) return null;
     // Below the objects, or below the bar when that is below them.
     const under = !at && auto?.below ? auto.y + barH : box.y + box.h;
-    return { ...popoverPlace(box, size, area, BANDS, under), ...size };
+    return { ...popoverPlace(box, size, area, bands, under), ...size };
   });
 
   function closeDetails(): void {

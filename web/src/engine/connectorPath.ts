@@ -3,6 +3,8 @@
 // All of it follows from the connector's ends, bindings, control points, legs and bend, and from
 // its targets' outlines, so every board derives the same (ADR-6HRMMRE9, ADR-6HRP3AY2,
 // ADR-6HRZN130, ADR-6HS6GHSY).
+import { boxOf, type Box } from "./box";
+import { runsThrough, wayRound, type ElbowEnd } from "./elbowWay";
 import { ARROW_HEAD_ANGLE, arrowHeadLength } from "./geometry";
 import type { Binding, ConnectorObject, ElbowLeg, HeadShape, Route, ViaPoint } from "./types";
 
@@ -38,10 +40,21 @@ export function connectorDash(o: ConnectorObject): number[] {
   return [];
 }
 
-/** The side of its target's box an end bound at `b` leaves from, as a unit vector. */
-function sideOf(b: Binding): Vec {
-  const d = [b.fx, 1 - b.fx, b.fy, 1 - b.fy];
-  const i = d.indexOf(Math.min(...d));
+/** Whether a share of a box is its middle. */
+const isMiddle = (share: number) => Math.abs(share - 0.5) < 1e-6;
+
+/** Sides whose distances from an end differ by less are as near, or rounding would choose between them. */
+const AS_NEAR = 1e-6;
+
+/** The side of its target's box, of the size `size`, an end bound at `b` leaves from, as a unit vector: the nearest
+ * on the board, of two as near the first in the order below. Halfway between two opposite sides, where the connection
+ * points are, the end leaves along the middle line, also where the outline is far inside the box, as that of a
+ * wide triangle is. The shares alone say it there, and where the target is not known. */
+function sideOf(b: Binding, size: Size | null): Vec {
+  const { w, h } = size && !isMiddle(b.fx) && !isMiddle(b.fy) ? size : { w: 1, h: 1 };
+  const d = [b.fx * w, (1 - b.fx) * w, b.fy * h, (1 - b.fy) * h];
+  const least = Math.min(...d);
+  const i = d.findIndex((far) => far <= least + AS_NEAR);
   return [
     { x: -1, y: 0 },
     { x: 1, y: 0 },
@@ -54,13 +67,17 @@ function dominant(dx: number, dy: number): Vec {
   return Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx) || 1, y: 0 } : { x: 0, y: Math.sign(dy) || 1 };
 }
 
+type Size = Pick<Box, "w" | "h">;
+
 /** The outline of the object each end sticks to, as a closed polygon (flat list), or null, and how
- * wide it is painted along that polygon, 0 when left out. `open` for a frame, of which only the edge
+ * wide it is painted along that polygon, 0 when left out. `sizes` are those of the objects' boxes, which ends are
+ * bound to; when left out, those of the boxes around the outlines. `open` for a frame, of which only the edge
  * is in the way: a connector comes to it from inside as well as from outside (ADR-6HYDBT6B). */
 export interface Outlines {
   start: number[] | null;
   end: number[] | null;
   widths?: { start: number; end: number };
+  sizes?: { start: Size | null; end: Size | null };
   open?: { start: boolean; end: boolean };
 }
 
@@ -117,7 +134,7 @@ function exitDistance(x: number, y: number, d: Vec, loop: number[] | null): numb
 }
 
 /** Whether an end bound at `b` sticks to the centre of its target. */
-const isCentre = (b: Binding) => Math.abs(b.fx - 0.5) < 1e-6 && Math.abs(b.fy - 0.5) < 1e-6;
+const isCentre = (b: Binding) => isMiddle(b.fx) && isMiddle(b.fy);
 
 type Which = "start" | "end";
 
@@ -147,12 +164,12 @@ function leaving(o: ConnectorObject, which: "start" | "end", outlines: Outlines)
   if (!binding) return null;
   const [x, y, tx, ty] = which === "start" ? [o.x1, o.y1, o.x2, o.y2] : [o.x2, o.y2, o.x1, o.y1];
   const loop = outlines[which];
+  const side = sideOf(binding, outlines.sizes?.[which] ?? (loop && boxOf(loop)));
   if (outlines.open?.[which] && loop) {
-    const side = sideOf(binding);
     return isWithin(tx, ty, loop) ? { x: -side.x || 0, y: -side.y || 0 } : side;
   }
   if (staysInside(o, which, outlines)) return dominant(tx - x, ty - y);
-  if (!isCentre(binding)) return sideOf(binding);
+  if (!isCentre(binding)) return side;
   const across = { x: Math.sign(tx - x) || 1, y: 0 };
   const along = { x: 0, y: Math.sign(ty - y) || 1 };
   const room = (length: number, d: Vec) => Math.abs(length) - exitDistance(x, y, d, outlines[which]);
@@ -273,7 +290,42 @@ function elbow(o: ConnectorObject, outlines: Outlines): Elbow {
     pts.push({ x: a.x, y: b.y });
   }
   pts.push(b, { x: o.x2, y: o.y2 });
-  return { points: corners(pts), middle };
+  const points = corners(pts);
+  // One the user bent stays as it was left.
+  if (bend || !isInTheWay(o, points, d1, d2, outlines)) return { points, middle };
+  const end = (which: Which, d: Vec, stub: Vec): ElbowEnd => {
+    const loop = outlineAt(o, which, outlines);
+    const gap = gapOf(o, which, outlines);
+    const at = which === "start" ? { x: o.x1, y: o.y1 } : { x: o.x2, y: o.y2 };
+    return { at, d, stub, box: loop && boxOf(loop), margin: beyondTip(ELBOW_STUB, gap), least: beyondTip(LEG_CLEARANCE, gap) };
+  };
+  const round = wayRound(end("start", d1, a), end("end", d2, b), o.start !== undefined && o.start.id === o.end?.id);
+  return round ? { points: corners(round), middle: null } : { points, middle };
+}
+
+/** The outline an elbow goes round at an end, null where there is none in its way. */
+function outlineAt(o: ConnectorObject, which: Which, outlines: Outlines): number[] | null {
+  const loop = o[which] ? solid(o, outlines, which) : null;
+  return loop && loop.length >= 6 ? loop : null;
+}
+
+/** Nearer to the outline than this, an end is on it. */
+const ON_OUTLINE = 1e-3;
+
+/** Whether the elbow along `points`, which leaves its ends along `d1` and `d2`, runs through an object it
+ * connects. What is not drawn, from the place an end sticks to up to the outline, does not count. */
+function isInTheWay(o: ConnectorObject, points: number[], d1: Vec, d2: Vec, outlines: Outlines): boolean {
+  const [first, last] = [outlineAt(o, "start", outlines), outlineAt(o, "end", outlines)];
+  if (!first && !last) return false;
+  const drawn = (which: Which, way: number[], d: Vec, loop: number[] | null) => {
+    if (!loop) return way;
+    const outwards = (way[2] - way[0]) * d.x + (way[3] - way[1]) * d.y > 0;
+    // Back through the object, from a place that is drawn or on the outline.
+    if (!outwards && (isExact(o, which, outlines) || exitDistance(way[0], way[1], d, loop) < ON_OUTLINE)) return way;
+    return leavingAt(way, loop);
+  };
+  const way = drawn("end", reversed(drawn("start", points, d1, first)), d2, last);
+  return Boolean((first && runsThrough(way, first)) || (last && runsThrough(way, last)));
 }
 
 /** The unit normal of the chord, to the left of the way from start to end. */
@@ -609,6 +661,29 @@ const plain = new WeakMap<ConnectorObject, ConnectorGeometry>();
 /** Keeps `geometry` as how `o` is drawn until it is derived again. */
 export function keepGeometry(o: ConnectorObject, geometry: ConnectorGeometry): void {
   derived.set(o, geometry);
+  derivedFrom.delete(o);
+}
+
+/** The outlines the geometry of a connector was derived from last. */
+const derivedFrom = new WeakMap<ConnectorObject, Outlines>();
+
+function sameOutlines(a: Outlines, b: Outlines): boolean {
+  return (["start", "end"] as const).every((which) => {
+    const [p, q] = [a[which], b[which]];
+    if (a.widths?.[which] !== b.widths?.[which] || a.open?.[which] !== b.open?.[which]) return false;
+    const [s, t] = [a.sizes?.[which], b.sizes?.[which]];
+    if (s?.w !== t?.w || s?.h !== t?.h) return false;
+    return p === q || (p !== null && q !== null && p.length === q.length && p.every((v, i) => v === q[i]));
+  });
+}
+
+/** Derives how `o` is drawn with `outlines` and keeps it. A board derives all its connectors after every change,
+ * and most of them stay as they were: a changed one is a new object, or has other outlines. */
+export function deriveGeometry(o: ConnectorObject, outlines: Outlines): void {
+  const before = derivedFrom.get(o);
+  if (before && sameOutlines(before, outlines)) return;
+  keepGeometry(o, connectorGeometry(o, outlines));
+  derivedFrom.set(o, outlines);
 }
 
 /** How `o` is drawn: as its board derived it, else without cuts at outlines. */

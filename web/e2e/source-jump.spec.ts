@@ -1,6 +1,7 @@
 // mermaid-diagrams: from a part of the drawing to its place in the source (issue #192).
+import type { Page } from "@playwright/test";
 import { type Board, expect, test } from "./fixtures";
-import { addDiagram, cursor, sourceEditor, sourceText } from "./sources";
+import { addDiagram, cursor, settled, sourceEditor, sourceText } from "./sources";
 
 const FLOWCHART = `flowchart LR
   Start --> Check
@@ -125,6 +126,40 @@ test("dragging the diagram moves the cursor nowhere", { tag: "@regression" }, as
   await board.drag([[bx, by], [bx, by - 20], [bx, by - 40]]);
   expect(await cursor(page)).toBe("5: Start[Begin here]");
 });
+
+/** What changes the text box without a key or a press, as a menu of the browser, an input method and
+ * dictation do, and the source after "Z" is put in the same way. */
+const WITHOUT_KEYS: [string, (page: Page) => Promise<void>, string][] = [
+  ["puts in text", (page) => page.keyboard.insertText("\n  Y --> "), `${FLOWCHART}\n  Y --> Z`],
+  ["selects all", (page) => sourceText(page).evaluate((el: HTMLTextAreaElement) => el.select()), "Z"],
+];
+
+for (const [what, act, after] of WITHOUT_KEYS) {
+  test(`the cursor stays when something ${what} without a key before its place is found`, { tag: "@regression" }, async ({ board, page }) => {
+    const id = await addDiagram(board, 480, 250, FLOWCHART);
+    // The place is found with the language package, which arrives only when the test lets it.
+    let arrive = (): void => {};
+    const held = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/sourceColors*.js", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.reload();
+    await expect.poll(() => board.ids()).toEqual([id]);
+    await expect.poll(() => settled(page, id)).toBe(true);
+    await board.press("v");
+    await page.mouse.dblclick(...(await partAt(board, id, "n:Done")));
+    await expect(sourceText(page)).toBeFocused();
+    expect(await cursor(page)).toBe("8: ");
+    await act(page);
+    arrive();
+    // The colours come with the same package, and the place is known by then.
+    await expect(sourceEditor(page).locator("[data-line] .keyword").first()).toBeVisible();
+    await board.frame();
+    await page.keyboard.insertText("Z");
+    await expect(sourceText(page)).toHaveValue(after);
+  });
+}
 
 /** A part of each of the other types: its id, whether to take its line, and where the cursor goes. */
 const TYPES: [string, string, [part: string, line: boolean, there: string][]][] = [

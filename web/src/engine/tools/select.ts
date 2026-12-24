@@ -4,6 +4,7 @@ import type { Change, Op } from "../board";
 import { elbowSegmentAt, elbowSegmentLinesUp, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
 import { labelAt, placeToWrite, withTextAt } from "../connectorText";
 import { bindTo, followUps, heldOutside, outlinesIn, withBinding } from "../connectors";
+import { normaliseBox } from "../geometry";
 import { heldAfter, innerFrames, isFrame, joins, uncovered } from "../frames";
 import { withContents } from "../frameTree";
 import { Groups } from "../groups";
@@ -15,7 +16,7 @@ import { checkAt, linkAt } from "../richText";
 import { cornerPoints, MIN_CORNERS, nearestOnOutline, polygonThrough, withCornerAdded } from "../polygon";
 import { grown } from "../shapes";
 import { textWidthOf, withTextWidth } from "../textObject";
-import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
+import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, withGridAround, type Guide, type SnapTargets } from "../snap";
 import { placed } from "../box";
 import { bounds, boundsOf, insideBox, insideLoop, pointInLoop, scalingAbout, transform, translation, type Box } from "../transform";
 import type { BoardObject, ConnectorObject, FrameObject, ShapeObject, TextObject, TextPlace } from "../types";
@@ -42,8 +43,9 @@ type Drag =
   /** A press on an object, which picked `unit`: it, or the group it is in; a move turns it into
    * "move", a release is a click. */
   | { kind: "pressed"; start: Point; id: string; unit: ReadonlySet<string>; wasSelected: boolean }
-  | { kind: "move"; start: Point; originals: BoardObject[]; targets: SnapTargets }
-  | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; targets: SnapTargets; keepRatio: boolean; shift: boolean; last: Point }
+  /** `around` in a move and a resize: `targets` with the grid that counts for frames where they are now. */
+  | { kind: "move"; start: Point; originals: BoardObject[]; targets: SnapTargets; around: SnapTargets }
+  | { kind: "resize"; around: SnapTargets; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; targets: SnapTargets; keepRatio: boolean; shift: boolean; last: Point }
   /** A side of a text's frame, which sets its width; nothing changes until the pointer has `moved` past
    * a click. */
   | { kind: "side"; start: Point; original: TextObject; side: TextSide; box: Box; targets: SnapTargets; moved: boolean }
@@ -212,7 +214,8 @@ export class SelectTool implements Tool {
         }
         // A frame takes what it holds along.
         const originals = this.originalsOf(withContents(this.ctx.board.objects, this.ctx.selection));
-        this.drag = { kind: "move", start: drag.start, originals, targets: this.targetsFor(originals) };
+        const targets = this.targetsFor(originals);
+        this.drag = { kind: "move", start: drag.start, originals, targets, around: targets };
         this.moveTo(p);
         return;
       }
@@ -422,6 +425,10 @@ export class SelectTool implements Tool {
     return this.drag.kind !== "none" || this.cropping.id !== null;
   }
 
+  begun(): boolean {
+    return this.connecting.waitingAt() !== null;
+  }
+
   hints(): KeyHint[] {
     return [...this.cropping.hints(), ...this.dragHints()];
   }
@@ -441,9 +448,9 @@ export class SelectTool implements Tool {
       case "lasso":
         return [];
       case "move":
-        return snapHints(drag.targets, at);
+        return snapHints(drag.around, at);
       case "resize":
-        return [...(drag.keepRatio ? [] : [{ keys: ["shift"], does: "keep the proportions" } satisfies KeyHint]), ...snapHints(drag.targets, at)];
+        return [...(drag.keepRatio ? [] : [{ keys: ["shift"], does: "keep the proportions" } satisfies KeyHint]), ...snapHints(drag.around, at)];
       case "side":
       case "corner":
         return drag.moved ? snapHints(drag.targets, at) : [];
@@ -889,13 +896,15 @@ export class SelectTool implements Tool {
     for (let i = 0; i < 4; i++) {
       if (!near(handles[i])) continue;
       const originals = this.originalsOf(selection);
+      const targets = this.targetsFor(originals);
       return {
         kind: "resize",
+        around: targets,
         start: p,
         corner: corners[i],
         anchor: corners[(i + 2) % 4],
         originals,
-        targets: this.targetsFor(originals),
+        targets,
         // Texts, diagrams and what keeps its proportions keep the selection's (move-and-resize spec).
         keepRatio: originals.some(keepsRatio),
         shift,
@@ -1088,18 +1097,23 @@ export class SelectTool implements Tool {
     if (drag.kind !== "move") return;
     let [dx, dy] = [p.x - drag.start.x, p.y - drag.start.y];
     // What a frame holds goes along, but the frame's own box is what lines up.
-    const box = !this.freely && boundsOf(selectedObjects(drag.originals, this.ctx.selection), this.ctx.measure);
+    const picked = selectedObjects(drag.originals, this.ctx.selection);
+    const box = boundsOf(picked, this.ctx.measure);
     if (box) {
-      const by = snapBox({ ...box, x: box.x + dx, y: box.y + dy }, drag.targets, SNAP_REACH / this.ctx.view().zoom);
-      dx += by.x;
-      dy += by.y;
+      const to = { ...box, x: box.x + dx, y: box.y + dy };
+      drag.around = this.aroundFrames(drag.targets, to, picked);
+      if (!this.freely) {
+        const by = snapBox(to, drag.around, SNAP_REACH / this.ctx.view().zoom);
+        dx += by.x;
+        dy += by.y;
+      }
     }
     const t = translation(dx, dy);
     const ids = new Set(drag.originals.map((o) => o.id));
     // What goes along with a frame was not picked itself, so its ends hold on to what stays.
     const { selection } = this.ctx;
     this.put(drag.originals.map((o) => (selection.has(o.id) ? this.unbindOutside(transform(o, t), ids) : heldOutside(o, transform(o, t), ids))));
-    this.showGuides(selectedObjects(drag.originals, selection), drag.targets);
+    this.showGuides(picked, drag.around);
     this.showEntered(drag.originals);
   }
 
@@ -1133,6 +1147,13 @@ export class SelectTool implements Tool {
     return originals.every((o) => o.type === "connector") ? { ...targets, boxes: [] } : targets;
   }
 
+  /** `targets` for `picked` in `box`, each scaled to `scale` times its area: with frames among them,
+   * the grid around the largest one counts for all, so that nothing is pulled apart. */
+  private aroundFrames(targets: SnapTargets, box: Box, picked: readonly BoardObject[], scale = 1): SnapTargets {
+    const frames = picked.filter(isFrame);
+    return frames.length ? withGridAround(targets, box, Math.max(...frames.map((f) => f.w * f.h)) * scale) : targets;
+  }
+
   private showGuides(originals: readonly BoardObject[], targets: SnapTargets): void {
     const ids = new Set(originals.map((o) => o.id));
     const box = !this.freely && boundsOf(selectedObjects(this.ctx.board.objects, ids), this.ctx.measure);
@@ -1152,9 +1173,10 @@ export class SelectTool implements Tool {
     let sy = scale(anchor.y, corner.y + last.y - start.y, corner.y - anchor.y);
     const keepRatio = drag.keepRatio || drag.shift;
     if (keepRatio) sx = sy = Math.max(sx, sy);
+    const at = { x: anchor.x + (corner.x - anchor.x) * sx, y: anchor.y + (corner.y - anchor.y) * sy };
+    drag.around = this.aroundFrames(drag.targets, normaliseBox(anchor.x, anchor.y, at.x - anchor.x, at.y - anchor.y), drag.originals, sx * sy);
     if (!this.freely) {
-      const at = { x: anchor.x + (corner.x - anchor.x) * sx, y: anchor.y + (corner.y - anchor.y) * sy };
-      const to = snapCorner(at, drag.targets, SNAP_REACH / zoom);
+      const to = snapCorner(at, drag.around, SNAP_REACH / zoom);
       const [nx, ny] = [scale(anchor.x, to.x, corner.x - anchor.x), scale(anchor.y, to.y, corner.y - anchor.y)];
       if (!keepRatio) [sx, sy] = [nx, ny];
       else {
@@ -1169,7 +1191,7 @@ export class SelectTool implements Tool {
     const alone = drag.originals.length === 1;
     const resized = (o: BoardObject) => (alone && o.type === "image" && o.fit === "crop" ? windowed(o, placed(o, t)) : transform(o, t));
     this.put(drag.originals.map((o) => this.unbindOutside(resized(o))).map((o) => (o.type === "shape" ? grown(o, this.ctx.measure) : o)));
-    this.showGuides(drag.originals, drag.targets);
+    this.showGuides(drag.originals, drag.around);
     this.showHeld(drag.originals);
   }
 

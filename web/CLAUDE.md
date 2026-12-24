@@ -8,7 +8,8 @@ finds out again each time.
   Markdown note, shape or text is laid out (`formattedText`: its place, lines, runs, fonts, what each run of code is, markers
   and links, as the tests read no glyphs; `noteLayout` gives a note's layout alone), and where the texts
   of a connector lie (`connectorLabels`), at which size a text is set and how much room it takes (`textSize`), and Mermaid's drawing of a diagram (`drawing`)
-  and whether it is the one of its present source (`diagramSettled`; until then the earlier one shows).
+  and whether it is the one of its present source (`diagramSettled`; until then the earlier one shows),
+  and how many pasted or inserted things and styles wait for the end of a drag (`late`).
   `src/ui/App.svelte` sets that
   hook only when the address has `?test` (look for `params.has("test")`). `e2e/fixtures.ts`
   wraps it as `Board`, and `e2e/room.ts` puts several people into one room. The tests compare
@@ -29,6 +30,8 @@ finds out again each time.
   without a scenario; with `--check` it is a step of `dev/verify.py` and of CI. Scenarios a
   browser cannot show are in its `ELSEWHERE`, with the test that proves them or the reason none
   does; those of `server` and `room-server` are proven by `../server/tests/`.
+- `e2e/late.ts` holds back the scripts or the pictures a page asks for until the test lets them come, for what is
+  pasted, inserted or restyled and ready only later (ADR-6J2T828A, ADR-6J2ZX14D).
 - `Board.tip(control)` rests the pointer on a control and gives its tooltip as
   "Name [key] detail"; the controls have no `title` to read.
 - A test waits for the state it needs, never for a fixed time: `expect.poll` on the board, the
@@ -39,7 +42,9 @@ finds out again each time.
   change. Two waits stay, because time passing is what they test: the load test's pace and the
   room that must outlive the expiry time in `shared-server.spec.ts`. A test that waits for a
   file chooser clicks only after a frame (`openFile` in `e2e/files.ts`), or the click can come
-  first and the wait never ends.
+  first and the wait never ends. A test that opens the source editor by a double-click on
+  a diagram and then fills it in uses `openAt` (`e2e/sources.ts`): the cursor goes to its place a moment
+  after the editor opened.
 - Touch is tested through the browser's own protocol (`fingersOn` in `e2e/fingers.ts`). Playwright's `hasTouch`
   makes a finger the page's main input, so malzeit shows its viewing page: `people.open` and `people.join` do that
   with `phone`, and a test of a notebook with a touchscreen leaves it out.

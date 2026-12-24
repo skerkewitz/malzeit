@@ -10,7 +10,8 @@ or a pull request.
 ### Requirement: Convert to Mermaid
 Convert to Mermaid (see `quick-bar`) SHALL add a Mermaid flowchart made from the objects and what the frames
 among them hold, and leave those as they are. It SHALL stand to their right, or below, left or above where that
-is free, be the only selected object and be in view. Adding it SHALL be one change. When Mermaid cannot draw it,
+is free, be the only selected object and be in view, unless the user went on meanwhile (see "What is
+ready late" in `clipboard`). Adding it SHALL be one change. When Mermaid cannot draw it,
 or its source is too long, nothing SHALL be added and a notice SHALL say so.
 
 #### Scenario: A flowchart drawn on the board

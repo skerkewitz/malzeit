@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { Board, expect, test, type BoardObject, kindOf } from "./fixtures";
 import { openFile } from "./files";
-import { settled } from "./sources";
+import { openAt, settled } from "./sources";
 
 const STARTER = "flowchart LR\n  A[Start] --> B[End]";
 
@@ -250,8 +250,7 @@ test("Larger after a resize: a diagram resized to twice its size stays twice as 
   await board.drag([[box!.x2 - 4, box!.y2 - 4], [box!.x2 - 4 + drawn.w, box!.y2 - 4 + drawn.h]]);
   const resized = await diagram(board, id);
   expect(resized.w).toBeCloseTo(2 * drawn.w, 0);
-  await board.page.mouse.dblclick(resized.x + resized.w / 2, resized.y + resized.h / 2);
-  await expect(editor(board)).toBeVisible();
+  await openAt(board.page, resized.x + resized.w / 2, resized.y + resized.h / 2, "2: A --> B");
   await write(board, id, "flowchart LR\n  A --> B --> C");
   const grown = await diagram(board, id);
   await board.press("Escape");
@@ -271,8 +270,7 @@ test("A diagram grows: an arrow at its right side follows it, and one undo takes
   const arrow = (await board.objects()).find((o) => kindOf(o) === "arrow")!;
   expect(arrow.end).toMatchObject({ id });
   await board.press("v");
-  await board.page.mouse.dblclick(before.x + 10, cy);
-  await expect(editor(board)).toBeVisible();
+  await openAt(board.page, before.x + 10, cy, "2: A --> B");
   await write(board, id, "flowchart LR\n  A --> B --> C");
   const after = await diagram(board, id);
   expect(after.w).toBeGreaterThan(before.w + 20);

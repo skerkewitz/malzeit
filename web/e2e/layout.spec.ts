@@ -7,7 +7,10 @@ import { readFileSync } from "node:fs";
 const VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
 
 test("On load; Bottom left on load: toolbar at the top centre, menu and name at the top left, zoom, undo and snapping at the bottom left, inspector on the right", async ({ board, page }) => {
-  const width = 960;
+  // Wide enough that the name leaves the toolbar in the middle (controls-apart.spec.ts has the others).
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await board.frame();
+  const width = 1160;
   const tools = (await toolbar(page).boundingBox())!;
   expect(Math.abs(tools.x + tools.width / 2 - width / 2)).toBeLessThan(2);
   expect(tools.y).toBeLessThan(30);
