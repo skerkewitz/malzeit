@@ -30,6 +30,7 @@
   import ConnectMenu from "./ConnectMenu.svelte";
   import QuickBar from "./QuickBar.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
+  import { DRAFT_KEPT, drafts } from "./sourceDrafts";
   import SourceEditor from "./SourceEditor.svelte";
   import { boardBlob, boardName, defaultName, download, EXTENSION } from "./files";
   import { drawnFlowchart } from "./drawnNodes";
@@ -141,8 +142,16 @@
     }
     // Closes the one of another diagram.
     engine?.finishWriting();
+    // The editor says it itself.
+    if (message === DRAFT_KEPT && drafts.has(id)) message = null;
     if (engineState.diagram?.id !== id) engine?.select([id]);
     source = { id, near: engine?.boxOf([id]) ?? null, at };
+  }
+
+  /** The source editor closed, whatever closed it. */
+  function editorClosed(id: string): void {
+    source = null;
+    if (drafts.has(id) && engine?.objectsOf([id]).length) message = DRAFT_KEPT;
   }
 
   /** The mind map edited on the board, and where the double-click was that opened it. */
@@ -154,11 +163,11 @@
     if (engineState.diagram && isMindmap(engineState.diagram.source)) void loadMindmapEditor();
   });
 
-  /** Opens the mind map editor, or the source editor for a source that has an error. */
+  /** Opens the mind map editor, or the source editor for a source that has an error or is too long. */
   function openMindmap(id: string, start: { x: number; y: number } | null = null): void {
     engine?.finishWriting();
     if (engineState.diagram?.id !== id) engine?.select([id]);
-    if (engineState.diagram?.id !== id || engineState.diagram.error) openEditor(id, start);
+    if (engineState.diagram?.id !== id || engineState.diagram.error || drafts.has(id)) openEditor(id, start);
     else mindmap = { id, start };
   }
 
@@ -744,6 +753,7 @@
               openEditor(id);
               mindmap = null;
             }}
+            onsay={(text) => (message = text)}
           />
         {/key}
       {/await}
@@ -828,11 +838,12 @@
     }}
     onlink={() => void rooms.showLinks()}
     onleave={() => rooms.leave()}
+    onsay={(text) => (message = text)}
   />
 {/if}
 {#if engine && source && board}
   {#key source}
-    <SourceEditor bind:this={sourceEditor} {engine} state={engineState} {board} {...source} onclose={() => (source = null)} />
+    <SourceEditor bind:this={sourceEditor} {engine} state={engineState} {board} {...source} onclose={editorClosed} />
   {/key}
 {/if}
 <input class="file" type="file" accept=".malzeit" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={onFileChosen} />

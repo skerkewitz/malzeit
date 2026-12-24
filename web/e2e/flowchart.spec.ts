@@ -199,3 +199,10 @@ test("there and back: a flowchart made into shapes and those into a flowchart ke
   expect(lines(first)).toEqual(lines(source));
   expect(lines(await back(first, [1400, 3800], "Replace"))).toEqual(lines(first));
 });
+
+test("Signs in a label: a box, an arrow and a subgraph have the signs Mermaid drew", async ({ board }) => {
+  const made = await convert(board, "flowchart LR\n  subgraph s [#sect; 1]\n    A[x #copy; y] -->|a &mdash; b| B[#nope; #8594;]\n  end");
+  expect(made.find((o) => o.type === "frame")!.name).toBe("§ 1");
+  expect(made.find((o) => o.type === "connector")!.text).toBe("a — b");
+  expect(made.filter((o) => o.type === "shape").map((o) => o.text)).toEqual(["x © y", "#nope; →"]);
+});

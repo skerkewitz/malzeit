@@ -94,8 +94,15 @@ describe("labels", () => {
     ['"List<String> 1 < 2"', "List<String> 1 < 2"],
     ['"#quot;q#quot; #9829;"', '"q" ♥'],
     ['"fa:fa-car Drive"', "Drive"],
+    ['"x #copy; y #mdash; z &rarr; #check;"', "x © y — z → ✓"],
+    ['"a#nbsp;b #lt;i#gt; #nope; &nope; R&D"', "a b <i> #nope; &nope; R&D"],
   ])("%s", async (label, text) => {
     expect((await convert(`flowchart LR\n A[${label}]`)).shapes[0].text).toBe(text);
+  });
+
+  it("have signs of Markdown written as entities as plain signs", async () => {
+    const { shapes } = await convert('flowchart LR\n A["`**x** #42;y#ast; 1 #gt; 0`"]\n B["`#num; x`"]');
+    expect(shapes.map((s) => s.text)).toEqual(["**x** \\*y\\* 1 > 0", "\\# x"]);
   });
 
   it("are Markdown only where Mermaid reads Markdown", async () => {

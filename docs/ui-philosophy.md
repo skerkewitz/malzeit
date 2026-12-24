@@ -129,6 +129,8 @@ the board usable: a click beside its diagram or another tool closes it, as with 
 the text is kept (ADR-6HZZE9HR). After a click on the diagram or on a button the keys go on into its text, so that no
 letter picks a tool by accident. A click on a part of the diagram puts the cursor at its source. Its list of suggestions opens only to finish a word, never
 covers the line being written, and marks no name in advance, so that Enter does not replace a new name with an old one.
+What the board cannot take is said below the text at once and never stops anybody from closing the editor: the text is there again when
+it opens next, with a button to discard it (ADR-6J37SAJG).
 While something is
 drawn, moved, written or the board is panned, the quick bar hides. The quick bar shows only with
 Select and Lasso, which have no row, so it never ends up under the active tool's row.

@@ -10,7 +10,7 @@
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
   import ChoiceRow from "./ChoiceRow.svelte";
-  import { DiagramEdit, enqueue, sourceOf } from "./diagramEdit";
+  import { DiagramEdit, enqueue, noRoom, sourceOf } from "./diagramEdit";
   import { drawnNodes } from "./drawnNodes";
   import KeyLine from "./KeyLine.svelte";
   import { bands, takesPlace } from "./overBoard.svelte";
@@ -26,6 +26,7 @@
     start,
     onclose,
     onsource,
+    onsay,
   }: {
     engine: Engine;
     state: EngineState;
@@ -39,13 +40,15 @@
     onclose: () => void;
     /** Closes this editor and opens the source editor. */
     onsource: () => void;
+    /** Tells the user something. */
+    onsay: (message: string) => void;
   } = $props();
 
   /** The source as edited; the board follows as soon as Mermaid has drawn it. */
   let source = $state(untrack(() => sourceOf(engine, id)));
   let selected = $state(0);
-  /** The name being written: its edit, and what comes back with Escape. */
-  let naming: { edit: DiagramEdit; before: string; back: number; added: boolean } | null = $state.raw(null);
+  /** The name being written: its edit, what comes back with Escape, and whether the old name was opened. */
+  let naming: { edit: DiagramEdit; before: string; back: number; added: boolean; opened: boolean } | null = $state.raw(null);
   let text = $state("");
   let drag: { from: number; x: number; y: number; moved: boolean; target: number | null } | null = $state.raw(null);
   /** The edits not yet recorded. While there are any, `source` is ahead of the board. */
@@ -99,15 +102,26 @@
     void done.then(() => open--);
   }
 
+  /** Why the last change was not made: the source would be too long. */
+  let refused: string | null = null;
+
+  /** Whether a source fits into the diagram; says so when it does not. */
+  function fits(next: string): boolean {
+    refused = noRoom(next);
+    if (refused) onsay(refused);
+    return !refused;
+  }
+
   function show(edit: DiagramEdit, next: string): void {
+    if (!fits(next)) return;
     source = next;
     edit.show(() => next);
   }
 
   /** One action as one step in the history. */
   function act(next: Edit): void {
-    if (next.source === source) return;
-    const edit = new DiagramEdit(engine, id);
+    if (next.source === source || !fits(next.source)) return;
+    const edit = new DiagramEdit(engine, id, onsay);
     show(edit, next.source);
     track(edit.end());
     selected = next.select;
@@ -122,7 +136,8 @@
   // --- names --------------------------------------------------------------------------------------
 
   function startName(edit: DiagramEdit, value: string, before: string, back: number, added: boolean): void {
-    naming = { edit, before, back, added };
+    refused = null;
+    naming = { edit, before, back, added, opened: value !== "" };
     text = value;
     // At once, so that keys pressed before the node is drawn already land in the field.
     field!.value = value;
@@ -134,25 +149,30 @@
     const before = source;
     const back = selected;
     const next = how(source, selected, "");
-    const edit = new DiagramEdit(engine, id);
+    if (!fits(next.source)) return;
+    const edit = new DiagramEdit(engine, id, onsay);
     show(edit, next.source);
     selected = next.select;
     startName(edit, "", before, back, true);
   }
 
-  const startRename = (value: string) => startName(new DiagramEdit(engine, id), value, source, selected, false);
+  const startRename = (value: string) => startName(new DiagramEdit(engine, id, onsay), value, source, selected, false);
 
   function onInput(): void {
     if (!naming) return;
     text = field!.value;
     // An emptied name keeps its place until it is confirmed or taken back.
-    show(naming.edit, rename(source, selected, text));
+    // From the opened name, so that a line break comes back with the blank that was deleted by mistake.
+    show(naming.edit, rename(naming.opened ? naming.before : source, selected, text));
   }
 
   function finishName(keep: boolean): void {
     if (!naming) return;
     const { edit, before, back } = naming;
     naming = null;
+    // The end of the name is not in the map.
+    if (keep && refused) onsay(refused);
+    refused = null;
     if (!keep || !text.trim()) {
       source = before;
       selected = back;

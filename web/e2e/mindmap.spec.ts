@@ -584,3 +584,57 @@ test("a mind map of an older board opens and keeps its place", { tag: "@regressi
   await expect(map.node("Money")).toBeVisible();
   expect(Math.abs((await map.box("Trip")).cx - root.cx)).toBeLessThan(1.5);
 });
+
+test("Signs written by name: © and a dash open as themselves, and the node still shows them after a change", async ({ board, map }) => {
+  await map.open("mindmap\n  x #copy; y &mdash; z");
+  await writeOn(board, map, "x © y — z", "!");
+  await map.expectSource("mindmap\n  x #copy; y &mdash; z!");
+  await board.press("Escape");
+  expect(await map.drawnTexts()).toEqual(["x © y — z!"]);
+});
+
+test("A name on two lines: it opens on one and stays on two when it is changed", async ({ board, map, page }) => {
+  await map.open("mindmap\n  root((T))\n    [one<br>two]");
+  await map.pick("one two");
+  await writeOn(board, map, "one two", " three");
+  await map.expectSource("mindmap\n  root((T))\n    [one<br>two three]");
+  // Deleted and typed again in the same edit, the blank is the line break again.
+  await board.press("F2");
+  await board.press("Home");
+  for (const key of ["ArrowRight", "ArrowRight", "ArrowRight", "Delete", "Space"]) await page.keyboard.press(key);
+  await board.press("End");
+  await page.keyboard.type("!");
+  await board.press("Enter");
+  await map.expectSource("mindmap\n  root((T))\n    [one<br>two three!]");
+  // A name typed over is a new one.
+  await page.keyboard.type("one two");
+  await board.press("Enter");
+  await map.expectSource("mindmap\n  root((T))\n    [one two]");
+});
+
+test("No room for another node: a mind map that would be too long keeps what fits, and a message says why", async ({ board, map, page }) => {
+  // Most of it is a comment, so that it is drawn at once.
+  const head = "mindmap\n  root((T))\n    Food\n    %% ";
+  const full = head + "x".repeat(50_000 - head.length - 3);
+  await map.open(full);
+  await map.pick("Food");
+  await board.press("Tab");
+  await expect(page.getByRole("alert")).toContainText("This mind map is too long: it has 50,005 characters, and 50,000 is the most.");
+  await expect(map.field()).not.toBeFocused();
+  await map.selected("Food");
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await board.press("F2");
+  await board.press("End");
+  await page.keyboard.type("1234");
+  await expect(page.getByRole("alert")).toContainText("it has 50,001 characters");
+  await expect(map.field()).toHaveValue("Food1234");
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(map.editor()).toBeVisible();
+  await map.expectSource(full.replace("Food", "Food123"));
+  await board.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("It keeps the last change that fits.");
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await map.colourBy("By depth").click();
+  await expect(page.getByRole("alert")).toContainText("This mind map is too long");
+  await map.expectSource(full.replace("Food", "Food123"));
+});

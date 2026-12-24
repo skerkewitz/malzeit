@@ -3,7 +3,8 @@
 // was. Mermaid's own parser says where the nodes are; it is large, so only what edits a mind
 // map imports this file, and index.ts does not.
 import { parseMindmap } from "@mermaid-js/diagram-mindmap/language";
-import { shown, written } from "./mindmapNames";
+import { cooked } from "./entities";
+import { rewritten, shown, written } from "./mindmapNames";
 
 /** Mermaid's node shapes, with what is written around the text. */
 const BRACKETS = { default: ["", ""], rect: ["[", "]"], rounded: ["(", ")"], circle: ["((", "))"], hexagon: ["{{", "}}"], cloud: [")", "("], bang: ["))", "(("] } as const;
@@ -24,6 +25,8 @@ export interface MindmapNode {
 }
 
 interface Placed extends MindmapNode {
+  /** Its text as Mermaid reads it. */
+  read: string;
   range: { start: number; end: number };
   indent: number;
   /** The blanks before it. */
@@ -58,7 +61,7 @@ function read(source: string): Placed[] {
     const before = source.slice(source.lastIndexOf("\n", n.range.start - 1) + 1, n.range.start);
     // The root may stand on the line of the keyword.
     const blanks = before.trim() ? " ".repeat(n.indent) : before;
-    return { id: n.id, label: shown(n.label), shape: n.shape, parent, end, range: n.range, indent: n.indent, blanks, line: starts[i], until };
+    return { id: n.id, label: shown(n.label), read: n.label, shape: n.shape, parent, end, range: n.range, indent: n.indent, blanks, line: starts[i], until };
   });
 }
 
@@ -101,9 +104,26 @@ function put(source: string, n: Placed, text: string, shape: MindmapShape): stri
   return source.slice(0, n.range.start) + name + nodeText(text, shape) + source.slice(n.range.end);
 }
 
+/** The text between the brackets of node `n` as it is written, and the quotes around it. */
+function ownText(source: string, n: Placed): { quote: string; text: string; inner: string } {
+  const own = source.slice(n.range.start, n.range.end);
+  const [open, close] = BRACKETS[n.shape];
+  const inner = own.slice(n.shape === "default" ? 0 : own.indexOf(open) + open.length, own.length - close.length);
+  for (const [quote, end] of n.shape === "default" ? [] : [['"`', '`"'], ['"', '"']]) {
+    const text = inner.slice(quote.length, -end.length);
+    if (inner.startsWith(quote) && inner.endsWith(end) && cooked(text).label === n.read) return { quote, text, inner };
+  }
+  return { quote: "", text: inner, inner };
+}
+
+/** Gives node `i` the name `text`; what of the old name is still in it stays as it was written. */
 export function rename(source: string, i: number, text: string): string {
   const n = read(source)[i];
-  return put(source, n, written(text), n.shape);
+  const own = ownText(source, n);
+  const next = rewritten(n.read, own.text, text);
+  // A backtick behind the quote would open a Markdown string, and one inside of it would end it.
+  if (own.quote && (own.quote === '"' ? next.startsWith("`") : next.includes("`"))) return put(source, n, `" ${next}"`, n.shape);
+  return put(source, n, own.quote + next + [...own.quote].reverse().join(""), n.shape);
 }
 
 /** Gives node `i` another shape. Its text stays as it was written where it can, so that a line
@@ -111,11 +131,9 @@ export function rename(source: string, i: number, text: string): string {
 export function setShape(source: string, i: number, shape: MindmapShape): Edit {
   const n = read(source)[i];
   if (n.shape === shape) return { source, select: i };
-  const own = source.slice(n.range.start, n.range.end);
-  const [open, close] = BRACKETS[n.shape];
-  const inner = own.slice(n.shape === "default" ? 0 : own.indexOf(open) + open.length, own.length - close.length);
-  const fits = shape !== "default" || !/[()[\]{}"`\n]|^\s|^:|^mindmap\b/.test(inner);
-  return { source: put(source, n, fits ? inner : written(n.label), shape), select: i };
+  const { text, inner } = ownText(source, n);
+  const fits = shape !== "default" || !/[()[\]{}"`\n]|^\s|^:|^%%|^mindmap\b/.test(inner);
+  return { source: put(source, n, fits ? inner : rewritten(n.read, text, n.label, true), shape), select: i };
 }
 
 /** Removes the node with its branch; the root stays. */
