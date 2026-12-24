@@ -13,7 +13,7 @@ import { MAX_FRAME_NAME } from "./objects/frame";
 import { withConnectorText } from "./connectorText";
 import { isTextFont } from "./palette";
 import { grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
-import { realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, rewrapped, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
+import { realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, retextWidened, rewidened, rewrapped, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
 import type { BoardEntry, BoardObject, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextFont } from "./types";
 
@@ -38,13 +38,15 @@ export interface StyleChanges {
   /** The colour of the text in shapes; null for that of their outline. */
   textColor?: string | null;
   textSize?: number;
+  /** The width of texts; null for none. */
+  textWidth?: number | null;
   /** The font of notes, shapes, connectors and texts. */
   font?: TextFont;
   textFit?: TextFit;
   textAlign?: TextAlign;
   /** Whether notes, shapes, connectors and texts read their text as Markdown. */
   markdown?: boolean;
-  /** Whether long lines in the code blocks of notes, shapes and connectors wrap, or are cut off. */
+  /** Whether long lines in the code blocks of notes, shapes, connectors and texts with a width wrap, or are cut off. */
   wrapCode?: boolean;
   /** Keep proportions, for shapes, images and notes. */
   keepRatio?: boolean;
@@ -52,7 +54,7 @@ export interface StyleChanges {
 
 /** `o` after `changes`, also for showing a style before it is one. */
 export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
-  const { color, noteColor, width, fill, outline, shapeKind, radius, connector, startExact, endExact, textColor, textSize, font, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
+  const { color, noteColor, width, fill, outline, shapeKind, radius, connector, startExact, endExact, textColor, textSize, textWidth, font, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
   let out = color === undefined ? o : recoloured(o, color);
   if (noteColor !== undefined) out = repapered(out, noteColor);
   if (width !== undefined) out = rewidened(out, width);
@@ -65,6 +67,7 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
   if (endExact !== undefined) out = reended(out, "end", endExact);
   if (textColor !== undefined) out = rewritten(out, textColor);
   if (textSize !== undefined) out = retextSized(out, textSize);
+  if (textWidth !== undefined) out = retextWidened(out, textWidth);
   if (font !== undefined) out = refonted(out, font);
   if (textFit !== undefined) out = refitted(out, textFit);
   if (textAlign !== undefined) out = realigned(out, textAlign);
@@ -75,8 +78,9 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
 }
 
 /** The style of new objects after `changes`; `style` itself when it stays the same. Markdown is
- * that of notes with `forNotes`, else that of shapes, connectors and texts. Corners, text colour, text fit, text
- * alignment, the wrapping of code, where ends are drawn and Keep proportions belong to the objects they are set on, and no new object starts
+ * that of notes with `forNotes`, else that of shapes, connectors and texts. Corners, text colour, text width,
+ * text fit, text alignment, the wrapping of code, where ends are drawn and Keep proportions belong to the objects they
+ * are set on, and no new object starts
  * with them. */
 export function styleAfter(style: Style, changes: StyleChanges, forNotes: boolean): Style {
   const { width, fill, outline, shapeKind, connector, textSize, font, markdown } = changes;

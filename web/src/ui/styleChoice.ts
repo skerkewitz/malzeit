@@ -80,6 +80,9 @@ export interface StyleChoice {
   /** The size the texts and the texts of connectors share, null when they differ; no entry without
    * either. */
   texts: { size: number | null } | null;
+  /** The width the texts on the board share: "auto" when none has one, null when they differ; no entry
+   * without a text. */
+  textWidth: { value: number | "auto" | null } | null;
   shape: ShapeChoice | null;
   connector: ConnectorChoice | null;
   /** Whether connectors or pen strokes are among what it is for. */
@@ -93,7 +96,7 @@ export interface StyleChoice {
   onlyShapes: boolean;
 }
 
-const NOTHING: StyleChoice = { kind: null, color: null, markdown: null, font: null, wrapCode: null, widths: false, width: null, texts: null, shape: null, onlyShapes: false, connector: null, lines: false, keepRatio: null, onlyConnectors: false };
+const NOTHING: StyleChoice = { kind: null, color: null, markdown: null, font: null, wrapCode: null, widths: false, width: null, texts: null, textWidth: null, shape: null, onlyShapes: false, connector: null, lines: false, keepRatio: null, onlyConnectors: false };
 
 /** The value every item has, or null. */
 function shared<T>(values: T[]): T | null {
@@ -147,6 +150,7 @@ export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefi
   const lines = objects.filter((o): o is Lineish => o.type === "connector");
   const wide = styled.flatMap((o) => ("width" in o ? [o.width] : []));
   const texts = objects.flatMap((o) => (o.type === "text" ? [o.size] : o.type === "connector" ? [connectorTextSize(o)] : []));
+  const textWidths = objects.flatMap((o) => (o.type === "text" ? [o.w ?? ("auto" as const)] : []));
   const marked = objects.flatMap((o) => (o.type === "text" || o.type === "shape" || o.type === "connector" ? [!!o.markdown] : []));
   return {
     ...base,
@@ -158,6 +162,7 @@ export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefi
     widths: wide.length > 0,
     width: shared(wide),
     texts: texts.length ? { size: shared(texts) } : null,
+    textWidth: textWidths.length ? { value: shared(textWidths) } : null,
     markdown: marked.length ? { on: shared(marked) } : null,
     font: fontChoice(objects),
     wrapCode: codeChoice(objects),

@@ -6,7 +6,7 @@ import { outlinesIn } from "../connectors";
 import { Groups } from "../groups";
 import type { Measure } from "../text";
 import { boundsOf, outlinePoints, type Box } from "../transform";
-import type { BoardObject, ConnectorObject } from "../types";
+import type { BoardObject, ConnectorObject, TextObject } from "../types";
 import type { Point } from "./tool";
 
 export const SELECTION_COLOR = "#1971c2";
@@ -73,6 +73,23 @@ export function singleLine(objects: BoardObject[], selection: ReadonlySet<string
   if (selection.size !== 1) return null;
   const only = objects.find((o) => selection.has(o.id));
   return only?.type === "connector" && !only.locked ? only : null;
+}
+
+/** The side of a text's frame that sets its width. */
+export type TextSide = "left" | "right";
+/** The lowest frame, in screen pixels, that has handles at its sides: they stay clear of the corners'. */
+const MIN_SIDE = 4 * HANDLE_REACH;
+
+/** The sides of the frame that set the width of the only selected object, when that is a text that is not
+ * locked (move-and-resize spec, "The sides of a text"): each as the middle of its line; none on a frame too
+ * low for them. */
+export function textSides(objects: BoardObject[], selection: Set<string>, measure: Measure, zoom: number): { text: TextObject; height: number; sides: Record<TextSide, Point> } | null {
+  if (selection.size !== 1) return null;
+  const text = objects.find((o) => selection.has(o.id));
+  const frame = text?.type === "text" && !text.locked && selectionFrame(objects, selection, measure, zoom);
+  if (!frame || frame.h * zoom < MIN_SIDE) return null;
+  const y = frame.y + frame.h / 2;
+  return { text, height: frame.h, sides: { left: { x: frame.x, y }, right: { x: frame.x + frame.w, y } } };
 }
 
 /** `box` widened by `gap` screen pixels on every side. */
@@ -182,7 +199,8 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
       ctx.restore();
       return;
     }
-    for (const c of cornersOf(frame)) handle(c, HANDLE_SIZE / 2, "#fff", (r) => ctx.rect(c.x - r, c.y - r, 2 * r, 2 * r));
+    const sides = textSides(objects, selection, measure, zoom)?.sides;
+    for (const c of [...cornersOf(frame), ...(sides ? [sides.left, sides.right] : [])]) handle(c, HANDLE_SIZE / 2, "#fff", (r) => ctx.rect(c.x - r, c.y - r, 2 * r, 2 * r));
   }
   ctx.restore();
 }

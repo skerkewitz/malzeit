@@ -3,7 +3,8 @@
 import { toScreen } from "../camera";
 import { newId } from "../ids";
 import { newTextIn, type NewText } from "../style";
-import { familyOf, inFont, LINE_HEIGHT, splitLines } from "../text";
+import { familyOf, inFont, LINE_HEIGHT } from "../text";
+import { typedLines } from "../textObject";
 import type { TextObject } from "../types";
 import { ERASER_REACH } from "./eraser";
 import { EditField } from "./field";
@@ -21,6 +22,8 @@ interface Editing {
   x: number;
   y: number;
   size: number;
+  /** The width of a text that has one; a new one never does. */
+  w: number | undefined;
   color: string;
   /** Whether the text is Markdown, the field showing its source either way, and its font. */
   look: NewText;
@@ -94,10 +97,10 @@ export class TextTool extends WritingTool {
   open(p: Point): void {
     const original = this.openedAt(p);
     const style = this.ctx.style();
-    const field = new EditField(this.ctx.container, this, { label: "Text", wrap: false, markdownKeys: () => this.editing?.look.markdown === true });
+    const field = new EditField(this.ctx.container, this, { label: "Text", wrap: original?.w === undefined ? false : "left", markdownKeys: () => this.editing?.look.markdown === true });
     this.editing = original
-      ? { field, original, watch: new TextWatch(original.id, original.text, field, this.ctx), x: original.x, y: original.y, size: original.size, color: original.color, look: original }
-      : { field, original: null, watch: null, x: p.x, y: p.y, size: style.textSize, color: style.color, look: newTextIn(style) };
+      ? { field, original, watch: new TextWatch(original.id, original.text, field, this.ctx), x: original.x, y: original.y, size: original.size, w: original.w, color: original.color, look: original }
+      : { field, original: null, watch: null, x: p.x, y: p.y, size: style.textSize, w: undefined, color: style.color, look: newTextIn(style) };
     if (original) {
       this.ctx.editing.add(original.id);
       this.ctx.sceneChanged();
@@ -108,21 +111,22 @@ export class TextTool extends WritingTool {
   /** Puts the field over the text's place on the canvas, at the zoomed size. */
   place(): void {
     if (!this.editing) return;
-    const { field, x, y, size, color, look } = this.editing;
+    const { field, x, y, size, w, color, look } = this.editing;
     const view = this.ctx.view();
     const [sx, sy] = toScreen(view, x, y);
     const fontSize = size * view.zoom;
-    const lines = splitLines(field.value);
-    const textWidth = Math.max(0, ...lines.map((line) => inFont(this.ctx.measure, look.font)(line, size)));
-    // Room for the caret after the last character.
-    const width = (textWidth + size * 0.5) * view.zoom;
+    const lines = typedLines(field.value, { size, ...(w !== undefined && { w }), ...(look.font && { font: look.font }) }, this.ctx.measure);
+    // As wide as the lines, with room for the caret after the last character; with a width that one exactly,
+    // so that the field wraps where the board does.
+    const longest = () => Math.max(0, ...lines.map((line) => inFont(this.ctx.measure, look.font)(line, size)));
+    const width = w === undefined ? Math.ceil((longest() + size * 0.5) * view.zoom) : w * view.zoom;
     Object.assign(field.element.style, {
       left: `${sx}px`,
       top: `${sy}px`,
       fontSize: `${fontSize}px`,
       fontFamily: familyOf({ family: look.font }),
       color,
-      width: `${Math.ceil(width)}px`,
+      width: `${width}px`,
       height: `${Math.ceil(lines.length * LINE_HEIGHT * fontSize)}px`,
     });
     field.placed();

@@ -12,15 +12,16 @@ import { onTitle } from "../objects/frame";
 import { windowed } from "../objects/image";
 import { checkAt, linkAt } from "../richText";
 import { grown } from "../shapes";
+import { textWidthOf, withTextWidth } from "../textObject";
 import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, type Guide, type SnapTargets } from "../snap";
 import { placed } from "../box";
 import { bounds, boundsOf, insideBox, insideLoop, scalingAbout, transform, translation, type Box } from "../transform";
-import type { BoardObject, ConnectorObject, FrameObject, TextPlace } from "../types";
+import type { BoardObject, ConnectorObject, FrameObject, TextObject, TextPlace } from "../types";
 import { cornerCursor, Cropping, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
 import { dotAt, dotSource, drawPlace, drawPoints, endingAt, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
 import { ERASER_REACH } from "./eraser";
-import { connectorHandles, cornersOf, END_REACH, drawHighlight, drawNewCorner, endHandles, FRAME_GAP, HANDLE_REACH, MIN_SIZE, selectedObjects, singleLine, widen } from "./handles";
+import { connectorHandles, cornersOf, END_REACH, drawHighlight, drawNewCorner, endHandles, FRAME_GAP, HANDLE_REACH, MIN_SIZE, selectedObjects, singleLine, textSides, widen, type TextSide } from "./handles";
 import { LOCKED, NEW_CORNER, SELECT_LESS, SELECT_MORE, SLIDE_TEXT } from "./pointers";
 import { NONE_HELD, placesFreely, type Held, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
 
@@ -40,6 +41,9 @@ type Drag =
   | { kind: "pressed"; start: Point; id: string; unit: ReadonlySet<string>; wasSelected: boolean }
   | { kind: "move"; start: Point; originals: BoardObject[]; targets: SnapTargets }
   | { kind: "resize"; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; targets: SnapTargets; keepRatio: boolean; shift: boolean; last: Point }
+  /** A side of a text's frame, which sets its width; nothing changes until the pointer has `moved` past
+   * a click. */
+  | { kind: "side"; start: Point; original: TextObject; side: TextSide; box: Box; targets: SnapTargets; moved: boolean }
   | { kind: "end"; pressed: Point; start: Point; original: BoardObject; which: 1 | 2; shift: boolean; last: Point; ending: Ending | null; moved: boolean }
   /** A press on a dot, which `connecting` follows (connect-from-dots spec). */
   | { kind: "dot"; start: Point }
@@ -219,6 +223,11 @@ export class SelectTool implements Tool {
         drag.moved = true;
         this.endTo();
         return;
+      case "side":
+        if (!drag.moved && this.distance(drag.start, p) < CLICK_DISTANCE) return;
+        drag.moved = true;
+        this.widenTo(drag, p);
+        return;
       case "elbow": {
         if (!drag.moved && this.distance(drag.start, p) < CLICK_DISTANCE) return;
         drag.moved = true;
@@ -290,6 +299,7 @@ export class SelectTool implements Tool {
       case "end":
       case "point":
       case "label":
+      case "side":
         this.recordChanges([drag.original]);
         return;
       case "box":
@@ -330,7 +340,7 @@ export class SelectTool implements Tool {
     this.held = [];
     if (drag.kind === "dot") this.connecting.cancel();
     else if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
-    else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "label" || drag.kind === "picture") this.restore([drag.original]);
+    else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "label" || drag.kind === "side" || drag.kind === "picture") this.restore([drag.original]);
     this.ctx.previewChanged();
   }
 
@@ -498,6 +508,8 @@ export class SelectTool implements Tool {
         return "move";
       case "resize":
         return cornerCursor(drag.corner, drag.anchor);
+      case "side":
+        return "ew-resize";
       case "picture":
         return drag.corner ? cornerCursor(drag.corner, drag.anchor) : going ? "grabbing" : "grab";
       case "end":
@@ -530,6 +542,7 @@ export class SelectTool implements Tool {
       const box = boundsOf(selectedObjects(board.objects, selection), measure);
       return box && nearest(cornersOf(widen(box, FRAME_GAP, zoom)));
     }
+    if (drag.kind === "side") return textSides(board.objects, selection, measure, zoom)?.sides[drag.side] ?? null;
     if (drag.kind === "picture") return drag.corner && nearest(this.cropping.corners());
     const line = singleLine(board.objects, selection);
     if (!line) return null;
@@ -547,7 +560,7 @@ export class SelectTool implements Tool {
     if (this.ticked || this.onDot) return;
     // A double-click on a control point removes it (move-and-resize spec), but its handle is never
     // under a text (handles.ts).
-    if (this.removePointAt(p)) return;
+    if (this.removePointAt(p) || this.removeWidthAt(p)) return;
     // A text of a connector on top opens, also over a note or a shape (connector-text spec).
     const top = this.objectAt(p);
     const onText = top?.type === "connector" && labelAt(top, p, this.ctx.measure) ? top : null;
@@ -835,7 +848,21 @@ export class SelectTool implements Tool {
         last: p,
       };
     }
-    return null;
+    const side = this.sideAt(p);
+    return side && { kind: "side", start: p, original: side.text, side: side.side, box, targets: this.targetsFor([side.text]), moved: false };
+  }
+
+  /** The side of the selected text's frame that `p` is on, if any: its whole line can be taken. The
+   * corners go first. */
+  private sideAt(p: Point): { text: TextObject; side: TextSide } | null {
+    const { board, selection, measure } = this.ctx;
+    const zoom = this.ctx.view().zoom;
+    const found = textSides(board.objects, selection, measure, zoom);
+    if (!found) return null;
+    const { text, height, sides } = found;
+    const on = ({ x, y }: Point) => Math.abs(p.x - x) * zoom <= HANDLE_REACH && Math.abs(p.y - y) <= height / 2;
+    const side = on(sides.right) ? "right" : on(sides.left) ? "left" : null;
+    return side && { text, side };
   }
 
   /** The drag of the connector `id` from `start` that does not move it as a whole: its text slides or
@@ -890,6 +917,18 @@ export class SelectTool implements Tool {
     if (index < 0) return false;
     this.put([withPointRemoved(line, index)], false);
     this.recordChanges([line]);
+    return true;
+  }
+
+  /** Takes the width of the selected text away when `p` is on a side of its frame, as one step; false when it
+   * is on none. */
+  private removeWidthAt(p: Point): boolean {
+    const text = this.sideAt(p)?.text;
+    if (!text) return false;
+    if (text.w !== undefined) {
+      this.put([withTextWidth(text, null)]);
+      this.recordChanges([text]);
+    }
     return true;
   }
 
@@ -1011,6 +1050,19 @@ export class SelectTool implements Tool {
     this.put(drag.originals.map((o) => this.unbindOutside(resized(o))).map((o) => (o.type === "shape" ? grown(o, this.ctx.measure) : o)));
     this.showGuides(drag.originals, drag.targets);
     this.showHeld(drag.originals);
+  }
+
+  /** Moves the side of a text that `drag` holds to the pointer at `p`: the other side stays, and the lines
+   * wrap in between (move-and-resize spec, "The sides of a text"). */
+  private widenTo({ original, side, box, start, targets }: Extract<Drag, { kind: "side" }>, p: Point): void {
+    const right = box.x + box.w;
+    let x = (side === "left" ? box.x : right) + p.x - start.x;
+    if (!this.freely) ({ x } = snapCorner({ x, y: box.y + box.h / 2 }, targets, SNAP_REACH / this.ctx.view().zoom));
+    const w = textWidthOf(side === "left" ? right - x : x - box.x, original.size);
+    this.put([{ ...original, x: side === "left" ? right - w : original.x, w }]);
+    this.showGuides([original], targets);
+    // Only the side was lined up, so what the lines happen to share up and down does not show.
+    this.guides = this.guides.filter((g) => g.axis === "x");
   }
 
   private endTo(): void {

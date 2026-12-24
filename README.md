@@ -135,6 +135,11 @@ that is moved or resized, and lets go when the end is dragged off it or the line
 other objects but without it. Dragging a stuck line or arrow on its own bends it instead of
 moving it, so a slip of the mouse never tears it off.
 
+A text is as wide as its longest line until it gets a width: drag the left or right side of a single
+selected text, or type the width in the inspector. Its lines then wrap there, at the same text size,
+and the text grows downwards. A double-click on the side, or the button beside Width in the
+inspector, takes the width away again.
+
 Ctrl+G groups the selected objects and Ctrl+Shift+G takes a group apart; a group can hold groups.
 A click picks the whole group, a double-click goes into it to one of its objects, and Escape goes
 back out. Page Up brings the selection to the front and Page Down sends it to the back; with Shift

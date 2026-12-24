@@ -257,8 +257,10 @@ def box_of(obj: dict[str, Any]) -> tuple[float, float, float, float] | None:
     guess: only a browser measures text."""
     kind = obj.get("type")
     if kind == "text" and has_numbers(obj, "x y size") and isinstance(obj.get("text"), str):
-        lines = obj["text"].split("\n")
-        return obj["x"], obj["y"], max(map(len, lines)) * obj["size"] * 0.55, len(lines) * obj["size"] * 1.25
+        widths = [len(line) * obj["size"] * 0.55 for line in obj["text"].split("\n")]
+        w = obj["w"] if has_numbers(obj, "w") and obj["w"] > 0 else None
+        lines = sum(max(1, math.ceil(width / w)) for width in widths) if w else len(widths)
+        return obj["x"], obj["y"], w or max(widths), lines * obj["size"] * 1.25
     if has_numbers(obj, "x y w h"):
         return obj["x"], obj["y"], obj["w"], obj["h"]
     points = obj.get("points")

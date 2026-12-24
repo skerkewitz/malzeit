@@ -24,6 +24,7 @@
   import type { GroupId, StyleRow } from "./inspectorGroups.svelte";
   import TextSizeControl from "./TextSizeControl.svelte";
   import TextSizeMenu from "./TextSizeMenu.svelte";
+  import TextWidthControl from "./TextWidthControl.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, SYSTEM_FONT, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
@@ -130,6 +131,7 @@
     ...when(choice.texts && !ofTexts && !shape?.textColor, (): StyleRow[] => [{ group: "text", label: "Colour", control: follows, brief: followsBrief, says: following }]),
     ...when(shape?.text ?? choice.texts, (): StyleRow[] => [{ group: "text", label: "Size", control: textSizes, brief: sizeBrief, says: `size ${shownSize(size) || "mixed"}` }]),
     ...when(choice.font, (f): StyleRow[] => [{ group: "text", label: "Font", control: fonts, brief: fontBrief, says: f.value ? nameOf([...FONTS, SYSTEM_FONT], f.value) : "fonts mixed" }]),
+    ...when(choice.textWidth, (t): StyleRow[] => [{ group: "text", label: "Width", control: textWidths, says: t.value === "auto" ? "no width" : `text width ${shownSize(t.value) || "mixed"}` }]),
     ...when(shape?.text, (t): StyleRow[] => [
       { group: "text", label: "Align", control: aligns, brief: alignBrief, says: nameOf(ALIGNS, t.align) },
       { group: "text", label: "Fit", control: fits, brief: fitBrief, says: nameOf(FITS, t.fit) },
@@ -194,6 +196,8 @@
 
 {#snippet fonts()}<FontControl value={choice.font!.value} {onchange} {onpreview} />{/snippet}
 {#snippet fontBrief()}{const own = $derived(FONTS.find((f) => f.value === choice.font!.value))}{#if own}<span style:font-family={own.family}>Aa</span>{/if}{/snippet}
+
+{#snippet textWidths()}<TextWidthControl value={choice.textWidth!.value} onwidth={(textWidth) => onchange({ textWidth })} />{/snippet}
 
 {#snippet textLetter(now: string | null)}
   <span class={["letter", { mixed: now === null }]} style:--ink={now === AS_OUTLINE.value ? (choice.color ?? undefined) : swatchOf(now)}>A</span>

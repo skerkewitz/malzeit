@@ -288,3 +288,11 @@ to click. A PNG SHALL show it as the board does.
 #### Scenario: A table in an SVG
 - **WHEN** the user exports a note with a table of the header "a" and "b" and the row "1" and "2" as SVG
 - **THEN** the file holds the four texts, "a" and "b" in bold, and the grid, and no pipes
+
+### Requirement: Texts with a width in an export
+An exported PNG or SVG SHALL show a text with a width on the same lines as the board, and an export of the whole board
+SHALL reach to the edge of that width.
+
+#### Scenario: Export a wrapped caption
+- **WHEN** the board has only a text with a width that wraps into three lines, and the user exports it as SVG
+- **THEN** the SVG shows the same three lines one below the other

@@ -9,7 +9,7 @@ import { Groups } from "./groups";
 import { lookOf, withLook, type Look } from "./diagramLooks";
 import { definitionOf } from "./objects";
 import { cornersOf, grown, meaningOf, textSizeOf } from "./shapes";
-import { reconnected, recoloured, refilled, refonted, reoutlined, repapered, reradiused, retextSizedTo, rewidened, rewritten } from "./style";
+import { reconnected, recoloured, refilled, refonted, reoutlined, repapered, reradiused, retextSizedTo, retextWidened, rewidened, rewritten } from "./style";
 import type { Measure } from "./text";
 import type { BoardObject, DashStyle, HeadShape, MermaidObject, Route, TextFont } from "./types";
 
@@ -26,6 +26,8 @@ export interface CopiedStyle {
   fill?: string | null;
   corners?: readonly number[];
   textSize?: number;
+  /** The width of a text that has one. */
+  textWidth?: number;
   /** One of malzeit's fonts; null for the system's. */
   font?: TextFont | null;
   /** The colour of the text in a shape. */
@@ -72,6 +74,7 @@ const ATTRIBUTES: { [K in StyleAttribute]-?: Attribute<K> } = {
     of: (o) => (o.type === "text" ? o.size : o.type === "shape" ? textSizeOf(o) : o.type === "connector" ? connectorTextSize(o) : undefined),
     on: retextSizedTo,
   },
+  textWidth: { of: (o) => (o.type === "text" ? o.w : undefined), on: retextWidened },
   font: { of: (o) => (o.type === "note" || o.type === "shape" || o.type === "connector" || o.type === "text" ? (o.font ?? null) : undefined), on: refonted },
   textColor: { of: (o) => (o.type === "shape" ? (o.textColor ?? null) : undefined), on: rewritten },
   noteColor: { of: (o) => (o.type === "note" ? o.color : undefined), on: repapered },

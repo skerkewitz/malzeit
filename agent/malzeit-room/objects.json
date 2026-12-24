@@ -32,7 +32,7 @@
     },
     "text": {
       "needs": {"x": "number", "y": "number", "text": "text", "size": "above 0", "color": "colour line"},
-      "can": {"font": "word font", "markdown": "switch"},
+      "can": {"w": "above 0", "font": "word font", "markdown": "switch", "cutCode": "switch"},
       "defaults": {"color": "black", "size": 24, "font": "sans"}
     },
     "note": {
