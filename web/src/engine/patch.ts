@@ -25,7 +25,7 @@ const FIXED = new Set(["id", "type"]);
 /** Where an object is and how large: one property as far as changes meeting go, so that a
  * move or resize lands whole and two moves never mix into a place neither chose
  * (shared-board spec, "Both drag the same note"). */
-const GEOMETRY = ["x", "y", "w", "h", "x1", "y1", "x2", "y2", "start", "end", "size", "points"];
+const GEOMETRY = ["x", "y", "w", "h", "x1", "y1", "x2", "y2", "start", "end", "size", "points", "corners"];
 /** What a new place brings along: the frame the object was put into with it. */
 const PLACED = [...GEOMETRY, "frame"];
 
@@ -254,7 +254,8 @@ export function patchesOf(op: Op, base: readonly BoardEntry[]): Patch[] {
             const c = current as unknown as Props;
             for (const key of PLACED) {
               if (key in a) props[key] = a[key];
-              else if (key in c) props[key] = null;
+              // Someone else may have made it a polygon meanwhile, which is none without its corners.
+              else if (key in c && key !== "corners") props[key] = null;
             }
           }
           const patch: Patch = { set: after.id, props };
