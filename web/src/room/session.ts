@@ -197,6 +197,8 @@ export class RoomSession {
   private lastProgress = JSON.stringify(NO_PROGRESS);
   private lastPresence = "";
   private boardDirty = false;
+  /** The server confirmed a change of the user's, which is on the board already. */
+  private echoed = false;
   private othersDirty = false;
   private frame = 0;
   private readonly timer: ReturnType<typeof setInterval>;
@@ -531,6 +533,11 @@ export class RoomSession {
     if (m.from === this.client) {
       const at = this.pending.findIndex((c) => c.id === m.id);
       if (at >= 0) this.pending.splice(at, 1);
+      if (at === 0) {
+        this.echoed = true;
+        this.schedule();
+        return;
+      }
     } else {
       // Their change replaces what they showed while making it.
       const other = this.others.get(String(m.from));
@@ -571,11 +578,12 @@ export class RoomSession {
 
   private toEngine(): void {
     this.frame = 0;
-    if (this.boardDirty) {
-      this.boardDirty = false;
+    if (this.boardDirty || this.echoed) {
+      const changed = this.boardDirty;
+      this.boardDirty = this.echoed = false;
       const changedBy = this.changedBy;
       this.changedBy = new Map();
-      this.engine.receive(this.board(), changedBy);
+      this.engine.receive(this.board(), changedBy, changed);
     }
     if (this.othersDirty) {
       this.othersDirty = false;

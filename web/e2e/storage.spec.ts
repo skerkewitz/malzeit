@@ -1,5 +1,6 @@
 // board-storage.
 import { Board, expect, test, toolbar } from "./fixtures";
+import { save } from "./files";
 import { FORMAT_VERSION } from "../src/engine/format";
 
 async function note(board: Board, x: number, y: number, text: string): Promise<void> {
@@ -111,6 +112,42 @@ test("Two tabs: the board of the tab changed last is kept", async ({ board, page
   await board.writesDone();
   const c = await newTab(board);
   expect(await c.ids()).toEqual(bIds);
+});
+
+const nameField = (board: Board) => board.page.getByRole("textbox", { name: "Board name" });
+
+test("Save and rename in an older tab: the newer board stays kept with its own name, until the older one changes", async ({ board }) => {
+  await board.drag([[200, 400], [500, 400]]);
+  await board.kept();
+  const b = await newTab(board);
+  await b.press("r");
+  await b.drag([[200, 200], [300, 300]]);
+  await nameField(b).fill("newer");
+  await b.kept({ name: "newer", unsaved: true });
+  await save(board);
+  await board.writesDone();
+  await nameField(board).fill("older");
+  await board.writesDone();
+  await b.kept({ name: "newer", unsaved: true });
+  const c = await newTab(board);
+  expect(await c.ids()).toEqual(await b.ids());
+  await expect(nameField(c)).toHaveValue("newer");
+  // Its next change makes the older tab's board the kept one, with the name given there.
+  await nameField(board).blur();
+  await board.press("p");
+  await board.drag([[200, 600], [500, 600]]);
+  await board.kept({ name: "older", unsaved: true });
+});
+
+test("Rename in a tab with the same board: the name and the saved state are kept", async ({ board }) => {
+  await board.drag([[200, 400], [500, 400]]);
+  await board.kept();
+  const b = await newTab(board);
+  expect(await b.ids()).toEqual(await board.ids());
+  await nameField(board).fill("plan");
+  await board.kept({ name: "plan", unsaved: true });
+  await save(board);
+  await board.kept({ name: "plan", unsaved: false });
 });
 
 test("a kept board that cannot be read is ignored", { tag: "@regression" }, async ({ board, page }) => {

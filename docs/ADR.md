@@ -116,3 +116,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J34Q7W0 | [A change may be as large as a board, and a stream's bound leaves out its largest event](adr/6J34Q7W0-a-change-may-be-as-large-as-a-board-and-a-stream-s.md) | Accepted; amends ADR-6HPJB6KJ | 2026-12-24 |
 | ADR-6J34Q8J8 | [A refusal says why in a header, for programs](adr/6J34Q8J8-a-refusal-says-why-in-a-header-for-programs.md) | Accepted | 2026-12-24 |
 | ADR-6J34SAMD | [An end goes onto the nearest connection point of any object, and a recognised line as one drawn with the line tool](adr/6J34SAMD-an-end-goes-onto-the-nearest-connection-point-of.md) | Accepted; amends ADR-6HXW913W, ADR-6HYDBT6B | 2026-12-24 |
+| ADR-6J36864M | [A tab's name and saved state are kept only while its board is the one the browser keeps](adr/6J36864M-a-tab-s-name-and-saved-state-are-kept-only-while.md) | Accepted | 2026-12-24 |

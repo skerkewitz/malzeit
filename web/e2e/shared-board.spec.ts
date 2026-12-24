@@ -352,6 +352,23 @@ test.describe("opening a file in a room", () => {
     expect((await anna.objects()).map((o) => o.text)).toEqual(["one", "two"]);
   });
 
+  test("Unsaved for the others only: whoever opened the file has no unsaved changes until the board changes", async ({ people }) => {
+    const { stefan, anna } = await pair(people);
+    await stefan.press("p");
+    await stefan.drag([[200, 500], [300, 550]]);
+    await expect.poll(() => types(anna)).toEqual(["stroke"]);
+    await openFile(anna);
+    await anna.page.getByRole("button", { name: "Replace" }).click();
+    await expect.poll(() => types(stefan)).toEqual(["note", "note"]);
+    // Also once the server has confirmed the change.
+    await anna.synced();
+    await expect(anna.page).toHaveTitle(/^[^\u2022]+ \u00b7 malzeit$/);
+    await anna.roomKept({ unsaved: false });
+    await expect(stefan.page).toHaveTitle(/^\u2022 /);
+    await stefan.drag([[200, 600], [300, 650]]);
+    await expect(anna.page).toHaveTitle(/^\u2022 .+ \u00b7 malzeit$/);
+  });
+
   test("Cancel in a room: nothing changes", async ({ people }) => {
     const { stefan, anna } = await pair(people);
     await stefan.press("p");
