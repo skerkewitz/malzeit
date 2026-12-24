@@ -40,7 +40,7 @@ import { noteLayout } from "./note";
 import { shapeTextLayout } from "./shapes";
 import { MIN_STROKE_TARGET, snapBoxes } from "./snap";
 import type { LayoutGrid } from "./layoutGrid";
-import { DEFAULT_STYLE, headsFor, newTextIn, type ConnectorStyle, type Style } from "./style";
+import { DEFAULT_STYLE, headsFor, newTextOn, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { blockHeight } from "./textLayout";
 import { EraserTool } from "./tools/eraser";
@@ -64,6 +64,9 @@ import { shownHints, type ShownHint } from "./tools/keyHints";
 import { heldBy, NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
 import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, View } from "./types";
 
+/** What the tools that make objects with text make. */
+const MAKES: Partial<Record<ToolName, BoardObject["type"]>> = { text: "text", note: "note", shape: "shape", line: "connector", arrow: "connector" };
+
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
   return o.type === "shape" || o.type === "note" || o.type === "text" || o.type === "frame" || o.type === "connector";
@@ -73,8 +76,10 @@ export interface EngineState {
   tool: ToolName;
   color: string;
   width: number;
-  /** The size of new texts. */
+  /** The size of new texts, and of the text in new shapes and on new connectors. */
   textSize: number;
+  shapeTextSize: number;
+  connectorTextSize: number;
   /** The font of whatever is new and can hold text. */
   font: TextFont;
   /** The colour of new notes, and of the note that is open. */
@@ -221,8 +226,8 @@ export interface Engine {
   setFrame(ids: string[], changes: FrameChanges): void;
   setTool(tool: ToolName): void;
   /** Gives the selected objects the style of `changes` as one change, and new objects too, as
-   * far as they start with it (drawing-style spec, "Style applies to the selection"). With `ids`
-   * it changes only those objects, and new ones keep their style. */
+   * far as they start with it (drawing-style spec, "What new objects take over"). With `ids`
+   * it changes those objects in place of the selected ones. */
   applyStyle(changes: StyleChanges, ids?: string[]): void;
   /** Keeps the style of the objects `ids` for pasting it onto others, for as long as the page is
    * open; false when they have none in common, and then the one kept stays (copy-style spec). */
@@ -782,10 +787,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize, font } = style;
+    const { color, width, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font } = style;
     return {
       font,
       textSize,
+      shapeTextSize,
+      connectorTextSize,
       connectorKind,
       connector,
       tool: toolName,
@@ -997,18 +1004,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function applyStyle(changes: StyleChanges, ids?: string[]): void {
     layers.showAs(null);
-    const selected = selectedObjects();
-    const notes = selected.some((o) => o.type === "note");
-    const written = selected.some((o) => o.type === "shape" || o.type === "connector" || o.type === "text");
-    const forNotes = selection.size ? notes && !written : toolName === "note";
-    run(restyle(board.objects, ids ? new Set(ids) : selection, changes, measure));
-    if (ids) return;
-    const own = styleAfter(style, changes, forNotes);
-    // Markdown picked for notes and others together is for both kinds of new objects.
-    const next = notes && written ? styleAfter(own, changes, true) : own;
+    const wanted = ids ? new Set(ids) : selection;
+    const free = new Groups(board.objects).free(wanted);
+    const made = MAKES[toolName];
+    // What the pick is for: the objects that take it, or without any what the tool makes.
+    const of = new Set<BoardObject["type"]>(wanted.size ? board.objects.filter((o) => free.has(o.id)).map((o) => o.type) : made ? [made] : []);
+    run(restyle(board.objects, wanted, changes, measure));
+    const next = styleAfter(style, changes, of);
     // The colour, the Markdown switch and the font reach the open note also when new notes have them
     // already: the note may be another one.
-    if (next === style && !(forNotes && (changes.noteColor !== undefined || changes.markdown !== undefined || changes.font !== undefined))) return;
+    if (next === style && !(of.has("note") && (changes.noteColor !== undefined || changes.markdown !== undefined || changes.font !== undefined))) return;
     style = next;
     tool.styleChanged?.(changes);
     emitState();
@@ -1114,7 +1119,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function tidyUp(): number {
     if (gesture.kind === "tool") return 0;
     tool.finish?.();
-    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, (line) => stuckAsDrawn(context, line), newTextIn(style));
+    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, (line) => stuckAsDrawn(context, line), (type) => newTextOn(type, style));
     if (!op || op.kind !== "batch") return 0;
     commit(op);
     selection.clear();

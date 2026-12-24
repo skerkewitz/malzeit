@@ -70,7 +70,7 @@ test("A shape and an arrow together: one colour for outline and line, a style fo
 
 test("The groups of a tool: the shape tool's in the order of a shape's", async ({ board }) => {
   await board.press("r");
-  expect(await groups(board)).toEqual([SHAPE, ["Fill"], ["Outline", "Colour", "Width", "Style"], ["Text", "Font", "Format"]]);
+  expect(await groups(board)).toEqual([SHAPE, ["Fill"], ["Outline", "Colour", "Width", "Style"], ["Text", "Size", "Font", "Format"]]);
   await board.press("p");
   expect(await groups(board)).toEqual([["Line", "Colour", "Width"]]);
   await board.press("t");

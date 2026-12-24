@@ -217,7 +217,8 @@ The
 width is a track of ten stops from 1 to 24, with the exact width beside it: click or drag to a
 stop, hold Shift for any width in steps of 0.1, or turn the wheel over it, or type a width from 0.5
 to 50. One drag is one change. Text has a size of its own: 16, 24, 36, 64 or 96, or any from 4 to 400 typed into
-the field beside them. While the note tool is active,
+the field beside them. The last size picked for a text, for a shape and for a line or arrow is each kept for the next
+one of its kind. While the note tool is active,
 or only notes are selected, six note colours show instead (yellow, orange, pink, purple, blue,
 green), again with a button for all others; picking one while a note is open recolours that note. Below them, Markdown and Plain
 say whether a note reads its text as Markdown: bold, italic, strikethrough, inline code,
@@ -266,7 +267,7 @@ Duplicate, Edit text for a shape, note or text (and for each of the three texts 
 drawing order, Lock, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
 keep it open for its own objects while you select others. A dashed line shows what it belongs
-to. A pinned panel goes away when you unpin it (unpinning a bar closes its popovers too), pick a
+to. What you pick in a pinned bar also counts for the next object you draw. A pinned panel goes away when you unpin it (unpinning a bar closes its popovers too), pick a
 tool other than Select or Lasso, or its objects are deleted.
 
 `M` adds a Mermaid diagram under the pointer, a flowchart from "Start" to "End", and opens its

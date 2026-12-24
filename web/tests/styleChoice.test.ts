@@ -79,7 +79,7 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
 });
 
 describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
-  const style = { color: red, width: 6, textSize: 36, font: "serif", noteColor: "#a5d8ff", noteMarkdown: false, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" } } as const;
+  const style = { color: red, width: 6, textSize: 36, shapeTextSize: 64, connectorTextSize: 30, font: "serif", noteColor: "#a5d8ff", noteMarkdown: false, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" } } as const;
 
   it("gives a drawing tool its line colour and width", () => {
     expect(toolStyle({ tool: "pen", ...style })).toMatchObject({ kind: "line", color: red, width: 6 });
@@ -93,6 +93,12 @@ describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
   it("gives the note tool whether new notes read Markdown (formatted-text spec, 'Markdown switch')", () => {
     expect(toolStyle({ tool: "note", ...style }).markdown).toEqual({ on: false });
     expect(toolStyle({ tool: "note", ...style, noteMarkdown: true }).markdown).toEqual({ on: true });
+  });
+
+  it("gives each kind the size of its own text, and no fit or alignment for new shapes", () => {
+    expect(toolStyle({ tool: "shape", ...style })).toMatchObject({ texts: null, shape: { textSize: 64, text: null } });
+    for (const tool of ["line", "arrow"] as const) expect(toolStyle({ tool, ...style })).toMatchObject({ texts: { size: 30 }, shape: null });
+    expect(toolStyle({ tool: "pen", ...style }).texts).toBeNull();
   });
 
   it("gives the font to what can hold text", () => {
@@ -128,16 +134,16 @@ describe("connectors in the quick bar and the inspector (quick-bar and inspector
   });
 
   it("shows the style of new connectors for the connector tool", () => {
-    const style = { color: red, width: 3, textSize: 24, font: "sans", noteColor: "#ffec99", noteMarkdown: true, textMarkdown: false, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "none", dash: "dashed", route: "elbow" } } as const;
+    const style = { color: red, width: 3, textSize: 24, shapeTextSize: 24, connectorTextSize: 16, font: "sans", noteColor: "#ffec99", noteMarkdown: true, textMarkdown: false, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "none", dash: "dashed", route: "elbow" } } as const;
     expect(toolStyle({ tool: "line", ...style })).toMatchObject({ onlyConnectors: true, connector: { endHead: "none", dash: "dashed", route: "elbow" } });
     expect(toolStyle({ tool: "pen", ...style }).connector).toBeNull();
   });
 
   it("shows the size that shapes share with the texts and connectors selected with them", () => {
     const box: BoardObject = { id: "b", type: "shape", shape: "rect", x: 0, y: 0, w: 9, h: 9, color: red, width: 3 };
-    expect(objectsStyle([box, text]).shape?.text?.size).toBe(24);
-    expect(objectsStyle([box, { ...text, size: 64 }]).shape?.text?.size).toBeNull();
-    expect(objectsStyle([box, straight]).shape?.text?.size).toBeNull();
+    expect(objectsStyle([box, text]).shape?.textSize).toBe(24);
+    expect(objectsStyle([box, { ...text, size: 64 }]).shape?.textSize).toBeNull();
+    expect(objectsStyle([box, straight]).shape?.textSize).toBeNull();
   });
 
   it("shows the size and Markdown of connectors' texts, 16 without one of their own", () => {

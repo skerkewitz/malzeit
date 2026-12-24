@@ -46,9 +46,10 @@ export interface ShapeChoice {
   /** The fill: a colour, "none", or null when the shapes differ. */
   fill: string | null;
   outline: OutlineStyle | null;
-  /** Text size, fit and alignment, for shapes on the board only; new shapes always start at the defaults.
-   * The size is that of all texts selected with them, null when they differ. */
-  text: { size: number | null; fit: TextFit | null; align: TextAlign | null } | null;
+  /** The size of their text and of all texts selected with them, null when they differ. */
+  textSize: number | null;
+  /** Text fit and alignment, for shapes on the board only; new shapes always start at the defaults. */
+  text: { fit: TextFit | null; align: TextAlign | null } | null;
   /** The colour of the texts in the shapes, "outline" for that of the outline, null when they differ; no
    * entry when no shape has a text. */
   textColor: { value: string | null } | null;
@@ -114,7 +115,8 @@ function shapesChoice(shapes: ShapeObject[], sizes: number[]): ShapeChoice | nul
     kind: shared(shapes.map(entryOf)),
     fill: shared(shapes.map((s) => s.fill ?? "none")),
     outline: shared(shapes.map((s) => s.outline ?? "solid")),
-    text: { size: shared([...shapes.map((s) => s.textSize ?? DEFAULT_TEXT_SIZE), ...sizes]), fit: shared(shapes.map((s) => s.fit ?? "shrink")), align: shared(shapes.map((s) => s.textAlign ?? "center")) },
+    textSize: shared([...shapes.map((s) => s.textSize ?? DEFAULT_TEXT_SIZE), ...sizes]),
+    text: { fit: shared(shapes.map((s) => s.fit ?? "shrink")), align: shared(shapes.map((s) => s.textAlign ?? "center")) },
     textColor: written.length ? { value: shared(written.map((s) => s.textColor ?? "outline")) } : null,
     corners: rects.length ? [0, 1, 2, 3].map((i) => shared(rects.map((r) => cornersOf(r)[i]))) : null,
     cornersMean: rects.some((r) => meaningOf(r) !== null),
@@ -176,13 +178,13 @@ export function barStyle(objects: BoardObject[]): StyleChoice {
 }
 
 /** For new objects of the active tool: its line colour and width, the note colour for the note
- * tool, nothing for the tools that draw no styled objects; for the shape tool also its kind,
- * fill and outline. */
-export function toolStyle(state: Pick<EngineState, "tool" | "font" | "color" | "width" | "textSize" | "noteColor" | "noteMarkdown" | "textMarkdown" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
+ * tool, nothing for the tools that draw no styled objects; the size of their text; for the shape tool
+ * also its kind, fill and outline. */
+export function toolStyle(state: Pick<EngineState, "tool" | "font" | "color" | "width" | "textSize" | "shapeTextSize" | "connectorTextSize" | "noteColor" | "noteMarkdown" | "textMarkdown" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
   if (state.tool === "note") return { ...NOTHING, kind: "note", color: state.noteColor, markdown: { on: state.noteMarkdown }, font: { value: state.font } };
   if (!STYLED_TOOLS.has(state.tool)) return NOTHING;
-  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline: state.outline, text: null, textColor: null, corners: null, cornersMean: false, onlyRects: false } : null;
+  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline: state.outline, textSize: state.shapeTextSize, text: null, textColor: null, corners: null, cornersMean: false, onlyRects: false } : null;
   const connector = state.tool === "line" || state.tool === "arrow" ? { ...state.connector } : null;
   const text = state.tool === "text";
-  return { ...NOTHING, kind: "line", color: state.color, widths: !text, width: text ? null : state.width, texts: text ? { size: state.textSize } : null, markdown: text || shape || connector ? { on: state.textMarkdown } : null, font: text || shape || connector ? { value: state.font } : null, shape, onlyShapes: shape !== null, connector, lines: connector !== null || state.tool === "pen", onlyConnectors: connector !== null };
+  return { ...NOTHING, kind: "line", color: state.color, widths: !text, width: text ? null : state.width, texts: text ? { size: state.textSize } : connector ? { size: state.connectorTextSize } : null, markdown: text || shape || connector ? { on: state.textMarkdown } : null, font: text || shape || connector ? { value: state.font } : null, shape, onlyShapes: shape !== null, connector, lines: connector !== null || state.tool === "pen", onlyConnectors: connector !== null };
 }

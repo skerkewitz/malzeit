@@ -109,7 +109,8 @@ thin dashed line to the objects it belongs to, which follows the objects when th
 ### Requirement: Pin a panel to its objects
 The quick bar and each popover SHALL have a pin button at its right end that shows whether the
 panel is pinned. A pinned panel SHALL stay open where it is and stay tied to the objects it was
-opened for: it SHALL show and change those objects whatever is selected afterwards. Selecting
+opened for: it SHALL show and change those objects whatever is selected afterwards. A style picked in
+a pinned bar SHALL become the style for new objects as one from an unpinned bar does. Selecting
 other objects SHALL give them their own quick bar beside the pinned one.
 
 #### Scenario: Pinned details stay with the image
@@ -118,7 +119,7 @@ other objects SHALL give them their own quick bar beside the pinned one.
 
 #### Scenario: Change through a pinned bar
 - **WHEN** the user pins the quick bar of a rectangle, selects an ellipse, and picks red in the pinned bar
-- **THEN** the rectangle turns red and the ellipse keeps its colour
+- **THEN** the rectangle turns red, the ellipse keeps its colour, and the next object drawn is red
 
 ### Requirement: When a pinned panel goes away
 A pinned panel SHALL go away when the user unpins it, when the user picks a tool other than

@@ -122,20 +122,29 @@ export interface Style {
   shapeKind: ShapeEntry;
   connector: ConnectorStyle;
   connectorKind: "line" | "arrow";
-  /** The size of new texts. */
+  /** The size of new texts, and of the text in new shapes and on new connectors. */
   textSize: number;
+  shapeTextSize: number;
+  connectorTextSize: number;
   /** The font of whatever is new and can hold text. */
   font: TextFont;
 }
 
-/** How new text is set in `style`: what shapes, connectors and texts have in common. */
-export const newTextIn = ({ textMarkdown, font }: Style): NewText => ({ ...(textMarkdown && { markdown: true }), font });
 export interface NewText {
   markdown?: true;
   font?: TextFont;
 }
 
-export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, font: "sans", color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+/** How new text is set in `style`: what shapes, connectors and texts have in common. */
+export const newTextIn = ({ textMarkdown, font }: Style): NewText => ({ ...(textMarkdown && { markdown: true }), font });
+
+/** The same for the text in a new shape or on a new connector, with its size. */
+export function newTextOn(type: "shape" | "connector", style: Style): NewText & { textSize?: number } {
+  const [size, usual] = type === "shape" ? [style.shapeTextSize, DEFAULT_TEXT_SIZE] : [style.connectorTextSize, CONNECTOR_TEXT_SIZE];
+  return { ...newTextIn(style), ...(size !== usual && { textSize: size }) };
+}
+
+export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
 /** `object` with the line colour `color`; notes, diagrams, images and frames are left as they are,
  * and so is everything for what is no colour (drawing-style spec, "Style applies to the

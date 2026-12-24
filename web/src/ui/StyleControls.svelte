@@ -96,7 +96,7 @@
   let following = $derived(both ? "As the outline or line" : shape ? "As the outline" : "As the line");
   /** Beside the text colour of shapes, which leaves the other texts as they are, it says whose it means. */
   let followingToo = $derived(shape?.textColor ? `Other texts ${following.toLowerCase()}` : following);
-  let size = $derived(shape?.text ? shape.text.size : (choice.texts?.size ?? null));
+  let size = $derived(shape ? shape.textSize : (choice.texts?.size ?? null));
   let format = $derived(!choice.markdown || choice.markdown.on === null ? null : choice.markdown.on ? "markdown" : "plain");
   let code = $derived(!choice.wrapCode || choice.wrapCode.on === null ? null : choice.wrapCode.on ? "wrap" : "cut");
 
@@ -132,7 +132,7 @@
     ]),
     ...when(shape?.textColor, (t): StyleRow[] => [{ group: "text", label: "Colour", control: textColorsOfShapes, brief: textColorBrief, says: colorName(t.value) }]),
     ...when(choice.kind === "line" && choice.texts && !ofTexts, (): StyleRow[] => [{ group: "text", label: shape?.textColor ? "" : "Colour", control: follows, brief: followsBrief, says: followingToo }]),
-    ...when(shape?.text ?? choice.texts, (): StyleRow[] => [{ group: "text", label: "Size", control: textSizes, brief: sizeBrief, says: `size ${shownSize(size) || "mixed"}` }]),
+    ...when(shape ?? choice.texts, (): StyleRow[] => [{ group: "text", label: "Size", control: textSizes, brief: sizeBrief, says: `size ${shownSize(size) || "mixed"}` }]),
     ...when(choice.font, (f): StyleRow[] => [{ group: "text", label: "Font", control: fonts, brief: fontBrief, says: f.value ? nameOf([...FONTS, SYSTEM_FONT], f.value) : "fonts mixed" }]),
     ...when(choice.textWidth, (t): StyleRow[] => [{ group: "text", label: "Width", control: textWidths, says: t.value === "auto" ? "no width" : `text width ${shownSize(t.value) || "mixed"}` }]),
     ...when(shape?.text, (t): StyleRow[] => [

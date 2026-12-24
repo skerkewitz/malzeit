@@ -212,7 +212,7 @@ test("An arrow selected: the inspector shows colours, widths, heads, line styles
 test("The connector tool active: with Line, the inspector shows the style for new connectors, both heads none", async ({ board }) => {
   await board.press("l");
   await expect(board.widthField()).toHaveValue("3");
-  for (const name of ["Black", "Start: No head", "End: No head", "Solid", "Straight"]) {
+  for (const name of ["Black", "Start: No head", "End: No head", "Solid", "Straight", "Text size 16"]) {
     await expect(board.style(name)).toHaveAttribute("aria-pressed", "true");
   }
 });
