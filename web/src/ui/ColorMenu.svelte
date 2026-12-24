@@ -63,7 +63,8 @@
   let before: string | null = null;
   let panel: HTMLElement | undefined = $state();
   let now = $derived(draft ?? value);
-  let recent = $derived(recentColors().filter((c) => (opacity || c === opaque(c)) && !inPalette(c)));
+  /** The palette holds colours without an opacity, and stands for them with any. */
+  let recent = $derived(recentColors().filter((c) => (opacity || c === opaque(c)) && !inPalette(opaque(c))));
   /** The colour in use when the palette has none like it. */
   let own = $derived(isColor(now) && !inPalette(now) ? now : null);
 
@@ -77,7 +78,7 @@
       onpreview(null);
       return;
     }
-    if (!inPalette(color)) rememberColor(color);
+    if (!inPalette(opaque(color))) rememberColor(color);
     onpick(color);
   }
 

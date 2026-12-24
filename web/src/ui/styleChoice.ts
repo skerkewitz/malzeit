@@ -64,6 +64,7 @@ export interface ShapeChoice {
 /** What to offer: line colours with widths, note colours, or nothing; the colour and width that
  * look selected, null when there is none to show; and the shape controls when shapes take part. */
 export interface StyleChoice {
+  /** Which colours are offered. Without any the other settings are still those of the objects. */
   kind: "line" | "note" | null;
   color: string | null;
   /** Whether the notes, or the shapes, connectors and texts, read their text as Markdown, null when they
@@ -132,35 +133,31 @@ function codeChoice(objects: BoardObject[]): StyleChoice["wrapCode"] {
   return wraps.length ? { on: shared(wraps) } : null;
 }
 
-/** For objects on the board: line colours and widths when some take them and the others are
- * diagrams or images, which keep their look; note colours when all are notes; otherwise nothing.
- * With the colour and width the styled objects share, and what their shapes share. `find` looks up what
+/** For objects on the board: every setting that at least one of them has, with what those that have it
+ * share. Only the line colour and the width are left out, and the note colour with them, when notes are
+ * selected together with objects that take a line colour. `find` looks up what
  * connectors stick to; without it nothing is offered for their stuck ends. */
 export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefined): StyleChoice {
   if (objects.length === 0) return NOTHING;
   const boxes = objects.filter((o) => o.type === "shape" || o.type === "image" || o.type === "note");
-  const base: StyleChoice = { ...NOTHING, keepRatio: boxes.length ? { on: shared(boxes.map((o) => !!o.keepRatio)) } : null };
-  if (objects.every((o) => o.type === "note")) {
-    const notes = objects.filter((o) => o.type === "note");
-    return { ...base, kind: "note", color: shared(notes.map((o) => o.color)), markdown: { on: shared(notes.map((o) => !!o.markdown)) }, font: fontChoice(notes), wrapCode: codeChoice(notes) };
-  }
+  const notes = objects.filter((o) => o.type === "note");
   const styled = objects.filter((o) => definitionOf(o).look === "line");
-  if (styled.length === 0 || objects.some((o) => definitionOf(o).look === "paper")) return base;
   const shapes = objects.filter((o): o is ShapeObject => o.type === "shape");
   const lines = objects.filter((o): o is Lineish => o.type === "connector");
   const wide = styled.flatMap((o) => ("width" in o ? [o.width] : []));
   const texts = objects.flatMap((o) => (o.type === "text" ? [o.size] : o.type === "connector" ? [connectorTextSize(o)] : []));
   const textWidths = objects.flatMap((o) => (o.type === "text" ? [o.w ?? ("auto" as const)] : []));
-  const marked = objects.flatMap((o) => (o.type === "text" || o.type === "shape" || o.type === "connector" ? [!!o.markdown] : []));
+  const marked = objects.flatMap((o) => (o.type === "note" || o.type === "text" || o.type === "shape" || o.type === "connector" ? [!!o.markdown] : []));
+  const kind = notes.length === 0 ? (styled.length ? "line" : null) : styled.length ? null : "note";
   return {
-    ...base,
+    keepRatio: boxes.length ? { on: shared(boxes.map((o) => !!o.keepRatio)) } : null,
     connector: connectorsChoice(lines, find),
     lines: styled.some((o) => o.type === "connector" || o.type === "stroke"),
     onlyConnectors: lines.length === objects.length,
-    kind: "line",
-    color: shared(styled.map((o) => ("color" in o ? o.color : null))),
-    widths: wide.length > 0,
-    width: shared(wide),
+    kind,
+    color: kind === "note" ? shared(notes.map((o) => o.color)) : shared(styled.map((o) => ("color" in o ? o.color : null))),
+    widths: kind === "line" && wide.length > 0,
+    width: kind === "line" ? shared(wide) : null,
     texts: texts.length ? { size: shared(texts) } : null,
     textWidth: textWidths.length ? { value: shared(textWidths) } : null,
     markdown: marked.length ? { on: shared(marked) } : null,
@@ -169,6 +166,13 @@ export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefi
     shape: shapesChoice(shapes, texts),
     onlyShapes: shapes.length === objects.length,
   };
+}
+
+/** For the quick bar, which has the note colours for notes alone (quick-bar spec, "What the quick bar
+ * holds"). */
+export function barStyle(objects: BoardObject[]): StyleChoice {
+  const style = objectsStyle(objects);
+  return style.kind === "note" && objects.some((o) => o.type !== "note") ? { ...style, kind: null } : style;
 }
 
 /** For new objects of the active tool: its line colour and width, the note colour for the note

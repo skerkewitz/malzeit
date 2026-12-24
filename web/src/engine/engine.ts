@@ -984,10 +984,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function applyStyle(changes: StyleChanges, ids?: string[]): void {
     layers.showAs(null);
-    const forNotes = selection.size ? selectedObjects().every((o) => o.type === "note") : toolName === "note";
+    const selected = selectedObjects();
+    const notes = selected.some((o) => o.type === "note");
+    const written = selected.some((o) => o.type === "shape" || o.type === "connector" || o.type === "text");
+    const forNotes = selection.size ? notes && !written : toolName === "note";
     run(restyle(board.objects, ids ? new Set(ids) : selection, changes, measure));
     if (ids) return;
-    const next = styleAfter(style, changes, forNotes);
+    const own = styleAfter(style, changes, forNotes);
+    // Markdown picked for notes and others together is for both kinds of new objects.
+    const next = notes && written ? styleAfter(own, changes, true) : own;
     // The colour, the Markdown switch and the font reach the open note also when new notes have them
     // already: the note may be another one.
     if (next === style && !(forNotes && (changes.noteColor !== undefined || changes.markdown !== undefined || changes.font !== undefined))) return;
