@@ -18,7 +18,7 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 
 | Command | What it does |
 |---|---|
-| `room.py read [--type note] [--full]` | The people and the objects, the lowest first, as JSON. `--full` gives every point of the handwriting |
+| `room.py read [--type note] [--full] [--relative]` | The people and the objects, the lowest first, as JSON. `--full` gives every point of the handwriting, `--relative` places relative to the frame, see "Places in a frame" |
 | `room.py change <file or -> [--free]` | Adds, sets and removes objects, as one step. `-` reads standard input |
 | `room.py look [file] [--frame <name>] [--area X Y W H]` | Saves a picture of the board, of one frame or of an area, as a PNG and says where. Then open the file |
 | `room.py undo` | Takes back your last change, whole; again for the one before. What others changed since stays |
@@ -95,18 +95,39 @@ out. A mistake in the source shows only on the board:
 [{"add": {"type": "mermaid", "x": 0, "y": 0, "w": 900, "h": 400, "source": "stateDiagram-v2\n  direction LR\n  [*] --> Idle\n  Idle --> Drawing : press\n  Drawing --> Idle : release"}}]
 ```
 
-A frame that holds what is in it, a text, an elbow and a dashed curve:
+A frame that holds what is in it, a text, an elbow and a dashed curve. With `"relative": true` the places count from the
+frame's top left corner:
 
 ```json
 [
-  {"add": {"id": "lane", "type": "frame", "name": "Checkout", "x": 0, "y": 0, "w": 700, "h": 400}},
-  {"add": {"type": "text", "x": 40, "y": 30, "text": "Happy path", "size": 24, "color": "grey", "frame": "lane"}},
-  {"add": {"id": "pay", "type": "shape", "shape": "diamond", "meaning": "decision", "x": 40, "y": 120, "w": 180, "h": 120, "text": "Paid?", "frame": "lane"}},
-  {"add": {"id": "db", "type": "shape", "shape": "cylinder", "x": 460, "y": 240, "w": 140, "h": 120, "text": "Orders", "frame": "lane"}},
-  {"add": {"id": "todo", "type": "note", "x": 460, "y": 20, "w": 180, "h": 160, "text": "Refunds?", "color": "yellow", "frame": "lane"}},
+  {"add": {"id": "lane", "type": "frame", "name": "Checkout", "x": 1200, "y": 300, "w": 700, "h": 400}},
+  {"relative": true, "add": {"type": "text", "x": 40, "y": 30, "text": "Happy path", "size": 24, "color": "grey", "frame": "lane"}},
+  {"relative": true, "add": {"id": "pay", "type": "shape", "shape": "diamond", "meaning": "decision", "x": 40, "y": 120, "w": 180, "h": 120, "text": "Paid?", "frame": "lane"}},
+  {"relative": true, "add": {"id": "db", "type": "shape", "shape": "cylinder", "x": 460, "y": 240, "w": 140, "h": 120, "text": "Orders", "frame": "lane"}},
+  {"relative": true, "add": {"id": "todo", "type": "note", "x": 460, "y": 20, "w": 180, "h": 160, "text": "Refunds?", "color": "yellow", "frame": "lane"}},
   {"add": {"type": "connector", "start": {"id": "pay", "fx": 0.5, "fy": 1}, "end": "db", "route": "elbow", "endHead": "triangle", "text": "yes", "color": "green", "frame": "lane"}},
   {"add": {"type": "connector", "start": "pay", "end": "todo", "route": "curve", "dash": "dashed", "endHead": "arrow", "startText": "no", "frame": "lane"}}
 ]
+```
+
+### Places in a frame
+
+Let the tool do the sums: place what is in a frame relative to it, and move a frame by its own `x` and `y` alone.
+
+- `"relative": true` stands beside `add` or `set`, not among the properties. The places in that patch then count from the
+  top left corner of the frame the object is in after it: `x` and `y`, a connector's `x1 y1 x2 y2`, a stroke's `points`.
+  Patches with and without it can stand in one list. Add a new frame before what is relative to it. An object in no
+  frame has no relative place, and the list is refused.
+- Setting the `x` or `y` of a frame moves everything it holds along, through all levels and locked objects too. Do not
+  set those objects as well. One that gets a place of its own in the same list has that place. A new `w` or `h` moves
+  nothing.
+- `read --relative` gives the places as `"relative": true` takes them and marks each such object with `"relative": true`.
+  That mark goes beside `set` and is no property. Objects in no frame have no mark, and their place is the board's.
+
+This makes a frame 200 taller and moves the frame below it down with all it holds:
+
+```json
+[{"set": "f00d", "props": {"h": 500}}, {"set": "ca5e", "props": {"y": 700}}]
 ```
 
 ## The objects
@@ -153,13 +174,12 @@ A frame that holds what is in it, a text, an elbow and a dashed curve:
   such as a button in a screenshot, add `"exact": true`: `{"id": "shot", "fx": 0.3, "fy": 0.7, "exact": true}`. An end cannot stick to a connector or
   to handwriting.
 - An object is in a frame when its `frame` names it; lying on it is not enough. A frame can be in a larger
-  frame the same way. Moving a frame here does not move what it holds: set those objects as well,
-  and what the frames in it hold.
+  frame the same way. A frame that is moved takes along what it holds, see "Places in a frame".
 - The board does not draw the title of a frame that is in another one. Its `name` is still there to read, and
   people see it in the inspector. Put a text into the frame when it needs a heading.
 - Objects with the same name in `groups` are one group, such as `"groups": ["icon"]`.
-- A locked object cannot be changed, nor one grouped with it. Unlock it (`"locked": null`) only when the
-  user says so.
+- A locked object cannot be changed, nor one grouped with it, but it goes along when its frame is moved. Unlock it
+  (`"locked": null`) only when the user says so.
 - Text sizes are any number above 0. The people's controls offer 16, 24, 36, 64 and 96: 64 or 96 suit the heading of a
   whole area.
 - `font` is `sans` (which what you add gets), `serif`, `mono` or `hand`, a handwriting. An object without one is
