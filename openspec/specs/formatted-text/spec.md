@@ -20,8 +20,8 @@ as typed.
 - **THEN** the note shows "2 * 3" as typed
 
 ### Requirement: Headings and lists
-With Markdown on, a line starting with one to six `#` and a space SHALL be a heading,
-larger and bold the fewer `#` it has. A line starting with `-`, `*` or `+` and a space SHALL be a
+With Markdown on, a line starting with one to six `#` and a space SHALL be a heading
+in bold (see "The size of headings"). A line starting with `-`, `*` or `+` and a space SHALL be a
 bullet item, one starting with a number, `.` or `)` and a space a numbered item with that number,
 and an item starting with `[ ]` or `[x]` an empty or a ticked box. An item indented under another
 SHALL be one level deeper. Each typed line SHALL stay a line of its own.
@@ -239,8 +239,8 @@ NOT show.
 - **THEN** the note shows "a" and "# b" as a code block
 
 ### Requirement: The background of a code block
-A code block SHALL lie on one background as wide as the text's area, and in a text, whose lines do
-not wrap, as wide as its widest line. The background SHALL be a faint shade of what is below it, and solid
+A code block SHALL lie on one background as wide as the text's area, and in a text without
+a width as wide as its widest line. The background SHALL be a faint shade of what is below it, and solid
 for code in colours (see "Colours in a code block"). The code SHALL be aligned left also where the text is
 centred.
 
@@ -357,7 +357,7 @@ In a code block there SHALL be no table.
 Columns SHALL be as wide as their content. Where the table would be wider than the text's area, they SHALL be
 narrower in proportion, but as wide as their longest word where that is possible, and the text SHALL wrap in the
 cells. A text that shrinks to fit its object SHALL also shrink until the words of its tables fit their columns; a
-very long word MAY break. In a text, whose lines do not wrap, the cells SHALL NOT wrap.
+very long word MAY break. In a text without a width the cells SHALL NOT wrap.
 
 #### Scenario: A wide table in a note
 - **WHEN** a note of the usual size shows a table with a cell of many words
@@ -366,6 +366,10 @@ very long word MAY break. In a text, whose lines do not wrap, the cells SHALL NO
 #### Scenario: A wide table in a text
 - **WHEN** a text shows the same table
 - **THEN** each row is one line high, and the text's box is as wide as the table
+
+#### Scenario: A wide table in a text with a width
+- **WHEN** a text shows the same table and the user makes it narrower than the table
+- **THEN** the table is as wide as the text, and the cell's words are on several lines
 
 ### Requirement: Formatting keys in a table
 While an object with Markdown on is open for writing, the formatting keys SHALL mark each selected cell of a table
@@ -395,3 +399,11 @@ a click on a box SHALL NOT tick it.
 #### Scenario: A box in Zen Mode
 - **WHEN** a note shows an empty box and the user Ctrl+clicks it in Zen Mode
 - **THEN** the box stays empty
+
+### Requirement: The size of headings
+A heading with one, two or three `#` SHALL be larger than the text, the larger the fewer it has. One with four, five
+or six SHALL be as large as the text.
+
+#### Scenario: Small headings
+- **WHEN** the user writes "### Plan", "#### Rooms" and "today" on three lines of a new note and presses Escape
+- **THEN** "Plan" is larger than "today" and bold, and "Rooms" is bold and as large as "today"

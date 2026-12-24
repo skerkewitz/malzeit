@@ -36,6 +36,24 @@ test("Two ends of one arrow: both texts are kept and nobody is asked", async ({ 
   }
 });
 
+test("Stefan writes on an arrow: Anna sees it outlined in his colour until he is done", async ({ people }) => {
+  const { stefan, anna } = await pair(people);
+  const colour = (await stefan.room())!.you!.colour;
+  await open(stefan, 450);
+  await stefan.page.keyboard.type("reads");
+  // The left side of the outline, around the arrow from (300, 400).
+  const outlined = async () => {
+    const view = await anna.view();
+    const [x, y] = [(300 - view.x) * view.zoom, (400 - view.y) * view.zoom];
+    for (let dx = 2; dx <= 16; dx++) if ((await anna.seenAt(x - dx, y, 1)) === colour) return true;
+    return false;
+  };
+  await expect.poll(outlined).toBe(true);
+  await stefan.press("Escape");
+  await expect.poll(async () => (await anna.objects())[0]?.text).toBe("reads");
+  await expect.poll(outlined).toBe(false);
+});
+
 test("Both write on the same arrow: Stefan is asked, and his text replaces Anna's when he keeps it", async ({ people }) => {
   const { stefan, anna } = await pair(people);
   await open(stefan, 450);

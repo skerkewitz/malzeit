@@ -119,10 +119,10 @@ is then inside SHALL belong to it.
 - **THEN** the note belongs to the outer frame
 
 ### Requirement: Name a frame
-A double-click on a frame's title, Enter with one frame selected, and Rename in More SHALL open the
+A double-click on a frame's title or edge, Enter with one frame selected, and Rename in More SHALL open the
 name for writing where it stands. Enter, Escape and a click elsewhere SHALL finish it. An empty name
 SHALL leave the one it had. The inspector SHALL show the name of the one selected frame to edit, also of
-an inner frame, for which Enter and More SHALL NOT offer it, since the board does not draw it.
+an inner frame, for which a double-click, Enter and More SHALL NOT open it, since the board does not draw it.
 
 #### Scenario: Rename by double-click
 - **WHEN** the user double-clicks the title of a frame, types "Login" and presses Enter
@@ -139,6 +139,10 @@ an inner frame, for which Enter and More SHALL NOT offer it, since the board doe
 #### Scenario: Rename an inner frame
 - **WHEN** an inner frame is selected, the user presses Enter, and then writes "Till" into Name in the inspector and presses Enter
 - **THEN** no field opened on the board, and the frame is named "Till"
+
+#### Scenario: Rename at the edge
+- **WHEN** the user double-clicks the right edge of a frame, types "Login" and presses Enter
+- **THEN** the frame is named "Login"
 
 ### Requirement: Delete or remove a frame
 Deleting or cutting a frame SHALL take what it holds with it through all levels, but for what is locked,

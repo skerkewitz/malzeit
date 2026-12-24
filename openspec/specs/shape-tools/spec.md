@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Clean lines, arrows and shapes (rectangles, ellipses, diamonds, rounded boxes, cylinders and
-clouds): the parts sketches of ideas are made of, which a mouse cannot draw cleanly by hand.
+Clean lines, arrows and shapes (plain ones such as rectangles and clouds, those of flowcharts, and
+polygons): the parts sketches of ideas are made of, which a mouse cannot draw cleanly by hand.
 
 ## Requirements
 
@@ -72,7 +72,7 @@ connection point SHALL NOT be added either. With the polygon a click sets a corn
 - **THEN** nothing is added to the board
 
 ### Requirement: Six shapes
-The shape tool SHALL draw one of six shapes, each filling the box spanned by the drag: a
+Each of the six plain shapes of the shape tool SHALL fill the box spanned by the drag: a
 rectangle; an ellipse touching the box's four sides; a diamond with its corners at the middles of
 the box's sides; a rounded box, a rectangle whose corners start with a radius of 16 canvas units
 whatever its size; a cylinder, upright, with an elliptic top and bottom; and a cloud, a closed

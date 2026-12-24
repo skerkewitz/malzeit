@@ -33,9 +33,7 @@ while the menu at an arrow's end is open.
 - **THEN** the quick bar is above the rectangle's top dot and does not cover it
 
 ### Requirement: What the quick bar holds
-The quick bar SHALL hold the line colour and the width when the selection holds a stroke,
-connector or shape and otherwise only texts, diagrams and images; the line colour, the text
-size and the font for texts alone; the note colours for notes alone; Details and Crop (Reset while
+The quick bar SHALL hold what "Style in the quick bar" says; the note colours for notes alone; Details and Crop (Reset while
 cropping) for one image; Edit
 source for one Mermaid diagram; and Delete and More always. Width, Text size and Font SHALL be buttons
 that open their controls (see `drawing-style`). What they share SHALL look
@@ -467,7 +465,7 @@ place of the selection. See `selection` for what it adds.
 - **THEN** both rectangles and the arrow are selected, and the ellipse is not
 
 ### Requirement: Font in the quick bar
-For texts alone the quick bar SHALL have the button Font beside Text size, with two letters in the font the texts
+Beside Text size the quick bar SHALL have the button Font, with two letters in the font the texts
 share. It SHALL open the four fonts, each name in its own font (see `drawing-style`).
 
 #### Scenario: Font in the quick bar
@@ -485,3 +483,16 @@ bar SHALL show it as well.
 #### Scenario: The key of Crop
 - **WHEN** one image is selected and the user rests the pointer on Crop in its quick bar
 - **THEN** the tooltip shows Enter
+
+### Requirement: Style in the quick bar
+When the selection holds a stroke, connector or shape, the quick bar SHALL hold the line colour and the width. When it
+holds a text and none of these, the bar SHALL hold the line colour, the text size and the font. Diagrams, images and
+frames in the selection SHALL make no difference to this; with a note in it the bar SHALL hold none of these.
+
+#### Scenario: A text and an image
+- **WHEN** a red text and an image are selected
+- **THEN** the quick bar shows the line colour red, Text size, Font, Align, Delete and More, and no width
+
+#### Scenario: A frame and a shape
+- **WHEN** a frame and a red rectangle beside it are selected
+- **THEN** the quick bar shows the line colour red, the width, Align, Delete and More

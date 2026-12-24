@@ -108,7 +108,7 @@ selection is for things that stay open, such as an image's details.
 **Show the keys.** Every tool button shows its key, and the menus show the keys of their items.
 People learn the keys by seeing them, and in a call the hands are on the mouse most of the time,
 so a button is never only reachable by key. Every control has a tooltip with its name and its
-key, and with the current setting in a second line where that matters, such as the pen's colour
+key, unless it bears its name and there is nothing more to tell, as on Add grid, and with the current setting in a second line where that matters, such as the pen's colour
 and width; the key comes from the same place as the one in the menus. Tooltips are white like
 the panels: colour would look like a state.
 
@@ -344,7 +344,7 @@ Build it from the shared components in `web/src/ui/`, so that it behaves like th
 - `Dialog.svelte` is a modal dialog: its title, its opening and closing, and the answer Escape gives. An editor
   that leaves the page usable, as `SourceEditor.svelte`, is a `<dialog>` that is not modal: its keys are not the board's either.
 
-Every control gets a tooltip, never a `title`: `tip` on a `Button`, and `{@attach tooltip(…)}` from
+Every control but a button that says all in its text gets a tooltip, never a `title`: `tip` on a `Button`, and `{@attach tooltip(…)}` from
 `web/src/ui/tooltip.svelte.ts` on what is no button.
 Something on the board that does more than its object, such as a link in a note, gets the same
 tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link

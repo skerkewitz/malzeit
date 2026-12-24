@@ -270,6 +270,26 @@ test("Move the arrow with another object: selected with a note and moved, it sto
   expect(moved.end).toBeUndefined();
 });
 
+test("Resize the arrow with another object: selected with a note and resized, it stops sticking", async ({ board }) => {
+  const c = await connected(board);
+  expect(c).toMatchObject({ start: expect.anything(), end: expect.anything() });
+  await board.press("n");
+  await board.click(450, 600);
+  await board.press("Escape");
+  await board.press("v");
+  await board.click(450, 250);
+  await board.page.keyboard.down("Shift");
+  await board.click(450, 600);
+  await board.page.keyboard.up("Shift");
+  expect(await board.selection()).toHaveLength(2);
+  const box = (await board.selectionBox())!;
+  await board.drag([[box.x2 - 4, box.y2 - 4], [box.x2 + 60, box.y2 + 60]]);
+  const resized = await at(board, c.id);
+  expect(resized.x2 - resized.x1).toBeGreaterThan(c.x2 - c.x1);
+  expect(resized.start).toBeUndefined();
+  expect(resized.end).toBeUndefined();
+});
+
 // --- elbows (move-and-resize spec, "Shape an elbow by its segments"; ADR-6HS6GHSY) --------------
 
 /** Draws an elbow and selects it by a click at `on`. */
