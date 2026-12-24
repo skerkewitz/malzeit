@@ -26,8 +26,9 @@ None.
 
 ### Modified Capabilities
 
-- `room-agent`: five requirements are new, "How large a text is", "Warn of what probably looks wrong", "Short warnings, the
-  worst first", "Few warnings, and true ones" and "Try a change".
+- `room-agent`: six requirements are new, "How large a text is", "Warn of what probably looks wrong", "Short warnings, the
+  worst first", "Few warnings, and true ones", "Warn only of what a change made different" and
+  "Try a change".
 
 ## Impact
 

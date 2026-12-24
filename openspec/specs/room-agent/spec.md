@@ -412,8 +412,7 @@ SHALL be at most ten, the worst first, with the number of the rest. The agent SH
 ### Requirement: Few warnings, and true ones
 The tool SHALL leave out objects that lie inside another, objects of one group, handwriting, what is wrong by less than the error
 of its estimates, a text that a filled object keeps clear of the connector behind it, and what a change
-only recoloured. It SHALL not tell again what the change left as it was: objects that keep their places to each other, such as
-those in a frame that was moved, and the text of an object that was only moved. When an object covers another and something in it, or a group covers it with several parts, that SHALL be told once. A change on a board of 2000 objects
+only recoloured. When an object covers another and something in it, or a group covers it with several parts, that SHALL be told once. A change on a board of 2000 objects
 SHALL still be answered within a few seconds.
 
 #### Scenario: Labels on a background
@@ -424,13 +423,17 @@ SHALL still be answered within a few seconds.
 - **WHEN** the agent adds an icon of overlapping shapes in one group
 - **THEN** there is no warning
 
-#### Scenario: What a moved frame holds
-- **WHEN** the agent moves a frame that holds overlapping notes and shrunk text, so that it covers a corner of a box outside
-- **THEN** the only warning is that the frame and the box partly cover each other
-
 #### Scenario: A large board
 - **WHEN** the agent adds a box that covers another one on a board of 2000 objects
 - **THEN** the answer has that one warning, within a few seconds
+
+### Requirement: Warn only of what a change made different
+The tool SHALL not warn again of what the change left as it was: objects that keep their places to each other, such as
+those in a frame that was moved, and the text of an object that was only moved.
+
+#### Scenario: What a moved frame holds
+- **WHEN** the agent moves a frame that holds overlapping notes and shrunk text, so that it covers a corner of a box outside
+- **THEN** the only warning is that the frame and the box partly cover each other
 
 ### Requirement: Try a change
 On request, the tool SHALL take a list of changes, check it as for a change, and say how large its texts would be and what it
