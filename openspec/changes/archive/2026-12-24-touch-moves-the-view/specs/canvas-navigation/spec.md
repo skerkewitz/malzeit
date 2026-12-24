@@ -20,7 +20,7 @@ does (see `presence`).
 
 ### Requirement: Fingers do not change the board
 A finger SHALL NOT draw, select, move, write, erase, tick a box or open anything on the canvas, whatever tool is
-active, and neither SHALL a tap or a double tap. The mouse and a pen SHALL work as before on the same device.
+active, and neither SHALL a tap or a double tap. The others in a room SHALL NOT see a finger as a pointer (see `presence`). The mouse and a pen SHALL work as before on the same device.
 
 #### Scenario: Tap an object
 - **WHEN** Select is active and the user taps a sticky note, and then taps it twice

@@ -244,10 +244,14 @@
 
   // --- the pointer ---------------------------------------------------------------------------------
 
+  /** Whether the last press on a node was a finger's; a double click does not say what made it. */
+  let byFinger = false;
+
   function onDown(e: PointerEvent, i: number): void {
     e.preventDefault();
-    if (e.button === 1) {
-      // The middle button pans, also from a node.
+    byFinger = e.pointerType === "touch";
+    if (e.button === 1 || byFinger) {
+      // The middle button and fingers move the view, also from a node.
       [...board.querySelectorAll("canvas")].at(-1)?.dispatchEvent(new PointerEvent(e.type, e));
       return;
     }
@@ -395,7 +399,9 @@
         onpointermove={onMove}
         onpointerup={onUp}
         onpointercancel={() => (drag = null)}
-        ondblclick={() => startRename(nodes[selected].label)}
+        ondblclick={() => {
+          if (!byFinger) startRename(nodes[selected].label);
+        }}
         oncontextmenu={(e) => e.preventDefault()}
       ></div>
     {/if}

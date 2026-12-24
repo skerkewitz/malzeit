@@ -50,4 +50,11 @@
     border-radius: 6px;
     font: inherit;
   }
+
+  /* An iPhone zooms the page into a field with smaller text, and leaves it so. */
+  @media (pointer: coarse) {
+    input {
+      font-size: 16px;
+    }
+  }
 </style>

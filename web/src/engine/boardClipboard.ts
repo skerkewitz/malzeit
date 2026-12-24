@@ -28,6 +28,8 @@ export interface BoardClipboardContext {
   style(): Style;
   /** Whether a drag is in progress, during which nothing is copied or pasted. */
   dragging(): boolean;
+  /** Whether the board is only looked at, and takes nothing pasted. */
+  viewOnly(): boolean;
   finishWriting(): void;
   /** Brings what is being typed into a diagram's source to the board. */
   takeTyped(): void;
@@ -111,7 +113,7 @@ export function createBoardClipboard(context: BoardClipboardContext): BoardClipb
 
   function onPaste(e: ClipboardEvent): void {
     // A field takes the paste itself (spec: "Paste while writing").
-    if (notForBoard(e.target) || !e.clipboardData || context.dragging()) return;
+    if (notForBoard(e.target) || !e.clipboardData || context.dragging() || context.viewOnly()) return;
     const [x, y] = context.placeFor();
     const content = fromHtml(e.clipboardData.getData("text/html"));
     if (content) {
