@@ -21,7 +21,7 @@
 
 ## 4. Together
 
-- [ ] 4.1 `python3 dev/verify.py` passes
+- [x] 4.1 `python3 dev/verify.py` passes
 
 ## Workflow follow-up
 
