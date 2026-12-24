@@ -7,7 +7,7 @@ finds out again each time.
   selection, the view, the people in the room, the pictures, and how the formatted text of a
   Markdown note, shape or text is laid out (`formattedText`: its place, lines, runs, fonts, what each run of code is, markers
   and links, as the tests read no glyphs; `noteLayout` gives a note's layout alone), and where the texts
-  of a connector lie (`connectorLabels`), and Mermaid's drawing of a diagram (`drawing`)
+  of a connector lie (`connectorLabels`), at which size a text is set and how much room it takes (`textSize`), and Mermaid's drawing of a diagram (`drawing`)
   and whether it is the one of its present source (`diagramSettled`; until then the earlier one shows).
   `src/ui/App.svelte` sets that
   hook only when the address has `?test` (look for `params.has("test")`). `e2e/fixtures.ts`

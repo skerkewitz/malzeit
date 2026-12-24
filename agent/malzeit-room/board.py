@@ -184,7 +184,7 @@ def _held_box(end: Any, held: dict[str, Object]) -> Box | None:
 def place_ends(line: Object, held: dict[str, Object]) -> Object:
     """`line` with each end that sticks to one of `held` where it belongs. An end given without a
     place goes to the middle of the side that faces the other end. Every browser puts bound ends
-    in their place as well (ADR-6HRMMRE9), so where a text's box is only a guess, no harm is done."""
+    in their place as well (ADR-6HRMMRE9), so where a text's box is only an estimate, no harm is done."""
     line = dict(line)
     boxes = {end: _held_box(line.get(end), held) for end in ("start", "end")}
 
