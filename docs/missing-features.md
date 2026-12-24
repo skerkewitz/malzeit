@@ -29,6 +29,7 @@ certain.
 | Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with nine heads; straight and curved run through control points added by dragging a segment's handle, elbows go round things by dragging their segments |
 | Shape recognition | Yes | Not known | No | **Yes: live, and tidy-up afterwards** |
 | Eraser | Yes | Yes | Yes | Yes, whole objects |
+| Keys that change the present action, shown while it goes on | Not known | Not known | Yes, a line of hints | Yes: a line at the bottom centre with only the keys that do something then, the held one highlighted; can be switched off |
 | Mermaid | Through apps or AI | Through plugins | One-way conversion into shapes | **Live block, source stays editable** |
 | Sticky notes | Yes | Yes | No real notes | Yes, with Markdown: bold, italic, strikethrough, code, code blocks, tables, headings, lists and checklists, and keys for bold, italic and the next list item while writing |
 | Pasted pictures | Yes | Yes | Yes | Yes: Fill, Fit and Crop, cropped on the board |

@@ -17,6 +17,7 @@
     type Area,
     type BoardEntry,
     type EngineState,
+    type ShownHint,
     type TextConflict,
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
@@ -50,7 +51,7 @@
   import { leftOutText } from "./leftOut";
   import { loadPenSettings } from "./penSettings";
   import { loadPictureSettings } from "./pictureSettings";
-  import { loadKeepFirst, loadKeepTool, loadSnapToObjects, saveKeepFirst, saveKeepTool, saveSnapToObjects } from "./switches";
+  import { loadKeepFirst, loadKeepTool, loadKeyHints, loadSnapToObjects, saveKeepFirst, saveKeepTool, saveKeyHints, saveSnapToObjects } from "./switches";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
@@ -59,7 +60,8 @@
   import MainMenu from "./MainMenu.svelte";
   import { nextZoom } from "./zoomSteps";
   import { tipAt } from "./tooltip.svelte";
-  import { KEYS, keyLabel } from "./keys";
+  import { HINT_KEYS, KEYS, keyLabel } from "./keys";
+  import KeyLine from "./KeyLine.svelte";
 
   let board: HTMLDivElement | undefined = $state();
   let engine: Engine | undefined = $state();
@@ -72,6 +74,13 @@
     engine?.setRecognition({ on: recognizing });
     saveRecognizing(recognizing);
   }
+  // The keys of what the user is doing now (key-hints spec), and whether they show.
+  let hints: ShownHint[] = $state.raw([]);
+  let keyHints = $state(loadKeyHints());
+  /** Whether the last press was a finger's, which has no keys. */
+  let byTouch = $state(false);
+  const shownHints = $derived(byTouch ? [] : hints.filter((h) => keyHints || h.always).map((h) => ({ ...h, keys: h.keys.map((key) => HINT_KEYS[key]) })));
+
   let zoom = $state(1);
 
   /** Zooms to the next step out or in, around the middle of the board, as the wheel does. */
@@ -605,6 +614,7 @@
       const { target } = hover;
       tipAt(hover.rect, target.kind === "link" ? { label: "Open link", key, detail: target.href } : { label: target.checked ? "Untick" : "Tick", key });
     });
+    const stopHints = created.onKeyHints((next) => (hints = next));
     const stopConflicts = created.onTextConflict((next) => (conflict = next));
     const stopMessages = created.onMessage((text) => (message = text));
     const stopBoard = created.onBoardChange(() => {
@@ -646,6 +656,7 @@
       stopBoard();
       stopEditor();
       stopTargets();
+      stopHints();
       tipAt(null);
       stopConflicts();
       stopMessages();
@@ -659,7 +670,10 @@
     closeTypesOnKey(e);
     onKeyDown(e);
   }}
-  onpointerdowncapture={closeTypesOnPress}
+  onpointerdowncapture={(e) => {
+    byTouch = e.pointerType === "touch";
+    closeTypesOnPress(e);
+  }}
   ondragover={onDragOver}
   ondragleave={onDragLeave}
   ondrop={onDrop}
@@ -670,6 +684,8 @@
 <!-- The board, with its menu, tool bar, zoom and quick bar, takes the window beside the inspector. -->
 <div class="stage" style:right="{collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
   <div class="board" bind:this={board}></div>
+  <!-- Before the controls, so that they lie over it. -->
+  {#if shownHints.length}<KeyLine label="Keys" hints={shownHints} />{/if}
   {#if engine}
     {#if mindmap && board}
       {const { id, start } = $derived(mindmap)}
@@ -704,6 +720,11 @@
       onexport={openExport}
       onlegend={insertLegend}
       onmeanings={openMeanings}
+      {keyHints}
+      onkeyhints={(on) => {
+        keyHints = on;
+        saveKeyHints(on);
+      }}
       onnew={() => void startNew()}
       onrename={rename}
     />
