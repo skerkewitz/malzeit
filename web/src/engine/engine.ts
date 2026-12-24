@@ -35,7 +35,7 @@ import { Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
-import { Selection } from "./selection";
+import { Selection, type KeptSelection } from "./selection";
 import { noteLayout } from "./note";
 import { shapeTextLayout } from "./shapes";
 import { MIN_STROKE_TARGET, snapBoxes } from "./snap";
@@ -60,7 +60,7 @@ import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
-import { shownHints, type ShownHint } from "./tools/keyHints";
+import { givingUp, shownHints, type KeyHint, type ShownHint } from "./tools/keyHints";
 import { heldBy, NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
 import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, View } from "./types";
 
@@ -482,6 +482,19 @@ type Gesture =
   | { kind: "pan"; pointerId: number; lastX: number; lastY: number; link?: { href: string; at: ScreenPoint } | undefined }
   | FingerGesture;
 
+/** What Escape goes back to when it gives up a drag. */
+interface Press {
+  /** Where the pointer went down, in screen pixels, and whether it `moved` past a click since. */
+  at: ScreenPoint;
+  moved: boolean;
+  /** The selection before the press, or null when what the press did to it stays. */
+  selection: KeptSelection | null;
+  /** The objects that work in progress besides the drag shows changed: cropping, or the edit of a source. */
+  live: readonly BoardObject[];
+  /** The view before the user moved it during the drag, or null while they have not. */
+  view: View | null;
+}
+
 /** One or two fingers on the canvas, which move the view (ADR-6J0Z7ER7). */
 interface FingerGesture {
   kind: "fingers";
@@ -525,6 +538,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
   let gesture: Gesture = { kind: "none" };
+  let press: Press = { at: [0, 0], moved: false, selection: null, live: [], view: null };
   /** Whether the board is only looked at (setViewOnly). */
   let viewOnly = false;
   /** Whether Ctrl+click opens links while it is. */
@@ -784,9 +798,18 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool.move([{ x, y }], { shiftKey: held.shift, ctrlKey: held.ctrl, metaKey: false });
   }
 
+  /** The keys that change what is going on now. A press that has not moved is not a drag yet: a click would
+   * only make the line flash. */
+  function keyHints(): readonly KeyHint[] {
+    const own = tool.hints?.() ?? [];
+    if (viewOnly || !press.moved) return own;
+    if (gesture.kind === "pan") return givingUp(own.filter((hint) => hint.keys.includes("escape")));
+    return gesture.kind === "tool" && (tool.givesUp?.() ?? true) ? givingUp(own) : own;
+  }
+
   /** Tells which keys change what is going on now, when they are others than before. */
   function tellHints(): void {
-    const hints = shownHints(tool.hints?.() ?? [], held);
+    const hints = shownHints(keyHints(), held);
     const now = JSON.stringify(hints);
     if (now === toldHints) return;
     toldHints = now;
@@ -1428,6 +1451,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   // --- the view -----------------------------------------------------------------------
 
   function setView(next: View, byUser = false): void {
+    if (byUser && gesture.kind !== "none") press.view ??= view;
     view = next;
     sceneChanged();
     liveChanged();
@@ -1447,6 +1471,43 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return { x, y };
   }
 
+  /** A drag starts at `at`, which Escape can give up. */
+  function pressedAt(at: ScreenPoint, before: KeptSelection | null = null): void {
+    press = { at, moved: false, selection: before, live: [], view: null };
+  }
+
+  /** Whether the pointer at `at` is past a click by now, which makes the press a drag. */
+  function noteMoved(at: ScreenPoint): void {
+    if (press.moved || Math.hypot(at[0] - press.at[0], at[1] - press.at[1]) < CLICK_DISTANCE) return;
+    press.moved = true;
+    tellHints();
+  }
+
+  /** Escape during a drag: the board, the selection and the view are as at the press, but for what others
+   * changed since, and nothing is recorded. What the press itself ended, such as writing, stays ended. The
+   * button may still be down; what it does until it comes up is ignored. In Zen Mode, which opens links, only the
+   * view can have changed; the viewing page takes no notice of the key. False without a drag. */
+  function giveUpDrag(): boolean {
+    if (gesture.kind === "none" || (viewOnly && !linksOpen)) return false;
+    const { kind } = gesture;
+    gesture = { kind: "none" };
+    if (kind === "tool") {
+      if (tool.giveUp) tool.giveUp();
+      else tool.cancel();
+      board.reset(idle() ? [] : press.live);
+      if (press.selection) selection.restore(press.selection);
+      boardChanged();
+    }
+    if (press.view) setView(press.view, true);
+    // The next press is the first of a double-click.
+    pressed = [null, null];
+    hoverAgain();
+    // As after every drag (onPointerUp).
+    liveChanged();
+    arrivals.dragEnded();
+    return true;
+  }
+
   /** Goes on from where the fingers and the view are now, after a finger came or went. */
   function fingersFromHere(fingers: FingerGesture): void {
     for (const finger of fingers.at.values()) finger.before = finger.now;
@@ -1455,7 +1516,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** A finger on the canvas; a third one, and one that comes while the mouse or a pen drags, does nothing. */
   function onFingerDown(e: PointerEvent): void {
-    if (gesture.kind === "none") gesture = { kind: "fingers", at: new Map(), from: view, shown: view };
+    if (gesture.kind === "none") {
+      gesture = { kind: "fingers", at: new Map(), from: view, shown: view };
+      pressedAt(screenPoint(e));
+    }
     if (gesture.kind !== "fingers" || gesture.at.size === 2) return;
     context.targetHovered(null);
     canvas.setPointerCapture(e.pointerId);
@@ -1506,6 +1570,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const [sx, sy] = screenPoint(e);
       const href = e.button === 0 ? linkToOpen([sx, sy], heldBy(e)) : null;
       gesture = { kind: "pan", pointerId: e.pointerId, lastX: sx, lastY: sy, link: href === null ? undefined : { href, at: [sx, sy] } };
+      pressedAt([sx, sy]);
       updateCursor();
       return;
     }
@@ -1515,7 +1580,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // It can differ from what the keys told, which may have gone to a field.
     held = heldBy(e);
     pressed = [pressed[1], tool];
+    // A press beside the menu at the end of a new connector adds and selects that, which stays.
+    const choosing = tool instanceof SelectTool && tool.connectingAt() !== null;
+    pressedAt([x, y], choosing ? null : selection.kept());
     tool.down(canvasPoint(e), e);
+    if (edit.id !== null || (tool instanceof SelectTool && tool.croppingId() !== null)) press.live = board.live().objects;
     updateCursor();
   }
 
@@ -1537,10 +1606,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const dy = sy - gesture.lastY;
       gesture.lastX = sx;
       gesture.lastY = sy;
+      noteMoved([sx, sy]);
       setView(panBy(view, dx, dy), true);
       return;
     }
     [gesture.x, gesture.y] = screenPoint(e);
+    noteMoved([gesture.x, gesture.y]);
     // Coalesced events hold the positions the browser merged into this one event.
     const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
     tool.move((events.length ? events : [e]).map(canvasPoint), e);
@@ -1675,6 +1746,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       endCrop,
       nudge,
       endNudge,
+      giveUpDrag,
     },
   });
 

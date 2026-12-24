@@ -65,6 +65,8 @@ selection.
 
 While you draw, move or resize something, a line at the bottom centre names the keys that change it, such as Shift for an
 arrow in steps of 45°, and highlights the one you hold. It shows only keys that do something at that moment, and none with touch.
+Escape gives up any drag while the button is still down: the board, the selection and the view are as before, what the eraser took
+comes back, and a pen stroke is dropped ([ADR-6J3F77ZY](docs/adr/6J3F77ZY-escape-gives-up-every-drag-and-everything-it.md)).
 Key hints in the menu at the top left switches it off, and the browser remembers it; cropping shows its keys in any case.
 
 To show a board in a call, press `Z` or click the button at the far bottom left. Zen Mode hides all controls and leaves only the board, over

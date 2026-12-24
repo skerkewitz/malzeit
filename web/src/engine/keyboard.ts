@@ -60,6 +60,8 @@ export interface KeyCommands {
   /** Moves the selection by (dx, dy), as a part of the run that `endNudge` ends; false when nothing can move. */
   nudge(dx: number, dy: number): false | void;
   endNudge(): void;
+  /** Gives up the drag in progress; false when there is none. */
+  giveUpDrag(): boolean;
 }
 
 export interface KeyboardContext {
@@ -252,6 +254,19 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
   /** The board took the last press of Enter. */
   let enterTaken = false;
 
+  /** The last press of Escape gave a drag up. */
+  let escapeTaken = false;
+
+  /** Escape gives up a drag wherever the focus is, such as in the source editor beside the diagram that is
+   * dragged, and does nothing else, also while it stays down (giving-up spec). */
+  function onEscapeFirst(e: KeyboardEvent): void {
+    if (e.key !== "Escape") return;
+    if (!e.repeat) escapeTaken = !(e.target instanceof Element && e.target.closest("dialog:modal")) && board.giveUpDrag();
+    if (!escapeTaken) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+
   /** While Enter is held after the board took it, its repeats do not reach what it opened, such as a field or
    * an editor (selection spec, "Enter to write"). */
   function onKeyFirst(e: KeyboardEvent): void {
@@ -282,6 +297,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
 
   window.addEventListener("keydown", onOtherKey, true);
   window.addEventListener("pointerdown", endRun, true);
+  window.addEventListener("keydown", onEscapeFirst, true);
   window.addEventListener("keydown", onKeyFirst, true);
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
@@ -294,6 +310,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
       clearTimeout(pause);
       window.removeEventListener("keydown", onOtherKey, true);
       window.removeEventListener("pointerdown", endRun, true);
+      window.removeEventListener("keydown", onEscapeFirst, true);
       window.removeEventListener("keydown", onKeyFirst, true);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);

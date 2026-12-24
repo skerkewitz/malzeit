@@ -98,6 +98,21 @@ describe("PenTool", () => {
     expect(ctx.board.objects.map((o) => o.type)).toEqual(["stroke"]);
   });
 
+  it("drops a stroke that is given up, and the next one can still be the head of the line before it", () => {
+    const ctx = recognising(fakeToolContext());
+    const pen = new PenTool(ctx);
+    drag(pen, along([0, 0], [200, 0]));
+    const line = ctx.ids();
+    pen.down({ x: 0, y: 100 });
+    pen.move(along([0, 100], [200, 100]).slice(1));
+    pen.giveUp();
+    pen.up();
+    expect(pen.previewObjects()).toEqual([]);
+    expect(ctx.ids()).toEqual(line);
+    drag(pen, along([170, -20], [200, 0], [170, 20]));
+    expect(ctx.board.objects).toMatchObject([{ type: "connector", endHead: "arrow" }]);
+  });
+
   it("turns a closed loop into a rectangle", () => {
     const ctx = recognising(fakeToolContext());
     drag(new PenTool(ctx), along([0, 0], [200, 0], [200, 120], [0, 120], [0, 0]));

@@ -136,6 +136,12 @@ export interface Tool {
   up(p: Point, e: PointerEvent): void;
   /** The drag ended without a release, such as a lost pointer. */
   cancel(): void;
+  /** Escape gave the drag up: forgets it, and records nothing. The engine then puts the board, the selection
+   * and the view back as they were at the press. Without it `cancel` does that. */
+  giveUp?(): void;
+  /** Whether giving up the present drag makes a difference, so that the line with the keys names Escape;
+   * without it every drag does. */
+  givesUp?(): boolean;
   /** Draws what the tool is making on the live layer, in canvas units. */
   preview(ctx: CanvasRenderingContext2D): void;
   /** What the tool is making that is not on the board yet, such as a stroke being drawn, for

@@ -7,7 +7,7 @@ import { DEFAULT_STYLE, type Style } from "../src/engine/style";
 import { MAX_CORNERS } from "../src/engine/polygon";
 import { bindTo } from "../src/engine/connectors";
 import { EraserTool } from "../src/engine/tools/eraser";
-import { shownHints, type HintKey } from "../src/engine/tools/keyHints";
+import { givingUp, shownHints, type HintKey } from "../src/engine/tools/keyHints";
 import { NoteTool } from "../src/engine/tools/note";
 import { PenTool } from "../src/engine/tools/pen";
 import { SelectTool } from "../src/engine/tools/select";
@@ -231,6 +231,23 @@ describe("the keys while cropping", () => {
     crop.up(at(150, 140), pointer());
     crop.endCrop();
     expect(crop.hints()).toEqual([]);
+  });
+});
+
+describe("Escape during a drag", () => {
+  it("comes last, in place of what else Escape does, and always where that shows always", () => {
+    const shift = { keys: ["shift"], does: "a" } as const;
+    expect(givingUp([shift])).toEqual([shift, { keys: ["escape"], does: "give up" }]);
+    expect(givingUp([{ keys: ["enter", "escape"], does: "finish", always: true }, shift])).toEqual([shift, { keys: ["escape"], does: "give up", always: true }]);
+  });
+
+  it("is not named for a press that only added to the selection", () => {
+    const { tool } = start({ objects: [target], tool: select, from: at(0, 0), to: [], names: [] });
+    tool.down(at(300, 350), pointer({ shiftKey: true }));
+    expect(tool.givesUp!()).toBe(false);
+    tool.up(at(300, 350), pointer());
+    tool.down(at(300, 350), pointer());
+    expect(tool.givesUp!()).toBe(true);
   });
 });
 

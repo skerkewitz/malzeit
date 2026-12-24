@@ -227,3 +227,30 @@ test("An arrow key ends cropping, which is a change of its own @regression", asy
   await board.press("Control+z");
   expect(await now()).not.toHaveProperty("crop");
 });
+
+test("Escape gives up a drag after a run: the run stays, keys during the drag do nothing, and the next go on from the old place @regression", async ({ board, page }) => {
+  const was = await rectangle(board);
+  await board.press("Shift+ArrowRight");
+  // The press ends the run before the pause does.
+  await page.keyboard.down("Control");
+  await page.mouse.move(was.x + 10, 350);
+  await page.mouse.down();
+  await page.mouse.move(was.x + 80, 450, { steps: 3 });
+  await board.frame();
+  expect(await moved(board, was)).toEqual([80, 100]);
+  await page.keyboard.up("Control");
+  const dragged = await moved(board, was);
+  await board.press("ArrowDown");
+  expect(await moved(board, was)).toEqual(dragged);
+  await board.press("Escape");
+  expect(await moved(board, was)).toEqual([10, 0]);
+  expect(await board.selection()).toEqual([was.id]);
+  await board.press("ArrowDown");
+  expect(await moved(board, was)).toEqual([10, 1]);
+  await page.mouse.up();
+  await paused(board);
+  await board.press("Control+z");
+  expect(await moved(board, was)).toEqual([10, 0]);
+  await board.press("Control+z");
+  expect(await moved(board, was)).toEqual([0, 0]);
+});
