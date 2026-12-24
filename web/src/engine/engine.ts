@@ -3,12 +3,14 @@
 import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, type ArrangeCommand } from "./arrange";
+import { createArrivals } from "./arrivals";
 import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
 import { createBoardDiagrams } from "./boardDiagrams";
 import { createBoardImages } from "./boardImages";
+import { takesTyping } from "./boardEvents";
 import { connected, ConnectedCheck } from "./connected";
 import { deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, withEndOn } from "./connectors";
 import { EditSession } from "./editSession";
@@ -336,6 +338,8 @@ export interface Engine {
   finishWriting(): void;
   /** Whether a drag is in progress. */
   busy(): boolean;
+  /** How many pasted or inserted things are ready and wait for the end of the drag, for the browser tests. */
+  waitingForDrag(): number;
   /** Calls `listener` after every change to the board's objects: each recorded change, undo
    * and redo. Live steps of a drag are not changes. Returns a function to stop. */
   onBoardChange(listener: () => void): () => void;
@@ -1133,15 +1137,24 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const diagrams = createBoardDiagrams({ board, edit, show: liveChange, amend, sceneChanged, stateChanged: emitState });
   /** Resolves once the diagram or image `o` is drawn, or cannot be. */
   const doneDrawing = (o: MermaidObject | ImageObject): Promise<unknown> => (o.type === "mermaid" ? diagrams.whenDone(o) : images.pictures.whenSettled(o.picture));
+  /** Adds what is asked for and ready only later: everything here that waits before it adds objects. */
+  const arrivals = createArrivals({
+    now: () => ({ tool: toolName, selection: [...selection], changes: ownChanges, viewOnly }),
+    present: (id) => objectById(id) !== undefined,
+    dragging: () => gesture.kind !== "none",
+    occupied: () => !idle() || tool.begun?.() === true || takesTyping(document.activeElement),
+    addSelected,
+    addBeside: (added) => void run(add(board.objects, added)),
+    dropped: () => images.say("Another board was opened before what you added was ready, so it was not added."),
+  });
   const images = createBoardImages({
     board,
     edit,
     size,
     view: () => view,
     startNew,
-    dragging: () => gesture.kind !== "none",
     placeFor,
-    addSelected,
+    arrivals,
     show: liveChange,
     croppingId: () => (tool instanceof SelectTool ? tool.croppingId() : null),
     sceneChanged,
@@ -1217,9 +1230,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // The new selection closes the source editor; its step comes before this one.
     if (writer) endEdit();
     setTool("select");
-    // Not through `run`: a paste that had to wait for Mermaid lands also while a drag goes on.
-    const op = add(board.objects, added);
-    if (op) commit(op);
+    run(add(board.objects, added));
     selection.clear();
     for (const o of added) selection.add(o.id);
     context.selectionChanged();
@@ -1238,6 +1249,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     takeTyped,
     placeFor,
     addSelected,
+    arrivals,
     addFiles: images.addFiles,
     remove: (ids) => run(remove(board.objects, ids)),
   });
@@ -1260,10 +1272,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   async function insertDiagram(source?: string): Promise<void> {
     if (!startNew()) return;
     const [x, y] = placeFor();
-    const diagram = await diagrams.create(x, y, source);
-    if (gesture.kind !== "none") return;
-    addSelected([diagram]);
-    context.openDiagramEditor(diagram.id);
+    const coming = diagrams.create(x, y, source);
+    if ((await arrivals.add(coming.then((diagram) => [diagram]))) === "selected") context.openDiagramEditor((await coming).id);
   }
 
   /** Where what `from` was converted into goes, as large as `size`. */
@@ -1274,24 +1284,38 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const made = flowchartOf(board.objects, ids, measure);
     if (!made) return null;
     if (made.source.length > MAX_SOURCE) return { error: "too long" };
-    const diagram = await diagrams.create(0, 0, made.source);
-    const { error } = diagrams.info(diagram);
+    let error: string | null = null;
+    let place!: Box;
+    const landed = await arrivals.add(
+      diagrams.create(0, 0, made.source).then((diagram) => {
+        ({ error } = diagrams.info(diagram));
+        return error === null ? () => [{ ...diagram, ...(place = placeBeside(made.box, diagram)) }] : null;
+      }),
+    );
     if (error !== null) return { error };
-    const place = placeBeside(made.box, diagram);
-    addSelected([{ ...diagram, ...place }]);
-    bringIntoView(place);
-    return { leftOut: made.leftOut };
+    if (landed === "selected") bringIntoView(place);
+    return landed && { leftOut: made.leftOut };
   }
 
   async function convertFlowchart(id: string, drawn: DrawnFlowchart): Promise<FlowchartLosses | null> {
     if (!startNew()) return null;
     const before = objectById(id);
-    const read = before?.type === "mermaid" ? await diagrams.flowchart(before.source) : null;
+    if (before?.type !== "mermaid") return null;
+    const result: { made?: ReturnType<typeof shapesOf> } = {};
     // The boxes are made as large as their texts need.
-    await whenFontsReady();
-    const o = objectById(id);
+    const coming = Promise.all([diagrams.flowchart(before.source), whenFontsReady()]);
+    const landed = await arrivals.add(coming.then(([read]) => () => (result.made = read && shapesOf(before, read, drawn))?.objects ?? null));
+    if (!landed || !result.made) return null;
+    if (landed === "selected") bringIntoView(result.made.place);
+    return result.made.losses;
+  }
+
+  /** What `read`, the flowchart of the diagram that was `before`, becomes beside it as it is now; null when
+   * there is nothing to make. */
+  function shapesOf(before: MermaidObject, read: NonNullable<Awaited<ReturnType<typeof diagrams.flowchart>>>, drawn: DrawnFlowchart): { objects: BoardObject[]; losses: FlowchartLosses; place: Box } | null {
+    const o = objectById(before.id);
     // Someone may have changed or removed it while its source was read.
-    if (!read || before?.type !== "mermaid" || o?.type !== "mermaid" || o.source !== before.source || lookOf(o) !== lookOf(before) || gesture.kind !== "none") return null;
+    if (o?.type !== "mermaid" || o.source !== before.source || lookOf(o) !== lookOf(before)) return null;
     const shown = diagrams.drawingOf(o);
     if (!shown) return null;
     const { drawing, box } = shown;
@@ -1302,9 +1326,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const made = boundsOf(objects, measure)!;
     const place = placeBeside(box, made);
     const by = translation(place.x - made.x, place.y - made.y);
-    addSelected(objects.map((made) => transform(made, by)));
-    bringIntoView(place);
-    return losses;
+    return { objects: objects.map((made) => transform(made, by)), losses, place };
   }
 
   function showAll(): void {
@@ -1402,6 +1424,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     settle();
     // As after every drag (onPointerUp).
     liveChanged();
+    arrivals.dragEnded();
   }
 
   /** The tools that took the last two presses. A double-click is one for a tool that had both: a click
@@ -1477,6 +1500,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // A frame after every drag, also a pan that changed nothing at its end, so that controls
     // that step aside during a drag come back (onDrawn).
     liveChanged();
+    arrivals.dragEnded();
   }
 
   function onWheel(e: WheelEvent): void {
@@ -1533,6 +1557,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     viewOnly = on;
     hoverAgain();
     liveChanged();
+    if (gesture.kind === "none") arrivals.dragEnded();
   }
 
   const keyboard = createKeyboard({
@@ -1673,6 +1698,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return board.objects.filter((o) => selection.has(o.id)).map((o) => o.id);
     },
     load(objects) {
+      arrivals.boardReplaced();
       tool.finish?.();
       endEdit();
       diagrams.forget();
@@ -1682,6 +1708,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       notifyBoard();
     },
     replaceBoard(objects) {
+      arrivals.boardReplaced();
       tool.finish?.();
       endEdit();
       selection.clear();
@@ -1706,6 +1733,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     busy() {
       return gesture.kind !== "none";
     },
+    waitingForDrag: arrivals.waiting,
     boxOf(ids) {
       const wanted = new Set(ids);
       const objects = board.objects.filter((o) => wanted.has(o.id));
@@ -1853,6 +1881,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (lost.length) settle();
       boardChanged();
       notifyBoard();
+      if (gesture.kind === "none") arrivals.dragEnded();
     },
     progress() {
       const live = board.live();

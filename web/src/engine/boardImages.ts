@@ -1,6 +1,7 @@
 // The images of the board (images spec): their pictures, making images of picture files, how a
 // picture sits in its box, and an image's name and description. picture.ts holds and encodes the
 // pictures themselves; cropping is the Select tool's.
+import type { Arrivals } from "./arrivals";
 import type { Board, Op } from "./board";
 import type { Box } from "./box";
 import type { EditSession } from "./editSession";
@@ -25,12 +26,11 @@ export interface BoardImagesContext {
   view(): View;
   /** Ends what is open for writing, before something new is made; false during a drag. */
   startNew(): boolean;
-  /** Whether a drag is in progress, during which nothing is added. */
-  dragging(): boolean;
   /** Where on the board new things go: at the page point `at`, else under the pointer or in the
    * middle. */
   placeFor(at?: { clientX: number; clientY: number }): [number, number];
-  addSelected(added: BoardObject[]): void;
+  /** Adds the images once their pictures are read. */
+  readonly arrivals: Arrivals;
   /** Puts `after` on the board during the edit. */
   show(after: BoardObject): void;
   /** The image being cropped, or null. */
@@ -54,6 +54,7 @@ export interface BoardImages {
   setSettings(settings: Partial<PictureSettings>): void;
   getSettings(): PictureSettings;
   onMessage(listener: (message: string) => void): () => void;
+  say(message: string): void;
   destroy(): void;
 }
 
@@ -90,7 +91,11 @@ export function createBoardImages(context: BoardImagesContext): BoardImages {
 
   async function addFiles(files: Blob[], at?: { clientX: number; clientY: number }): Promise<void> {
     if (files.length === 0 || !context.startNew()) return;
-    const [cx, cy] = context.placeFor(at);
+    await context.arrivals.add(imagesOf(files, context.placeFor(at)));
+  }
+
+  /** New images of `files` at a place, and a message about those that cannot be one. */
+  async function imagesOf(files: Blob[], [cx, cy]: [number, number]): Promise<ImageObject[]> {
     const made: { name: string; w: number; h: number }[] = [];
     let unreadable = 0;
     let tooLarge = 0;
@@ -112,16 +117,14 @@ export function createBoardImages(context: BoardImagesContext): BoardImages {
     if (unreadable) say(unreadable === 1 && files.length === 1 ? "The picture cannot be read." : "Some pictures cannot be read.");
     if (tooManyPixels) say(`The picture has more than ${MAX_PASTED_PIXELS / 1_000_000} million pixels, so it was not added.`);
     if (tooLarge) say(`The picture is larger than ${Math.floor(pictureSettings.maxBytes / 1048576)} MB, even made smaller, so it was not added.`);
-    if (made.length === 0 || context.dragging()) return;
     // One picture centred on the point; several in a row from it, centred on it vertically.
     let x = made.length === 1 ? cx - made[0].w / 2 : cx;
-    const added: ImageObject[] = made.map((m) => {
+    return made.map((m) => {
       // A new image keeps its proportions (images spec, "New images keep their proportions").
       const image: ImageObject = { id: newId(), type: "image", x, y: cy - m.h / 2, w: m.w, h: m.h, picture: m.name, keepRatio: true };
       x += m.w + PICTURE_GAP;
       return image;
     });
-    context.addSelected(added);
   }
 
   /** Where the picture of `o` is seen now, for Crop to start from. */
@@ -172,6 +175,7 @@ export function createBoardImages(context: BoardImagesContext): BoardImages {
       messageListeners.add(listener);
       return () => messageListeners.delete(listener);
     },
+    say,
     destroy() {
       messageListeners.clear();
     },

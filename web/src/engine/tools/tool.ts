@@ -135,6 +135,8 @@ export interface Tool {
   previewObjects?(): BoardObject[];
   /** Whether a drag is in progress. */
   busy(): boolean;
+  /** Whether something is begun that goes on without a drag, such as a polygon with corners set. */
+  begun?(): boolean;
   /** Alt was pressed or released. */
   altChanged?(alt: boolean): void;
   /** The pointer is at `p` over the canvas without a button pressed, with these keys `held`: after

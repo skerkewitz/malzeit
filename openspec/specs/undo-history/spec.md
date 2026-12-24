@@ -283,3 +283,11 @@ releasing, SHALL be one change, and so SHALL be removing one, each with the ends
 #### Scenario: Undo a corner
 - **WHEN** the user draws a triangle, adds a corner to it and presses Ctrl+Z twice
 - **THEN** it is a triangle again after the first and gone after the second
+
+### Requirement: Late arrivals in the history
+What is ready late (see `clipboard`) SHALL be a change of its own, also when it comes while the user drags or writes.
+Undoing one of the two SHALL leave the other.
+
+#### Scenario: Undo what was written when pasted text arrived
+- **WHEN** the user pastes "two words", writes a note while the text arrives, finishes the note and undoes
+- **THEN** the note is gone and the text stays, and undoing once more takes the text away
