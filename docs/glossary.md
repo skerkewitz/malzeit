@@ -1,0 +1,160 @@
+# The names of things in malzeit
+
+One name for each thing, for specs, issues, the texts on the page, the docs and the code. If something
+you want to talk about is not here, it has no official name yet: add it.
+
+Names marked **(proposed)** are new in this draft. The page, the specs and the other documents do not use
+them everywhere yet. The section "Names to decide" at the end says what each one would replace.
+
+The code's name is given only where it differs from the official one.
+
+## Find a name by where it is
+
+```
++--------------------------------------------------------------+-----------+
+| (1) Board name          (2) toolbar                          | (4)       |
+|                         (3) tool row                         | inspector |
+|                                                              |           |
+|              (5) quick bar                                   |           |
+|                                                              |           |
+|                     o  (8)                                   |           |
+|              #-------------#  (7)                            |           |
+|              |             |                                 |           |
+|           o  |   object    |  o                              |           |
+|              |             |  (6) the line around it         |           |
+|              #-------------#                                 |           |
+|                     o                                        |           |
+|                         (9) notice                           |           |
+| (11) zoom, undo, grid   (10) key hints                       |           |
++--------------------------------------------------------------+-----------+
+```
+
+| No. | Name | What it is | In the code |
+|---|---|---|---|
+| 1 | main menu | The menu at the top left, beside the board's name: open, save, export and the like | `MainMenu.svelte` |
+| 2 | toolbar | The bar at the top with all tools | |
+| 3 | tool row (proposed) | The second bar below the toolbar, with the choices of the active tool. Only the pen, the shape tool and the connector tool have one; the Mermaid button opens one with diagram types | `ToolRow.svelte` |
+| 4 | inspector | The panel on the right with everything about the selection, or about new objects when nothing is selected | |
+| 5 | quick bar | The small bar at the selection with what is changed most often | `Bar.svelte` is one bar, `QuickBar.svelte` all of them |
+| 6 | selection border (proposed) | The line around what is selected | |
+| 7 | handle | A point on the selection that is dragged to resize or reshape it | |
+| 8 | connect dot (proposed) | One of the four dots outside a selected shape or note. A click adds a connected copy, a drag draws an arrow | |
+| 9 | notice | A short message at the bottom that goes by itself | |
+| 10 | key hints | The line at the bottom centre with the keys that change the present action | `KeyLine.svelte` |
+| 11 | bottom bar | Zoom, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte` |
+
+More parts of the page:
+
+| Name | What it is | In the code |
+|---|---|---|
+| More menu | The menu behind the three dots of the quick bar, with every action on the selection | |
+| popover | A panel beside the selection that stays open, such as Details and Grids. It can be moved and pinned | |
+| pin | Keeps a quick bar or a popover open for its own objects, whatever is selected later | |
+| grip | The dotted area by which a quick bar or a popover is moved. Not a handle, which belongs to an object | |
+| source editor | The window in which the Mermaid text of a diagram is written | |
+| mind map editor | Editing a mind map's nodes directly on the board. It has no window | |
+| viewing page | What phones and tablets show: the board, to look at only | |
+
+## The board
+
+| Name | What it is | Not |
+|---|---|---|
+| board | Everything that was drawn, with its grid and its palette. It is what is saved, shared and exported | drawing, document, page |
+| canvas | The endless grey surface the board is drawn on. Use it only for the surface, as in "pan the canvas" | |
+| view | The part of the canvas the window shows, and its zoom | viewport, camera (`camera.ts` in the code) |
+| object | Any one thing on the board | element, item, entity |
+| selection | The objects that are selected now | |
+| grid | The board's lines, which objects snap to. One for everyone on the board | |
+| layout grid | The squares, columns or rows inside a frame. The button is called Grids | grid, without "layout" |
+| palette | The colours of the board, the same for everyone | |
+
+## Objects
+
+| Name | What it is | In the code |
+|---|---|---|
+| pen stroke | What the pen draws | `stroke` |
+| connector | A line or an arrow. Use it for what is true of both | `connector` |
+| line | A connector without heads | |
+| arrow | A connector with a head at one end or both | |
+| shape | A rectangle, ellipse, diamond and so on, also one with a meaning | `shape` |
+| text | Words that stand on the board by themselves. Words in another object are "the text of" that object | `text` |
+| sticky note | A coloured square with text. "Note" for short, as on the toolbar | `note` |
+| frame | A white area with a name that holds other objects | `frame` |
+| image | A picture placed on the board | `image` |
+| Mermaid diagram | A diagram drawn from Mermaid text. "Diagram" alone may also be one drawn with shapes | `mermaid` |
+
+Close to these:
+
+- **Picture** is the pixels an image shows; two images can show the same picture.
+- **Group** is several objects that are picked and moved as one. A frame is no group: it has a name, an
+  area and a look of its own, and an object goes in or out of it by being moved.
+- **Legend** is an ordinary group of objects that explains the meanings used on the board.
+
+## Connectors
+
+| Name | What it is | In the code |
+|---|---|---|
+| end | Where a connector starts or stops: its start and its end | |
+| head | What is drawn at an end, such as an arrow head or a diamond | `HeadShape` |
+| route | How it runs: straight, elbow or curve | |
+| control point | A point a straight or curved connector is pulled through | `ViaPoint` |
+| segment | One straight piece of an elbow | `ElbowLeg` |
+| connection point | One of four points on an object's outline that ends snap to. Not a connect dot, which lies outside and draws something new | |
+| word | One of the seven words offered for arrows | `ArrowWord` |
+
+An end **sticks** to an object: it stays with it when the object moves. An end or an object **snaps** when it
+jumps the last few pixels to a line or a point. Snapping is over after the release, sticking lasts.
+
+## Shapes and style
+
+| Name | What it is | In the code |
+|---|---|---|
+| kind | Which shape it is: rectangle, cylinder, polygon | `ShapeKind` |
+| meaning | What a shape stands for, such as step, decision or system. Optional | |
+| outline | The line around a shape. Part of the shape, unlike the selection border | |
+| corner radius | How round a rectangle's corners are. "Corners" as a label | `radius` |
+| corner | Of a polygon: a point that was clicked | `PolygonCorner` |
+| text fit | What happens when a shape's text is too long: shrink, grow or overflow | `TextFit` |
+| style | Colours, widths, fonts and the like, as taken along by Copy style | |
+| look | How a whole Mermaid diagram is coloured: Board, Mermaid or Plain | |
+| mode | How a picture sits in its image: fill, fit or crop | `ImageFit` |
+
+## Tools and actions
+
+| Name | What it is | Not |
+|---|---|---|
+| tool | What a drag or click on the board does: Select, Lasso, Pen, Shape, Connector, Text, Note, Frame, Eraser | mode |
+| Keep the tool | The switch at the start of the toolbar (`Q`): a tool stays active after use | the lock |
+| lock, unlock | To protect objects from changes | |
+| selection box | The rectangle dragged on empty board to select what is in it | |
+| lasso | The same with a freely drawn outline | |
+| recognition | Turning pen strokes into clean shapes while drawing | |
+| Tidy up | The same afterwards, for selected strokes | |
+| align, distribute | To put objects on one line, and to space them evenly | |
+| place freely | To hold Ctrl (Command on macOS) so that nothing snaps | |
+| convert | To make something else of objects and leave them as they are, as in Convert to Mermaid | |
+
+## Rooms
+
+| Name | What it is | Not |
+|---|---|---|
+| room | A board that several people have open at the same time, on the server | session, meeting |
+| share | To turn a board into a room | |
+| room link, short link | The address of a room, and the shorter one from is.gd where the server allows it | |
+| person, people | Who is in a room | user, participant, guest |
+| screen name | The name a person joins with | user name, account |
+| follow | To have one's own view go along with another person's | |
+| coding agent | A program that takes part in a room through the `malzeit-room` tool | bot |
+
+"User" is right in a spec, for the one person whose page is described.
+
+## Names to decide
+
+| Today | Problem | Proposal |
+|---|---|---|
+| "The lock" for the switch in the toolbar | Objects are locked too | Always "Keep the tool", which its tooltip and its requirement already say. Its icon could stay a lock |
+| "Frame" for the line around a selection or a group | A frame is an object | "Selection border", and "group border" for a group's. "Outline" is taken by shapes, "selection box" by selecting |
+| "The active tool's row", "the second row", "the connector tool's row" | No short name | "Tool row", as the code says |
+| "Dots around the selected object" | No short name, and easily mixed up with connection points | "Connect dots", after the capability `connect-from-dots` |
+| "The line with the keys of the present action" | "Line" is an object, and the menu already says Key hints | "Key hints" |
+| "Group" for the parts of the inspector, such as Fill and Text | A group is several objects | "Section", unless Align, Diagram and Room should stay apart from them; those are called sections now |
