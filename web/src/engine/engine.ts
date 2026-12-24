@@ -751,6 +751,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** Applies and records `op`, as one step. */
   function commit(op: Op): void {
+    // What the arrow keys moved so far is a step before this one.
+    if (tool instanceof SelectTool) tool.endNudge();
     applyOp(board.objects, op);
     recordWithFollowUps(op);
   }
@@ -930,7 +932,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   /** Lets the shapes grow that could not without the fonts (shapes.ts, grownHeight), as one step, once no
    * drag is in progress; one that is open in a field grows there. */
   function growNow(): void {
-    if (gesture.kind !== "none") {
+    if (dragging()) {
       setTimeout(growNow, 200);
       return;
     }
@@ -942,6 +944,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (patches.length === 0) return;
     ownChanges++;
     for (const listener of changeListeners) listener(patches);
+  }
+
+  /** Whether the user drags, or moves the selection with the arrow keys, which goes on until a pause. */
+  function dragging(): boolean {
+    return gesture.kind !== "none" || (tool instanceof SelectTool && tool.nudging());
   }
 
   /** Whether nothing holds objects changed on screen only: no drag, no open field, no source
@@ -1192,7 +1199,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const arrivals = createArrivals({
     now: () => ({ tool: toolName, selection: [...selection], changes: ownChanges, viewOnly }),
     present: (id) => objectById(id) !== undefined,
-    dragging: () => gesture.kind !== "none",
+    dragging,
     occupied: () => !idle() || tool.begun?.() === true || takesTyping(document.activeElement),
     addSelected,
     addBeside: (added) => void run(add(board.objects, added)),
@@ -1578,6 +1585,18 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return true;
   }
 
+  /** Moves the selection for an arrow key, which ends cropping; false when nothing can move. */
+  function nudge(dx: number, dy: number): false | void {
+    if (!(tool instanceof SelectTool) || gesture.kind !== "none" || editing.size) return false;
+    endCrop();
+    if (!tool.nudge(dx, dy)) return false;
+  }
+
+  function endNudge(): void {
+    if (tool instanceof SelectTool) tool.endNudge();
+    if (!dragging()) arrivals.dragEnded();
+  }
+
   /** Opens the one selected object as a double-click on it does: for writing, a diagram's editor, or cropping
    * (selection spec, "Enter to write"); false when there is none that opens. */
   function openSelected(): false | void {
@@ -1654,6 +1673,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       writeOffered,
       endOffer,
       endCrop,
+      nudge,
+      endNudge,
     },
   });
 
@@ -1939,10 +1960,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if ([...editing].some((id) => !present.has(id))) tool.finish?.();
       for (const writer of [noteTool, shapeWriter, connectorWriter, textTool]) writer.received(changedBy);
       if (edit.id !== null && !present.has(edit.id)) endEdit();
-      if (lost.length) settle();
+      if (lost.length) {
+        // The arrow keys go on with what is left as a new move.
+        if (tool instanceof SelectTool) tool.endNudge();
+        settle();
+      }
       boardChanged();
       if (changed) notifyBoard();
-      if (gesture.kind === "none") arrivals.dragEnded();
+      if (!dragging()) arrivals.dragEnded();
     },
     progress() {
       const live = board.live();

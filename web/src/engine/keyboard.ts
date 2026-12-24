@@ -3,7 +3,7 @@
 // typed into a field or a dialog are not the board's.
 import type { AlignCommand } from "./align";
 import type { ArrangeCommand } from "./arrange";
-import { notForBoard } from "./boardEvents";
+import { keepsArrows, notForBoard } from "./boardEvents";
 import { NONE_HELD, type DrawingKey, type Held, type Tool, type ToolName } from "./tools/tool";
 import type { ShapeEntry } from "./types";
 
@@ -20,6 +20,14 @@ export const TOOL_KEYS: Record<string, ToolName> = {
   f: "frame",
   e: "eraser",
 };
+
+/** Where each arrow key moves the selection. */
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+/** How far an arrow key moves it, in canvas units, and with Shift. */
+const STEP = 1;
+const LARGE_STEP = 10;
+/** So long after the last arrow key came up, in ms, a run of presses ends (ADR-6J3HXCZ2). */
+const RUN_PAUSE = 500;
 
 /** What the keys can do. Where something returns false, there was nothing to do, and the browser
  * gets the key. */
@@ -49,6 +57,9 @@ export interface KeyCommands {
   endOffer(): void;
   /** Ends cropping; false when nothing was being cropped. */
   endCrop(): boolean;
+  /** Moves the selection by (dx, dy), as a part of the run that `endNudge` ends; false when nothing can move. */
+  nudge(dx: number, dy: number): false | void;
+  endNudge(): void;
 }
 
 export interface KeyboardContext {
@@ -108,6 +119,35 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     return board.offering() ? board.writeOffered() : board.openSelected();
   }
 
+  /** The arrow keys that are down, and whether they moved something since the last run ended. */
+  const arrowsDown = new Set<string>();
+  let running = false;
+  let pause: ReturnType<typeof setTimeout> | undefined;
+
+  function arrow(e: KeyboardEvent): false | void {
+    if (e.defaultPrevented || keepsArrows(e.target)) return false;
+    const [x, y] = ARROWS[e.key];
+    const step = e.shiftKey ? LARGE_STEP : STEP;
+    if (board.nudge(x * step, y * step) === false) return false;
+    clearTimeout(pause);
+    arrowsDown.add(e.key);
+    running = true;
+  }
+
+  /** The presses of the arrow keys so far are one change. */
+  function endRun(): void {
+    clearTimeout(pause);
+    arrowsDown.clear();
+    if (!running) return;
+    running = false;
+    board.endNudge();
+  }
+
+  /** Any other key ends the run before it does something, and Shift only changes the step. */
+  function onOtherKey(e: KeyboardEvent): void {
+    if (!(e.key in ARROWS) && e.key !== "Shift") endRun();
+  }
+
   /** The keys without Ctrl, besides those of the tools; Shift makes no difference but where the
    * command reads it. */
   const plainKeys: Record<string, KeyCommand> = {
@@ -122,6 +162,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     m: () => board.insertDiagram(),
     g: () => board.toggleGrid(),
     q: () => board.toggleKeepTool(),
+    ...Object.fromEntries(Object.keys(ARROWS).map((key) => [key.toLowerCase(), arrow])),
     pageup: (e) => board.arrange(e.shiftKey ? "forward" : "front"),
     pagedown: (e) => board.arrange(e.shiftKey ? "backward" : "back"),
     enter: (e) => (e.shiftKey ? false : board.endCrop() ? undefined : open(e)),
@@ -225,18 +266,22 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
   function onKeyUp(e: KeyboardEvent): void {
     tellHeld(e);
     if (e.key === "Alt") setAlt(false);
+    if (arrowsDown.delete(e.key) && !arrowsDown.size) pause = setTimeout(endRun, RUN_PAUSE);
     if (e.code !== "Space") return;
     spaceDown = false;
     context.cursorChanged();
   }
 
   function onBlur(): void {
+    endRun();
     context.heldChanged(NONE_HELD);
     spaceDown = false;
     setAlt(false);
     context.cursorChanged();
   }
 
+  window.addEventListener("keydown", onOtherKey, true);
+  window.addEventListener("pointerdown", endRun, true);
   window.addEventListener("keydown", onKeyFirst, true);
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
@@ -246,6 +291,9 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     space: () => spaceDown,
     alt: () => altDown,
     destroy() {
+      clearTimeout(pause);
+      window.removeEventListener("keydown", onOtherKey, true);
+      window.removeEventListener("pointerdown", endRun, true);
       window.removeEventListener("keydown", onKeyFirst, true);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);

@@ -127,3 +127,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J3C6DPN | [The agent's undo keeps an object it added once somebody else changed or used it](adr/6J3C6DPN-the-agent-s-undo-keeps-an-object-it-added-once.md) | Accepted | 2026-12-24 |
 | ADR-6J3DSGBV | [New objects take over the last pick, with a text size for each kind](adr/6J3DSGBV-new-objects-take-over-the-last-pick-with-a-text.md) | Accepted | 2026-12-24 |
 | ADR-6J3F3EKB | [Zen Mode is a state of one person's page, and one button switches it on and off](adr/6J3F3EKB-zen-mode-is-a-state-of-one-person-s-page-and-one.md) | Accepted | 2026-12-24 |
+| ADR-6J3HXCZ2 | [A run of arrow key presses is one move that ends with a pause](adr/6J3HXCZ2-a-run-of-arrow-key-presses-is-one-move-that-ends.md) | Accepted | 2026-12-24 |

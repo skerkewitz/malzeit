@@ -167,6 +167,17 @@ describe("the keys of a drag", () => {
   });
 });
 
+it("names Shift, which makes the step larger, while the arrow keys move something", () => {
+  const ctx = fakeToolContext([box("a", 0, 0)]);
+  ctx.selection.add("a");
+  const tool = new SelectTool(ctx, false);
+  expect(tool.hints()).toEqual([]);
+  tool.nudge(1, 0);
+  expect(tool.hints()).toEqual([{ keys: ["shift"], does: "steps of 10" }]);
+  tool.endNudge();
+  expect(tool.hints()).toEqual([]);
+});
+
 describe("the keys of a polygon", () => {
   const KEYS: Partial<Record<HintKey, DrawingKey>> = { enter: "enter", escape: "escape", backspace: "backspace", undo: "undo" };
   const CORNERS = [at(0, 0), at(200, 10), at(100, 200)];

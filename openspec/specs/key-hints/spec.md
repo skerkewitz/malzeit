@@ -31,6 +31,10 @@ action and say in a few words what it does. When no key does, and when nothing i
 - **WHEN** a drawing tool is active and the pointer moves over the board without a press
 - **THEN** no line shows
 
+#### Scenario: Move with the keys
+- **WHEN** the user moves a rectangle with the arrow keys and then pauses
+- **THEN** the line names Shift for steps of 10, and is gone after the pause
+
 ### Requirement: No key without an effect
 The line SHALL NOT name a key that makes no difference to the present action, such as Shift for a circle, or Ctrl (Command
 on macOS) with nothing to snap or stick to.
