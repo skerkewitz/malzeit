@@ -55,6 +55,8 @@ export interface KeyboardContext {
   /** The active tool, which is told of Shift and Alt. */
   tool(): Tool;
   dragging(): boolean;
+  /** Whether the board is only looked at, so that no key does anything to it but Space, which pans. */
+  viewOnly(): boolean;
   /** Shift, Ctrl or Command was pressed or released: which are held now. */
   heldChanged(held: Held): void;
   /** Space or Alt was pressed or released. */
@@ -173,6 +175,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
       }
       return;
     }
+    if (context.viewOnly()) return;
     if (e.altKey && !e.ctrlKey && !e.metaKey && board.selected()) {
       const command = altCommand(e);
       if (command) {

@@ -22,7 +22,7 @@ import { legendFor } from "./legend";
 import { forgetLayouts } from "./layoutCache";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
-import { clampZoom, panBy, toCanvas, toScreen, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
+import { clampZoom, panBy, type ScreenPoint, toCanvas, toScreen, viewUnderFingers, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
 import { besideOf } from "./beside";
 import { lookOf, type Look } from "./diagramLooks";
@@ -241,6 +241,10 @@ export interface Engine {
   redo(): void;
   /** Sets the zoom back to 100% around the centre of the window. */
   resetZoom(): void;
+  /** Whether the board is only looked at: every press on it moves the view, and the keys and pasting
+   * change nothing (page-layout spec, "The viewing page does not change the board"). Turning it on ends what
+   * is being drawn or written and selects nothing. The commands of this interface work as before. */
+  setViewOnly(on: boolean): void;
   /** The box around the objects `ids` that are on the board, in screen pixels from the
    * canvas's top left corner; null when none is. Read-only, for controls placed beside them. */
   boxOf(ids: string[]): Area | null;
@@ -462,7 +466,19 @@ export const SHOW_ALL_MARGIN = 40;
 type Gesture =
   | { kind: "none" }
   | { kind: "tool"; pointerId: number }
-  | { kind: "pan"; pointerId: number; lastX: number; lastY: number };
+  | { kind: "pan"; pointerId: number; lastX: number; lastY: number }
+  | FingerGesture;
+
+/** One or two fingers on the canvas, which move the view (ADR-6J0Z7ER7). */
+interface FingerGesture {
+  kind: "fingers";
+  /** The fingers by their pointer's id: where each was at `from`, and where it is. */
+  at: Map<number, { before: ScreenPoint; now: ScreenPoint }>;
+  /** The view when the fingers were at `before`. */
+  from: View;
+  /** The view they made of it; another one on screen came from elsewhere. */
+  shown: View;
+}
 
 export function createEngine(container: HTMLElement, settings: Partial<PenSettings> = {}): Engine {
   let pen: PenSettings = { ...DEFAULT_PEN, ...settings };
@@ -496,6 +512,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
   let gesture: Gesture = { kind: "none" };
+  /** Whether the board is only looked at (setViewOnly). */
+  let viewOnly = false;
+  /** Whether the last press on the canvas was a finger's; a double click does not say what made it. */
+  let byFinger = false;
   /** Where the pointer is over the canvas, in screen pixels, or null when it is elsewhere. */
   let pointer: [number, number] | null = null;
   // One context for measuring text, shared by hit testing and the text field.
@@ -711,7 +731,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** Tells the tool again where the pointer is, after a key, a release or another tool. */
   function hoverAgain(): void {
-    if (pointer && gesture.kind === "none") {
+    if (pointer && gesture.kind === "none" && !viewOnly) {
       const [x, y] = toCanvas(view, ...pointer);
       tool.hover?.({ x, y }, held);
     }
@@ -730,7 +750,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function updateCursor(): void {
     tellHints();
     if (gesture.kind === "pan") canvas.style.cursor = "grabbing";
-    else if (keyboard.space() && gesture.kind === "none") canvas.style.cursor = "grab";
+    else if ((keyboard.space() || viewOnly) && gesture.kind === "none") canvas.style.cursor = "grab";
     else canvas.style.cursor = tool.cursor;
   }
 
@@ -1204,6 +1224,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     measure,
     style: () => style,
     dragging: () => gesture.kind !== "none",
+    viewOnly: () => viewOnly,
     finishWriting: () => tool.finish?.(),
     takeTyped,
     placeFor,
@@ -1337,14 +1358,57 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return { x, y };
   }
 
+  /** Goes on from where the fingers and the view are now, after a finger came or went. */
+  function fingersFromHere(fingers: FingerGesture): void {
+    for (const finger of fingers.at.values()) finger.before = finger.now;
+    fingers.from = fingers.shown = view;
+  }
+
+  /** A finger on the canvas; a third one, and one that comes while the mouse or a pen drags, does nothing. */
+  function onFingerDown(e: PointerEvent): void {
+    if (gesture.kind === "none") gesture = { kind: "fingers", at: new Map(), from: view, shown: view };
+    if (gesture.kind !== "fingers" || gesture.at.size === 2) return;
+    context.targetHovered(null);
+    canvas.setPointerCapture(e.pointerId);
+    const now = screenPoint(e);
+    gesture.at.set(e.pointerId, { before: now, now });
+    fingersFromHere(gesture);
+  }
+
+  function onFingerMove(e: PointerEvent): void {
+    const finger = gesture.kind === "fingers" && gesture.at.get(e.pointerId);
+    if (!finger || gesture.kind !== "fingers") return;
+    if (view !== gesture.shown) fingersFromHere(gesture);
+    finger.now = screenPoint(e);
+    const fingers = [...gesture.at.values()];
+    const next = viewUnderFingers(gesture.from, fingers.map((f) => f.before), fingers.map((f) => f.now));
+    gesture.shown = next;
+    setView(next, true);
+  }
+
+  function onFingerUp(e: PointerEvent): void {
+    if (gesture.kind !== "fingers" || !gesture.at.delete(e.pointerId)) return;
+    if (gesture.at.size > 0) return fingersFromHere(gesture);
+    gesture = { kind: "none" };
+    settle();
+    // As after every drag (onPointerUp).
+    liveChanged();
+  }
+
   /** The tools that took the last two presses. A double-click is one for a tool that had both: a click
    * that closes a polygon goes back to Select, which had only the second, or none. */
   let pressed: [Tool | null, Tool | null] = [null, null];
 
   function onPointerDown(e: PointerEvent): void {
+    byFinger = e.pointerType === "touch";
+    if (byFinger) {
+      // Also keeps the focus in a field that is open for writing.
+      e.preventDefault();
+      return onFingerDown(e);
+    }
     if (gesture.kind !== "none") return;
     context.targetHovered(null);
-    const pan = e.button === 1 || (e.button === 0 && keyboard.space());
+    const pan = e.button === 1 || (e.button === 0 && (keyboard.space() || viewOnly));
     if (!pan && e.button !== 0) return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
@@ -1362,10 +1426,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function onPointerMove(e: PointerEvent): void {
+    // A finger points at nothing.
+    if (e.pointerType === "touch") return onFingerMove(e);
     pointer = screenPoint(e);
     held = { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey };
     if (gesture.kind === "none") hoverAgain();
-    if (gesture.kind === "none" || e.pointerId !== gesture.pointerId) return;
+    if (gesture.kind === "none" || gesture.kind === "fingers" || e.pointerId !== gesture.pointerId) return;
     if (gesture.kind === "pan") {
       const [sx, sy] = screenPoint(e);
       const dx = sx - gesture.lastX;
@@ -1382,10 +1448,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function onPointerUp(e: PointerEvent): void {
+    if (e.pointerType === "touch") return onFingerUp(e);
     // On Linux, releasing the middle button pastes the primary selection: a pan would drop the
     // text selected last onto the board. Text fields are not the canvas and still take it.
     if (e.button === 1) e.preventDefault();
-    if (gesture.kind === "none" || e.pointerId !== gesture.pointerId) return;
+    if (gesture.kind === "none" || gesture.kind === "fingers" || e.pointerId !== gesture.pointerId) return;
     const ended = gesture;
     gesture = { kind: "none" };
     if (ended.kind === "tool") {
@@ -1393,8 +1460,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       else tool.up(canvasPoint(e), e);
       settle();
     }
-    // A finger that is gone points at nothing.
-    if (e.pointerType === "touch") pointer = null;
     hoverAgain();
     // A frame after every drag, also a pan that changed nothing at its end, so that controls
     // that step aside during a drag come back (onDrawn).
@@ -1435,8 +1500,31 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool.write(id);
   }
 
+  /** See Engine. */
+  function setViewOnly(on: boolean): void {
+    if (on === viewOnly) return;
+    if (on) {
+      if (gesture.kind === "tool") {
+        gesture = { kind: "none" };
+        tool.cancel();
+      }
+      endCrop();
+      tool.finish?.();
+      tool.leave?.();
+      endEdit();
+      endOffer();
+      clearSelection();
+      context.targetHovered(null);
+      settle();
+    }
+    viewOnly = on;
+    hoverAgain();
+    liveChanged();
+  }
+
   const keyboard = createKeyboard({
     tool: () => tool,
+    viewOnly: () => viewOnly,
     dragging: () => gesture.kind !== "none",
     heldChanged(now) {
       held = now;
@@ -1482,12 +1570,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   canvas.addEventListener("mousedown", onMouseDown);
   canvas.addEventListener("auxclick", preventDefault);
   const onDoubleClick = (e: MouseEvent) => {
+    if (byFinger || viewOnly) return;
     if (pressed.some((by) => by !== tool)) return;
     const [x, y] = toCanvas(view, e.clientX - size.left, e.clientY - size.top);
     tool.doubleClick?.({ x, y });
   };
   canvas.addEventListener("dblclick", onDoubleClick);
-  const onPointerLeave = () => {
+  const onPointerLeave = (e: PointerEvent) => {
+    if (e.pointerType === "touch") return;
     pointer = null;
     context.targetHovered(null);
     tool.leave?.();
@@ -1512,6 +1602,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return { ...recognition, settings: { ...recognition.settings } };
     },
     setTool,
+    setViewOnly,
     applyStyle,
     copyStyle(ids) {
       const wanted = new Set(ids);

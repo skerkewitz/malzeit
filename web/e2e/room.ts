@@ -74,10 +74,11 @@ export class Person extends Board {
 
 export interface People {
   /** Opens malzeit for a new person, with `name` remembered as their screen name. `script`
-   * runs in the page before the app, as Playwright's init scripts do. */
-  open(name: string | null, path?: string, viewport?: { width: number; height: number }, script?: () => void): Promise<Person>;
+   * runs in the page before the app, as Playwright's init scripts do. With `phone` the main input is
+   * a finger, and malzeit shows its viewing page. */
+  open(name: string | null, path?: string, viewport?: { width: number; height: number }, script?: () => void, phone?: boolean): Promise<Person>;
   /** Opens a room link for a new person and joins as `name`. */
-  join(name: string, link: string, viewport?: { width: number; height: number }, script?: () => void): Promise<Person>;
+  join(name: string, link: string, viewport?: { width: number; height: number }, script?: () => void, phone?: boolean): Promise<Person>;
 }
 
 export const test = base.extend<{ people: People } & FreshBrowser & KeepTool>({
@@ -86,11 +87,13 @@ export const test = base.extend<{ people: People } & FreshBrowser & KeepTool>({
   people: async ({ browser, baseURL, freshBrowser, keepTool }, use) => {
     const origin = new URL(baseURL!).origin;
     const opened: { context: BrowserContext; errors: string[]; foreign: string[] }[] = [];
-    const open = async (name: string | null, path = "/?test", viewport = { width: 1200, height: 800 }, script?: () => void): Promise<Person> => {
+    const open = async (name: string | null, path = "/?test", viewport = { width: 1200, height: 800 }, script?: () => void, phone = false): Promise<Person> => {
       const context = await browser.newContext({
         baseURL: baseURL!,
         viewport,
         deviceScaleFactor: 2,
+        isMobile: phone,
+        hasTouch: phone,
         permissions: ["clipboard-read", "clipboard-write"],
       });
       if (name !== null) await context.addInitScript((n) => localStorage.setItem("malzeit.name", n), name);
@@ -113,13 +116,13 @@ export const test = base.extend<{ people: People } & FreshBrowser & KeepTool>({
       });
       opened.push({ context, errors, foreign });
       await page.goto(path);
-      await expect(toolbar(page)).toBeVisible();
+      await expect(phone ? page.getByText("View only") : toolbar(page)).toBeVisible();
       const person = new Person(page, context);
       await person.frame();
       return person;
     };
-    const join = async (name: string, link: string, viewport?: { width: number; height: number }, script?: () => void): Promise<Person> => {
-      const person = await open(null, new URL(link).pathname + "?test", viewport, script);
+    const join = async (name: string, link: string, viewport?: { width: number; height: number }, script?: () => void, phone?: boolean): Promise<Person> => {
+      const person = await open(null, new URL(link).pathname + "?test", viewport, script, phone);
       const field = person.page.getByLabel("Your name");
       await field.fill(name);
       await person.page.getByRole("button", { name: "Join" }).click();
