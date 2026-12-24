@@ -8,7 +8,8 @@ const frame = (id: string, x: number, y: number, w: number, h: number, more: obj
 const filled = (o: BoardObject) => ({ ...o, fill: "#fff" }) as BoardObject;
 
 /** Whether the frames, which are drawn after it, hide `o`. */
-const hidden = (o: BoardObject, ...frames: BoardObject[]) => hiddenByFrames([o, ...frames], o, measure, 1);
+const hidden = (o: BoardObject, ...frames: BoardObject[]) => hiddenOn([o, ...frames], o);
+const hiddenOn = (objects: BoardObject[], o: BoardObject) => hiddenByFrames(objects, new Set([o.id]), measure, 1).has(o.id);
 
 describe("hiddenByFrames", () => {
   const f = frame("f", 0, 0, 200, 200);
@@ -17,7 +18,7 @@ describe("hiddenByFrames", () => {
     const o = box("a", 50, 50);
     expect(hidden(o, f)).toBe(true);
     expect(hidden(box("a", 300, 50), f)).toBe(false);
-    expect(hiddenByFrames([f, o], o, measure, 1)).toBe(false);
+    expect(hiddenOn([f, o], o)).toBe(false);
   });
 
   it("is not so when a part sticks out, the outline's width included", () => {
@@ -55,6 +56,18 @@ describe("hiddenByFrames", () => {
     expect(hidden({ ...back, y: 50 } as BoardObject, front)).toBe(true);
     const shop = frame("s", -50, -50, 400, 400);
     const inner = { ...back, frame: "s" } as BoardObject;
-    expect(hiddenByFrames([shop, inner, front], inner, measure, 1)).toBe(true);
+    expect(hiddenOn([shop, inner, front], inner)).toBe(true);
+  });
+
+  it("counts any part of a frame that is left, also with its title covered", () => {
+    const back = frame("Till", 20, 50, 100, 300);
+    expect(hidden(back, f)).toBe(false);
+    expect(hidden(back, f, frame("g", 0, 200, 200, 200))).toBe(true);
+  });
+
+  it("says it of the asked objects alone, all in one pass", () => {
+    const [a, b, c] = [box("a", 50, 50), box("b", 60, 60), box("c", 500, 50)];
+    expect([...hiddenByFrames([a, b, c, f], new Set(["a", "c"]), measure, 1)]).toEqual(["a"]);
+    expect(hiddenByFrames([a, b, c], new Set(["a", "b", "c"]), measure, 1).size).toBe(0);
   });
 });

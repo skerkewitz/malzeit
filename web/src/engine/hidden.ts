@@ -6,31 +6,50 @@ import { hits } from "./hit";
 import { definitionOf } from "./objects";
 import { titleBox } from "./objects/frame";
 import type { Measure } from "./text";
-import type { BoardObject } from "./types";
+import type { BoardObject, FrameObject } from "./types";
 
 /** Of an object that a frame covers in part, what is smaller than this, in canvas units, does not count as seen. */
 const LEAST = 0.5;
 
-/** Whether frames hide all of `o`, one of `objects`, which are in drawing order. What a frame holds
- * lies in front of it, so its own frame never does. */
-export function hiddenByFrames(objects: readonly BoardObject[], o: BoardObject, measure: Measure, zoom: number): boolean {
-  const above = objects.slice(objects.indexOf(o) + 1).filter(isFrame);
-  if (above.length === 0) return false;
+/** Those of `ids` that frames hide wholly, on the board `objects`, which are in drawing order. What a frame
+ * holds lies in front of it, so its own frame never hides it. */
+export function hiddenByFrames(objects: readonly BoardObject[], ids: ReadonlySet<string>, measure: Measure, zoom: number): Set<string> {
+  const hidden = new Set<string>();
+  if (!objects.some(isFrame)) return hidden;
+  const inner = innerFrames(objects);
+  // From the top down, so that the frames passed are those above.
+  const above: FrameObject[] = [];
+  for (let i = objects.length - 1; i >= 0; i--) {
+    const o = objects[i];
+    if (above.length > 0 && ids.has(o.id) && hides(above, o, isFrame(o) && !inner.has(o.id) ? titleBox(o, measure, zoom) : null, measure)) hidden.add(o.id);
+    if (isFrame(o)) above.push(o);
+  }
+  return hidden;
+}
+
+/** Whether the frames `above` hide all of `o` and its `title`, if one is drawn. */
+function hides(above: readonly FrameObject[], o: BoardObject, title: Box | null, measure: Measure): boolean {
   const definition = definitionOf(o);
   const drawn = around(definition.bounds(o, measure), definition.halfWidth(o));
-  const left = without(drawn, above);
-  if (left.length === 1 && left[0] === drawn) return false;
-  if (isFrame(o) && !innerFrames(objects).has(o.id) && without(titleBox(o, measure, zoom), above).length > 0) return false;
+  const touching = above.filter((f) => overlap(drawn, f));
+  if (touching.length === 0) return false;
+  const left = without(drawn, touching);
+  // A frame is a white area, so whatever is left of it is seen.
+  if (isFrame(o)) return left.length === 0 && !(title && without(title, above).length > 0);
   return !left.some((part) => drawnIn(o, part, measure));
 }
 
-/** What the boxes `covers` leave of `box`, in parts; `box` itself when none of them touches it. */
+function overlap(a: Box, b: Box): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** What the boxes `covers` leave of `box`, in parts. */
 function without(box: Box, covers: readonly Box[]): Box[] {
   let left = [box];
   for (const c of covers) {
     left = left.flatMap((b) => {
+      if (!overlap(b, c)) return [b];
       const [right, bottom] = [b.x + b.w, b.y + b.h];
-      if (c.x >= right || c.x + c.w <= b.x || c.y >= bottom || c.y + c.h <= b.y) return [b];
       const [x1, y1, x2, y2] = [Math.max(b.x, c.x), Math.max(b.y, c.y), Math.min(right, c.x + c.w), Math.min(bottom, c.y + c.h)];
       const parts: Box[] = [];
       if (y1 > b.y) parts.push({ ...b, h: y1 - b.y });

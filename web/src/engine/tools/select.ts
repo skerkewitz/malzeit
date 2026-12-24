@@ -345,16 +345,16 @@ export class SelectTool implements Tool {
           if (box ? insideBox(o, box, this.ctx.measure) : drag.kind === "lasso" && insideLoop(o, drag.points, this.ctx.measure)) inside.add(o.id);
         }
         // Not what frames hide wholly (frames spec, "Behind a frame").
-        const seen = new Set(objects.filter((o) => inside.has(o.id) && !hiddenByFrames(objects, o, this.ctx.measure, this.ctx.view().zoom)).map((o) => o.id));
+        const hidden = hiddenByFrames(objects, inside, this.ctx.measure, this.ctx.view().zoom);
         // A group is picked when all of it is inside and some of it is seen.
         const context = groups.context(selection);
         for (const id of inside) {
           const unit = [...groups.unit(id, context)];
-          if (unit.every((x) => inside.has(x)) && unit.some((x) => seen.has(x))) selection.add(id);
+          if (unit.every((x) => inside.has(x)) && unit.some((x) => !hidden.has(x))) selection.add(id);
         }
         this.ctx.selectionChanged();
         this.ctx.previewChanged();
-        if (this.lasso && seen.size > 0) this.ctx.used(null);
+        if (this.lasso && inside.size > hidden.size) this.ctx.used(null);
         return;
       }
     }
