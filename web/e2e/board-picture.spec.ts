@@ -69,13 +69,23 @@ test("One frame: the picture holds its title and what lies in it, and not the fr
     box("b", 1100, 100),
   ]);
   const seen = await look(agent, stefan, "--frame", "Checkout");
-  expect(seen.area).toEqual({ x: -24, y: -24, w: 448, h: 348 });
+  expect(seen.area).toEqual({ x: -24.5, y: -44.2, w: 449, h: 368.8 });
   expect(await seen.at(160, 120)).toBe("#a5d8ff");
   // Its title, in grey above the frame.
   expect(await seen.at(20, -12, 14)).not.toBe("#ffffff");
   const part = await look(agent, stefan, "--area", "1090", "90", "100", "50");
   expect([part.width, part.height]).toEqual([200, 100]);
   expect(await part.at(1140, 120)).toBe("#a5d8ff");
+});
+
+test("Text outside a shape in a picture: all the lines are in it", async ({ people, agent }) => {
+  const stefan = await people.open("Stefan");
+  await agent.join(await stefan.share());
+  await agent.run(["change", "-"], [{ add: { type: "shape", shape: "rect", x: 0, y: 0, w: 200, h: 60, width: 3, fit: "overflow", text: "HHHH\nHHHH\nHHHH\nHHHH\nHHHH\nHHHH\nHHHH\nHHHH" } }]);
+  const seen = await look(agent, stefan);
+  // Eight lines of 30 around the middle of the shape.
+  expect(seen.area).toEqual({ x: -25.5, y: -114, w: 251, h: 288 });
+  for (const y of [-75, 135]) expect(await seen.at(100, y, 14)).not.toBe("#ffffff");
 });
 
 test("A tab in the background; A large board: it draws what changed while no frame came, a diagram too, within 1568 pixels", async ({ people, agent }) => {
