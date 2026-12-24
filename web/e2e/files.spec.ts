@@ -231,6 +231,20 @@ test("Drag a board file over the board: the line and the edge say that it is rep
   await expect(dropLine(board)).toHaveCount(0);
 });
 
+test("Drag a document over the board: the line says that malzeit cannot open it", async ({ board }) => {
+  await board.drag([[100, 600], [200, 650]]);
+  await dragFiles(board, "dragover", [{ name: "notes.txt", type: "text/plain" }]);
+  await expect(dropLine(board)).toHaveText("malzeit cannot open this kind of file");
+  await expect(dropEdge(board)).toHaveCount(0);
+});
+
+test("Drag a file that may be a board: the line names what happens to a board file and to a picture", async ({ board }) => {
+  await board.drag([[100, 600], [200, 650]]);
+  await dragFiles(board, "dragover", [{ name: "board.json", type: "application/json" }]);
+  await expect(dropLine(board)).toHaveText("A board file replaces this board, a picture is added to it");
+  await expect(dropEdge(board)).toHaveCount(0);
+});
+
 test("Everything comes back: a saved board comes back whole in another browser", async ({ board, browser, baseURL }) => {
   await board.drag([[100, 600], [200, 650], [300, 600]]);
   await board.style("Red").click();

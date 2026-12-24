@@ -42,6 +42,8 @@ interface KeptBoard {
 /** Writes one board to the browser's storage (BoardKeeper in ui/storage.ts). */
 export interface Keeper {
   changed(): void;
+  /** Only the board's name, or whether it has unsaved changes, changed. */
+  detailsChanged(): void;
   viewChanged(): void;
   flush(): void;
   claim(): void;

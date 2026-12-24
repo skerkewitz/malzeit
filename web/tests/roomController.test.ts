@@ -39,7 +39,7 @@ function open(path: string) {
   const engine = new PageEngine();
   const transports: FakeTransport[] = [];
   const log: string[] = [];
-  const keeper = (name: string) => ({ changed() {}, viewChanged() {}, flush: () => void log.push(`flush ${name}`), claim: () => void log.push(`claim ${name}`) });
+  const keeper = (name: string) => ({ changed() {}, detailsChanged() {}, viewChanged() {}, flush: () => void log.push(`flush ${name}`), claim: () => void log.push(`claim ${name}`) });
   const page = {
     engine,
     transports,

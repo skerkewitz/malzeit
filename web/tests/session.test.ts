@@ -104,6 +104,23 @@ describe("a room session", () => {
     expect(engine.ids).toEqual(["n", "theirs", "mine"]);
   });
 
+  it("tells the engine of a change when someone else made one, not when the user's own is confirmed", async () => {
+    const { engine, transport } = await join();
+    const before = engine.boardChanges;
+    engine.move("n", { x: 10 });
+    await settle();
+    transport.deliver(echo(transport, 0));
+    frame();
+    expect(engine.boardChanges).toBe(before);
+    engine.move("n", { x: 20 });
+    await settle();
+    // Both within one frame.
+    transport.deliver(fromStefan([{ add: stroke("theirs") }]));
+    transport.deliver(echo(transport, 1));
+    frame();
+    expect(engine.boardChanges).toBe(before + 1);
+  });
+
   it("ends two changes of one property in the server's order", async () => {
     const first = await join();
     first.engine.move("n", { x: 10 });
