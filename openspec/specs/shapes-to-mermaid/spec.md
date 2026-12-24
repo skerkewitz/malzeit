@@ -102,3 +102,10 @@ tables in its texts.
 #### Scenario: A table goes along as typed
 - **WHEN** a box with Markdown on and the lines "| a | b |", "|---|---|" and "| 1 | 2 |" is converted
 - **THEN** the diagram shows the three lines as typed
+
+### Requirement: Polygons in a converted flowchart
+A polygon SHALL become a rectangle with its text and colours, since Mermaid has no shape with free corners.
+
+#### Scenario: A polygon becomes a box
+- **WHEN** a polygon "Yard" with an arrow to a diamond "Open?" is converted
+- **THEN** the diagram has a rectangle "Yard" with an arrow to the diamond

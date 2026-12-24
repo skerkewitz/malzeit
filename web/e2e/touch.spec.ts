@@ -144,6 +144,23 @@ single("a finger on a node of an open mind map moves the view and not the node",
   await map.expectSource(TRIP);
 });
 
+single("a finger that pans between two corners of a polygon sets none, and the drawing goes on", { tag: "@regression" }, async ({ board, page }) => {
+  await board.chooseShape("Polygon");
+  await board.click(300, 500);
+  await board.click(400, 300);
+  const fingers = await fingersOn(page);
+  await fingers.press(1, [600, 600]);
+  await fingers.move({ 1: [650, 600] });
+  await fingers.lift(1);
+  await board.frame();
+  expect((await board.view()).x).toBe(-50);
+  expect(await board.objects()).toEqual([]);
+  // The first corner is now 50 pixels to the right on the screen.
+  await board.click(550, 500);
+  await board.press("Enter");
+  expect((await board.objects())[0]).toMatchObject({ shape: "polygon", x: 300, y: 300, w: 200, h: 200, corners: { length: 3 } });
+});
+
 const PHONE = { width: 360, height: 640 };
 
 /** Stefan's notebook with a rectangle in a room, and Anna's phone in it. */

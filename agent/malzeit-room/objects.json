@@ -5,7 +5,7 @@
     "note": {"yellow": "#ffec99", "orange": "#ffd8a8", "pink": "#fcc2d7", "purple": "#d0bfff", "blue": "#a5d8ff", "green": "#b2f2bb"}
   },
   "words": {
-    "shape": ["rect", "ellipse", "diamond", "cylinder", "cloud", "person", "document", "hexagon", "parallelogram-right", "parallelogram-left", "trapezoid", "trapezoid-down", "double-box", "double-circle", "flag"],
+    "shape": ["rect", "ellipse", "diamond", "cylinder", "cloud", "person", "document", "hexagon", "parallelogram-right", "parallelogram-left", "trapezoid", "trapezoid-down", "double-box", "double-circle", "flag", "polygon"],
     "meaning": ["start", "step", "decision", "system", "store"],
     "head": ["none", "arrow", "triangle", "hollow-triangle", "diamond", "hollow-diamond", "circle", "bar", "cross"],
     "dash": ["solid", "dashed", "dotted"],
@@ -17,12 +17,12 @@
     "grid-align": ["stretch", "start", "center", "end"],
     "look": ["board", "mermaid", "plain"]
   },
-  "limits": {"source": 50000, "frame-name": 200, "image-name": 200, "description": 5000, "groups": 100, "via": 200, "legs": 200, "grids": 20, "bands": 100, "length": 10000, "radius": 9999, "step": 10000},
+  "limits": {"source": 50000, "frame-name": 200, "image-name": 200, "description": 5000, "groups": 100, "via": 200, "legs": 200, "grids": 20, "bands": 100, "length": 10000, "radius": 9999, "polygon": 100, "step": 10000},
   "every": {"locked": "switch", "order": "order", "frame": "id", "groups": "groups"},
   "types": {
     "shape": {
       "needs": {"shape": "word shape", "x": "number", "y": "number", "w": "from 0", "h": "from 0", "color": "colour line", "width": "above 0"},
-      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "font": "word font", "markdown": "switch", "cutCode": "switch", "fill": "fill", "outline": "word dash", "radius": "corners", "meaning": "word meaning", "keepRatio": "on"},
+      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "font": "word font", "markdown": "switch", "cutCode": "switch", "fill": "fill", "outline": "word dash", "radius": "corners", "corners": "polygon", "meaning": "word meaning", "keepRatio": "on"},
       "defaults": {"color": "black", "width": 2, "font": "sans"}
     },
     "connector": {

@@ -18,6 +18,8 @@ export const DIAGRAM_ERROR_TEXT = "#868e96";
 /** How a path is drawn; its line has round ends and corners. */
 export interface Paint {
   fill?: string;
+  /** Fills by the even-odd rule; else everything the path goes around. */
+  evenOdd?: boolean;
   line?: { color: string; width: number; dash?: number[] };
   /** The box the path is a rectangle or ellipse of, for files other programs edit it in. */
   as?: { kind: "rect" | "ellipse"; box: Box };

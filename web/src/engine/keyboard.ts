@@ -4,7 +4,7 @@
 import type { AlignCommand } from "./align";
 import type { ArrangeCommand } from "./arrange";
 import { notForBoard } from "./boardEvents";
-import { NONE_HELD, type Held, type Tool, type ToolName } from "./tools/tool";
+import { NONE_HELD, type DrawingKey, type Held, type Tool, type ToolName } from "./tools/tool";
 import type { ShapeEntry } from "./types";
 
 /** The single-letter keys that pick a tool (tool-selection spec). */
@@ -131,6 +131,9 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     },
   };
 
+  /** The keys a drawing made click by click takes first (shape-tools spec, "Draw a polygon"). */
+  const drawingKeys: Record<string, DrawingKey> = { enter: "enter", escape: "escape", backspace: "backspace" };
+
   /** The keys with Alt that align, and with Shift distribute, by the letter on the key; on macOS
    * Option changes what the key types, so there its place on the keyboard counts. */
   const altKeys: Record<string, AlignCommand> = {
@@ -185,6 +188,10 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     const key = e.key.toLowerCase();
     const chord = (e.ctrlKey || e.metaKey) && !e.altKey;
     if (!chord && (e.altKey || e.ctrlKey || e.metaKey || context.dragging())) return;
+    if (!chord && drawingKeys[key] && context.tool().takesKey?.(drawingKeys[key])) {
+      e.preventDefault();
+      return;
+    }
     const command = chord ? chordKeys[e.shiftKey ? `shift+${key}` : key] : plainKeys[key];
     if (command) {
       if (command(e) !== false) e.preventDefault();
