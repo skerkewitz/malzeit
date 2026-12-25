@@ -140,3 +140,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J3Y3344 | [An arc is a kind of shape whose angles count from the top, clockwise](adr/6J3Y3344-an-arc-is-a-kind-of-shape-whose-angles-count-from.md) | Accepted | 2026-12-25 |
 | ADR-6J3Y33PA | [Flat ends run on into the outline they stick to](adr/6J3Y33PA-flat-ends-run-on-into-the-outline-they-stick-to.md) | Accepted | 2026-12-25 |
 | ADR-6J43QH7Q | [The search goes through every text on the board with each letter, without an index](adr/6J43QH7Q-the-search-goes-through-every-text-on-the-board.md) | Accepted | 2026-12-25 |
+| ADR-6J4WBMCP | [A gradient goes on from a shape's fill, between two places in shares of its box](adr/6J4WBMCP-a-gradient-goes-on-from-a-shape-s-fill-between-two.md) | Accepted | 2026-12-25 |

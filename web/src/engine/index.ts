@@ -36,6 +36,7 @@ export {
   type Picture,
   type PictureSettings,
 } from "./picture";
+export { directionOf, FILL_KINDS, gradientOf, reachOf, secondOf, type FillKind, type GradientChanges } from "./gradient";
 export { endOf, isArcLine, MAX_HOLE, startOf } from "./arc";
 export { endsOf, LINE_ENDS, showsEnds } from "./lineEnds";
 export { DEFAULT_PALETTE, inPaletteOf, MAX_COLOR_NAME, MAX_OWN_COLORS, ownPaletteColors, paletteRows, withBuiltIns, withoutPaletteColor, withPaletteColor, type NamedColor } from "./boardPalette";
@@ -61,5 +62,5 @@ export { canSetColors, isFlowchart, isMindmap, mindmapPalette, ownColors, setCol
 export { MAX_FRAME_NAME } from "./objects/frame";
 export { MAX_SOURCE } from "./mermaid";
 export { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, withKind, type GridAlign, type GridKind, type LayoutGrid } from "./layoutGrid";
-export type { BoardEntry, BoardObject, DashStyle, HeadShape, LineEnds, Route, OutlineStyle, PaletteEntry, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextPlace, View } from "./types";
+export type { BoardEntry, BoardObject, DashStyle, Gradient, HeadShape, LineEnds, Route, OutlineStyle, PaletteEntry, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextPlace, View } from "./types";
 export { IMAGE_FITS } from "./objects/image";

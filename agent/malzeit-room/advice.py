@@ -318,7 +318,11 @@ class _Look:
 
 def _is_opaque(obj: Object) -> bool:
     paper = obj["color"] if obj["type"] == "note" else obj.get("fill") if obj["type"] == "shape" else None
-    return paper is not None and (len(paper) == 7 or paper[7:].lower() == "ff")
+    if paper is None:
+        return False
+    # A gradient is as see-through as any of its colours.
+    papers = [paper] + ([color for _, color in obj["gradient"]["stops"]] if obj["type"] == "shape" and "gradient" in obj else [])
+    return all(len(p) == 7 or p[7:].lower() == "ff" for p in papers)
 
 
 def _covered(obj: Object) -> Loop | None:

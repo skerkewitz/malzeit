@@ -35,7 +35,8 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - shapes without an outline (ADR-6J3V3P0S);
  * - images that are turned (ADR-6J3VPXSA);
  * - strokes of the highlighter (ADR-6J3XA533);
- * - arcs (ADR-6J3Y3344), and lines with flat ends (ADR-6J3Y33PA).
+ * - arcs (ADR-6J3Y3344), and lines with flat ends (ADR-6J3Y33PA);
+ * - gradients as the fill of shapes (ADR-6J4WBMCP).
  * Files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 20;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */

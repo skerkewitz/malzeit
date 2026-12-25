@@ -19,9 +19,17 @@ export const DIAGRAM_ERROR = "Mermaid error";
 export const PLACEHOLDER = "#f1f3f5";
 export const DIAGRAM_ERROR_TEXT = "#868e96";
 
+/** A gradient in canvas units, with its stops from 0 to 1 along the way; before the first and after the last it goes on in their
+ * colours. A radial one runs from the centre to the ellipse with the radii, which are above 0. */
+export type GradientFill = { stops: readonly (readonly [number, string])[] } & (
+  | { kind: "linear"; from: { x: number; y: number }; to: { x: number; y: number } }
+  | { kind: "radial"; centre: { x: number; y: number }; radii: { x: number; y: number } }
+);
+export type Fill = string | GradientFill;
+
 /** How a path is drawn; its line has round corners, and round ends unless they are `flat`, and its dashes with them. */
 export interface Paint {
-  fill?: string;
+  fill?: Fill;
   /** Fills by the even-odd rule; else everything the path goes around. */
   evenOdd?: boolean;
   line?: { color: string; width: number; dash?: number[]; flat?: boolean };

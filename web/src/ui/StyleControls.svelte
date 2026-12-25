@@ -9,7 +9,7 @@
   // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
   // quick bar").
   import type { Snippet } from "svelte";
-  import { HIGHLIGHT_COLORS, MAX_HOLE, MAX_RADIUS, type ShapeEntry, type StyleChanges } from "../engine";
+  import { HIGHLIGHT_COLORS, MAX_HOLE, MAX_RADIUS, type GradientChanges, type ShapeEntry, type StyleChanges } from "../engine";
   import Button from "./Button.svelte";
   import type { Choice, ChoiceGroup } from "./choice";
   import ChoiceMenu from "./ChoiceMenu.svelte";
@@ -28,7 +28,7 @@
   import TextWidthControl from "./TextWidthControl.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { numberField } from "./typedField";
-  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, highlightColors, KIND_GROUPS, kindIcon, KINDS, LINE_END_CHOICES, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, SYSTEM_FONT, swatchLook, swatchOf, textColors } from "./styleLists";
+  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, FILL_CHOICES, fills, FITS, FONTS, headIcon, highlightColors, KIND_GROUPS, kindIcon, KINDS, LINE_END_CHOICES, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, secondColors, SYSTEM_FONT, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -65,6 +65,8 @@
 
   const colorChange = (color: string): StyleChanges => (onNotes ? { noteColor: color } : { color });
   const fillChange = (fill: string): StyleChanges => ({ fill: fill === NO_FILL.value ? null : fill });
+  const secondChange = (second: string): StyleChanges => ({ gradient: { second } });
+  const regrade = (gradient: GradientChanges) => onchange({ gradient });
   const textChange = (color: string): StyleChanges => ({ textColor: color === AS_OUTLINE.value ? null : color });
   const preview = (change: (value: string) => StyleChanges) => (value: string | null) => onpreview(value === null ? null : change(value));
   const previewWidth = (width: number | null) => onpreview(width === null ? null : { width });
@@ -128,7 +130,16 @@
       ...when(s.corners && eachCorner, (): StyleRow[] => [{ group: "shape", label: "", control: cornerFields }]),
     ]),
     ...when(onNotes, (): StyleRow[] => [{ group: "fill", label: "Colour", control: panelColors }]),
-    ...when(shape, (): StyleRow[] => [{ group: "fill", label: "Colour", control: fillColors }]),
+    ...when(shape, (): StyleRow[] => [{ group: "fill", label: "Colour", control: fillColors, brief: fillBrief, says: colorName(shape!.fill) }]),
+    ...when(shape?.gradient, (g): StyleRow[] => [
+      { group: "fill", label: "Kind", control: fillKinds, says: nameOf(FILL_CHOICES, g.kind).toLowerCase() },
+      ...when(g.second, (s): StyleRow[] => [{ group: "fill", label: "Second", control: secondColor, brief: secondBrief, says: `to ${colorName(s.value).toLowerCase()}` }]),
+      ...when(g.linear, (l): StyleRow[] => [{ group: "fill", label: "Angle", control: gradientAngle, says: `angle ${degrees(l.angle)}` }]),
+      ...when(g.radial, (r): StyleRow[] => [
+        { group: "fill", label: "Centre", control: gradientCentre, says: `centre ${r.x ?? "mixed"}, ${r.y ?? "mixed"}` },
+        { group: "fill", label: "Reach", control: gradientReach, says: r.reach === null ? "reach mixed" : `reach ${r.reach}%` },
+      ]),
+    ]),
     ...when(choice.kind === "line" && choice.colors, (): StyleRow[] => [{ group: ofTexts ? "text" : strokes, label: "Colour", control: panelColors, brief: colorBrief, says: colorName(choice.color, choice.highlights ? HIGHLIGHT_COLORS : []) }]),
     ...when(choice.widths, (): StyleRow[] => [{ group: strokes, label: "Width", control: widths, brief: widthBrief, says: `width ${choice.width ?? "mixed"}` }]),
     ...when(shape, (s): StyleRow[] => [{ group: strokes, label: both ? "Outline" : "Style", control: outlines, ...apart(outlineBrief), says: styleSays("outline", nameOf(OUTLINES, s.outline)) }]),
@@ -270,6 +281,28 @@
   <ColorChoice label="Fill" more="More fills" items={fills()} value={shape!.fill} none={NO_FILL} onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} />
 {/snippet}
 
+{#snippet fillBrief()}<span class={["ui-color", swatchLook(shape!.fill)]} style:background={swatchOf(shape!.fill)}></span>{/snippet}
+{#snippet fillKinds()}<ChoiceRow label="Kind of fill" items={FILL_CHOICES} selected={shape!.gradient.kind} onpick={(kind) => regrade({ kind })} />{/snippet}
+{#snippet secondColor()}
+  <div class="second">
+    <ColorChoice label="Second colour" more="More second colours" items={secondColors()} value={shape!.gradient.second!.value} onpick={(color) => onchange(secondChange(color))} onpreview={preview(secondChange)} />
+    <Button class="ui-icon-btn ui-small" tip={{ label: "Swap the colours" }} icon="swap" iconSize={14} onclick={() => regrade({ swap: true })} />
+  </div>
+{/snippet}
+{#snippet secondBrief()}{const second = $derived(shape!.gradient.second!.value)}<span class={["ui-color", swatchLook(second)]} style:background={swatchOf(second)}></span>{/snippet}
+{#snippet gradientAngle()}
+  <NumberField label="Gradient angle" detail="Where the second colour is, in degrees from the top, clockwise" value={shape!.gradient.linear!.angle} max={360} ontake={(angle) => regrade({ angle })} />
+{/snippet}
+{#snippet gradientCentre()}
+  <div class="pair">
+    <NumberField label="Gradient centre X" detail="In percent of the width, from the left" value={shape!.gradient.radial!.x} min={-200} max={200} ontake={(x) => regrade({ centreX: x / 100 })} />
+    <NumberField label="Gradient centre Y" detail="In percent of the height, from the top" value={shape!.gradient.radial!.y} min={-200} max={200} ontake={(y) => regrade({ centreY: y / 100 })} />
+  </div>
+{/snippet}
+{#snippet gradientReach()}
+  <NumberField label="Gradient reach" detail="In percent of the width and the height: 50 goes from the middle to the edges" value={shape!.gradient.radial!.reach} min={1} max={500} ontake={(reach) => regrade({ reach: reach / 100 })} />
+{/snippet}
+
 {#snippet widths()}<WidthControl value={choice.width} onwidth={(width) => onchange({ width })} onpreview={previewWidth} />{/snippet}
 {#snippet widthBrief()}<span>{choice.width ?? "Mixed"}</span>{/snippet}
 
@@ -371,6 +404,28 @@
     display: flex;
     align-items: center;
     gap: 4px;
+    min-width: 0;
+  }
+
+  .second {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .second > :global(.choice) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .second > :global(button) {
+    flex: none;
+  }
+
+  .pair {
+    display: flex;
+    gap: 6px;
     min-width: 0;
   }
 

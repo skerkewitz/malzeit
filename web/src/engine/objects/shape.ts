@@ -4,6 +4,7 @@ import { checkedArc } from "../arc";
 import { colorIn, opacityOf, opaque } from "../color";
 import { around, distanceToBox, distanceToLoop, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
 import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isShapeKind, outlineOf, outlineWidth, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout, wholePolygon } from "../shapes";
+import { checkedGradient, fillOf } from "../gradient";
 import { isFlat } from "../lineEnds";
 import { readable } from "../markdown";
 import type { Painter } from "../painter";
@@ -72,7 +73,7 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const font = fontIn(raw);
     if (!line || !box || !kept || !marked || !cut || !font || !isShapeKind(kind)) return null;
     const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked, ...cut, ...font };
-    const { meaning, fill, outline, text, textColor, textSize, fit, textAlign } = raw;
+    const { meaning, fill, gradient, outline, text, textColor, textSize, fit, textAlign } = raw;
     const radius = old && raw.radius === undefined ? cornerRadius(box.w, box.h) : checkedCorners(raw.radius);
     if (radius === null) return null;
     if (radius !== undefined) shape.radius = radius;
@@ -93,6 +94,11 @@ export const shape: ObjectDefinition<ShapeObject> = {
       const color = colorIn(fill);
       if (!color) return null;
       shape.fill = color;
+    }
+    if (gradient !== undefined) {
+      const checked = checkedGradient(gradient);
+      if (!checked) return null;
+      shape.gradient = checked;
     }
     if (outline !== undefined && outline !== "solid") {
       if (outline !== "dashed" && outline !== "dotted" && outline !== "none") return null;
@@ -148,9 +154,10 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const as = ((o.shape === "rect" && !cornersOf(o).some((r) => r > 0)) || o.shape === "ellipse") && { as: { kind: o.shape, box: { x, y, w, h } } };
     const opacity = opacityOf(o.color);
     const lined = outlineOf(o) !== "none";
+    const fill = fillOf(o);
     // The fill has an opacity of its own, so it is drawn apart where the line's is another, or there is none.
-    const apart = (opacity < 1 || !lined) && o.fill;
-    if (apart) painter.path(paths.outline, { fill: o.fill!, ...as, ...evenOdd });
+    const apart = (opacity < 1 || !lined) && fill;
+    if (apart) painter.path(paths.outline, { fill: apart, ...as, ...evenOdd });
     const text = withoutText || !o.text ? null : (shapeFormatted(o, measure) ?? shapeTextLayout(o, measure));
     // A text in a colour of its own has the opacity of that colour, and is drawn after the outline.
     const along = text && !o.textColor ? text : null;
@@ -160,7 +167,7 @@ export const shape: ObjectDefinition<ShapeObject> = {
     } else if (opacity < 1 && !along) painter.path([...paths.outline, ...paths.detail], { line: { ...line, color: o.color }, ...(!paths.detail.length && as) });
     else {
       painter.faded(opacity, around(along ? withText(o, along) : o, o.width), (p) => {
-        p.path(paths.outline, { ...(o.fill && !apart && { fill: o.fill }), line, ...as, ...evenOdd });
+        p.path(paths.outline, { ...(fill && !apart && { fill }), line, ...as, ...evenOdd });
         if (paths.detail.length) p.path(paths.detail, { line });
         if (along) drawWords(p, o, along, color);
       });

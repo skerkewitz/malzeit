@@ -170,6 +170,11 @@ class ThroughTest(AdviceCase):
         self.assertEqual(self.warned(line("asks", "a", "b"), shape("middle", 350, 0, text="Server", fill="#a5d8ff")), [])
         self.assertEqual(len(self.warned({"set": "middle", "props": {"fill": "#a5d8ff80", "x": 360}})), 1)
 
+    def test_behind_a_gradient_that_is_see_through_at_its_end(self):
+        gradient = {"kind": "linear", "from": [0.5, 0], "to": [0.5, 1], "stops": [[1, "#1971c2"]]}
+        self.assertEqual(self.warned(line("asks", "a", "b"), shape("middle", 350, 0, text="Server", fill="#a5d8ff", gradient=gradient)), [])
+        self.assertEqual(len(self.warned({"set": "middle", "props": {"x": 360, "gradient": {**gradient, "stops": [[1, "#1971c200"]]}}})), 1)
+
     def test_a_connector_that_follows_a_moved_object(self):
         self.change(text("t", 400, 300, "Free"), line("asks", "a", "b"))
         self.assert_one(self.warned({"set": "b", "props": {"y": 540}}), '"asks" runs through the text of "t"')

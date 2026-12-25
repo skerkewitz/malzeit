@@ -10,7 +10,7 @@ import { definitionOf } from "./objects";
 import { PENTAGON, polygonThrough } from "./polygon";
 import { COLORS, HIGHLIGHT_COLORS, isHeadShape, isTextFont, NOTE_COLORS } from "./palette";
 import { withTextWidth } from "./textObject";
-import type { BoardObject, ConnectorObject, DashStyle, HeadShape, LineEnds, NoteObject, OutlineStyle, PolygonCorner, Route, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject } from "./types";
+import type { BoardObject, ConnectorObject, DashStyle, Gradient, HeadShape, LineEnds, NoteObject, OutlineStyle, PolygonCorner, Route, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject } from "./types";
 
 /** The widths to pick from (drawing-style spec, "Line widths"): each step looks as large as the
  * last, since widths are seen in ratios, and the three widths of before are among them. */
@@ -123,6 +123,8 @@ export interface Style {
   textMarkdown: boolean;
   /** The fill of new shapes, null for none. */
   fill: string | null;
+  /** How it goes on when it is a gradient, null for a plain one. */
+  gradient: Gradient | null;
   outline: OutlineStyle;
   /** The ends of new arcs and connectors where they have no head. */
   ends: LineEnds;
@@ -152,12 +154,12 @@ export function newTextOn(type: "shape" | "connector", style: Style): NewText & 
   return { ...newTextIn(style), ...(size !== usual && { textSize: size }) };
 }
 
-export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", color: COLORS[0].value, width: DEFAULT_WIDTH, highlightColor: HIGHLIGHT_COLORS[0].value, highlightWidth: HIGHLIGHT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", color: COLORS[0].value, width: DEFAULT_WIDTH, highlightColor: HIGHLIGHT_COLORS[0].value, highlightWidth: HIGHLIGHT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, gradient: null, outline: "solid", ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
 /** The fill and the outline of a new shape in `style`. Without a fill it starts with an outline also after
  * None was picked: it has no text yet, and the outline would go with the first word. */
-export function newFormIn({ fill, outline }: Style): Pick<ShapeObject, "fill" | "outline"> {
-  return { ...(fill !== null && { fill }), ...(outline !== "solid" && (outline !== "none" || fill !== null) && { outline }) };
+export function newFormIn({ fill, gradient, outline }: Style): Pick<ShapeObject, "fill" | "gradient" | "outline"> {
+  return { ...(fill !== null && { fill, ...(gradient && { gradient }) }), ...(outline !== "solid" && (outline !== "none" || fill !== null) && { outline }) };
 }
 
 /** The ends of a new object like `o` in `style`; nothing for one of a kind without any. */
@@ -313,14 +315,16 @@ export function reradiused(object: BoardObject, change: RadiusChange): BoardObje
   return next;
 }
 
-/** A shape with the fill `fill`, or none for null; anything else is left as it is. */
+/** A shape with the fill `fill`, or none for null. A gradient goes on from the new colour, and goes with the fill; anything else is left as it is. */
 export function refilled(object: BoardObject, fill: string | null): BoardObject {
   if (object.type !== "shape") return object;
   const color = fill === null ? undefined : colorIn(fill);
   if (color === null) return object;
   const next = { ...object };
-  if (color === undefined) delete next.fill;
-  else next.fill = color;
+  if (color === undefined) {
+    delete next.fill;
+    delete next.gradient;
+  } else next.fill = color;
   return next;
 }
 

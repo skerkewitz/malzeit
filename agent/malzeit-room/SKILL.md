@@ -170,7 +170,7 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `arcStart`, `arcEnd`, `hole` and `ends` (`flat`) (only `arc`), `color`, `width` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `gradient`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `arcStart`, `arcEnd`, `hole` and `ends` (`flat`) (only `arc`), `color`, `width` |
 | `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `ends` (`flat`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
 | `text` | `x y`, `text` | `w`, `size` (24), `font`, `markdown`, `cutCode`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
@@ -193,11 +193,17 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - `"ends": "flat"` cuts off the ends of an `arc` without a fill, and of a connector where it has no head, instead of rounding them.
 - `"outline": "none"` suits a coloured area behind other things, a header cell or a bar. It counts only with a `fill` or a
   `text`, on an `arc` only with a `fill`: without them the shape is drawn with a solid line. `color` stays the colour of the text.
+- A `gradient` makes the `fill` of a shape one: the `fill` is its first colour, and the gradient goes on to a second one, as
+  `"fill": "#f8f9fa", "gradient": {"kind": "linear", "from": [0.5, 0], "to": [0.5, 1], "stops": [[1, "#ced4da"]]}` from top to
+  bottom. `from` and `to` are shares of the shape's box and may lie outside it. A `radial` one has its centre at `from` and reaches as far
+  as `to`: `[0.5, 0.5]` and `[1, 0.5]` go from the middle to all four edges, and `[0.35, 0.3]` as the centre looks like light from the
+  upper left on a knob. `stops` holds the second colour alone, always at 1. It suits panels, buttons and knobs of a mockup that is to look
+  finished; leave it out of diagrams. Without a `fill` it is not drawn; `"gradient": null` makes the fill plain.
 - Heads: `arrow`, `triangle`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `bar`, `cross`. Without one a
   connector is a plain line.
-- `color`, `textColor` and `fill` are any `#rrggbb`, or `#rrggbbaa` to let things show through, or one of these names:
+- `color`, `textColor`, `fill` and the colour in a `gradient` are any `#rrggbb`, or `#rrggbbaa` to let things show through, or one of these names:
   black, red, grey, yellow, pink, purple, blue, green and orange. The last three are strong for lines and text, and light
-  for `fill` and notes. Yellow, pink and purple are always light, black, red and grey always strong. A grid's `color` takes
+  for `fill`, a `gradient` and notes. Yellow, pink and purple are always light, black, red and grey always strong. A grid's `color` takes
   the names as a line does, but no `#rrggbbaa`.
   A shape's text has the colour of its outline unless `textColor` gives it another: on a dark fill set
   `"textColor": "#ffffff"`, or it cannot be read. A note's text is white on dark paper by itself.
