@@ -22,7 +22,7 @@ certain.
 | Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Any colour with any opacity for lines, fills, notes and the text in shapes, from the board's own palette, a picker or the board itself with a loupe; dashed and dotted outlines and connectors, widths from 0.5 to 50 with ten stops. |
 | Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
 | Arrows that stick to shapes | Yes | Yes | Yes | Yes, anywhere on them, and snapping to the middles of their sides and their centre, the nearest of all objects, also for lines recognised from the pen; the line stops at the outline, or with Ctrl at the exact place inside, such as a button in a screenshot; to frames at their edge |
-| Next shape from the selected one | Yes, dots around it | Yes | Yes, with Ctrl and an arrow key | Yes: dots around a shape or note, a click for a connected copy, a drag to another object or a menu of what to add, also while writing; no key for it |
+| Next shape from the selected one | Yes, dots around it | Yes | Yes, with Ctrl and an arrow key | Yes: connect dots around a shape or note, a click for a connected copy, a drag to another object or a menu of what to add, also while writing; no key for it |
 | Text that wraps at a width | Yes | Yes | Yes | Yes: a text without a width is as wide as its longest line; dragging a side gives it one (ADR-6J0Y5C5V) |
 | Text sizes | Yes | Yes, five or a typed number | Yes, four | Yes: 16, 24, 36, 64 and 96, or any typed from 4 to 400, for texts, shapes and connectors |
 | Fonts | Yes, many | Yes, a few | Yes, a few, hand-drawn ones among them | Yes, four that come with malzeit: sans, serif, mono and handwritten; also Greek and Cyrillic. No fonts of one's own |
@@ -30,7 +30,7 @@ certain.
 | Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with nine heads; straight and curved run through control points added by dragging a segment's handle, elbows go round the two objects they connect by themselves, and round other things by dragging their segments |
 | Shape recognition | Yes | Not known | No | **Yes: live, and tidy-up afterwards** |
 | Eraser | Yes | Yes | Yes | Yes, whole objects |
-| Keys that change the present action, shown while it goes on | Not known | Not known | Yes, a line of hints | Yes: a line at the bottom centre with only the keys that do something then, the held one highlighted; can be switched off |
+| Keys that change the present action, shown while it goes on | Not known | Not known | Yes, a line of hints | Yes: a hint bar at the bottom centre with only the keys that do something then, the held one highlighted; can be switched off |
 | An overview of all keys | Yes | Yes | Yes, with `?` | Yes, with `?` or in the menu; it lists the keys of the mind map and source editors too |
 | Mermaid | Through apps or AI | Through plugins | Five types become shapes (flowchart, sequence, class, state, entity relationship), the others an image | **Live block, source stays editable** |
 | Sticky notes | Yes | Yes | Yes | Yes, with Markdown: bold, italic, strikethrough, code, code blocks, tables, headings, lists and checklists, and keys for bold, italic and the next list item while writing |

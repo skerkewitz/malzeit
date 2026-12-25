@@ -77,7 +77,7 @@ connectors, and resizing it SHALL scale all of them.
 
 #### Scenario: A heading in a text
 - **WHEN** the user writes "# Plan" and "ship" on two lines of a text of size 24 and presses Escape
-- **THEN** "Plan" is bold and larger than "ship", "ship" has the size 24, and the frame of the selected text encloses both lines
+- **THEN** "Plan" is bold and larger than "ship", "ship" has the size 24, and the selection border of the text encloses both lines
 
 ### Requirement: The width of a text
 A text SHALL have no width until it is given one, and then be as wide as its longest line. A text with a width

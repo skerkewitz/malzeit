@@ -263,7 +263,7 @@ export class Board {
   }
 
   /** The row of choices below the toolbar: "Pen choices", "Shapes" or "Connector choices"
-   * (tool-selection spec, "A row of choices for the active tool"), or "Diagram types". */
+   * (tool-selection spec, "The tool option bar"), or "Diagram types". */
   toolRow(name: "Pen choices" | "Shapes" | "Connector choices" | "Diagram types") {
     return this.page.getByRole("toolbar", { name, exact: true });
   }
@@ -410,7 +410,7 @@ export interface FreshBrowser {
   freshBrowser: boolean;
 }
 
-/** Runs in the page before its scripts: Keep the tool is on, once per tab, so that a test's own
+/** Runs in the page before its scripts: the tool selection lock is on, once per tab, so that a test's own
  * choice outlives a reload. */
 function keptTool(key: string): void {
   if (sessionStorage.getItem("malzeit.test.tool")) return;
@@ -418,8 +418,8 @@ function keptTool(key: string): void {
   localStorage.setItem(key, "on");
 }
 
-/** The option whether a test starts with Keep the tool on, so that it can draw several objects in a
- * row. With false it is off, as in a new browser (tool-selection spec, "Keep the tool"). */
+/** The option whether a test starts with the tool selection lock on, so that it can draw several objects in a
+ * row. With false it is off, as in a new browser (tool-selection spec, "Tool selection lock"). */
 export interface KeepTool {
   keepTool: boolean;
 }

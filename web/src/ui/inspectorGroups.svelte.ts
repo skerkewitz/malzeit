@@ -1,5 +1,5 @@
-// The groups of the inspector's style rows, and which of them the person looking has collapsed
-// (inspector spec, "Groups in the inspector", "Collapse a group"): each person's own, kept in their
+// The sections of the inspector for style rows, and which of them the person looking has collapsed
+// (inspector spec, "Sections in the inspector", "Collapse a section"): each person's own, kept in their
 // browser and not in the document.
 import type { Snippet } from "svelte";
 
@@ -22,12 +22,12 @@ export interface StyleRow {
   group: GroupId;
   label: string;
   control: Snippet;
-  /** Its value in the heading of the collapsed group, and in words for the heading's tooltip. */
+  /** Its value in the heading of the collapsed section, and in words for the heading's tooltip. */
   brief?: Snippet;
   says?: string;
 }
 
-/** The groups that `rows` fill, each with its rows. */
+/** The sections that `rows` fill, each with its rows. */
 export const inGroups = (rows: readonly StyleRow[]): (Group & { rows: StyleRow[] })[] =>
   GROUPS.map((group) => ({ ...group, rows: rows.filter((r) => r.group === group.id) })).filter((g) => g.rows.length > 0);
 

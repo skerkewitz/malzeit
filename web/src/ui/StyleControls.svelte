@@ -5,7 +5,7 @@
   // and fit and the corners of rectangles; the quick bar shows only the kind and the fill, as
   // menus, when only shapes are selected, and the corners when only rectangles are (quick-bar
   // spec, "Shapes in the quick bar", "Text colour in the quick bar", "Corners in the quick bar"). The quick bar shows the line
-  // colour as one button that opens the palette (`colorMenu`), right after the fill; the pen's row, which
+  // colour as one button that opens the palette (`colorMenu`), right after the fill; the pen's tool option bar, which
   // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
   // quick bar").
   import type { Snippet } from "svelte";

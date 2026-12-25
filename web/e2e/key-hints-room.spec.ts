@@ -1,7 +1,7 @@
 // The keys of the present action with someone else in the room (key-hints spec, "Who sees the keys").
 import { expect, test } from "./room";
 
-test("In a room: the line shows for Anna, who draws, and not for Stefan", async ({ people }) => {
+test("In a room: the hint bar shows for Anna, who draws, and not for Stefan", async ({ people }) => {
   const anna = await people.open("Anna");
   const stefan = await people.join("Stefan", await anna.share());
   await anna.press("r");

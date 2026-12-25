@@ -535,7 +535,7 @@ test("From the mind map editor to the source: Edit source closes it and opens th
   await map.expectSource(TRIP.replace("Food", "Meals"));
 });
 
-test("The keys change while naming: the line at the bottom shows the keys of the moment and does not draw", async ({ board, map, page }) => {
+test("The keys change while naming: the hint bar shows the keys of the moment and does not draw", async ({ board, map, page }) => {
   await map.open();
   const line = page.getByRole("note", { name: "Mind map keys" });
   await expect(line).toContainText("sub-node");

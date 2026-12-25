@@ -44,7 +44,7 @@ const table = {
   frame: { section: "tools", keys: ["F"], does: "Frame" },
   eraser: { section: "tools", keys: ["E"], does: "Eraser" },
   diagram: { section: "tools", keys: ["M"], does: "Insert a Mermaid flowchart" },
-  keepTool: { section: "tools", keys: ["Q"], does: "Keep the tool" },
+  keepTool: { section: "tools", keys: ["Q"], does: "Tool selection lock" },
 
   edit: { section: "edit", keys: ["Enter"], does: "Open what is selected, to write or edit" },
   leave: { section: "edit", keys: ["Esc"], does: "Give up or end what is going on, or select nothing" },

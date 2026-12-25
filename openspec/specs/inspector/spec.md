@@ -316,26 +316,26 @@ the More menu does (see `quick-bar`). See `selection` for what it adds.
 - **WHEN** a rectangle nothing is connected to is selected, and another person in the room draws an arrow from it to another rectangle
 - **THEN** the inspector shows Select connected
 
-### Requirement: Groups in the inspector
+### Requirement: Sections in the inspector
 Below the position and size the inspector SHALL show the style settings of the selection, and those of the active tool for new objects, in
-groups in this order: Shape (kinds, corners), Fill, Outline or, for connectors and pen strokes,
+sections in this order: Shape (kinds, corners), Fill, Outline or, for connectors and pen strokes,
 Line (colour, width, style, route, heads, where stuck ends stop) and Text (colour, size, font, width of texts, alignment, fit, Markdown or
-plain, long lines of code). Only groups and settings that apply SHALL show.
+plain, long lines of code). Only sections and settings that apply SHALL show.
 
-#### Scenario: A shape's settings in groups
+#### Scenario: A shape's settings in sections
 - **WHEN** the user selects a rectangle with text
-- **THEN** the inspector shows the groups Shape, Fill, Outline and Text, with the text colour in Text and the corners in Shape
+- **THEN** the inspector shows the sections Shape, Fill, Outline and Text, with the text colour in Text and the corners in Shape
 
-#### Scenario: An arrow's settings in groups
+#### Scenario: An arrow's settings in sections
 - **WHEN** the user selects an arrow
 - **THEN** the inspector shows Line with colour, width, style, route, start and end, and Text, which says that its colour is that of the line
 
-#### Scenario: The groups of a tool
+#### Scenario: The sections of a tool
 - **WHEN** nothing is selected and the shape tool is active
 - **THEN** the inspector shows Shape, Fill, Outline and Text for new shapes, in this order
 
-### Requirement: A colour for several groups
-With shapes selected together with connectors or pen strokes, Outline and Line SHALL be one group, Outline and
+### Requirement: A colour for several sections
+With shapes selected together with connectors or pen strokes, Outline and Line SHALL be one section, Outline and
 line, whose colour and width are for both. The colour of text objects SHALL be in Text when nothing else selected
 takes a line colour. Where it is in Outline or Line, and for the texts of connectors, Text SHALL say that their
 colour is that of the outline or the line.
@@ -344,43 +344,43 @@ colour is that of the outline or the line.
 - **WHEN** a rectangle and an arrow are selected and the user picks red under Outline and line, then dashed as the line's style
 - **THEN** both are red, the arrow is dashed, and the rectangle's outline stays solid
 
-### Requirement: Collapse a group
-Every group SHALL be open at first. The heading of a group with several settings SHALL be a button that collapses
-and opens it with a click, Enter or Space. A group with a single setting SHALL NOT collapse. A collapsed group SHALL
+### Requirement: Collapse a section
+Every section SHALL be open at first. The heading of a section with several settings SHALL be a button that collapses
+and opens it with a click, Enter or Space. A section with a single setting SHALL NOT collapse. A collapsed section SHALL
 hide its settings and show its main values in the heading, such as the shape's icon or the outline's colour and
 width, and all of them in words in the heading's tooltip.
 
-#### Scenario: Read a collapsed group
+#### Scenario: Read a collapsed section
 - **WHEN** a red rectangle with a dashed outline 6 wide is selected and Outline is collapsed
 - **THEN** its heading shows red and 6, and its tooltip says red, width 6 and dashed
 
-#### Scenario: A group of one setting
+#### Scenario: A section of one setting
 - **WHEN** the user selects a rectangle
-- **THEN** Fill has no button to collapse it, and its colours stay in sight when the other groups are collapsed
+- **THEN** Fill has no button to collapse it, and its colours stay in sight when the other sections are collapsed
 
 #### Scenario: Collapse with the keyboard
 - **WHEN** a rectangle is selected, the heading of Outline has the keyboard focus and the user presses Enter
 - **THEN** Outline is collapsed, and the rectangle's text does not open
 
-### Requirement: Collapsed groups are kept
-Which groups are collapsed SHALL hold for every selection and tool and SHALL be kept in the browser; others in the
+### Requirement: Collapsed sections are kept
+Which sections are collapsed SHALL hold for every selection and tool and SHALL be kept in the browser; others in the
 room do not see it. Outline and line SHALL be collapsed when both Outline and Line are, and collapsing or opening it
 SHALL do so for both.
 
-#### Scenario: A collapsed group stays collapsed
+#### Scenario: A collapsed section stays collapsed
 - **WHEN** the user collapses Text with a rectangle selected, selects another rectangle and reloads the page
-- **THEN** Text is collapsed for the other rectangle and after the reload, and the other groups are open
+- **THEN** Text is collapsed for the other rectangle and after the reload, and the other sections are open
 
-### Requirement: Collapse all groups
-In the heading, beside what is selected or the active tool, one button SHALL collapse all groups, also those that do not show now,
-such as Line while a shape is selected. Once every group in sight that can collapse is collapsed, the button SHALL
-offer to expand all groups instead. Without a group in sight that can collapse there SHALL be no button.
+### Requirement: Collapse all sections
+In the heading, beside what is selected or the active tool, one button SHALL collapse all sections, also those that do not show now,
+such as Line while a shape is selected. Once every section in sight that can collapse is collapsed, the button SHALL
+offer to expand all sections instead. Without a section in sight that can collapse there SHALL be no button.
 
 #### Scenario: Collapse all and expand all
 - **WHEN** a rectangle is selected, the user presses Collapse all and then selects an arrow
-- **THEN** Line and Text of the arrow are collapsed, and Expand all opens them and the groups of the rectangle
+- **THEN** Line and Text of the arrow are collapsed, and Expand all opens them and the sections of the rectangle
 
-#### Scenario: Collapse the last open group
+#### Scenario: Collapse the last open section
 - **WHEN** an arrow is selected and the user collapses Line and then Text
 - **THEN** the button offers Expand all
 
@@ -487,7 +487,7 @@ For an end that sticks to nothing there SHALL be no such choice.
 - **THEN** neither choice looks selected, and picking At the edge lets both stop at the outline
 
 ### Requirement: Text width in the inspector
-With texts selected the inspector SHALL show the width they share in a number field in the group Text, below the font:
+With texts selected the inspector SHALL show the width they share in a number field in the section Text, below the font:
 empty with the word "Auto" when they have none, with "Mixed" when they differ. A number typed there SHALL give all of
 them that width, but not less than their text size, as one change. The quick bar SHALL NOT show it, and the text tool SHALL
 NOT offer it for new texts.
@@ -567,7 +567,7 @@ of the outline or the line. While the line colour is left out because of a note,
 ### Requirement: Position and size
 At the top of its settings the inspector SHALL show four fields for the box around the selection: X and Y of its top left
 corner, W and H, in board units, rounded to at most one decimal place. They SHALL show for every selection, belong to no
-group and not collapse. They SHALL follow the objects while the user or somebody else in the room drags or resizes them.
+section and not collapse. They SHALL follow the objects while the user or somebody else in the room drags or resizes them.
 Showing a value SHALL NOT change the object.
 
 #### Scenario: Read the position and size

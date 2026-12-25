@@ -1,4 +1,4 @@
-// The dots around a shape, connection points and what is added from the dots, without a browser
+// The connect dots around a shape, connection points and what is added from the dots, without a browser
 // (connect-from-dots and connectors specs).
 import { describe, expect, it } from "vitest";
 import { connectorLike, connectionPoint, copyBeside, dotsOf, dotSource, stickAt, type Side } from "../src/engine/tools/dots";
@@ -172,7 +172,7 @@ describe("the connector tool near several objects", () => {
   });
 });
 
-describe("dotSource (connect-from-dots spec, 'Dots around the selected object')", () => {
+describe("dotSource (connect-from-dots spec, 'Connect dots around the selected object')", () => {
   it("is a single shape or note that is neither locked nor tiny", () => {
     const line: ConnectorObject = { id: "l", type: "connector", x1: 0, y1: 0, x2: 50, y2: 50, color: "#1e1e1e", width: 3 };
     const objects: BoardObject[] = [shape("a", 0, 0), note, text, image, line, { ...shape("k", 0, 0), locked: true }];

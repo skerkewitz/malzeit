@@ -204,7 +204,7 @@ test("A pen stroke gets no point from a key", { tag: "@regression" }, async ({ b
   expect(await draw(["Shift", "Control", "Shift"])).toEqual(await draw([]));
 });
 
-test("A segment of an elbow does not line up with Ctrl, and the line names the key", { tag: "@regression" }, async ({ board, page }) => {
+test("A segment of an elbow does not line up with Ctrl, and the hint bar names the key", { tag: "@regression" }, async ({ board, page }) => {
   await board.press("a");
   await board.toolRow("Connector choices").getByRole("button", { name: "Elbow", exact: true }).click();
   await board.drag([[200, 400], [600, 600]]);

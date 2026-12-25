@@ -216,7 +216,7 @@ export interface Engine {
   setSnapToObjects(on: boolean): void;
   /** Switches whether aligning leaves the object picked first in place (layout spec). */
   setKeepFirst(on: boolean): void;
-  /** Switches whether a tool stays active after it was used (tool-selection spec, "Keep the tool"). */
+  /** Switches whether a tool stays active after it was used (tool-selection spec, "Tool selection lock"). */
   setKeepTool(on: boolean): void;
   /** Changes the board's grid, as one change that can be undone (layout spec). */
   setGrid(changes: Partial<Grid>): void;
@@ -625,7 +625,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     sceneChanged() {
       sceneChanged();
-      // The dots around what is written in move with it, and are on the live layer.
+      // The connect dots around what is written in move with it, and are on the live layer.
       liveChanged();
     },
     previewChanged() {

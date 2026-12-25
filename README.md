@@ -54,16 +54,16 @@ server listen there alone and print it
 
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
 drag with the left mouse button. After one object, malzeit goes back to Select with the
-new object selected; the pen and the eraser stay active. The lock at the start of the toolbar, or `Q`, keeps every
+new object selected; the pen and the eraser stay active. The tool selection lock at the start of the toolbar, or `Q`, keeps every
 tool active until you pick another, for several objects in a row; the browser remembers it. While the pen, the
-shape tool or the connector tool is active, a row below the toolbar shows its choices: six
+shape tool or the connector tool is active, the tool option bar below the toolbar shows its choices: six
 colours and a button for all others, the width and the recognition switch for the pen, the shapes, with a meaning and plain, and Line, Arrow
-and the three routes for connectors, with the lock on also seven words to put on the arrow just drawn. The menu at the
+and the three routes for connectors, with the tool selection lock on also seven words to put on the arrow just drawn. The menu at the
 top left opens, saves and exports boards, inserts a legend, explains what shapes mean, lists the keyboard shortcuts, starts a new one, switches the key hints and shows malzeit's version, next to the board's name; zoom,
 undo and the switches for grid and snapping are at the bottom left, beside the button for Zen Mode, and the inspector on the right shows everything about the
 selection.
 
-While you draw, move or resize something, a line at the bottom centre names the keys that change it, such as Shift for an
+While you draw, move or resize something, the hint bar at the bottom centre names the keys that change it, such as Shift for an
 arrow in steps of 45°, and highlights the one you hold. It shows only keys that do something at that moment, and none with touch.
 Escape gives up any drag while the button is still down: the board, the selection and the view are as before, what the eraser took
 comes back, and a pen stroke is dropped ([ADR-6J3F77ZY](docs/adr/6J3F77ZY-escape-gives-up-every-drag-and-everything-it.md)).
@@ -80,15 +80,15 @@ the bottom left brings the controls back. In a room only your own page changes, 
 | `V` | Select | On an object: moves it, or the whole selection. On empty space: selects what lies inside the box; with Alt held, inside a lasso |
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
-| `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it, and one drawn to the edge or the name of a frame to the frame; what an end will stick to is highlighted, for the start already before you press. Line or Arrow and the route are in the tool's row; heads and line style are in the inspector and the quick bar. Choosing Line or Arrow sets the heads again |
-| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool's row chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, Square or Circle, which draw equal sides without Shift, one of eight further shapes for flowcharts, or Polygon, whose corners you click one by one; `R` keeps the last one |
+| `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it, and one drawn to the edge or the name of a frame to the frame; what an end will stick to is highlighted, for the start already before you press. Line or Arrow and the route are in the tool option bar; heads and line style are in the inspector and the quick bar. Choosing Line or Arrow sets the heads again |
+| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool option bar chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, Square or Circle, which draw equal sides without Shift, one of eight further shapes for flowcharts, or Polygon, whose corners you click one by one; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
-| `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do. Word in the quick bar puts a word on it, such as "calls" or "reads", and Enter opens it for a word of your own. With the lock on, the words for an arrow between two objects are in the tool's row. An arrow starts at whoever acts: "Service reads Database" points to the database |
+| `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do. Word in the quick bar puts a word on it, such as "calls" or "reads", and Enter opens it for a word of your own. With the tool selection lock on, the words for an arrow between two objects are in the tool option bar. An arrow starts at whoever acts: "Service reads Database" points to the database |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note. New notes read Markdown: while writing, Ctrl+B and Ctrl+I mark the selection bold or italic, and Enter in a list starts the next item |
 | `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline. What a click would remove is faint while the pointer is on it |
 
-The switch at the end of the toolbar, also in the pen's row, turns shape recognition on and off; the browser remembers it. While
+The switch at the end of the toolbar, also in the pen's tool option bar, turns shape recognition on and off; the browser remembers it. While
 it is on, a pen stroke that looks like a line, an arrow, a rectangle or an ellipse becomes that
 shape when you let go of the button, in the stroke's colour and width. A rectangle or ellipse
 fills the box the stroke spans. A stroke of a few straight runs, such as an L, a zigzag or a box
@@ -268,7 +268,7 @@ look whatever you pick. Ctrl+Z undoes the last change and Ctrl+Y or Ctrl+Shift+Z
 (Command on macOS), as do the buttons at the bottom left. One eraser drag is one change, and so
 is one move or resize.
 
-A selected shape or note has four blue dots around it, which draw the next one. Rest on a dot to
+A selected shape or note has four blue connect dots around it, which draw the next one. Rest on a dot to
 see what a click adds: an empty copy on that side, connected by an arrow and open for writing.
 Drag from a dot to another object to connect the two, or to the empty board to choose what comes
 at the end: the same again (Enter), a text, a note or a shape; Escape leaves the arrow as it is.
@@ -294,7 +294,7 @@ to. What you pick in a pinned bar also counts for the next object you draw. A pi
 tool other than Select or Lasso, or its objects are deleted.
 
 `M` adds a Mermaid diagram under the pointer, a flowchart from "Start" to "End", and opens its
-source editor. The diagram button after the tools opens a row of types to start from: flowchart,
+source editor. The Mermaid button after the tools shows the diagram types to start from in the tool option bar: flowchart,
 mind map, sequence, state, class and entity relationship. The source editor opens beside the
 diagram, or in the middle when there is no room beside it. Move it by its title bar and resize it at its bottom right corner. The
 board stays usable meanwhile: the wheel zooms, the middle button pans, and the diagram can be moved.
@@ -671,6 +671,7 @@ python3 dev/check_adr.py                                 # decision records
 python3 dev/check_scenarios.py                           # scenarios without a browser test,
                                                          # tests without a scenario
 python3 dev/check_citations.py                           # comments that cite no requirement
+python3 dev/check_names.py                               # names that the glossary has replaced
 python3 dev/check_licences.py                            # licences of the packages in web/dist
 python3 dev/package.py                                   # the release zip from web/dist
 ruff check server dev agent                              # Python lint (ruff.toml), if ruff
@@ -730,7 +731,7 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
 | `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
-| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `check_citations.py`, `check_licences.py`, `package.py`, `lucide_icon.py` (turns a Lucide icon into a line of `web/src/ui/icons.ts`), `cut_fonts.py` (makes the fonts in `web/src/engine/fonts/` from their originals), `measure_fonts.py` (writes how wide their characters are, for the coding agent's tool) |
+| `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `check_citations.py`, `check_names.py`, `check_licences.py`, `package.py`, `lucide_icon.py` (turns a Lucide icon into a line of `web/src/ui/icons.ts`), `cut_fonts.py` (makes the fonts in `web/src/engine/fonts/` from their originals), `measure_fonts.py` (writes how wide their characters are, for the coding agent's tool) |
 | `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week. The workflows use actions by commit, with the version in a comment; Dependabot moves both |
 | `CLAUDE.md`, `web/CLAUDE.md` | Instructions for the AI agents that write most of the code: the constraints, the layout, how work is done |
 | `.claude/` | Claude Code's part: `settings.json` (commands allowed without a question, a hook that checks the checkout when a session starts) and `skills/`, which holds links to `.agents/skills/` and what `./apmw install` adds |

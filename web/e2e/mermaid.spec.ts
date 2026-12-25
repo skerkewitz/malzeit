@@ -103,7 +103,7 @@ test("Insert with the key: M adds the starter flowchart centred under the pointe
   expect(await board.ink(o.x + o.w / 2, o.y + o.h / 2, 30)).toBeGreaterThan(100);
 });
 
-/** Opens the row of diagram types and picks `name`. */
+/** Opens the diagram types and picks `name`. */
 async function pickType(board: Board, name: string): Promise<void> {
   await board.button("Mermaid diagram").click();
   await board.toolRow("Diagram types").getByRole("button", { name, exact: true }).click();

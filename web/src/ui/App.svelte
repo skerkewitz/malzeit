@@ -188,7 +188,7 @@
     else step();
   }
 
-  /** Whether the row of diagram types is open below the toolbar (tool-selection spec). */
+  /** Whether the diagram types are open below the toolbar (tool-selection spec). */
   let types = $state(false);
   const tool = $derived(engineState.tool);
   $effect(() => {
