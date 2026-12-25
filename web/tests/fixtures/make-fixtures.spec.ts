@@ -404,6 +404,11 @@ test("make the fixtures of this version", async ({ page }) => {
     for (const [x, y] of [[320, 560], [400, 560], [360, 600]] as const) await page.mouse.click(x, y);
     await page.keyboard.press("Enter");
   }
+  // From format 20: a light green rectangle without an outline. The inspector offers None once there is a fill.
+  await page.keyboard.press("r");
+  await page.getByRole("button", { name: "Rectangle", exact: true }).first().click();
+  await press(page, "Light green");
+  if (await press(page, "No outline")) await drag(page, [[480, 560], [560, 600]]);
   await page.keyboard.press("v");
   // From format 20: the image at an angle. Only a version that has the field shows it for a selected image.
   const picture = (await objects(page)).find((o) => o.type === "image") as { x: number; y: number; w: number; h: number } | undefined;

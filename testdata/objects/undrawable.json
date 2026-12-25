@@ -10,7 +10,7 @@
   {"name": "A line without width", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 0}},
   {"name": "A fill of three digits", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#fff"}},
   {"name": "A fill by its name", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "blue"}},
-  {"name": "An unknown outline", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "outline": "none"}},
+  {"name": "An unknown outline", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "outline": "wavy"}},
   {"name": "A text colour by its name", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "textColor": "white"}},
   {"name": "An unknown alignment", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "textAlign": "right"}},
   {"name": "An unknown fit", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fit": "crop"}},

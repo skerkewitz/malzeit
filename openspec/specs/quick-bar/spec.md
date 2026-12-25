@@ -502,6 +502,14 @@ frames in the selection SHALL make no difference to this; with a note in it the 
 - **WHEN** a frame and a red rectangle beside it are selected
 - **THEN** the quick bar shows the line colour red, the width, Align, Delete and More
 
+### Requirement: The quick bar without an outline
+While all selected shapes have no outline and nothing else selected takes a line colour, the quick bar SHALL hold neither
+the line colour nor the width.
+
+#### Scenario: A shape without an outline
+- **WHEN** a filled rectangle without an outline is selected
+- **THEN** the quick bar shows the kind, the fill and the corners, and neither the line colour nor the width
+
 ### Requirement: The quick bar and the rotate handle
 The quick bar SHALL leave the rotate handle (see "Rotate by the handle" in `move-and-resize`) free, as it does the connect dots.
 

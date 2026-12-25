@@ -4,8 +4,10 @@
 import type { Change } from "./board";
 import { deriveGeometry, type Outlines } from "./connectorPath";
 import { isFrame, uncovered } from "./frames";
+import { distanceToLoop } from "./box";
 import { hits } from "./hit";
 import { definitionOf } from "./objects";
+import { outlineWidth } from "./shapes";
 import type { Measure } from "./text";
 import { outlinePoints, ownBox, pointInLoop } from "./transform";
 import { angleOf, middleOf, turnedPlace } from "./turn";
@@ -23,7 +25,11 @@ export function isTarget(o: BoardObject): o is Target {
 /** Whether (x, y) is inside `o` or within `reach` canvas units of its outline; of a frame only the
  * second, since its inside is for what it holds (ADR-6HYDBT6B). */
 function isOn(o: Target, x: number, y: number, reach: number, measure: Measure): boolean {
-  return (!isFrame(o) && pointInLoop(x, y, outlinePoints(o, measure))) || hits(o, x, y, reach, measure);
+  if (hits(o, x, y, reach, measure)) return true;
+  if (isFrame(o)) return false;
+  const points = outlinePoints(o, measure);
+  // A shape without fill and outline is hit at its text only, but ends stick to its form.
+  return pointInLoop(x, y, points) || (o.type === "shape" && distanceToLoop(x, y, points) <= reach);
 }
 
 /** The topmost target at (x, y), ignoring the objects whose ids are in `skip`. */
@@ -173,7 +179,7 @@ export function outlinesOf(o: ConnectorObject, byId: ReadonlyMap<string, BoardOb
     const target = binding && byId.get(binding.id);
     if (!target || !isTarget(target)) return { points: null, size: null, angle: 0, width: 0, open: false };
     // Only shapes have a line around them; the others end at the edge of their box.
-    return { points: outlinePoints(target, measure), size: ownBox(target, measure), angle: angleOf(target), width: target.type === "shape" ? target.width : 0, open: isFrame(target) };
+    return { points: outlinePoints(target, measure), size: ownBox(target, measure), angle: angleOf(target), width: target.type === "shape" ? outlineWidth(target) : 0, open: isFrame(target) };
   };
   const [start, end] = [outline(o.start), outline(o.end)];
   return { start: start.points, end: end.points, widths: { start: start.width, end: end.width }, sizes: { start: start.size, end: end.size }, angles: { start: start.angle, end: end.angle }, open: { start: start.open, end: end.open } };

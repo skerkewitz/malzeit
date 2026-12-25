@@ -114,7 +114,7 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 |---|---|---|
 | kind | Which shape it is: rectangle, cylinder, polygon | `ShapeKind` |
 | meaning | What a shape stands for, such as step, decision or system. Optional | |
-| outline | The line around a shape. Part of the shape, unlike the selection border | |
+| outline | The line around a shape. Part of the shape, unlike the selection border. A shape with a fill or a text can have none: the outline style None | |
 | corner radius | How round a rectangle's corners are. "Corners" as a label | `radius` |
 | corner | Of a polygon: a point that was clicked | `PolygonCorner` |
 | text fit | What happens when a shape's text is too long: shrink, grow or overflow | `TextFit` |

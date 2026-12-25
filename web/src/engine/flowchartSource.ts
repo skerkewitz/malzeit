@@ -8,7 +8,7 @@ import { isFrame } from "./frames";
 import { holders, withContents } from "./frameTree";
 import { labelOf, wholeLine, wordsOf } from "./mermaidLabel";
 import { noteTextColor } from "./note";
-import { cornersOf, drawnCorners, entryOf } from "./shapes";
+import { cornersOf, drawnCorners, entryOf, outlineOf } from "./shapes";
 import { DEFAULT_STYLE, DEFAULT_WIDTH } from "./style";
 import type { Measure } from "./text";
 import { bounds, boundsOf } from "./transform";
@@ -116,7 +116,7 @@ export function flowchartOf(objects: readonly BoardObject[], ids: readonly strin
 
   const at = new Map(written.map((o, i) => [o.id, i]));
   const partOf = (id: string) => written[at.get(id)!];
-  const usual = usualWidth([...nodes.filter((o): o is ShapeObject => o.type === "shape"), ...arrows]);
+  const usual = usualWidth([...nodes.filter((o): o is ShapeObject => o.type === "shape" && outlineOf(o) !== "none"), ...arrows]);
   const links = arrows
     .map((o) => arrowOf(o, partOf(o.start.id), partOf(o.end.id), usual))
     .sort((a, b) => at.get(a.from.id)! - at.get(b.from.id)! || at.get(a.to.id)! - at.get(b.to.id)!);
@@ -228,7 +228,8 @@ function arrowOf(o: Joined, start: Part, end: Part, usual: number): Arrow {
 // --- colours --------------------------------------------------------------------------------------
 
 /** The style of `o`. A box with colours of its own has its fill and its outline there, so that the look of
- * the diagram gives it neither; a black one on white takes the look's (mermaid-diagrams spec). */
+ * the diagram gives it neither; a black one on white takes the look's (mermaid-diagrams spec). One without
+ * an outline says so, and without a fill as well, since a white one would show on a coloured page. */
 function styleOf(o: Part, name: string): string[] {
   const styles: string[] = [];
   if (o.type === "note") {
@@ -237,7 +238,8 @@ function styleOf(o: Part, name: string): string[] {
     if (color !== DEFAULT_STYLE.color) styles.push(`color:${color}`);
   } else if (o.type === "shape") {
     const fill = o.fill ?? "#ffffff";
-    if (fill !== "#ffffff" || o.color !== DEFAULT_STYLE.color) styles.push(`fill:${fill}`, `stroke:${o.color}`);
+    if (outlineOf(o) === "none") styles.push(`fill:${o.fill ?? "none"}`, "stroke:none");
+    else if (fill !== "#ffffff" || o.color !== DEFAULT_STYLE.color) styles.push(`fill:${fill}`, `stroke:${o.color}`);
     const color = o.textColor ?? o.color;
     if (color !== DEFAULT_STYLE.color) styles.push(`color:${color}`);
   }

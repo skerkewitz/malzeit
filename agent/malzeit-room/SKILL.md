@@ -170,7 +170,7 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`), `radius` (only `rect`), `corners` (only `polygon`), `color`, `width` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `color`, `width` |
 | `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
 | `text` | `x y`, `text` | `w`, `size` (24), `font`, `markdown`, `cutCode`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
@@ -185,6 +185,8 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - A `polygon` has any other form with straight sides. It needs `corners`: 3 to 100 of them in their order, each
   `[x, y]` as shares of its box, from `[0, 0]` (top left) to `[1, 1]`, as `"corners": [[0.5, 0], [1, 1], [0, 1]]` for
   a triangle. Let them touch all four sides of the box. Its text goes into the largest rectangle between the sides.
+- `"outline": "none"` suits a coloured area behind other things, a header cell or a bar. It counts only with a `fill` or a
+  `text`: without both the shape is drawn with a solid line. `color` stays the colour of the text.
 - Heads: `arrow`, `triangle`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `bar`, `cross`. Without one a
   connector is a plain line.
 - `color`, `textColor` and `fill` are any `#rrggbb`, or `#rrggbbaa` to let things show through, or one of these names:
@@ -231,4 +233,4 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - Swimlanes, and tables with other objects in their cells: large rectangles added first, as a background. Offer
   to lock it. A table of words is Markdown, see above.
 - Turned texts, shapes, notes and diagrams; only images turn.
-- Text aligned right, shapes without an outline, polygons with curved sides, and elbows with round corners.
+- Text aligned right, polygons with curved sides, and elbows with round corners.

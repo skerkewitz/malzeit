@@ -131,7 +131,7 @@ export type ShapeEntry = ShapeKind | "roundrect" | "square" | "circle" | FormMea
 export type Corners = number | [number, number, number, number];
 /** A corner of a polygon as shares of its box, from [0, 0] at the top left to [1, 1] (ADR-6J0Z795P). */
 export type PolygonCorner = [number, number];
-export type OutlineStyle = "solid" | "dashed" | "dotted";
+export type OutlineStyle = DashStyle | "none";
 /** How a shape's text fits (shape-text spec, "How the text fits"). */
 export type TextFit = "shrink" | "grow" | "overflow";
 /** How a shape's text lies in it from left to right (shape-text spec, "Text alignment"). */
@@ -155,7 +155,8 @@ export interface ShapeObject extends Arranged {
   width: number;
   /** "#rrggbb" or "#rrggbbaa". */
   fill?: string;
-  outline?: "dashed" | "dotted";
+  /** "none" counts only while the shape has a fill or a text; read it through `outlineOf` (ADR-6J3V3P0S). */
+  outline?: "dashed" | "dotted" | "none";
   text?: string;
   /** The colour of the text, as `color`; left out when it is that of the outline (ADR-6HZFWS02). */
   textColor?: string;

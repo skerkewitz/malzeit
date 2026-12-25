@@ -1,12 +1,12 @@
 // A shape of any kind, with its fill and text, and a rectangle's corners (shapes.ts holds the
 // kinds).
 import { colorIn, opacityOf, opaque } from "../color";
-import { around, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
-import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isShapeKind, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout } from "../shapes";
+import { around, distanceToBox, distanceToLoop, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
+import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isShapeKind, outlineOf, outlineWidth, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout } from "../shapes";
 import type { Painter } from "../painter";
 import { checkedPolygon } from "../polygon";
 import { drawRich, type PlacedText } from "../richText";
-import { LINE_HEIGHT } from "../text";
+import { inFont, LINE_HEIGHT, type Measure } from "../text";
 import type { ShapeObject } from "../types";
 import { boxIn, cutCodeIn, fontIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
 import type { ObjectDefinition } from "./definition";
@@ -18,6 +18,20 @@ function withText(o: ShapeObject, text: PlacedText | ShapeTextLayout): Box {
   const x = Math.min(o.x, left);
   const y = Math.min(o.y, text.top);
   return { x, y, w: Math.max(o.x + o.w, left + w) - x, h: Math.max(o.y + o.h, text.top + h) - y };
+}
+
+/** The box around the words of `o`, as they are laid out in it. */
+function wordsOf(o: ShapeObject, measure: Measure): Box {
+  const rich = shapeFormatted(o, measure);
+  if (rich) {
+    const { lines, panels, rules, width, height } = rich.layout;
+    const left = Math.min(width, ...lines.flatMap(({ runs, marker }) => [...runs, ...(marker ? [marker] : [])]).map((r) => r.x), ...panels.map((p) => p.x), ...rules.map((r) => r.x));
+    return { x: rich.x + left, y: rich.top, w: width - left, h: height };
+  }
+  const { lines, size, top, area } = shapeTextLayout(o, measure);
+  const wide = inFont(measure, o.font);
+  const w = Math.max(...lines.map((line) => wide(line, size)));
+  return { x: alignOf(o) === "left" ? area.x : area.x + (area.w - w) / 2, y: top, w, h: lines.length * LINE_HEIGHT * size };
 }
 
 function drawWords(painter: Painter, o: ShapeObject, text: PlacedText | ShapeTextLayout, color: string): void {
@@ -66,7 +80,7 @@ export const shape: ObjectDefinition<ShapeObject> = {
       shape.fill = color;
     }
     if (outline !== undefined && outline !== "solid") {
-      if (outline !== "dashed" && outline !== "dotted") return null;
+      if (outline !== "dashed" && outline !== "dotted" && outline !== "none") return null;
       shape.outline = outline;
     }
     if (text !== undefined) {
@@ -94,16 +108,19 @@ export const shape: ObjectDefinition<ShapeObject> = {
   },
   bounds: ({ x, y, w, h }) => ({ x, y, w, h }),
   outline: (o) => shapePolygon(o).outline,
-  distance(o, px, py) {
+  /** Without fill and outline only its words are there to be hit (selection spec, "Click on a shape without an outline"). */
+  distance(o, px, py, measure) {
     const { outline, detail } = shapePolygon(o);
+    const lined = outlineOf(o) !== "none";
     if (isFilled(o) && pointInLoop(px, py, outline)) return 0;
-    const closed = outline.length >= 2 ? [...outline, outline[0], outline[1]] : outline;
-    const d = distanceToPolyline(px, py, closed);
+    if (!isFilled(o) && !lined) return distanceToBox(px, py, wordsOf(o, measure));
+    const d = distanceToLoop(px, py, outline);
+    if (!lined) return d;
     return detail.length >= 4 ? Math.min(d, distanceToPolyline(px, py, detail)) : d;
   },
-  halfWidth: (o) => o.width / 2,
+  halfWidth: (o) => outlineWidth(o) / 2,
   transform: (o, t) => ({ ...o, ...placed(o, t) }),
-  /** Its fill, then its outline and details, then its text in its own colour or the outline's
+  /** Its fill, then its outline and details if it has one, then its text in its own colour or the outline's
    * (design of add-shapes, "Fill, outline style and drawing order"; ADR-6HZFWS02). */
   draw(painter, o, measure, withoutText) {
     const paths = shapePaths(o);
@@ -114,14 +131,17 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const evenOdd = o.shape === "polygon" && { evenOdd: true };
     const as = ((o.shape === "rect" && !cornersOf(o).some((r) => r > 0)) || o.shape === "ellipse") && { as: { kind: o.shape, box: { x, y, w, h } } };
     const opacity = opacityOf(o.color);
-    // The fill has an opacity of its own, so it is drawn apart where the line's is another.
-    const apart = opacity < 1 && o.fill;
+    const lined = outlineOf(o) !== "none";
+    // The fill has an opacity of its own, so it is drawn apart where the line's is another, or there is none.
+    const apart = (opacity < 1 || !lined) && o.fill;
     if (apart) painter.path(paths.outline, { fill: o.fill!, ...as, ...evenOdd });
     const text = withoutText || !o.text ? null : (shapeFormatted(o, measure) ?? shapeTextLayout(o, measure));
     // A text in a colour of its own has the opacity of that colour, and is drawn after the outline.
     const along = text && !o.textColor ? text : null;
     // One stroke needs no `faded`, which is slow (connector.ts).
-    if (opacity < 1 && !along) painter.path([...paths.outline, ...paths.detail], { line: { ...line, color: o.color }, ...(!paths.detail.length && as) });
+    if (!lined) {
+      if (along) painter.faded(opacity, around(withText(o, along), 0), (p) => drawWords(p, o, along, color));
+    } else if (opacity < 1 && !along) painter.path([...paths.outline, ...paths.detail], { line: { ...line, color: o.color }, ...(!paths.detail.length && as) });
     else {
       painter.faded(opacity, around(along ? withText(o, along) : o, o.width), (p) => {
         p.path(paths.outline, { ...(o.fill && !apart && { fill: o.fill }), line, ...as, ...evenOdd });

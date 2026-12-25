@@ -40,7 +40,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6HPC35GD | [Shapes are one object type with a kind, saved in the oldest format that holds the board](adr/6HPC35GD-shapes-are-one-object-type-with-a-kind-saved-in.md) | Accepted; amends ADR-6HK9Y5RS; amended by ADR-6HRH9KN6, ADR-6HVT8MTV, ADR-6HXYHFKM, ADR-6HYD84K8 | 2026-12-19 |
 | ADR-6HPH4VR6 | [Live updates stay on Server-Sent Events and POST until they are measured to be a problem](adr/6HPH4VR6-live-updates-stay-on-server-sent-events-and-post.md) | Accepted; supersedes ADR-6HK9Y7A7 | 2026-12-20 |
 | ADR-6HPH4WQX | [A general rule is specified once, in its own spec, for every object type](adr/6HPH4WQX-a-general-rule-is-specified-once-in-its-own-spec.md) | Accepted; amends ADR-6HK9Y0TY; amended by ADR-6HXKRWZZ | 2026-12-20 |
-| ADR-6HPH4XF4 | [malzeit is for sketches, and a board is built to hold nine full 4K screens](adr/6HPH4XF4-malzeit-is-for-sketches-and-a-board-is-built-to.md) | Accepted | 2026-12-20 |
+| ADR-6HPH4XF4 | [malzeit is for sketches, and a board is built to hold nine full 4K screens](adr/6HPH4XF4-malzeit-is-for-sketches-and-a-board-is-built-to.md) | Accepted; amended by ADR-6J3TZBBB | 2026-12-20 |
 | ADR-6HPJB6KJ | [malzeit runs on a laptop or on a shared server, and empty rooms expire](adr/6HPJB6KJ-malzeit-runs-on-a-laptop-or-on-a-shared-server-and.md) | Accepted; amends ADR-6HM066BZ; amended by ADR-6HRNAGTC, ADR-6J34Q7W0 | 2026-12-20 |
 | ADR-6HR66APX | [A room takes no browser that draws an older file format than the room has seen](adr/6HR66APX-a-room-takes-no-browser-that-draws-an-older-file.md) | Accepted; amends ADR-6HM0645P | 2026-12-20 |
 | ADR-6HR7N7Y5 | [The server answers only to known host names and refuses changes from pages of other origins](adr/6HR7N7Y5-the-server-answers-only-to-known-host-names-and.md) | Accepted | 2026-12-20 |
@@ -131,4 +131,6 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J3H8HCC | [The inspector counts X and Y from the frame, and the board keeps its own coordinates](adr/6J3H8HCC-the-inspector-counts-x-and-y-from-the-frame-and.md) | Accepted | 2026-12-24 |
 | ADR-6J3HXCZ2 | [A run of arrow key presses is one move that ends with a pause](adr/6J3HXCZ2-a-run-of-arrow-key-presses-is-one-move-that-ends.md) | Accepted | 2026-12-24 |
 | ADR-6J3JVQRP | [The fixed keys stand in one table, and the hints of an action stay with the tools](adr/6J3JVQRP-the-fixed-keys-stand-in-one-table-and-the-hints-of.md) | Accepted | 2026-12-24 |
+| ADR-6J3TZBBB | [UI mockups may go up to the look of a finished product, and the advanced settings stay out of the way](adr/6J3TZBBB-ui-mockups-may-go-up-to-the-look-of-a-finished.md) | Accepted; amends ADR-6HPH4XF4 | 2026-12-25 |
+| ADR-6J3V3P0S | [None as a shape's outline counts only while the shape has a fill or a text](adr/6J3V3P0S-none-as-a-shape-s-outline-counts-only-while-the.md) | Accepted | 2026-12-25 |
 | ADR-6J3VPXSA | [An object at an angle keeps its box as it was and turns about the middle of it](adr/6J3VPXSA-an-object-at-an-angle-keeps-its-box-as-it-was-and.md) | Accepted | 2026-12-25 |

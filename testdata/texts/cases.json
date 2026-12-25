@@ -332,6 +332,25 @@
    "text": {"way":[51.014,1000,51.014,880,200,880,200,762.5],"labels":{}},
    "frame": {"way":[400,0,400,-24,1206,-24,1206,-1],"labels":{}}
   }},
+ {"name": "ends at shapes without an outline", "objects": [
+   {"id":"from","type":"shape","shape":"rect","x":0,"y":0,"w":100,"h":80,"color":"#1e1e1e","width":12,"fill":"#a5d8ff"},
+   {"id":"filled","type":"shape","shape":"rect","x":300,"y":0,"w":100,"h":80,"color":"#1e1e1e","width":12,"fill":"#a5d8ff","outline":"none"},
+   {"id":"worded","type":"shape","shape":"rect","x":300,"y":200,"w":100,"h":80,"color":"#1e1e1e","width":12,"text":"Rack","outline":"none"},
+   {"id":"bare","type":"shape","shape":"rect","x":300,"y":400,"w":100,"h":80,"color":"#1e1e1e","width":12,"outline":"none"},
+   {"id":"polygon","type":"shape","shape":"polygon","x":300,"y":800,"w":100,"h":80,"color":"#1e1e1e","width":12,"fill":"#a5d8ff","outline":"none","corners":[[0.5,0],[1,1],[0,1]]},
+   {"id":"to filled","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","endHead":"arrow","start":{"id":"from","fx":0.5,"fy":0.5},"end":{"id":"filled","fx":0.5,"fy":0.5}},
+   {"id":"to worded","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","endHead":"arrow","start":{"id":"from","fx":0.5,"fy":0.5},"end":{"id":"worded","fx":0.5,"fy":0.5}},
+   {"id":"to bare","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","endHead":"arrow","start":{"id":"from","fx":0.5,"fy":0.5},"end":{"id":"bare","fx":0.5,"fy":0.5}},
+   {"id":"to polygon","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","endHead":"arrow","start":{"id":"from","fx":0.5,"fy":0.5},"end":{"id":"polygon","fx":0.5,"fy":0.5}},
+   {"id":"elbow","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","route":"elbow","endHead":"arrow","start":{"id":"from","fx":0.5,"fy":0.5},"end":{"id":"filled","fx":0.5,"fy":0.5}}
+  ], "expected": {
+   "worded": {"size":24,"h":30},
+   "to filled": {"way":[100,40,299,40],"labels":{}},
+   "to worded": {"way":[100,73.333,299,206],"labels":{}},
+   "to bare": {"way":[80,80,314.75,393],"labels":{}},
+   "to polygon": {"way":[65,80,340.183,813.821],"labels":{}},
+   "elbow": {"way":[100,40,299,40],"labels":{}}
+  }},
  {"name": "Connectors of turned images", "objects": [
    {"id":"quarter","type":"image","x":0,"y":0,"w":200,"h":100,"picture":"sha256-abababababababababababababababababababababababababababababababab","angle":90},
    {"id":"half","type":"image","x":600,"y":0,"w":200,"h":100,"picture":"sha256-abababababababababababababababababababababababababababababababab","angle":180},

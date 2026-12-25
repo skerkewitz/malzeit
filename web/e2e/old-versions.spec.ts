@@ -88,6 +88,12 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
           expect(await shows(board, await at(n.x + fx * n.w, n.y + fy * n.h), String(o.color)), `${o.shape} ${o.id}`).toBe(true);
           break;
         }
+        // From format 20 it can have no outline: then its fill begins at its edge, with nothing outside it.
+        if (o.outline === "none") {
+          expect(await shows(board, await at(n.x + 3, n.y + n.h / 2), String(o.fill)), `${o.shape} ${o.id}`).toBe(true);
+          expect(await shows(board, await at(n.x, n.y + n.h / 2), String(o.color)), `outline of ${o.id}`).toBe(false);
+          break;
+        }
         // The left end of the middle line is on the outline of every other kind the fixtures have.
         expect(await shows(board, await at(n.x, n.y + n.h / 2), String(o.color)), `${o.shape} ${o.id}`).toBe(true);
         if (o.fill) {

@@ -1,6 +1,6 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
-import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, pickedTextSize, ROUNDED_RADIUS, shapePaths, storedCorners } from "./shapes";
+import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, OUTLINE_STYLES, pickedTextSize, ROUNDED_RADIUS, shapePaths, storedCorners } from "./shapes";
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { CONNECTOR_TEXT_SIZE } from "./connectorText";
 import { colorIn } from "./color";
@@ -145,6 +145,12 @@ export function newTextOn(type: "shape" | "connector", style: Style): NewText & 
 }
 
 export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+
+/** The fill and the outline of a new shape in `style`. Without a fill it starts with an outline also after
+ * None was picked: it has no text yet, and the outline would go with the first word. */
+export function newFormIn({ fill, outline }: Style): Pick<ShapeObject, "fill" | "outline"> {
+  return { ...(fill !== null && { fill }), ...(outline !== "solid" && (outline !== "none" || fill !== null) && { outline }) };
+}
 
 /** `object` with the line colour `color`; notes, diagrams, images and frames are left as they are,
  * and so is everything for what is no colour (drawing-style spec, "Style applies to the
@@ -312,7 +318,7 @@ export function rewritten(object: BoardObject, textColor: string | null): BoardO
 
 /** A shape with the outline style `outline`; anything else is left as it is. */
 export function reoutlined(object: BoardObject, outline: OutlineStyle): BoardObject {
-  if (object.type !== "shape" || !["solid", "dashed", "dotted"].includes(outline)) return object;
+  if (object.type !== "shape" || !OUTLINE_STYLES.some((o) => o.value === outline)) return object;
   const next = { ...object };
   if (outline === "solid") delete next.outline;
   else next.outline = outline;

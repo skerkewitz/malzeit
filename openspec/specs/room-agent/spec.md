@@ -495,6 +495,14 @@ sticks to SHALL NOT count.
 - **WHEN** the agent adds two boxes and an arrow between them, Stefan moves one box, and the agent takes its change back
 - **THEN** the box that Stefan moved stays where he put it, and the other box and the arrow go
 
+### Requirement: Shapes without an outline from the tool
+The agent SHALL be able to add shapes without an outline and to take the outline off a shape or give it back. The tool SHALL
+know where a connector ends at such a shape.
+
+#### Scenario: The agent adds an area without an outline
+- **WHEN** the agent adds a rectangle with a fill and the outline none
+- **THEN** the people see the fill without a line around it
+
 ### Requirement: Rotated images from the tool
 The tool SHALL take an `angle` for an image, a number from 0 to below 360, and refuse any other. What it says about
 the place of a rotated image and about connectors at it SHALL go by how it lies on the board.
