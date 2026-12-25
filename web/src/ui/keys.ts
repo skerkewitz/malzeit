@@ -14,7 +14,7 @@ export function keyLabel(keys: string): string {
 /** The key of each command as menus and tooltips write it (keys.ts in the engine). */
 export const KEYS = Object.fromEntries(Object.entries(KEY_TABLE).map(([id, { keys }]) => [id, keyLabel(keys[0])])) as Record<KeyId, string>;
 
-/** The keys of the line at the bottom (key-hints spec). */
+/** The keys of the hint bar (key-hints spec). */
 export const HINT_KEYS: Record<HintKey, string> = {
   shift: keyLabel("Shift"),
   ctrl: keyLabel("Ctrl"),

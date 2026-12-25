@@ -68,7 +68,7 @@ test("Arrow: dragged to the right, its head is on the right, pointing right", as
   expect(await board.ink(214, 292)).toBe(0);
 });
 
-test("Pick Line: Line in the connector's row draws a connector without heads", async ({ board }) => {
+test("Pick Line: Line in the connector's tool option bar draws a connector without heads", async ({ board }) => {
   await board.press("a");
   await board.toolRow("Connector choices").getByRole("button", { name: "Line", exact: true }).click();
   await expect(board.toolRow("Connector choices").getByRole("button", { name: "Line", exact: true })).toHaveAttribute("aria-pressed", "true");

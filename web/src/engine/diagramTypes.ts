@@ -1,5 +1,5 @@
 // The types of diagrams the toolbar offers, each with a short example to start from
-// (tool-selection spec, "A row of diagram types"). Every other type Mermaid knows can be typed
+// (tool-selection spec, "Diagram types in the tool option bar"). Every other type Mermaid knows can be typed
 // or pasted.
 import { STARTER_SOURCE } from "./mermaid";
 import { setColors } from "./mindmapSettings";

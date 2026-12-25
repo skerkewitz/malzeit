@@ -125,7 +125,7 @@ test("an object in a group is selected alone after Escape", { tag: "@regression"
   expect(await board.selection()).toEqual([a]);
 });
 
-test.describe("with Keep the tool off", () => {
+test.describe("with the tool selection lock off", () => {
   test.use({ keepTool: false });
 
   for (const [key, name] of [["n", "note"], ["t", "text"]] as const) {

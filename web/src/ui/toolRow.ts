@@ -1,5 +1,5 @@
-// Which tool shows a row of choices below the toolbar (tool-selection spec, "A row of choices
-// for the active tool"): the pen, the shape tool and the connector tool, as Line or as Arrow.
+// Which tool shows the tool option bar below the toolbar (tool-selection spec, "The tool option
+// bar"): the pen, the shape tool and the connector tool, as Line or as Arrow.
 import type { ToolName } from "../engine";
 
 export type RowName = "pen" | "shape" | "connector";

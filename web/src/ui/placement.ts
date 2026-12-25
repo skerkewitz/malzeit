@@ -25,7 +25,7 @@ export const BANDS: Bands = { top: 60, bottom: 56 };
 /** The space between the selection and what is placed beside it, and from the board's edges. */
 export const GAP = 12;
 export const MARGIN = 8;
-/** The same beside a shape or note, which has dots around it (connect-from-dots spec). */
+/** The same beside a shape or note, which has connect dots around it (connect-from-dots spec). */
 export const DOTS_GAP = 32;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(value, Math.max(low, high)));
@@ -78,9 +78,9 @@ export function topPlace(board: number, tools: number, name: number, folded: num
   return { x, name: naming ? x - TOP_GAP - TOP_EDGE : most, second: false };
 }
 
-/** The usual space below a notice: above the controls at the bottom left and a line of keys. */
+/** The usual space below a notice: above the controls at the bottom left and the hint bar. */
 export const NOTICE_USUAL = 100;
-/** The least space, right above those controls, where a line of keys would push it away. */
+/** The least space, right above those controls, where the hint bar would push it away. */
 export const NOTICE_LOW = 54;
 const NOTICE_GAP = 8;
 

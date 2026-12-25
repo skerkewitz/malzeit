@@ -154,7 +154,7 @@ describe("connectors in the quick bar and the inspector (quick-bar and inspector
   });
 });
 
-describe("what the inspector's groups need (inspector spec, 'Groups in the inspector')", () => {
+describe("what the inspector's sections need (inspector spec, 'Sections in the inspector')", () => {
   const stroke: BoardObject = { id: "s", type: "stroke", points: [0, 0, 9, 9], color: red, width: 3 };
 
   it("tells whether lines are among the objects or are what the tool draws", () => {

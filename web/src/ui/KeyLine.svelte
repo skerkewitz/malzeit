@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The line at the bottom centre that names keys and what they do: those of the present action (key-hints
+  // The hint bar at the bottom centre, which names keys and what they do: those of the present action (key-hints
   // spec), and those of the mind map editor. A held key looks pressed.
   import { keepFocus } from "./keepFocus";
   import { takesPlace } from "./overBoard.svelte";

@@ -7,8 +7,8 @@ or afterwards on a selection, so that a sketch made with the pen alone ends up t
 ## Requirements
 
 ### Requirement: Switch for live recognition
-The toolbar SHALL have a switch that turns live shape recognition on and off, and the pen's row
-(see "A row of choices for the active tool" in `tool-selection`) SHALL show the same switch: a
+The toolbar SHALL have a switch that turns live shape recognition on and off, and the pen's tool option bar
+(see "The tool option bar" in `tool-selection`) SHALL show the same switch: a
 click on either SHALL change both. It SHALL look pressed while recognition is on and name what
 it does when the pointer rests on it. Live recognition SHALL be off when malzeit is first used,
 and the browser SHALL keep the choice for the next visit. The switch SHALL NOT change the active
@@ -27,8 +27,8 @@ tool.
 - **THEN** the switch looks pressed
 
 #### Scenario: One switch in two places
-- **WHEN** the pen is active and the user clicks the switch in the pen's row
-- **THEN** the switch looks pressed in the row and at the end of the toolbar
+- **WHEN** the pen is active and the user clicks the switch in the pen's tool option bar
+- **THEN** the switch looks pressed in the bar and at the end of the toolbar
 
 ### Requirement: Strokes become shapes
 While live recognition is on, a pen stroke SHALL be replaced by a line, arrow, line with corners,

@@ -1,4 +1,4 @@
-// The groups of the inspector's settings: "Groups in the inspector", "Collapse a group" and "Collapse all
+// The sections of the inspector: "Sections in the inspector", "Collapse a section" and "Collapse all
 // groups" in the inspector spec.
 import { Board, expect, test, toolbar } from "./fixtures";
 import { openFile } from "./files";
@@ -38,7 +38,7 @@ const textSize = (board: Board) => board.inspector().getByRole("group", { name: 
 
 const SHAPE = ["Shape", "Happens", "Exists", "Plain", "More"];
 
-test("A shape's settings in groups: every row under its heading, and in the inspector's width", async ({ board }) => {
+test("A shape's settings in sections: every row under its heading, and in the inspector's width", async ({ board }) => {
   await open(board, shape("a", 100, { text: "API" }));
   expect(await groups(board)).toEqual([[...SHAPE, "Corners"], ["Fill"], ["Outline", "Colour", "Width", "Style"], ["Text", "Colour", "Size", "Font", "Align", "Fit", "Format"]]);
   const rows = await board.inspector().locator(".ui-row").evaluateAll((els) =>
@@ -51,7 +51,7 @@ test("A shape's settings in groups: every row under its heading, and in the insp
   for (const row of rows) expect(row, row.key ?? "").toMatchObject({ over: 0, right: 0 });
 });
 
-test("An arrow's settings in groups: Line, and Text that has the line's colour", async ({ board }) => {
+test("An arrow's settings in sections: Line, and Text that has the line's colour", async ({ board }) => {
   await open(board, ARROW);
   expect(await groups(board)).toEqual([["Line", "Colour", "Width", "Style", "Route", "Start", "End"], ["Text", "Colour", "Size", "Font", "Format"]]);
   await expect(board.inspector().getByText("As the line", { exact: true })).toBeVisible();
@@ -68,7 +68,7 @@ test("A shape and an arrow together: one colour for outline and line, a style fo
   expect(rect).not.toHaveProperty("outline");
 });
 
-test("The groups of a tool: the shape tool's in the order of a shape's", async ({ board }) => {
+test("The sections of a tool: the shape tool's in the order of a shape's", async ({ board }) => {
   await board.press("r");
   expect(await groups(board)).toEqual([SHAPE, ["Fill"], ["Outline", "Colour", "Width", "Style"], ["Text", "Size", "Font", "Format"]]);
   await board.press("p");
@@ -134,7 +134,7 @@ test("a grouped note and shape show no hint below their settings", { tag: "@regr
   await expect(board.inspector().getByText("Select a Mermaid diagram to see")).toHaveCount(0);
 });
 
-test("A collapsed group stays collapsed: for the next object and after a reload", async ({ board, page }) => {
+test("A collapsed section stays collapsed: for the next object and after a reload", async ({ board, page }) => {
   await open(board, shape("a", 100), shape("b", 400));
   await pick(board, "a");
   await expect(heading(board, "Text")).toHaveAttribute("aria-expanded", "true");
@@ -156,7 +156,7 @@ test("A collapsed group stays collapsed: for the next object and after a reload"
   await expect(textSize(board)).toBeVisible();
 });
 
-test("Read a collapsed group: the heading shows the values, and its tooltip says them", async ({ board }) => {
+test("Read a collapsed section: the heading shows the values, and its tooltip says them", async ({ board }) => {
   await open(board, shape("a", 100, { color: RED, width: 6, outline: "dashed", text: "API" }));
   await all(board, "Collapse").click();
   await expect(heading(board, "Outline")).toHaveText(/Outline\s*6/);
@@ -167,7 +167,7 @@ test("Read a collapsed group: the heading shows the values, and its tooltip says
   expect(await board.tip(heading(board, "Text"))).toBe("Expand Text As the outline, size 24, System font, Centre, Shrink, Plain");
 });
 
-test("A group of one setting: Fill has no button, and stays after Collapse all", async ({ board }) => {
+test("A section of one setting: Fill has no button, and stays after Collapse all", async ({ board }) => {
   await open(board, shape("a", 100));
   await expect(heading(board, "Shape")).toBeVisible();
   await expect(heading(board, "Fill")).toHaveCount(0);
@@ -214,7 +214,7 @@ test("Collapse all and expand all: also the groups that are not in sight", async
   for (const name of ["Shape", "Outline", "Text"]) await expect(heading(board, name)).toHaveAttribute("aria-expanded", "true");
 });
 
-test("Collapse the last open group: the button offers Expand all", async ({ board }) => {
+test("Collapse the last open section: the button offers Expand all", async ({ board }) => {
   await open(board, ARROW);
   await heading(board, "Line").click();
   await expect(all(board, "Collapse")).toBeVisible();

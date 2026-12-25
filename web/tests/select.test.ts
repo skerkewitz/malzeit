@@ -16,7 +16,7 @@ const text: BoardObject = { id: "t", type: "text", x: 400, y: 300, text: "hello"
 const stuckLine: BoardObject = { ...(segment("l", 300, 50, 100, 50) as ConnectorObject), end: { id: "a", fx: 1, fy: 0.5 } };
 const diagram: BoardObject = { id: "m", type: "mermaid", x: 0, y: 300, w: 100, h: 100, source: "graph TD; A-->B" };
 
-/** The corner handles of the selection's frame, clockwise from the top left. */
+/** The corner handles of the selection border, clockwise from the top left. */
 function handles(ctx: FakeToolContext): Point[] {
   const f = selectionFrame(ctx.board.objects, ctx.selection, measure, ctx.view().zoom)!;
   return [

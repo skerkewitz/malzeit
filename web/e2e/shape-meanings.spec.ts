@@ -79,7 +79,7 @@ test("Text and an arrow: a person's text is below its head, and the arrow ends a
   expect(await board.ink(650, 363, 4)).toBe(0);
 });
 
-test("The row of the shape tool: four groups with their headings, the rectangle pressed", async ({ board }) => {
+test("The tool option bar of the shape tool: four groups with their headings, the rectangle pressed", async ({ board }) => {
   await board.press("r");
   const row = board.toolRow("Shapes");
   const groups = await row.getByRole("group").evaluateAll((els) => els.map((el) => [el.getAttribute("aria-label"), el.querySelectorAll("button").length]));

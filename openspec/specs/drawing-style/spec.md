@@ -8,9 +8,9 @@ sketches stay readable and choosing is quick.
 ## Requirements
 
 ### Requirement: Six colours
-The inspector and the pen's row SHALL offer six colours side by side: black `#1e1e1e`, red `#e03131`, blue
+The inspector and the pen's tool option bar SHALL offer six colours side by side: black `#1e1e1e`, red `#e03131`, blue
 `#1971c2`, green `#2f9e44`, orange `#f08c00` and grey `#868e96`, where they show line colours (see `inspector` and
-"A row of choices for the active tool" in `tool-selection`), and all others behind a button (see "The palette").
+"The tool option bar" in `tool-selection`), and all others behind a button (see "The palette").
 Notes have their own (see `sticky-notes`). The selected colour SHALL look selected in each. Black SHALL be selected
 when the page loads.
 
@@ -22,12 +22,12 @@ when the page loads.
 - **WHEN** the Select tool is active and two notes are selected
 - **THEN** the inspector and the quick bar show the note colours
 
-#### Scenario: A colour from the pen's row
-- **WHEN** the pen is active and the user clicks blue in its row
-- **THEN** blue looks selected in the row and in the inspector, and the next stroke is blue
+#### Scenario: A colour from the pen's tool option bar
+- **WHEN** the pen is active and the user clicks blue in the tool option bar
+- **THEN** blue looks selected in the bar and in the inspector, and the next stroke is blue
 
 ### Requirement: Line widths
-The inspector, the quick bar and the pen's row SHALL offer the width where they show line colours for more than texts:
+The inspector, the quick bar and the pen's tool option bar SHALL offer the width where they show line colours for more than texts:
 ten stops, 1, 1.5, 2, 3, 4, 6, 8, 12, 16 and 24 canvas units, and any width from 0.5 to 50 in steps
 of 0.1 (see "The width control"). 3 SHALL be the width when the page loads. Texts, notes, diagrams
 and images have no width.
@@ -36,8 +36,8 @@ and images have no width.
 - **WHEN** the line tool is active, the user picks 6 in the inspector and draws a line
 - **THEN** the line is 6 canvas units wide
 
-#### Scenario: A width from the pen's row
-- **WHEN** the pen is active, the user types 1.5 into the width of its row and draws a stroke
+#### Scenario: A width from the pen's tool option bar
+- **WHEN** the pen is active, the user types 1.5 into the width of the tool option bar and draws a stroke
 - **THEN** the stroke is 1.5 canvas units wide, and the inspector shows 1.5
 
 ### Requirement: Style applies to new objects
@@ -48,7 +48,7 @@ they were chosen. They SHALL NOT change objects already on the board, except sel
 through the note tool and back.
 
 #### Scenario: Change colour after drawing
-- **WHEN** Keep the tool is on (`tool-selection`), the user draws a rectangle in black and then picks blue
+- **WHEN** the tool selection lock is on (`tool-selection`), the user draws a rectangle in black and then picks blue
 - **THEN** the rectangle stays black, and the next object is blue
 
 #### Scenario: Switch tools
@@ -298,7 +298,7 @@ one, so a see-through colour is picked as the palette's, and its opacity set in 
 
 ### Requirement: The loupe
 The colour picker SHALL have a loupe that takes a colour from the board as it is seen, pictures and see-through
-objects included, but not the selection's frame and handles. Over the board it SHALL show the pixels around the
+objects included, but not the selection border and handles. Over the board it SHALL show the pixels around the
 pointer enlarged and the hex value of the middle one; a click SHALL take that colour into the picker, which keeps its
 opacity and stays open. Over a control it SHALL show nothing, and a click SHALL only end it. The wheel SHALL still
 move and zoom the board.
@@ -487,9 +487,9 @@ Recognized shapes, and a shape added at the end of an arrow from a note, SHALL h
 - **THEN** the rectangle has the text size 36
 
 ### Requirement: What goes by another object
-A connector drawn from a dot and what is added at its end SHALL look as `connect-from-dots` says, and recognized shapes as
+A connector drawn from a connect dot and what is added at its end SHALL look as `connect-from-dots` says, and recognized shapes as
 `shape-recognition` says, whatever was picked last.
 
-#### Scenario: An arrow from a dot after a pick
-- **WHEN** the last arrow drawn is black, and the user picks red for a rectangle and drags an arrow from its right dot
+#### Scenario: An arrow from a connect dot after a pick
+- **WHEN** the last arrow drawn is black, and the user picks red for a rectangle and drags an arrow from its right connect dot
 - **THEN** the new arrow is black, and an arrow drawn with the connector tool afterwards is red

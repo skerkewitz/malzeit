@@ -3,8 +3,7 @@
 One name for each thing, for specs, issues, the texts on the page, the docs and the code. If something
 you want to talk about is not here, it has no official name yet: add it.
 
-The page, the specs and the other documents do not use all of these names yet. The section "Names to bring in"
-at the end lists what is still called something else.
+The section "Names that are gone" at the end lists what these things were called before.
 
 The code's name is given only where it differs from the official one.
 
@@ -151,13 +150,17 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 
 "User" is right in a spec, for the one person whose page is described.
 
-## Names to bring in
+## Names that are gone
 
-| Today | Problem | Name |
+`python3 dev/check_names.py`, a step of `dev/verify.py` and of CI, fails where one of the old names in quotes is still used. Whoever
+replaces a name adds the old one here. Upper and lower case count. An old name that is also right somewhere, such as "the lock" for the one that keeps
+an object's proportions, cannot stand in quotes in the first column.
+
+| Old name | Problem | Name |
 |---|---|---|
-| "The lock", and "Keep the tool" in its tooltip and requirement | Objects are locked too | tool selection lock |
-| "Frame" for the line around a selection or a group | A frame is an object | selection border, and group border for a group's |
-| "Dots around the selected object" | No short name, and easily mixed up with connection points | connect dots |
-| "Group" for the parts of the inspector, such as Fill and Text | A group is several objects | inspector section |
-| "The active tool's row", "the second row", "the connector tool's row" | No short name | tool option bar |
-| "The line with the keys of the present action" | "Line" is an object | hint bar |
+| "Keep the tool" | Reads as an order, and objects are locked too | tool selection lock |
+| "selection's frame", "frame of the selection", "frame around the selection" | A frame is an object | selection border |
+| "dots around the", "dots around a", "Dots around the" | No short name, and easily mixed up with connection points | connect dot |
+| "groups of the inspector", "Groups in the inspector", "inspector's groups", "collapsed group" | A group is several objects | inspector section |
+| "active tool's row", "tool's row", "pen's row", "connector's row", "row of diagram types" | No short name, and "row" is also the people's | tool option bar |
+| "line with the keys", "line of keys", "line with keys" | "Line" is an object | hint bar |

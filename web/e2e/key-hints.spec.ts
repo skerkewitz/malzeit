@@ -1,4 +1,4 @@
-// The line with the keys of the present action (key-hints spec; page-layout, "Where the keys of the present
+// The hint bar (key-hints spec; page-layout, "Where the keys of the present
 // action show" and "Switch the key hints"). tests/key-hints.test.ts compares what the tools name with what the keys do.
 import type { Page } from "@playwright/test";
 import { fingersOn } from "./fingers";
@@ -48,7 +48,7 @@ test("Only keys that do something: Shift for a rectangle, and Escape for both", 
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("Only Escape for the pen; No line for a click: it comes once the pointer has moved", async ({ board, page }) => {
+test("Only Escape for the pen; No hint bar for a click: it comes once the pointer has moved", async ({ board, page }) => {
   await board.press("p");
   await hold(board, [300, 300]);
   await expect(line(page)).toHaveCount(0);
@@ -59,7 +59,7 @@ test("Only Escape for the pen; No line for a click: it comes once the pointer ha
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("Escape while the view is moved: the line names it, also with a polygon begun", async ({ board, page }) => {
+test("Escape while the view is moved: the hint bar names it, also with a polygon begun", async ({ board, page }) => {
   await board.chooseShape("Polygon");
   await board.click(300, 500);
   for (const end of [() => page.mouse.up({ button: "middle" }), () => board.press("Escape")]) {
@@ -158,7 +158,7 @@ test("In a narrow window: the line of a polygon wraps above the controls", async
   const inspector = (await board.inspector().boundingBox())!;
   await board.chooseShape("Polygon");
   await page.setViewportSize({ width: 480 + Math.round(inspector.width), height: 800 });
-  // Below the tool's row, which wraps here and reaches down to about 300.
+  // Below the tool option bar, which wraps here and reaches down to about 300.
   for (const [x, y] of [[100, 500], [200, 400], [300, 500]]) await board.click(x, y);
   await expect(line(page)).toContainText("finish");
   const box = (await line(page).boundingBox())!;
@@ -168,7 +168,7 @@ test("In a narrow window: the line of a polygon wraps above the controls", async
   expect(box.y + box.height).toBeLessThanOrEqual(history.y);
 });
 
-test("A press on the line: a corner is set where the line is", async ({ board, page }) => {
+test("A press on the hint bar: a corner is set where it is", async ({ board, page }) => {
   await board.chooseShape("Polygon");
   await board.click(300, 500);
   await board.click(400, 300);

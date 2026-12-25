@@ -249,7 +249,7 @@ of each side, which look like those of a connector's control points and segments
 After Escape ends writing, naming, cropping or the editor of a mind map or diagram, the object it was about SHALL be the only one
 selected, whatever its kind and however it was opened, if it is still on the board. A press on the board that ends one of them SHALL do what it does at any
 other time: on the empty board nothing SHALL be selected afterwards, and on another object that one. For a text or note tool that the
-user keeps, see "Keep the tool" in `tool-selection`.
+user keeps, see "Tool selection lock" in `tool-selection`.
 
 #### Scenario: Escape, then Delete
 - **WHEN** the user opens a note, text, shape, connector or frame's name with a double-click or Enter, presses Escape and then Delete

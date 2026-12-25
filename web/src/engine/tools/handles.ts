@@ -127,7 +127,7 @@ export function widen(box: Box, gap: number, zoom: number): Box {
   return { x: box.x - g, y: box.y - g, w: box.w + 2 * g, h: box.h + 2 * g };
 }
 
-/** The selection's frame, in canvas units, or null when the selection shows end handles or
+/** The selection border, in canvas units, or null when the selection shows end handles or
  * is empty. */
 export function selectionFrame(objects: BoardObject[], selection: Set<string>, measure: Measure, zoom: number): Box | null {
   if (singleLine(objects, selection)) return null;

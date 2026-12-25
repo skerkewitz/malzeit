@@ -139,7 +139,7 @@ export interface Tool {
   /** Escape gave the drag up: forgets it, and records nothing. The engine then puts the board, the selection
    * and the view back as they were at the press. Without it `cancel` does that. */
   giveUp?(): void;
-  /** Whether giving up the present drag makes a difference, so that the line with the keys names Escape;
+  /** Whether giving up the present drag makes a difference, so that the hint bar names Escape;
    * without it every drag does. */
   givesUp?(): boolean;
   /** Draws what the tool is making on the live layer, in canvas units. */

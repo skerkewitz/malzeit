@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The switch for live shape recognition (shape-recognition spec). The toolbar and the pen's
-  // row show it with the same value and handler, so the two are one switch.
+  // The switch for live shape recognition (shape-recognition spec). The toolbar and the tool
+  // option bar of the pen show it with the same value and handler, so the two are one switch.
   import Button from "./Button.svelte";
 
   let { recognizing, onrecognize }: { recognizing: boolean; onrecognize: () => void } = $props();

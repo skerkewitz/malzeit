@@ -1,4 +1,4 @@
-// The dots around a shape or note and what is added from them (connect-from-dots spec), and the
+// The connect dots around a shape or note and what is added from them (connect-from-dots spec), and the
 // connection points that ends of connectors snap to (connectors spec): where they are, and how they
 // are drawn. connecting.ts holds what the user does with the dots.
 import { connectorGeometry, headsOf, keepGeometry, routeOf } from "../connectorPath";
@@ -326,7 +326,7 @@ function disc(c: CanvasRenderingContext2D, p: Point, r: number): void {
   c.stroke();
 }
 
-/** The dots around `o`; the one under the pointer is large, with an arrow in it. */
+/** The connect dots around `o`; the one under the pointer is large, with an arrow in it. */
 export function drawDots(c: CanvasRenderingContext2D, o: Source, hovered: Side | null, zoom: number): void {
   const px = 1 / zoom;
   c.save();

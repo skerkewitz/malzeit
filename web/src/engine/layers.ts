@@ -363,7 +363,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       if (look === null && shownAs === null) return;
       shownAs = look && { look, ids: new Set(ids) };
       sceneChanged();
-      // The frame around the selection is as large as what shows.
+      // The selection border is as large as what shows.
       liveChanged();
     },
     shown: shownNow,

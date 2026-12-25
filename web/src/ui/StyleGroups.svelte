@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The inspector's style rows in their groups (inspector spec, "Groups in the inspector"). The heading of
+  // The inspector's style rows in their groups (inspector spec, "Sections in the inspector"). The heading of
   // a group is a button that collapses it and then shows its values; a group of one row has its heading as
   // the row's label and stays open. "Collapse all" in the heading above them reaches every group.
   import type { Snippet } from "svelte";
