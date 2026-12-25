@@ -37,6 +37,8 @@ export interface LayersContext {
   tool(): Tool;
   /** Which text of the connector `id` is being written; null for none. */
   writing(id: string): Writing | null;
+  /** Whether the board's grid and those of frames are drawn; what snaps to them is asked in `gridFor`. */
+  drawsGrids(): boolean;
   /** Whether aligning leaves the object picked first in place, so that it is marked. */
   keepFirst(): boolean;
   diagram: DiagramLook;
@@ -222,7 +224,8 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
     if (sceneDirty) {
       sceneDirty = false;
       prepare(sceneCtx);
-      const grid = boardGrid();
+      const drawsGrids = context.drawsGrids();
+      const grid = drawsGrids ? boardGrid() : null;
       if (grid) drawGrid(sceneCtx, visibleArea(), grid, view.zoom, size.dpr);
       // What the others are drawing, dragging or erasing shows in place (shared-board spec).
       const replaced = othersObjects();
@@ -250,7 +253,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
         if (pale) sceneCtx.globalAlpha = FADED;
         definitionOf(o).draw(painter, o, measure, inner.has(o.id) || (editing.has(o.id) && (context.writing(o.id) ?? true)));
         if (pale) sceneCtx.globalAlpha = 1;
-        if (isFrame(o)) drawFrameGrid(o);
+        if (drawsGrids && isFrame(o)) drawFrameGrid(o);
       });
       if (shadows.end()) sceneChanged();
     }

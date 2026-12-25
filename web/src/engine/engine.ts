@@ -274,7 +274,8 @@ export interface Engine {
    * change nothing (page-layout spec, "The viewing page does not change the board"). Turning it on ends what
    * is being drawn or written and selects nothing. The commands of this interface work as before. `inZen` says that
    * it is for Zen Mode, not the viewing page: the laser pointer is on at first (laser-pointer spec, "The laser pointer in
-   * Zen Mode"), and Ctrl+click opens a link (formatted-text spec, "Opening a link in Zen Mode"). */
+   * Zen Mode"), no grid is drawn (page-layout spec, "No grids in Zen Mode"), and Ctrl+click
+   * opens a link (formatted-text spec, "Opening a link in Zen Mode"). */
   setViewOnly(on: boolean, inZen?: boolean): void;
   /** The box around the objects `ids` that are on the board, in screen pixels from the
    * canvas's top left corner; null when none is. Read-only, for controls placed beside them. */
@@ -660,6 +661,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     view: () => view,
     tool: () => tool,
     writing: (id) => connectorWriter.writing(id),
+    drawsGrids: () => !zen,
     keepFirst: () => keepFirst,
     diagram: (o) => diagrams.look(o),
     picture: (o) => images.look(o),
@@ -1994,6 +1996,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** See Engine. */
   function setViewOnly(on: boolean, inZen = false): void {
+    if (zen !== (on && inZen)) sceneChanged();
     zen = on && inZen;
     if (on === viewOnly) return;
     if (gesture.kind === "tool") {

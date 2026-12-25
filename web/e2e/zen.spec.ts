@@ -1,5 +1,6 @@
 // Zen Mode: only the board, to look at (page-layout spec, "Zen Mode" to "What is open when Zen Mode begins";
 // formatted-text spec, "Opening a link in Zen Mode"; ADR-6J3F3EKB). In a room: zen-room.spec.ts.
+import { FORMAT_VERSION } from "../src/engine/format";
 import { type Board, expect, test, toolbar } from "./fixtures";
 import { MindmapPage, TRIP } from "./mindmaps";
 import { cursorOf, hold, inkAt, stopClock } from "./laser";
@@ -111,6 +112,42 @@ test("Z in a text: a note, the name and a mind map's node take the letter", asyn
   await page.keyboard.press("Enter");
   await map.expectSource(TRIP.replace("Trip", "z"));
   await expect(toolbar(page)).toBeVisible();
+});
+
+test("The grids go and come back; A grid that is off stays off: neither the board's nor a frame's shows in Zen Mode", async ({ board, page }) => {
+  const columns = { kind: "columns", count: 2, align: "stretch", gutter: 20, margin: 20, size: 60, offset: 0, color: "#e03131", opacity: 0.5 };
+  await page.addInitScript(
+    (kept) => localStorage.setItem("malzeit.board", kept),
+    JSON.stringify({ malzeit: FORMAT_VERSION, objects: [{ id: "grid", type: "grid", on: true, step: 20 }, { id: "f", type: "frame", x: 300, y: 300, w: 200, h: 200, name: "Lanes", grids: [columns] }] }),
+  );
+  await page.reload();
+  await expect.poll(() => board.ids()).toContain("f");
+  // On a line of the board's grid, and in the first column.
+  const [line, column] = [() => board.ink(600, 610), () => board.colorAt(350, 400)];
+  const inColumn = await column();
+  expect(await line()).toBeGreaterThan(0);
+  const [objects, changes] = [await board.objects(), await board.boardChanges()];
+  await zen(board);
+  await board.frame();
+  expect(await line()).toBe(0);
+  expect(await column()).not.toBe(inColumn);
+  // Also when the board is drawn again.
+  await board.drag([[700, 600], [720, 600]], { button: "middle" });
+  await board.drag([[720, 600], [700, 600]], { button: "middle" });
+  expect(await line()).toBe(0);
+  await board.press("Escape");
+  await board.frame();
+  expect(await line()).toBeGreaterThan(0);
+  expect(await column()).toBe(inColumn);
+  expect(await board.objects()).toEqual(objects);
+  expect(await board.boardChanges()).toBe(changes);
+  await board.press("g");
+  expect(await line()).toBe(0);
+  await zen(board);
+  expect(await line()).toBe(0);
+  await board.press("Escape");
+  await board.frame();
+  expect(await line()).toBe(0);
 });
 
 test("Leave with a key: Escape and Z bring back the controls, the tool and the inspector, and the view stays", async ({ board, page }) => {

@@ -45,6 +45,27 @@ test("Follow in Zen Mode: the view goes with Stefan's until Anna pans herself", 
   await expect.poll(async () => (await anna.room())?.following).toBeNull();
 });
 
+test("The others keep their grids: Stefan and Tom on his phone see the grid, and Anna in Zen Mode does not", async ({ people }) => {
+  const { stefan, anna } = await pair(people);
+  await stefan.press("g");
+  const tom = await people.join("Tom", stefan.page.url(), { width: 390, height: 800 }, undefined, true);
+  // Whether a line of the grid shows at the place (200, 210) of the board.
+  const line = async (p: Person) => {
+    const { x, y, zoom } = await p.view();
+    return (await p.ink((200 - x) * zoom, (210 - y) * zoom)) > 0;
+  };
+  for (const p of [stefan, anna, tom]) await expect.poll(() => line(p)).toBe(true);
+  await zen(anna);
+  await expect.poll(() => line(anna)).toBe(false);
+  await stefan.press("r");
+  await stefan.drag([[300, 300], [400, 380]]);
+  for (const p of [anna, tom]) await expect.poll(async () => (await p.objects()).length).toBe(1);
+  await Promise.all([stefan, anna, tom].map((p) => p.frame()));
+  expect(await Promise.all([stefan, anna, tom].map(line))).toEqual([true, false, true]);
+  await anna.press("Escape");
+  await expect.poll(() => line(anna)).toBe(true);
+});
+
 test("The connection is lost in Zen Mode: the message is centred at the top, and Zen Mode stays on", async ({ people }) => {
   const { anna } = await pair(people);
   await zen(anna);
