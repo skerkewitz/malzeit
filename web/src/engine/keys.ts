@@ -47,7 +47,7 @@ const table = {
   keepTool: { section: "tools", keys: ["Q"], does: "Tool selection lock" },
 
   edit: { section: "edit", keys: ["Enter"], does: "Open what is selected, to write or edit" },
-  leave: { section: "edit", keys: ["Esc"], does: "Give up or end what is going on, or select nothing" },
+  leave: { section: "edit", keys: ["Esc"], does: "End what is going on. Lost? Press Esc until you are back" },
   delete: { section: "edit", keys: ["Delete", "Backspace"], does: "Delete" },
   undo: { section: "edit", keys: ["Ctrl+Z"], does: "Undo" },
   redo: { section: "edit", keys: ["Ctrl+Y", "Ctrl+Shift+Z"], does: "Redo" },

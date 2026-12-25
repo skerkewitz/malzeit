@@ -108,6 +108,12 @@ test("Two keys for one command: Redo shows both", async ({ board, page }) => {
   await expect(keysFor(page, "Edit", "Redo")).toHaveText(["Ctrl+Y", "Ctrl+Shift+Z"]);
 });
 
+test("Look up Escape: what to do when lost", async ({ board, page }) => {
+  await board.press("?");
+  const edit = dialog(page).getByRole("region", { name: "Edit", exact: true });
+  await expect(edit.locator(".item").filter({ hasText: /^Esc/ })).toContainText("Lost? Press Esc until you are back");
+});
+
 test("Look up Alt: what the held keys do, and where the keys of an action show", async ({ board, page }) => {
   await board.press("?");
   const held = dialog(page).getByRole("region", { name: "Held with the mouse" });

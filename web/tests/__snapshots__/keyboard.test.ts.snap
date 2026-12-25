@@ -52,6 +52,10 @@ exports[`the keys of the board, with something selected: false 1`] = `
     "english Ctrl+Shift+KeyG",
     "english Ctrl+Meta+Shift+KeyG",
   ],
+  "backToSelect, nothingToEnd, and the browser gets it": [
+    "english Escape",
+    "english Shift+Escape",
+  ],
   "chooseShape ellipse, setTool shape": [
     "english KeyO",
     "english Shift+KeyO",
@@ -66,10 +70,6 @@ exports[`the keys of the board, with something selected: false 1`] = `
     "english Meta+KeyD",
     "english Ctrl+KeyD",
     "english Ctrl+Meta+KeyD",
-  ],
-  "endOffer, selectOutwards, and the browser gets it": [
-    "english Escape",
-    "english Shift+Escape",
   ],
   "insertDiagram": [
     "english KeyM",
@@ -261,10 +261,6 @@ exports[`the keys of the board, with something selected: true 1`] = `
     "english Ctrl+KeyD",
     "english Ctrl+Meta+KeyD",
   ],
-  "endOffer, selectOutwards, and the browser gets it": [
-    "english Escape",
-    "english Shift+Escape",
-  ],
   "insertDiagram": [
     "english KeyM",
     "english Shift+KeyM",
@@ -319,6 +315,10 @@ exports[`the keys of the board, with something selected: true 1`] = `
     "english Meta+KeyA",
     "english Ctrl+KeyA",
     "english Ctrl+Meta+KeyA",
+  ],
+  "selectOutwards, and the browser gets it": [
+    "english Escape",
+    "english Shift+Escape",
   ],
   "setTool arrow": [
     "english KeyA",

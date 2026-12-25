@@ -32,6 +32,9 @@ export class FakeEngine {
   onUserView() {
     return () => {};
   }
+  onNothingToEnd() {
+    return () => {};
+  }
   load(objects: BoardObject[]) {
     this.gesture = null;
     this.board.replace(objects);

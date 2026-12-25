@@ -173,7 +173,7 @@ a press what a click there selects, and on the empty board nothing. Moving the f
 The toolbar SHALL begin with a switch, Tool selection lock, that shows an open or a closed lock. A click
 on it or `Q`, under the same conditions as the keys of the tools, SHALL switch it, without changing the
 active tool. While it is on, every tool SHALL stay active after use, with its chosen shape and without
-selecting what it made, until the user picks another. It SHALL be off at first, and the browser SHALL keep
+selecting what it made, until the user picks another or presses Escape. It SHALL be off at first, and the browser SHALL keep
 the choice for the next visit.
 
 #### Scenario: Several rectangles in a row
@@ -187,3 +187,11 @@ the choice for the next visit.
 #### Scenario: The tool selection lock after a reload
 - **WHEN** the user presses Q and reloads the page
 - **THEN** the tool selection lock is still on
+
+### Requirement: Escape picks Select
+When a tool other than Select is active and nothing before it in "The order in which things end" (`giving-up`) is left, Escape SHALL make
+Select the active tool, whether the tool selection lock is on or off. The lock SHALL stay as it is.
+
+#### Scenario: Put the tool down
+- **WHEN** the shape tool is active, with the tool selection lock on or off, and the user presses Escape
+- **THEN** Select is active, and the lock is as it was

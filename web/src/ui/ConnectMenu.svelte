@@ -4,6 +4,7 @@
   import type { ConnectChoice, Engine } from "../engine";
   import Button from "./Button.svelte";
   import type { ChoiceGroup } from "./choice";
+  import { coversPage } from "./Popup.svelte";
   import { followDrawn, keepInside, MARGIN, type Point, type Size } from "./placement";
   import { KIND_GROUPS } from "./styleLists";
 
@@ -27,7 +28,7 @@
       e.stopPropagation();
       return;
     }
-    if (e.key !== "Enter" && e.key !== "Escape") return;
+    if ((e.key !== "Enter" && e.key !== "Escape") || e.defaultPrevented || coversPage()) return;
     if (e.key === "Enter" && e.target instanceof HTMLButtonElement) return;
     e.preventDefault();
     e.stopPropagation();

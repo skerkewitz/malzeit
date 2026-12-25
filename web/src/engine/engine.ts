@@ -412,6 +412,9 @@ export interface Engine {
   /** Calls `listener` when the user pans or zooms; not for setView, showAll or showArea.
    * Returns a function to stop. */
   onUserView(listener: () => void): () => void;
+  /** Calls `listener` when Escape was pressed and nothing on the board was left to end: no drag, no selection,
+   * and Select is active (giving-up spec, "The order in which things end"). Returns a function to stop. */
+  onNothingToEnd(listener: () => void): () => void;
   /** Calls `listener` with a diagram's id when its editor should open: after inserting, and on
    * a double-click with the place of it, in pixels from the board's corner. Returns a function
    * to stop. */
@@ -544,6 +547,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const conflictListeners = new Set<(conflict: TextConflict) => void>();
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
+  const nothingToEndListeners = new Set<() => void>();
   let gesture: Gesture = { kind: "none" };
   let press: Press = { at: [0, 0], moved: false, selection: null, live: [], view: null };
   /** Whether the board is only looked at (setViewOnly). */
@@ -1747,6 +1751,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       toggleGrid: () => setGrid({ on: !board.grid().on }),
       toggleKeepTool: () => setKeepTool(!keepTool),
       openSelected,
+      backToSelect() {
+        if (toolName === "select") return false;
+        setTool("select");
+        return true;
+      },
+      nothingToEnd() {
+        for (const listener of nothingToEndListeners) listener();
+      },
       offering: () => offeredArrow !== null,
       writeOffered,
       endOffer,
@@ -2078,6 +2090,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       userViewListeners.add(listener);
       return () => userViewListeners.delete(listener);
     },
+    onNothingToEnd(listener) {
+      nothingToEndListeners.add(listener);
+      return () => nothingToEndListeners.delete(listener);
+    },
     onOpenDiagramEditor(listener) {
       editorListeners.add(listener);
       return () => editorListeners.delete(listener);
@@ -2136,6 +2152,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       hintListeners.clear();
       changeListeners.clear();
       userViewListeners.clear();
+      nothingToEndListeners.clear();
       images.destroy();
     },
   };
