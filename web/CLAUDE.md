@@ -3,7 +3,7 @@
 The root `CLAUDE.md` comes first. This file holds what a session working in `web/` otherwise
 finds out again each time.
 
-- The browser tests in `e2e/` read the board through `window.malzeit`: its objects, the
+- The browser tests in `e2e/` read the board through `window.malzeit`: its objects, how they show with a drag or a preview (`drawn`), the
   selection, the view, the people in the room, the pictures, and how the formatted text of a
   Markdown note, shape or text is laid out (`formattedText`: its place, lines, runs, fonts, what each run of code is, markers
   and links, as the tests read no glyphs; `noteLayout` gives a note's layout alone), and where the texts

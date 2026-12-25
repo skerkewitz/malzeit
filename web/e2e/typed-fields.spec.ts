@@ -111,7 +111,7 @@ test("a width typed after a drag of the track is taken, also the one from before
   expect((await get(board, first)).width).toBe(3);
 });
 
-test("a width typed in the quick bar is taken when its control closes, by a press on the board or by Escape", { tag: "@regression" }, async ({ board, page }) => {
+test("a width typed in the quick bar is taken when its control closes by a press on the board", { tag: "@regression" }, async ({ board, page }) => {
   const [first, second] = await rectangles(board);
   const popup = page.getByRole("dialog", { name: "Line width" });
   const type = async (value: string) => {
@@ -123,10 +123,6 @@ test("a width typed in the quick bar is taken when its control closes, by a pres
   await expect(popup).toHaveCount(0);
   expect((await get(board, first)).width).toBe(12);
   expect((await get(board, second)).width).toBe(3);
-  await type("7");
-  await page.keyboard.press("Escape");
-  await expect(popup).toHaveCount(0);
-  expect((await get(board, second)).width).toBe(7);
   expect(await board.selection()).toEqual([second]);
 });
 

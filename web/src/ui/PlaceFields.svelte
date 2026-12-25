@@ -70,7 +70,7 @@
         aria-label={name}
         readonly={isFixed(field)}
         {@attach tooltip(() => tip(field, name))}
-        {@attach numberField({ shown: () => shown(field), take: (value) => take(field, value) })}
+        {@attach numberField({ shown: () => shown(field), take: (value) => take(field, value), preview: (value) => engine.previewPlace(ids, field, value) })}
       />
     </label>
   {/each}

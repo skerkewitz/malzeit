@@ -1,6 +1,10 @@
 // What a field shows while nobody types in it (inspector spec, "Settings follow a drag"). Apart from
 // typedField.ts, as effects need a file that Svelte compiles.
 
+/** Whether a number is being typed that is no change yet, for what must not move meanwhile (inspector spec, "The page
+ * stays while a number is typed"). */
+export const typing = $state({ number: false });
+
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
 /** Gives `field` another value, and keeps what is selected in it selected, for the next key to replace: a new value

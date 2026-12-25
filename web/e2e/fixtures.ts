@@ -139,6 +139,11 @@ export class Board {
     return this.page.evaluate(() => (window as unknown as { malzeit: { objects(): BoardObject[] } }).malzeit.objects());
   }
 
+  /** The objects as the board shows them now, with what is dragged or previewed and no change yet. */
+  async drawn(): Promise<BoardObject[]> {
+    return this.page.evaluate(() => (window as unknown as { malzeit: { drawn(): BoardObject[] } }).malzeit.drawn());
+  }
+
   /** The texts of the connector `id` where they are drawn, on the board. */
   async connectorLabels(id: string): Promise<ConnectorLabel[]> {
     return this.page.evaluate((id) => (window as unknown as { malzeit: { connectorLabels(id: string): ConnectorLabel[] } }).malzeit.connectorLabels(id), id);

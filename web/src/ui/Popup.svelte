@@ -11,6 +11,7 @@
   // keys go through a menu's items. The focus stays where it was, so a text being written does
   // not end. The items of a menu look alike here; a menu may set its own look over that.
   import type { Snippet } from "svelte";
+  import { dropTyped } from "./typedField";
 
   /** What the button gets, to spread on it. */
   interface Opener {
@@ -104,6 +105,7 @@
     if (document.querySelector("dialog:modal") && !root?.closest("dialog:modal")) return;
     e.preventDefault();
     e.stopPropagation();
+    dropTyped();
     open = false;
   }
 

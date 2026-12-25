@@ -179,6 +179,8 @@ The laser pointer works there with its key too, as its trail is not on the board
 **Typing ends the same way everywhere.** What was typed goes to the object it was typed for, also when the next press is on
 another one. Enter takes it, and Escape leaves the field: a text is kept, a number dropped (ADR-6J34TPM6). Then the keys are the
 board's again, so that Delete after Enter deletes the object and not a letter. Every field of the inspector gets this from `typedField.ts`.
+While a number is typed, the board shows it already, on the page of the person who types alone (ADR-6J5PDGMN), and no control moves meanwhile.
+Escape in a control of the quick bar closes it and drops the half-typed number.
 
 **Never cover what is being edited.** The quick bar goes above the selection, below it when
 there is no room above, and inside the board in any case. Popovers and the Mermaid source

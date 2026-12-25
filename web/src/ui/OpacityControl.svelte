@@ -65,6 +65,13 @@
     change(next);
   }
 
+  /** Shows an opacity that is being typed, on the slider too, after what the slider still shows. */
+  function typing(next: number | null): void {
+    if (burst.waiting()) end();
+    if (next === null) end(true);
+    else preview(clamp(next));
+  }
+
   function show(e: PointerEvent): void {
     const { left, width } = track!.getBoundingClientRect();
     preview(Math.round(clamp(((e.clientX - left - INSET) / Math.max(1, width - 2 * INSET)) * 100)));
@@ -137,7 +144,7 @@
     max="100"
     aria-label="Opacity in percent"
     placeholder={percent === null ? "Mixed" : ""}
-    {@attach numberField({ shown: () => String(percent ?? ""), take: typed })}
+    {@attach numberField({ shown: () => String(percent ?? ""), take: typed, preview: typing })}
   /><span class="ui-key">%</span>
 </div>
 

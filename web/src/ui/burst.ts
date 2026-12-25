@@ -8,6 +8,8 @@ const BURST_MS = 400;
 export interface Burst {
   /** Waits for more, from now on. */
   wait(): void;
+  /** Whether one still waits. */
+  waiting(): boolean;
   /** Ends the burst now, if one still waits. */
   settle(): void;
   /** Waits no longer, without ending what waited. */
@@ -26,6 +28,7 @@ export function burstOf(end: () => void): Burst {
       stop();
       timer = setTimeout(end, BURST_MS);
     },
+    waiting: () => timer !== undefined,
     settle() {
       if (timer !== undefined) end();
     },
