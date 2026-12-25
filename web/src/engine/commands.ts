@@ -12,7 +12,7 @@ import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { withConnectorText } from "./connectorText";
 import { isTextFont } from "./palette";
-import { grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
+import { canLackOutline, grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
 import { realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, retextWidened, rewidened, rewrapped, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
 import type { BoardEntry, BoardObject, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextFont } from "./types";
@@ -27,6 +27,7 @@ export interface StyleChanges {
   width?: number;
   /** null for no fill. */
   fill?: string | null;
+  /** "none" leaves shapes without fill and text as they are. */
   outline?: OutlineStyle;
   shapeKind?: ShapeEntry;
   /** The corners of rectangles. */
@@ -59,7 +60,8 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
   if (noteColor !== undefined) out = repapered(out, noteColor);
   if (width !== undefined) out = rewidened(out, width);
   if (fill !== undefined) out = refilled(out, fill);
-  if (outline !== undefined) out = reoutlined(out, outline);
+  // After the fill, which decides whether the shape can do without an outline.
+  if (outline !== undefined && (outline !== "none" || (out.type === "shape" && canLackOutline(out)))) out = reoutlined(out, outline);
   if (shapeKind !== undefined) out = reshaped(out, shapeKind);
   if (radius !== undefined) out = reradiused(out, radius);
   if (connector !== undefined) out = reconnected(out, connector);

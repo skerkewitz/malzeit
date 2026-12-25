@@ -163,6 +163,12 @@ def outline(obj: Object) -> Loop | None:
     }.get(kind)
 
 
+def outline_width(shape: Object) -> float:
+    """The width of the line around a shape: 0 without an outline, which counts only with a fill or a text (ADR-6J3V3P0S)."""
+    seen = "fill" in shape or (shape.get("text") or "").strip()
+    return 0 if shape.get("outline") == "none" and seen else shape["width"]
+
+
 def text_area(obj: Object) -> Box | None:
     """The area the text of a shape is laid out in, or None when it is not known."""
     x, y, w, h, kind = obj["x"], obj["y"], obj["w"], obj["h"], obj["shape"]
@@ -360,7 +366,7 @@ def _end(line: Object, which: str, at: Point, held: dict[str, Object]) -> _End:
     loop = outline(target) if target and target["type"] not in ("connector", "stroke") else None
     frame = bool(target) and target["type"] == "frame"
     exact = bool(bound and bound.get("exact")) and not frame
-    painted = target["width"] if loop and target["type"] == "shape" else 0
+    painted = outline_width(target) if loop and target["type"] == "shape" else 0
     size = (1, 1) if not target or not loop else box_around(loop)[2:] if target["type"] == "text" else (target["w"], target["h"])
     head = line.get(which + "Head", "none")
     return _End(at, bound, loop, size, frame, exact, 0 if head == "none" or exact else (line["width"] + painted) / 2)

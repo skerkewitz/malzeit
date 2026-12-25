@@ -46,6 +46,7 @@ export const ICONS = {
   solid: "M3 12h18",
   dashed: "M3 12h4M10 12h4M17 12h4",
   dotted: "M4 12h.01M9.33 12h.01M14.67 12h.01M20 12h.01",
+  noOutline: "M4.93 4.93 19.07 19.07M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0", // ban
   arrow: "M5 19 19 5M8 5h11v11",
   text: "M12 4v16M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2M9 20h6", // type
   note: "M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM15 3v5a1 1 0 0 0 1 1h5", // sticky-note

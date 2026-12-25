@@ -91,8 +91,9 @@
 
   /** Shapes and lines are selected together: one colour and width for both. */
   let both = $derived(!!shape && choice.lines && (choice.widths || !!connector));
+  let outlineItems = $derived(shape?.canLackOutline ? OUTLINES : OUTLINES.filter((o) => o.value !== "none"));
   /** Only texts take the colour, so it stands with their other settings. */
-  let ofTexts = $derived(choice.kind === "line" && !choice.widths);
+  let ofTexts = $derived(choice.kind === "line" && !choice.widths && !shape);
   let strokes: GroupId = $derived(both ? "outline-and-line" : shape ? "outline" : "line");
   /** Where the texts that have no colour of their own get theirs from. */
   let following = $derived(both ? "As the outline or line" : shape ? "As the outline" : "As the line");
@@ -120,7 +121,7 @@
     ]),
     ...when(onNotes, (): StyleRow[] => [{ group: "fill", label: "Colour", control: panelColors }]),
     ...when(shape, (): StyleRow[] => [{ group: "fill", label: "Colour", control: fillColors }]),
-    ...when(choice.kind === "line", (): StyleRow[] => [{ group: ofTexts ? "text" : strokes, label: "Colour", control: panelColors, brief: colorBrief, says: colorName(choice.color) }]),
+    ...when(choice.kind === "line" && choice.colors, (): StyleRow[] => [{ group: ofTexts ? "text" : strokes, label: "Colour", control: panelColors, brief: colorBrief, says: colorName(choice.color) }]),
     ...when(choice.widths, (): StyleRow[] => [{ group: strokes, label: "Width", control: widths, brief: widthBrief, says: `width ${choice.width ?? "mixed"}` }]),
     ...when(shape, (s): StyleRow[] => [{ group: strokes, label: both ? "Outline" : "Style", control: outlines, ...apart(outlineBrief), says: styleSays("outline", nameOf(OUTLINES, s.outline)) }]),
     ...when(connector, (c): StyleRow[] => [
@@ -248,8 +249,8 @@
 {#snippet widths()}<WidthControl value={choice.width} onwidth={(width) => onchange({ width })} onpreview={previewWidth} />{/snippet}
 {#snippet widthBrief()}<span>{choice.width ?? "Mixed"}</span>{/snippet}
 
-{#snippet outlines()}<ChoiceRow label="Outline style" items={OUTLINES} selected={shape!.outline} onpick={(outline) => onchange({ outline })} />{/snippet}
-{#snippet outlineBrief()}{#if shape!.outline}<Icon name={shape!.outline} size={15} />{/if}{/snippet}
+{#snippet outlines()}<ChoiceRow label="Outline style" items={outlineItems} selected={shape!.outline} onpick={(outline) => onchange({ outline })} />{/snippet}
+{#snippet outlineBrief()}{#if shape!.outline}<Icon name={shape!.outline === "none" ? "noOutline" : shape!.outline} size={15} />{/if}{/snippet}
 
 {#snippet dashes()}<ChoiceRow label="Line style" items={DASHES} selected={connector!.dash} onpick={(dash) => onchange({ connector: { dash } })} />{/snippet}
 {#snippet dashBrief()}{#if connector!.dash}<Icon name={connector!.dash} size={15} />{/if}{/snippet}
@@ -293,7 +294,7 @@
     <ColorMenu label="Fill" tip={{ label: "Fill", detail: colorName(shape.fill) }} value={shape.fill} none={NO_FILL} onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger(now)}<span class={["ui-color fill", swatchLook(now)]} style:background={swatchOf(now)}></span><Icon name="chevronDown" size={10} />{/snippet}
     </ColorMenu>
-    {#if colorFirst}{@render colorButton()}{/if}
+    {#if colorFirst && choice.colors}{@render colorButton()}{/if}
     {#if shape.textColor}
       {const value = $derived(shape.textColor.value)}
       <ColorMenu label="Text colour" tip={{ label: "Text colour", detail: colorName(value) }} {value} none={AS_OUTLINE} onpick={(color) => onchange(textChange(color))} onpreview={preview(textChange)} triggerClass="ui-icon-btn ui-small menu-btn">
@@ -322,7 +323,7 @@
     <span class="ui-divider"></span>
   {/if}
   {#if lineMenu}
-    {#if !colorFirst}{@render colorButton()}{/if}
+    {#if !colorFirst && choice.colors}{@render colorButton()}{/if}
   {:else}
     {@render colorSwatches()}
   {/if}

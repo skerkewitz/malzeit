@@ -131,3 +131,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J3H8HCC | [The inspector counts X and Y from the frame, and the board keeps its own coordinates](adr/6J3H8HCC-the-inspector-counts-x-and-y-from-the-frame-and.md) | Accepted | 2026-12-24 |
 | ADR-6J3HXCZ2 | [A run of arrow key presses is one move that ends with a pause](adr/6J3HXCZ2-a-run-of-arrow-key-presses-is-one-move-that-ends.md) | Accepted | 2026-12-24 |
 | ADR-6J3JVQRP | [The fixed keys stand in one table, and the hints of an action stay with the tools](adr/6J3JVQRP-the-fixed-keys-stand-in-one-table-and-the-hints-of.md) | Accepted | 2026-12-24 |
+| ADR-6J3V3P0S | [None as a shape's outline counts only while the shape has a fill or a text](adr/6J3V3P0S-none-as-a-shape-s-outline-counts-only-while-the.md) | Accepted | 2026-12-25 |

@@ -7,7 +7,7 @@ import { STICK_REACH, targetAt, withEndOn, type Target } from "../connectors";
 import { adopted, frameAround, nextFrameName } from "../frames";
 import { constrainBox, normaliseBox } from "../geometry";
 import { isEven } from "../shapes";
-import { newTextOn, reconnected, reshaped } from "../style";
+import { newFormIn, newTextOn, reconnected, reshaped } from "../style";
 import { newId } from "../ids";
 import { MIN_CORNERS } from "../polygon";
 import { smallestSquares, squaresGrid } from "../layoutGrid";
@@ -386,8 +386,6 @@ export class ShapeTool implements Tool {
     const { color, width } = style;
     // The rounded box is a rectangle with round corners (ADR-6HVT8MTV).
     const shape = reshaped({ id, type: "shape", shape: box.corners ? "polygon" : "rect", ...box, color, width, ...newTextOn("shape", style) }, style.shapeKind) as ShapeObject;
-    if (style.fill !== null) shape.fill = style.fill;
-    if (style.outline !== "solid") shape.outline = style.outline;
-    return shape;
+    return { ...shape, ...newFormIn(style) };
   }
 }

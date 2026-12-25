@@ -1,5 +1,5 @@
 {
-  "version": 19,
+  "version": 20,
   "colours": {
     "line": {"black": "#1e1e1e", "red": "#e03131", "blue": "#1971c2", "green": "#2f9e44", "orange": "#f08c00", "grey": "#868e96"},
     "note": {"yellow": "#ffec99", "orange": "#ffd8a8", "pink": "#fcc2d7", "purple": "#d0bfff", "blue": "#a5d8ff", "green": "#b2f2bb"}
@@ -9,6 +9,7 @@
     "meaning": ["start", "step", "decision", "system", "store"],
     "head": ["none", "arrow", "triangle", "hollow-triangle", "diamond", "hollow-diamond", "circle", "bar", "cross"],
     "dash": ["solid", "dashed", "dotted"],
+    "outline": ["solid", "dashed", "dotted", "none"],
     "route": ["straight", "elbow", "curve"],
     "font": ["sans", "serif", "mono", "hand"],
     "text-fit": ["shrink", "grow", "overflow"],
@@ -22,7 +23,7 @@
   "types": {
     "shape": {
       "needs": {"shape": "word shape", "x": "number", "y": "number", "w": "from 0", "h": "from 0", "color": "colour line", "width": "above 0"},
-      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "font": "word font", "markdown": "switch", "cutCode": "switch", "fill": "colour fill", "outline": "word dash", "radius": "corners", "corners": "polygon", "meaning": "word meaning", "keepRatio": "on"},
+      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "font": "word font", "markdown": "switch", "cutCode": "switch", "fill": "colour fill", "outline": "word outline", "radius": "corners", "corners": "polygon", "meaning": "word meaning", "keepRatio": "on"},
       "defaults": {"color": "black", "width": 2, "font": "sans"}
     },
     "connector": {

@@ -131,6 +131,11 @@ describe("colours", () => {
     expect(losses.oneColour).toBe(1);
   });
 
+  it("of a line that is none or transparent give a shape without an outline, where a fill or a text is left", async () => {
+    const { shapes } = await convert('flowchart LR\n A\n B\n C[" "]\n style A stroke:none\n style B fill:none,stroke:transparent\n style C fill:none,stroke:none');
+    expect(shapes.map((s) => [s.fill !== undefined, s.outline])).toEqual([[true, "none"], [false, "none"], [false, undefined]]);
+  });
+
   it("that are none leave the usual ones", async () => {
     const [shape] = (await convert("flowchart LR\n A\n style A fill:nonsense")).shapes;
     expect(shape.fill).toBe("#ffffff");

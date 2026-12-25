@@ -1,6 +1,6 @@
 // The values the style controls offer, each with its name and icon, for the quick bar's menus,
 // the inspector's rows and the toolbar's row: one list wherever a value can be chosen.
-import { COLORS, DASH_STYLES, familyOf, FILL_COLORS, HEAD_SHAPES, inPaletteOf, MORE_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, ownPaletteColors, paletteRows, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_COLORS, TEXT_FITS, TEXT_FONTS, TEXT_SIZES, type HeadShape, type NamedColor, type Route, type ShapeEntry, type TextAlign, type TextFit, type TextFont } from "../engine";
+import { COLORS, DASH_STYLES, familyOf, FILL_COLORS, HEAD_SHAPES, inPaletteOf, MORE_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, ownPaletteColors, paletteRows, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_COLORS, TEXT_FITS, TEXT_FONTS, TEXT_SIZES, type HeadShape, type NamedColor, type OutlineStyle, type Route, type ShapeEntry, type TextAlign, type TextFit, type TextFont } from "../engine";
 import { boardPalette } from "./boardPalette.svelte";
 import type { Choice, ChoiceGroup } from "./choice";
 import type { IconName } from "./icons";
@@ -18,7 +18,8 @@ export const STARTS = heads("start");
 export const ENDS = heads("end");
 export const ROUTE_CHOICES: Choice<Route>[] = ROUTES.map((r) => ({ ...r, icon: routeIcon(r.value) }));
 export const DASHES = DASH_STYLES.map((d) => ({ ...d, icon: d.value }));
-export const OUTLINES = OUTLINE_STYLES.map((o) => ({ ...o, icon: o.value }));
+const NO_OUTLINE = { icon: "noOutline", spoken: "No outline" } as const;
+export const OUTLINES: Choice<OutlineStyle>[] = OUTLINE_STYLES.map((o) => (o.value === "none" ? { ...o, ...NO_OUTLINE } : { ...o, icon: o.value }));
 
 const FORM_ICONS: Partial<Record<ShapeEntry, IconName>> = { decision: "diamond", system: "cornersNone", store: "cylinder" };
 /** The icon of a shape: its form; of several that differ, the shape tool's. */

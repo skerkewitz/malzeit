@@ -76,6 +76,11 @@ export function distanceToPolyline(px: number, py: number, points: number[]): nu
   return best;
 }
 
+/** Distance to the closed line through `points`, a flat list. */
+export function distanceToLoop(px: number, py: number, points: number[]): number {
+  return distanceToPolyline(px, py, [...points, ...points.slice(0, 2)]);
+}
+
 /** Distance to a filled box: 0 inside it. */
 export function distanceToBox(px: number, py: number, box: Box): number {
   const dx = Math.max(box.x - px, 0, px - (box.x + box.w));

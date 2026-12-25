@@ -223,8 +223,9 @@ and connectors selected together have one section Outline and line, because one 
 both. A text that has its colour from the outline or the line says so in its own section. With objects of different
 kinds selected, a setting shows when one of them has it and changes only those that do. The exception is a note beside lines,
 shapes or texts: there the line colour, the width and the note colours are left out, as in the quick bar. A section can be collapsed, and its
-heading then shows its values; that is the only way a setting is hidden, and nothing is until the
-user collapses it. A section of one row has its heading as the row's label and does not collapse. A new setting
+heading then shows its values; that is the only way a setting that applies is hidden, and nothing is until the
+user collapses it. A setting that a choice leaves without effect goes away until the choice changes, as the colour and the
+width of an outline with None, and a choice that cannot be made is not offered, as None without fill and text. A section of one row has its heading as the row's label and does not collapse. A new setting
 goes into the section of what it changes, after the row it belongs to: one entry in the list `rows` of
 `StyleControls.svelte`, with what the collapsed heading shows of it. The sections are listed in
 `inspectorGroups.svelte.ts`. What is no style of an object, such as Align, Diagram, Image or Frame, has a section of its own
