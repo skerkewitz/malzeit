@@ -15,7 +15,7 @@
 
 ## 3. Its place on the page
 
-- [ ] 3.1 The button, the docked and floating place, Zen Mode, the viewing page and the mind map editor; a browser test for each scenario of "Where the hierarchy panel is"
+- [ ] 3.1 The button, the docked and floating place, Zen Mode, the viewing page and the mind map editor; a browser test for each scenario of "Where the hierarchy panel is" and "When the hierarchy panel does not show"
 - [ ] 3.2 Quick bar, popovers, notices, hint bar and the lost message clear of the docked panel; unit tests for `placement.ts` and a browser test for the scenario
 - [ ] 3.3 `docs/ui-philosophy.md`, `docs/missing-features.md`, `README.md` and the user guide say what the panel is for; the guide builds
 

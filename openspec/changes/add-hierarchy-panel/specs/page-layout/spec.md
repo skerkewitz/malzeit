@@ -4,8 +4,7 @@
 
 ### Requirement: Where the hierarchy panel is
 The button that opens the hierarchy panel (see `hierarchy`) SHALL be in the middle of the left edge of the board while the panel is closed. The docked panel SHALL be at the left edge, from below the menu, and below the search panel while that shows, to above the controls
-at the bottom left. The floating panel SHALL be moved by its grip, made higher by its lower edge, and stay inside the board. Neither the button nor the panel SHALL show on the viewing page, in Zen Mode or while a mind map is edited; an open panel SHALL
-be back afterwards.
+at the bottom left. The floating panel SHALL be moved by its grip, made higher by its lower edge, and stay inside the board.
 
 #### Scenario: The docked panel and the controls
 - **WHEN** the docked hierarchy panel is open in a window 1400 pixels wide, and the user opens the search
@@ -14,6 +13,9 @@ be back afterwards.
 #### Scenario: The floating panel in a smaller window
 - **WHEN** the floating hierarchy panel is at the right side of the board and the window gets narrower
 - **THEN** the whole panel is still on the board
+
+### Requirement: When the hierarchy panel does not show
+Neither the hierarchy panel nor its button SHALL show on the viewing page, in Zen Mode or while a mind map is edited. An open panel SHALL be back afterwards.
 
 #### Scenario: The hierarchy and Zen Mode
 - **WHEN** the hierarchy panel is open and the user turns Zen Mode on and off again

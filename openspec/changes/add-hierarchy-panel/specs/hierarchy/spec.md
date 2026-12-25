@@ -7,26 +7,39 @@ The board as a tree of its frames, groups and objects, so that people see what b
 ## ADDED Requirements
 
 ### Requirement: Open and close the hierarchy panel
-A button SHALL open the hierarchy panel, and a button in the panel SHALL close it. There SHALL never be more than one. It SHALL be closed when the page opens. A switch in the panel SHALL
-make it docked or floating; it SHALL be docked in a new browser, and the browser SHALL remember the choice, the place and the height of the floating one. The panel SHALL be a part of the page and not of the board: others in a
-room SHALL NOT see that it is open. Where the button and the panel are is in `page-layout`.
+A button SHALL open the hierarchy panel, and a button in the panel SHALL close it. There SHALL never be more than one. It SHALL be closed when the page opens. It SHALL be a part of the page and not of the
+board: others in a room SHALL NOT see that it is open. Where the button and the panel are is in `page-layout`.
 
-#### Scenario: Open, switch and close
+#### Scenario: Open and close
+- **WHEN** the user opens the hierarchy panel with its button, closes it, opens it again and reloads the page
+- **THEN** the button is gone while the panel is open and back after closing it, and the panel is closed after the reload
+
+### Requirement: Docked or floating
+A switch in the hierarchy panel SHALL make it docked or floating. It SHALL be docked in a new browser, and the browser SHALL remember the choice, and the place and height of the floating one.
+
+#### Scenario: The floating panel after a reload
 - **WHEN** the user opens the hierarchy panel, switches it to floating, moves it, closes it, reloads the page and opens it again
 - **THEN** it is closed after the reload, and then opens floating at the place it was moved to
 
 ### Requirement: What the hierarchy shows
-The hierarchy SHALL show every frame, group and object of the board once, under the frame or group it is in, what lies in front above what lies behind it. Frames and groups SHALL be folded at first.
+The hierarchy SHALL show every frame, group and object of the board once, under the frame or group it is in, what lies in front above what lies behind it. Frames and groups SHALL be folded at first. It SHALL
+follow every change of the board, also of others in a room.
+
+#### Scenario: A change by somebody else
+- **WHEN** Anna and Stefan are in a room, Anna has the hierarchy open, and Stefan draws a rectangle in a frame that is unfolded there
+- **THEN** Anna's hierarchy shows the rectangle in that frame
+
+### Requirement: What a row shows
 A row SHALL show the name of a frame, the first line of an object's text, or the type of an object without one, and the first eight characters of its ID below; the whole ID SHALL be in the
-tooltip. A group SHALL show how many objects it has instead. A locked object SHALL have a lock. The hierarchy SHALL follow every change of the board, also of others in a room.
+tooltip. A group SHALL show how many objects it has instead. A locked object SHALL have a lock.
 
 #### Scenario: Frames in frames
 - **WHEN** a frame "Payment" holds a frame "Refunds" with a note "Ask first" and a rectangle without a text, and the user unfolds both
 - **THEN** "Refunds" is one level below "Payment", and "Ask first" and "Rectangle" are one level below that, each with its short ID
 
-#### Scenario: A change by somebody else
-- **WHEN** Anna and Stefan are in a room, Anna has the hierarchy open, and Stefan draws a rectangle in a frame that is unfolded there
-- **THEN** Anna's hierarchy shows the rectangle in that frame
+#### Scenario: A group and a locked object
+- **WHEN** a board has a group of three shapes and a locked note
+- **THEN** the group's row says that it has 3 objects, and the note's row has a lock
 
 ### Requirement: Loose objects beside frames
 Where more than eight objects or groups without a frame between them are beside frames, on the board or in a frame, they SHALL show as one row with their number, folded at first.
@@ -80,9 +93,17 @@ the same for an object that is selected again. Otherwise it SHALL stay as the us
 - **THEN** the hierarchy shows its row
 
 ### Requirement: Drag to another frame or group
-Dragging a row onto a frame or group, or between the rows in it, SHALL put what it stands for into it; between the rows of the board it SHALL be in no frame. A selected row SHALL take all selected ones along. What goes into another frame SHALL move
+Dragging a row onto a frame or group, or between the rows in it, SHALL put what it stands for into it; between the rows of the board it SHALL be in no frame. A selected row SHALL take all selected ones along. What goes into a group SHALL stay
+where it is on the board. After the drop it SHALL be selected and in view.
+
+#### Scenario: Into a group
+- **WHEN** the user drags the row of a rectangle onto a group, and then clicks a member of the group on the board
+- **THEN** the rectangle did not move, and it is selected with the group
+
+### Requirement: Where it goes on the board
+What is dragged into another frame in the hierarchy SHALL move
 on the board so that it belongs there (see `frames`): not at all where its middle is in that frame already, else to the nearest free place in it, or over something else where there is none. What a dragged frame holds SHALL go along. What leaves every
-frame SHALL go to a place beside them. What goes into a group SHALL stay where it is. After the drop it SHALL be selected and in view.
+frame SHALL go to a place beside them.
 
 #### Scenario: Into another frame
 - **WHEN** the user drags the row of a note onto a frame with a free place in it
@@ -91,10 +112,6 @@ frame SHALL go to a place beside them. What goes into a group SHALL stay where i
 #### Scenario: Out of all frames
 - **WHEN** the user drags the row of a note from a frame to between two rows of the board
 - **THEN** the note lies outside every frame, and stays when the frame is moved
-
-#### Scenario: Into a group
-- **WHEN** the user drags the row of a rectangle onto a group, and then clicks a member of the group on the board
-- **THEN** the rectangle did not move, and it is selected with the group
 
 ### Requirement: Drag to another place in the order
 What is dropped between two rows SHALL lie in the drawing order directly between what they stand for, and SHALL show there in the hierarchy. A frame that something goes behind, and a frame dropped in front of an object, SHALL count as ordered from
