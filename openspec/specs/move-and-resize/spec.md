@@ -22,7 +22,7 @@ less than 3 screen pixels SHALL NOT move anything.
 - **THEN** the stroke and the rectangle move together
 
 ### Requirement: Resize with the corner handles
-Dragging a corner handle of the selection SHALL scale the selected objects from the opposite
+Dragging a corner handle SHALL resize the selected objects from the opposite
 corner, following the pointer. Shift SHALL keep the selection's proportions. A selection with a
 text, a Mermaid diagram or an object that keeps its proportions SHALL always keep them; a text's
 size and a diagram's drawing SHALL scale with it. An image's picture sits in its box by its mode
