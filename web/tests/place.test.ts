@@ -8,7 +8,6 @@ import { SelectTool } from "../src/engine/tools/select";
 import type { BoardObject, ConnectorObject, ShapeObject } from "../src/engine/types";
 import { box, drag, fakeToolContext, measure, segment } from "./fakeToolContext";
 
-const LEAST = 8;
 const frame = (id: string, x: number, y: number, w: number, h: number, more: Partial<BoardObject> = {}) => ({ id, type: "frame", x, y, w, h, name: `Frame ${id}`, ...more }) as BoardObject;
 const inside = (o: BoardObject, id: string) => ({ ...o, frame: id }) as BoardObject;
 const kept = (o: BoardObject) => ({ ...o, keepRatio: true }) as BoardObject;
@@ -19,7 +18,7 @@ const at = (objects: BoardObject[], ...ids: string[]) => placeOf(objects, new Se
 
 /** The objects after `value` was typed into `field` for `ids`; null when that changes nothing. */
 function typed(objects: BoardObject[], ids: string[], field: PlaceField, value: number): BoardObject[] | null {
-  const op = place(objects, new Set(ids), field, value, LEAST, measure);
+  const op = place(objects, new Set(ids), field, value, measure);
   if (!op) return null;
   const out = [...objects];
   applyOp(out, op);
@@ -62,14 +61,22 @@ describe("place", () => {
     const o = kept(box("a", 0, 0, 200, 100));
     expect(typed([o], ["a"], "w", 300)![0]).toMatchObject({ w: 300, h: 150 });
     expect(typed([o], ["a"], "h", 50)![0]).toMatchObject({ w: 100, h: 50 });
-    expect(typed([o], ["a"], "w", 1)![0]).toMatchObject({ w: 16, h: 8 });
+    expect(typed([o], ["a"], "w", 1)![0]).toMatchObject({ w: 2, h: 1 });
     // One that is flatter than that already does not grow when it is made narrower.
-    expect(typed([kept(box("a", 0, 0, 200, 2))], ["a"], "w", 150)).toBeNull();
+    expect(typed([kept(box("a", 0, 0, 200, 0.5))], ["a"], "w", 150)).toBeNull();
+  });
+
+  it("scales several objects to a typed size of 1, and none of them turns over or is lost", () => {
+    const [a, b] = typed([box("a", 0, 0, 100, 50), box("b", 900, 0, 100, 50)], ["a", "b"], "w", 1)! as ShapeObject[];
+    expect(a).toMatchObject({ x: 0, h: 50 });
+    expect(a.w).toBeCloseTo(0.1, 9);
+    expect(b.x).toBeCloseTo(0.9, 9);
+    expect(b.w).toBeCloseTo(0.1, 9);
   });
 
   it("raises what is too small, and takes no value that is shown or no number", () => {
-    expect(typed([box("a", 0, 0)], ["a"], "w", 1)![0]).toMatchObject({ w: LEAST });
-    expect(typed([box("a", 0, 0)], ["a"], "w", -5)![0]).toMatchObject({ w: LEAST });
+    expect(typed([box("a", 0, 0)], ["a"], "w", 0.2)![0]).toMatchObject({ x: 0, w: 1, h: 100 });
+    expect(typed([box("a", 0, 0)], ["a"], "w", -5)![0]).toMatchObject({ x: 0, w: 1, h: 100 });
     expect(typed([box("a", 0, 0, 100.04, 50)], ["a"], "w", 100)).toBeNull();
     expect(typed([box("a", 33.333, 0)], ["a"], "x", 33.3)).toBeNull();
     expect(typed([box("a", 0, 0)], ["a"], "x", Infinity)).toBeNull();

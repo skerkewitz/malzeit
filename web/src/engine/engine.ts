@@ -48,7 +48,6 @@ import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
 import { NoteTool } from "./tools/note";
 import { PenTool } from "./tools/pen";
-import { MIN_SIZE } from "./tools/handles";
 import { CLICK_DISTANCE, SelectTool } from "./tools/select";
 import { ShapeTool, stuckAsDrawn } from "./tools/shape";
 import { ConnectorWriter } from "./tools/connectorText";
@@ -1911,7 +1910,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       endCrop();
       // What the arrow keys moved can be in another frame by now, which the value counts from.
       endNudge();
-      run(place(board.objects, new Set(ids), field, value, MIN_SIZE / view.zoom, measure));
+      run(place(board.objects, new Set(ids), field, value, measure));
     },
     describe(ids) {
       const wanted = new Set(ids);

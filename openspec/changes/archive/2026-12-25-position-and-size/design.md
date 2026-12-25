@@ -25,7 +25,9 @@ board's coordinates. A new decision record says so. The coding agent's tool call
 **The fields read what the page shows, not the shared board.** `placeOf` takes the objects with what is being dragged, by
 the user or by others, after every frame drawn, as the quick bar does for its place.
 
-**A typed value does not snap, and has the smallest size of a drag:** 8 screen pixels, so it depends on the zoom.
+**A typed value does not snap, and is 1 at least.** A drag stops at 8 pixels on the screen, but a number has to give the same
+size at every zoom. With kept proportions the side that reaches 1 first holds the other, so the ratio stays. What is that small
+stays usable: a press near its middle moves it instead of taking a handle, and a drag of a handle goes on from its size.
 
 **A single text:** W sets its width, as dragging a side does. H scales the text, as dragging a corner does, since the height
 follows from the lines and the size.

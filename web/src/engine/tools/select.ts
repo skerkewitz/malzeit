@@ -870,7 +870,6 @@ export class SelectTool implements Tool {
   private handleAt(p: Point, shift: boolean): Drag | null {
     const { board, selection, measure } = this.ctx;
     const zoom = this.ctx.view().zoom;
-    const near = (q: Point) => this.distance(p, q) <= HANDLE_REACH;
     const line = singleLine(board.objects, selection);
     if (line) {
       const handles = connectorHandles(line, board.objects, measure, zoom);
@@ -912,8 +911,10 @@ export class SelectTool implements Tool {
     if (corner) return corner;
     const handles = cornersOf(widen(box, frameGap(board.objects, selection), zoom));
     const corners = cornersOf(box);
+    // The handles of something tiny reach over all of it: a press nearer to its middle moves it.
+    const toMiddle = this.distance(p, { x: box.x + box.w / 2, y: box.y + box.h / 2 });
     for (let i = 0; i < 4; i++) {
-      if (!near(handles[i])) continue;
+      if (this.distance(p, handles[i]) > Math.min(HANDLE_REACH, toMiddle)) continue;
       const originals = this.originalsOf(selection);
       const targets = this.targetsFor(originals);
       return {
@@ -942,7 +943,9 @@ export class SelectTool implements Tool {
     const found = textSides(board.objects, selection, measure, zoom);
     if (!found) return null;
     const { text, height, sides } = found;
-    const on = ({ x, y }: Point) => Math.abs(p.x - x) * zoom <= HANDLE_REACH && Math.abs(p.y - y) <= height / 2;
+    // On a very narrow text a press nearer to its middle moves it, as at the corners.
+    const middle = (sides.left.x + sides.right.x) / 2;
+    const on = ({ x, y }: Point) => Math.abs(p.x - x) <= Math.min(HANDLE_REACH / zoom, Math.abs(p.x - middle)) && Math.abs(p.y - y) <= height / 2;
     const side = on(sides.right) ? "right" : on(sides.left) ? "left" : null;
     return side && { text, side };
   }
@@ -1217,7 +1220,8 @@ export class SelectTool implements Tool {
     const zoom = this.ctx.view().zoom;
     const scale = (from: number, to: number, size: number) => {
       if (Math.abs(size) < 1e-9) return 1;
-      return Math.max((to - from) / size, MIN_SIZE / zoom / Math.abs(size));
+      // What is smaller already, as a typed size can be, does not jump to the smallest size.
+      return Math.max((to - from) / size, Math.min(1, MIN_SIZE / zoom / Math.abs(size)));
     };
     let sx = scale(anchor.x, corner.x + last.x - start.x, corner.x - anchor.x);
     let sy = scale(anchor.y, corner.y + last.y - start.y, corner.y - anchor.y);

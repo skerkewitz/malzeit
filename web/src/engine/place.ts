@@ -26,6 +26,9 @@ type Ids = ReadonlySet<string>;
 
 /** The furthest from the origin, and the largest, that can be typed. */
 const LIMIT = 1_000_000;
+/** The smallest width and height that can be typed, in canvas units. A drag stops at a size on the screen
+ * instead (MIN_SIZE), but a number gives the same size at every zoom. */
+const LEAST = 1;
 
 /** A place or size as the fields show it: in tenths. */
 export const inTenths = (value: number): number => Math.round(value * 10) / 10 + 0;
@@ -68,13 +71,13 @@ export function placeOf(objects: readonly BoardObject[], ids: Ids, measure: Meas
 }
 
 /** The change that gives the objects `ids` the value `typed` for `field`, or null when there is none to
- * make, as for the value the field shows already. Its size stays at `least` or more, as in a drag. */
-export function place(objects: readonly BoardObject[], ids: Ids, field: PlaceField, typed: number, least: number, measure: Measure): Op | null {
+ * make, as for the value the field shows already. A size becomes 1 at least. */
+export function place(objects: readonly BoardObject[], ids: Ids, field: PlaceField, typed: number, measure: Measure): Op | null {
   const now = placeOf(objects, ids, measure);
   if (!now || now.fixed || !Number.isFinite(typed) || typed === inTenths(now[field])) return null;
   const to = Math.min(LIMIT, Math.max(-LIMIT, typed));
   const selected = objects.filter((o) => ids.has(o.id));
-  const after = field === "x" || field === "y" ? moved(objects, ids, field, to - now[field]) : sized(selected, now, field, to, least, measure);
+  const after = field === "x" || field === "y" ? moved(objects, ids, field, to - now[field]) : sized(selected, now, field, to, measure);
   if (!after) return null;
   const byId = new Map(objects.map((o) => [o.id, o] as [string, BoardObject]));
   return { kind: "update", items: after.map((o) => ({ before: byId.get(o.id)!, after: o })) };
@@ -85,7 +88,7 @@ function moved(objects: readonly BoardObject[], ids: Ids, field: "x" | "y", by: 
   return movedBy(objects.filter((o) => all.has(o.id)), ids, field === "x" ? by : 0, field === "y" ? by : 0);
 }
 
-function sized(selected: readonly BoardObject[], now: Place, field: "w" | "h", to: number, least: number, measure: Measure): BoardObject[] | null {
+function sized(selected: readonly BoardObject[], now: Place, field: "w" | "h", to: number, measure: Measure): BoardObject[] | null {
   const size = now[field];
   if (size === 0) return null;
   const [only] = selected;
@@ -94,11 +97,12 @@ function sized(selected: readonly BoardObject[], now: Place, field: "w" | "h", t
     const next = withTextWidth(only, to);
     return next.w === only.w ? null : [next];
   }
-  let scale = Math.max(to, least) / size;
+  let scale = Math.max(to, LEAST) / size;
   const both = selected.some(keepsRatio);
-  // The other side stops at the smallest size as well, unless it is below that already.
+  // The other side stops at the smallest size as well and holds the typed one there, so that the ratio stays.
+  // One that is below it already does not grow.
   const other = now[field === "w" ? "h" : "w"];
-  if (both && other > 0) scale = Math.max(scale, Math.min(1, least / other));
+  if (both && other > 0) scale = Math.max(scale, Math.min(1, LEAST / other));
   if (scale === 1) return null;
   const box = boundsOf([...selected], measure)!;
   return scaledBy(selected, scalingAbout(box.x, box.y, both || field === "w" ? scale : 1, both || field === "h" ? scale : 1), measure);

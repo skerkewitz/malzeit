@@ -20,7 +20,7 @@ Showing a value SHALL NOT change the object.
 
 ### Requirement: Type a position or a size
 A value typed into X or Y SHALL move the selection, and one typed into W or H SHALL scale it from its top left corner, as a
-drag does but without snapping, as one change. A size below the smallest one a drag allows SHALL become that one. The value
+drag does but without snapping, as one change. A size below 1 SHALL become 1, at every zoom. The value
 the field shows already SHALL change nothing. A shape that grows with its text SHALL stay as tall as the text needs,
 and the field SHALL show the height it got.
 
@@ -37,8 +37,12 @@ and the field SHALL show the height it got.
 - **THEN** it is 100.04 wide as before, and there is no change to undo for it
 
 #### Scenario: Too small a size
-- **WHEN** the zoom is 100% and the user types 1 into W for a rectangle
-- **THEN** it is 8 wide, and W shows 8
+- **WHEN** the user types 0.2 into W for a rectangle, or 0
+- **THEN** it is 1 wide, and W shows 1
+
+#### Scenario: The same size at every zoom
+- **WHEN** the user types 3 into W at a zoom of 25%, of 100% and of 400%, for a rectangle or for several objects
+- **THEN** the selection is 3 wide each time
 
 #### Scenario: A height the text does not fit in
 - **WHEN** a shape grows with its text and the user types a height smaller than the text needs
@@ -103,12 +107,17 @@ W or H of a selection without a width or without a height, such as a horizontal 
 - **THEN** H shows 0 and takes no value, and X, Y and W take one
 
 ### Requirement: Typing with kept proportions
-While the selection keeps its proportions, as with a lock that is on or mixed, a value typed into W SHALL change H in the same ratio, and the other way round. The
-one exception is the width of a single text (see "Position and size of a text").
+While the selection keeps its proportions, as with a lock that is on or mixed, a value typed into W SHALL change H in the same ratio, and the other way round. Neither
+side SHALL become less than 1 through that: the ratio stays, and the typed side is as small as the other one allows. A side that is less than 1 already SHALL NOT grow
+when the other is made smaller. The one exception is the width of a single text (see "Position and size of a text").
 
 #### Scenario: Type a width with the lock on
 - **WHEN** a rectangle 200 wide and 100 high keeps its proportions and the user types 300 into W
 - **THEN** it is 300 wide and 150 high, and typing 50 into H makes it 100 wide
+
+#### Scenario: The other side at the smallest size
+- **WHEN** a rectangle 200 wide and 100 high keeps its proportions and the user types 1 into W
+- **THEN** it is 2 wide and 1 high, and W shows 2
 
 ### Requirement: The lock of texts and diagrams
 With only texts and Mermaid diagrams among what can keep its proportions, the lock SHALL be on and SHALL NOT be switched, as they always

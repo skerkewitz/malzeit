@@ -2,6 +2,7 @@
 // "Position and size" and the requirements after it; issue #406).
 import { type Board, expect, test } from "./fixtures";
 import { openFile } from "./files";
+import { ZOOM_SPEED } from "../src/engine/camera";
 
 const LOOK = { color: "#1e1e1e", width: 2 };
 const rect = (id: string, x: number, y: number, w: number, h: number, more: object = {}) => ({ id, type: "shape", shape: "rect", x, y, w, h, ...LOOK, ...more });
@@ -98,13 +99,50 @@ test("The shown value again: it changes nothing and is no step in the history", 
   await expect(board.history("Undo")).toBeDisabled();
 });
 
-test("Too small a size: it becomes the smallest one of a drag, and the field shows that", async ({ board }) => {
+test("Too small a size: it becomes 1, and the field shows that", async ({ board }) => {
   await open(board, rect("a", 300, 200, 200, 100));
   await pick(board, [350, 200]);
-  expect((await board.view()).zoom).toBe(1);
-  await type(board, "Width", 1);
-  await expect(board.placeField("Width")).toHaveValue("8");
-  expect((await get(board, "a")).w).toBeCloseTo(8, 6);
+  for (const value of [0.2, 0]) {
+    await type(board, "Width", value);
+    await shows(board, "300", "200", "1", "100");
+    expect((await get(board, "a")).w).toBeCloseTo(1, 9);
+    await board.press("Control+z");
+    await shows(board, "300", "200", "200", "100");
+  }
+});
+
+/** Zooms to `zoom` about the point (300, 200) of the board. */
+async function zoomTo(board: Board, zoom: number): Promise<void> {
+  await board.page.mouse.move(...(await onPage(board, 300, 200)));
+  await board.page.keyboard.down("Control");
+  await board.page.mouse.wheel(0, -Math.log(zoom / (await board.view()).zoom) / ZOOM_SPEED);
+  await board.page.keyboard.up("Control");
+  await expect.poll(async () => (await board.view()).zoom).toBeCloseTo(zoom, 1);
+}
+
+test("The same size at every zoom: 3 is 3 at 25, 100 and 400 percent, for a shape and for a mixed selection", async ({ board }) => {
+  const note = { id: "n", type: "note", x: 600, y: 200, w: 100, h: 100, text: "", color: "#ffec99" };
+  await open(board, rect("a", 300, 200, 200, 100), note, line("l", 300, 400, 700, 450));
+  for (const [ids, points, w, h] of [
+    [["a"], [[350, 200]], "200", "100"],
+    [["a", "l", "n"], [[350, 200], [650, 250], [500, 425]], "400", "250"],
+  ] as [string[], [number, number][], string, string][]) {
+    await zoomTo(board, 1);
+    await pick(board, ...points);
+    expect((await board.selection()).sort()).toEqual(ids);
+    for (const zoom of [0.25, 1, 4]) {
+      await zoomTo(board, zoom);
+      for (const value of [3, 1]) {
+        await type(board, "Width", value);
+        await shows(board, "300", "200", String(value), h);
+        await type(board, "Height", value);
+        await shows(board, "300", "200", String(value), String(value));
+        await board.press("Control+z");
+        await board.press("Control+z");
+        await shows(board, "300", "200", w, h);
+      }
+    }
+  }
 });
 
 test("A height the text does not fit in: the shape stays as tall as its text, and the field says so", async ({ board }) => {
@@ -248,6 +286,35 @@ test("Type a width with the lock on: the height follows, and the other way round
   await shows(board, "300", "200", "300", "150");
   await type(board, "Height", 50);
   await shows(board, "300", "200", "100", "50");
+});
+
+test("The other side at the smallest size: it holds the typed one, and the ratio stays", async ({ board }) => {
+  await open(board, rect("a", 300, 200, 200, 100, { keepRatio: true }));
+  await pick(board, [350, 200]);
+  await type(board, "Width", 1);
+  await shows(board, "300", "200", "2", "1");
+  await type(board, "Width", 200);
+  await shows(board, "300", "200", "200", "100");
+});
+
+test("Move something tiny; Make something tiny larger: by its middle and by its handle", async ({ board, page }) => {
+  await open(board, rect("a", 300, 200, 200, 100));
+  await pick(board, [350, 200]);
+  await type(board, "Width", 1);
+  await type(board, "Height", 1);
+  await shows(board, "300", "200", "1", "1");
+  // It can be picked again, too.
+  await pick(board);
+  expect(await board.selection()).toEqual([]);
+  await board.click(...(await onPage(board, 300.5, 200.5)));
+  expect(await board.selection()).toEqual(["a"]);
+  await page.keyboard.down("Control");
+  await board.drag([await onPage(board, 300.5, 200.5), await onPage(board, 400.5, 250.5)]);
+  await shows(board, "400", "250", "1", "1");
+  // The handle is 4 pixels outside the corner at (401, 251).
+  await board.drag([await onPage(board, 405, 255), await onPage(board, 408, 315)]);
+  await page.keyboard.up("Control");
+  await shows(board, "400", "250", "4", "61");
 });
 
 test("The lock of a text: on, and not to be switched", async ({ board }) => {
