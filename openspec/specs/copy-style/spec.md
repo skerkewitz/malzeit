@@ -115,3 +115,10 @@ their own.
 #### Scenario: None pasted onto an arrow
 - **WHEN** the user copies the style of a filled red rectangle without an outline and pastes it onto a dashed black arrow
 - **THEN** the arrow is red and still dashed
+
+### Requirement: The angle is no style
+Copy style and Paste style SHALL leave the angle out.
+
+#### Scenario: The style of a shape at an angle
+- **WHEN** the user copies the style of a red rectangle at 30° and pastes it onto a black one that is upright
+- **THEN** that one is red and upright

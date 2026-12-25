@@ -11,7 +11,7 @@ from typing import Any, Iterable, Iterator, NamedTuple
 from board import GEOMETRY, NOT_OBJECTS, PLACE, Step, holders, in_order, place_ends
 from drawn import NOTE_SIZE, TEXT_MARGIN, TEXT_SIZE, WRAP, Box, Loop, Way, box_around, corners_of, crosses, labels_of, outline, overlap, room_in, text_area, text_in, way_of
 from measure import text_layout, text_size
-from objects import mistakes
+from objects import mistakes, turned_loop
 
 Object = dict[str, Any]
 
@@ -287,11 +287,13 @@ class _Look:
             line = self.held[i]
             if i == j or any(line.get(end, {}).get("id") == j for end in ("start", "end")) or self.as_before(i, j) or self.belong(i, j):
                 continue
-            if any(crosses(self.ways[i].points, box) and not self.behind(i, box) for box in self.words(j)):
+            # Compared as the object is before it turns, where its lines are level.
+            way = turned_loop(self.ways[i].points, self.held[j], back=True)
+            if any(crosses(way, box) and not self.behind(i, box_around(turned_loop(corners_of(box), self.held[j]))) for box in self.words(j)):
                 yield Warned(0.65, "%s runs through the text of %s" % (self.called(i), self.called(j)))
 
     def words(self, i: str) -> list[Box]:
-        """Where the lines of text of an object are for certain: a little inside of where they are estimated."""
+        """Where the lines of text of an object are for certain, before it turns: a little inside of where they are estimated."""
         if i not in self.written:
             obj = self.held[i]
             if obj["type"] == "text":
@@ -328,7 +330,7 @@ def _covered(obj: Object) -> Loop | None:
         x, y, w, h = box_around([p for line in lines for p in corners_of(line)])
         # Letters fill the middle of their line.
         air = 0.15 * obj["size"]
-        return corners_of((obj["x"] + x, obj["y"] + y + air, w * (1 - ERROR), h - 2 * air))
+        return turned_loop(corners_of((obj["x"] + x, obj["y"] + y + air, w * (1 - ERROR), h - 2 * air)), obj)
     loop = outline(obj)
     if loop is None or obj["w"] <= 0 or obj["h"] <= 0:
         return None
@@ -336,7 +338,7 @@ def _covered(obj: Object) -> Loop | None:
     if obj.get("shape") == "polygon" and _size(loop) < 0.95 * _size(hull):
         # A polygon with dents covers less than what is around it.
         room = room_in(obj)
-        return corners_of(room) if room else None
+        return turned_loop(corners_of(room), obj) if room else None
     return hull
 
 

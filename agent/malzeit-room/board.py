@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Iterable, NamedTuple
 
-from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, has_numbers, is_number, mistakes, turned, with_colours, with_defaults
+from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, has_numbers, is_number, mistakes, own_middle, turned, with_colours, with_defaults
 
 Object = dict[str, Any]
 Patch = dict[str, Any]
@@ -19,6 +19,8 @@ GEOMETRY = ("x", "y", "w", "h", "angle", "x1", "y1", "x2", "y2", "start", "end",
 """An object's place and size: one property as far as changes meeting go, as in web/src/engine/patch.ts."""
 PLACE = frozenset(("x", "y", "x1", "y1", "x2", "y2", "points"))
 """What of GEOMETRY is a place on the board. A connector's control points count from its ends (web/src/engine/types.ts)."""
+TEXT_SIZED = frozenset(("text", "w", "size", "font", "markdown", "cutCode"))
+"""What the size of a text follows from."""
 FREE_GAP = 60
 """How far from other objects a free place keeps."""
 NOT_OBJECTS = ("grid", "palette")
@@ -210,6 +212,20 @@ def place_ends(line: Object, held: dict[str, Object]) -> Object:
         if is_number(fx) and is_number(fy):
             line[x], line[y] = turned((box[0] + fx * box[2], box[1] + fy * box[3]), _middle(box), angle)
     return line
+
+
+def place_kept(old: Object, props: dict[str, Any]) -> dict[str, float]:
+    """The `x` and `y` with which a text at an angle keeps its upper left corner, as seen in its own upright directions,
+    when `props` give it other words or another size and no place; so it grows along itself as in the app (text-tool spec,
+    "A text at an angle"). Empty for anything else."""
+    now = with_props(old, props)
+    if old.get("type") != "text" or not old.get("angle") or not props.keys() & TEXT_SIZED or props.keys() & {"x", "y", "angle"} or mistakes(old) or mistakes(now):
+        return {}
+    (x, y), about = own_middle(now), own_middle(old)
+    if (x, y) == about:
+        return {}
+    to = turned((x, y), about, old["angle"])
+    return {"x": round(now["x"] + to[0] - x, 3), "y": round(now["y"] + to[1] - y, 3)}
 
 
 def free_place(boxes: list[Box], view: dict[str, float] | None, w: float, h: float) -> tuple[float, float]:
@@ -455,6 +471,7 @@ class _Request:
                 raise Refused("a %s cannot be changed" % old.get("type"))
             unlocks = "locked" in props and not props["locked"] and old.get("locked")
             self.refuse_locked(object_id, patch["set"], bool(unlocks))
+            props = {**props, **place_kept(old, props)}
             now = self.held[object_id] = with_props(old, props)
             self.plan.append((at, "set", object_id, props))
             self.give_place(object_id, props, relative)

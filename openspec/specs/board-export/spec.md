@@ -339,9 +339,13 @@ one.
 - **WHEN** the user exports a light blue rectangle without an outline, whose colour is red, as PNG
 - **THEN** the picture shows the light blue area and nothing red
 
-### Requirement: Rotated images in an export
-A PNG and an SVG SHALL show a rotated image as the board does. The exported area SHALL go around all that shows of it.
+### Requirement: Rotated objects in an export
+A PNG and an SVG SHALL show a rotated object as the board does. The exported area SHALL go around all that shows of it.
 
 #### Scenario: Export a rotated image
 - **WHEN** an image 400 wide and 300 high is turned by 90° and exported as SVG
 - **THEN** the SVG shows it on its side, higher than wide
+
+#### Scenario: Export a label that runs upwards
+- **WHEN** a text at 270° is exported as SVG
+- **THEN** the SVG shows it running upwards, higher than wide

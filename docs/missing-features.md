@@ -36,7 +36,7 @@ certain.
 | Mermaid | Through apps or AI | Through plugins | Five types become shapes (flowchart, sequence, class, state, entity relationship), the others an image | **Live block, source stays editable** |
 | Sticky notes | Yes | Yes | Yes | Yes, with Markdown: bold, italic, strikethrough, code, code blocks, tables, headings, lists and checklists, and keys for bold, italic and the next list item while writing |
 | Pasted pictures | Yes | Yes | Yes | Yes: Fill, Fit and Crop, cropped on the board |
-| Rotate | Yes | Yes | Yes | Images only: by 90°, by a handle to any angle, or by a typed angle, with strokes and connectors selected along (ADR-6J3VPXSA) |
+| Rotate | Yes | Yes | Yes | Images, shapes and texts: by 90°, by a handle to any angle, or by a typed angle, with strokes and connectors selected along (ADR-6J3VPXSA); not notes, diagrams and frames |
 | Embeds (video, web pages, PDF) | Yes | Some | Some | No |
 
 ### Organising the board
@@ -160,7 +160,6 @@ a finished product (ADR-6J3TZBBB).
 | Polygons with curved sides | Corners that the outline runs through as a curve, without Bezier handles (issue #419). |
 | Snapping to equal gaps | While an object is moved near others in a row or column (issue #420). |
 | Letter spacing and more weights | For texts and the text in shapes (issue #421). |
-| Rotating texts and shapes | Images can be rotated already. The engine can turn any object with a box (ADR-6J3VPXSA); how a turned text is edited is to be settled. Notes, diagrams and frames stay upright (issue #279). |
 | Search | Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one (issue #83). |
 | Laser pointer | A trail that fades by itself and is never an object on the board (issue #408). |
 | A coding agent knows what is selected | So that "convert this note" works (issue #285). |

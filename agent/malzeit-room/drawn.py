@@ -106,7 +106,7 @@ def _room(corners: tuple[Point, ...]) -> Box | None:
 
 
 def room_in(obj: Object) -> Box | None:
-    """The largest rectangle inside a polygon on the board."""
+    """The largest rectangle inside a polygon on the board, before that turns."""
     room = _room(tuple((x, y) for x, y in obj["corners"]))
     return room and (obj["x"] + room[0] * obj["w"], obj["y"] + room[1] * obj["h"], room[2] * obj["w"], room[3] * obj["h"])
 
@@ -177,7 +177,7 @@ def outline_width(shape: Object) -> float:
 
 
 def text_area(obj: Object) -> Box | None:
-    """The area the text of a shape is laid out in, or None when it is not known."""
+    """The area the text of a shape is laid out in before that turns, or None when it is not known."""
     x, y, w, h, kind = obj["x"], obj["y"], obj["w"], obj["h"], obj["shape"]
     least = min(w, h)
     left = top = right = bottom = 0.0
@@ -220,7 +220,7 @@ def text_area(obj: Object) -> Box | None:
 
 
 class Placed(NamedTuple):
-    """The text of an object where it lies on the board."""
+    """The text of an object where it lies on the board, or would before that turns."""
 
     laid: Laid
     x: float
@@ -365,7 +365,7 @@ def _end(line: Object, which: str, at: Point, held: dict[str, Object]) -> _End:
     frame = bool(target) and target["type"] == "frame"
     exact = bool(bound and bound.get("exact")) and not frame
     painted = outline_width(target) if loop and target["type"] == "shape" else 0
-    size = (1, 1) if not target or not loop else box_around(loop)[2:] if target["type"] == "text" else (target["w"], target["h"])
+    size = (1, 1) if not target or not loop else text_size(target) if target["type"] == "text" else (target["w"], target["h"])
     head = line.get(which + "Head", "none")
     return _End(at, bound, loop, size, target.get("angle", 0) if target else 0, frame, exact, 0 if head == "none" or exact else (line["width"] + painted) / 2)
 

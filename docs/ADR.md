@@ -137,3 +137,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J3VPXSA | [An object at an angle keeps its box as it was and turns about the middle of it](adr/6J3VPXSA-an-object-at-an-angle-keeps-its-box-as-it-was-and.md) | Accepted | 2026-12-25 |
 | ADR-6J3WQSQ7 | [The overview map is drawn late, and only its rectangle moves with the view](adr/6J3WQSQ7-the-overview-map-is-drawn-late-and-only-its.md) | Accepted | 2026-12-25 |
 | ADR-6J3XA533 | [The highlighter's strokes are pen strokes with a mark, and multiply with what lies below them](adr/6J3XA533-the-highlighter-s-strokes-are-pen-strokes-with-a.md) | Accepted | 2026-12-25 |
+| ADR-6J41HDEM | [A text at an angle is written upright, and what grows at an angle keeps its own upper left corner](adr/6J41HDEM-a-text-at-an-angle-is-written-upright-and-what.md) | Accepted; amends ADR-6J3VPXSA | 2026-12-25 |

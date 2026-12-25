@@ -519,3 +519,7 @@ most; halfway between two, left or right.
 #### Scenario: An elbow from a rotated image
 - **WHEN** an elbow starts at the right connection point of an image and the image is turned by 60°
 - **THEN** it leaves the image downwards
+
+#### Scenario: An arrow at a turned shape
+- **WHEN** an arrow ends at a rectangle and the user turns that by 45°
+- **THEN** the arrow is drawn up to the turned outline

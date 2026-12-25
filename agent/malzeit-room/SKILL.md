@@ -170,13 +170,13 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `color`, `width` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `angle`, `color`, `width` |
 | `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
-| `text` | `x y`, `text` | `w`, `size` (24), `font`, `markdown`, `cutCode`, `color` |
+| `text` | `x y`, `text` | `w`, `size` (24), `font`, `markdown`, `cutCode`, `angle`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
 | `frame` | `x y w h`, `name` | `grids`, `layer` |
-| `image` | only copies of images on the board | `angle`: degrees clockwise about its middle, below 360. `x`, `y`, `w` and `h` stay its box before it turns |
+| `image` | only copies of images on the board | `angle` |
 | `stroke` | `points` (`[x0, y0, x1, y1, ...]`) | `highlight`, `color`, `width` |
 
 - Shapes: `rect`, `ellipse`, `diamond`, `cylinder`, `cloud`, `person`, `document`, and for flowcharts `hexagon`,
@@ -187,6 +187,9 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
   a triangle. Let them touch all four sides of the box. Its text goes into the largest rectangle between the sides.
 - `"outline": "none"` suits a coloured area behind other things, a header cell or a bar. It counts only with a `fill` or a
   `text`: without both the shape is drawn with a solid line. `color` stays the colour of the text.
+- `angle` turns a shape, a text or an image clockwise about its middle, in degrees from 0 to below 360; `x`, `y`, `w` and
+  `h` stay its box before the turn. A label at 270 runs upwards, as for the rows of a table or for swimlanes. When you change
+  the words or the size of a text at an angle, it keeps the corner where it begins, unless you give it a new place.
 - Heads: `arrow`, `triangle`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `bar`, `cross`. Without one a
   connector is a plain line.
 - `color`, `textColor` and `fill` are any `#rrggbb`, or `#rrggbbaa` to let things show through, or one of these names:
@@ -237,5 +240,5 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - Icons: put a simple one together from small shapes, polygons and lines, and group them.
 - Swimlanes, and tables with other objects in their cells: large rectangles added first, as a background. Offer
   to lock it. A table of words is Markdown, see above.
-- Turned texts, shapes, notes and diagrams; only images turn.
+- Turned notes, diagrams and frames.
 - Text aligned right, polygons with curved sides, and elbows with round corners.

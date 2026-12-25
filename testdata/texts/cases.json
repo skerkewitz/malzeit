@@ -370,5 +370,32 @@
    "top of an angle": {"way":[125,406.699,125,332.699,1396.301,332.699,1396.301,490.452,1332.858,490.452],"labels":{}},
    "just between": {"way":[722.426,417.574,802.995,417.574,802.995,230.503,700,230.503,700,101],"labels":{}},
    "from the middle": {"way":[764.853,460,1061.888,460,1061.888,525.72,1231.977,525.72],"labels":{"text":[1017.891,450,26.768,20]}}
+  }},
+ {"name": "Connectors of turned shapes and texts", "objects": [
+   {"id":"upwards","type":"text","x":0,"y":0,"text":"Accounts payable","size":24,"color":"#1e1e1e","font":"sans","angle":270},
+   {"id":"wrapped","type":"text","x":0,"y":300,"w":120,"text":"A caption that wraps at its width","size":16,"color":"#1e1e1e","font":"sans","angle":20},
+   {"id":"formatted","type":"text","x":300,"y":300,"text":"# Head\n- one\n- two","size":16,"color":"#1e1e1e","font":"sans","markdown":true,"angle":135},
+   {"id":"diamond","type":"shape","shape":"diamond","x":400,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"Is it all there?","angle":30},
+   {"id":"triangle","type":"shape","shape":"polygon","x":800,"y":0,"w":160,"h":120,"color":"#1e1e1e","width":2,"font":"sans","corners":[[0.5,0],[1,1],[0,1]],"text":"Up","angle":90},
+   {"id":"cloud","type":"shape","shape":"cloud","x":800,"y":300,"w":200,"h":120,"color":"#1e1e1e","width":2,"angle":200.5},
+   {"id":"person","type":"shape","shape":"person","x":1200,"y":0,"w":90,"h":140,"color":"#1e1e1e","width":2,"angle":300},
+   {"id":"from the end of a label","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"endHead":"arrow","start":{"id":"upwards","fx":1,"fy":0.5},"end":{"id":"diamond","fx":0,"fy":0.5}},
+   {"id":"elbow of a label","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"endHead":"arrow","start":{"id":"upwards","fx":0.5,"fy":1},"end":{"id":"diamond","fx":0.5,"fy":1},"route":"elbow"},
+   {"id":"wrapped to formatted","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"endHead":"arrow","start":{"id":"wrapped","fx":1,"fy":0.5},"end":{"id":"formatted","fx":0.5,"fy":0.5}},
+   {"id":"elbow of a polygon","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"endHead":"arrow","start":{"id":"triangle","fx":0.5,"fy":1},"end":{"id":"cloud","fx":0.5,"fy":0},"route":"elbow","text":"yes"},
+   {"id":"curve to a person","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"endHead":"arrow","start":{"id":"cloud","fx":0.9,"fy":0.5},"end":{"id":"person","fx":0.5,"fy":0.5},"route":"curve"},
+   {"id":"elbow from a wrapped text","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"endHead":"arrow","start":{"id":"wrapped","fx":0.5,"fy":0},"end":{"id":"triangle","fx":0.5,"fy":1},"route":"elbow"}
+  ], "expected": {
+   "upwards": {"w":203.64,"h":30},
+   "wrapped": {"w":120,"h":60},
+   "formatted": {"w":65.382,"h":72},
+   "diamond": {"size":13.578,"h":33.945},
+   "triangle": {"size":24,"h":30},
+   "from the end of a label": {"way":[101.82,-86.82,411.471,-0.537],"labels":{}},
+   "elbow of a label": {"way":[116.82,15,140.82,15,140.82,124,475,124,475,95.305],"labels":{}},
+   "wrapped to formatted": {"way":[116.382,350.521,288.042,338.997],"labels":{}},
+   "elbow of a polygon": {"way":[820,60,778.908,60,778.908,451.259,878.988,451.259,878.988,418.296],"labels":{"text":[765.524,291.605,26.768,20]}},
+   "curve to a person": {"way":[866.056,306.411,1212.661,90.175],"labels":{}},
+   "elbow from a wrapped text": {"way":[70.261,301.809,70.261,60,818,60],"labels":{}}
   }}
 ]

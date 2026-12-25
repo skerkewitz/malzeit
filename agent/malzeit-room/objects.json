@@ -24,7 +24,7 @@
   "types": {
     "shape": {
       "needs": {"shape": "word shape", "x": "number", "y": "number", "w": "from 0", "h": "from 0", "color": "colour line", "width": "above 0"},
-      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "font": "word font", "markdown": "switch", "cutCode": "switch", "fill": "colour fill", "outline": "word outline", "radius": "corners", "corners": "polygon", "meaning": "word meaning", "keepRatio": "on"},
+      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "font": "word font", "markdown": "switch", "cutCode": "switch", "fill": "colour fill", "outline": "word outline", "radius": "corners", "corners": "polygon", "meaning": "word meaning", "keepRatio": "on", "angle": "angle"},
       "defaults": {"color": "black", "width": 2, "font": "sans"}
     },
     "connector": {
@@ -34,7 +34,7 @@
     },
     "text": {
       "needs": {"x": "number", "y": "number", "text": "text", "size": "above 0", "color": "colour line"},
-      "can": {"w": "above 0", "font": "word font", "markdown": "switch", "cutCode": "switch"},
+      "can": {"w": "above 0", "font": "word font", "markdown": "switch", "cutCode": "switch", "angle": "angle"},
       "defaults": {"color": "black", "size": 24, "font": "sans"}
     },
     "note": {

@@ -292,11 +292,20 @@ def turned(point: tuple[float, float], about: tuple[float, float], angle: float)
     return about[0] + dx * cos - dy * sin, about[1] + dx * sin + dy * cos
 
 
-def turned_loop(loop: list[tuple[float, float]], obj: dict[str, Any]) -> list[tuple[float, float]]:
-    """`loop`, which belongs to `obj` before it turns, where it is on the board (ADR-6J3VPXSA)."""
+def own_middle(obj: dict[str, Any]) -> tuple[float, float]:
+    """The middle of the box of `obj`, about which it turns; of a text's an estimate."""
+    w, h = text_size(obj) if obj["type"] == "text" else (obj["w"], obj["h"])
+    return obj["x"] + w / 2, obj["y"] + h / 2
+
+
+def turned_loop(loop: list[tuple[float, float]], obj: dict[str, Any], back: bool = False) -> list[tuple[float, float]]:
+    """`loop`, which belongs to `obj` before it turns, where it is on the board (ADR-6J3VPXSA); or with `back`
+    a loop on the board as `obj` has it before it turns."""
     angle = obj.get("angle", 0)
-    middle = (obj["x"] + obj["w"] / 2, obj["y"] + obj["h"] / 2) if angle else (0, 0)
-    return [turned(p, middle, angle) for p in loop] if angle else loop
+    if not angle:
+        return loop
+    middle = own_middle(obj)
+    return [turned(p, middle, -angle if back else angle) for p in loop]
 
 
 def box_around(points: list[tuple[float, float]]) -> tuple[float, float, float, float]:
@@ -316,7 +325,8 @@ def box_of(obj: dict[str, Any]) -> tuple[float, float, float, float] | None:
     if kind == "text" and has_numbers(obj, "x y size") and isinstance(obj.get("text"), str):
         if obj["size"] <= 0 or not is_number(obj.get("w", 1)) or obj.get("w", 1) <= 0:
             return None
-        return (obj["x"], obj["y"], *text_size(obj))
+        box = (obj["x"], obj["y"], *text_size(obj))
+        return box_around(turned_loop(corners_of(box), obj)) if is_number(obj.get("angle")) else box
     if has_numbers(obj, "x y w h"):
         box = obj["x"], obj["y"], obj["w"], obj["h"]
         return box_around(turned_loop(corners_of(box), obj)) if is_number(obj.get("angle")) else box
