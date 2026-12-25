@@ -177,7 +177,7 @@ export interface Tool {
   /** `o`, which is dragged, with the frame and the place in the drawing order it would have if it were
    * let go now. */
   landed?(o: BoardObject): BoardObject;
-  /** The objects a press would remove, which the scene shows faint. */
+  /** What a press would remove, which the scene shows faint. */
   fading?(): ReadonlySet<string>;
   /** The pointer left the canvas, or another tool becomes active. */
   leave?(): void;

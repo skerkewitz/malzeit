@@ -110,8 +110,8 @@ the fill, whose button shows a filled square, so the two are told apart at a gla
 tool option bar keeps its six colours side by side, since it is there to show all choices at once, and a
 note's quick bar keeps the note colours side by side too: that bar is short, and a note's colour
 is what is changed most often. The width is a button too, showing
-the width as a line; it opens the width control, a track of ten stops with the exact width beside
-it, which stays open for several tries and closes on Escape or a press elsewhere. The inspector shows
+the width as a line; it opens the width control, a track of stops with the exact width beside
+it, ten for lines and eight for the highlighter that fit the text sizes, which stays open for several tries and closes on Escape or a press elsewhere. The inspector shows
 the same control in its Width row, so one control sets a width everywhere. The text size works the same way:
 its button shows the number, and its control has five sizes and a field for any other. Sizes are called by
 their number, since one between the five has no name. For the shape and the connector tool the inspector shows the

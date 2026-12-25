@@ -522,11 +522,11 @@ or the size of a text at an angle and gives it no place, the text SHALL keep its
 
 ### Requirement: Marks from the tool
 The agent SHALL be able to add strokes of the highlighter and to change them, with the names yellow, green, blue, purple,
-pink and orange for the highlighter's colours. Without a colour and a width such a stroke SHALL be yellow and 24 wide.
+pink and orange for the highlighter's colours. Without a colour and a width such a stroke SHALL be yellow and 30 wide.
 
 #### Scenario: The agent marks a text
 - **WHEN** the agent adds a stroke with `highlight` and no colour or width
-- **THEN** the people see a yellow mark 24 units wide that mixes with what is below it
+- **THEN** the people see a yellow mark 30 units wide that mixes with what is below it
 
 ### Requirement: Know what a person has selected
 On request, the tool SHALL give the agent the objects that one person in the room has selected, found by the person's screen
@@ -613,8 +613,6 @@ texts and warn by the curved outline.
 #### Scenario: Smooth corners that are no list of places
 - **WHEN** the agent adds a polygon with `smooth` set to true
 - **THEN** nothing changes, and the answer says what `smooth` can be
-
-
 
 ### Requirement: Gradients from the tool
 The tool SHALL take a gradient for the fill of a shape, with the second colour also by its name, and refuse one that malzeit cannot draw with an answer that says what one is.

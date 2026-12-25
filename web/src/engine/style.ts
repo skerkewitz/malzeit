@@ -14,18 +14,34 @@ import type { BoardObject, ConnectorObject, DashStyle, Gradient, HeadShape, Lett
 
 /** The widths to pick from (drawing-style spec, "Line widths"): each step looks as large as the
  * last, since widths are seen in ratios, and the three widths of before are among them. */
-export const WIDTH_STOPS = [1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24] as const;
+const WIDTH_STOPS = [1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24] as const;
 export const MIN_WIDTH = 0.5;
 export const MAX_WIDTH = 50;
 export const DEFAULT_WIDTH = 3;
-/** The highlighter's width at first: about the height of a line of text at the usual size. */
-export const HIGHLIGHT_WIDTH = 24;
 
-/** `value` as a width: rounded to a tenth and kept between MIN_WIDTH and MAX_WIDTH; null for
+/** The widths something can have: the stops of the width control, the most, and the one at first. The least is
+ * MIN_WIDTH for all. */
+export interface WidthRange {
+  stops: readonly number[];
+  most: number;
+  usual: number;
+}
+
+export const LINE_WIDTHS: WidthRange = { stops: WIDTH_STOPS, most: MAX_WIDTH, usual: DEFAULT_WIDTH };
+/** Those of the highlighter (highlighter spec, "Widths for marks"): the heights of a line in the five text sizes are among
+ * the stops, and that of the usual size is the first. */
+export const MARK_WIDTHS: WidthRange = { stops: [16, 20, 24, 30, 45, 60, 80, 120], most: 200, usual: 30 };
+
+/** Whether `o` is a stroke of the highlighter. */
+export const isMark = (o: BoardObject): boolean => o.type === "stroke" && !!o.highlight;
+
+export const widthsFor = (o: BoardObject): WidthRange => (isMark(o) ? MARK_WIDTHS : LINE_WIDTHS);
+
+/** `value` as a width: rounded to a tenth and kept between MIN_WIDTH and `most`; null for
  * what is no number. */
-export function widthOf(value: number): number | null {
+export function widthOf(value: number, most = MAX_WIDTH): number | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(value * 10) / 10));
+  return Math.min(most, Math.max(MIN_WIDTH, Math.round(value * 10) / 10));
 }
 
 /** A connector's heads, line style and route (drawing-style spec, "Connector style"). */
@@ -162,7 +178,7 @@ export function newTextOn(type: "shape" | "connector", style: Style): NewText & 
   return { ...(type === "shape" ? newTextIn(style) : newWordsIn(style)), ...(size !== usual && { textSize: size }) };
 }
 
-export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", weight: "regular", letterSpacing: 0, color: COLORS[0].value, width: DEFAULT_WIDTH, highlightColor: HIGHLIGHT_COLORS[0].value, highlightWidth: HIGHLIGHT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, gradient: null, outline: "solid", shadow: null, ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", weight: "regular", letterSpacing: 0, color: COLORS[0].value, width: DEFAULT_WIDTH, highlightColor: HIGHLIGHT_COLORS[0].value, highlightWidth: MARK_WIDTHS.usual, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, gradient: null, outline: "solid", shadow: null, ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
 /** The fill, the outline and the shadow of a new shape in `style`. Without a fill it starts with an outline also after
  * None was picked: it has no text yet, and the outline would go with the first word. */
@@ -259,7 +275,7 @@ export function rewrapped(object: BoardObject, wrap: boolean): BoardObject {
 /** `object` at `width`: lines and shapes take the width; texts, notes, diagrams and images are
  * left as they are, and so is everything for what is no width. */
 export function rewidened(object: BoardObject, width: number): BoardObject {
-  const next = widthOf(width);
+  const next = widthOf(width, widthsFor(object).most);
   if (next === null || !("width" in object) || definitionOf(object).look !== "line") return object;
   return { ...object, width: next } as BoardObject;
 }

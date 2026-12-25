@@ -3,14 +3,15 @@
 // so that a new property that is a length is one entry there. This file imports nothing: the modules with the limits import
 // the types of objects, so the entries ask for them only when they are needed.
 
-export interface Length<V> {
-  /** `value`, `by` times as large, within its limits. */
-  times(value: V, by: number): V;
+/** `V` is what it holds, `T` the type of object it belongs to. */
+export interface Length<V, T = unknown> {
+  /** The `value` of `o`, `by` times as large, within its limits. */
+  times(value: V, by: number, o: T): V;
   /** What an object without the property has. */
   usual?: () => V;
 }
 
-export type Lengths<T> = { readonly [K in keyof T]?: Length<NonNullable<T[K]>> };
+export type Lengths<T> = { readonly [K in keyof T]?: Length<NonNullable<T[K]>, T> };
 
 /** `value` times `by`, but not past `least` and `most`. One that is past them already stays there and does not jump
  * to the limit. */
@@ -18,7 +19,7 @@ export function timesWithin(value: number, by: number, least: number, most: numb
   return Math.min(Math.max(value, most), Math.max(Math.min(value, least), value * by));
 }
 
-/** A number between the two `limits`, `usual` where the property is left out. */
-export function within(limits: () => readonly [least: number, most: number], usual?: () => number): Length<number> {
-  return { times: (value, by) => timesWithin(value, by, ...limits()), ...(usual && { usual }) };
+/** A number between the two `limits` of the object, `usual` where the property is left out. */
+export function within<T>(limits: (o: T) => readonly [least: number, most: number], usual?: () => number): Length<number, T> {
+  return { times: (value, by, o) => timesWithin(value, by, ...limits(o)), ...(usual && { usual }) };
 }

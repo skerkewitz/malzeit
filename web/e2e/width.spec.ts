@@ -58,6 +58,66 @@ test("The wheel: two turns up go two stops, and the board does not zoom", async 
   expect(await widthOf(board, id)).toBe(3);
 });
 
+/** The width control in the inspector, or in the quick bar's menu, which this opens. */
+async function control(board: Board, place: "inspector" | "quick bar"): Promise<Locator> {
+  if (place === "inspector") return board.inspector();
+  await board.quickBar().getByRole("button", { name: "Width" }).click();
+  return board.page.getByRole("dialog", { name: "Line width" });
+}
+
+for (const place of ["inspector", "quick bar"] as const) {
+  for (const by of ["wheel", "arrow key"] as const) {
+    test(`A press right after the ${by} in the ${place}: the width goes to the shape it was shown on, whatever is pressed`, { tag: "@regression" }, async ({ board, page }) => {
+      const id = await rect(board);
+      await board.press("r");
+      await page.keyboard.down("Control");
+      await board.drag([[200, 500], [400, 600]]);
+      await page.keyboard.up("Control");
+      const other = (await board.ids()).at(-1)!;
+      await board.press("v");
+      const presses: [name: string, act: () => Promise<void>][] = [
+        ["click on the empty board", () => page.mouse.click(700, 650)],
+        ["click on another shape", () => page.mouse.click(200, 550)],
+        ["drag over the empty board", () => page.mouse.move(700, 600).then(() => page.mouse.down())],
+        ["drag of another shape", () => page.mouse.move(200, 550).then(() => page.mouse.down())],
+        ["drag of the shape itself", () => page.mouse.move(200, 350).then(() => page.mouse.down())],
+        ["Escape", () => page.keyboard.press("Escape")],
+      ];
+      for (const [name, act] of presses) {
+        await board.press("Escape");
+        await board.press("Escape");
+        await board.click(200, 350);
+        expect(await board.selection(), name).toEqual([id]);
+        const within = await control(board, place);
+        if (by === "wheel") {
+          await page.mouse.move(...(await stop(board, 3, within)));
+          await page.mouse.wheel(0, -100);
+        } else {
+          await track(board, within).focus();
+          await page.keyboard.press("ArrowRight");
+        }
+        await expect(within.getByRole("spinbutton", { name: "Exact width" }), name).toHaveValue("4");
+        // At once: the control waits 0.4 seconds for more.
+        await act();
+        expect(await widthOf(board, id), name).toBe(4);
+        await page.mouse.up();
+        expect(await widthOf(board, other), name).toBe(3);
+        // What was dragged and the width, each a change of its own.
+        for (let i = 0; i < 3 && (await widthOf(board, id)) !== 3; i++) await board.press("Control+z");
+        expect(await widthOf(board, id), name).toBe(3);
+      }
+    });
+  }
+}
+
+test("Another tool right after an arrow key on the width: the pen has it, the highlighter does not", { tag: "@regression" }, async ({ board, page }) => {
+  await track(board).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("h");
+  expect(await board.tip(board.button("Pen"))).toBe("Pen [P] Black, width 4");
+  expect(await board.tip(board.button("Highlighter"))).toBe("Highlighter [H] Yellow, width 30");
+});
+
 test("Drag with Shift: only every second stop and the last, also when Shift is pressed during the drag", async ({ board, page }) => {
   const id = await rect(board);
   await page.mouse.move(...(await stop(board, 3)));
@@ -151,6 +211,16 @@ test("Type a width: 5 lies between the stops 4 and 6, and 80 is kept at 50", asy
   await board.width(80);
   expect(await widthOf(board, id)).toBe(50);
   await expect(board.widthField()).toHaveValue("50");
+});
+
+test("A step beyond the stops: a width of 40 stays with a step up, and goes to 24 with one down", async ({ board, page }) => {
+  const id = await rect(board);
+  await board.width(40);
+  await track(board).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(board.widthField()).toHaveValue("40");
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => widthOf(board, id)).toBe(24);
 });
 
 test("The exact width shows in full, in the side panel and in the quick bar's menu @regression", async ({ board, page }) => {

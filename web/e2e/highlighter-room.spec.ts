@@ -29,6 +29,6 @@ test("The agent marks a text: its mark is yellow, broad and readable", async ({ 
   await agent.join(await stefan.share());
   const { x, y } = await stefan.area();
   const { added } = await agent.run<Changed>(["change", "-"], [{ add: { id: "mark", type: "stroke", points: [x + 200, y + 300, x + 500, y + 300], highlight: true } }]);
-  await expect.poll(async () => stefan.find((o) => o.id === added.mark)).toMatchObject({ highlight: true, color: "#ffeb3b", width: 24 });
+  await expect.poll(async () => stefan.find((o) => o.id === added.mark)).toMatchObject({ highlight: true, color: "#ffeb3b", width: 30 });
   await expect.poll(() => stefan.colorAt(300, 300, 0)).toBe("#ffeb3b");
 });
