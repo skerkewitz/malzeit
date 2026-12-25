@@ -47,13 +47,17 @@ finds out again each time.
   first and the wait never ends. A test that opens the source editor by a double-click on
   a diagram and then fills it in uses `openAt` (`e2e/sources.ts`): the cursor goes to its place a moment
   after the editor opened.
+- Playwright's `mouse.wheel` counts device pixels, and the tests run at two of them to a pixel of the page: the app
+  gets half of each turn.
 - Touch is tested through the browser's own protocol (`fingersOn` in `e2e/fingers.ts`). Playwright's `hasTouch`
   makes a finger the page's main input, so malzeit shows its viewing page: `people.open` and `people.join` do that
   with `phone`, and a test of a notebook with a touchscreen leaves it out.
 - Playwright starts the Python server itself (`playwright.config.ts`), and the server serves
   `dist/`: without `npm run build` first, `npm run e2e` tests the old build. The port is
   `MALZEIT_E2E_PORT`, 8765 by default, so a second checkout running the tests at the same
-  time needs another one. `python3 dev/verify.py` builds first and picks a free port.
+  time needs another one. `python3 dev/verify.py` builds first and picks a free port. That server holds up to
+  1000 rooms (`--max-rooms`), not 100: a room counts as in use for up to 40 seconds after its test ended, and
+  the tests of rooms, run on their own, can have more than 100 in use at a time.
 - A test that needs a server with other options starts one with `withServer`
   (`e2e/ownServer.ts`). No test asks is.gd (ADR-6J5CE00M): `e2e/short_link_server.py` runs the
   server with a stand-in for it, and `short-links.spec.ts` opens it as `board.test`, a name the
