@@ -2,7 +2,7 @@
 // and its values are named in the list of what a paste would change.
 import { keyOf, LOOKS, type StyleAttribute, type StyleDifference } from "../engine";
 import type { Choice } from "./choice";
-import { AS_OUTLINE, colorName, ENDS, fills, FONTS, lineColors, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, STARTS, SYSTEM_FONT, textColors } from "./styleLists";
+import { AS_OUTLINE, colorName, ENDS, fills, FONTS, lineColors, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, shownSpacing, STARTS, SYSTEM_FONT, textColors, WEIGHTS } from "./styleLists";
 
 export type StyleAction = "copy" | "paste" | "choose";
 
@@ -24,6 +24,8 @@ const NAMES: Record<StyleAttribute, string> = {
   textSize: "Text size",
   textWidth: "Text width",
   font: "Font",
+  weight: "Weight",
+  letterSpacing: "Letter spacing",
   textColor: "Text colour",
   noteColor: "Note colour",
   look: "Diagram look",
@@ -34,6 +36,7 @@ const CHOICES: Partial<Record<StyleAttribute, readonly Choice<string | number>[]
   endHead: ENDS,
   route: ROUTE_CHOICES,
   font: [...FONTS, SYSTEM_FONT],
+  weight: WEIGHTS,
   look: LOOKS,
 };
 /** The few colours an attribute is chosen from, whose names go before the palette's. */
@@ -52,6 +55,7 @@ function shown(name: StyleAttribute, value: StyleDifference["from"]): ShownValue
   if (value === "mixed") return { text: "Mixed" };
   if (value === undefined) return { text: "" };
   if (typeof value === "object" && value !== null) return { text: new Set(value).size === 1 ? round(value[0]) : value.map(round).join(", ") };
+  if (name === "letterSpacing") return { text: `${shownSpacing(Number(value))}%` };
   const key = value ?? (name === "textColor" ? AS_OUTLINE : name === "font" ? SYSTEM_FONT : NO_FILL).value;
   const colours = COLOURS[name];
   if (colours) return { text: colorName(String(key), colours().map((c) => ({ name: c.name, value: String(c.value) }))), swatch: String(key) };

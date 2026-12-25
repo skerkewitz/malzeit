@@ -9,7 +9,7 @@
   // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
   // quick bar").
   import type { Snippet } from "svelte";
-  import { HIGHLIGHT_COLORS, MAX_RADIUS, type ShapeEntry, type StyleChanges } from "../engine";
+  import { HIGHLIGHT_COLORS, LETTER_SPACING, MAX_RADIUS, type ShapeEntry, type StyleChanges } from "../engine";
   import Button from "./Button.svelte";
   import type { Choice, ChoiceGroup } from "./choice";
   import ChoiceMenu from "./ChoiceMenu.svelte";
@@ -27,7 +27,7 @@
   import TextWidthControl from "./TextWidthControl.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { numberField } from "./typedField";
-  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, highlightColors, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, SYSTEM_FONT, swatchLook, swatchOf, textColors } from "./styleLists";
+  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, highlightColors, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, shownSpacing, SYSTEM_FONT, swatchLook, swatchOf, textColors, WEIGHTS } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -138,6 +138,10 @@
     ...when(choice.kind === "line" && choice.texts && !ofTexts, (): StyleRow[] => [{ group: "text", label: shape?.textColor ? "" : "Colour", control: follows, brief: followsBrief, says: followingToo }]),
     ...when(shape ?? choice.texts, (): StyleRow[] => [{ group: "text", label: "Size", control: textSizes, brief: sizeBrief, says: `size ${shownSize(size) || "mixed"}` }]),
     ...when(choice.font, (f): StyleRow[] => [{ group: "text", label: "Font", control: fonts, brief: fontBrief, says: f.value ? nameOf([...FONTS, SYSTEM_FONT], f.value) : "fonts mixed" }]),
+    ...when(choice.lettered, (l): StyleRow[] => [
+      { group: "text", label: "Weight", control: weights, ...(l.weight !== "regular" && { says: l.weight ? nameOf(WEIGHTS, l.weight) : "weights mixed" }) },
+      { group: "text", label: "Spacing", control: spacings, ...(l.spacing !== 0 && { says: l.spacing === null ? "letter spacing mixed" : `letter spacing ${shownSpacing(l.spacing)}%` }) },
+    ]),
     ...when(choice.textWidth, (t): StyleRow[] => [{ group: "text", label: "Width", control: textWidths, says: t.value === "auto" ? "no width" : `text width ${shownSize(t.value) || "mixed"}` }]),
     ...when(shape?.text, (t): StyleRow[] => [
       { group: "text", label: "Align", control: aligns, brief: alignBrief, says: nameOf(ALIGNS, t.align) },
@@ -163,6 +167,9 @@
   /** A typed radius, kept between 0 and MAX_RADIUS. */
   const radiusOf = (typed: number) => Math.min(MAX_RADIUS, Math.max(0, Math.round(typed * 10) / 10));
 
+  /** A typed letter spacing in percent, as a share between the least and the most. */
+  const spacingOf = (typed: number) => Math.min(LETTER_SPACING.max, Math.max(LETTER_SPACING.min, Math.round(typed * 10) / 1000));
+
   const setAll = (typed: number) => onchange({ radius: radiusOf(typed) });
   const setCorner = (i: number, typed: number) => onchange({ radius: [0, 1, 2, 3].map((j) => (j === i ? radiusOf(typed) : null)) });
 </script>
@@ -181,6 +188,27 @@
 
 {#snippet fonts()}<FontControl value={choice.font!.value} {onchange} {onpreview} />{/snippet}
 {#snippet fontBrief()}{const own = $derived(FONTS.find((f) => f.value === choice.font!.value))}{#if own}<span style:font-family={own.family}>Aa</span>{/if}{/snippet}
+
+{#snippet weights()}<ChoiceRow label="Weight" items={WEIGHTS} selected={choice.lettered!.weight} onpick={(weight) => onchange({ weight })} />{/snippet}
+
+{#snippet spacings()}
+  {const spacing = $derived(choice.lettered!.spacing)}
+  <div class="spacing">
+    <input
+      class="ui-field"
+      type="number"
+      inputmode="decimal"
+      aria-label="Letter spacing"
+      {@attach tooltip(() => ({ label: "Letter spacing", detail: "The room between letters, in percent of the text size" }))}
+      min={100 * LETTER_SPACING.min}
+      max={100 * LETTER_SPACING.max}
+      value={shownSpacing(spacing)}
+      placeholder={spacing === null ? "Mixed" : ""}
+      {@attach numberField({ shown: () => shownSpacing(spacing), take: (typed) => onchange({ letterSpacing: spacingOf(typed) }) })}
+    />
+    <span>%</span>
+  </div>
+{/snippet}
 
 {#snippet textWidths()}<TextWidthControl value={choice.textWidth!.value} onwidth={(textWidth) => onchange({ textWidth })} />{/snippet}
 
@@ -352,6 +380,21 @@
 
   .corners input {
     width: 72px;
+  }
+
+  .spacing {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .spacing input {
+    width: 72px;
+  }
+
+  .spacing span {
+    color: var(--ui-text-2);
+    font-size: var(--ui-small);
   }
 
   /* The four corners two by two, where they sit on the rectangle. */

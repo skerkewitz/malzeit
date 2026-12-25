@@ -3,11 +3,11 @@
 import { toScreen } from "../camera";
 import { newId } from "../ids";
 import { newTextIn, type NewText } from "../style";
-import { familyOf, inFont, LINE_HEIGHT } from "../text";
+import { faceOf, LINE_HEIGHT, measureIn } from "../text";
 import { typedLines } from "../textObject";
 import type { TextObject } from "../types";
 import { ERASER_REACH } from "./eraser";
-import { EditField } from "./field";
+import { EditField, lettering } from "./field";
 import { NEW_TEXT } from "./pointers";
 import { TextWatch } from "./textWatch";
 import type { Point } from "./tool";
@@ -25,7 +25,7 @@ interface Editing {
   /** The width of a text that has one; a new one never does. */
   w: number | undefined;
   color: string;
-  /** Whether the text is Markdown, the field showing its source either way, and its font. */
+  /** Whether the text is Markdown, the field showing its source either way, and how its letters are set. */
   look: NewText;
 }
 
@@ -124,16 +124,20 @@ export class TextTool extends WritingTool {
     const view = this.ctx.view();
     const [sx, sy] = toScreen(view, x, y);
     const fontSize = size * view.zoom;
-    const lines = typedLines(field.value, { size, ...(w !== undefined && { w }), ...(look.font && { font: look.font }) }, this.ctx.measure);
+    const { font, weight, letterSpacing } = look;
+    const lines = typedLines(field.value, { size, ...(w !== undefined && { w }), ...(font && { font }), ...(weight && { weight }), ...(letterSpacing && { letterSpacing }) }, this.ctx.measure);
+    const face = faceOf(look, field.value);
+    const { room, style } = lettering(face, fontSize);
     // As wide as the lines, with room for the caret after the last character; with a width that one exactly,
     // so that the field wraps where the board does.
-    const longest = () => Math.max(0, ...lines.map((line) => inFont(this.ctx.measure, look.font)(line, size)));
-    const width = w === undefined ? Math.ceil((longest() + size * 0.5) * view.zoom) : w * view.zoom;
+    const measure = measureIn(this.ctx.measure, face);
+    const longest = () => Math.max(0, ...lines.map((line) => measure(line, size)));
+    const width = (w === undefined ? Math.ceil((longest() + size * 0.5) * view.zoom) : w * view.zoom) + room;
     Object.assign(field.element.style, {
       left: `${sx}px`,
       top: `${sy}px`,
       fontSize: `${fontSize}px`,
-      fontFamily: familyOf({ family: look.font }),
+      ...style,
       color,
       width: `${width}px`,
       height: `${Math.ceil(lines.length * LINE_HEIGHT * fontSize)}px`,

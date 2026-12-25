@@ -6,9 +6,9 @@ import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_
 import type { Painter } from "../painter";
 import { checkedPolygon } from "../polygon";
 import { drawRich, type PlacedText } from "../richText";
-import { inFont, LINE_HEIGHT, type Measure } from "../text";
+import { faceOf, LINE_HEIGHT, measureIn, type Measure } from "../text";
 import type { ShapeObject } from "../types";
-import { boxIn, cutCodeIn, fontIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
+import { boxIn, cutCodeIn, fontIn, isNumber, keptIn, letteredIn, lineOf, markdownIn } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 /** The box of `o` with its text, which may stick out at the top and bottom and, a long word, at the
@@ -29,7 +29,7 @@ function wordsOf(o: ShapeObject, measure: Measure): Box {
     return { x: rich.x + left, y: rich.top, w: width - left, h: height };
   }
   const { lines, size, top, area } = shapeTextLayout(o, measure);
-  const wide = inFont(measure, o.font);
+  const wide = measureIn(measure, faceOf(o, o.text ?? ""));
   const w = Math.max(...lines.map((line) => wide(line, size)));
   return { x: alignOf(o) === "left" ? area.x : area.x + (area.w - w) / 2, y: top, w, h: lines.length * LINE_HEIGHT * size };
 }
@@ -40,8 +40,9 @@ function drawWords(painter: Painter, o: ShapeObject, text: PlacedText | ShapeTex
     return;
   }
   const { size, lines, top, area } = text;
-  if (alignOf(o) === "left") painter.text({ lines, x: area.x, top, size, family: o.font, color });
-  else painter.text({ lines, x: area.x + area.w / 2, top, size, family: o.font, color, centred: true });
+  const face = faceOf(o, o.text ?? "");
+  if (alignOf(o) === "left") painter.text({ lines, x: area.x, top, size, ...face, color });
+  else painter.text({ lines, x: area.x + area.w / 2, top, size, ...face, color, centred: true });
 }
 
 export const shape: ObjectDefinition<ShapeObject> = {
@@ -61,8 +62,9 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const marked = markdownIn(raw);
     const cut = cutCodeIn(raw);
     const font = fontIn(raw);
-    if (!line || !box || !kept || !marked || !cut || !font || !isShapeKind(kind)) return null;
-    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked, ...cut, ...font };
+    const lettered = letteredIn(raw);
+    if (!line || !box || !kept || !marked || !cut || !font || !lettered || !isShapeKind(kind)) return null;
+    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked, ...cut, ...font, ...lettered };
     const { meaning, fill, outline, text, textColor, textSize, fit, textAlign } = raw;
     const radius = old && raw.radius === undefined ? cornerRadius(box.w, box.h) : checkedCorners(raw.radius);
     if (radius === null) return null;

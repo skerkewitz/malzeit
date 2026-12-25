@@ -9,9 +9,9 @@ import { Groups } from "./groups";
 import { lookOf, withLook, type Look } from "./diagramLooks";
 import { definitionOf } from "./objects";
 import { canLackOutline, cornersOf, grown, meaningOf, outlineOf, textSizeOf } from "./shapes";
-import { reconnected, recoloured, refilled, refonted, reoutlined, repapered, reradiused, retextSizedTo, retextWidened, rewidened, rewritten } from "./style";
+import { reconnected, recoloured, refilled, refonted, reoutlined, repapered, reradiused, respaced, retextSizedTo, retextWidened, reweighted, rewidened, rewritten } from "./style";
 import type { Measure } from "./text";
-import type { BoardObject, HeadShape, MermaidObject, OutlineStyle, Route, ShapeObject, TextFont } from "./types";
+import type { BoardObject, HeadShape, MermaidObject, OutlineStyle, Route, ShapeObject, TextFont, TextWeight } from "./types";
 
 /** What a style can hold; the values as the objects keep them, with "no fill", a text in the
  * colour of the outline and the system's font as null. */
@@ -30,6 +30,9 @@ export interface CopiedStyle {
   textWidth?: number;
   /** One of malzeit's fonts; null for the system's. */
   font?: TextFont | null;
+  /** The weight and the letter spacing of a text or of the text in a shape. */
+  weight?: TextWeight | "regular";
+  letterSpacing?: number;
   /** The colour of the text in a shape. */
   textColor?: string | null;
   noteColor?: string;
@@ -78,6 +81,8 @@ const ATTRIBUTES: { [K in StyleAttribute]-?: Attribute<K> } = {
   },
   textWidth: { of: (o) => (o.type === "text" ? o.w : undefined), on: retextWidened },
   font: { of: (o) => (o.type === "note" || o.type === "shape" || o.type === "connector" || o.type === "text" ? (o.font ?? null) : undefined), on: refonted },
+  weight: { of: (o) => (o.type === "shape" || o.type === "text" ? (o.weight ?? "regular") : undefined), on: reweighted },
+  letterSpacing: { of: (o) => (o.type === "shape" || o.type === "text" ? (o.letterSpacing ?? 0) : undefined), on: respaced },
   textColor: { of: (o) => (o.type === "shape" ? (o.textColor ?? null) : undefined), on: rewritten },
   noteColor: { of: (o) => (o.type === "note" ? o.color : undefined), on: repapered },
   look: { of: (o) => (o.type === "mermaid" ? lookOf(o) : undefined), on: (o, look) => (o.type === "mermaid" ? withLook(o, look) : o) },
