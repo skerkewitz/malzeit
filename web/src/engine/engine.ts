@@ -4,7 +4,7 @@ import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./b
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, framesLeftOut, type ArrangeCommand } from "./arrange";
 import { createArrivals } from "./arrivals";
-import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyling, styleAfter, styledKind, type StyleChanges, type StyledKind } from "./commands";
+import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyling, styleAfter, styledKind, swapHeads, type StyleChanges, type StyledKind } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
@@ -331,6 +331,9 @@ export interface Engine {
   selectConnected(ids?: string[]): void;
   /** Puts `text` on the line of the connectors `ids`, as one change. */
   labelConnectors(ids: string[], text: string): void;
+  /** Swaps the start head and the end head of each of the connectors `ids`, as one change. New connectors keep
+   * their style. */
+  swapHeads(ids: string[]): void;
   /** Opens the arrow words are offered for to write one's own; its tool stays active. */
   writeOffered(): void;
   /** Whether a text or note is open for writing. */
@@ -2204,6 +2207,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     labelConnectors(ids, text) {
       run(label(board.objects, new Set(ids), text));
       if (offeredArrow !== null && ids.includes(offeredArrow)) endOffer();
+    },
+    swapHeads(ids) {
+      run(swapHeads(board.objects, new Set(ids)));
     },
     writeOffered() {
       writeOffered();

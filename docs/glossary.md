@@ -105,6 +105,7 @@ Close to these:
 |---|---|---|
 | end | Where a connector starts or stops: its start and its end | |
 | head | What is drawn at an end, such as an arrow head or a diamond | `HeadShape` |
+| Swap heads | Gives the start of a connector the head of its end, and the end that of its start. The ends stay where they are | `swapHeads` |
 | route | How it runs: straight, elbow or curve | |
 | control point | A point a straight or curved connector is pulled through | `ViaPoint` |
 | segment | One straight piece of an elbow | `ElbowLeg` |

@@ -33,7 +33,7 @@
   // objects while a drawing tool is active; and the room when nothing is selected. The board's
   // name is at the top left of the board, beside the menu (page-layout spec).
   import { untrack } from "svelte";
-  import { isFlowchart, isMindmap, LOOKS, MIN_TO_ALIGN, type BoardObject, type Engine, type EngineState, type ToolName } from "../engine";
+  import { canSwapHeads, isFlowchart, isMindmap, LOOKS, MIN_TO_ALIGN, type BoardObject, type Engine, type EngineState, type ToolName } from "../engine";
   import type { Person } from "../room/session";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import ChoiceRow from "./ChoiceRow.svelte";
@@ -320,6 +320,7 @@
           layout="panel"
           heading={selectionHeading}
           first={place}
+          onswapheads={canSwapHeads(drawn.objects) ? () => engine.swapHeads(engine.getSelection()) : undefined}
           onchange={(changes, ids) => engine.applyStyle(changes, ids)}
           onpreview={(changes, ids) => engine.previewStyle(changes, ids)}
         />
