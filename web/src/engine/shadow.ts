@@ -2,6 +2,7 @@
 // how a pick changes it, and how far it reaches. shadowPictures.ts draws it on a canvas, export.ts writes it as SVG.
 import { around, boxOf, type Box } from "./box";
 import { colorIn, opacityOf, opaque } from "./color";
+import { timesWithin, type Length } from "./objects/lengths";
 import type { Painter } from "./painter";
 import type { Seg } from "./path";
 import type { BoardObject, Shadow, ShadowLook } from "./types";
@@ -79,6 +80,15 @@ export function reshadowed(o: BoardObject, change: ShadowChanges): BoardObject {
   const look = shadowLookOf(o);
   return look === undefined ? o : withShadow(o, changedShadow(look, change));
 }
+
+/** The offset and the blur of a custom shadow are lengths. Raised and Sunken are the same on every object, large or small. */
+export const SHADOW_LENGTH: Length<ShadowLook> = {
+  times(look, by) {
+    if (typeof look === "string") return look;
+    const offset = (v: number) => timesWithin(v, by, -MAX_SHADOW_OFFSET, MAX_SHADOW_OFFSET);
+    return { ...look, x: offset(look.x), y: offset(look.y), blur: timesWithin(look.blur, by, 0, MAX_SHADOW_BLUR) };
+  },
+};
 
 /** What throws a shadow. */
 export interface Caster {

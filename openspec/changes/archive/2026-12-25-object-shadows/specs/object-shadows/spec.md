@@ -50,6 +50,13 @@ The opacity of an object or of its group SHALL fade its shadow in the same measu
 - **WHEN** a shape with a black custom shadow outside gets an opacity of 50%
 - **THEN** the shadow is half as dark, and does not show through the shape
 
+### Requirement: Scale a shadow
+Scaling an object SHALL multiply the offset and the blur of a custom shadow by its factor, up to their limits. Raised and Sunken SHALL stay as they are.
+
+#### Scenario: Scale a glow
+- **WHEN** a shape with a custom shadow 40 down and a blur of 5 is scaled to 200%
+- **THEN** its shadow is 80 down with a blur of 10
+
 ### Requirement: Shapes without a fill have no shadow
 A shape without a fill SHALL keep its shadow as a setting and not draw one. A filled shape without an outline SHALL draw it.
 

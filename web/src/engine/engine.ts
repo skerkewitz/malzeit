@@ -28,6 +28,7 @@ import { keyOnTop } from "./order";
 import { createSearch, type BoardSearch } from "./boardSearch";
 import { createOverview, type Overview, type OverviewState } from "./overview";
 import { canRotate, rotate, type RotateCommand } from "./rotate";
+import { scale } from "./scale";
 import { place, placeOf, type Place, type PlaceField } from "./place";
 import { clampZoom, panBy, type ScreenPoint, toCanvas, toScreen, viewUnderFingers, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
@@ -303,6 +304,11 @@ export interface Engine {
   /** Rotates the objects `ids`, or the selection without them, as a whole by a quarter turn, as one change
    * (move-and-resize spec, "Rotate by 90 degrees"); ends cropping first. */
   rotate(command: RotateCommand, ids?: string[]): void;
+  /** Makes the objects `ids` `by` times as large about their middle, as a picture: with their line widths, text sizes and
+   * corners, as one change (move-and-resize spec, "Scale by a percentage"); ends cropping first. */
+  scale(ids: string[], by: number): void;
+  /** Shows that without changing anything, also while the board changes; null ends it. */
+  previewScale(ids: string[], by: number | null): void;
   /** Adds copies of the objects `ids` to the right of them as one change and selects only the
    * copies, with Select, as Ctrl+D does for the selection (clipboard spec, "Duplicate"). */
   duplicate(ids: string[]): void;
@@ -880,7 +886,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function dragAgain(): void {
     if (gesture.kind !== "tool" || !tool.readsKeys) return;
     const [x, y] = toCanvas(view, gesture.x, gesture.y);
-    tool.move([{ x, y }], { shiftKey: held.shift, ctrlKey: held.ctrl, metaKey: false });
+    tool.move([{ x, y }], { shiftKey: held.shift, ctrlKey: held.ctrl, metaKey: false, altKey: held.alt === true });
   }
 
   /** The keys that change what is going on now. A press that has not moved is not a drag yet: a click would
@@ -1097,6 +1103,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // Someone locked a part of the selection: the rest stays selected.
     const free = new Groups(board.objects).free(selection);
     if (free.size > 0) for (const id of selection) if (!free.has(id)) selection.delete(id);
+    if (scaling) showScaling();
     sceneChanged();
     liveChanged();
     emitState();
@@ -1222,6 +1229,40 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (gesture.kind !== "none") return;
     endCrop();
     run(rotate(command, board.objects, ids ? new Set(ids) : selection, measure));
+  }
+
+  function scaleObjects(ids: string[], by: number): void {
+    previewScale(ids, null);
+    if (gesture.kind !== "none") return;
+    endCrop();
+    endNudge();
+    run(scale(board.objects, new Set(ids), by, measure));
+  }
+
+  /** What previewScale shows. */
+  let scaling: { ids: Set<string>; by: number } | null = null;
+
+  function previewScale(ids: string[], by: number | null): void {
+    if (by === null && !scaling) return;
+    scaling = by === null ? null : { ids: new Set(ids), by };
+    showScaling();
+    emitState();
+  }
+
+  function showScaling(): void {
+    const op = scaling && scale(board.objects, scaling.ids, scaling.by, measure);
+    if (op?.kind !== "update") {
+      layers.showAs(null);
+      return;
+    }
+    const after = new Map(op.items.map((item) => [item.after.id, item.after] as [string, BoardObject]));
+    const sticks = (o: BoardObject) => o.type === "connector" && [o.start, o.end].some((end) => end && after.has(end.id));
+    // A connector that sticks to one of them follows. It is a copy, as how a connector is drawn is kept with the object.
+    const shown = board.objects.map((o) => after.get(o.id) ?? (sticks(o) ? { ...o } : o));
+    const other = shown.map((o, i) => o !== board.objects[i]);
+    derive(shown);
+    const looks = new Map(shown.filter((_, i) => other[i]).map((o) => [o.id, o] as [string, BoardObject]));
+    layers.showAs((o) => looks.get(o.id) ?? o, looks.keys());
   }
 
   function setSnapToObjects(on: boolean): void {
@@ -1906,7 +1947,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     viewOnly: () => viewOnly,
     dragging: () => gesture.kind !== "none",
     heldChanged(now) {
-      const same = now.shift === held.shift && now.ctrl === held.ctrl;
+      const same = now.shift === held.shift && now.ctrl === held.ctrl && !!now.alt === !!held.alt;
       held = now;
       // A key held down repeats.
       if (!same) dragAgain();
@@ -2140,6 +2181,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     arrange: arrangeObjects,
     align: alignObjects,
     rotate: rotateObjects,
+    scale: scaleObjects,
+    previewScale,
     duplicate: clipboard.duplicate,
     copyObjects: clipboard.copyObjects,
     writeText(id, place) {

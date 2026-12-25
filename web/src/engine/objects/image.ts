@@ -4,7 +4,7 @@ import { corners, type Box, type Transform } from "../box";
 import { kindName } from "../kindNames";
 import { isPictureName } from "../picture";
 import { polySegs } from "../path";
-import { shaded } from "../shadow";
+import { shaded, SHADOW_LENGTH } from "../shadow";
 import type { ImageFit, ImageObject } from "../types";
 import { boxed } from "./boxed";
 import { boxIn, isRecord, keptIn, numbers, shadowIn } from "./checks";
@@ -81,6 +81,7 @@ export const image = turnable<ImageObject>({
     const [w, h] = [o.crop.w * s, o.crop.h * s];
     return { ...next, crop: { x: cx - w / 2, y: cy - h / 2, w, h } };
   },
+  lengths: { shadow: SHADOW_LENGTH },
   /** Its box throws the shadow. What the picture lets through cannot be known, so no shadow is left below it. */
   draw(painter, o) {
     const { x, y, w, h } = o;

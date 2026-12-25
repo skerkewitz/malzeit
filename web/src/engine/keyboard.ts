@@ -67,7 +67,7 @@ export interface KeyboardContext {
   /** Whether the board is only looked at, so that no key does anything to it but Space, which pans,
    * and in Zen Mode the laser pointer's, which changes nothing on the board. */
   viewOnly(): boolean;
-  /** Shift, Ctrl or Command was pressed or released: which are held now. */
+  /** Shift, Ctrl, Command or Alt was pressed or released: which are held now. */
   heldChanged(held: Held): void;
   /** Space or Alt was pressed or released. */
   cursorChanged(): void;
@@ -205,7 +205,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
   const drawingKeys: Record<string, DrawingKey> = { enter: "enter", escape: "escape", backspace: "backspace" };
 
   function tellHeld(e: KeyboardEvent): void {
-    if (e.key === "Shift" || e.key === "Control" || e.key === "Meta") context.heldChanged({ shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
+    if (e.key === "Shift" || e.key === "Control" || e.key === "Meta" || e.key === "Alt") context.heldChanged({ shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, alt: e.altKey });
   }
 
   function onKeyDown(e: KeyboardEvent): void {

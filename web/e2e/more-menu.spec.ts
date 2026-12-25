@@ -52,6 +52,7 @@ test("The items and their keys: clipboard, editing, arranging, Export… and Del
     "Edit text Enter",
     "Rotate right Shift+R",
     "Rotate left Shift+L",
+    "Scale…",
     "Bring to front PgUp",
     "Bring forward Shift+PgUp",
     "Send backward Shift+PgDn",

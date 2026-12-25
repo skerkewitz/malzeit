@@ -107,12 +107,13 @@ export interface Point {
 export interface Held {
   shift: boolean;
   ctrl: boolean;
+  alt?: boolean;
 }
 
 export const NONE_HELD: Held = { shift: false, ctrl: false };
 
 /** What a drag reads of a pointer event besides its place. */
-export type HeldKeys = Pick<PointerEvent, "shiftKey" | "ctrlKey" | "metaKey">;
+export type HeldKeys = Pick<PointerEvent, "shiftKey" | "ctrlKey" | "metaKey"> & { readonly altKey?: boolean };
 
 /** Whether the user holds Ctrl, or Command on macOS, to place something freely (layout spec). */
 export function placesFreely(e: HeldKeys): boolean {
@@ -120,7 +121,7 @@ export function placesFreely(e: HeldKeys): boolean {
 }
 
 /** The keys held during `e`. */
-export const heldBy = (e: HeldKeys): Held => ({ shift: e.shiftKey, ctrl: placesFreely(e) });
+export const heldBy = (e: HeldKeys): Held => ({ shift: e.shiftKey, ctrl: placesFreely(e), alt: e.altKey === true });
 
 /** What a drawing made click by click takes before the board does. */
 export type DrawingKey = "enter" | "escape" | "backspace" | "undo" | "redo";
@@ -131,7 +132,7 @@ export interface Tool {
   down(p: Point, e: PointerEvent): void;
   /** `points` are the positions since the last move, oldest first; the last is where the pointer is. */
   move(points: Point[], e: HeldKeys): void;
-  /** Its drags read Shift or Ctrl: when one goes down or up while the pointer rests, the engine moves the
+  /** Its drags read Shift, Ctrl or Alt: when one goes down or up while the pointer rests, the engine moves the
    * drag to its present place again. Not for a tool that adds something with every move, such as the pen. */
   readonly readsKeys?: true;
   up(p: Point, e: PointerEvent): void;

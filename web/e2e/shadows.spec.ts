@@ -176,6 +176,17 @@ test("Fade a raised shape: the shadow is half as dark, and the fill as without o
   expect(Math.abs(fill - plain)).toBeLessThan(2);
 });
 
+test("Scale a glow: the offset and the blur grow with the shape", async ({ board }) => {
+  await open(board, shape({ shadow: wide }));
+  await click(board, 330, 330);
+  await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
+  await board.page.getByRole("menuitem", { name: "Scale…", exact: true }).click();
+  await expect(board.page.getByRole("dialog", { name: "Scale", exact: true }).getByLabel("Percent")).toBeFocused();
+  await board.page.keyboard.type("200");
+  await board.page.keyboard.press("Enter");
+  await expect.poll(() => get(board)).toMatchObject({ w: 400, h: 200, shadow: { ...wide, y: 80, blur: 10 } });
+});
+
 test("Click on the shadow: it selects nothing, and the selection border goes by the shape", async ({ board }) => {
   await open(board, shape({ shadow: wide }));
   await click(board, 400, 425);
