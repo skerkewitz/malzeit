@@ -529,7 +529,6 @@ Enter does. What the percentage does is in "Scale by a percentage" in `move-and-
 - **WHEN** a rectangle is selected and the user chooses Scale… in More
 - **THEN** a popover beside the rectangle shows 100 %, and what the user types replaces the 100
 
-
 ### Requirement: The fill of a gradient in the quick bar
 For a shape with a gradient the quick bar's fill SHALL show and set the first colour and leave the rest of the gradient as it is. No fill SHALL take the
 gradient away too. The quick bar SHALL NOT offer the kinds of fill.
@@ -541,3 +540,11 @@ gradient away too. The quick bar SHALL NOT offer the kinds of fill.
 #### Scenario: No fill takes the gradient along
 - **WHEN** the user then picks No fill
 - **THEN** the shape has neither a fill nor a gradient
+
+### Requirement: The line on the width button
+The button that opens the width control, in the quick bar and in the tool option bars, SHALL show a line as thick as fits, thicker for a larger width up to a limit. For the
+highlighter and for marks alone each of their stops SHALL show another thickness, and the line SHALL stay inside the button at every width.
+
+#### Scenario: The stops of the highlighter on the button
+- **WHEN** the highlighter is active and the user goes from its first stop to its last
+- **THEN** the line on the button gets thicker with each one and is never higher than the button

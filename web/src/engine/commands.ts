@@ -18,7 +18,7 @@ import { keptOnOutline } from "./connectors";
 import { LINE_ENDS, showsEnds, withEnds } from "./lineEnds";
 import { isLetterSpacing, isTextFont, isTextWeight } from "./palette";
 import { canLackOutline, grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
-import { newFormIn, realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, respaced, retextSized, retextWidened, reweighted, rewidened, rewrapped, rewritten, smoothed, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
+import { newFormIn, realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, respaced, retextSized, retextWidened, reweighted, rewidened, rewrapped, rewritten, smoothed, widthOf, isMark, MARK_WIDTHS, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import { changedShadow, reshadowed, type ShadowChanges } from "./shadow";
 import type { Measure } from "./text";
 import { keptInPlace } from "./transform";
@@ -127,7 +127,7 @@ function restyledInPlace(o: BoardObject, changes: StyleChanges, measure: Measure
 /** What a style is picked for: a type of object, or a stroke of the highlighter, which has a colour and a width of its
  * own (highlighter spec, "Its own colour and width"). */
 export type StyledKind = BoardObject["type"] | "highlight";
-export const styledKind = (o: BoardObject): StyledKind => (o.type === "stroke" && o.highlight ? "highlight" : o.type);
+export const styledKind = (o: BoardObject): StyledKind => (isMark(o) ? "highlight" : o.type);
 /** What takes the colour and width of lines besides the highlighter. */
 const LINED: readonly StyledKind[] = ["stroke", "connector", "shape", "text"];
 
@@ -142,15 +142,15 @@ export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<
   const { width, fill, gradient, outline, shadow, ends, shapeKind, connector, textSize, font, weight, letterSpacing, markdown } = changes;
   const next: Style = { ...style };
   const color = colorIn(changes.color);
-  const wide = width === undefined ? null : widthOf(width);
+  const wide = (most?: number) => (width === undefined ? null : widthOf(width, most));
   const marks = of.has("highlight");
   if (marks) {
     next.highlightColor = color ?? style.highlightColor;
-    next.highlightWidth = wide ?? style.highlightWidth;
+    next.highlightWidth = wide(MARK_WIDTHS.most) ?? style.highlightWidth;
   }
   if (!marks || LINED.some((kind) => of.has(kind))) {
     next.color = color ?? style.color;
-    next.width = wide ?? style.width;
+    next.width = wide() ?? style.width;
   }
   next.noteColor = colorIn(changes.noteColor) ?? style.noteColor;
   next.fill = fill === null ? null : (colorIn(fill) ?? style.fill);

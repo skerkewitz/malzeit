@@ -250,8 +250,8 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
   such as a button in a screenshot, add `"exact": true`: `{"id": "shot", "fx": 0.3, "fy": 0.7, "exact": true}`. An end cannot stick to a connector or
   to handwriting.
 - A `stroke` with `"highlight": true` is one of the highlighter. It mixes with what it lies on as ink on paper does: dark
-  text stays readable, white takes the colour, and on a dark fill it is hardly seen. It is yellow and 24 wide unless you say
-  otherwise, which covers a line of text at size 24. Two points along the middle of the line mark it, as
+  text stays readable, white takes the colour, and on a dark fill it is hardly seen. It is yellow and 30 wide unless you say
+  otherwise, which covers a line of text at size 24; for another size take 1.25 times that size as its `width`, up to 200. Two points along the middle of the line mark it, as
   `"points": [100, 215, 340, 215]` for a text at 100, 200. Its names of colours are yellow, green, blue, purple, pink and
   orange. Add it after what it marks, so that it lies above it, and in the same frame.
 - An object is in a frame when its `frame` names it; lying on it is not enough. A frame can be in a larger

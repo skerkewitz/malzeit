@@ -115,7 +115,7 @@ test("Another tool right after an arrow key on the width: the pen has it, the hi
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("h");
   expect(await board.tip(board.button("Pen"))).toBe("Pen [P] Black, width 4");
-  expect(await board.tip(board.button("Highlighter"))).toBe("Highlighter [H] Yellow, width 24");
+  expect(await board.tip(board.button("Highlighter"))).toBe("Highlighter [H] Yellow, width 30");
 });
 
 test("Drag with Shift: only every second stop and the last, also when Shift is pressed during the drag", async ({ board, page }) => {
@@ -211,6 +211,16 @@ test("Type a width: 5 lies between the stops 4 and 6, and 80 is kept at 50", asy
   await board.width(80);
   expect(await widthOf(board, id)).toBe(50);
   await expect(board.widthField()).toHaveValue("50");
+});
+
+test("A step beyond the stops: a width of 40 stays with a step up, and goes to 24 with one down", async ({ board, page }) => {
+  const id = await rect(board);
+  await board.width(40);
+  await track(board).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(board.widthField()).toHaveValue("40");
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => widthOf(board, id)).toBe(24);
 });
 
 test("The exact width shows in full, in the side panel and in the quick bar's menu @regression", async ({ board, page }) => {

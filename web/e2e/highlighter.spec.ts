@@ -1,6 +1,8 @@
 // The highlighter (highlighter spec), and its strokes in files, exports and the clipboard.
 import { readFile } from "node:fs/promises";
-import { FORMAT_VERSION } from "../src/engine/format";
+import type { Locator } from "@playwright/test";
+import { FORMAT_VERSION, storedObject } from "../src/engine/format";
+import type { BoardObject } from "../src/engine/types";
 import { type Board, expect, test } from "./fixtures";
 import { openFile, save } from "./files";
 import { colours, expectNear, seen } from "./seen";
@@ -30,7 +32,7 @@ test("Mark with the highlighter; Yellow and broad at first: H picks it, its stro
   await board.drag([[200, 300], [500, 300]]);
   await board.drag([[200, 400], [500, 400]]);
   expect(await board.objects()).toHaveLength(2);
-  for (const o of await board.objects()) expect(o).toMatchObject({ type: "stroke", highlight: true, color: YELLOW, width: 24 });
+  for (const o of await board.objects()) expect(o).toMatchObject({ type: "stroke", highlight: true, color: YELLOW, width: 30 });
   expect(await board.tool()).toBe("Highlighter");
   await board.press("p");
   await board.drag([[200, 500], [500, 500]]);
@@ -121,6 +123,95 @@ test("Another colour for a mark: the next mark has it, and the pen keeps its own
   expect(await last(board)).toMatchObject({ color: "#1e1e1e", width: 3 });
 });
 
+const STOPS = [16, 20, 24, 30, 45, 60, 80, 120];
+const track = (within: Locator) => within.getByRole("slider", { name: "Width" });
+const exact = (within: Locator) => within.getByRole("spinbutton", { name: "Exact width" });
+
+test("A stop for large text; The stops of the highlighter on the button: the last one is 120, and the line gets thicker with each", async ({ board, page }) => {
+  await board.press("h");
+  const button = board.toolRow("Highlighter choices").getByRole("button", { name: "Width" });
+  await button.click();
+  const popup = page.getByRole("dialog", { name: "Line width" });
+  await expect(exact(popup)).toHaveValue("30");
+  await expect(track(popup).locator(".stop")).toHaveCount(STOPS.length);
+  const room = (await button.boundingBox())!.height;
+  const thickness = async () => (await button.locator(".line").boundingBox())!.height;
+  const box = (await track(popup).boundingBox())!;
+  let before = 0;
+  for (const [i, width] of STOPS.entries()) {
+    await page.mouse.click(box.x + 8 + ((box.width - 16) * i) / (STOPS.length - 1), box.y + box.height / 2);
+    await expect(exact(popup)).toHaveValue(String(width));
+    const now = await thickness();
+    expect(now, `at ${width}`).toBeGreaterThanOrEqual(before + 1);
+    before = now;
+  }
+  for (const width of ["199.9", "200"]) {
+    await exact(popup).fill(width);
+    await exact(popup).press("Enter");
+    await expect(exact(popup)).toHaveValue(width);
+    const { text, space } = await exact(popup).evaluate((e) => ({ text: e.scrollWidth, space: e.clientWidth }));
+    expect(text, `${width} in ${space} pixels`).toBeLessThanOrEqual(space);
+  }
+  expect(await thickness()).toBeLessThan(room - 4);
+  await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2);
+  await board.press("Escape");
+  await board.drag([[300, 400], [600, 400]]);
+  expect(await last(board)).toMatchObject({ width: 120, highlight: true });
+});
+
+test("Type a width for a mark: 180 is taken, and 300 is kept at 200, in the inspector and in the quick bar", async ({ board, page }) => {
+  await mark(board, 300, 400, 600, 400);
+  await board.press("v");
+  await board.click(450, 400);
+  await board.width(180);
+  expect(await last(board)).toMatchObject({ width: 180 });
+  await board.width(300);
+  expect(await last(board)).toMatchObject({ width: 200 });
+  await board.quickBar().getByRole("button", { name: "Width" }).click();
+  const popup = page.getByRole("dialog", { name: "Line width" });
+  await expect(exact(popup)).toHaveValue("200");
+  await expect(track(popup).locator(".stop")).toHaveCount(STOPS.length);
+});
+
+/** A mark and a pen stroke or a line on a board of their own, all of it selected. */
+async function openWith(board: Board, ...objects: Record<string, unknown>[]): Promise<void> {
+  const m = { id: "m", type: "stroke", points: [300, 300, 600, 300], color: YELLOW, highlight: true };
+  await openFile(board, "marks.malzeit", JSON.stringify({ malzeit: FORMAT_VERSION, objects: [{ ...m, ...objects[0] }, ...objects.slice(1)].map((o) => storedObject(o as unknown as BoardObject)) }));
+  await board.press("v");
+  await board.press("Control+a");
+}
+const widths = async (board: Board) => Object.fromEntries((await board.objects()).map((o) => [o.id, o.width]));
+
+test("A mark and a line together: the ordinary stops, and at most 50 for both", async ({ board }) => {
+  await openWith(board, { width: 60 }, { id: "p", type: "stroke", points: [300, 400, 600, 400], color: "#1e1e1e", width: 3 });
+  await expect(track(board.inspector()).locator(".stop")).toHaveCount(10);
+  await board.width(80);
+  expect(await widths(board)).toEqual({ m: 50, p: 50 });
+});
+
+test("Scale a mark: it stops at 200 and the line beside it at 50", async ({ board, page }) => {
+  await openWith(board, { width: 60 }, { id: "c", type: "connector", x1: 300, y1: 400, x2: 600, y2: 400, color: "#1e1e1e", width: 20 });
+  await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Scale/ }).click();
+  await page.getByRole("spinbutton", { name: "Percent", exact: true }).fill("400");
+  await page.keyboard.press("Enter");
+  expect(await widths(board)).toEqual({ m: 200, c: 50 });
+});
+
+test("A thin mark from before: it keeps its width, and a step down does not make it wider", async ({ board, page }) => {
+  await openWith(board, { width: 3 });
+  expect(await widths(board)).toEqual({ m: 3 });
+  await expect(board.widthField()).toHaveValue("3");
+  const slider = track(board.inspector());
+  const [knob, first] = [(await slider.locator(".knob").boundingBox())!, (await slider.locator(".stop").first().boundingBox())!];
+  expect(Math.abs(knob.x + knob.width / 2 - first.x - first.width / 2)).toBeLessThan(1);
+  await slider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(board.widthField()).toHaveValue("3");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => widths(board)).toEqual({ m: 16 });
+});
+
 test("Straight with Shift; Let go of Shift: the mark is level while the key is held, and the hint bar says so", async ({ board, page }) => {
   await board.press("h");
   await page.mouse.move(200, 300);
@@ -179,7 +270,7 @@ test("Like any other stroke: a mark is moved, copied and erased", async ({ board
   expect((await last(board)).points).toEqual(expect.arrayContaining([200, 400]));
   await board.press("Control+d");
   expect(await board.objects()).toHaveLength(2);
-  for (const o of await board.objects()) expect(o).toMatchObject({ highlight: true, color: YELLOW, width: 24 });
+  for (const o of await board.objects()) expect(o).toMatchObject({ highlight: true, color: YELLOW, width: 30 });
   await board.press("Delete");
   expect(await board.objects()).toHaveLength(1);
   await board.press("e");

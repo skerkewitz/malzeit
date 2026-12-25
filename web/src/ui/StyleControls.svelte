@@ -366,7 +366,7 @@
   <NumberField label="Gradient reach" detail="In percent of the width and the height: 50 goes from the middle to the edges" value={shape!.gradient.radial!.reach} min={1} max={500} ontake={(reach) => regrade({ reach: reach / 100 })} />
 {/snippet}
 
-{#snippet widths()}<WidthControl {ids} value={choice.width} onwidth={pickWidth} onpreview={previewWidth} />{/snippet}
+{#snippet widths()}<WidthControl {ids} marks={choice.marks} value={choice.width} onwidth={pickWidth} onpreview={previewWidth} />{/snippet}
 {#snippet widthBrief()}<span>{choice.width ?? "Mixed"}</span>{/snippet}
 
 {#snippet outlines()}<ChoiceRow label="Outline style" items={outlineItems} selected={shape!.outline} onpick={(outline) => onchange({ outline })} />{/snippet}
@@ -451,7 +451,7 @@
   {/if}
   {#if choice.kind === "line" && choice.widths}
     <span class="ui-divider"></span>
-    <WidthMenu {ids} value={choice.width} onwidth={pickWidth} onpreview={previewWidth} />
+    <WidthMenu {ids} marks={choice.marks} value={choice.width} onwidth={pickWidth} onpreview={previewWidth} />
   {:else if choice.kind === "line" && choice.texts}
     {const size = $derived(choice.texts.size)}
     <span class="ui-divider"></span>

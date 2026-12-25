@@ -63,7 +63,7 @@
       "needs": {"points": "points", "color": "colour line", "width": "above 0"},
       "can": {"highlight": "on"},
       "defaults": {"color": "black", "width": 3},
-      "highlightDefaults": {"color": "yellow", "width": 24}
+      "highlightDefaults": {"color": "yellow", "width": 30}
     }
   }
 }

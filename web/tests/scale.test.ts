@@ -128,6 +128,12 @@ describe("limits while scaling", () => {
     expect(one(text(), 0.1).size).toBe(4);
   });
 
+  it("a mark gets wider than any line (highlighter spec)", () => {
+    const pen: Stroke = { id: "s", type: "stroke", points: [0, 0, 9, 0], color: "#000000", width: 30 };
+    expect([2, 10, 0.001].map((by) => one({ ...pen, highlight: true }, by).width)).toEqual([60, 200, 0.5]);
+    expect(one(pen, 2).width).toBe(50);
+  });
+
   it("a value past its limit does not jump to it", () => {
     expect(one(text({ size: 2 }), 0.5).size).toBe(2);
     expect(one(text({ size: 2 }), 1.5).size).toBe(3);
