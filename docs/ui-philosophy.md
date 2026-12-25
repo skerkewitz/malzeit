@@ -222,7 +222,8 @@ the note colours, for shapes, connectors and texts with their other text setting
 long lines of code, only while something selected shows a code block. There a shape's text
 colour, whose first choice is that of the outline, comes first, and its alignment, left or centre, stands between the text size and the text fit.
 A text's width, a number with a button that takes it away, stands below the font. It is mostly set
-by dragging a side of the text, so the quick bar does not have it.
+by dragging a side of the text, so the quick bar does not have it. The weight and the letter spacing of texts and shapes stand between the font and that width.
+Both are set now and then, for a title, so the quick bar does not have them either.
 
 **The inspector's settings stand in sections by what they are about.** The sections keep one order for every
 selection and every tool, so that a setting is always looked for in the same place:
@@ -232,7 +233,7 @@ selection and every tool, so that a setting is always looked for in the same pla
 | Shape | The kinds of shapes, the corners |
 | Fill | The fill, or a note's colour |
 | Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads, and under the heads of an end that sticks whether it stops at the edge or at its place |
-| Text | Colour, size, font, the width of texts, alignment, fit, Markdown or plain, long lines of code |
+| Text | Colour, size, font, weight, letter spacing, the width of texts, alignment, fit, Markdown or plain, long lines of code |
 
 Above the sections stand the position and size. They belong to no section and do not collapse. X and Y of what is in a frame count from the frame, which
 a light tint shows, as a number alone would not say it, and the tooltip names the frame. A value that cannot be typed, such as the place of

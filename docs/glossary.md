@@ -120,6 +120,8 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | corner radius | How round a rectangle's corners are. "Corners" as a label | `radius` |
 | corner | Of a polygon: a point that was clicked | `PolygonCorner` |
 | text fit | What happens when a shape's text is too long: shrink, grow or overflow | `TextFit` |
+| weight | How thick the letters of a text or of the text in a shape are: Regular, Medium or Semibold. Bold is not one of them: it belongs to words, through Markdown | `TextWeight` |
+| letter spacing | The room between the letters of a text or of the text in a shape, in percent of the text size. "Spacing" as a label | `letterSpacing` |
 | style | Colours, widths, fonts and the like, as taken along by Copy style | |
 | look | How a whole Mermaid diagram is coloured: Board, Mermaid or Plain | |
 | mode | How a picture sits in its image: fill, fit or crop | `ImageFit` |

@@ -26,7 +26,7 @@ certain.
 | Next shape from the selected one | Yes, dots around it | Yes | Yes, with Ctrl and an arrow key | Yes: connect dots around a shape or note, a click for a connected copy, a drag to another object or a menu of what to add, also while writing; no key for it |
 | Text that wraps at a width | Yes | Yes | Yes | Yes: a text without a width is as wide as its longest line; dragging a side gives it one (ADR-6J0Y5C5V) |
 | Text sizes | Yes | Yes, five or a typed number | Yes, four | Yes: 16, 24, 36, 64 and 96, or any typed from 4 to 400, for texts, shapes and connectors |
-| Fonts | Yes, many | Yes, a few | Yes, a few, hand-drawn ones among them | Yes, four that come with malzeit: sans, serif, mono and handwritten; also Greek and Cyrillic. No fonts of one's own |
+| Fonts | Yes, many | Yes, a few | Yes, a few, hand-drawn ones among them | Yes, four that come with malzeit: sans, serif, mono and handwritten; also Greek and Cyrillic. Three weights and a letter spacing for texts and shapes (ADR-6J451XDN). No fonts of one's own |
 | Text on connectors | Yes | Yes | Yes | Yes: one on the line, which can be dragged along it, and one at each end; with Markdown. Seven words are offered for a new arrow (ADR-6HXDHHVG) |
 | Bent or curved connectors | Yes | Yes | Yes | Yes: straight, elbow or curved, with nine heads; straight and curved run through control points added by dragging a segment's handle, elbows go round the two objects they connect by themselves, and round other things by dragging their segments |
 | Shape recognition | Yes | Not known | No | **Yes: live, and tidy-up afterwards** |

@@ -411,6 +411,22 @@ test("make the fixtures of this version", async ({ page }) => {
   if (await press(page, "No outline")) await drag(page, [[480, 560], [560, 600]]);
   // And a stroke of the highlighter over its right part, whose tool older versions do not have.
   if (await press(page, "Highlighter")) await drag(page, [[530, 580], [600, 580]]);
+  // And a semibold title with a letter spacing. Only a version that has them shows the field for a selected text.
+  await page.keyboard.press("v");
+  await page.keyboard.press("Escape");
+  await page.mouse.click(650, 635);
+  const letterSpacing = inspector.getByRole("spinbutton", { name: "Letter spacing" });
+  const hasSpacing = await letterSpacing.isVisible();
+  await page.keyboard.press("Escape");
+  if (hasSpacing) {
+    await write(page, "t", 760, 560, "TITLE");
+    await page.keyboard.press("v");
+    await page.mouse.click(770, 575);
+    await press(page, "Semibold weight");
+    await letterSpacing.fill("50");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+  }
   await page.keyboard.press("v");
   // From format 20: the image at an angle. Only a version that has the field shows it for a selected image.
   const picture = (await objects(page)).find((o) => o.type === "image") as { x: number; y: number; w: number; h: number } | undefined;

@@ -133,6 +133,14 @@ class PrepareTest(unittest.TestCase):
         self.assertIn("angle has to be a number from 0 to below 360", self.refused([image], [{"set": "i", "props": {"angle": 360}}]))
         self.assertIn('a shape has no "angle"', self.refused([box("a")], [{"set": "a", "props": {"angle": 90}}]))
 
+    def test_a_weight_and_a_letter_spacing(self):
+        title = {"id": "t", "type": "text", "x": 0, "y": 0, "text": "TITLE"}
+        after, _ = changed([], [{"add": {**title, "weight": "semibold", "letterSpacing": 0.12}}])
+        self.assertEqual((after[0]["weight"], after[0]["letterSpacing"]), ("semibold", 0.12))
+        self.assertIn("weight has to be one of", self.refused([], [{"add": {**title, "weight": 600}}]))
+        self.assertIn("letterSpacing has to be a number from -0.05 to 0.5", self.refused([], [{"add": {**title, "letterSpacing": 12}}]))
+        self.assertIn('a note has no "weight"', self.refused([], [{"add": note("n", weight="medium")}]))
+
     def test_every_mistake_is_told_with_its_place(self):
         text = self.refused([], [{"add": box("a", shape="star")}, {"remove": "nobody"}, {"move": "a"}, 5, {"add": box("a")}])
         for at, part in enumerate(["shape has to be one of rect", "no object", "a patch is", "a patch is", "taken"]):
