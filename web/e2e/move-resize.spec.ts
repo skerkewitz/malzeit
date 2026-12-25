@@ -113,7 +113,8 @@ test("Text keeps its proportions: its size scales", async ({ board, page }) => {
   expect((await board.objects())[0].size as number).toBeCloseTo(48, 0);
   const after = (await board.selectionBox())!;
   expect(after.x2 - after.x1 - 16).toBeCloseTo(2 * width, -1);
-  expect(after.y2 - after.y1 - 16).toBeCloseTo(2 * (before.y2 - before.y1 - 16), -1);
+  // The rotate handle reaches 21.5 pixels above the frame, at any size.
+  expect(after.y2 - after.y1 - 37.5).toBeCloseTo(2 * (before.y2 - before.y1 - 37.5), -1);
 });
 
 test("Longer arrow: the end handle of a selected arrow moves its end, the start stays", async ({ board }) => {

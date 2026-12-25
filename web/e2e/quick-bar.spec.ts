@@ -58,7 +58,8 @@ test.describe("The quick bar at the selection", () => {
     await select(board, 400, 350);
     const b = await box(board.quickBar());
     expect(b.y + b.height).toBeLessThanOrEqual(300);
-    expect(b.y + b.height).toBeGreaterThan(260);
+    // With room for the connect dot and the rotate handle.
+    expect(b.y + b.height).toBeGreaterThan(235);
     expect(Math.abs(b.x + b.width / 2 - 480)).toBeLessThan(2);
   });
 
@@ -68,7 +69,7 @@ test.describe("The quick bar at the selection", () => {
     await select(board, 400, 120);
     const b = await box(board.quickBar());
     expect(b.y).toBeGreaterThanOrEqual(170);
-    expect(b.y).toBeLessThan(210);
+    expect(b.y).toBeLessThan(235);
   });
 
   test("Hidden while moving: no bar during the drag, then above the new place", async ({ board, page }) => {
@@ -84,7 +85,7 @@ test.describe("The quick bar at the selection", () => {
     await board.frame();
     const b = await box(board.quickBar());
     expect(b.y + b.height).toBeLessThanOrEqual(400);
-    expect(b.y + b.height).toBeGreaterThan(360);
+    expect(b.y + b.height).toBeGreaterThan(335);
   });
 
   test("the bar follows the view", { tag: "@regression" }, async ({ board, page }) => {
