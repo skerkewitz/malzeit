@@ -133,24 +133,48 @@ back only its own changes.
 
 ## What malzeit should get
 
-**Next** is the second version. **Later** is wanted, after it. **Unclear** needs an idea of how
+**Next** is the second version. **Planned for 0.14.0** is what that milestone holds. **Later** is wanted, after it. **Unclear** needs an idea of how
 it would work before it can be planned. **Good for now** works, could be better, and waits.
 
 ### Next
 
 Nothing is left: everything planned for the second version is built.
 
+### Planned for 0.14.0
+
+None of this is built yet.
+
+Several rows are for mockups of user interfaces. Most of those will be wireframes, and the upper limit is a screen that looks like
+a finished product (ADR-6J3TZBBB).
+
+| Feature | Notes |
+|---|---|
+| Arcs, rings and pie pieces | One more kind of shape, for the value ring around a knob, gauges, progress rings and pie charts (issue #413). |
+| Flat line ends | A choice between round and flat ends, for arcs and for connectors without a head at that end (issue #414). |
+| Scaling as a picture | Making a selection larger or smaller together with its line widths, text sizes and corners (issue #415). |
+| Opacity for a whole object or group | It fades as one picture, for a part of a user interface that is switched off (issue #416). |
+| Gradients | A linear or radial gradient as a shape's fill (issue #417). |
+| Shadows | A shape that looks raised or sunken (issue #418). |
+| Polygons with curved sides | Corners that the outline runs through as a curve, without Bezier handles (issue #419). |
+| Snapping to equal gaps | While an object is moved near others in a row or column (issue #420). |
+| Letter spacing and more weights | For texts and the text in shapes (issue #421). |
+| Shapes without an outline | "None" beside solid, dashed and dotted (issue #277). |
+| Rotation | Images by 90° and freely (issue #162), then texts and shapes (issue #279). |
+| Search | Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one (issue #83). |
+| Overview map | A small map of the whole board in a corner, showing where the view is, to jump across a large board (issue #87). Came up while trying the interface prototypes. |
+| Highlighter | A broad, see-through stroke to mark text and pictures on the board (issue #348). |
+| Laser pointer | A trail that fades by itself and is never an object on the board (issue #408). |
+| A coding agent knows what is selected | So that "convert this note" works (issue #285). |
+
 ### Later
 
 | Feature | Notes |
 |---|---|
-| Libraries | Shape libraries with wireframe pieces (window, button, input), BPMN and architecture shapes. Could be a killer feature. One mechanism covers all of them, so BPMN does not go into the core. It needs the shapes and grouping of the second version, which are built. |
+| Libraries | Shape libraries with wireframe pieces (window, button, input), BPMN and architecture shapes. Could be a killer feature. One mechanism covers all of them, so BPMN does not go into the core. It needs the shapes and grouping of the second version, which are built. A brainstorm comes first (issue #81). |
 | Formatted text | Markdown in sticky notes, shapes, texts and on connectors is built, with a switch per object between Markdown and plain text, on a text layout of its own (ADR-6HVXRQRS), with code blocks whose long lines wrap or are cut off (ADR-6HZZ24D6), in colours for Gosu, Java, SQL, JSON, JavaScript and TypeScript (ADR-6J02G2WY), with tables as on GitHub (ADR-6J02JGMT), with Ctrl+B, Ctrl+I and Enter in lists to help while writing (ADR-6HVZZK1N). Links open on Ctrl+click, for `http`, `https` and `mailto` addresses only (ADR-6HWPPGJK). A shape's text is centred or aligned left (ADR-6HWXVPPZ). Ctrl+click also ticks a box of a checklist, in notes, shapes, texts (ADR-6HXAY505) and the texts of connectors (ADR-6J37YK5G) alike, and two people can tick different boxes at once (ADR-6HX080GS). Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. |
-| Search | Planned for 0.14.0 (issue #83). Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one. |
 | Comments | Would be nice. People in a call can talk, and a sticky note does much of the job, so it is not urgent. How it should work is open. |
 | Voting, timer, stamps | Nice to have. |
 | Drawing with touch | Fingers pan and zoom, and phones and tablets show a page for looking only (ADR-6J0Z7ER7). Drawing with a pen on a tablet, selecting with a finger and tapping links are left (issue #86). Owners of a tablet will rate it higher. |
-| Overview map | Planned for 0.14.0 (issue #87). A small map of the whole board in a corner, showing where the view is, to jump across a large board. Came up while trying the interface prototypes. |
 | Presentation mode | Came up again while trying the interface prototypes: step through parts of the board full screen. Probably built on frames, which are there now (issue #407). Zen Mode, which hides the controls and makes the board read-only, is built (ADR-6J3F3EKB). |
 | Customisable toolbar | Choosing which tools the toolbar shows and in what order. Came up while trying the interface prototypes; `docs/ui-philosophy.md` says where controls go meanwhile. |
 
@@ -167,7 +191,7 @@ Nothing is left: everything planned for the second version is built.
 | Feature | Notes |
 |---|---|
 | Saving to the file automatically | The browser already keeps the board and brings it back. Writing to the `.malzeit` file needs the File System Access API, which only Chrome and Edge have, and only in a secure context: at `localhost`, not at a colleague's network address. |
-| Components, variants, auto layout | Possibly, but what it would mean for malzeit needs specifying first. |
+| Components, variants, auto layout | Possibly, but what it would mean for malzeit needs specifying first, in a brainstorm (issue #99). |
 
 ### Not planned
 
