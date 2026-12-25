@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barPlace, DOTS_GAP, FIND_SIZE, findPlace, GAP, keepInside, linkLine, lostPlace, MARGIN, NAME_LEAST, NOTICE_LOW, NOTICE_USUAL, noticePlace, popoverPlace, tipPlace, topPlace } from "../src/ui/placement";
+import { barPlace, dockPlace, DOTS_GAP, FIND_SIZE, findPlace, GAP, keepInside, linkLine, lostPlace, MARGIN, middleOf, NAME_LEAST, NOTICE_LOW, NOTICE_USUAL, noticePlace, popoverPlace, tipPlace, topPlace } from "../src/ui/placement";
 
 const area = { w: 960, h: 800 };
 const bands = { top: 60, bottom: 60 };
@@ -220,5 +220,34 @@ describe("What keeps clear of the search panel (page-layout spec)", () => {
     const box = { x: 320, y: 60, w: 300, h: 80 };
     const at = popoverPlace(box, pop, area, bands, 0, null, panel);
     expect(at.x < 312 && at.x + pop.w > 12 && at.y < 90).toBe(false);
+  });
+});
+
+describe("the docked hierarchy panel (page-layout spec, 'What keeps clear of the docked hierarchy panel')", () => {
+  const area = { w: 1000, h: 800 };
+  const dock = dockPlace(area, 56, null);
+  const right = dock.x + dock.w + MARGIN;
+  const bands = { top: 60, bottom: 56 };
+
+  it("ends above the controls at the bottom left, or above the overview map where they would touch", () => {
+    expect(dock.y + dock.h).toBeLessThan(800 - 46);
+    expect(dockPlace({ w: 500, h: 800 }, 56, { x: 256, y: 588, w: 232, h: 158 })).toMatchObject({ y: 56, h: 588 - MARGIN - 56 });
+  });
+
+  it("keeps the quick bar and a popover beside it", () => {
+    const box = { x: 290, y: 300, w: 40, h: 40 };
+    expect(barPlace(box, { w: 300, h: 36 }, area, bands, GAP, null, null, dock).x).toBe(right);
+    const wide = { x: 290, y: 300, w: 600, h: 40 };
+    expect(popoverPlace(wide, { w: 200, h: 100 }, area, bands, 340, null, null, dock).x).toBeGreaterThanOrEqual(right);
+    // Without room beside it they go where they always do.
+    expect(barPlace(box, { w: 900, h: 36 }, area, bands, GAP, null, null, dock)).toEqual(barPlace(box, { w: 900, h: 36 }, area, bands));
+  });
+
+  it("moves what is centred only where the two would touch", () => {
+    expect(middleOf(200, area, dock)).toBe(500);
+    expect(middleOf(600, area, dock) - 300).toBeGreaterThanOrEqual(right);
+    expect(middleOf(600, area, dock) + 300).toBeLessThanOrEqual(1000 - MARGIN);
+    expect(middleOf(900, area, dock)).toBe(500);
+    expect(middleOf(600, area, null)).toBe(500);
   });
 });

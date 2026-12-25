@@ -1,5 +1,6 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
+import { moveInTree, treeOf, type TreeNode, type TreePlace } from "./boardTree";
 import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, framesLeftOut, type ArrangeCommand } from "./arrange";
@@ -325,6 +326,14 @@ export interface Engine {
   writeText(id: string, place?: TextPlace): void;
   /** Selects the objects `ids` that are on the board, alone, with the Select tool. */
   select(ids: string[]): void;
+  /** The board as a tree, front first (hierarchy spec). */
+  tree(): TreeNode[];
+  /** Moves the nodes `ids` of the tree to `to` as one change and selects them, or with `dry` only looks whether that can be.
+   * Gives the reason why it cannot, or null. */
+  moveInTree(ids: string[], to: TreePlace, dry?: boolean): string | null;
+  /** Brings the objects `ids` into view, `left` screen pixels from the left being covered; leaves the view
+   * alone when they are in it. */
+  reveal(ids: string[], left: number): void;
   /** Whether anything not among the objects `ids` is connected to them, so that selectConnected would
    * add it. Searches again only after a change to the board or for other objects. */
   hasConnected(ids: string[]): boolean;
@@ -537,6 +546,9 @@ export interface Engine {
   destroy(): void;
 }
 
+/** What the controls take of the board at the top and bottom, in screen pixels, where reveal() shows something. */
+const REVEAL_TOP = 60;
+const REVEAL_BOTTOM = 56;
 /** The space left around the objects by showAll(), and beside them by showSelection(), in screen pixels. */
 export const SHOW_ALL_MARGIN = 40;
 /** The size of the letters in a diagram as Mermaid draws it. */
@@ -1131,6 +1143,41 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     selection.clear();
     for (const id of ids) if (objectById(id)) selection.add(id);
     context.selectionChanged();
+  }
+
+  /** What the hierarchy panel's drop does (hierarchy spec, "Drag to another frame or group"). */
+  function moveNodes(ids: string[], to: TreePlace, dry = false): string | null {
+    if (gesture.kind !== "none") return "";
+    if (!dry) {
+      tool.finish?.();
+      endEdit();
+    }
+    const result = moveInTree(board.objects, ids, to, measure);
+    if (!result) return null;
+    if ("refused" in result) return result.refused;
+    if (dry) return null;
+    if (tool instanceof SelectTool) tool.endNudge();
+    const own = touchedIds(result.op);
+    applyOp(board.objects, result.op);
+    const op = withUpdate(result.op, followUps(board.objects, own, measure));
+    // The tree said the frame and the place of what it moved; the rest follows as after a drag.
+    record(withUpdate(op, joins(board.objects, op, measure).filter(({ before }) => !own.has(before.id))));
+    select(result.moved);
+    return null;
+  }
+
+  /** Moves the view so that `ids` are beside the controls, and zooms out only as far as that takes. */
+  function reveal(ids: string[], left: number): void {
+    const wanted = new Set(ids);
+    const box = boundsOf(board.objects.filter((o) => wanted.has(o.id)), measure);
+    if (!box) return;
+    const [x, y] = [(box.x - view.x) * view.zoom, (box.y - view.y) * view.zoom];
+    const [w, h] = [box.w * view.zoom, box.h * view.zoom];
+    const [top, bottom] = [REVEAL_TOP, REVEAL_BOTTOM];
+    if (x >= left && y >= top && x + w <= size.width && y + h <= size.height - bottom) return;
+    const [roomW, roomH] = [size.width - left, size.height - top - bottom];
+    const zoom = clampZoom(Math.min(view.zoom, (0.9 * roomW) / w * view.zoom, (0.9 * roomH) / h * view.zoom));
+    setView({ x: box.x + box.w / 2 - (left + roomW / 2) / zoom, y: box.y + box.h / 2 - (top + roomH / 2) / zoom, zoom }, true);
   }
 
   function clearSelection(): void {
@@ -2165,6 +2212,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     showAll,
     showSelection,
+    tree: () => treeOf(board.objects),
+    moveInTree: moveNodes,
+    reveal,
     search,
     showOverview,
     overviewState: () => overview?.state() ?? null,

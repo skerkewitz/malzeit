@@ -49,6 +49,7 @@ certain.
 | Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, to equal gaps in a row or column while moving, and to a grid in three sizes that belongs to the board |
 | Moving with the arrow keys | Yes, further with Shift | Yes, by 1 and with Shift by 10; both can be changed | Not known | Yes: by 1 and with Shift by 10, without snapping; the steps cannot be changed |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
+| The board as a tree | Not known | Yes, in Figma | No | Yes: the hierarchy panel shows what is in which frame and group, front first; a click goes to an object, and dragging changes its frame, group and drawing order. It does not rename, lock or hide |
 | Search on the board | Yes | Yes | Yes | Yes, with Ctrl+F: every text on the board, names of frames and images and Mermaid sources too; it does not replace text |
 | Overview map | Yes | Not known | Yes | Yes: objects small, frames with their names; a click or a drag on it moves the view. Keys show the whole board or the selection |
 | Selection, undo, copy and paste | Yes | Yes | Yes | Yes, with per-person undo in rooms, and a command that selects everything connected to the selection |

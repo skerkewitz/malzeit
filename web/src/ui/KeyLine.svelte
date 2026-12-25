@@ -2,8 +2,8 @@
   // The hint bar at the bottom centre, which names keys and what they do: those of the present action (key-hints
   // spec), and those of the mind map editor. A held key looks pressed.
   import { keepFocus } from "./keepFocus";
-  import { overviewMap, takesPlace } from "./overBoard.svelte";
-  import { hintSpace, type Size } from "./placement";
+  import { hierarchyPanel, overviewMap, takesPlace } from "./overBoard.svelte";
+  import { hintSpace, middleOf, type Size } from "./placement";
 
   let { label, hints, area, solid = false }: {
     label: string;
@@ -16,12 +16,13 @@
 
   let w = $state(0);
   let h = $state(0);
-  const bottom = $derived(hintSpace(w, area, overviewMap.at));
-  takesPlace(() => ({ x: (area.w - w) / 2, y: area.h - bottom - h, w, h }));
+  const middle = $derived(middleOf(w, area, hierarchyPanel.at));
+  const bottom = $derived(hintSpace(w, area, overviewMap.at, middle));
+  takesPlace(() => ({ x: middle - w / 2, y: area.h - bottom - h, w, h }));
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class={["line ui-panel", { solid }]} role="note" aria-label={label} style:bottom="{bottom}px" bind:offsetWidth={w} bind:offsetHeight={h} onmousedown={keepFocus}>
+<div class={["line ui-panel", { solid }]} role="note" aria-label={label} style:left="{middle}px" style:bottom="{bottom}px" bind:offsetWidth={w} bind:offsetHeight={h} onmousedown={keepFocus}>
   {#each hints as { keys, does, held } (keys.join())}
     <span class={{ held }}>{#each keys as key (key)}<kbd>{key}</kbd>{" "}{/each}<span class="does">{does}</span></span>{" "}
   {/each}
@@ -30,7 +31,6 @@
 <style>
   .line {
     position: absolute;
-    left: 50%;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;

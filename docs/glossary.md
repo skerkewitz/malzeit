@@ -13,7 +13,7 @@ The pictures are screenshots labelled in malzeit. `web/e2e/glossary-pictures.spe
 
 With a shape selected:
 
-![The page with a selected shape. Labels name the main menu, the tool selection lock, the toolbar, the inspector and one of its sections, the quick bar, the selection border, a connect dot, a handle, the bottom bar and the overview map.](pictures/page.png)
+![The page with a selected shape. Labels name the main menu, the tool selection lock, the toolbar, the inspector and one of its sections, the quick bar, the selection border, a connect dot, a handle, the bottom bar, the hierarchy panel's button and the overview map.](pictures/page.png)
 
 While an arrow is drawn, just after a file could not be opened:
 
@@ -35,6 +35,7 @@ While an arrow is drawn, just after a file could not be opened:
 | bottom bar | Zen Mode, zoom, the whole board, the selection and the overview map, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte`, `ZenButton.svelte` |
 | overview map | The small picture of the whole board at the bottom right, with the view as a rectangle. Not a mind map, and never just "the map" where that could be meant | `OverviewMap.svelte`, `overview.ts` in the engine |
 | search panel | The small panel below the main menu that finds text on the board, opened with Find on the board | `SearchPanel.svelte`, `boardSearch.ts` in the engine |
+| hierarchy panel | The panel with all frames, groups and objects of the board as a tree, front first, opened with the button on the left edge. It is docked at the left or floating. What it shows is the hierarchy. Not the layers, and not a tree diagram | `HierarchyPanel.svelte`, `boardTree.ts` in the engine |
 | hit | A text on the board that has what is searched for. The present hit is the one the search is at, with the stronger line around it | `Hit` in `search.ts` |
 
 More parts of the page:
@@ -44,7 +45,7 @@ More parts of the page:
 | More menu | The menu behind the three dots of the quick bar, with every action on the selection | |
 | popover | A panel beside the selection that stays open, such as Details and Grids. It can be moved and pinned | |
 | pin | Keeps a quick bar or a popover open for its own objects, whatever is selected later | |
-| grip | The dotted area by which a quick bar or a popover is moved. Not a handle, which belongs to an object | |
+| grip | The dotted area by which a quick bar, a popover or the floating hierarchy panel is moved. Not a handle, which belongs to an object | |
 | source editor | The window in which the Mermaid text of a diagram is written | |
 | mind map editor | Editing a mind map's nodes directly on the board. It has no window | |
 | inspector section | A part of the inspector with a heading, such as Fill, Text or Align. Not a group, which is several objects | `inspectorGroups.svelte.ts` holds those for style |

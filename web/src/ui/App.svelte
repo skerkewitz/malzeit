@@ -63,13 +63,14 @@
   import { loadKeepFirst, loadKeepTool, loadKeyHints, loadOverview, loadSnapToObjects, saveKeepFirst, saveKeepTool, saveKeyHints, saveOverview, saveSnapToObjects } from "./switches";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
   import { bands, overviewMap, searchPanel } from "./overBoard.svelte";
-  import { BANDS, findPlace, mapPlace, MARGIN, ROW_TOP, SECOND_LINE, topPlace } from "./placement";
+  import { BANDS, dockPlace, findPlace, mapPlace, MARGIN, ROW_TOP, SECOND_LINE, topPlace } from "./placement";
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
   import TuningPanel from "./TuningPanel.svelte";
   import { provideLoupe } from "./Loupe.svelte";
   import LostMessage from "./LostMessage.svelte";
   import MainMenu from "./MainMenu.svelte";
+  import HierarchyPanel from "./HierarchyPanel.svelte";
   import SearchPanel from "./SearchPanel.svelte";
   import { nextZoom } from "./zoomSteps";
   import ViewingPage from "./ViewingPage.svelte";
@@ -305,6 +306,8 @@
   let searchField: { focus(): void } | undefined = $state();
   const searchAt = $derived(search && !looking ? findPlace(area, lowered, atTop.x + toolsWidth / 2, { w: rowWidth, h: rowHeight }) : null);
   const mapAt = $derived(overview && !looking && bottomWidth ? mapPlace(area, BOTTOM_LEFT + bottomWidth, Math.max(messageTop, searchAt ? searchAt.y + searchAt.h + MARGIN : 0)) : null);
+  /** Where the hierarchy panel is docked: below the panel of the search, or where that would be. */
+  const dockAt = $derived(dockPlace(area, searchAt ? searchAt.y + searchAt.h + MARGIN : findPlace(area, lowered, atTop.x + toolsWidth / 2, { w: rowWidth, h: rowHeight }).y, mapAt));
   $effect.pre(() => {
     overviewMap.at = mapAt;
     searchPanel.at = searchAt;
@@ -896,6 +899,7 @@
     {:else}
       <QuickBar {engine} state={engineState} width={stageWidth} height={stageHeight} editing={mindmap !== null} away={zen} oneditor={(id) => openEditor(id)} onconvert={convertFlowchart} ontomermaid={convertToMermaid} onmindmap={openMindmap} onexport={openExport} onstyle={onStyle} />
       <ZenButton on={zen} onswitch={switchZen} />
+      <HierarchyPanel {engine} state={engineState} {area} docked={dockAt} away={zen || mindmap !== null} />
     {/if}
     {#if !looking}
       {#if choosingFor}<StyleParts {engine} state={engineState} ids={choosingFor} {area} onclose={() => (choosingFor = null)} />{/if}

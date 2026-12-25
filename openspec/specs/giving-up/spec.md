@@ -159,3 +159,10 @@ Escape SHALL close the search (see `board-search`) with its present hit selected
 #### Scenario: Escape ends what is unfinished first
 - **WHEN** the search is open and the user writes in a note and presses Escape, and then sets two corners of a polygon and presses Escape twice
 - **THEN** the first press ends the writing, the second drops the polygon, and the third closes the search
+
+### Requirement: Giving up a drag in the hierarchy
+Escape during a drag in the hierarchy (see `hierarchy`) SHALL end the drag without a change, and SHALL leave the panel open and the selection as it was.
+
+#### Scenario: Escape while a row is dragged
+- **WHEN** the user drags the row of a note over a frame, presses Escape and releases the button
+- **THEN** the board and the selection are as before, and the hierarchy panel is open

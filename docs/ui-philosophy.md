@@ -15,7 +15,7 @@ about 95% of the time.
 |                   | quick bar           |                    |-----------|
 |                   +---------------------+                    |  style    |
 |                      [ selection ]  [ popover ]              |  details  |
-|                                                              |  room     |
+| [ hierarchy panel, or its button at the edge ]               |  room     |
 |                         [ a notice ]                         |           |
 |                   [ the hint bar ]                           |           |
 | [zen] [- 100% + all sel map] [undo redo]    [ overview map ] |  hint     |
@@ -169,6 +169,12 @@ toolbar, since it is used now and then and its key is known from everywhere. The
 quick bar covers the text and the others in the room see nothing of it. The view stays wherever it can. Escape selects the present hit, so the next key can work on it
 (ADR-6J43QH7Q).
 
+**The hierarchy shows what belongs to what, and is closed until somebody wants it.** A button in the middle of the left edge opens the board as a tree of frames, groups and objects.
+It has no key and is closed on each visit, so that a small sketch stays as simple as it is. The panel is docked at the left, between the menu and the bottom bar, or floats where it is
+put; its switch changes that. A click selects an object and moves the view only when it is not in sight. Dragging changes the frame, the group and the drawing order, the words at the pointer say
+what a drop does or why it cannot be, and what goes into another frame moves there on the board too (ADR-6J5SPK5X). Many loose objects beside frames are one row, and the
+frames around what is in sight stay at the top of the list, so that one always sees where one is.
+
 **Zen Mode leaves only the board.** For showing a board in a call, `Z` or the button in the bottom left corner takes every control away and
 makes the board read-only for this person (ADR-6J3F3EKB). The button that leaves it is at the same place, so a second click undoes the first. It is faint, so
 that it does not disturb what is shown, and says "Leave Zen Mode" with its key once the pointer or the keyboard focus is on it. That stands in the place
@@ -209,7 +215,9 @@ minutes, so unlike a notice it goes back as soon as it can. Presses go through i
 anything. The
 overview map stays in its corner, and the others keep clear of it: the hint bar goes above it where the two would touch, the quick bar goes to its left, a popover above it. The map
 itself goes above the bottom bar where there is no room beside it, and where there is none at all it does not show, and its button says so. The
-search panel goes below the tool option bar where that reaches it, and a quick bar or popover at the selection goes below the panel. A new bar over the board reports its place with `takesPlace` (`overBoard.svelte.ts`), and one more control at the top
+search panel goes below the tool option bar where that reaches it, and a quick bar or popover at the selection goes below the panel. The
+docked hierarchy panel begins below the search panel and ends above the bottom bar, and what is placed at the selection or in the middle goes beside it (`middleOf` in `placement.ts`); the floating one is put
+where the user wants it, so the others may lie over it. A new bar over the board reports its place with `takesPlace` (`overBoard.svelte.ts`), and one more control at the top
 goes into `topPlace` (`placement.ts`).
 
 **Keep the frame quiet.** The board is a light neutral grey and is the page: grey sets it apart from

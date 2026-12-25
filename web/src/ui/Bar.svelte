@@ -23,7 +23,7 @@
   import ScalePopover from "./ScalePopover.svelte";
   import StyleControls from "./StyleControls.svelte";
   import { barStyle } from "./styleChoice";
-  import { bands, overviewMap, searchPanel, takesPlace } from "./overBoard.svelte";
+  import { bands, hierarchyPanel, overviewMap, searchPanel, takesPlace } from "./overBoard.svelte";
   import { coversPage } from "./Popup.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { barPlace, DOTS_GAP, SHAPE_GAP, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
@@ -241,7 +241,7 @@
   let dotted = $derived(live && !locked && objects.length === 1 && (objects[0].type === "shape" || objects[0].type === "note"));
   /** The rotate handle is above the selection too. */
   let handled = $derived(live && info.selection.rotatable);
-  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, bands, handled && dotted ? SHAPE_GAP : dotted || handled ? DOTS_GAP : undefined, overviewMap.at, searchPanel.at) : null);
+  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, bands, handled && dotted ? SHAPE_GAP : dotted || handled ? DOTS_GAP : undefined, overviewMap.at, searchPanel.at, hierarchyPanel.at) : null);
   let bar: Rect | null = $derived.by(() => {
     if (at) return { ...keepInside(at, { w: barW, h: barH }, area), w: barW, h: barH };
     return auto ? { x: auto.x, y: auto.y, w: barW, h: barH } : null;
@@ -268,7 +268,7 @@
     if (!box) return null;
     // Below the objects, or below the bar when that is below them.
     const under = !at && auto?.below ? auto.y + barH : box.y + box.h;
-    return { ...popoverPlace(box, size, area, bands, under, overviewMap.at, searchPanel.at), ...size };
+    return { ...popoverPlace(box, size, area, bands, under, overviewMap.at, searchPanel.at, hierarchyPanel.at), ...size };
   }
 
   // --- the Scale popover ----------------------------------------------------------------------

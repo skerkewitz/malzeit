@@ -95,7 +95,7 @@ function isWithin(held: ReadonlyMap<string, string>, id: string, frame: string):
 
 /** The frame that `unit` belongs to where it is: the topmost its middle is in. A frame goes neither
  * into itself or what it holds, nor into one that is no larger: of two, the larger is around the other. */
-function frameFor({ members, box }: Unit, objects: readonly BoardObject[], held: ReadonlyMap<string, string>): string | undefined {
+export function frameFor({ members, box }: Unit, objects: readonly BoardObject[], held: ReadonlyMap<string, string>): string | undefined {
   const [first] = members;
   const area = isFrame(first) ? first.w * first.h : 0;
   return frameAround(objects, box.x + box.w / 2, box.y + box.h / 2, area, (f) => !isFrame(first) || !isWithin(held, f.id, first.id))?.id;

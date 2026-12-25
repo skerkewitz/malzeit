@@ -3,8 +3,8 @@
   // (board-files and board-storage specs). It goes after a while or with its close button.
   // It keeps off the quick bars and the lines of keys (page-layout spec, "Where a notice shows").
   import { untrack } from "svelte";
-  import { bands, takenPlaces } from "./overBoard.svelte";
-  import { noticePlace, NOTICE_USUAL, type Size } from "./placement";
+  import { bands, hierarchyPanel, takenPlaces } from "./overBoard.svelte";
+  import { middleOf, noticePlace, NOTICE_USUAL, type Size } from "./placement";
   import { tooltip } from "./tooltip.svelte";
 
   let { message, area, ondismiss }: { message: string; /** The size of the board's area. */ area: Size; ondismiss: () => void } = $props();
@@ -19,6 +19,7 @@
   let h = $state(0);
   let space = $state(NOTICE_USUAL);
   let placed: string | null = null;
+  const middle = $derived(middleOf(w, area, hierarchyPanel.at));
 
   $effect(() => {
     // Not laid out yet.
@@ -26,11 +27,11 @@
     // A new message starts at the usual place.
     const now = placed === message ? untrack(() => space) : null;
     placed = message;
-    space = noticePlace({ w, h }, area, bands.top, takenPlaces(), now);
+    space = noticePlace({ w, h }, area, bands.top, takenPlaces(), now, middle);
   });
 </script>
 
-<div class="notice" role="alert" style:bottom="{space}px" bind:offsetWidth={w} bind:offsetHeight={h}>
+<div class="notice" role="alert" style:left="{middle}px" style:bottom="{space}px" bind:offsetWidth={w} bind:offsetHeight={h}>
   <span>{message}</span>
   <button type="button" aria-label="Dismiss" {@attach tooltip(() => ({ label: "Dismiss" }))} onclick={ondismiss}>×</button>
 </div>
@@ -38,7 +39,6 @@
 <style>
   .notice {
     position: absolute;
-    left: 50%;
     transform: translateX(-50%);
     width: max-content;
     box-sizing: border-box;
