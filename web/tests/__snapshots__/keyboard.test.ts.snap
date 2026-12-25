@@ -121,6 +121,12 @@ exports[`the keys of the board, with something selected: false 1`] = `
     "german Ctrl+Meta+KeyZ",
     "german Ctrl+Meta+Shift+KeyY",
   ],
+  "rotate left": [
+    "english Shift+KeyL",
+  ],
+  "rotate right": [
+    "english Shift+KeyR",
+  ],
   "selectAll": [
     "english Meta+KeyA",
     "english Ctrl+KeyA",
@@ -148,7 +154,6 @@ exports[`the keys of the board, with something selected: false 1`] = `
   ],
   "setTool line": [
     "english KeyL",
-    "english Shift+KeyL",
   ],
   "setTool note": [
     "english KeyN",
@@ -164,7 +169,6 @@ exports[`the keys of the board, with something selected: false 1`] = `
   ],
   "setTool shape": [
     "english KeyR",
-    "english Shift+KeyR",
   ],
   "setTool text": [
     "english KeyT",
@@ -319,6 +323,12 @@ exports[`the keys of the board, with something selected: true 1`] = `
     "german Ctrl+Meta+KeyZ",
     "german Ctrl+Meta+Shift+KeyY",
   ],
+  "rotate left": [
+    "english Shift+KeyL",
+  ],
+  "rotate right": [
+    "english Shift+KeyR",
+  ],
   "selectAll": [
     "english Meta+KeyA",
     "english Ctrl+KeyA",
@@ -346,7 +356,6 @@ exports[`the keys of the board, with something selected: true 1`] = `
   ],
   "setTool line": [
     "english KeyL",
-    "english Shift+KeyL",
   ],
   "setTool note": [
     "english KeyN",
@@ -362,7 +371,6 @@ exports[`the keys of the board, with something selected: true 1`] = `
   ],
   "setTool shape": [
     "english KeyR",
-    "english Shift+KeyR",
   ],
   "setTool text": [
     "english KeyT",

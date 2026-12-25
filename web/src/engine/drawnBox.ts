@@ -8,6 +8,7 @@ import { LINE_HEIGHT, type Measure } from "./text";
 import { SHADOW, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { sample, type Seg } from "./path";
 import { bounds } from "./transform";
+import { turnedPoints } from "./turn";
 import type { BoardObject, ImageObject, MermaidObject } from "./types";
 
 /** The part of `box` inside `within`, or null for none. */
@@ -26,6 +27,9 @@ class MeasuringPainter implements Painter {
   private right = -Infinity;
   private bottom = -Infinity;
 
+  /** Where what is drawn turned goes. */
+  private turn: ((points: readonly number[]) => readonly number[]) | null = null;
+
   constructor(private readonly measure: Measure) {}
 
   get box(): Box {
@@ -33,7 +37,8 @@ class MeasuringPainter implements Painter {
   }
 
   /** Takes in the points of a flat list, with `room` around each. */
-  private points(points: readonly number[], room = 0): void {
+  private points(drawn: readonly number[], room = 0): void {
+    const points = this.turn ? this.turn(drawn) : drawn;
     for (let i = 0; i + 1 < points.length; i += 2) {
       this.left = Math.min(this.left, points[i] - room);
       this.right = Math.max(this.right, points[i] + room);
@@ -62,6 +67,12 @@ class MeasuringPainter implements Painter {
 
   multiplied(draw: (painter: Painter) => void): void {
     draw(this);
+  }
+
+  turned(angle: number, about: { x: number; y: number }, draw: (painter: Painter) => void): void {
+    this.turn = (points) => turnedPoints(points, about, angle);
+    draw(this);
+    this.turn = null;
   }
 
   paper(box: Box): void {

@@ -42,9 +42,10 @@ drawn where it should be.
 | develop-329 | the change of issue #329 before its merge into `develop`, 2026-12-24 | 19 | as develop-301, and a frame in the frame "Shapes", brought to the front there |
 | develop-324 | the change of issue #324 before its merge into `develop`, 2026-12-24 | 19 | as develop-338, a text with a width that wraps, a frame in the frame "Shapes", and a polygon with three corners |
 | develop-277 | the change of issue #277 before its merge into `develop`, 2026-12-25 | 20 | as develop-324, the arrows after the curve with plain heads, which new ones no longer take over, and a light green rectangle without an outline |
+| develop-162 | the change of issue #162 before its merge into `develop`, 2026-12-25 | 20 | as develop-324, the image at an angle of 30° |
 | develop-348 | the change of issue #348 before its merge into `develop`, 2026-12-25 | 20 | as develop-277, and a stroke of the highlighter over the right part of the rectangle without an outline |
 
-All but the last twenty, made from 2026-12-21 to 2026-12-25, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
+All but the last twenty-one, made from 2026-12-21 to 2026-12-25, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
 pixel, with the script `make-fixtures.spec.ts` in this folder. It uses only Playwright and the `?test` hook, so it runs
 against old versions as well, and skips what a version does not have (images before 0.2.0, the
 shape chooser before develop, the connector chooser before develop-77), and gives what a later version added in the way that version has it. The picture is 48 × 32 pixels, drawn in the page, so the files

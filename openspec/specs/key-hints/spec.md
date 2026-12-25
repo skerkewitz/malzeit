@@ -83,3 +83,10 @@ touch, the viewing page and Zen Mode (see `page-layout`) SHALL show none.
 #### Scenario: Keys and the viewing page
 - **WHEN** a polygon is being drawn and the browser reports a finger as the main input
 - **THEN** the viewing page shows without the hint bar
+
+### Requirement: The keys while rotating
+While the user rotates something, the hint bar SHALL name Shift for steps of 15° and Escape.
+
+#### Scenario: Rotate an image
+- **WHEN** the user drags the rotate handle of an image
+- **THEN** the hint bar names Shift and Escape, and neither after the release

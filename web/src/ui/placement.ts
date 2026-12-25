@@ -25,7 +25,8 @@ export const BANDS: Bands = { top: 60, bottom: 56 };
 /** The space between the selection and what is placed beside it, and from the board's edges. */
 export const GAP = 12;
 export const MARGIN = 8;
-/** The same beside a shape or note, which has connect dots around it (connect-from-dots spec). */
+/** The same beside a shape or note, which has connect dots around it (connect-from-dots spec), and beside what has a
+ * rotate handle (move-and-resize spec). */
 export const DOTS_GAP = 32;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(value, Math.max(low, high)));

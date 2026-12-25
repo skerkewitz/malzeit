@@ -4,6 +4,7 @@ import { curveSegments, isDot } from "../curve";
 import { kindName } from "../kindNames";
 import type { Painter } from "../painter";
 import { onTenth, pointsOnTenth } from "../strokes";
+import { turnedPoints } from "../turn";
 import type { Stroke } from "../types";
 import { highlightIn, isNumber, lineOf } from "./checks";
 import type { ObjectDefinition } from "./definition";
@@ -23,6 +24,7 @@ export const stroke: ObjectDefinition<Stroke> = {
   halfWidth: (o) => o.width / 2,
   // Kept on the tenth, as strokes are stored (ADR-6HRH9JCS).
   transform: (o, t) => ({ ...o, points: o.points.map((v, i) => onTenth(i % 2 === 0 ? v * t.sx + t.tx : v * t.sy + t.ty)) }),
+  turn: (o, about, by) => ({ ...o, points: turnedPoints(o.points, about, by).map(onTenth) }),
   draw(painter, o) {
     const line = (p: Painter) => {
       if (isDot(o.points)) p.dot(o.points[0], o.points[1], o.width / 2, o.color);

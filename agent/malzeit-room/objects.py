@@ -196,6 +196,7 @@ KINDS: dict[str, tuple[Check, str]] = {
     "from 0": (lambda v: is_number(v) and v >= 0, "a number from 0"),
     "above 0": (lambda v: is_number(v) and v > 0, "a number above 0"),
     "share": (lambda v: between(v, 0, 1), "a number from 0 to 1"),
+    "angle": (lambda v: between(v, 0, 360) and v < 360, "a number from 0 to below 360, in degrees clockwise"),
     "switch": (lambda v: isinstance(v, bool), "true or false"),
     "on": (lambda v: v is True, "true, or null for off"),
     "id": (lambda v: isinstance(v, str) and v != "", "the id of a frame"),
@@ -281,8 +282,35 @@ def with_colours(props: dict[str, Any], kind: Any, highlight: bool = False) -> d
     return out
 
 
+def turned(point: tuple[float, float], about: tuple[float, float], angle: float) -> tuple[float, float]:
+    """`point` turned clockwise by `angle` degrees about `about`, exactly for quarter turns (web/src/engine/turn.ts)."""
+    if angle % 90 == 0:
+        cos, sin = ((1, 0), (0, 1), (-1, 0), (0, -1))[int(angle // 90) % 4]
+    else:
+        cos, sin = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    dx, dy = point[0] - about[0], point[1] - about[1]
+    return about[0] + dx * cos - dy * sin, about[1] + dx * sin + dy * cos
+
+
+def turned_loop(loop: list[tuple[float, float]], obj: dict[str, Any]) -> list[tuple[float, float]]:
+    """`loop`, which belongs to `obj` before it turns, where it is on the board (ADR-6J3VPXSA)."""
+    angle = obj.get("angle", 0)
+    middle = (obj["x"] + obj["w"] / 2, obj["y"] + obj["h"] / 2) if angle else (0, 0)
+    return [turned(p, middle, angle) for p in loop] if angle else loop
+
+
+def box_around(points: list[tuple[float, float]]) -> tuple[float, float, float, float]:
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
+
+
+def corners_of(box: tuple[float, float, float, float]) -> list[tuple[float, float]]:
+    x, y, w, h = box
+    return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+
+
 def box_of(obj: dict[str, Any]) -> tuple[float, float, float, float] | None:
-    """The box of `obj` as x, y, w, h, or None when it has none that can be told. A text's is an
+    """The upright box around `obj` as x, y, w, h, or None when it has none that can be told. A text's is an
     estimate: only a browser measures text."""
     kind = obj.get("type")
     if kind == "text" and has_numbers(obj, "x y size") and isinstance(obj.get("text"), str):
@@ -290,7 +318,8 @@ def box_of(obj: dict[str, Any]) -> tuple[float, float, float, float] | None:
             return None
         return (obj["x"], obj["y"], *text_size(obj))
     if has_numbers(obj, "x y w h"):
-        return obj["x"], obj["y"], obj["w"], obj["h"]
+        box = obj["x"], obj["y"], obj["w"], obj["h"]
+        return box_around(turned_loop(corners_of(box), obj)) if is_number(obj.get("angle")) else box
     points = obj.get("points")
     if kind == "connector" and has_numbers(obj, "x1 y1 x2 y2"):
         points = [obj["x1"], obj["y1"], obj["x2"], obj["y2"]]

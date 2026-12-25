@@ -223,7 +223,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       liveDirty = false;
       prepare(liveCtx);
       previewTool();
-      drawSelection(liveCtx, shownAs ? board.objects.map(shownNow) : board.objects, selection, context.keepFirst() ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom, context.tool().hotHandle?.() ?? null);
+      drawSelection(liveCtx, shownAs ? board.objects.map(shownNow) : board.objects, selection, context.keepFirst() ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom, context.tool().hotHandle?.() ?? null, context.tool().turningFrame?.() ?? null);
       drawPointers();
     }
   }

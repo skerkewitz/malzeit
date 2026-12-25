@@ -28,6 +28,11 @@ export interface ObjectDefinition<T extends BoardObject> {
   /** Its texts as formatted Markdown shows them, without those that show as typed; left out for
    * types whose text is never Markdown. */
   formatted?(o: T, measure: Measure): PlacedText[];
+  /** Whether it keeps how far it is turned as its `angle` (turnable.ts). */
+  angled?: true;
+  /** Turns it clockwise by `by` degrees about `about`: by its angle, or by its points. Left out for what stays
+   * upright (move-and-resize spec, "Rotate by the handle"). */
+  turn?(o: T, about: { x: number; y: number }, by: number): T;
   /** What its colours are: those of lines, with a width; those of paper; or its own, which
    * restyling leaves alone (drawing-style spec, "Style applies to the selection"). */
   look: "line" | "paper" | "own";

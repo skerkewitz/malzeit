@@ -72,6 +72,8 @@ export interface Painter {
   /** What `draw` draws, mixed with what is below it as ink on paper: white takes its colour, and dark stays
    * dark (highlighter spec, "Colours mix as ink"). */
   multiplied(draw: (painter: Painter) => void): void;
+  /** What `draw` draws, turned clockwise by `angle` degrees about `about`. */
+  turned(angle: number, about: { x: number; y: number }, draw: (painter: Painter) => void): void;
   /** A sheet of paper with a soft shadow, which does not show through see-through paper. */
   paper(box: Box, color: string): void;
   text(block: TextBlock): void;

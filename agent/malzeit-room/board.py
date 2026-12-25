@@ -9,13 +9,13 @@ from __future__ import annotations
 import uuid
 from typing import Any, Iterable, NamedTuple
 
-from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, has_numbers, is_number, mistakes, with_colours, with_defaults
+from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, has_numbers, is_number, mistakes, turned, with_colours, with_defaults
 
 Object = dict[str, Any]
 Patch = dict[str, Any]
 Box = tuple[float, float, float, float]
 
-GEOMETRY = ("x", "y", "w", "h", "x1", "y1", "x2", "y2", "start", "end", "size", "points", "corners")
+GEOMETRY = ("x", "y", "w", "h", "angle", "x1", "y1", "x2", "y2", "start", "end", "size", "points", "corners")
 """An object's place and size: one property as far as changes meeting go, as in web/src/engine/patch.ts."""
 PLACE = frozenset(("x", "y", "x1", "y1", "x2", "y2", "points"))
 """What of GEOMETRY is a place on the board. A connector's control points count from its ends (web/src/engine/types.ts)."""
@@ -177,8 +177,13 @@ def side_towards(box: Box, x: float, y: float) -> tuple[float, float]:
 
 
 def _held_box(end: Any, held: dict[str, Object]) -> Box | None:
+    """The box of what `end` sticks to, before that turns."""
     target = held.get(end["id"]) if isinstance(end, dict) and isinstance(end.get("id"), str) else None
-    return box_of(target) if target and target.get("type") not in HOLDS_NO_ENDS and not mistakes(target) else None
+    return box_of({**target, "angle": 0}) if target and target.get("type") not in HOLDS_NO_ENDS and not mistakes(target) else None
+
+
+def _middle(box: Box) -> tuple[float, float]:
+    return box[0] + box[2] / 2, box[1] + box[3] / 2
 
 
 def place_ends(line: Object, held: dict[str, Object]) -> Object:
@@ -190,19 +195,20 @@ def place_ends(line: Object, held: dict[str, Object]) -> Object:
 
     def middle(end: str, x: str, y: str) -> tuple[Any, Any]:
         box = boxes[end]
-        return (box[0] + box[2] / 2, box[1] + box[3] / 2) if box else (line.get(x), line.get(y))
+        return _middle(box) if box else (line.get(x), line.get(y))
 
     facing = {"start": middle("end", "x2", "y2"), "end": middle("start", "x1", "y1")}
     for end, x, y in (("start", "x1", "y1"), ("end", "x2", "y2")):
         box = boxes[end]
         if not box:
             continue
+        angle = held[line[end]["id"]].get("angle", 0)
         if "fx" not in line[end] and "fy" not in line[end] and all(map(is_number, facing[end])):
-            fx, fy = side_towards(box, *facing[end])
+            fx, fy = side_towards(box, *turned(facing[end], _middle(box), -angle))
             line[end] = {**line[end], "fx": fx, "fy": fy}
         fx, fy = line[end].get("fx"), line[end].get("fy")
         if is_number(fx) and is_number(fy):
-            line[x], line[y] = box[0] + fx * box[2], box[1] + fy * box[3]
+            line[x], line[y] = turned((box[0] + fx * box[2], box[1] + fy * box[3]), _middle(box), angle)
     return line
 
 

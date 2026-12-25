@@ -503,6 +503,18 @@ know where a connector ends at such a shape.
 - **WHEN** the agent adds a rectangle with a fill and the outline none
 - **THEN** the people see the fill without a line around it
 
+### Requirement: Rotated images from the tool
+The tool SHALL take an `angle` for an image, a number from 0 to below 360, and refuse any other. What it says about
+the place of a rotated image and about connectors at it SHALL go by how it lies on the board.
+
+#### Scenario: Rotate an image from the tool
+- **WHEN** the agent sets the `angle` of an image on the board to 90
+- **THEN** the image is on its side about the same middle, and arrows stuck to it follow
+
+#### Scenario: An angle that is none
+- **WHEN** the agent sets the `angle` of an image to 360
+- **THEN** nothing changes, and the answer says which angles there are
+
 ### Requirement: Marks from the tool
 The agent SHALL be able to add strokes of the highlighter and to change them, with the names yellow, green, blue, purple,
 pink and orange for the highlighter's colours. Without a colour and a width such a stroke SHALL be yellow and 24 wide.

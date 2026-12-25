@@ -281,7 +281,7 @@ export class Board {
 
   /** The field for the position or the size of the selection, in the inspector (inspector spec, "Position and
    * size"). */
-  placeField(name: "X" | "Y" | "Width" | "Height") {
+  placeField(name: "X" | "Y" | "Width" | "Height" | "Angle") {
     return this.inspector().getByRole("group", { name: "Position and size" }).getByRole("spinbutton", { name, exact: true });
   }
 

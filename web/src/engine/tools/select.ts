@@ -4,33 +4,37 @@ import type { Change, Op } from "../board";
 import { elbowSegmentAt, elbowSegmentLinesUp, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
 import { labelAt, placeToWrite, withTextAt } from "../connectorText";
 import { bindTo, followUps, outlinesIn, withBinding } from "../connectors";
-import { movedBy, scaledBy } from "../dragged";
+import { askewAlone, keepsProportions, movedBy, scaledAlong, scaledBy, turnedBy } from "../dragged";
 import { normaliseBox } from "../geometry";
 import { heldAfter, innerFrames, isFrame, joins, uncovered } from "../frames";
 import { withContents } from "../frameTree";
 import { Groups } from "../groups";
 import { hiddenByFrames } from "../hidden";
 import { hits, insideShape } from "../hit";
-import { definitionOf, keepsRatio } from "../objects";
+import { definitionOf } from "../objects";
 import { onTitle } from "../objects/frame";
 import { checkAt, linkAt } from "../richText";
 import { cornerPoints, MIN_CORNERS, nearestOnOutline, polygonThrough, withCornerAdded } from "../polygon";
+import { canRotate, pivotOf } from "../rotate";
 import { grown } from "../shapes";
 import { textWidthOf, withTextWidth } from "../textObject";
 import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, withGridAround, type Guide, type SnapTargets } from "../snap";
 import { boundsOf, insideBox, insideLoop, pointInLoop, scalingAbout, type Box } from "../transform";
+import { angleOf, middleOf, normalAngle, turnedPlace } from "../turn";
 import type { BoardObject, ConnectorObject, FrameObject, ShapeObject, TextObject, TextPlace } from "../types";
 import { cornerCursor, Cropping, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
 import { dotAt, dotSource, drawPlace, drawPoints, endingAt, endingHints, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
 import { ERASER_REACH } from "./eraser";
-import { connectorHandles, cornersOf, END_REACH, drawHighlight, drawNewCorner, endHandles, frameGap, HANDLE_REACH, MIN_SIZE, polygonHandles, selectedObjects, singleLine, singlePolygon, textSides, widen, type TextSide } from "./handles";
+import { connectorHandles, cornersOf, drawAngle, END_REACH, drawHighlight, drawNewCorner, endHandles, frameCorners, HANDLE_REACH, MIN_SIZE, polygonHandles, ROTATE_REACH, rotateHandle, selectedObjects, selectionBox, selectionFrame, singleLine, singlePolygon, textSides, type Frame, type TextSide } from "./handles";
 import { snapHints, type KeyHint } from "./keyHints";
-import { LOCKED, NEW_CORNER, SELECT_LESS, SELECT_MORE, SLIDE_TEXT } from "./pointers";
+import { LOCKED, NEW_CORNER, ROTATE, SELECT_LESS, SELECT_MORE, SLIDE_TEXT } from "./pointers";
 import { NONE_HELD, placesFreely, type Held, type HeldKeys, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
 
 /** Presses and releases closer than this many screen pixels are clicks. */
 export const CLICK_DISTANCE = 3;
+/** With Shift the selection is rotated in steps of so many degrees. */
+const ROTATE_STEP = 15;
 /** Within this many screen pixels a moved segment of an elbow lines up with a parallel one. */
 const LINE_UP = 6;
 /** Within this many screen pixels of the middle of its line, a dragged text goes there. */
@@ -47,7 +51,12 @@ type Drag =
   | { kind: "move"; start: Point; originals: BoardObject[]; targets: SnapTargets; around: SnapTargets }
   /** The arrow keys move `originals`, the objects of `selected` with what its frames hold, by (dx, dy) so far. */
   | { kind: "nudge"; selected: ReadonlySet<string>; originals: BoardObject[]; dx: number; dy: number }
-  | { kind: "resize"; around: SnapTargets; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; targets: SnapTargets; keepRatio: boolean; shift: boolean; last: Point }
+  /** `askew`: what is resized along its own sides, as it lies at an angle; then `start`, `corner` and `anchor` are
+   * in its terms before it turns. */
+  | { kind: "resize"; askew: (BoardObject & Box) | null; around: SnapTargets; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; targets: SnapTargets; keepRatio: boolean; shift: boolean; last: Point }
+  /** The rotate handle: `frame`, the one around the selection at the press, and all in it turn about `about`, by
+   * `by` degrees so far; nothing changes until the pointer has `moved` past a click. */
+  | { kind: "rotate"; start: Point; about: Point; originals: BoardObject[]; frame: Frame; by: number; moved: boolean }
   /** A side of a text's frame, which sets its width; nothing changes until the pointer has `moved` past
    * a click. */
   | { kind: "side"; start: Point; original: TextObject; side: TextSide; box: Box; targets: SnapTargets; moved: boolean }
@@ -238,6 +247,11 @@ export class SelectTool implements Tool {
         drag.last = p;
         this.resizeTo();
         return;
+      case "rotate":
+        if (!drag.moved && this.distance(drag.start, p) < CLICK_DISTANCE) return;
+        drag.moved = true;
+        this.rotateTo(p, e.shiftKey);
+        return;
       case "end":
         drag.shift = e.shiftKey;
         drag.last = p;
@@ -305,6 +319,7 @@ export class SelectTool implements Tool {
         return;
       case "move":
       case "resize":
+      case "rotate":
         // Cropping is one change, made when it ends.
         if (this.cropping.id === null) this.recordChanges(drag.originals);
         else this.ctx.previewChanged();
@@ -374,7 +389,7 @@ export class SelectTool implements Tool {
     this.landing = new Map();
     this.held = [];
     if (drag.kind === "dot") this.connecting.cancel();
-    else if (drag.kind === "move" || drag.kind === "resize") this.restore(drag.originals);
+    else if (drag.kind === "move" || drag.kind === "resize" || drag.kind === "rotate") this.restore(drag.originals);
     else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "corner" || drag.kind === "label" || drag.kind === "side" || drag.kind === "picture") this.restore([drag.original]);
     this.ctx.previewChanged();
   }
@@ -396,6 +411,12 @@ export class SelectTool implements Tool {
     }
     for (const o of [...this.entered, ...this.held]) drawHighlight(c, o, this.ctx.measure, this.ctx.view().zoom);
     drawGuides(c, this.guides, this.ctx.view().zoom);
+    if (drag.kind === "rotate" && drag.moved) {
+      // Of one object the angle it has, of several how far they were turned.
+      const [only, ...others] = drag.originals;
+      const angle = others.length ? drag.by : normalAngle(angleOf(only) + drag.by);
+      drawAngle(c, rotateHandle(this.turningFrame()!, this.ctx.view().zoom), angle, this.ctx.view().zoom);
+    }
     if (drag.kind !== "box" && drag.kind !== "lasso") return;
     c.save();
     c.strokeStyle = "#1971c2";
@@ -418,6 +439,11 @@ export class SelectTool implements Tool {
   previewObjects(): BoardObject[] {
     const line = this.connecting.line();
     return line ? [line] : [];
+  }
+
+  turningFrame(): Frame | null {
+    const { drag } = this;
+    return drag.kind === "rotate" ? { ...drag.frame, angle: drag.frame.angle + drag.by } : null;
   }
 
   landed(o: BoardObject): BoardObject {
@@ -456,7 +482,9 @@ export class SelectTool implements Tool {
       case "nudge":
         return [{ keys: ["shift"], does: "steps of 10" }];
       case "resize":
-        return [...(drag.keepRatio ? [] : [{ keys: ["shift"], does: "keep the proportions" } satisfies KeyHint]), ...snapHints(drag.around, at)];
+        return [...(drag.keepRatio ? [] : [{ keys: ["shift"], does: "keep the proportions" } satisfies KeyHint]), ...(drag.askew ? [] : snapHints(drag.around, at))];
+      case "rotate":
+        return [{ keys: ["shift"], does: `steps of ${ROTATE_STEP}°` }];
       case "side":
       case "corner":
         return drag.moved ? snapHints(drag.targets, at) : [];
@@ -560,11 +588,13 @@ export class SelectTool implements Tool {
       case "move":
         return "move";
       case "resize":
-        return cornerCursor(drag.corner, drag.anchor);
+        return cornerCursor(drag.corner, drag.anchor, drag.askew ? angleOf(drag.askew) : 0);
+      case "rotate":
+        return ROTATE;
       case "side":
         return "ew-resize";
       case "picture":
-        return drag.corner ? cornerCursor(drag.corner, drag.anchor) : going ? "grabbing" : "grab";
+        return drag.corner ? cornerCursor(drag.corner, drag.anchor, angleOf(drag.original)) : going ? "grabbing" : "grab";
       case "end":
         return "crosshair";
       case "elbow":
@@ -593,9 +623,10 @@ export class SelectTool implements Tool {
     const zoom = this.ctx.view().zoom;
     const nearest = (points: Point[]) => points.reduce<Point | null>((best, q) => (!best || this.distance(p, q) < this.distance(p, best) ? q : best), null);
     if (drag.kind === "resize") {
-      const box = boundsOf(selectedObjects(board.objects, selection), measure);
-      return box && nearest(cornersOf(widen(box, frameGap(board.objects, selection), zoom)));
+      const frame = selectionFrame(board.objects, selection, measure, zoom);
+      return frame && nearest(frameCorners(frame));
     }
+    if (drag.kind === "rotate") return rotateHandle(this.turningFrame() ?? drag.frame, zoom);
     if (drag.kind === "side") return textSides(board.objects, selection, measure, zoom)?.sides[drag.side] ?? null;
     if (drag.kind === "picture") return drag.corner && nearest(this.cropping.corners());
     if (drag.kind === "corner") {
@@ -902,14 +933,19 @@ export class SelectTool implements Tool {
       return (taken as (() => Drag) | null)?.() ?? null;
     }
     const groups = new Groups(board.objects);
-    const box = boundsOf(selectedObjects(board.objects, selection), measure);
-    if (!box || [...selection].some((id) => groups.locked(id))) return null;
+    const box = selectionBox(board.objects, selection, measure);
+    const frame = box && selectionFrame(board.objects, selection, measure, zoom);
+    if (!box || !frame || [...selection].some((id) => groups.locked(id))) return null;
     // The handles sit on the frame; the scaling goes by the objects' own corners, so the
     // corner of the objects follows the pointer.
     const polygon = singlePolygon(board.objects, selection);
     const corner = polygon && this.cornerDrag(p, polygon);
     if (corner) return corner;
-    const handles = cornersOf(widen(box, frameGap(board.objects, selection), zoom));
+    if (canRotate(board.objects, selection) && this.distance(p, rotateHandle(frame, zoom)) <= ROTATE_REACH) {
+      const originals = this.originalsOf(selection);
+      return { kind: "rotate", start: p, about: pivotOf(originals, measure), originals, frame, by: 0, moved: false };
+    }
+    const handles = frameCorners(frame);
     const corners = cornersOf(box);
     // The handles of something tiny reach over all of it: a press nearer to its middle moves it.
     const toMiddle = this.distance(p, { x: box.x + box.w / 2, y: box.y + box.h / 2 });
@@ -919,6 +955,7 @@ export class SelectTool implements Tool {
       const targets = this.targetsFor(originals);
       return {
         kind: "resize",
+        askew: askewAlone(originals),
         around: targets,
         start: p,
         corner: corners[i],
@@ -926,7 +963,7 @@ export class SelectTool implements Tool {
         originals,
         targets,
         // Texts, diagrams and what keeps its proportions keep the selection's (move-and-resize spec).
-        keepRatio: originals.some(keepsRatio),
+        keepRatio: keepsProportions(originals),
         shift,
         last: p,
       };
@@ -1216,7 +1253,9 @@ export class SelectTool implements Tool {
   private resizeTo(): void {
     const drag = this.drag;
     if (drag.kind !== "resize") return;
-    const { corner, anchor, start, last } = drag;
+    const { corner, anchor, askew } = drag;
+    // Along its own sides, so with the pointer in its terms before it turns.
+    const [start, last] = askew ? [drag.start, drag.last].map((p) => turnedPlace(p, middleOf(askew), -angleOf(askew))) : [drag.start, drag.last];
     const zoom = this.ctx.view().zoom;
     const scale = (from: number, to: number, size: number) => {
       if (Math.abs(size) < 1e-9) return 1;
@@ -1227,6 +1266,11 @@ export class SelectTool implements Tool {
     let sy = scale(anchor.y, corner.y + last.y - start.y, corner.y - anchor.y);
     const keepRatio = drag.keepRatio || drag.shift;
     if (keepRatio) sx = sy = Math.max(sx, sy);
+    if (askew) {
+      // None of its sides runs along a line it could snap to.
+      this.put([scaledAlong(askew, scalingAbout(anchor.x, anchor.y, sx, sy), this.ctx.measure)]);
+      return;
+    }
     const at = { x: anchor.x + (corner.x - anchor.x) * sx, y: anchor.y + (corner.y - anchor.y) * sy };
     drag.around = this.aroundFrames(drag.targets, normaliseBox(anchor.x, anchor.y, at.x - anchor.x, at.y - anchor.y), drag.originals, sx * sy);
     if (!this.freely) {
@@ -1242,6 +1286,23 @@ export class SelectTool implements Tool {
     this.put(scaledBy(drag.originals, scalingAbout(anchor.x, anchor.y, sx, sy), this.ctx.measure));
     this.showGuides(drag.originals, drag.around);
     this.showHeld(drag.originals);
+  }
+
+  /** Rotates what `drag` holds so that its handle points to `p`; with `steps` to steps of ROTATE_STEP. */
+  private rotateTo(p: Point, steps: boolean): void {
+    const drag = this.drag;
+    if (drag.kind !== "rotate") return;
+    const { about, start, originals } = drag;
+    // In the middle the pointer has no direction.
+    if (this.distance(p, about) < 1) return;
+    const to = ((Math.atan2(p.y - about.y, p.x - about.x) - Math.atan2(start.y - about.y, start.x - about.x)) * 180) / Math.PI;
+    // The steps are those of the angle of a single object, and of the turn of several.
+    const from = originals.length === 1 ? angleOf(originals[0]) : 0;
+    const step = steps ? ROTATE_STEP : 0.1;
+    const angle = normalAngle(Math.round((from + to) / step) * step);
+    drag.by = normalAngle(angle - from);
+    this.put(turnedBy(originals, about, drag.by));
+    this.showEntered(originals);
   }
 
   /** Moves the side of a text that `drag` holds to the pointer at `p`: the other side stays, and the lines

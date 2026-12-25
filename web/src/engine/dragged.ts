@@ -1,11 +1,13 @@
 // What moving and scaling a selection makes of its objects (move-and-resize spec). A drag with the Select tool
 // and a value typed in the inspector (place.ts) both go through here, so they do the same.
-import { placed } from "./box";
+import { placed, type Box } from "./box";
 import { heldOutside, withBinding } from "./connectors";
+import { definitionOf, keepsRatio } from "./objects";
 import { windowed } from "./objects/image";
 import { grown } from "./shapes";
 import type { Measure } from "./text";
 import { transform, translation, type Transform } from "./transform";
+import { angleOf, changedInOwnTerms, isAskew, middleOf, turnedAgain, upright } from "./turn";
 import type { BoardObject } from "./types";
 
 /** `o` without the bindings to objects that are not in `moving` (connectors spec, "Unstick"). */
@@ -33,6 +35,31 @@ export function scaledBy(originals: readonly BoardObject[], t: Transform, measur
   // A shape that grows stays as tall as its text needs (shape-text spec); a cropped image alone
   // is a window, its picture stays where it is (images spec).
   const alone = originals.length === 1;
-  const resized = (o: BoardObject) => (alone && o.type === "image" && o.fit === "crop" ? windowed(o, placed(o, t)) : transform(o, t));
+  const resized = (o: BoardObject) => (alone && o.type === "image" && o.fit === "crop" ? changedInOwnTerms(o, t, (image, own) => windowed(image, placed(image, own))) : transform(o, t));
   return originals.map((o) => unbindOutside(resized(o), ids)).map((o) => (o.type === "shape" ? grown(o, measure) : o));
+}
+
+/** The only object of a selection, when it is turned so that no side of it is level: it is resized along its own
+ * sides, and everything else within an upright box. */
+export function askewAlone(selected: readonly BoardObject[]): (BoardObject & Box) | null {
+  const [only] = selected;
+  return selected.length === 1 && "w" in only && "h" in only && isAskew(angleOf(only)) ? (only as BoardObject & Box) : null;
+}
+
+/** Whether resizing `selected` keeps its proportions: some in it always do, or one lies at an angle among others,
+ * which would not stay a box otherwise. */
+export function keepsProportions(selected: readonly BoardObject[]): boolean {
+  return selected.some(keepsRatio) || (selected.length > 1 && selected.some((o) => isAskew(angleOf(o))));
+}
+
+/** `o` scaled along its own sides: `t` is in its terms before it turns. */
+export function scaledAlong(o: BoardObject & Box, t: Transform, measure: Measure): BoardObject {
+  const [scaled] = scaledBy([upright(o)], t, measure) as (BoardObject & Box)[];
+  return turnedAgain(scaled, middleOf(o), angleOf(o));
+}
+
+/** `originals`, the objects of a selection that can all turn, turned clockwise by `by` degrees about `about`. */
+export function turnedBy(originals: readonly BoardObject[], about: { x: number; y: number }, by: number): BoardObject[] {
+  const ids = new Set(originals.map((o) => o.id));
+  return originals.map((o) => unbindOutside(definitionOf(o).turn?.(o, about, by) ?? o, ids));
 }

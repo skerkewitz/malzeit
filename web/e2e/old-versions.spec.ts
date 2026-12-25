@@ -125,7 +125,12 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         // is where its crop puts it, from format 12; that point is inside the box on the fixtures.
         const crop = o.crop as { x: number; y: number; w: number; h: number } | undefined;
         const p = crop ? { x: n.x + crop.x, y: n.y + crop.y, w: crop.w, h: crop.h } : n;
-        await expect.poll(async () => board.colorAt(...(await at(p.x + 0.75 * p.w, p.y + 0.75 * p.h)), 0), `image ${o.id}`).toBe("#2f9e44");
+        // From format 20 it can lie at an angle about the middle of its box.
+        const angle = (Number(o.angle ?? 0) * Math.PI) / 180;
+        const [cx, cy] = [n.x + n.w / 2, n.y + n.h / 2];
+        const [dx, dy] = [p.x + 0.75 * p.w - cx, p.y + 0.75 * p.h - cy];
+        const [x, y] = [cx + dx * Math.cos(angle) - dy * Math.sin(angle), cy + dx * Math.sin(angle) + dy * Math.cos(angle)];
+        await expect.poll(async () => board.colorAt(...(await at(x, y)), 0), `image ${o.id}`).toBe("#2f9e44");
         break;
       }
       case "frame":
