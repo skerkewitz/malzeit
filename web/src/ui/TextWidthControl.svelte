@@ -33,7 +33,6 @@
     {@attach tooltip(() => ({ label: "Text width", detail: "Lines wrap here. Dragging a side of the text sets it too" }))}
     min="1"
     max={MAX_TEXT_WIDTH}
-    value={shown}
     placeholder={value === "auto" ? "Auto" : value === null ? "Mixed" : ""}
     {@attach numberField({ shown: () => shown, take: typed })}
   />

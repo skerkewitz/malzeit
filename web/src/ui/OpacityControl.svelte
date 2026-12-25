@@ -140,7 +140,6 @@
     max="100"
     aria-label="Opacity in percent"
     placeholder={percent === null ? "Mixed" : ""}
-    value={percent ?? ""}
     {@attach numberField({ shown: () => String(percent ?? ""), take: typed })}
   /><span class="ui-key">%</span>
 </div>

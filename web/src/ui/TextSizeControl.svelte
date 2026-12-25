@@ -28,7 +28,6 @@
     min={MIN_TEXT_SIZE}
     max={MAX_TEXT_SIZE}
     step="1"
-    value={shown}
     {@attach numberField({ shown: () => shown, take: (size) => onsize(size) })}
   />
 </div>
