@@ -2,12 +2,13 @@
 // kinds).
 import { checkedArc } from "../arc";
 import { colorIn, opacityOf, opaque } from "../color";
-import { around, distanceToBox, distanceToLoop, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
+import { around, boxOf, corners as cornersAround, distanceToBox, distanceToLoop, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
 import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isSeeThrough, isShapeKind, MAX_RADIUS, MAX_TEXT_SIZE, MIN_TEXT_SIZE, outlineOf, outlineWidth, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout, wholePolygon } from "../shapes";
+import { checkedGradient, fillOf } from "../gradient";
 import { isFlat } from "../lineEnds";
 import { readable } from "../markdown";
 import type { Painter } from "../painter";
-import { checkedPolygon } from "../polygon";
+import { checkedPolygon, checkedSmooth, isCurved } from "../polygon";
 import { drawRich, type PlacedText } from "../richText";
 import type { TypedLines } from "../search";
 import { shaded, SHADOW_LENGTH } from "../shadow";
@@ -18,13 +19,19 @@ import { boxIn, cutCodeIn, endsIn, fontIn, isNumber, keptIn, letteredIn, lineOf,
 import { timesWithin, within } from "./lengths";
 import { turnable } from "./turnable";
 
-/** The box of `o` with its text, which may stick out at the top and bottom and, a long word, at the
+/** The box of `o` with the curves of a polygon that run out of it. */
+function formOf(o: ShapeObject): Box {
+  return isCurved(o) ? boxOf([...cornersAround(o), ...shapePolygon(o).outline]) : o;
+}
+
+/** The same with its text, which may stick out at the top and bottom and, a long word, at the
  * side. */
 function withText(o: ShapeObject, text: PlacedText | ShapeTextLayout): Box {
   const [left, w, h] = "layout" in text ? [text.x, text.layout.width, text.layout.height] : [text.area.x, text.area.w, text.lines.length * LINE_HEIGHT * text.size];
-  const x = Math.min(o.x, left);
-  const y = Math.min(o.y, text.top);
-  return { x, y, w: Math.max(o.x + o.w, left + w) - x, h: Math.max(o.y + o.h, text.top + h) - y };
+  const form = formOf(o);
+  const x = Math.min(form.x, left);
+  const y = Math.min(form.y, text.top);
+  return { x, y, w: Math.max(form.x + form.w, left + w) - x, h: Math.max(form.y + form.h, text.top + h) - y };
 }
 
 /** The box around the words of `o`, as they are laid out in it. */
@@ -67,7 +74,7 @@ export const shape = turnable<ShapeObject>({
    * (ADR-6HVT8MTV). Only rectangles draw a radius; one left on another kind, as by a change of
    * kind and a change of radius meeting in a room, is kept and not drawn. So is a meaning whose
    * form the shape does not have; it does not count (`meaningOf`). And so are the corners of a polygon
-   * left on another kind; a polygon without them is none. And so are the angles and the hole of an arc, and its flat
+   * and which of them are smooth, left on another kind; a polygon without them is none. And so are the angles and the hole of an arc, and its flat
    * ends. */
   check(raw) {
     const held = raw.type === "shape" ? raw.shape : raw.type;
@@ -83,13 +90,16 @@ export const shape = turnable<ShapeObject>({
     const shadow = shadowIn(raw);
     if (!line || !box || !kept || !marked || !cut || !font || !lettered || !shadow || !isShapeKind(kind)) return null;
     const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked, ...cut, ...font, ...lettered, ...shadow };
-    const { meaning, fill, outline, text, textColor, textSize, fit, textAlign } = raw;
+    const { meaning, fill, gradient, outline, text, textColor, textSize, fit, textAlign } = raw;
     const radius = old && raw.radius === undefined ? cornerRadius(box.w, box.h) : checkedCorners(raw.radius);
     if (radius === null) return null;
     if (radius !== undefined) shape.radius = radius;
     const corners = checkedPolygon(raw.corners);
     if (corners === null || (kind === "polygon" && !corners)) return null;
     if (corners) shape.corners = corners;
+    const smooth = checkedSmooth(raw.smooth);
+    if (smooth === null) return null;
+    if (smooth) shape.smooth = smooth;
     const arc = checkedArc({ arcStart: raw.arcStart, arcEnd: raw.arcEnd, hole: raw.hole });
     if (!arc) return null;
     Object.assign(shape, arc);
@@ -104,6 +114,11 @@ export const shape = turnable<ShapeObject>({
       const color = colorIn(fill);
       if (!color) return null;
       shape.fill = color;
+    }
+    if (gradient !== undefined) {
+      const checked = checkedGradient(gradient);
+      if (!checked) return null;
+      shape.gradient = checked;
     }
     if (outline !== undefined && outline !== "solid") {
       if (outline !== "dashed" && outline !== "dotted" && outline !== "none") return null;
@@ -160,12 +175,13 @@ export const shape = turnable<ShapeObject>({
     const as = ((o.shape === "rect" && !cornersOf(o).some((r) => r > 0)) || o.shape === "ellipse") && { as: { kind: o.shape, box: { x, y, w, h } } };
     const opacity = opacityOf(o.color);
     const lined = outlineOf(o) !== "none";
+    const fill = fillOf(o);
     // The fill has an opacity of its own, so it is drawn apart where the line's is another, or there is none.
     // A shadow in the shape lies between the two. Without a fill nothing throws one.
     const shadow = isFilled(o) && o.shadow;
-    const apart = (opacity < 1 || !lined || shadow) && o.fill;
-    const filled = () => painter.path(paths.outline, { fill: o.fill!, ...as, ...evenOdd });
-    if (shadow) shaded(painter, { owner: o, segs: paths.outline, evenOdd: o.shape === "polygon", box: { x, y, w, h }, seeThrough: isSeeThrough(o) }, shadow, filled);
+    const apart = (opacity < 1 || !lined || shadow) && fill;
+    const filled = () => painter.path(paths.outline, { fill: fill!, ...as, ...evenOdd });
+    if (shadow) shaded(painter, { owner: o, segs: paths.outline, evenOdd: o.shape === "polygon", box: formOf(o), seeThrough: isSeeThrough(o) }, shadow, filled);
     else if (apart) filled();
     const text = withoutText || !o.text ? null : (shapeFormatted(o, measure) ?? shapeTextLayout(o, measure));
     // A text in a colour of its own has the opacity of that colour, and is drawn after the outline.
@@ -175,8 +191,8 @@ export const shape = turnable<ShapeObject>({
       if (along) painter.faded(opacity, around(withText(o, along), 0), (p) => drawWords(p, o, along, color));
     } else if (opacity < 1 && !along) painter.path([...paths.outline, ...paths.detail], { line: { ...line, color: o.color }, ...(!paths.detail.length && as) });
     else {
-      painter.faded(opacity, around(along ? withText(o, along) : o, o.width), (p) => {
-        p.path(paths.outline, { ...(o.fill && !apart && { fill: o.fill }), line, ...as, ...evenOdd });
+      painter.faded(opacity, around(along ? withText(o, along) : formOf(o), o.width), (p) => {
+        p.path(paths.outline, { ...(fill && !apart && { fill }), line, ...as, ...evenOdd });
         if (paths.detail.length) p.path(paths.detail, { line });
         if (along) drawWords(p, o, along, color);
       });

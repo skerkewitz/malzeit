@@ -48,7 +48,9 @@ drawn where it should be.
 | develop-279 | the change of issue #279 before its merge into `develop`, 2026-12-25 | 20 | as develop-348, the polygon at an angle of 45° and the text that wraps at 270° |
 | develop-421 | the change of issue #421 before its merge into `develop`, 2026-12-25 | 20 | as develop-279, an arc with flat ends, and a semibold title with a letter spacing of 50% |
 | develop-416 | the change of issue #416 before its merge into `develop`, 2026-12-25 | 20 | as develop-279, and an arc with flat ends, the group of the text and the note at 80%, and the rectangle without an outline at 70% |
-| develop-418 | the change of issue #418 before its merge into `develop`, 2026-12-25 | 20 | as develop-279, an arc with flat ends, the title of develop-421, a raised rectangle and one with a custom shadow, both without an outline |
+| develop-418 | the change of issue #418 before its merge into `develop`, 2026-12-25 | 20 | as develop-279, an arc with flat ends, the title of develop-421, a polygon with a smooth corner, a raised rectangle and one with a custom shadow, both without an outline |
+| develop-419 | the change of issue #419 before its merge into `develop`, 2026-12-25 | 20 | as develop-421 and develop-416, and the last corner of the polygon is smooth |
+| develop-417 | the change of issue #417 before its merge into `develop`, 2026-12-25 | 20 | as develop-416, the title of develop-421, a rectangle with a linear gradient and an ellipse with a radial one, both without an outline |
 
 All but the last twenty-six, made from 2026-12-21 to 2026-12-25, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
 pixel, with the script `make-fixtures.spec.ts` in this folder. It uses only Playwright and the `?test` hook, so it runs

@@ -49,6 +49,7 @@ export const ICONS = {
   dashed: "M3 12h4M10 12h4M17 12h4",
   dotted: "M4 12h.01M9.33 12h.01M14.67 12h.01M20 12h.01",
   endsRound: "M21 8H9a4 4 0 0 0 0 8h12",
+  swap: "m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16", // arrow-right-left
   endsFlat: "M21 8H5v8h16",
   raised: "M4 4h16v11H4zM6 19h12",
   sunken: "M3 4h18v16H3zM7 8h10M9 11h6",

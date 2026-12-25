@@ -398,10 +398,13 @@ test("make the fixtures of this version", async ({ page }) => {
   else await page.keyboard.press("Control+z");
   await page.keyboard.press("v");
   await page.keyboard.press("Escape");
-  // From format 19: a polygon with three corners on the grid.
+  // From format 19: a polygon with three corners on the grid. From format 20 Alt makes the last one smooth; before, it did nothing.
   await page.keyboard.press("r");
   if (await press(page, "Polygon")) {
-    for (const [x, y] of [[320, 560], [400, 560], [360, 600]] as const) await page.mouse.click(x, y);
+    for (const [x, y] of [[320, 560], [400, 560]] as const) await page.mouse.click(x, y);
+    await page.keyboard.down("Alt");
+    await page.mouse.click(360, 600);
+    await page.keyboard.up("Alt");
     await page.keyboard.press("Enter");
   }
   // From format 20: a light green rectangle without an outline. The inspector offers None once there is a fill.
@@ -444,6 +447,18 @@ test("make the fixtures of this version", async ({ page }) => {
     await page.keyboard.press("r");
     await press(page, "Custom shadow");
     await drag(page, [[400, 640], [440, 680]]);
+  }
+  // And a rectangle with a linear gradient and an ellipse with a radial one.
+  await page.keyboard.press("r");
+  await page.getByRole("button", { name: "Rectangle", exact: true }).first().click();
+  await press(page, "Light blue");
+  if (await press(page, "Linear fill")) {
+    await drag(page, [[720, 640], [760, 680]]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("r");
+    await press(page, "Radial fill");
+    await page.getByRole("button", { name: "Ellipse", exact: true }).first().click();
+    await drag(page, [[800, 640], [840, 680]]);
   }
   await page.keyboard.press("v");
   // From format 20: the image at an angle, and later the polygon and the text that wraps. Only a version that has the

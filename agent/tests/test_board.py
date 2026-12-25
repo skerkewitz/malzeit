@@ -120,6 +120,12 @@ class PrepareTest(unittest.TestCase):
         self.assertIn("corners is missing", self.refused([], [{"add": {**box("t"), "shape": "polygon"}}]))
         self.assertIn("corners has to be a list of 3 to 100", self.refused([], [{"add": {**triangle, "corners": [[0, 0], [1, 1]]}}]))
 
+    def test_a_polygon_with_smooth_corners(self):
+        drop = {**box("t"), "shape": "polygon", "corners": [[0.5, 0], [1, 1], [0, 1]], "smooth": [1, 2]}
+        board, names = changed([], [{"add": drop}])
+        self.assertEqual(find(board, names["t"])["smooth"], [1, 2])
+        self.assertIn("smooth has to be a list of the places in corners", self.refused([], [{"add": {**drop, "smooth": True}}]))
+
     def test_the_angle_of_an_image_and_what_sticks_to_it(self):
         image = {"id": "i", "type": "image", "x": 0, "y": 0, "w": 200, "h": 100, "picture": "sha256-" + "ab" * 32}
         line = {"id": "l", "type": "connector", "x1": 200, "y1": 50, "x2": 500, "y2": 50, "start": {"id": "i", "fx": 1, "fy": 0.5}, "color": "#1e1e1e", "width": 2}
@@ -330,6 +336,11 @@ class TakingBackTest(unittest.TestCase):
         triangle = {**box("t"), "shape": "polygon", "corners": [[0.5, 0], [1, 1], [0, 1]]}
         asked = [{"set": "t", "props": {"shape": "rect", "corners": None}}]
         self.assertEqual(self.back([triangle], asked, [{"set": "t", "props": {"x": 50}}]), ([{**triangle, "x": 50}], []))
+
+    def test_a_polygon_moved_since_gets_its_smooth_corners_back(self):
+        drop = {**box("t"), "shape": "polygon", "corners": [[0.5, 0], [1, 1], [0, 1]], "smooth": [1, 2]}
+        asked = [{"set": "t", "props": {"shape": "rect", "corners": None, "smooth": None}}]
+        self.assertEqual(self.back([drop], asked, [{"set": "t", "props": {"x": 50}}]), ([{**drop, "x": 50}], []))
 
     def test_a_property_the_agent_added_goes_again(self):
         self.assertEqual(self.back([note("n")], [{"set": "n", "props": {"markdown": True}}]), ([note("n")], []))

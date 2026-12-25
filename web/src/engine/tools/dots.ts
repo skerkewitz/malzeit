@@ -16,7 +16,7 @@ import { drawObject } from "../render";
 import { guidesOfEnd, snapEnd, type Guide, type SnapTargets } from "../snap";
 import { newEndsIn, newFormIn, newTextIn, newTextOn, reconnected, reshaped, type Style } from "../style";
 import type { Measure } from "../text";
-import { bounds, outlinePoints, ownBox, type Box } from "../transform";
+import { bounds, drawnBounds, outlinePoints, ownBox, type Box } from "../transform";
 import { angleOf, boardPlace, middleOf, turnedPlace, upright } from "../turn";
 import type { BoardObject, ConnectorObject, FrameObject, NoteObject, ShapeEntry, ShapeObject, TextObject } from "../types";
 import { SELECTION_COLOR } from "./handles";
@@ -141,7 +141,7 @@ function nearestSpot(ctx: ToolContext, p: Point, without: ReadonlySet<string>, o
   for (let i = objects.length - 1; i >= 0; i--) {
     const o = objects[i];
     if (!isTarget(o) || without.has(o.id)) continue;
-    const b = bounds(o, ctx.measure);
+    const b = drawnBounds(o, ctx.measure);
     // No spot is outside the box, and finding them costs an outline.
     if (p.x < b.x - reach || p.x > b.x + b.w + reach || p.y < b.y - reach || p.y > b.y + b.h + reach) continue;
     for (const spot of spotsOf(o)) {

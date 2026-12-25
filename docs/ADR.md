@@ -105,7 +105,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J0Y2S6V | [The end of a connector can say that it ends at its place inside an object, and Ctrl sets it](adr/6J0Y2S6V-the-end-of-a-connector-can-say-that-it-ends-at-its.md) | Accepted; amends ADR-6HXW913W, ADR-6HY9VH73 | 2026-12-23 |
 | ADR-6J0Y5C5V | [A text has a width only when it is given one, and its height always follows from its lines](adr/6J0Y5C5V-a-text-has-a-width-only-when-it-is-given-one-and.md) | Accepted; amends ADR-6HZZ24D6 | 2026-12-23 |
 | ADR-6J0YKWCT | [A frame can be in a frame, and stands in the drawing order as one thing once somebody gives it a place](adr/6J0YKWCT-a-frame-can-be-in-a-frame-and-stands-in-the.md) | Accepted; amends ADR-6HV1C5HJ, ADR-6HYGENM0 | 2026-12-23 |
-| ADR-6J0Z795P | [A polygon is a kind of shape whose corners are shares of its box](adr/6J0Z795P-a-polygon-is-a-kind-of-shape-whose-corners-are.md) | Accepted; amends ADR-6HPC35GD | 2026-12-23 |
+| ADR-6J0Z795P | [A polygon is a kind of shape whose corners are shares of its box](adr/6J0Z795P-a-polygon-is-a-kind-of-shape-whose-corners-are.md) | Accepted; amends ADR-6HPC35GD; amended by ADR-6J4ZK2WZ | 2026-12-23 |
 | ADR-6J0Z7ER7 | [Touch only moves the view, and where the finger is the main input the page is for looking](adr/6J0Z7ER7-touch-only-moves-the-view-and-where-the-finger-is.md) | Accepted | 2026-12-23 |
 | ADR-6J13PW9N | [The agent's tool works out places in a frame, and a frame it moves takes along what it holds](adr/6J13PW9N-the-agent-s-tool-works-out-places-in-a-frame-and-a.md) | Accepted | 2026-12-24 |
 | ADR-6J145SFH | [The agent's tool estimates how large texts are from a table of character widths and warns only of what is beyond its error](adr/6J145SFH-the-agent-s-tool-estimates-how-large-texts-are.md) | Accepted | 2026-12-24 |
@@ -146,5 +146,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J43QH7Q | [The search goes through every text on the board with each letter, without an index](adr/6J43QH7Q-the-search-goes-through-every-text-on-the-board.md) | Accepted | 2026-12-25 |
 | ADR-6J451XDN | [Weights are words, letter spacing is a share of the text size, and joined scripts have none](adr/6J451XDN-weights-are-words-letter-spacing-is-a-share-of-the.md) | Accepted | 2026-12-25 |
 | ADR-6J4VT1RN | [An object's opacity is its own, a group's is carried by every member](adr/6J4VT1RN-an-object-s-opacity-is-its-own-a-group-s-is.md) | Accepted | 2026-12-25 |
+| ADR-6J4WBMCP | [A gradient goes on from a shape's fill, between two places in shares of its box](adr/6J4WBMCP-a-gradient-goes-on-from-a-shape-s-fill-between-two.md) | Accepted | 2026-12-25 |
 | ADR-6J4X1K7F | [Scaling is a resize that also changes every length, and each type of object lists its lengths](adr/6J4X1K7F-scaling-is-a-resize-that-also-changes-every-length.md) | Accepted | 2026-12-25 |
 | ADR-6J4ZC45P | [A shadow is one of two looks or one of your own, and is drawn from a finished picture per object](adr/6J4ZC45P-a-shadow-is-one-of-two-looks-or-one-of-your-own.md) | Accepted | 2026-12-25 |
+| ADR-6J4ZK2WZ | [The outline of a polygon curves through the corners marked smooth](adr/6J4ZK2WZ-the-outline-of-a-polygon-curves-through-the.md) | Accepted; amends ADR-6J0Z795P | 2026-12-25 |

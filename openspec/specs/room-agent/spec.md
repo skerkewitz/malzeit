@@ -601,3 +601,29 @@ The tool SHALL take a shadow for shapes and images, with the colour of a custom 
 #### Scenario: A shadow that is none
 - **WHEN** the agent adds a shape with a shadow by a name that does not exist
 - **THEN** nothing changes, and the answer says which there are
+
+### Requirement: Smooth corners from the tool
+The tool SHALL take a list `smooth` with the places of a polygon's smooth corners in `corners`, counted from 0 in ascending order, and measure
+texts and warn by the curved outline.
+
+#### Scenario: A drop from the tool
+- **WHEN** the agent adds a polygon with three corners and `smooth` with 1 and 2
+- **THEN** the board shows a drop with a sharp tip
+
+#### Scenario: Smooth corners that are no list of places
+- **WHEN** the agent adds a polygon with `smooth` set to true
+- **THEN** nothing changes, and the answer says what `smooth` can be
+
+
+
+### Requirement: Gradients from the tool
+The tool SHALL take a gradient for the fill of a shape, with the second colour also by its name, and refuse one that malzeit cannot draw with an answer that says what one is.
+A shape with a see-through colour in its gradient SHALL count as see-through in the tool's warnings.
+
+#### Scenario: The agent draws a knob
+- **WHEN** the agent adds a white ellipse with a radial gradient to grey whose centre is up and to the left
+- **THEN** the people see it with that gradient
+
+#### Scenario: A gradient that is none
+- **WHEN** the agent adds a shape with a gradient of a kind that does not exist
+- **THEN** nothing changes, and the answer says which kinds there are

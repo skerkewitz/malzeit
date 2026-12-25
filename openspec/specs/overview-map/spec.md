@@ -71,3 +71,10 @@ The overview map SHALL show shapes and images without their shadows.
 #### Scenario: A raised shape on the map
 - **WHEN** a shape with a wide black shadow is on the board and the overview map is open
 - **THEN** the map shows the shape and nothing black around it
+
+### Requirement: Gradients on the overview map
+The overview map SHALL show the gradients of shapes.
+
+#### Scenario: A gradient on the map
+- **WHEN** a large shape with a gradient from light to dark is on the board and the overview map is open
+- **THEN** the shape is light at the top and dark at the bottom there too

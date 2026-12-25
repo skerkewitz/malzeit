@@ -4,7 +4,7 @@ import type { Change, Op } from "../board";
 import { elbowSegmentAt, elbowSegmentLinesUp, elbowSegmentMoved, elbowTidied, nearestOnLine, sameWay, type ElbowHandle, withPointAdded, withPointMoved, withPointRemoved } from "../connectorPath";
 import { labelAt, placeToWrite, withTextAt } from "../connectorText";
 import { boxOf, corners } from "../box";
-import { bindTo, followUps, outlinesIn, withBinding } from "../connectors";
+import { bindTo, followUps, keptOnOutline, outlinesIn, withBinding } from "../connectors";
 import { askewAlone, type Askew, keepsProportions, movedBy, scaledAlong, scaledBy, turnedBy } from "../dragged";
 import { normaliseBox } from "../geometry";
 import { heldAfter, innerFrames, isFrame, joins, uncovered } from "../frames";
@@ -15,24 +15,25 @@ import { hits, insideShape } from "../hit";
 import { definitionOf } from "../objects";
 import { onTitle } from "../objects/frame";
 import { checkAt, linkAt } from "../richText";
-import { cornerPoints, MIN_CORNERS, nearestOnOutline, polygonThrough, withCornerAdded } from "../polygon";
+import { MIN_CORNERS, withCornerAdded, withCorners, type CornerPoint } from "../polygon";
 import { canRotate, pivotOf } from "../rotate";
 import { scaled, scaledWith, scalesMore } from "../scale";
 import { grown } from "../shapes";
 import { textWidthOf, withTextWidth } from "../textObject";
 import { drawGuides, equalGaps, guidesOf, SNAP_REACH, snapBox, snapCorner, withGridAround, type Guide, type SnapTargets } from "../snap";
 import { degreesAt, onClock, rearced } from "../arc";
-import { boundsOf, insideBox, insideLoop, keptInPlace, ownBox, pointInLoop, scalingAbout, type Box } from "../transform";
+import { boundsOf, insideBox, insideLoop, keptInPlace, ownBox, scalingAbout, type Box } from "../transform";
 import { angleOf, boardPlace, isAskew, isSideways, middleOf, normalAngle, ownPlace, turnedAgain, turnedPlace, turnedPoints, withAngle } from "../turn";
 import type { BoardObject, ConnectorObject, FrameObject, ShapeObject, TextObject, TextPlace } from "../types";
 import { cornerCursor, Cropping, sideCursor, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
 import { dotAt, dotSource, drawPlace, drawPoints, endingAt, endingHints, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
 import { ERASER_REACH } from "./eraser";
+import { drawGradientLine, gradientDragged, gradientEndAt, gradientLine, type GradientEnd, type GradientLine } from "./gradientLine";
 import { arcHandles, type ArcEnd, connectorHandles, cornersOf, drawAngle, END_REACH, drawHighlight, drawNewCorner, endHandles, frameCorners, HANDLE_REACH, MIN_SIZE, polygonHandles, ROTATE_REACH, rotateHandle, selectedObjects, selectionBox, selectionFrame, singleArc, singleLine, singlePolygon, textSides, type Frame, type TextSide } from "./handles";
 import { snapHints, type KeyHint } from "./keyHints";
 import { LOCKED, NEW_CORNER, ROTATE, SELECT_LESS, SELECT_MORE, SLIDE_TEXT } from "./pointers";
-import { NONE_HELD, placesFreely, type Held, type HeldKeys, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
+import { NONE_HELD, placesFreely, type Held, type HeldKeys, type Point, type CornerTarget, type TextTarget, type Tool, type ToolContext } from "./tool";
 
 /** With Shift an end of an arc goes in steps of so many degrees, else in whole ones. */
 const ARC_STEP = 15;
@@ -76,10 +77,13 @@ type Drag =
    * nothing changes until the pointer has `moved` past a click. */
   | { kind: "point"; start: Point; original: ConnectorObject; shaped: ConnectorObject; index: number; grab: Point; adds: boolean; moved: boolean }
   /** The corner `index` of the polygon through `points`, which is `original` or `original` with the
-   * corner just added, all in its terms before it turns; nothing changes until the pointer has `moved` past a click. */
-  | { kind: "corner"; start: Point; original: ShapeObject; points: Point[]; index: number; adds: boolean; moved: boolean; targets: SnapTargets }
+   * corner just added, all in its terms before it turns; nothing changes until the pointer has `moved` past a click. With
+   * Alt a click `switches` the corner between sharp and smooth. */
+  | { kind: "corner"; start: Point; original: ShapeObject; points: CornerPoint[]; index: number; adds: boolean; moved: boolean; switches: boolean; targets: SnapTargets }
   /** The start or the end of an arc, turned about its middle; its angles count from its own top. */
   | { kind: "arc"; start: Point; original: ShapeObject; which: ArcEnd; moved: boolean }
+  /** An end of the gradient of a shape; nothing changes until the pointer has `moved` past a click. */
+  | { kind: "gradient"; start: Point; original: ShapeObject; end: GradientEnd; moved: boolean }
   /** The text on a connector's line, slid along it; `at` is where its middle was (connector-text
    * spec, "Slide the text along the line"). */
   | { kind: "label"; start: Point; original: ConnectorObject; at: Point }
@@ -115,7 +119,7 @@ export class SelectTool implements Tool {
   readonly readsKeys = true;
   private drag: Drag = { kind: "none" };
   private alt = false;
-  /** The last press ticked a box. */
+  /** The last press ticked a box, or switched a corner of a polygon: two in quick succession are two of them. */
   private ticked = false;
   private hovered: string = "default";
   /** The handle under the pointer, and where a drag of the line there would add a corner. */
@@ -189,7 +193,7 @@ export class SelectTool implements Tool {
     const { selection } = this.ctx;
     switch (press.kind) {
       case "handle":
-        this.drag = press.drag;
+        this.drag = press.drag.kind === "corner" ? { ...press.drag, switches: e.altKey && !press.drag.adds } : press.drag;
         return;
       case "target":
         this.drag = { kind: "target", start: p, target: press.target };
@@ -302,6 +306,16 @@ export class SelectTool implements Tool {
         this.put([rearced(drag.original, { [drag.which]: onClock(Math.round(degreesAt(drag.original, ownPlace(p, drag.original)) / step) * step) })]);
         return;
       }
+      case "gradient": {
+        if (!drag.moved && this.distance(drag.start, p) < CLICK_DISTANCE) return;
+        drag.moved = true;
+        const { zoom } = this.ctx.view();
+        const dragged = gradientDragged(drag.original, drag.end, p, e.shiftKey, this.freely ? 0 : SNAP_REACH / zoom, zoom);
+        if (!dragged) return;
+        this.guides = dragged.guides;
+        this.put([dragged.shape], false);
+        return;
+      }
       case "label":
         this.put([withTextAt(drag.original, { x: drag.at.x + p.x - drag.start.x, y: drag.at.y + p.y - drag.start.y }, this.freely ? 0 : MIDDLE_REACH / this.ctx.view().zoom)], false);
         return;
@@ -360,10 +374,17 @@ export class SelectTool implements Tool {
         if (drag.moved) this.finishElbow(drag.original);
         this.recordChanges([drag.original]);
         return;
+      case "corner":
+        if (drag.switches && !drag.moved) {
+          this.ticked = true;
+          this.putPolygon(drag.original, drag.points.map(({ x, y, smooth }, i) => ({ x, y, ...((i === drag.index) !== !!smooth && { smooth: true as const }) })));
+        }
+        this.recordChanges([drag.original]);
+        return;
       case "end":
       case "point":
-      case "corner":
       case "arc":
+      case "gradient":
       case "label":
       case "side":
         this.recordChanges([drag.original]);
@@ -413,7 +434,7 @@ export class SelectTool implements Tool {
     if (drag.kind === "dot") this.connecting.cancel();
     else if (drag.kind === "resize") this.restore(drag.whole);
     else if (drag.kind === "move" || drag.kind === "rotate") this.restore(drag.originals);
-    else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "corner" || drag.kind === "arc" || drag.kind === "label" || drag.kind === "side" || drag.kind === "picture") this.restore([drag.original]);
+    else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "corner" || drag.kind === "arc" || drag.kind === "gradient" || drag.kind === "label" || drag.kind === "side" || drag.kind === "picture") this.restore([drag.original]);
     this.ctx.previewChanged();
   }
 
@@ -427,6 +448,8 @@ export class SelectTool implements Tool {
     this.cropping.draw(c, this.hot);
     if (this.newCorner) drawNewCorner(c, this.newCorner, this.ctx.view().zoom);
     this.connecting.draw(c, this.dotted());
+    const gradient = this.gradient();
+    if (gradient) drawGradientLine(c, gradient, this.hot, this.ctx.view().zoom);
     if (drag.kind === "end" && drag.ending) {
       if (drag.ending.target) drawHighlight(c, drag.ending.target, this.ctx.measure, this.ctx.view().zoom);
       drawPoints(c, drag.ending, this.ctx.measure, this.ctx.view().zoom);
@@ -514,6 +537,11 @@ export class SelectTool implements Tool {
         return drag.moved ? snapHints(drag.targets, at) : [];
       case "arc":
         return [{ keys: ["shift"], does: "steps of 15°" }];
+      case "gradient": {
+        const { original, end } = drag;
+        const steps: KeyHint[] = original.gradient?.kind === "radial" && end === "from" ? [] : [{ keys: ["shift"], does: "steps of 15°" }];
+        return [...steps, { keys: ["ctrl"], does: "snap to nothing" }];
+      }
       case "end":
         return drag.moved ? endingHints(this.ctx, at, () => this.ctx.snapTargets(new Set())) : [];
       case "dot":
@@ -539,12 +567,21 @@ export class SelectTool implements Tool {
   hover(p: Point, held: Held = NONE_HELD): void {
     const press = this.pressAt(p, held);
     // The tooltip says what Ctrl+click does, so it shows without Ctrl.
-    this.ctx.targetHovered(press.kind === "ends" || press.kind === "handle" ? null : this.targetIn(p));
+    this.ctx.targetHovered(press.kind === "ends" || press.kind === "handle" ? this.cornerOf(press) : this.targetIn(p));
     this.connecting.hover(press.kind === "dot" ? press.source : null, p);
     this.hovered = this.cursorOf(press, p);
     const drag = press.kind === "handle" || press.kind === "object" ? press.drag : null;
     const newCorner = press.kind === "object" && drag?.kind === "point" ? nearestOnLine(drag.original, p).at : null;
     this.mark(drag && this.handleOf(drag, p), newCorner);
+  }
+
+  /** The corner of a polygon whose handle a press takes, for its tooltip. */
+  private cornerOf(press: Press): CornerTarget | null {
+    if (press.kind !== "handle" || press.drag.kind !== "corner" || press.drag.adds) return null;
+    const { points, index, original } = press.drag;
+    const { x, y } = boardPlace(points[index], original);
+    const r = HANDLE_REACH / this.ctx.view().zoom;
+    return { kind: "corner", smooth: !!points[index].smooth, removable: points.length > MIN_CORNERS, box: { x: x - r, y: y - r, w: 2 * r, h: 2 * r } };
   }
 
   leave(): void {
@@ -580,7 +617,9 @@ export class SelectTool implements Tool {
     const inText = held.ctrl && !held.shift ? this.targetIn(p) : null;
     if (inText) return { kind: "target", target: inText };
     const handle = this.handleAt(p, held.shift);
-    if (handle) return { kind: "handle", drag: handle };
+    // A curve can bring the handle on it close to a dot; the nearer one is taken.
+    const nearerDot = dot && handle?.kind === "corner" && this.distance(p, dot) < this.distance(p, this.handleOf(handle, p) ?? dot);
+    if (handle && !nearerDot) return { kind: "handle", drag: handle };
     if (source && dot) return { kind: "dot", source, side: dot.side };
     const target = this.objectAt(p);
     const { selection } = this.ctx;
@@ -636,6 +675,7 @@ export class SelectTool implements Tool {
       case "corner":
         return going ? "grabbing" : drag.adds ? NEW_CORNER : "grab";
       case "arc":
+      case "gradient":
         return going ? "grabbing" : "grab";
       case "label":
         return SLIDE_TEXT;
@@ -676,6 +716,7 @@ export class SelectTool implements Tool {
       const arc = singleArc(board.objects, selection);
       return (arc && arcHandles(arc, zoom).find((h) => h.which === drag.which)) ?? null;
     }
+    if (drag.kind === "gradient") return this.gradient()?.shown[drag.end] ?? null;
     const line = singleLine(board.objects, selection);
     if (!line) return null;
     if (drag.kind === "end") return endHandles(line, board.objects, measure, zoom)[drag.which - 1];
@@ -846,6 +887,14 @@ export class SelectTool implements Tool {
     return dotSource(board.objects, editing.size ? editing : selection, this.ctx.view().zoom);
   }
 
+  /** The line of the selected shape's gradient, while nothing else is going on. */
+  private gradient(): GradientLine | null {
+    const { board, selection, editing, measure } = this.ctx;
+    const { kind } = this.drag;
+    if ((kind !== "none" && kind !== "pressed" && kind !== "gradient") || editing.size) return null;
+    return gradientLine(board.objects, selection, measure, this.ctx.view().zoom);
+  }
+
   /** Takes a press at `p` on the dot at `side` of the object `id`, which becomes the only selected
    * one. An open text is closed first, which can change the object. */
   private pressDot(id: string, side: Side, p: Point): void {
@@ -985,12 +1034,15 @@ export class SelectTool implements Tool {
     // corner of the objects follows the pointer.
     const polygon = singlePolygon(board.objects, selection);
     const corner = polygon && this.cornerDrag(p, polygon);
-    if (corner) return corner;
+    const turnsBy = canRotate(board.objects, selection) ? this.distance(p, rotateHandle(frame, zoom)) : Infinity;
+    // A curve can bring the handle on it close to the others; the nearest is taken.
+    const others = Math.min(turnsBy, ...frameCorners(frame).map((h) => this.distance(p, h)));
+    if (corner && this.distance(p, this.handleOf(corner, p) ?? p) <= others) return corner;
     const arc = singleArc(board.objects, selection);
     // The one drawn on top first.
     const end = arc && nearestIn(arcHandles(arc, zoom).reverse(), (h) => this.distance(p, h));
     if (arc && end) return { kind: "arc", start: p, original: arc, which: end.which, moved: false };
-    if (canRotate(board.objects, selection) && this.distance(p, rotateHandle(frame, zoom)) <= ROTATE_REACH) {
+    if (turnsBy <= ROTATE_REACH) {
       const originals = this.originalsOf(selection);
       return { kind: "rotate", start: p, about: pivotOf(originals, measure), originals, frame, by: 0, moved: false };
     }
@@ -1021,6 +1073,11 @@ export class SelectTool implements Tool {
         last: p,
       };
     }
+    if (corner) return corner;
+    // Last, so that it is in the way of no other handle.
+    const gradient = this.gradient();
+    const gradientEnd = gradient && gradientEndAt(gradient, p, zoom);
+    if (gradient && gradientEnd) return { kind: "gradient", start: p, original: gradient.shape, end: gradientEnd, moved: false };
     const side = this.sideAt(p);
     return side && { kind: "side", start: p, original: side.text, side: side.side, box: ownBox(side.text, measure), targets: this.targetsFor([side.text]), moved: false };
   }
@@ -1114,9 +1171,9 @@ export class SelectTool implements Tool {
     const at = <T extends Point>(handles: T[]) => nearestIn(handles, (h) => this.distance(q, h));
     const targets = this.targetsFor([polygon]);
     const corner = at(corners);
-    if (corner) return { kind: "corner", start: p, original: polygon, points: corners, index: corners.indexOf(corner), adds: false, moved: false, targets };
+    if (corner) return { kind: "corner", start: p, original: polygon, points: corners, index: corners.indexOf(corner), adds: false, moved: false, switches: false, targets };
     const side = at(sides);
-    return side && { kind: "corner", start: p, original: polygon, points: withCornerAdded(corners, side.side, { x: side.x, y: side.y }), index: side.side + 1, adds: true, moved: false, targets };
+    return side && { kind: "corner", start: p, original: polygon, points: withCornerAdded(corners, side.side, { x: side.x, y: side.y, ...(side.smooth && { smooth: true as const }) }), index: side.side + 1, adds: true, moved: false, switches: false, targets };
   }
 
   /** Puts the dragged corner where the pointer is at `p`, snapped unless Ctrl is held. */
@@ -1128,30 +1185,20 @@ export class SelectTool implements Tool {
     const at = { x: from.x + p.x - start.x, y: from.y + p.y - start.y };
     const to = this.freely ? at : snapCorner(at, targets, SNAP_REACH / this.ctx.view().zoom);
     const own = ownPlace(to, original);
-    this.putPolygon(original, points.map((q, i) => (i === index ? own : q)));
+    this.putPolygon(original, points.map((q, i) => (i === index ? { ...q, ...own } : q)));
     this.guides = this.freely ? [] : guidesOf({ ...to, w: 0, h: 0 }, targets);
   }
 
   /** Puts `original` with its corners at `points`, places before it turns, in a box that fits them. An end of a connector
    * stuck to it keeps its place on the board, or goes to the outline when it would be outside
    * (move-and-resize spec, "Connectors at a polygon"). */
-  private putPolygon(original: ShapeObject, points: Point[]): void {
+  private putPolygon(original: ShapeObject, points: CornerPoint[]): void {
     const { measure, board } = this.ctx;
-    const polygon = grown(turnedAgain({ ...original, ...polygonThrough(points) }, middleOf(original), angleOf(original)), measure);
-    const outline = cornerPoints(polygon).map((q) => boardPlace(q, polygon));
-    const loop = outline.flatMap((q) => [q.x, q.y]);
+    const polygon = grown(turnedAgain(withCorners(original, points), middleOf(original), angleOf(original)), measure);
     const lines = board.objects.flatMap((now) => {
       const line = this.followed.get(now.id) ?? now;
       if (line.type !== "connector") return [];
-      let next = line;
-      for (const which of ["start", "end"] as const) {
-        const binding = next[which];
-        // An end at the centre stays at the centre.
-        if (binding?.id !== original.id || (binding.fx === 0.5 && binding.fy === 0.5)) continue;
-        const [x, y] = which === "start" ? [next.x1, next.y1] : [next.x2, next.y2];
-        const place = pointInLoop(x, y, loop) ? { x, y } : nearestOnOutline(outline, { x, y });
-        next = withBinding(which === "start" ? { ...next, x1: place.x, y1: place.y } : { ...next, x2: place.x, y2: place.y }, which, bindTo(polygon, place.x, place.y, measure, binding.exact));
-      }
+      const next = keptOnOutline(line, polygon, measure);
       if (next === line) return [];
       this.followed.set(line.id, line);
       return [next];

@@ -161,6 +161,34 @@ test("A pane of glass: a see-through fill looks the same with the shadow around 
   expect((await light(board, [400, 407]))[0]).toBeLessThan(235);
 });
 
+test("the shadow of a curve that runs out of the box of its polygon is whole", { tag: "@regression" }, async ({ board }) => {
+  // The upper side bulges far above the box, which begins at 300.
+  const curved = shape({ shape: "polygon", h: 200, outline: "none", corners: [[0, 0], [1, 0], [0.5, 1]], smooth: [0, 1, 2] });
+  await open(board, { ...curved, shadow: { x: 0, y: -8, blur: 0, color: "#000000" } });
+  const column = Array.from({ length: 100 }, (_, i): [number, number] => [400, 200 + i]);
+  const seen = await light(board, ...column);
+  const top = seen.findIndex((v) => v < 250);
+  // The curve reaches higher than the box, and the shadow by 8 more.
+  const fill = seen.findIndex((v) => v > 150 && v < 250);
+  expect(200 + fill).toBeLessThan(298);
+  expect(fill - top).toBeGreaterThanOrEqual(7);
+  expect(seen[top + 3]).toBeLessThan(20);
+});
+
+test("a gradient to a see-through colour looks the same with the shadow around it, also while it is faded", { tag: "@regression" }, async ({ board }) => {
+  const glass = shape({ outline: "none", gradient: { kind: "linear", from: [0.5, 0], to: [0.5, 1], stops: [[1, "#a5d8ff20"]] } });
+  await open(board, glass, { ...glass, id: "o", x: 600, shadow: wide }, { ...glass, id: "p", y: 600, opacity: 0.5 }, { ...glass, id: "q", x: 600, y: 600, opacity: 0.5, shadow: wide });
+  for (const y of [300, 600]) {
+    const down = [5, 50, 95];
+    const [plain, shaded] = [await light(board, ...down.map((d): [number, number] => [400, y + d])), await light(board, ...down.map((d): [number, number] => [700, y + d]))];
+    // A gradient is dithered, so two places can differ by one step.
+    plain.forEach((v, i) => expect(Math.abs(shaded[i] - v)).toBeLessThanOrEqual(1));
+  }
+  const [full, half] = await light(board, [700, 420], [700, 720]);
+  expect(full).toBeLessThan(20);
+  expect(Math.abs(half - (255 + full) / 2)).toBeLessThan(4);
+});
+
 test("Fade a raised shape: the shadow is half as dark, and the fill as without one", async ({ board }) => {
   await open(board, shape({ outline: "none", opacity: 0.5 }), shape({ id: "o", x: 600, outline: "none", shadow: wide }));
   const [plain] = await light(board, [400, 380]);

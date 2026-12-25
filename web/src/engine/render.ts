@@ -6,7 +6,7 @@ import { drawObjects } from "./fades";
 import { fitInto } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
-import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
+import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type GradientFill, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { tracePath, type Seg } from "./path";
 import type { Caster } from "./shadow";
 import { drawShadows, type ShadowPictures } from "./shadowPictures";
@@ -80,8 +80,11 @@ export class CanvasPainter implements Painter {
     ctx.beginPath();
     tracePath(ctx, segs);
     if (fill) {
-      ctx.fillStyle = fill;
-      ctx.fill(evenOdd ? "evenodd" : "nonzero");
+      const rule = evenOdd ? "evenodd" : "nonzero";
+      if (typeof fill === "string") {
+        ctx.fillStyle = fill;
+        ctx.fill(rule);
+      } else this.fillGradient(fill, rule);
     }
     if (!line) return;
     ctx.lineWidth = line.width;
@@ -91,6 +94,25 @@ export class CanvasPainter implements Painter {
     if (line.dash?.length) ctx.setLineDash(line.dash);
     ctx.stroke();
     if (line.dash?.length) ctx.setLineDash(SOLID);
+  }
+
+  /** Fills the path that is traced. */
+  private fillGradient(fill: GradientFill, rule: CanvasFillRule): void {
+    const { ctx } = this;
+    const paint = fill.kind === "linear" ? ctx.createLinearGradient(fill.from.x, fill.from.y, fill.to.x, fill.to.y) : ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    for (const [at, color] of fill.stops) paint.addColorStop(at, color);
+    ctx.fillStyle = paint;
+    if (fill.kind === "linear") {
+      ctx.fill(rule);
+      return;
+    }
+    // A circle, stretched to the ellipse: the path keeps its place, as it was traced before.
+    const { centre, radii } = fill;
+    ctx.save();
+    ctx.translate(centre.x, centre.y);
+    ctx.scale(radii.x, radii.y);
+    ctx.fill(rule);
+    ctx.restore();
   }
 
   dot(x: number, y: number, radius: number, color: string): void {

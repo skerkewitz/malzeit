@@ -1,8 +1,8 @@
 // Copying and pasting styles from the controls (copy-style spec): the keys, and how an attribute
 // and its values are named in the list of what a paste would change.
-import { kindOfShadow, keyOf, LOOKS, type ShadowLook, type StyleAttribute, type StyleDifference } from "../engine";
+import { kindOfShadow, keyOf, LOOKS, secondOf, type ShadowLook, type StyleAttribute, type StyleDifference } from "../engine";
 import type { Choice } from "./choice";
-import { AS_OUTLINE, colorName, ENDS, fills, FONTS, LINE_END_CHOICES, lineColors, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, SHADOW_CHOICES, shownSpacing, STARTS, SYSTEM_FONT, textColors, WEIGHTS } from "./styleLists";
+import { AS_OUTLINE, colorName, ENDS, FILL_CHOICES, fills, FONTS, LINE_END_CHOICES, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, SHADOW_CHOICES, shownSpacing, STARTS, SYSTEM_FONT, textColors, WEIGHTS } from "./styleLists";
 
 export type StyleAction = "copy" | "paste" | "choose";
 
@@ -21,6 +21,7 @@ const NAMES: Record<StyleAttribute, string> = {
   route: "Route",
   ends: "Line ends",
   fill: "Fill",
+  gradient: "Gradient",
   corners: "Corners",
   shadow: "Shadow",
   textSize: "Text size",
@@ -64,6 +65,8 @@ function shown(name: StyleAttribute, value: StyleDifference["from"]): ShownValue
   if (value === "mixed") return { text: "Mixed" };
   if (value === undefined) return { text: "" };
   if (name === "shadow") return shownShadow(value as ShadowLook | null);
+  if (typeof value === "object" && value !== null && "kind" in value) return { text: nameOf(FILL_CHOICES, value.kind), swatch: secondOf(value) };
+  if (name === "gradient") return { text: nameOf(FILL_CHOICES, "plain") };
   if (typeof value === "object" && value !== null && !("blur" in value)) return { text: new Set(value).size === 1 ? round(value[0]) : value.map(round).join(", ") };
   if (name === "letterSpacing") return { text: `${shownSpacing(Number(value))}%` };
   if (name === "opacity") return { text: `${round(Number(value) * 100)}%` };

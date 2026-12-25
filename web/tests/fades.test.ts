@@ -104,8 +104,8 @@ describe("drawObjects", () => {
     const opacities: number[] = [];
     const painter = { faded: (opacity: number) => opacities.push(opacity) } as unknown as Painter;
     const drawn: BoardObject[] = [];
-    drawObjects(painter, [filled("a", { outline: "none", opacity: 0.5 }), filled("b", { outline: "none", opacity: 0.4, shadow: "raised" })], measure, (_, o) => drawn.push(o));
-    expect([opacities, drawn.map((o) => o.id)]).toEqual([[0.4], ["a"]]);
+    drawObjects(painter, [filled("a", { outline: "none", opacity: 0.5 }), filled("b", { outline: "none", opacity: 0.4, shadow: "raised" }), filled("c", { outline: "none", opacity: 0.3, shadow: "raised", gradient: { kind: "linear", from: [0.5, 0], to: [0.5, 1], stops: [[1, "#0000ff"]] } })], measure, (_, o) => drawn.push(o));
+    expect([opacities, drawn.map((o) => o.id)]).toEqual([[0.4, 0.3], ["a"]]);
   });
 });
 

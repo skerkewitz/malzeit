@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FORMAT_VERSION, readStored } from "../src/engine/format";
 import { LOOKS } from "../src/engine/diagramLooks";
+import { FILL_KINDS } from "../src/engine/gradient";
 import { GRID_ALIGNS } from "../src/engine/layoutGrid";
 import { COLORS, HEAD_SHAPES, HIGHLIGHT_COLORS, LETTER_SPACING, NOTE_COLORS, TEXT_WEIGHTS } from "../src/engine/palette";
 import { isFormMeaning, kindOf, MORE_SHAPES, SHAPE_KINDS, SHAPE_MEANINGS } from "../src/engine/shapes";
@@ -64,6 +65,7 @@ describe("agent/malzeit-room/objects.json", () => {
     expect(sorted(rules.words.meaning)).toEqual(sorted(entries.filter(isFormMeaning)));
     expect(sorted(rules.words.head)).toEqual(sorted(HEAD_SHAPES.map((h) => h.value)));
     expect(sorted(rules.words["grid-align"])).toEqual(sorted(GRID_ALIGNS));
+    expect(sorted(rules.words.gradient)).toEqual(sorted(FILL_KINDS.map((k) => k.value).filter((k) => k !== "plain")));
     expect(sorted(rules.words.look)).toEqual(sorted(LOOKS.map((l) => l.value)));
     expect(rules.words.weight).toEqual(TEXT_WEIGHTS.map((w) => w.value));
     expect([rules.limits["letter-spacing-least"], rules.limits["letter-spacing"]]).toEqual([LETTER_SPACING.min, LETTER_SPACING.max]);
@@ -99,6 +101,7 @@ describe("agent/malzeit-room/objects.json", () => {
     ["radius", "shape", (n) => ({ radius: n })],
     ["shadow-offset", "shape", (n) => ({ shadow: { x: n, y: 0, blur: 0, color: "#1e1e1e" } })],
     ["shadow-blur", "image", (n) => ({ shadow: { x: 0, y: 0, blur: n, color: "#1e1e1e" } })],
+    ["gradient", "shape", (n) => ({ fill: "#a5d8ff", gradient: { kind: "linear", from: [0, 0], to: [0, n], stops: [[1, "#1971c2"]] } })],
     ["polygon", "shape", (n) => ({ shape: "polygon", corners: times(n, () => [0, 0]) })],
   ])("has the app's limit for %s", (limit, type, props) => {
     const most = rules.limits[limit];

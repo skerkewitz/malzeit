@@ -100,6 +100,10 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         if (o.shape === "polygon") {
           const [[fx, fy]] = o.corners as [number, number][];
           expect(await shows(board, await at(n.x + fx * n.w, n.y + fy * n.h), String(o.color)), `${o.shape} ${o.id}`).toBe(true);
+          // From format 20 its last corner can be smooth: the outline there runs outside of where the straight side is.
+          const [lx, ly] = (o.corners as [number, number][]).at(-1)!;
+          const [mx, my] = [n.x + ((fx + lx) / 2) * n.w - 4, n.y + ((fy + ly) / 2) * n.h + 4];
+          expect(await shows(board, await at(mx, my), String(o.color)), `the curve of ${o.id}`).toBe(!!o.smooth);
           break;
         }
         // From format 20 an arc, a line that is open at the bottom of its box.
@@ -112,6 +116,16 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         if (o.shadow) {
           const shade = await board.ink(...(await at(n.x + n.w / 2, n.y + n.h + 5)), 0);
           expect(shade > 10 && shade < 100, `shadow of ${o.id}: ${shade}`).toBe(true);
+        }
+        // From format 20 its fill can be a gradient: here from a light colour to a darker one.
+        if (o.gradient) {
+          const { from, to } = o.gradient as { from: [number, number]; to: [number, number] };
+          const light = async (f: number) => {
+            const [x, y] = await at(n.x + (from[0] + (to[0] - from[0]) * f) * n.w, n.y + (from[1] + (to[1] - from[1]) * f) * n.h);
+            return parseInt((await board.colorAt(x, y, 0)).slice(1, 3), 16);
+          };
+          expect(await light(0.15), `gradient of ${o.id}`).toBeGreaterThan((await light(0.85)) + 25);
+          break;
         }
         // From format 20 it can have no outline: then its fill begins at its edge, with nothing outside it.
         if (o.outline === "none") {

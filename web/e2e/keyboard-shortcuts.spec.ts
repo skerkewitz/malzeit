@@ -125,6 +125,7 @@ test("Look up Alt: what the held keys do, and where the keys of an action show",
   await board.press("?");
   const held = dialog(page).getByRole("region", { name: "While held" });
   await expect(held.locator(".item").filter({ hasText: /^Alt/ })).toContainText("selects with a lasso. At a corner of the selection it scales");
+  await expect(held.locator(".item").filter({ hasText: /^Alt/ })).toContainText("makes a corner of a polygon smooth or sharp");
   await expect(held.locator(".item").filter({ hasText: /^Space/ })).toContainText("moves the view");
   await expect(held).toContainText("the hint bar at the bottom shows the keys that change it");
 });

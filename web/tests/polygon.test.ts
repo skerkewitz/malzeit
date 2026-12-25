@@ -44,9 +44,9 @@ describe("the corners", () => {
 
 describe("the room for text", () => {
   it("is the largest rectangle inside, also beside a notch", () => {
-    expect(roomInside(L)).toEqual({ x: 0, y: 0.5, w: 1, h: 0.5 });
-    expect(roomInside(TRIANGLE)).toEqual({ x: 0.25, y: 0.5, w: 0.5, h: 0.5 });
-    expect(roomInside([[0, 0], [1, 0], [1, 1], [0, 1]])).toEqual({ x: 0, y: 0, w: 1, h: 1 });
+    expect(roomInside({ w: 1, h: 1, corners: L })).toEqual({ x: 0, y: 0.5, w: 1, h: 0.5 });
+    expect(roomInside({ w: 1, h: 1, corners: TRIANGLE })).toEqual({ x: 0.25, y: 0.5, w: 0.5, h: 0.5 });
+    expect(roomInside({ w: 1, h: 1, corners: [[0, 0], [1, 0], [1, 1], [0, 1]] })).toEqual({ x: 0, y: 0, w: 1, h: 1 });
   });
 
   it("lies inside the outline for any polygon", () => {
@@ -60,7 +60,7 @@ describe("the room for text", () => {
         return at(Math.cos((i / n) * 2 * Math.PI) * r, Math.sin((i / n) * 2 * Math.PI) * r);
       });
       const { corners } = polygonThrough(points);
-      const room = roomInside(corners);
+      const room = roomInside({ w: 1, h: 1, corners: corners });
       if (!room) continue;
       const loop = corners.flat();
       for (let i = 0; i <= 20; i++) {
@@ -79,13 +79,13 @@ describe("the room for text", () => {
       return [0.5 + r * Math.cos((i / MAX_CORNERS) * 2 * Math.PI), 0.5 + r * Math.sin((i / MAX_CORNERS) * 2 * Math.PI)];
     });
     const start = performance.now();
-    expect(roomInside(corners)).not.toBeNull();
+    expect(roomInside({ w: 1, h: 1, corners: corners })).not.toBeNull();
     expect(performance.now() - start).toBeLessThan(500);
   });
 
   it("is the whole box where there is none of use", () => {
     const strip: PolygonCorner[] = [[0, 0], [0.05, 0], [1, 1], [0.95, 1]];
-    expect(roomInside(strip)).toBeNull();
+    expect(roomInside({ w: 1, h: 1, corners: strip })).toBeNull();
     expect(textArea(polygon(strip))).toEqual({ x: 8, y: 8, w: 184, h: 184 });
     // Half as wide as the triangle, which is too narrow.
     expect(textArea(polygon(TRIANGLE, { w: 60 }))).toMatchObject({ x: 8, w: 44 });

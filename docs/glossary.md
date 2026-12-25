@@ -124,8 +124,12 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | outline | The line around a shape. Part of the shape, unlike the selection border. A shape with a fill or a text can have none: the outline style None | |
 | corner radius | How round a rectangle's corners are. "Corners" as a label | `radius` |
 | corner | Of a polygon: a point that was clicked | `PolygonCorner` |
+| sharp corner, smooth corner | Of a polygon: at a sharp one two sides meet at an angle, at a smooth one the outline runs through as a curve | `smooth` |
 | arc | A part of an ellipse: a line without a fill, a pie piece with one, and with a hole a ring segment | `arc.ts` |
 | hole | The empty middle of a filled arc, as a share of the radius | |
+| gradient | A fill that goes from the first colour, which is the fill, to a second colour. Linear along a line, or radial from a centre outwards | `gradient.ts` |
+| gradient line | The line on a selected shape that shows where its gradient runs, with a handle at each end | `tools/gradientLine.ts` |
+| reach | How far a radial gradient goes from its centre, as a share of the shape's box | `reachOf` |
 | ends | How a line looks where it has no head: Round or Flat | `LineEnds` |
 | text fit | What happens when a shape's text is too long: shrink, grow or overflow | `TextFit` |
 | weight | How thick the letters of a text or of the text in a shape are: Regular, Medium or Semibold. Bold is not one of them: it belongs to words, through Markdown | `TextWeight` |

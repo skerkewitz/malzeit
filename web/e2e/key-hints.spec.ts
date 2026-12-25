@@ -91,7 +91,7 @@ test("Move and resize: Ctrl while a rectangle moves, Shift, Alt and Ctrl while i
 test("The keys of a polygon: they come with the corners and go when it is given up", async ({ board, page }) => {
   await board.chooseShape("Polygon");
   await board.click(300, 500);
-  await expect(line(page)).toHaveText("Shift steps of 45° Ctrl snap to nothing Backspace Ctrl+Z take back a corner Esc give up");
+  await expect(line(page)).toHaveText("Shift steps of 45° Alt smooth corner Ctrl snap to nothing Backspace Ctrl+Z take back a corner Esc give up");
   await board.click(400, 300);
   await board.click(500, 500);
   await expect(line(page)).toContainText("Enter Double-click finish");

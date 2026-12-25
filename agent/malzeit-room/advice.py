@@ -137,7 +137,13 @@ class _Look:
                 loop = _covered(obj)
                 if loop:
                     self.loops[i] = loop
-                    self.areas.add(i, box_around(loop) if obj["type"] == "text" or obj.get("angle") else (obj["x"], obj["y"], obj["w"], obj["h"]))
+                    box = (obj["x"], obj["y"], obj["w"], obj["h"]) if obj["type"] != "text" else None
+                    if box is None or obj.get("angle"):
+                        box = box_around(loop)
+                    elif obj.get("smooth"):
+                        # Its curves can run out of the box.
+                        box = box_around([*corners_of(box), *loop])
+                    self.areas.add(i, box)
         self.shifts: dict[str, Shift] = {}
         """How far the change moved each object that it did not leave where it was; None for what is new or otherwise
         different. Two that were moved alike, as a frame moves what it holds, are to each other as before."""
@@ -320,7 +326,11 @@ class _Look:
 
 def _is_opaque(obj: Object) -> bool:
     paper = obj["color"] if obj["type"] == "note" else obj.get("fill") if obj["type"] == "shape" else None
-    return paper is not None and (len(paper) == 7 or paper[7:].lower() == "ff")
+    if paper is None:
+        return False
+    # A gradient is as see-through as any of its colours.
+    papers = [paper] + ([color for _, color in obj["gradient"]["stops"]] if obj["type"] == "shape" and "gradient" in obj else [])
+    return all(len(p) == 7 or p[7:].lower() == "ff" for p in papers)
 
 
 def _covered(obj: Object) -> Loop | None:

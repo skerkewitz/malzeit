@@ -9,7 +9,7 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 **State:** prototype. You can draw with a pen, mark text and pictures with a highlighter, point things out with a laser pointer, draw lines, arrows, text and six plain shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud), eight further flowchart shapes such as hexagon, parallelogram and
 trapezoid, seven shapes that say what they stand for (start / end, step,
-decision, person, system, data store, document), polygons with corners you click, arcs, rings and pie pieces, shadows that make a shape look raised or sunken, squares and circles that keep their proportions,
+decision, person, system, data store, document), polygons with sharp and smooth corners you click, arcs, rings and pie pieces, fills that go from one colour to another, shadows that make a shape look raised or sunken, squares and circles that keep their proportions,
 with a fill, a dashed or dotted outline or none, rounded corners of any radius on rectangles, and text inside,
 let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with nine kinds of head and a solid, dashed or dotted line, with round or flat ends, bend them through as many control points as needed and write on them, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
@@ -119,10 +119,12 @@ What shapes mean, in the menu at the top left, explains each of them and the wor
 Insert legend puts a legend of those used on the board below the drawing, for whoever gets the exported
 picture. It is made once: after using another meaning, delete it and insert it again.
 
-To draw any other form with straight sides, choose Polygon under "More shapes" and click where its corners go. A click on
+To draw any other form, choose Polygon under "More shapes" and click where its corners go. A click on
 the first corner, a double-click or Enter closes it. Backspace takes back the last corner, Escape gives the drawing up, and
-Shift keeps a side in steps of 45°. A selected polygon has a handle on each corner to drag it and a small one in the middle of
-each side to add another; a double-click on a corner removes it. Its text goes where there is the most room between
+Shift keeps a side in steps of 45°. With Alt a click sets a smooth corner, which the outline curves through: for waves, drops and
+the area under a curve. A selected polygon has a handle on each corner to drag it and a small one in the middle of
+each side to add another; a double-click on a corner removes it, and Alt+click makes it smooth or sharp. The inspector
+does that for all corners. Its text goes where there is the most room between
 the sides. Polygon also turns a selected shape into one, so that you can move its corners.
 
 Arc, also under "More shapes", draws the line around a knob or a gauge. A selected arc has a handle at its start and one at its end;
@@ -134,6 +136,11 @@ Shadow in the inspector makes shapes and images look raised above the board, as 
 starts from the look it was picked from and shows how far the shadow lies to the right and down, its blur, its colour with an
 opacity, and whether it lies outside or inside. The light comes from above and stays there when the shape is turned. A shape
 without a fill keeps its setting but shows no shadow.
+
+The fill of a shape can be a gradient, which gives a panel, a button or the cap of a knob its light. Pick Linear or Radial under Fill in the inspector, then
+the second colour; the button beside it swaps the two. The selected shape then shows the line of its gradient. Drag its ends on the board to
+set the direction and the length, or the centre and the reach: they snap to the edges and middles of the shape, with Shift to steps of 15° and with
+Ctrl to nothing. The inspector takes the same as numbers. The fill in the quick bar is the first colour, and No fill takes the gradient away.
 
 A rounded box is a rectangle that starts with a corner radius of 16. The radius of selected
 rectangles is in the quick bar as None, Small, Large and Pill, and in the inspector as one number

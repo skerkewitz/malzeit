@@ -9,7 +9,7 @@
   // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
   // quick bar").
   import type { Snippet } from "svelte";
-  import { HIGHLIGHT_COLORS, LETTER_SPACING, MAX_HOLE, MAX_RADIUS, MAX_SHADOW_BLUR, MAX_SHADOW_OFFSET, type ShapeEntry, type ShadowKind, type StyleChanges } from "../engine";
+  import { HIGHLIGHT_COLORS, LETTER_SPACING, MAX_HOLE, MAX_RADIUS, MAX_SHADOW_BLUR, MAX_SHADOW_OFFSET, type GradientChanges, type ShapeEntry, type ShadowKind, type StyleChanges } from "../engine";
   import Button from "./Button.svelte";
   import type { Choice, ChoiceGroup } from "./choice";
   import ChoiceMenu from "./ChoiceMenu.svelte";
@@ -19,6 +19,7 @@
   import FontControl from "./FontControl.svelte";
   import FontMenu from "./FontMenu.svelte";
   import Icon from "./Icon.svelte";
+  import { keyLabel } from "./keys";
   import NumberField from "./NumberField.svelte";
   import type { StyleChoice } from "./styleChoice";
   import StyleGroups from "./StyleGroups.svelte";
@@ -28,7 +29,7 @@
   import TextWidthControl from "./TextWidthControl.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { numberField } from "./typedField";
-  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, highlightColors, KIND_GROUPS, kindIcon, KINDS, LINE_END_CHOICES, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, SHADOW_CHOICES, SHADOW_SIDES, shadowColors, shownSize, STARTS, shownSpacing, SYSTEM_FONT, swatchLook, swatchOf, textColors, WEIGHTS } from "./styleLists";
+  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, FILL_CHOICES, fills, FITS, FONTS, headIcon, highlightColors, KIND_GROUPS, kindIcon, KINDS, LINE_END_CHOICES, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, SHADOW_CHOICES, SHADOW_SIDES, shadowColors, shownSize, STARTS, secondColors, shownSpacing, SYSTEM_FONT, swatchLook, swatchOf, textColors, WEIGHTS } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -65,6 +66,8 @@
 
   const colorChange = (color: string): StyleChanges => (onNotes ? { noteColor: color } : { color });
   const fillChange = (fill: string): StyleChanges => ({ fill: fill === NO_FILL.value ? null : fill });
+  const secondChange = (second: string): StyleChanges => ({ gradient: { second } });
+  const regrade = (gradient: GradientChanges) => onchange({ gradient });
   const textChange = (color: string): StyleChanges => ({ textColor: color === AS_OUTLINE.value ? null : color });
   const shadowChange = (color: string): StyleChanges => ({ shadow: { color } });
   const preview = (change: (value: string) => StyleChanges) => (value: string | null) => onpreview(value === null ? null : change(value));
@@ -81,6 +84,11 @@
   const CODE_LINES: Choice[] = [
     { value: "wrap", name: "Wrap", detail: "Long lines of code go on below" },
     { value: "cut", name: "Cut off", detail: "Long lines of code end at the edge" },
+  ];
+
+  const BENDS: Choice[] = [
+    { value: "sharp", name: "Sharp", detail: `All corners. ${keyLabel("Alt+click")} on a corner switches that one`, spoken: "All corners sharp" },
+    { value: "smooth", name: "Smooth", detail: `The outline curves through all corners. ${keyLabel("Alt+click")} on a corner switches that one`, spoken: "All corners smooth" },
   ];
 
   /** Where the line stops at an object that its start or end sticks to. */
@@ -125,11 +133,21 @@
       { group: "shape", label: "More", control: further },
       ...when(s.arc, (a): StyleRow[] => [{ group: "shape", label: "Angles", control: arcAngles, says: `from ${degrees(a.start)} to ${degrees(a.end)}` }]),
       ...when(s.arc?.hole, (h): StyleRow[] => [{ group: "shape", label: "Hole", control: arcHole, says: h.share === null ? "hole mixed" : `hole ${inPercent(h.share)}%` }]),
+      ...when(s.bends, (b): StyleRow[] => [{ group: "shape", label: "Corners", control: bends, says: `corners ${b.value ?? "mixed"}` }]),
       ...when(s.corners, (c): StyleRow[] => [{ group: "shape", label: "Corners", control: cornerField, says: `corners ${allCorners(c) ?? "mixed"}` }]),
       ...when(s.corners && eachCorner, (): StyleRow[] => [{ group: "shape", label: "", control: cornerFields }]),
     ]),
     ...when(onNotes, (): StyleRow[] => [{ group: "fill", label: "Colour", control: panelColors }]),
-    ...when(shape, (): StyleRow[] => [{ group: "fill", label: "Colour", control: fillColors }]),
+    ...when(shape, (): StyleRow[] => [{ group: "fill", label: "Colour", control: fillColors, brief: fillBrief, says: colorName(shape!.fill) }]),
+    ...when(shape?.gradient, (g): StyleRow[] => [
+      { group: "fill", label: "Kind", control: fillKinds, says: nameOf(FILL_CHOICES, g.kind).toLowerCase() },
+      ...when(g.second, (s): StyleRow[] => [{ group: "fill", label: "Second", control: secondColor, brief: secondBrief, says: `to ${colorName(s.value).toLowerCase()}` }]),
+      ...when(g.linear, (l): StyleRow[] => [{ group: "fill", label: "Angle", control: gradientAngle, says: `angle ${degrees(l.angle)}` }]),
+      ...when(g.radial, (r): StyleRow[] => [
+        { group: "fill", label: "Centre", control: gradientCentre, says: `centre ${r.x ?? "mixed"}, ${r.y ?? "mixed"}` },
+        { group: "fill", label: "Reach", control: gradientReach, says: r.reach === null ? "reach mixed" : `reach ${r.reach}%` },
+      ]),
+    ]),
     ...when(choice.kind === "line" && choice.colors, (): StyleRow[] => [{ group: ofTexts ? "text" : strokes, label: "Colour", control: panelColors, brief: colorBrief, says: colorName(choice.color, choice.highlights ? HIGHLIGHT_COLORS : []) }]),
     ...when(choice.widths, (): StyleRow[] => [{ group: strokes, label: "Width", control: widths, brief: widthBrief, says: `width ${choice.width ?? "mixed"}` }]),
     ...when(shape, (s): StyleRow[] => [{ group: strokes, label: both ? "Outline" : "Style", control: outlines, ...apart(outlineBrief), says: styleSays("outline", nameOf(OUTLINES, s.outline)) }]),
@@ -277,6 +295,8 @@
   <NumberField label="Hole" detail="How much of the radius is empty, in percent" value={inPercent(shape!.arc!.hole!.share)} max={MAX_HOLE * 100} ontake={(percent) => onchange({ hole: percent / 100 })} />
 {/snippet}
 
+{#snippet bends()}<ChoiceRow label="Corners of the polygon" items={BENDS} selected={shape!.bends!.value} onpick={(v) => onchange({ smooth: v === "smooth" })} />{/snippet}
+
 {#snippet cornerField()}
   {const all = $derived(shape?.corners ? allCorners(shape.corners) : null)}
   <div class="corners">
@@ -318,6 +338,28 @@
 
 {#snippet fillColors()}
   <ColorChoice label="Fill" more="More fills" items={fills()} value={shape!.fill} none={NO_FILL} onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} />
+{/snippet}
+
+{#snippet fillBrief()}<span class={["ui-color", swatchLook(shape!.fill)]} style:background={swatchOf(shape!.fill)}></span>{/snippet}
+{#snippet fillKinds()}<ChoiceRow label="Plain or gradient" items={FILL_CHOICES} selected={shape!.gradient.kind} onpick={(kind) => regrade({ kind })} />{/snippet}
+{#snippet secondColor()}
+  <div class="second">
+    <ColorChoice label="Second colour" more="More second colours" items={secondColors()} value={shape!.gradient.second!.value} onpick={(color) => onchange(secondChange(color))} onpreview={preview(secondChange)} />
+    <Button class="ui-icon-btn ui-small" tip={{ label: "Swap the colours" }} icon="swap" iconSize={14} onclick={() => regrade({ swap: true })} />
+  </div>
+{/snippet}
+{#snippet secondBrief()}{const second = $derived(shape!.gradient.second!.value)}<span class={["ui-color", swatchLook(second)]} style:background={swatchOf(second)}></span>{/snippet}
+{#snippet gradientAngle()}
+  <NumberField label="Gradient angle" detail="Where the second colour is, in degrees from the top, clockwise" value={shape!.gradient.linear!.angle} max={360} ontake={(angle) => regrade({ angle })} />
+{/snippet}
+{#snippet gradientCentre()}
+  <div class="pair">
+    <NumberField label="Gradient centre X" detail="In percent of the width, from the left" value={shape!.gradient.radial!.x} min={-200} max={200} ontake={(x) => regrade({ centreX: x / 100 })} />
+    <NumberField label="Gradient centre Y" detail="In percent of the height, from the top" value={shape!.gradient.radial!.y} min={-200} max={200} ontake={(y) => regrade({ centreY: y / 100 })} />
+  </div>
+{/snippet}
+{#snippet gradientReach()}
+  <NumberField label="Gradient reach" detail="In percent of the width and the height: 50 goes from the middle to the edges" value={shape!.gradient.radial!.reach} min={1} max={500} ontake={(reach) => regrade({ reach: reach / 100 })} />
 {/snippet}
 
 {#snippet widths()}<WidthControl value={choice.width} onwidth={(width) => onchange({ width })} onpreview={previewWidth} />{/snippet}
@@ -422,6 +464,22 @@
     align-items: center;
     gap: 4px;
     min-width: 0;
+  }
+
+  .second {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .second > :global(.choice) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .second > :global(button) {
+    flex: none;
   }
 
   .pair {

@@ -6,11 +6,12 @@ import { holeOf, isArcLine, isOpenArc, startOf, sweepOf, toRadians } from "./arc
 import { boxOf, type Box } from "./box";
 import { opacityOf } from "./color";
 import { fontsReady } from "./fontsReady";
+import { gradientOf } from "./gradient";
 import { kindName, type KindName } from "./kindNames";
 import { layoutCache } from "./layoutCache";
 import { formattedText } from "./markdown";
 import { polySegs, sample, type Seg } from "./path";
-import { cornerPoints, PENTAGON, roomInside } from "./polygon";
+import { polygonPath, roomInside } from "./polygon";
 import { layoutRich, type PlacedText } from "./richText";
 import { faceOf, LINE_HEIGHT, measureIn, type Measure } from "./text";
 import { blockHeight, layoutText, type TextLayout } from "./textLayout";
@@ -261,9 +262,10 @@ export function isFilled(o: ShapeObject): boolean {
   return o.fill !== undefined;
 }
 
-/** Whether a filled shape lets something through what it is filled with. */
+/** Whether a filled shape lets something through what it is filled with, in one of its colours. */
 export function isSeeThrough(o: ShapeObject): boolean {
-  return o.fill !== undefined && opacityOf(o.fill) < 1;
+  const colors = [...(o.fill === undefined ? [] : [o.fill]), ...(gradientOf(o)?.stops.map(([, color]) => color) ?? [])];
+  return colors.some((color) => opacityOf(color) < 1);
 }
 
 /** Whether a shape can do without an outline: something else of it is seen. An arc without a fill is nothing but
@@ -297,7 +299,7 @@ export interface ShapePaths {
   detail: Seg[];
 }
 
-type ShapeBox = Pick<ShapeObject, "shape" | "x" | "y" | "w" | "h" | "radius" | "corners" | "fill" | "arcStart" | "arcEnd" | "hole">;
+type ShapeBox = Pick<ShapeObject, "shape" | "x" | "y" | "w" | "h" | "radius" | "corners" | "smooth" | "fill" | "arcStart" | "arcEnd" | "hole">;
 
 /** Appends an arc of the ellipse around (cx, cy) from angle a0 to a1, as cubic curves of at
  * most a quarter turn each; with `move`, starts with a move to its first point. */
@@ -561,7 +563,7 @@ export function shapePaths(o: ShapeBox): ShapePaths {
     case "arc":
       return { outline: arcOutline(o), detail: [] };
     case "polygon":
-      return { outline: polySegs(cornerPoints(o).flatMap((p) => [p.x, p.y]), true), detail: [] };
+      return { outline: polygonPath(o), detail: [] };
     case "flag":
       return { outline: polySegs([x, y, x + w, y, x + w, y + h, x, y + h, x + slant(w, h), cy], true), detail: [] };
     case "double-box": {
@@ -672,7 +674,7 @@ export function textArea(o: ShapeBox): Box {
       break;
     }
     case "polygon": {
-      const room = roomInside(o.corners ?? PENTAGON);
+      const room = roomInside(o);
       const fits = room && room.w * w >= MIN_ROOM + 2 * TEXT_MARGIN;
       area = fits ? { x: x + room.x * w, y: y + room.y * h, w: room.w * w, h: room.h * h } : { x, y, w, h };
       break;

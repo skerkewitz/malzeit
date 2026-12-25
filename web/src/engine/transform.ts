@@ -3,6 +3,7 @@
 // to type is in objects/.
 import { boxOf, corners, pointInLoop, type Box, type Transform } from "./box";
 import { definitionOf } from "./objects";
+import { isCurved } from "./polygon";
 import type { Measure } from "./text";
 import { angleOf, middleOf, turnedAgain } from "./turn";
 import type { BoardObject } from "./types";
@@ -31,6 +32,12 @@ function wholePoints(o: BoardObject, measure: Measure): number[] {
 /** The box `o` takes up, along the centre of its lines. */
 export function bounds(o: BoardObject, measure: Measure): Box {
   return definitionOf(o).bounds(o, measure);
+}
+
+/** The box around all of the outline of `o`: `bounds`, and the curves of a polygon that run out of that. */
+export function drawnBounds(o: BoardObject, measure: Measure): Box {
+  const box = bounds(o, measure);
+  return o.type === "shape" && isCurved(o) ? boxOf([...corners(box), ...wholePoints(o, measure)]) : box;
 }
 
 /** The box of `o` before it turns, which the ends of connectors keep their place in. */
@@ -70,7 +77,7 @@ export function insideBox(o: BoardObject, box: Box, measure: Measure): boolean {
  * upright box around it. */
 export function insideLoop(o: BoardObject, loop: number[], measure: Measure): boolean {
   if (loop.length < 6) return false;
-  const points = angleOf(o) ? corners(bounds(o, measure)) : wholePoints(o, measure);
+  const points = angleOf(o) ? corners(drawnBounds(o, measure)) : wholePoints(o, measure);
   for (let i = 0; i + 1 < points.length; i += 2) {
     if (!pointInLoop(points[i], points[i + 1], loop)) return false;
   }

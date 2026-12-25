@@ -776,8 +776,12 @@
     const stopEditor = created.onOpenDiagramEditor(openDiagram);
     const stopTargets = created.onTargetHover((hover) => {
       if (!hover) return tipAt(null);
-      const key = keyLabel("Ctrl+click");
       const { target } = hover;
+      if (target.kind === "corner") {
+        const detail = [`Makes it ${target.smooth ? "sharp" : "smooth"}`, ...(target.removable ? ["A double-click removes it"] : [])].join(". ");
+        return tipAt(hover.rect, { label: target.smooth ? "Smooth corner" : "Sharp corner", key: keyLabel("Alt+click"), detail });
+      }
+      const key = keyLabel("Ctrl+click");
       tipAt(hover.rect, target.kind === "link" ? { label: "Open link", key, detail: target.href } : { label: target.checked ? "Untick" : "Tick", key });
     });
     const stopHints = created.onKeyHints((next) => (hints = next));

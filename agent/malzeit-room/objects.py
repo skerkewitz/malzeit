@@ -145,6 +145,24 @@ def _is_polygon(v: Any) -> bool:
     return all(isinstance(c, list) and len(c) == 2 and all(between(at, 0, 1) for at in c) for c in v)
 
 
+def _are_smooth(v: Any) -> bool:
+    if not isinstance(v, list) or not all(between(i, 0, LIMITS["polygon"] - 1) and i == int(i) for i in v):
+        return False
+    return all(a < b for a, b in zip(v, v[1:]))
+
+
+def _is_gradient(v: Any) -> bool:
+    if not isinstance(v, dict) or set(v) != {"kind", "from", "to", "stops"} or v["kind"] not in WORDS["gradient"]:
+        return False
+    most = LIMITS["gradient"]
+    if not all(isinstance(at, list) and len(at) == 2 and all(between(share, -most, most) for share in at) for at in (v["from"], v["to"])):
+        return False
+    stops = v["stops"]
+    if v["from"] == v["to"] or not isinstance(stops, list) or len(stops) != 1 or not isinstance(stops[0], list) or len(stops[0]) != 2:
+        return False
+    return is_number(stops[0][0]) and stops[0][0] == 1 and _is_colour(stops[0][1])
+
+
 def _are_points(v: Any) -> bool:
     if isinstance(v, str):
         v = decode_points(v)
@@ -228,6 +246,12 @@ KINDS: dict[str, tuple[Check, str]] = {
         '"raised", "sunken" or {"x", "y", "blur", "color"}, x and y from -%d to %d, blur from 0 to %d, color one of %s, #rrggbb or #rrggbbaa,'
         ' and with "inside": true on the shape instead of around it' % (LIMITS["shadow-offset"], LIMITS["shadow-offset"], LIMITS["shadow-blur"], ", ".join(NAMED["line"])),
     ),
+    "smooth": (_are_smooth, "a list of the places in corners of the smooth ones, counted from 0 and in ascending order, as [0, 2]"),
+    "gradient": (
+        _is_gradient,
+        '{"kind": "linear" or "radial", "from": [x, y], "to": [x, y], "stops": [[1, colour]]}, with two different places as shares of the box'
+        " from -%d to %d and one colour, which it ends with, as a name a fill can have, #rrggbb or #rrggbbaa" % (LIMITS["gradient"], LIMITS["gradient"]),
+    ),
     "points": (_are_points, "a flat list x0, y0, x1, y1, ..."),
     "groups": (_are_groups, "a list of different names, the innermost group first"),
     "shares": (_are_shares, "a number from 0 to 1 for each group by its name, as {\"panel\": 0.4}"),
@@ -306,6 +330,8 @@ def with_colours(props: dict[str, Any], kind: Any, highlight: bool = False) -> d
             out[key] = NAMED["highlight" if highlight and kind == "stroke" else which].get(value, value)
         elif family == "shadow" and isinstance(value, dict) and isinstance(value.get("color"), str):
             out[key] = {**value, "color": NAMED["line"].get(value["color"], value["color"])}
+        elif family == "gradient" and isinstance(value, dict) and isinstance(value.get("stops"), list):
+            out[key] = {**value, "stops": [[s[0], NAMED["fill"].get(s[1], s[1])] if isinstance(s, list) and len(s) == 2 and isinstance(s[1], str) else s for s in value["stops"]]}
         elif family == "grids" and isinstance(value, list):
             out[key] = [{**g, "color": NAMED["line"].get(g["color"], g["color"])} if isinstance(g, dict) and isinstance(g.get("color"), str) else g for g in value]
     return out

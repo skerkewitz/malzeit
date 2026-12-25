@@ -6,6 +6,7 @@ import type { Change, Op } from "./board";
 import { connectorTextSize } from "./connectorText";
 import { headsOf, routeOf } from "./connectorPath";
 import { opacitiesOf, refaded } from "./fades";
+import { gradientOf, regraded } from "./gradient";
 import { Groups } from "./groups";
 import { endsOf, holdsEnds, showsEnds, withEnds } from "./lineEnds";
 import { lookOf, withLook, type Look } from "./diagramLooks";
@@ -15,7 +16,7 @@ import { reconnected, recoloured, refilled, refonted, reoutlined, repapered, rer
 import { shadowLookOf, withShadow } from "./shadow";
 import type { Measure } from "./text";
 import { keptInPlace } from "./transform";
-import type { BoardObject, HeadShape, LineEnds, MermaidObject, OutlineStyle, Route, ShadowLook, ShapeObject, TextFont, TextWeight } from "./types";
+import type { BoardObject, Gradient, HeadShape, LineEnds, MermaidObject, OutlineStyle, Route, ShadowLook, ShapeObject, TextFont, TextWeight } from "./types";
 
 /** What a style can hold; the values as the objects keep them, with "no fill", no shadow, a text in the
  * colour of the outline and the system's font as null. */
@@ -30,6 +31,8 @@ export interface CopiedStyle {
   /** The ends of a line that has one without a head. */
   ends?: LineEnds;
   fill?: string | null;
+  /** How the fill goes on when it is a gradient; null for a plain one. */
+  gradient?: Gradient | null;
   corners?: readonly number[];
   /** The shadow of a shape or an image; null for none. */
   shadow?: ShadowLook | null;
@@ -53,7 +56,7 @@ export type StyleAttribute = keyof CopiedStyle;
 /** The attributes an object has by itself; the opacity can be that of its group (fades.ts). */
 type OwnAttribute = Exclude<StyleAttribute, "opacity">;
 
-type Value<K extends OwnAttribute> = NonNullable<CopiedStyle[K]> | (K extends "fill" | "shadow" | "textColor" | "font" ? null : never);
+type Value<K extends OwnAttribute> = NonNullable<CopiedStyle[K]> | (K extends "fill" | "gradient" | "shadow" | "textColor" | "font" ? null : never);
 interface Attribute<K extends OwnAttribute> {
   /** The value `o` has, or undefined when it has no such attribute. */
   of(o: BoardObject): Value<K> | undefined;
@@ -74,6 +77,10 @@ function ended(o: BoardObject, { fill, dash, startHead, endHead }: CopiedStyle):
   return dash === undefined ? filled : reoutlined(filled, dash);
 }
 
+function withGradient(o: BoardObject, gradient: Gradient | null): BoardObject {
+  return gradient && o.type === "shape" ? { ...o, gradient } : regraded(o, { kind: "plain" });
+}
+
 /** Every attribute, in the order they are listed in. Markdown, the kind of a shape and Keep proportions
  * are no part of the look. */
 const ATTRIBUTES: { [K in OwnAttribute]: Attribute<K> } = {
@@ -89,6 +96,12 @@ const ATTRIBUTES: { [K in OwnAttribute]: Attribute<K> } = {
   endHead: { of: (o) => (o.type === "connector" ? headsOf(o).end : undefined), on: (o, endHead) => reconnected(o, { endHead }) },
   route: { of: (o) => (o.type === "connector" ? routeOf(o) : undefined), on: (o, route) => reconnected(o, { route }) },
   fill: { of: (o) => (o.type === "shape" ? (o.fill ?? null) : undefined), on: refilled },
+  gradient: {
+    of: (o) => (o.type === "shape" ? gradientOf(o) : undefined),
+    on: withGradient,
+    // It goes on from a fill, which the style may give or take.
+    keeps: (o, { fill, gradient }) => gradient !== null && (fill === undefined ? o.type === "shape" && o.fill === undefined : fill === null),
+  },
   // After what it depends on.
   ends: {
     of: (o) => (holdsEnds(o) ? endsOf(o) : undefined),

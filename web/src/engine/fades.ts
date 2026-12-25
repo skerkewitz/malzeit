@@ -157,8 +157,9 @@ function inColours(o: BoardObject, opacity: number): BoardObject | null {
   let as = known?.opacity === opacity ? known.as : null;
   if (!as) {
     // A line, its heads and its texts fade together with their colour already (drawing-style spec, "See-through lines").
-    if (o.type === "stroke" || o.type === "connector" || o.type === "text" || (o.type === "shape" && !o.fill && !(o.text && o.textColor))) as = { ...o, color: withOpacity(o.color, opacityOf(o.color) * opacity) };
-    else if (o.type === "shape" && o.fill && !o.text && !o.shadow && outlineOf(o) === "none") as = { ...o, fill: withOpacity(o.fill, opacityOf(o.fill) * opacity) };
+    const thin = (color: string) => withOpacity(color, opacityOf(color) * opacity);
+    if (o.type === "stroke" || o.type === "connector" || o.type === "text" || (o.type === "shape" && !o.fill && !(o.text && o.textColor))) as = { ...o, color: thin(o.color) };
+    else if (o.type === "shape" && o.fill && !o.text && !o.shadow && outlineOf(o) === "none") as = { ...o, fill: thin(o.fill), ...(o.gradient && { gradient: { ...o.gradient, stops: o.gradient.stops.map(([at, color]) => [at, thin(color)]) } }) };
     else return null;
     thinned.set(o, { opacity, as });
   }

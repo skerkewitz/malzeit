@@ -125,6 +125,16 @@ class CoverTest(AdviceCase):
         self.assertEqual(self.warned(shape("l", 0, 0, 200, 200, "polygon", corners=corner), shape("a", 100, -40, 200, 140)), [])
         self.assert_one(self.warned(shape("b", -100, 60, 150, 60)), '"l"', '"b"')
 
+    def test_a_polygon_with_curves(self):
+        # The right side of the first reaches 25 out of its box.
+        square = [[0, 0], [1, 0], [1, 1], [0, 1]]
+        near = shape("a", 201, 50, 100, 100)
+        self.assert_one(self.warned(shape("p", 0, 0, 200, 200, "polygon", corners=square, smooth=[0, 1, 2, 3]), near), '"p"', '"a"')
+
+    def test_a_polygon_without_curves_beside_another_shape(self):
+        square = [[0, 0], [1, 0], [1, 1], [0, 1]]
+        self.assertEqual(self.warned(shape("p", 0, 0, 200, 200, "polygon", corners=square), shape("a", 201, 50, 100, 100)), [])
+
     def test_a_group_that_belongs_together(self):
         self.assertEqual(self.warned(shape("a", 0, 0, groups=["icon"]), shape("b", 150, 60, groups=["icon"])), [])
         # Against what is outside it counts once.
@@ -169,6 +179,11 @@ class ThroughTest(AdviceCase):
     def test_behind_a_filled_shape(self):
         self.assertEqual(self.warned(line("asks", "a", "b"), shape("middle", 350, 0, text="Server", fill="#a5d8ff")), [])
         self.assertEqual(len(self.warned({"set": "middle", "props": {"fill": "#a5d8ff80", "x": 360}})), 1)
+
+    def test_behind_a_gradient_that_is_see_through_at_its_end(self):
+        gradient = {"kind": "linear", "from": [0.5, 0], "to": [0.5, 1], "stops": [[1, "#1971c2"]]}
+        self.assertEqual(self.warned(line("asks", "a", "b"), shape("middle", 350, 0, text="Server", fill="#a5d8ff", gradient=gradient)), [])
+        self.assertEqual(len(self.warned({"set": "middle", "props": {"x": 360, "gradient": {**gradient, "stops": [[1, "#1971c200"]]}}})), 1)
 
     def test_words_at_an_angle_are_where_they_are_on_the_board(self):
         # Upright this text is below the line, and running upwards it lies across it.

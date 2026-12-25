@@ -9,7 +9,7 @@ import { drawObjects } from "./fades";
 import { fitInto, withRootAttributes } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
-import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
+import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type GradientFill, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { svgPath, type Seg } from "./path";
 import { dataUrl, type Picture } from "./picture";
 import { CanvasPainter, type PictureLook } from "./render";
@@ -147,6 +147,8 @@ class SvgPainter implements Painter {
   private shadowed = 0;
   /** The angle of what is being drawn. */
   private angle = 0;
+  /** The gradients so far, each with its id. */
+  private readonly gradients = new Map<string, string>();
 
   constructor(
     private readonly ascent: Ascent,
@@ -159,12 +161,29 @@ class SvgPainter implements Painter {
   path(segs: readonly Seg[], { fill, line, as, evenOdd }: Paint): void {
     const dash = line?.dash?.length ? ` stroke-dasharray="${line.dash.map(n).join(" ")}"` : "";
     const stroke = line ? ` ${colored("stroke", line.color)} stroke-width="${n(line.width)}" stroke-linecap="${line.flat ? "butt" : "round"}" stroke-linejoin="round"${dash}` : "";
-    const paint = `${fill ? colored("fill", fill) + (evenOdd ? ' fill-rule="evenodd"' : "") : 'fill="none"'}${stroke}`;
+    const paint = `${fill ? (typeof fill === "string" ? colored("fill", fill) : `fill="url(#${this.gradient(fill)})"`) + (evenOdd ? ' fill-rule="evenodd"' : "") : 'fill="none"'}${stroke}`;
     if (as?.kind === "rect") this.body.push(`<rect ${boxAttributes(as.box)} ${paint}/>`);
     else if (as?.kind === "ellipse") {
       const { x, y, w, h } = as.box;
       this.body.push(`<ellipse cx="${n(x + w / 2)}" cy="${n(y + h / 2)}" rx="${n(w / 2)}" ry="${n(h / 2)}" ${paint}/>`);
     } else this.body.push(`<path d="${svgPath(segs, n)}" ${paint}/>`);
+  }
+
+  /** The id of `fill` among the definitions; shapes that are filled alike in one place share it. */
+  private gradient(fill: GradientFill): string {
+    const stops = fill.stops.map(([at, color]) => `<stop offset="${n(at)}" ${colored("stop", color)}/>`).join("");
+    const [tag, place] =
+      fill.kind === "linear"
+        ? ["linearGradient", `x1="${n(fill.from.x)}" y1="${n(fill.from.y)}" x2="${n(fill.to.x)}" y2="${n(fill.to.y)}"`]
+        : ["radialGradient", `cx="0" cy="0" r="1" gradientTransform="translate(${n(fill.centre.x)} ${n(fill.centre.y)}) scale(${n(fill.radii.x)} ${n(fill.radii.y)})"`];
+    const rest = `gradientUnits="userSpaceOnUse" ${place}>${stops}</${tag}>`;
+    let id = this.gradients.get(tag + rest);
+    if (!id) {
+      id = `fill-gradient-${this.gradients.size + 1}`;
+      this.gradients.set(tag + rest, id);
+      this.defs.push(`<${tag} id="${id}" ${rest}`);
+    }
+    return id;
   }
 
   dot(x: number, y: number, radius: number, color: string): void {
@@ -303,9 +322,9 @@ const middleOf = (x: number, size: number, { spacing = 0 }: FontStyle): number =
 
 /** The attributes that paint with `color`, its opacity apart: programs that know only SVG 1.1 read no
  * "#rrggbbaa". */
-function colored(what: "fill" | "stroke", color: string): string {
+function colored(what: "fill" | "stroke" | "stop", color: string): string {
   const opacity = opacityOf(color);
-  return `${what}="${attr(opaque(color))}"${opacity < 1 ? ` ${what}-opacity="${n(opacity)}"` : ""}`;
+  return `${what === "stop" ? "stop-color" : what}="${attr(opaque(color))}"${opacity < 1 ? ` ${what}-opacity="${n(opacity)}"` : ""}`;
 }
 
 function boxAttributes({ x, y, w, h }: Box): string {
