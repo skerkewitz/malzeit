@@ -8,10 +8,10 @@ is used once a session stays out of the way of the drawing.
 ## Requirements
 
 ### Requirement: The controls around the board
-Except on the viewing page and in Zen Mode, the page SHALL place its controls around the board as small floating panels: the toolbar at the
-top centre with the tool option bar below it (see `tool-selection`), the menu and the board's name at the top left, the
-view and history controls at the bottom left, and the inspector on the right (see `inspector`). Nothing else SHALL show over
-the board but the quick bar (see `quick-bar`), the hint bar, dialogs and notices.
+Except on the viewing page and in Zen Mode, small floating panels SHALL stand around the board: the toolbar at the top centre with
+the tool option bar below it, the menu and the board's name at the top left, the view and history controls at the bottom left, and
+the inspector on the right. Nothing else SHALL show over the board but the quick bar, the hint bar, menus, popovers, tooltips, the
+source and mind map editors, dialogs, notices and the message about a lost connection.
 
 #### Scenario: On load
 - **WHEN** malzeit is opened on an empty board
@@ -420,7 +420,7 @@ popovers, and the inspector open or collapsed as before.
 
 ### Requirement: Zen Mode does not change the board
 In Zen Mode a drag with the left or the middle button SHALL pan and the wheel SHALL zoom. Clicks, the keys of the board, among
-them undo and redo, pasting and dropped files SHALL change nothing. Ctrl+click on a link SHALL open it (see "Opening a link" in `formatted-text`).
+them undo and redo, pasting and dropped files SHALL change nothing. Ctrl+click on a link SHALL open it (see "Opening a link in Zen Mode" in `formatted-text`).
 
 #### Scenario: Drag and zoom
 - **WHEN** the pen is active and the user drags with the left button in Zen Mode, and turns the wheel
