@@ -1,6 +1,7 @@
 // The overview map (overview-map spec): the whole board small in one box of the page, and the view on it as a
 // rectangle. The picture is drawn late and never during a drag, and only the rectangle moves with the view.
 import type { Box } from "./box";
+import { drawObjects } from "./fades";
 import type { CanvasSize } from "./layers";
 import { definitionOf } from "./objects";
 import { FRAME_TEXT_COLOR } from "./objects/frame";
@@ -210,7 +211,7 @@ export function createOverview(container: HTMLElement, context: OverviewContext)
     ctx.setTransform(k, 0, 0, k, -scale.x * k, -scale.y * k);
     const painter = new SmallPainter(ctx, 1 / scale.zoom, context.diagram, context.picture);
     // A frame without its title, which is as large on screen at every zoom.
-    for (const o of all) definitionOf(o).draw(painter, o, measure, o.type === "frame");
+    drawObjects(painter, all, measure, (p, o) => definitionOf(o).draw(p, o, measure, o.type === "frame"));
     drawLabels(all.filter((o) => o.type === "frame"));
     objects = all.length;
     drawn++;

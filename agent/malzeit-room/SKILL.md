@@ -221,6 +221,9 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - The board does not draw the title of a frame that is in another one. Its `name` is still there to read, and
   people see it in the inspector. Put a text into the frame when it needs a heading.
 - Objects with the same name in `groups` are one group, such as `"groups": ["icon"]`.
+- To show something pale, such as a part of a user interface that is switched off, give it an `opacity` from 0 to 1: it fades
+  as one picture, and its colours stay. A group fades as one picture with `"groupOpacity": {"icon": 0.4}` on each of its
+  objects, beside `groups`. Set it on all of them. Frames do not fade.
 - A locked object cannot be changed, nor one grouped with it, but it goes along when its frame is moved. Unlock it
   (`"locked": null`) only when the user says so.
 - Text sizes are any number above 0. The people's controls offer 16, 24, 36, 64 and 96: 64 or 96 suit the heading of a

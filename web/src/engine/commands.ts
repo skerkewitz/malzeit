@@ -4,6 +4,7 @@
 // Locked objects are left as they are (arranging spec, "Locked objects stay as they are").
 import { colorIn } from "./color";
 import type { Change, Op } from "./board";
+import { refaded } from "./fades";
 import { deletedWith, isFrame, without } from "./frames";
 import { paletteOf } from "./boardPalette";
 import { gridOf, isObject } from "./grid";
@@ -51,9 +52,19 @@ export interface StyleChanges {
   wrapCode?: boolean;
   /** Keep proportions, for shapes, images and notes. */
   keepRatio?: boolean;
+  /** How much shows, from 0 to 1, of each group and each object outside one that the change is for (fades.ts). */
+  opacity?: number;
 }
 
-/** `o` after `changes`, also for showing a style before it is one. */
+/** What gives the objects `ids` of `objects` the style of `changes`, also for showing a style before it is one. */
+export function restyling(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: StyleChanges): (o: BoardObject) => BoardObject {
+  const { opacity } = changes;
+  if (opacity === undefined) return (o) => restyledObject(o, changes);
+  const fade = refaded(objects, ids, opacity);
+  return (o) => fade(restyledObject(o, changes));
+}
+
+/** `o` after `changes`, without an opacity, which goes by the group. */
 export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
   const { color, noteColor, width, fill, outline, shapeKind, radius, connector, startExact, endExact, textColor, textSize, textWidth, font, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
   let out = color === undefined ? o : recoloured(o, color);
@@ -90,7 +101,7 @@ const LINED: readonly StyledKind[] = ["stroke", "connector", "shape", "text"];
  * stays the same (drawing-style spec, "What new objects take over"). Colour, width, fill, outline, the kind of
  * shape, the style of connectors and the font are one for all, but the highlighter has a colour and a width of its own. Markdown is remembered for notes, and for shapes,
  * connectors and texts together; the text size for each of those three. Corners, text colour, text width,
- * text fit, text alignment, the wrapping of code, where ends are drawn and Keep proportions belong to the objects they
+ * text fit, text alignment, the wrapping of code, opacity, where ends are drawn and Keep proportions belong to the objects they
  * are set on, and no new object starts with them. */
 export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<StyledKind>): Style {
   const { width, fill, outline, shapeKind, connector, textSize, font, markdown } = changes;
@@ -140,8 +151,9 @@ function updated(objects: readonly BoardObject[], ids: ReadonlySet<string>, chan
 /** Gives the objects `ids` the style of `changes` (drawing-style spec, "Style applies to the
  * selection"). */
 export function restyle(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: StyleChanges, measure: Measure): Op | null {
+  const styled = restyling(objects, ids, changes);
   return updated(objects, ids, (before) => {
-    const after = restyledObject(before, changes);
+    const after = styled(before);
     // A shape that grows stays as tall as its text needs, also in another kind or size.
     return after.type === "shape" && after !== before ? grown(after, measure) : after;
   });

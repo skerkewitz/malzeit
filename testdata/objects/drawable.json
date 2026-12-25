@@ -36,5 +36,7 @@
   {"name": "Locked, in two groups and a frame, with a place in the order", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "locked": true, "groups": ["inner", "outer"], "frame": "f", "order": "a1V"}},
   {"name": "An order key below the middle", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "order": "Zz"}},
   {"name": "A polygon with a fill", "object": {"id": "o", "type": "shape", "shape": "polygon", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "corners": [[0.5, 0], [1, 1], [0, 1]], "fill": "#a5d8ff"}},
-  {"name": "The corners of a polygon left on another kind", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "corners": [[0.5, 0], [1, 1], [0, 1]]}}
+  {"name": "The corners of a polygon left on another kind", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "corners": [[0.5, 0], [1, 1], [0, 1]]}},
+  {"name": "Faded, in two faded groups", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "opacity": 0.5, "groups": ["inner", "outer"], "groupOpacity": {"inner": 0.4, "outer": 0}}},
+  {"name": "A stroke that cannot be seen", "object": {"id": "o", "type": "stroke", "points": "AAoKoK", "color": "#1e1e1e", "width": 3, "opacity": 0}}
 ]

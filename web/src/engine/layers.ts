@@ -6,14 +6,16 @@ import type { Board } from "./board";
 import type { Writing } from "./connectorText";
 import { deriveConnectors } from "./connectors";
 import type { Area, Other } from "./engine";
+import { drawObjects } from "./fades";
 import { frameAround, innerFrames, isFrame } from "./frames";
 import { withContents } from "./frameTree";
 import { inOrder } from "./order";
 import { bands, shown, smallestSquares, type LayoutGrid } from "./layoutGrid";
 import { fixedUnit } from "./align";
 import type { DiagramLook } from "./painter";
+import { definitionOf } from "./objects";
 import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
-import { drawObject, type PictureLook } from "./render";
+import { CanvasPainter, type PictureLook } from "./render";
 import type { Selection } from "./selection";
 import { drawGrid, gridStep, SNAP_REACH, type BandLine, type GridLines, type GridsAt, type SnapTargets } from "./snap";
 import type { Measure } from "./text";
@@ -43,6 +45,9 @@ export interface LayersContext {
 
 /** How much of an object shows that a press would remove. */
 const FADED = 0.3;
+
+/** `o` as it shows while `ids` are what a press would remove; frames, which have no opacity, are drawn so below. */
+const faint = (o: BoardObject, ids: ReadonlySet<string> | undefined): BoardObject => (ids?.has(o.id) && !isFrame(o) ? { ...o, opacity: (o.opacity ?? 1) * FADED } : o);
 
 /** Where the canvas is in the window, in CSS pixels, and how many pixels of the screen one has. */
 export interface CanvasSize {
@@ -194,9 +199,12 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       // What the others are drawing, dragging or erasing shows in place (shared-board spec).
       const replaced = othersObjects();
       const hidden = new Set(others.flatMap((other) => other.progress.hidden));
-      const all = inProgress(replaced);
+      const fading = context.tool().fading?.();
+      // Before the connectors are derived, as an object that looks different is a new one.
+      const look = (list: BoardObject[]) => (shownAs || fading?.size ? list.map((o) => faint(shownNow(o), fading)) : list);
+      const all = look(inProgress(replaced));
       const known = new Set(board.objects.map((o) => o.id));
-      const begun = [...replaced.values()].filter((o) => !known.has(o.id));
+      const begun = look([...replaced.values()].filter((o) => !known.has(o.id)));
       const moved = all.some((o, i) => o !== board.objects[i]);
       // What someone is drawing lies on top until it is done, but a frame lies where a new one does.
       const drawn = moved || begun.some(isFrame) ? inOrder([...all, ...begun.filter(isFrame)]) : all;
@@ -206,20 +214,15 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
         [...all, ...begun],
         measure,
       );
-      const fading = context.tool().fading?.();
-      const drawIt = (shown: BoardObject, withoutText: boolean | Writing = false) => {
-        const o = shownNow(shown);
-        sceneCtx.globalAlpha = fading?.has(o.id) ? FADED : 1;
-        drawObject(sceneCtx, o, measure, withoutText || inner.has(o.id), context.diagram, context.picture, view.zoom);
-        sceneCtx.globalAlpha = 1;
+      // An object being written in a field: a text is left out, the others drawn without theirs.
+      const seen = [...drawn, ...begun.filter((o) => !isFrame(o))].filter((o) => !hidden.has(o.id) && !(editing.has(o.id) && o.type === "text"));
+      drawObjects(new CanvasPainter(sceneCtx, 1 / view.zoom, context.diagram, context.picture), seen, measure, (painter, o) => {
+        const pale = isFrame(o) && fading?.has(o.id);
+        if (pale) sceneCtx.globalAlpha = FADED;
+        definitionOf(o).draw(painter, o, measure, inner.has(o.id) || (editing.has(o.id) && (context.writing(o.id) ?? true)));
+        if (pale) sceneCtx.globalAlpha = 1;
         if (isFrame(o)) drawFrameGrid(o);
-      };
-      for (const o of [...drawn, ...begun.filter((o) => !isFrame(o))]) {
-        if (hidden.has(o.id)) continue;
-        // An object being written in a field: a text is left out, the others drawn without theirs.
-        if (!editing.has(o.id)) drawIt(o);
-        else if (o.type !== "text") drawIt(o, context.writing(o.id) ?? true);
-      }
+      });
     }
     if (liveDirty) {
       liveDirty = false;

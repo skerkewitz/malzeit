@@ -72,5 +72,9 @@
   {"name": "A polygon with two corners", "object": {"id": "o", "type": "shape", "shape": "polygon", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "corners": [[0, 0], [1, 1]]}},
   {"name": "A corner outside the box", "object": {"id": "o", "type": "shape", "shape": "polygon", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "corners": [[0.5, -0.1], [1, 1], [0, 1]]}},
   {"name": "A corner of three numbers", "object": {"id": "o", "type": "shape", "shape": "polygon", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "corners": [[0.5, 0, 0], [1, 1], [0, 1]]}},
-  {"name": "Corners as a flat list", "object": {"id": "o", "type": "shape", "shape": "polygon", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "corners": [0.5, 0, 1, 1, 0, 1]}}
+  {"name": "Corners as a flat list", "object": {"id": "o", "type": "shape", "shape": "polygon", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "corners": [0.5, 0, 1, 1, 0, 1]}},
+  {"name": "An opacity above 1", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "opacity": 40}},
+  {"name": "An opacity below 0", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "opacity": -0.1}},
+  {"name": "A group opacity without the group", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "groups": ["a"], "groupOpacity": 0.4}},
+  {"name": "A group with an opacity above 1", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "groups": ["a"], "groupOpacity": {"a": 2}}}
 ]

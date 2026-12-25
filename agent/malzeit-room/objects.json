@@ -20,7 +20,7 @@
     "look": ["board", "mermaid", "plain"]
   },
   "limits": {"source": 50000, "frame-name": 200, "image-name": 200, "description": 5000, "groups": 100, "via": 200, "legs": 200, "grids": 20, "bands": 100, "length": 10000, "radius": 9999, "polygon": 100, "step": 10000},
-  "every": {"locked": "switch", "order": "order", "frame": "id", "groups": "groups"},
+  "every": {"locked": "switch", "order": "order", "frame": "id", "groups": "groups", "opacity": "share", "groupOpacity": "shares"},
   "types": {
     "shape": {
       "needs": {"shape": "word shape", "x": "number", "y": "number", "w": "from 0", "h": "from 0", "color": "colour line", "width": "above 0"},

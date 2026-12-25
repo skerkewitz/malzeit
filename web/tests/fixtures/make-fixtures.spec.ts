@@ -426,6 +426,23 @@ test("make the fixtures of this version", async ({ page }) => {
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
   }
+  // And the group of the text and the note at 80%, the rectangle without an outline at 70%, where the version has an opacity.
+  const fade = async (o: Record<string, unknown> | undefined, percent: string) => {
+    if (!o) return;
+    const { x, y, w, h } = o as { x: number; y: number; w: number; h: number };
+    await page.mouse.click(x + w / 4, y + h / 2);
+    await frame(page);
+    const opacity = inspector.getByRole("spinbutton", { name: "Opacity in percent" });
+    if (await opacity.isVisible()) {
+      await opacity.fill(percent);
+      await page.keyboard.press("Enter");
+    }
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  };
+  const now = (await objects(page)) as Record<string, unknown>[];
+  await fade(now.find((o) => o.type === "note" && o.groups), "80");
+  await fade(now.find((o) => o.outline === "none"), "70");
   await frame(page);
 
   const held = await objects(page);

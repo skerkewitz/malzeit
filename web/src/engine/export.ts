@@ -5,13 +5,14 @@ import { innerFrames } from "./frames";
 import { around, type Box } from "./box";
 import { opacityOf, opaque } from "./color";
 import { drawnBox } from "./drawnBox";
+import { drawObjects } from "./fades";
 import { fitInto, withRootAttributes } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
 import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { svgPath, type Seg } from "./path";
 import { dataUrl, type Picture } from "./picture";
-import { drawObject, type PictureLook } from "./render";
+import { CanvasPainter, type PictureLook } from "./render";
 import { embeddedFonts, UsedCharacters } from "./fonts";
 import { familyOf, FONT_FAMILY, type FontStyle, type Measure } from "./text";
 import type { BoardObject, ImageObject, MermaidObject } from "./types";
@@ -87,7 +88,7 @@ export function drawArea(
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   ctx.setTransform(scale, 0, 0, scale, -area.x * scale, -area.y * scale);
-  for (const o of objects) drawObject(ctx, o, measure, untitled.has(o.id), look, picture, zoom);
+  drawObjects(new CanvasPainter(ctx, 1 / zoom, look, picture), objects, measure, (p, o) => definitionOf(o).draw(p, o, measure, untitled.has(o.id)));
   return canvas;
 }
 
@@ -119,7 +120,7 @@ export function toSvg(
   const area = exportArea(objects, measure, untitled);
   if (!area) return null;
   const painter = new SvgPainter(ascent, look, pictureOf);
-  for (const o of objects) definitionOf(o).draw(painter, o, measure, untitled.has(o.id));
+  drawObjects(painter, objects, measure, (p, o) => definitionOf(o).draw(p, o, measure, untitled.has(o.id)));
   const fonts = embeddedFonts(painter.used.files());
   const defs = [...(fonts ? [`<style>\n${fonts}\n</style>`] : []), ...painter.defs];
   const body = [...(background === "white" ? [`<rect ${boxAttributes(area)} fill="#ffffff"/>`] : []), ...painter.body];

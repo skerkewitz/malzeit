@@ -7,6 +7,12 @@ import type { LayoutGrid } from "./layoutGrid";
 export interface Arranged {
   /** The ids of the groups the object is in, the innermost first (groups.ts). */
   groups?: string[];
+  /** How much of the object shows as a whole, from 0 to 1, besides the opacity of its colours; left out at 1
+   * (fades.ts). Frames have none. */
+  opacity?: number;
+  /** The opacity of groups the object is in, by their ids, each left out at 1. Every member carries it; where they
+   * differ, that of the lowest one with a value counts. */
+  groupOpacity?: Record<string, number>;
   /** Locked: nothing changes the object until it is unlocked. */
   locked?: true;
   /** The object's place in the drawing order; without it, its place in the list (order.ts). */
