@@ -1,14 +1,18 @@
 // A shape of any kind, with its fill and text, and a rectangle's corners (shapes.ts holds the
 // kinds).
+import { checkedArc } from "../arc";
 import { colorIn, opacityOf, opaque } from "../color";
 import { around, distanceToBox, distanceToLoop, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
-import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isShapeKind, outlineOf, outlineWidth, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout } from "../shapes";
+import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isShapeKind, outlineOf, outlineWidth, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout, wholePolygon } from "../shapes";
+import { isFlat } from "../lineEnds";
+import { readable } from "../markdown";
 import type { Painter } from "../painter";
 import { checkedPolygon } from "../polygon";
 import { drawRich, type PlacedText } from "../richText";
+import type { TypedLines } from "../search";
 import { faceOf, LINE_HEIGHT, measureIn, type Measure } from "../text";
 import type { ShapeObject } from "../types";
-import { boxIn, cutCodeIn, fontIn, isNumber, keptIn, letteredIn, lineOf, markdownIn } from "./checks";
+import { boxIn, cutCodeIn, endsIn, fontIn, isNumber, keptIn, letteredIn, lineOf, markdownIn } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 /** The box of `o` with its text, which may stick out at the top and bottom and, a long word, at the
@@ -34,15 +38,18 @@ function wordsOf(o: ShapeObject, measure: Measure): Box {
   return { x: alignOf(o) === "left" ? area.x : area.x + (area.w - w) / 2, y: top, w, h: lines.length * LINE_HEIGHT * size };
 }
 
+/** The lines of a text that shows as typed, as `text` lays them out in `o`. */
+function typedLines(o: ShapeObject, { size, lines, top, area }: ShapeTextLayout): TypedLines {
+  const centred = alignOf(o) !== "left";
+  return { lines, x: centred ? area.x + area.w / 2 : area.x, top, size, ...faceOf(o, o.text ?? ""), centred };
+}
+
 function drawWords(painter: Painter, o: ShapeObject, text: PlacedText | ShapeTextLayout, color: string): void {
   if ("layout" in text) {
     drawRich(painter, text, color);
     return;
   }
-  const { size, lines, top, area } = text;
-  const face = faceOf(o, o.text ?? "");
-  if (alignOf(o) === "left") painter.text({ lines, x: area.x, top, size, ...face, color });
-  else painter.text({ lines, x: area.x + area.w / 2, top, size, ...face, color, centred: true });
+  painter.text({ ...typedLines(o, text), color });
 }
 
 export const shape: ObjectDefinition<ShapeObject> = {
@@ -51,7 +58,8 @@ export const shape: ObjectDefinition<ShapeObject> = {
    * (ADR-6HVT8MTV). Only rectangles draw a radius; one left on another kind, as by a change of
    * kind and a change of radius meeting in a room, is kept and not drawn. So is a meaning whose
    * form the shape does not have; it does not count (`meaningOf`). And so are the corners of a polygon
-   * left on another kind; a polygon without them is none. */
+   * left on another kind; a polygon without them is none. And so are the angles and the hole of an arc, and its flat
+   * ends. */
   check(raw) {
     const held = raw.type === "shape" ? raw.shape : raw.type;
     const old = held === "roundrect";
@@ -72,6 +80,12 @@ export const shape: ObjectDefinition<ShapeObject> = {
     const corners = checkedPolygon(raw.corners);
     if (corners === null || (kind === "polygon" && !corners)) return null;
     if (corners) shape.corners = corners;
+    const arc = checkedArc({ arcStart: raw.arcStart, arcEnd: raw.arcEnd, hole: raw.hole });
+    if (!arc) return null;
+    Object.assign(shape, arc);
+    const ends = endsIn(raw);
+    if (!ends) return null;
+    Object.assign(shape, ends);
     if (meaning !== undefined) {
       if (!isFormMeaning(meaning)) return null;
       shape.meaning = meaning;
@@ -110,6 +124,7 @@ export const shape: ObjectDefinition<ShapeObject> = {
   },
   bounds: ({ x, y, w, h }) => ({ x, y, w, h }),
   outline: (o) => shapePolygon(o).outline,
+  whole: wholePolygon,
   /** Without fill and outline only its words are there to be hit (selection spec, "Click on a shape without an outline"). */
   distance(o, px, py, measure) {
     const { outline, detail } = shapePolygon(o);
@@ -127,7 +142,7 @@ export const shape: ObjectDefinition<ShapeObject> = {
   draw(painter, o, measure, withoutText) {
     const paths = shapePaths(o);
     const color = opaque(o.color);
-    const line = { color, width: o.width, dash: dashPattern(o) };
+    const line = { color, width: o.width, dash: dashPattern(o), flat: isFlat(o) };
     const { x, y, w, h } = o;
     // Where a polygon crosses itself, it is filled where it is hit (pointInLoop).
     const evenOdd = o.shape === "polygon" && { evenOdd: true };
@@ -163,4 +178,6 @@ export const shape: ObjectDefinition<ShapeObject> = {
   opens: true,
   name: (o) => shapeName(entryOf(o)),
   words: (o) => o.text ?? "",
+  reads: ({ text = "", markdown }) => [{ place: "text", text: markdown ? readable(text) : text }],
+  laid: (o, measure) => (o.text ? (shapeFormatted(o, measure) ?? typedLines(o, shapeTextLayout(o, measure))) : null),
 };

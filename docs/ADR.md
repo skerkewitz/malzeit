@@ -137,4 +137,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J3VPXSA | [An object at an angle keeps its box as it was and turns about the middle of it](adr/6J3VPXSA-an-object-at-an-angle-keeps-its-box-as-it-was-and.md) | Accepted | 2026-12-25 |
 | ADR-6J3WQSQ7 | [The overview map is drawn late, and only its rectangle moves with the view](adr/6J3WQSQ7-the-overview-map-is-drawn-late-and-only-its.md) | Accepted | 2026-12-25 |
 | ADR-6J3XA533 | [The highlighter's strokes are pen strokes with a mark, and multiply with what lies below them](adr/6J3XA533-the-highlighter-s-strokes-are-pen-strokes-with-a.md) | Accepted | 2026-12-25 |
+| ADR-6J3Y3344 | [An arc is a kind of shape whose angles count from the top, clockwise](adr/6J3Y3344-an-arc-is-a-kind-of-shape-whose-angles-count-from.md) | Accepted | 2026-12-25 |
+| ADR-6J3Y33PA | [Flat ends run on into the outline they stick to](adr/6J3Y33PA-flat-ends-run-on-into-the-outline-they-stick-to.md) | Accepted | 2026-12-25 |
+| ADR-6J43QH7Q | [The search goes through every text on the board with each letter, without an index](adr/6J43QH7Q-the-search-goes-through-every-text-on-the-board.md) | Accepted | 2026-12-25 |
 | ADR-6J451XDN | [Weights are words, letter spacing is a share of the text size, and joined scripts have none](adr/6J451XDN-weights-are-words-letter-spacing-is-a-share-of-the.md) | Accepted | 2026-12-25 |

@@ -371,6 +371,38 @@
    "just between": {"way":[722.426,417.574,802.995,417.574,802.995,230.503,700,230.503,700,101],"labels":{}},
    "from the middle": {"way":[764.853,460,1061.888,460,1061.888,525.72,1231.977,525.72],"labels":{"text":[1017.891,450,26.768,20]}}
   }},
+ {"name": "arcs hold ends on what is drawn of them", "objects": [
+   {"id":"below","type":"shape","shape":"rect","x":20,"y":500,"w":160,"h":80,"color":"#1e1e1e","width":2},
+   {"id":"left","type":"shape","shape":"rect","x":-400,"y":60,"w":160,"h":80,"color":"#1e1e1e","width":2},
+   {"id":"right","type":"shape","shape":"rect","x":1700,"y":60,"w":160,"h":80,"color":"#1e1e1e","width":2},
+   {"id":"over","type":"shape","shape":"rect","x":500,"y":-300,"w":160,"h":80,"color":"#1e1e1e","width":2},
+   {"id":"knob","type":"shape","shape":"arc","x":0,"y":0,"w":200,"h":200,"color":"#1e1e1e","width":6,"text":"42 %","textSize":36,"font":"sans"},
+   {"id":"pie","type":"shape","shape":"arc","x":400,"y":0,"w":200,"h":200,"color":"#1e1e1e","width":12,"arcStart":0,"arcEnd":90,"fill":"#a5d8ff","outline":"none","text":"a quarter","font":"sans"},
+   {"id":"ring","type":"shape","shape":"arc","x":800,"y":0,"w":200,"h":200,"color":"#1e1e1e","width":12,"arcStart":0,"arcEnd":0,"hole":0.6,"fill":"#a5d8ff"},
+   {"id":"part","type":"shape","shape":"arc","x":1200,"y":0,"w":300,"h":200,"color":"#1e1e1e","width":12,"arcStart":200,"arcEnd":20,"hole":0.5,"fill":"#ffec99"},
+   {"id":"box","type":"shape","shape":"rect","x":400,"y":500,"w":160,"h":80,"color":"#1e1e1e","width":2},
+   {"id":"to the line of a knob","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"over","fx":0,"fy":0.5},"end":{"id":"knob","fx":0.5,"fy":0},"endHead":"arrow"},
+   {"id":"to the gap of a knob","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"below","fx":0.1,"fy":0},"end":{"id":"knob","fx":0.5,"fy":1},"endHead":"arrow"},
+   {"id":"to the empty part of a pie","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"below","fx":1,"fy":0.5},"end":{"id":"pie","fx":0,"fy":0.5},"endHead":"triangle"},
+   {"id":"from inside a pie","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"pie","fx":0.6,"fy":0.4},"end":{"id":"box","fx":1,"fy":0.5},"route":"elbow"},
+   {"id":"into a ring past where it starts","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"box","fx":1,"fy":0.5},"end":{"id":"ring","fx":0.53,"fy":0.1},"text":"value"},
+   {"id":"to a hole","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"box","fx":0.5,"fy":0.5},"end":{"id":"ring","fx":0.4,"fy":0.6},"route":"elbow","endHead":"arrow"},
+   {"id":"to a ring segment","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"right","fx":0,"fy":0.5},"end":{"id":"part","fx":1,"fy":0.5},"endHead":"arrow"},
+   {"id":"exactly in a hole","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"box","fx":0.5,"fy":0.5},"end":{"id":"ring","fx":0.5,"fy":0.5,"exact":true}},
+   {"id":"to an arc that is a line, round it","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"knob","fx":0,"fy":0.5},"end":{"id":"box","fx":0,"fy":0.5},"route":"elbow","endHead":"arrow"}
+  ], "expected": {
+   "knob": {"size":36,"h":45},
+   "pie": {"size":24,"h":30},
+   "to the line of a knob": {"way":[500,-260,105.616,-3.65],"labels":{}},
+   "to the gap of a knob": {"way":[36,500,29.371,174.71],"labels":{}},
+   "to the empty part of a pie": {"way":[180,540,499.412,100.809],"labels":{}},
+   "from inside a pie": {"way":[597.773,80,602.887,80,602.887,540,560,540],"labels":{}},
+   "into a ring past where it starts": {"way":[560,540,892.35,40.515],"labels":{"text":[705.855,280.257,40.64,20]}},
+   "to a hole": {"way":[480,500,480,156.569,809.324,156.569],"labels":{}},
+   "to a ring segment": {"way":[1700,100,1391.634,38.349],"labels":{}},
+   "exactly in a hole": {"way":[518.182,500,900,100],"labels":{}},
+   "to an arc that is a line, round it": {"way":[0,100,176,100,176,540,398,540],"labels":{}}
+  }},
  {"name": "weights and letter spacing", "objects": [
    {"id":"sans medium","type":"text","x":0,"y":0,"size":24,"color":"#1e1e1e","font":"sans","text":"The server orders the changes, and the last value of a property wins.","weight":"medium","w":300},
    {"id":"sans semibold","type":"text","x":0,"y":0,"size":24,"color":"#1e1e1e","font":"sans","text":"The server orders the changes, and the last value of a property wins.","weight":"semibold"},

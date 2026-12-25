@@ -78,4 +78,6 @@ export const frame: ObjectDefinition<FrameObject> = {
   opens: true,
   name: () => kindName("frame"),
   words: (o) => o.name,
+  reads: (o) => [{ place: "name", text: o.name }],
+  laid: (o, measure, _place, pixel) => titleOf(o, measure, pixel),
 };

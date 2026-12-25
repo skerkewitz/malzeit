@@ -37,6 +37,8 @@ export interface LayersContext {
   keepFirst(): boolean;
   diagram: DiagramLook;
   picture: PictureLook;
+  /** Draws the marks of the search on the live layer (board-search spec). */
+  marks(ctx: CanvasRenderingContext2D): void;
 }
 
 /** How much of an object shows that a press would remove. */
@@ -223,6 +225,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       liveDirty = false;
       prepare(liveCtx);
       previewTool();
+      context.marks(liveCtx);
       drawSelection(liveCtx, shownAs ? board.objects.map(shownNow) : board.objects, selection, context.keepFirst() ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom, context.tool().hotHandle?.() ?? null, context.tool().turningFrame?.() ?? null);
       drawPointers();
     }

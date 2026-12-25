@@ -54,7 +54,7 @@ export function withCornerAdded(points: readonly Point[], side: number, p: Point
   return [...points.slice(0, side + 1), p, ...points.slice(side + 1)];
 }
 
-/** The place on the outline through `points` nearest to `p`. */
+/** The place on the outline through `points` nearest to `p`; of two as near, the first. */
 export function nearestOnOutline(points: readonly Point[], p: Point): Point {
   let best = points[0];
   let distance = Infinity;
@@ -65,7 +65,7 @@ export function nearestOnOutline(points: readonly Point[], p: Point): Point {
     const t = length ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / length)) : 0;
     const q = { x: a.x + t * dx, y: a.y + t * dy };
     const d = Math.hypot(q.x - p.x, q.y - p.y);
-    if (d < distance) [best, distance] = [q, d];
+    if (d < distance - 1e-9) [best, distance] = [q, d];
   });
   return best;
 }

@@ -52,7 +52,7 @@ class MeasuringPainter implements Painter {
     if (seen) this.points(corners(seen));
   }
 
-  // Lines have round ends and corners, so they reach half their width in every direction.
+  // Lines have round corners and most of them round ends, so they reach half their width in every direction.
   path(segs: readonly Seg[], { line }: Paint): void {
     this.points(sample(segs), line ? line.width / 2 : 0);
   }

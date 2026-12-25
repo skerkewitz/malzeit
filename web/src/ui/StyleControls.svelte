@@ -9,7 +9,7 @@
   // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
   // quick bar").
   import type { Snippet } from "svelte";
-  import { HIGHLIGHT_COLORS, LETTER_SPACING, MAX_RADIUS, type ShapeEntry, type StyleChanges } from "../engine";
+  import { HIGHLIGHT_COLORS, LETTER_SPACING, MAX_HOLE, MAX_RADIUS, type ShapeEntry, type StyleChanges } from "../engine";
   import Button from "./Button.svelte";
   import type { Choice, ChoiceGroup } from "./choice";
   import ChoiceMenu from "./ChoiceMenu.svelte";
@@ -19,6 +19,7 @@
   import FontControl from "./FontControl.svelte";
   import FontMenu from "./FontMenu.svelte";
   import Icon from "./Icon.svelte";
+  import NumberField from "./NumberField.svelte";
   import type { StyleChoice } from "./styleChoice";
   import StyleGroups from "./StyleGroups.svelte";
   import type { GroupId, StyleRow } from "./inspectorGroups.svelte";
@@ -27,7 +28,7 @@
   import TextWidthControl from "./TextWidthControl.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { numberField } from "./typedField";
-  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, highlightColors, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, shownSpacing, SYSTEM_FONT, swatchLook, swatchOf, textColors, WEIGHTS } from "./styleLists";
+  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, highlightColors, KIND_GROUPS, kindIcon, KINDS, LINE_END_CHOICES, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, shownSpacing, SYSTEM_FONT, swatchLook, swatchOf, textColors, WEIGHTS } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -109,6 +110,9 @@
   const apart = (brief: Snippet) => (both ? {} : { brief });
   const styleSays = (of: string, style: string) => (both ? `${of} ${style.toLowerCase()}` : style);
 
+  /** After the style, that of the line when shapes and lines are selected together. */
+  let endsRow: StyleRow = $derived({ group: strokes, label: "Ends", control: lineEnds, says: `ends ${nameOf(LINE_END_CHOICES, choice.ends?.value ?? null).toLowerCase()}` });
+
   /** The inspector's rows. "Outline and line" has room for colour and width only when it is collapsed; its
    * tooltip says the rest. A new row goes here, after the row of its group it follows; the groups and
    * their order are in inspectorGroups.svelte.ts. */
@@ -118,6 +122,8 @@
       { group: "shape", label: "Exists", control: exists },
       { group: "shape", label: "Plain", control: plain },
       { group: "shape", label: "More", control: further },
+      ...when(s.arc, (a): StyleRow[] => [{ group: "shape", label: "Angles", control: arcAngles, says: `from ${degrees(a.start)} to ${degrees(a.end)}` }]),
+      ...when(s.arc?.hole, (h): StyleRow[] => [{ group: "shape", label: "Hole", control: arcHole, says: h.share === null ? "hole mixed" : `hole ${inPercent(h.share)}%` }]),
       ...when(s.corners, (c): StyleRow[] => [{ group: "shape", label: "Corners", control: cornerField, says: `corners ${allCorners(c) ?? "mixed"}` }]),
       ...when(s.corners && eachCorner, (): StyleRow[] => [{ group: "shape", label: "", control: cornerFields }]),
     ]),
@@ -126,8 +132,10 @@
     ...when(choice.kind === "line" && choice.colors, (): StyleRow[] => [{ group: ofTexts ? "text" : strokes, label: "Colour", control: panelColors, brief: colorBrief, says: colorName(choice.color, choice.highlights ? HIGHLIGHT_COLORS : []) }]),
     ...when(choice.widths, (): StyleRow[] => [{ group: strokes, label: "Width", control: widths, brief: widthBrief, says: `width ${choice.width ?? "mixed"}` }]),
     ...when(shape, (s): StyleRow[] => [{ group: strokes, label: both ? "Outline" : "Style", control: outlines, ...apart(outlineBrief), says: styleSays("outline", nameOf(OUTLINES, s.outline)) }]),
+    ...when(!connector && choice.ends, (): StyleRow[] => [endsRow]),
     ...when(connector, (c): StyleRow[] => [
       { group: strokes, label: both ? "Line" : "Style", control: dashes, ...apart(dashBrief), says: styleSays("line", nameOf(DASHES, c.dash)) },
+      ...when(choice.ends, (): StyleRow[] => [endsRow]),
       { group: strokes, label: "Route", control: routes, ...apart(routeBrief), says: nameOf(ROUTE_CHOICES, c.route) },
       { group: strokes, label: "Start", control: starts, ...apart(startBrief), says: `start ${nameOf(STARTS, c.startHead)}` },
       ...when(c.startExact, (e): StyleRow[] => [{ group: strokes, label: "", control: startPlaces, ...(e.on && { says: "start at its place" }) }]),
@@ -150,6 +158,9 @@
     ...when(choice.markdown, (): StyleRow[] => [{ group: "text", label: "Format", control: formats, ...(onNotes && { brief: formatBrief }), says: nameOf(TEXT_MARKDOWN, format) }]),
     ...when(choice.wrapCode, (): StyleRow[] => [{ group: "text", label: "Code", control: codeLines, says: `code ${nameOf(CODE_LINES, code).toLowerCase()}` }]),
   ]);
+
+  const degrees = (angle: number | null) => (angle === null ? "mixed" : `${angle}°`);
+  const inPercent = (share: number | null) => (share === null ? null : Math.round(share * 1e4) / 100);
 
   const CORNER_NAMES = ["Top left", "Top right", "Bottom right", "Bottom left"];
   /** The radius of all corners, null when the corners or the rectangles differ. */
@@ -192,20 +203,8 @@
 {#snippet weights()}<ChoiceRow label="Weight" items={WEIGHTS} selected={choice.lettered!.weight} onpick={(weight) => onchange({ weight })} />{/snippet}
 
 {#snippet spacings()}
-  {const spacing = $derived(choice.lettered!.spacing)}
   <div class="spacing">
-    <input
-      class="ui-field"
-      type="number"
-      inputmode="decimal"
-      aria-label="Letter spacing"
-      {@attach tooltip(() => ({ label: "Letter spacing", detail: "The room between letters, in percent of the text size" }))}
-      min={100 * LETTER_SPACING.min}
-      max={100 * LETTER_SPACING.max}
-      value={shownSpacing(spacing)}
-      placeholder={spacing === null ? "Mixed" : ""}
-      {@attach numberField({ shown: () => shownSpacing(spacing), take: (typed) => onchange({ letterSpacing: spacingOf(typed) }) })}
-    />
+    <NumberField label="Letter spacing" detail="The room between letters, in percent of the text size" value={shownSpacing(choice.lettered!.spacing)} min={100 * LETTER_SPACING.min} max={100 * LETTER_SPACING.max} step={1} ontake={(typed) => onchange({ letterSpacing: spacingOf(typed) })} />
     <span>%</span>
   </div>
 {/snippet}
@@ -232,6 +231,17 @@
 {#snippet plain()}{@render kinds(KIND_GROUPS[2])}{/snippet}
 {#snippet further()}{@render kinds(KIND_GROUPS[3])}{/snippet}
 {#snippet kindBrief()}<Icon name={kindIcon(shape!.kind)} size={15} />{/snippet}
+
+{#snippet arcAngles()}
+  <div class="angles">
+    <NumberField label="Arc start" detail="In degrees from the top, clockwise" value={shape!.arc!.start} max={360} ontake={(arcStart) => onchange({ arcStart })} />
+    <span aria-hidden="true">to</span>
+    <NumberField label="Arc end" detail="In degrees from the top, clockwise. The same as the start makes a full ring" value={shape!.arc!.end} max={360} ontake={(arcEnd) => onchange({ arcEnd })} />
+  </div>
+{/snippet}
+{#snippet arcHole()}
+  <NumberField label="Hole" detail="How much of the radius is empty, in percent" value={inPercent(shape!.arc!.hole!.share)} max={MAX_HOLE * 100} ontake={(percent) => onchange({ hole: percent / 100 })} />
+{/snippet}
 
 {#snippet cornerField()}
   {const all = $derived(shape?.corners ? allCorners(shape.corners) : null)}
@@ -281,6 +291,8 @@
 
 {#snippet outlines()}<ChoiceRow label="Outline style" items={outlineItems} selected={shape!.outline} onpick={(outline) => onchange({ outline })} />{/snippet}
 {#snippet outlineBrief()}{#if shape!.outline}<Icon name={shape!.outline === "none" ? "noOutline" : shape!.outline} size={15} />{/if}{/snippet}
+
+{#snippet lineEnds()}<ChoiceRow label="Line ends" items={LINE_END_CHOICES} selected={choice.ends!.value} onpick={(ends) => onchange({ ends })} />{/snippet}
 
 {#snippet dashes()}<ChoiceRow label="Line style" items={DASHES} selected={connector!.dash} onpick={(dash) => onchange({ connector: { dash } })} />{/snippet}
 {#snippet dashBrief()}{#if connector!.dash}<Icon name={connector!.dash} size={15} />{/if}{/snippet}
@@ -378,6 +390,15 @@
     min-width: 0;
   }
 
+  .angles {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--ui-text-2);
+    font-size: var(--ui-small);
+  }
+
   .corners input {
     width: 72px;
   }
@@ -388,9 +409,6 @@
     gap: 6px;
   }
 
-  .spacing input {
-    width: 72px;
-  }
 
   .spacing span {
     color: var(--ui-text-2);

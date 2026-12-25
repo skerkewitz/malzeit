@@ -1,13 +1,18 @@
 // Text written straight on the board.
 import { corners, distanceToBox } from "../box";
 import { kindName } from "../kindNames";
+import { readable } from "../markdown";
 import { drawRich } from "../richText";
+import type { TypedLines } from "../search";
+import { faceOf, type Measure } from "../text";
 import { textBox, textFormatted, textLines } from "../textObject";
-import { faceOf } from "../text";
 import type { TextObject } from "../types";
 import { colorIn, opacityOf, opaque } from "../color";
 import { cutCodeIn, fontIn, isNumber, letteredIn, markdownIn, numbers } from "./checks";
 import type { ObjectDefinition } from "./definition";
+
+/** The lines of a text that shows as typed. */
+const typedLines = (o: TextObject, measure: Measure): TypedLines => ({ lines: textLines(o, measure), x: o.x, top: o.y, size: o.size, ...faceOf(o, o.text) });
 
 export const text: ObjectDefinition<TextObject> = {
   check(raw) {
@@ -29,7 +34,7 @@ export const text: ObjectDefinition<TextObject> = {
   draw(painter, o, measure) {
     const formatted = textFormatted(o, measure);
     if (formatted) painter.faded(opacityOf(o.color), textBox(o, measure), (p) => drawRich(p, formatted, opaque(o.color)));
-    else painter.text({ lines: textLines(o, measure), x: o.x, top: o.y, size: o.size, ...faceOf(o, o.text), color: o.color });
+    else painter.text({ ...typedLines(o, measure), color: o.color });
   },
   formatted(o, measure) {
     const formatted = textFormatted(o, measure);
@@ -41,4 +46,6 @@ export const text: ObjectDefinition<TextObject> = {
   opens: true,
   name: () => kindName("text"),
   words: (o) => o.text,
+  reads: (o) => [{ place: "text", text: o.markdown ? readable(o.text) : o.text }],
+  laid: (o, measure) => textFormatted(o, measure) ?? typedLines(o, measure),
 };

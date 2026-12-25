@@ -153,7 +153,7 @@ class SvgPainter implements Painter {
    * such. */
   path(segs: readonly Seg[], { fill, line, as, evenOdd }: Paint): void {
     const dash = line?.dash?.length ? ` stroke-dasharray="${line.dash.map(n).join(" ")}"` : "";
-    const stroke = line ? ` ${colored("stroke", line.color)} stroke-width="${n(line.width)}" stroke-linecap="round" stroke-linejoin="round"${dash}` : "";
+    const stroke = line ? ` ${colored("stroke", line.color)} stroke-width="${n(line.width)}" stroke-linecap="${line.flat ? "butt" : "round"}" stroke-linejoin="round"${dash}` : "";
     const paint = `${fill ? colored("fill", fill) + (evenOdd ? ' fill-rule="evenodd"' : "") : 'fill="none"'}${stroke}`;
     if (as?.kind === "rect") this.body.push(`<rect ${boxAttributes(as.box)} ${paint}/>`);
     else if (as?.kind === "ellipse") {

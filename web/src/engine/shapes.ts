@@ -2,6 +2,7 @@
 // stick to, the SVG path, and the area their text is laid out in (shape-tools and shape-text
 // specs, design of add-shapes, "One outline per kind"); and the corners of rectangles
 // (ADR-6HVT8MTV).
+import { holeOf, isArcLine, isOpenArc, startOf, sweepOf, toRadians } from "./arc";
 import { boxOf, type Box } from "./box";
 import { fontsReady } from "./fontsReady";
 import { kindName, type KindName } from "./kindNames";
@@ -27,9 +28,9 @@ export const SHAPE_KINDS: readonly { kind: ShapeEntry; name: string; many?: stri
   { kind: "cloud", name: "Cloud" },
 ];
 
-/** The other shapes of a flowchart and the polygon, under "More shapes" (shape-tools spec, "More
- * shapes" and "Draw a polygon"); each sentence says what it usually stands for there, which the board does not hold it to. */
-export const MORE_SHAPES: readonly { kind: FlowKind | "polygon"; name: string; many?: string; says?: string }[] = [
+/** The other shapes of a flowchart, the polygon and the arc, under "More shapes" (shape-tools spec, "More
+ * shapes", "Draw a polygon" and "Draw an arc"); each sentence says what it usually stands for there, which the board does not hold it to. */
+export const MORE_SHAPES: readonly { kind: FlowKind | "polygon" | "arc"; name: string; many?: string; says?: string }[] = [
   { kind: "hexagon", name: "Hexagon", says: "In a flowchart often a preparation" },
   { kind: "parallelogram-right", name: "Parallelogram right", many: "parallelograms right", says: "In a flowchart often input or output" },
   { kind: "parallelogram-left", name: "Parallelogram left", many: "parallelograms left", says: "In a flowchart often input or output" },
@@ -39,6 +40,7 @@ export const MORE_SHAPES: readonly { kind: FlowKind | "polygon"; name: string; m
   { kind: "double-circle", name: "Double circle", says: "In a flowchart often the end" },
   { kind: "flag", name: "Notched flag" },
   { kind: "polygon", name: "Polygon", says: "Click to set each corner" },
+  { kind: "arc", name: "Arc", says: "An open line, or with a fill a pie piece or a ring" },
 ];
 
 /** A shape in the help, with the text in it. */
@@ -257,9 +259,10 @@ export function isFilled(o: ShapeObject): boolean {
   return o.fill !== undefined;
 }
 
-/** Whether a shape can do without an outline: something else of it is seen. */
+/** Whether a shape can do without an outline: something else of it is seen. An arc without a fill is nothing but
+ * its line, also around a text. */
 export function canLackOutline(o: ShapeObject): boolean {
-  return isFilled(o) || !!o.text?.trim();
+  return isFilled(o) || (!isArcLine(o) && !!o.text?.trim());
 }
 
 /** The outline a shape is drawn with. Where "none" would leave nothing to see, as after one person took the
@@ -281,13 +284,13 @@ export function dashPattern(o: ShapeObject): number[] {
 }
 
 export interface ShapePaths {
-  /** The closed outline, which is filled and stroked. */
+  /** The outline, which is filled and stroked; closed but for an open arc. */
   outline: Seg[];
   /** Lines drawn over the fill only, such as the front of a cylinder's top. */
   detail: Seg[];
 }
 
-type ShapeBox = Pick<ShapeObject, "shape" | "x" | "y" | "w" | "h" | "radius" | "corners">;
+type ShapeBox = Pick<ShapeObject, "shape" | "x" | "y" | "w" | "h" | "radius" | "corners" | "fill" | "arcStart" | "arcEnd" | "hole">;
 
 /** Appends an arc of the ellipse around (cx, cy) from angle a0 to a1, as cubic curves of at
  * most a quarter turn each; with `move`, starts with a move to its first point. */
@@ -311,6 +314,32 @@ function arc(out: Seg[], cx: number, cy: number, rx: number, ry: number, a0: num
       ],
     });
   }
+}
+
+/** The outline of an arc: its line without a fill; with one it goes all the way round a pie piece, or a ring
+ * segment when there is a hole. A full one has no edges from the middle outwards. */
+function arcOutline(o: ShapeBox): Seg[] {
+  const [rx, ry] = [o.w / 2, o.h / 2];
+  const [cx, cy] = [o.x + rx, o.y + ry];
+  const from = toRadians(startOf(o));
+  const to = from + (sweepOf(o) * Math.PI) / 180;
+  const hole = holeOf(o);
+  const whole = sweepOf(o) === 360;
+  const out: Seg[] = [];
+  if (isOpenArc(o)) {
+    arc(out, cx, cy, rx, ry, from, to, true);
+    return out;
+  }
+  if (!whole && !hole) out.push({ op: "M", p: [cx, cy] }, { op: "L", p: [cx + rx * Math.cos(from), cy + ry * Math.sin(from)] });
+  arc(out, cx, cy, rx, ry, from, to, whole || hole > 0);
+  if (hole) {
+    if (whole) out.push({ op: "Z" });
+    // Back, so that the inside of a full ring is not filled.
+    else out.push({ op: "L", p: [cx + hole * rx * Math.cos(to), cy + hole * ry * Math.sin(to)] });
+    arc(out, cx, cy, hole * rx, hole * ry, to, from, whole);
+  }
+  out.push({ op: "Z" });
+  return out;
 }
 
 /** The radius a rounded box of format 12 and older was drawn with; it becomes the radius of its
@@ -522,6 +551,8 @@ export function shapePaths(o: ShapeBox): ShapePaths {
       const s = slant(w, h);
       return { outline: polySegs([x, y, x + w, y, x + w - s, y + h, x + s, y + h], true), detail: [] };
     }
+    case "arc":
+      return { outline: arcOutline(o), detail: [] };
     case "polygon":
       return { outline: polySegs(cornerPoints(o).flatMap((p) => [p.x, p.y]), true), detail: [] };
     case "flag":
@@ -548,16 +579,29 @@ export function shapePaths(o: ShapeBox): ShapePaths {
 
 const polygons = new WeakMap<object, { outline: number[]; detail: number[] }>();
 
+/** The points of `line` there and back again: a polygon with nothing inside, closed without a further side. */
+function thereAndBack(line: readonly number[]): number[] {
+  const out = [...line];
+  for (let i = line.length - 4; i > 0; i -= 2) out.push(line[i], line[i + 1]);
+  return out;
+}
+
 /** The outline of `o` as a polygon (flat list, not repeated at the end), and its details as a
- * polyline; kept per object, as a changed shape is a new object. */
+ * polyline; an open arc runs back along itself, and a full ring goes in to its hole and out again at the same place; kept per object, as a changed shape is a new object. */
 export function shapePolygon(o: ShapeObject): { outline: number[]; detail: number[] } {
   let known = polygons.get(o);
   if (!known) {
     const paths = shapePaths(o);
-    known = { outline: sample(paths.outline), detail: sample(paths.detail) };
+    const outline = sample(paths.outline);
+    known = { outline: isOpenArc(o) ? thereAndBack(outline) : outline, detail: sample(paths.detail) };
     polygons.set(o, known);
   }
   return known;
+}
+
+/** The polygon of the whole form `o` is a part of: the ellipse of an arc, whatever its angles; else its outline. */
+export function wholePolygon(o: ShapeObject): number[] {
+  return o.shape === "arc" ? sample(shapePaths({ ...o, shape: "ellipse" }).outline) : shapePolygon(o).outline;
 }
 
 /** The narrowest place beside the outline of a polygon that its text is put into, without the margin. */
@@ -578,6 +622,7 @@ export function textArea(o: ShapeBox): Box {
       break;
     }
     case "ellipse":
+    case "arc":
       area = { x: x + (w - w / Math.SQRT2) / 2, y: y + (h - h / Math.SQRT2) / 2, w: w / Math.SQRT2, h: h / Math.SQRT2 };
       break;
     case "diamond":

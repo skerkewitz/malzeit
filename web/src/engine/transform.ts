@@ -23,6 +23,11 @@ export function outlinePoints(o: BoardObject, measure: Measure): number[] {
   return definitionOf(o).outline(o, measure);
 }
 
+/** The points of `o` that a box or a lasso has to go around. */
+function wholePoints(o: BoardObject, measure: Measure): number[] {
+  return definitionOf(o).whole?.(o) ?? outlinePoints(o, measure);
+}
+
 /** The box `o` takes up, along the centre of its lines. */
 export function bounds(o: BoardObject, measure: Measure): Box {
   return definitionOf(o).bounds(o, measure);
@@ -41,7 +46,7 @@ export function boundsOf(objects: BoardObject[], measure: Measure): Box | null {
 
 /** Whether every point of `o`'s outline lies inside `box`. */
 export function insideBox(o: BoardObject, box: Box, measure: Measure): boolean {
-  const points = outlinePoints(o, measure);
+  const points = wholePoints(o, measure);
   for (let i = 0; i + 1 < points.length; i += 2) {
     const x = points[i];
     const y = points[i + 1];
@@ -54,7 +59,7 @@ export function insideBox(o: BoardObject, box: Box, measure: Measure): boolean {
  * upright box around it. */
 export function insideLoop(o: BoardObject, loop: number[], measure: Measure): boolean {
   if (loop.length < 6) return false;
-  const points = angleOf(o) ? corners(bounds(o, measure)) : outlinePoints(o, measure);
+  const points = angleOf(o) ? corners(bounds(o, measure)) : wholePoints(o, measure);
   for (let i = 0; i + 1 < points.length; i += 2) {
     if (!pointInLoop(points[i], points[i + 1], loop)) return false;
   }

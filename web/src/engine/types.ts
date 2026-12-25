@@ -49,6 +49,8 @@ export type HeadShape = "none" | "arrow" | "triangle" | "hollow-triangle" | "dia
 /** How a connector runs from its start to its end (connectors spec, "Connector routes"). */
 export type Route = "straight" | "elbow" | "curve";
 export type DashStyle = "solid" | "dashed" | "dotted";
+/** How a line ends without a head (drawing-style spec, "Flat ends"). */
+export type LineEnds = "round" | "flat";
 
 /** A control point of a connector, kept relative to its ends: it lies at the share `t` of the
  * way from start to end, moved by (dx, dy) in canvas units (design of connector-control-points). */
@@ -90,6 +92,8 @@ export interface ConnectorObject extends Arranged {
   startHead?: HeadShape;
   endHead?: HeadShape;
   dash?: "dashed" | "dotted";
+  /** Its ends without a head, and its dashes, are flat; left out when they are round (lineEnds.ts). */
+  ends?: "flat";
   route?: "elbow" | "curve";
   /** The control points of a straight or curved connector, ordered by `t`. */
   via?: ViaPoint[];
@@ -120,7 +124,7 @@ export interface ConnectorObject extends Arranged {
 export type FlowKind = "hexagon" | "parallelogram-right" | "parallelogram-left" | "trapezoid" | "trapezoid-down" | "double-box" | "double-circle" | "flag";
 /** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV, ADR-6HXYHFKM, ADR-6HYD84K8 and
  * ADR-6J0Z795P). */
-export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document" | "polygon" | FlowKind;
+export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document" | "polygon" | "arc" | FlowKind;
 /** The meanings that draw a form a plain shape has too, so that the shape holds them beside its
  * form (shape-meanings spec). A person and a document have forms of their own, which say it. */
 export type FormMeaning = "start" | "step" | "decision" | "system" | "store";
@@ -158,8 +162,10 @@ export interface ShapeObject extends Arranged, Lettered {
   width: number;
   /** "#rrggbb" or "#rrggbbaa". */
   fill?: string;
-  /** "none" counts only while the shape has a fill or a text; read it through `outlineOf` (ADR-6J3V3P0S). */
+  /** "none" counts only while the shape has a fill or a text, on an arc only a fill; read it through `outlineOf` (ADR-6J3V3P0S). */
   outline?: "dashed" | "dotted" | "none";
+  /** As that of a connector, for an arc that is a line. */
+  ends?: "flat";
   text?: string;
   /** The colour of the text, as `color`; left out when it is that of the outline (ADR-6HZFWS02). */
   textColor?: string;
@@ -175,6 +181,12 @@ export interface ShapeObject extends Arranged, Lettered {
   radius?: Corners;
   /** The corners of a polygon in their order, which has at least three; other kinds do not draw them. */
   corners?: PolygonCorner[];
+  /** Where an arc starts and ends, in degrees from the top, clockwise, from 0 to below 360; left out at ARC_START
+   * and ARC_END (arc.ts). It is a full ring when both are the same. Other kinds do not draw them. */
+  arcStart?: number;
+  arcEnd?: number;
+  /** The hole in a filled arc, as a share of its radius from 0 to below 1; left out for none. */
+  hole?: number;
   /** Keep proportions: every resize keeps w / h (move-and-resize spec); left out when off. */
   keepRatio?: true;
 }

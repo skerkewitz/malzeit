@@ -4,12 +4,13 @@ import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, 
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { CONNECTOR_TEXT_SIZE } from "./connectorText";
 import { colorIn } from "./color";
+import { holdsEnds } from "./lineEnds";
 import { hasCodeBlock } from "./markdown";
 import { definitionOf } from "./objects";
 import { PENTAGON, polygonThrough } from "./polygon";
 import { COLORS, HIGHLIGHT_COLORS, isHeadShape, isLetterSpacing, isTextFont, isTextWeight, NOTE_COLORS } from "./palette";
 import { withTextWidth } from "./textObject";
-import type { BoardObject, ConnectorObject, DashStyle, HeadShape, Lettered, NoteObject, OutlineStyle, PolygonCorner, Route, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject, TextWeight } from "./types";
+import type { BoardObject, ConnectorObject, DashStyle, HeadShape, Lettered, LineEnds, NoteObject, OutlineStyle, PolygonCorner, Route, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject, TextWeight } from "./types";
 
 /** The widths to pick from (drawing-style spec, "Line widths"): each step looks as large as the
  * last, since widths are seen in ratios, and the three widths of before are among them. */
@@ -123,6 +124,8 @@ export interface Style {
   /** The fill of new shapes, null for none. */
   fill: string | null;
   outline: OutlineStyle;
+  /** The ends of new arcs and connectors where they have no head. */
+  ends: LineEnds;
   /** The entry of the chooser the shape tool draws. */
   shapeKind: ShapeEntry;
   connector: ConnectorStyle;
@@ -155,12 +158,17 @@ export function newTextOn(type: "shape" | "connector", style: Style): NewText & 
   return { ...(type === "shape" ? newTextIn(style) : newWordsIn(style)), ...(size !== usual && { textSize: size }) };
 }
 
-export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", weight: "regular", letterSpacing: 0, color: COLORS[0].value, width: DEFAULT_WIDTH, highlightColor: HIGHLIGHT_COLORS[0].value, highlightWidth: HIGHLIGHT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", weight: "regular", letterSpacing: 0, color: COLORS[0].value, width: DEFAULT_WIDTH, highlightColor: HIGHLIGHT_COLORS[0].value, highlightWidth: HIGHLIGHT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
 /** The fill and the outline of a new shape in `style`. Without a fill it starts with an outline also after
  * None was picked: it has no text yet, and the outline would go with the first word. */
 export function newFormIn({ fill, outline }: Style): Pick<ShapeObject, "fill" | "outline"> {
   return { ...(fill !== null && { fill }), ...(outline !== "solid" && (outline !== "none" || fill !== null) && { outline }) };
+}
+
+/** The ends of a new object like `o` in `style`; nothing for one of a kind without any. */
+export function newEndsIn({ ends }: Pick<Style, "ends">, o: BoardObject): { ends?: "flat" } {
+  return ends === "flat" && holdsEnds(o) ? { ends } : {};
 }
 
 /** `object` with the line colour `color`; notes, diagrams, images and frames are left as they are,
@@ -259,7 +267,8 @@ export function rewidened(object: BoardObject, width: number): BoardObject {
  * kept as the meaning; a plain one takes the meaning away (shape-meanings spec). Square, Circle and the double circle make both sides the shorter
  * one, about the centre, and keep the proportions; the other rectangles and the ellipse
  * do not keep them; the other kinds leave that as it is ("Square or Circle for a selected
- * shape"). The polygon starts with the corners the shape had ("Turn a shape into a polygon"). */
+ * shape"). The polygon starts with the corners the shape had ("Turn a shape into a polygon"), and an arc has the angles
+ * of a new one ("Turn a shape into an arc"). */
 export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
   if (object.type !== "shape" || !isShapeEntry(kind)) return object;
   const next = { ...object, shape: kindOf(kind) };
@@ -272,6 +281,12 @@ export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
   }
   if (kind === "polygon") next.corners = cornersFrom(object);
   else delete next.corners;
+  if (kind !== "arc") {
+    delete next.arcStart;
+    delete next.arcEnd;
+    delete next.hole;
+    delete next.ends;
+  }
   if (isFormMeaning(kind)) next.meaning = kind;
   else delete next.meaning;
   if (isEven(kind)) {

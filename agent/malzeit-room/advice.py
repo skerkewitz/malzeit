@@ -235,9 +235,11 @@ class _Look:
         pairs: dict[tuple[str, str], tuple[float, float, float]] = {}
         partners: dict[str, list[str]] = {}
         for i in self.changed & self.loops.keys():
+            if _has_gaps(self.held[i]):
+                continue
             for j in self.areas.near(self.areas.boxes[i]):
                 pair = (i, j) if self.at[i] < self.at[j] else (j, i)
-                if i == j or pair in pairs or self.as_before(i, j) or self.belong(i, j):
+                if i == j or pair in pairs or self.as_before(i, j) or self.belong(i, j) or _has_gaps(self.held[j]):
                     continue
                 a, b = self.areas.boxes[i], self.areas.boxes[j]
                 w, h = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
@@ -338,6 +340,15 @@ def _covered(obj: Object) -> Loop | None:
         room = room_in(obj)
         return corners_of(room) if room else None
     return hull
+
+
+def _has_gaps(obj: Object) -> bool:
+    """Whether `obj` is an arc that leaves much of its form empty, such as a line or half a pie: what lies there is seldom
+    covered."""
+    if obj.get("shape") != "arc":
+        return False
+    loop = outline(obj) or []
+    return _size(loop) < 0.95 * _size(_hull(loop))
 
 
 def _lies_in(a: Box, b: Box) -> bool:

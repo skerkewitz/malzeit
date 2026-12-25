@@ -12,7 +12,7 @@ const shape = (id: string, y: number, more: object = {}) => ({ id, type: "shape"
 const note = { id: "note", type: "note", x: 700, y: 200, w: 160, h: 160, text: "Lunch", color: "#ffec99", font: "sans" };
 
 /** Opens a board with `objects`, and takes the select tool. */
-async function open(board: Board, objects: { id: string }[], answer?: "Replace"): Promise<void> {
+async function open(board: Board, objects: { id: string; type: string; [key: string]: unknown }[], answer?: "Replace"): Promise<void> {
   await openFile(board, "titles.malzeit", JSON.stringify({ malzeit: FORMAT_VERSION, name: "titles", objects }), answer && { answer });
   await expect.poll(() => board.ids()).toEqual(objects.map((o) => o.id));
   await board.press("v");

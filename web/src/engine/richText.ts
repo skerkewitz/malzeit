@@ -441,7 +441,8 @@ const codeBackground = (color: string): string => (color === "#ffffff" ? CODE_BA
  * Draws a placed text in `color`. Text sticking out of `within` is cut off; markers, boxes and
  * lines of lines below it are left out. Without `within`, everything shows.
  */
-export function drawRich(painter: Painter, { layout, family, weight, spacing, x, top, within }: PlacedText, color: string): void {
+export function drawRich(painter: Painter, placed: PlacedText, color: string): void {
+  const { layout, family, weight, spacing, x, top, within } = placed;
   const runs: TextRun[] = [];
   const cut: TextRun[] = [];
   const bottom = within ? within.y + within.h : Infinity;
@@ -469,8 +470,7 @@ export function drawRich(painter: Painter, { layout, family, weight, spacing, x,
       if (run.link && shown) underline(painter, x + run.x, y, run.width, size, UNDERLINE_AT, color);
     }
   }
-  const face: Face = { family, ...(weight && { weight }), ...(spacing && { spacing }) };
-  const inItsFace = (list: TextRun[]) => (family || weight || spacing ? list.map((run) => ({ ...run, font: inFace(run.font, face) })) : list);
+  const inItsFace = (list: TextRun[]) => (family || weight || spacing ? list.map((run) => ({ ...run, font: inFace(run.font, placed) })) : list);
   painter.runs(inItsFace(runs), color, within);
   // Every panel ends where the area does.
   if (cut.length) painter.runs(inItsFace(cut), color, { x, y: top, w: layout.panels[0].w, h: Math.min(layout.height, bottom - top) });
