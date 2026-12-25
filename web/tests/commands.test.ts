@@ -81,7 +81,11 @@ describe("styleAfter", () => {
       expect(next({ color: RED, width: 16 }, type)).toEqual({ ...DEFAULT_STYLE, color: RED, width: 16 });
       expect(next({ color: RED, width: 16 }, type, "highlight")).toEqual({ ...DEFAULT_STYLE, ...mark, color: RED, width: 16 });
     }
+    // Each within its own limits.
+    expect(next({ width: 120 }, "stroke", "highlight")).toMatchObject({ highlightWidth: 120, width: 50 });
     expect(styledKind({ id: "s", type: "stroke", points: [0, 0], color: RED, width: 3 })).toBe("stroke");
+    // Each within its own limits.
+    expect(next({ width: 120 }, "stroke", "highlight")).toMatchObject({ highlightWidth: 120, width: 50 });
     expect(styledKind({ id: "s", type: "stroke", points: [0, 0], color: RED, width: 3, highlight: true })).toBe("highlight");
   });
 

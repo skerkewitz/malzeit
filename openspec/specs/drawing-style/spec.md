@@ -29,8 +29,8 @@ when the page loads.
 ### Requirement: Line widths
 The inspector, the quick bar and the tool option bars of the pen and the highlighter SHALL offer the width where they show line colours for more than texts:
 ten stops, 1, 1.5, 2, 3, 4, 6, 8, 12, 16 and 24 canvas units, and any width from 0.5 to 50 in steps
-of 0.1 (see "The width control"). 3 SHALL be the width when the page loads, for the highlighter 24. Texts, notes, diagrams
-and images have no width.
+of 0.1. 3 SHALL be the width when the page loads. The highlighter has widths of its own (see "Widths for marks" in `highlighter`).
+Texts, notes, diagrams and images have no width.
 
 #### Scenario: Pick a width
 - **WHEN** the line tool is active, the user picks 6 in the inspector and draws a line
@@ -148,8 +148,8 @@ bar (see "Style in the quick bar" in `quick-bar`). 24 SHALL be selected for the 
 - **THEN** the text is size 16, then 50, and the control stays open until Escape
 
 ### Requirement: The width control
-The width SHALL be a track with the ten stops, thin on the left and thick on the right, with a knob on the
-width, and a field with the exact width, kept between 0.5 and 50. A click or a drag SHALL pick the nearest stop. Over the
+The width SHALL be a track with the stops, thin on the left and thick on the right, with a knob on the
+width, and a field with the exact width, kept within the limits. A click or a drag SHALL pick the nearest stop. Over the
 track the wheel SHALL go one stop and not move the board; so SHALL the arrow keys while it has the focus. With Shift these
 SHALL go two stops, and a drag SHALL pick only every second one or the last. A width between two stops SHALL put the knob
 between them.
@@ -689,3 +689,11 @@ New shapes SHALL take over the last picked fill together with its gradient.
 #### Scenario: The next shape has the gradient
 - **WHEN** the user picks a second colour for a selected shape with a gradient and draws another shape
 - **THEN** the other one has the same fill and gradient
+
+### Requirement: Steps beyond the stops
+A step of the wheel or the arrow keys from a width beyond the first or last stop SHALL go back to that stop, and one further away SHALL
+change nothing.
+
+#### Scenario: A step beyond the stops
+- **WHEN** a rectangle 40 wide is selected and the user presses the right arrow on the track, and later the left one
+- **THEN** the width stays 40, and then is 24

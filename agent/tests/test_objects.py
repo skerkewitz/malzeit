@@ -100,7 +100,7 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(with_colours({"color": "yellow"}, "stroke"), {"color": COLOURS["note"]["yellow"]})
         self.assertEqual(with_colours({"color": "red"}, "stroke", True), {"color": COLOURS["line"]["red"]})
         mark = with_defaults({"type": "stroke", "highlight": True})
-        self.assertEqual((mark["color"], mark["width"]), ("yellow", 24))
+        self.assertEqual((mark["color"], mark["width"]), ("yellow", 30))
         pen = with_defaults({"type": "stroke"})
         self.assertEqual((pen["color"], pen["width"]), ("black", 3))
 

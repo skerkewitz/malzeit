@@ -87,7 +87,7 @@ describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
   });
 
   it("gives the highlighter its own colours, colour and width (highlighter spec)", () => {
-    expect(toolStyle({ tool: "highlighter", ...style })).toMatchObject({ kind: "line", highlights: true, colors: true, color: "#faa2c1", widths: true, width: 16 });
+    expect(toolStyle({ tool: "highlighter", ...style })).toMatchObject({ kind: "line", highlights: true, marks: true, colors: true, color: "#faa2c1", widths: true, width: 16 });
     expect(toolStyle({ tool: "pen", ...style }).highlights).toBe(false);
   });
 
@@ -96,7 +96,10 @@ describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
     const pen: BoardObject = { id: "p", type: "stroke", points: [0, 0, 9, 0], color: red, width: 3 };
     expect(objectsStyle([mark, { ...mark, id: "n" }])).toMatchObject({ highlights: true, color: "#ffeb3b", width: 24 });
     expect(objectsStyle([mark, pen]).highlights).toBe(false);
-    expect(objectsStyle([]).highlights).toBe(false);
+    // Its widths only while nothing else at all is selected.
+    expect(objectsStyle([mark, { ...mark, id: "n" }]).marks).toBe(true);
+    for (const other of [pen, note, image]) expect(objectsStyle([mark, other]).marks).toBe(false);
+    expect(objectsStyle([])).toMatchObject({ highlights: false, marks: false });
   });
 
   it("gives the note tool the note colour and no width", () => {

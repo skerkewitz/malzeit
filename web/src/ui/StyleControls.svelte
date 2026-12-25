@@ -35,6 +35,7 @@
 
   let {
     choice,
+    ids,
     layout,
     colorMenu = false,
     heading,
@@ -43,6 +44,8 @@
     onpreview,
   }: {
     choice: StyleChoice;
+    /** The objects it is for; left out for the next ones of a tool. */
+    ids?: string[];
     layout: "bar" | "panel";
     /** The line colour as one button, for the quick bar; note colours stay swatches. */
     colorMenu?: boolean;
@@ -50,11 +53,11 @@
     heading?: Snippet;
     /** What stands between the heading and the groups. */
     first?: Snippet;
-    /** What the user picked. */
-    onchange: (changes: StyleChanges) => void;
+    /** What the user picked; with `ids` for these objects, also when others are selected by now. */
+    onchange: (changes: StyleChanges, ids?: string[]) => void;
     /** Shows a style on the objects while the width control is dragged or the colour picker is open;
-     * null ends it. */
-    onpreview: (changes: StyleChanges | null) => void;
+     * null ends it. `ids` as for a change. */
+    onpreview: (changes: StyleChanges | null, ids?: string[]) => void;
   } = $props();
 
   let connector = $derived(choice.connector);
@@ -71,7 +74,8 @@
   const textChange = (color: string): StyleChanges => ({ textColor: color === AS_OUTLINE.value ? null : color });
   const shadowChange = (color: string): StyleChanges => ({ shadow: { color } });
   const preview = (change: (value: string) => StyleChanges) => (value: string | null) => onpreview(value === null ? null : change(value));
-  const previewWidth = (width: number | null) => onpreview(width === null ? null : { width });
+  const pickWidth = (width: number, ids?: string[]) => onchange({ width }, ids);
+  const previewWidth = (width: number | null, ids?: string[]) => onpreview(width === null ? null : { width }, ids);
 
   /** The Markdown switch, and the tooltips it has for shapes and texts. */
   const markdown = (formatted: string, typed: string): Choice[] => [
@@ -360,7 +364,7 @@
   <NumberField label="Gradient reach" detail="In percent of the width and the height: 50 goes from the middle to the edges" value={shape!.gradient.radial!.reach} min={1} max={500} ontake={(reach) => regrade({ reach: reach / 100 })} />
 {/snippet}
 
-{#snippet widths()}<WidthControl value={choice.width} onwidth={(width) => onchange({ width })} onpreview={previewWidth} />{/snippet}
+{#snippet widths()}<WidthControl {ids} marks={choice.marks} value={choice.width} onwidth={pickWidth} onpreview={previewWidth} />{/snippet}
 {#snippet widthBrief()}<span>{choice.width ?? "Mixed"}</span>{/snippet}
 
 {#snippet outlines()}<ChoiceRow label="Outline style" items={outlineItems} selected={shape!.outline} onpick={(outline) => onchange({ outline })} />{/snippet}
@@ -445,7 +449,7 @@
   {/if}
   {#if choice.kind === "line" && choice.widths}
     <span class="ui-divider"></span>
-    <WidthMenu value={choice.width} onwidth={(width) => onchange({ width })} onpreview={previewWidth} />
+    <WidthMenu {ids} marks={choice.marks} value={choice.width} onwidth={pickWidth} onpreview={previewWidth} />
   {:else if choice.kind === "line" && choice.texts}
     {const size = $derived(choice.texts.size)}
     <span class="ui-divider"></span>

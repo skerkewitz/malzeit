@@ -3,6 +3,7 @@
   // percent. While the slider is dragged the objects show it; letting go makes it one change, and so does the end of a
   // burst of keys.
   import { untrack } from "svelte";
+  import { burstOf } from "./burst";
   import { keepFocus } from "./keepFocus";
   import { tooltip } from "./tooltip.svelte";
   import { numberField } from "./typedField";
@@ -24,14 +25,12 @@
 
   /** The room at both ends of the track, so that the knob stays on it. */
   const INSET = 6;
-  /** How long a burst of keys waits for more before it is one change. */
-  const BURST_MS = 400;
   /** What ends late goes to these, also when others are selected by then. */
   const mine = untrack(() => ids);
 
   /** The opacity in percent while the slider shows one that is no change yet. */
   let draft: number | null = $state(null);
-  let burst: ReturnType<typeof setTimeout> | undefined;
+  const burst = burstOf(() => end());
   let pointer: number | null = null;
   let track: HTMLElement | undefined = $state();
   /** With one digit after the point, as groups that were ungrouped can leave one. */
@@ -48,8 +47,7 @@
 
   /** Ends what is shown, and makes it one change unless it is `given` up. */
   function end(given = false): void {
-    clearTimeout(burst);
-    burst = undefined;
+    burst.stop();
     const next = draft;
     pointer = draft = null;
     if (next === null) return;
@@ -98,9 +96,8 @@
     e.preventDefault();
     e.stopPropagation();
     if (pointer !== null) return;
-    clearTimeout(burst);
     preview(clamp(Math.round(percent ?? 100) + by * (e.shiftKey ? 10 : 1)));
-    burst = setTimeout(end, BURST_MS);
+    burst.wait();
   }
 
   // The control can go away during a drag, as when someone deletes what is selected; a burst of keys still counts.
@@ -108,7 +105,7 @@
 </script>
 
 <!-- A press ends a burst before the board sees it, which takes no change during a drag. -->
-<svelte:window onkeydowncapture={giveUp} onpointerdowncapture={() => burst !== undefined && end()} />
+<svelte:window onkeydowncapture={giveUp} onpointerdowncapture={burst.settle} />
 
 <div class="opacity">
   <span class="ui-key">Opacity</span>
