@@ -2,7 +2,8 @@
   "version": 20,
   "colours": {
     "line": {"black": "#1e1e1e", "red": "#e03131", "blue": "#1971c2", "green": "#2f9e44", "orange": "#f08c00", "grey": "#868e96"},
-    "note": {"yellow": "#ffec99", "orange": "#ffd8a8", "pink": "#fcc2d7", "purple": "#d0bfff", "blue": "#a5d8ff", "green": "#b2f2bb"}
+    "note": {"yellow": "#ffec99", "orange": "#ffd8a8", "pink": "#fcc2d7", "purple": "#d0bfff", "blue": "#a5d8ff", "green": "#b2f2bb"},
+    "highlight": {"yellow": "#ffeb3b", "green": "#a9e34b", "blue": "#74c0fc", "purple": "#b197fc", "pink": "#faa2c1", "orange": "#ffc078"}
   },
   "words": {
     "shape": ["rect", "ellipse", "diamond", "cylinder", "cloud", "person", "document", "hexagon", "parallelogram-right", "parallelogram-left", "trapezoid", "trapezoid-down", "double-box", "double-circle", "flag", "polygon"],
@@ -56,8 +57,9 @@
     },
     "stroke": {
       "needs": {"points": "points", "color": "colour line", "width": "above 0"},
-      "can": {},
-      "defaults": {"color": "black", "width": 3}
+      "can": {"highlight": "on"},
+      "defaults": {"color": "black", "width": 3},
+      "highlightDefaults": {"color": "yellow", "width": 24}
     }
   }
 }

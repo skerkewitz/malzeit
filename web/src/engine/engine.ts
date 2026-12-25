@@ -4,7 +4,7 @@ import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./b
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, framesLeftOut, type ArrangeCommand } from "./arrange";
 import { createArrivals } from "./arrivals";
-import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
+import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, styledKind, type StyleChanges, type StyledKind } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
@@ -48,6 +48,7 @@ import { blockHeight } from "./textLayout";
 import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
 import { NoteTool } from "./tools/note";
+import { HighlighterTool } from "./tools/highlighter";
 import { PenTool } from "./tools/pen";
 import { CLICK_DISTANCE, SelectTool } from "./tools/select";
 import { ShapeTool, stuckAsDrawn } from "./tools/shape";
@@ -66,8 +67,8 @@ import { givingUp, shownHints, type KeyHint, type ShownHint } from "./tools/keyH
 import { heldBy, NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
 import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, View } from "./types";
 
-/** What the tools that make objects with text make. */
-const MAKES: Partial<Record<ToolName, BoardObject["type"]>> = { text: "text", note: "note", shape: "shape", line: "connector", arrow: "connector" };
+/** What the tools make that keep some of their style apart: those of objects with text, and the highlighter. */
+const MAKES: Partial<Record<ToolName, StyledKind>> = { highlighter: "highlight", text: "text", note: "note", shape: "shape", line: "connector", arrow: "connector" };
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -78,6 +79,9 @@ export interface EngineState {
   tool: ToolName;
   color: string;
   width: number;
+  /** The colour and width of the highlighter. */
+  highlightColor: string;
+  highlightWidth: number;
   /** The size of new texts, and of the text in new shapes and on new connectors. */
   textSize: number;
   shapeTextSize: number;
@@ -734,6 +738,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     select: new SelectTool(context, false),
     lasso: new SelectTool(context, true),
     pen: new PenTool(context),
+    highlighter: new HighlighterTool(context),
     line: new ShapeTool(context, "line"),
     shape: new ShapeTool(context, "shape"),
     arrow: new ShapeTool(context, "arrow"),
@@ -843,7 +848,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font } = style;
+    const { color, width, highlightColor, highlightWidth, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font } = style;
     return {
       font,
       textSize,
@@ -854,6 +859,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       tool: toolName,
       color,
       width,
+      highlightColor,
+      highlightWidth,
       noteColor,
       noteMarkdown,
       textMarkdown,
@@ -890,7 +897,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         onlyFrames: selected.length > 0 && selected.every(isFrame),
         contents: beyond(deletedWith(board.objects, ids, groups)).length > 0,
         partOfGroup: selected.some((o) => beyond(groups.unit(o.id)).length > 0),
-        strokes: selected.some((o) => o.type === "stroke"),
+        strokes: selected.some((o) => o.type === "stroke" && !o.highlight),
         locked: selected.some((o) => groups.locked(o.id)),
         groupable: units.length > 1,
         grouped: units.some((u) => u.size > 1),
@@ -1070,7 +1077,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const free = new Groups(board.objects).free(wanted);
     const made = MAKES[toolName];
     // What the pick is for: the objects that take it, or without any what the tool makes.
-    const of = new Set<BoardObject["type"]>(wanted.size ? board.objects.filter((o) => free.has(o.id)).map((o) => o.type) : made ? [made] : []);
+    const of = new Set<StyledKind>(wanted.size ? board.objects.filter((o) => free.has(o.id)).map(styledKind) : made ? [made] : []);
     run(restyle(board.objects, wanted, changes, measure));
     const next = styleAfter(style, changes, of);
     // The colour, the Markdown switch and the font reach the open note also when new notes have them

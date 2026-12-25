@@ -28,6 +28,9 @@ export interface Stroke extends Arranged {
   points: number[];
   color: string;
   width: number;
+  /** Drawn with the highlighter: it colours what lies below it as ink does (highlighter spec, ADR-6J3XA533); left out for
+   * the pen's. */
+  highlight?: true;
 }
 
 /** Where the end of a connector sticks to another object: the object's id and the end's

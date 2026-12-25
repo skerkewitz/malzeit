@@ -16,7 +16,7 @@ import type { BoardObject, ConnectorObject, FrameObject, HeadShape, NoteObject, 
 
 /** What a flowchart has no place for, and how many of each the source leaves out. `loose` are the
  * connectors that do not join two boxes, `ends` the texts at the ends of those that do. */
-export type LeftOut = Partial<Record<"loose" | "ends" | "note" | "text" | "stroke" | "image" | "mermaid", number>>;
+export type LeftOut = Partial<Record<"loose" | "ends" | "note" | "text" | "stroke" | "highlight" | "image" | "mermaid", number>>;
 
 export interface Flowchart {
   source: string;
@@ -303,7 +303,7 @@ function leftOutOf(chosen: readonly BoardObject[], used: ReadonlySet<string>, ar
   const count = (what: keyof LeftOut, n = 1) => (out[what] = (out[what] ?? 0) + n);
   for (const o of chosen) {
     if (used.has(o.id) || isFrame(o) || o.type === "shape") continue;
-    count(o.type === "connector" ? "loose" : o.type);
+    count(o.type === "connector" ? "loose" : o.type === "stroke" && o.highlight ? "highlight" : o.type);
   }
   const ends = arrows.flatMap((o) => [o.startText, o.endText]).filter((t) => t?.trim()).length;
   if (ends) count("ends", ends);

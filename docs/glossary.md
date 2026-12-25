@@ -23,7 +23,7 @@ While an arrow is drawn, just after a file could not be opened:
 |---|---|---|
 | main menu | The menu at the top left, beside the board's name: open, save, export and the like | `MainMenu.svelte` |
 | toolbar | The bar at the top with all tools | |
-| tool option bar | The bar below the toolbar with the options of the active tool, or the diagram types after a click on the Mermaid button. Only the pen, the shape tool and the connector tool have one | `ToolRow.svelte` |
+| tool option bar | The bar below the toolbar with the options of the active tool, or the diagram types after a click on the Mermaid button. Only the pen, the highlighter, the shape tool and the connector tool have one | `ToolRow.svelte` |
 | inspector | The panel on the right with everything about the selection, or about new objects when nothing is selected | |
 | quick bar | The small bar at the selection with what is changed most often | `Bar.svelte` is one bar, `QuickBar.svelte` all of them |
 | selection border | The line around what is selected | |
@@ -74,6 +74,7 @@ More parts of the page:
 | Name | What it is | In the code |
 |---|---|---|
 | pen stroke | What the pen draws | `stroke` |
+| highlighter stroke | What the highlighter draws. It mixes with what is below it. "Mark" for short | `stroke` with `highlight` |
 | connector | A line or an arrow. Use it for what is true of both | `connector` |
 | line | A connector without heads | |
 | arrow | A connector with a head at one end or both | |
@@ -126,7 +127,7 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 
 | Name | What it is | Not |
 |---|---|---|
-| tool | What a drag or click on the board does: Select, Lasso, Pen, Shape, Connector, Text, Note, Frame, Eraser | mode |
+| tool | What a drag or click on the board does: Select, Lasso, Pen, Highlighter, Shape, Connector, Text, Note, Frame, Eraser | mode |
 | tool selection lock | The switch at the start of the toolbar (`Q`): a tool stays active after use. `keepTool` in the code | the lock, Keep the tool |
 | lock, unlock | To protect objects from changes | |
 | selection box | The rectangle dragged on empty board to select what is in it | |

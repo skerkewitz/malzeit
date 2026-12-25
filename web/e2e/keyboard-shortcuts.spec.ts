@@ -133,7 +133,7 @@ test("The overview agrees with the menus: the menu, the More menu and the toolti
   shown.push(...(await items("More")));
   await board.press("Escape");
   const tips = new Map<string, string>();
-  for (const tool of ["Select", "Lasso", "Pen", "Text", "Note", "Frame", "Eraser"]) tips.set(tool, await board.tip(board.toolbar().getByRole("button", { name: tool, exact: true })));
+  for (const tool of ["Select", "Lasso", "Pen", "Highlighter", "Text", "Note", "Frame", "Eraser"]) tips.set(tool, await board.tip(board.toolbar().getByRole("button", { name: tool, exact: true })));
   await board.press("?");
   await expect(dialog(page)).toBeVisible();
   for (const [tool, tip] of tips) expect(tip).toContain(`[${await keysFor(page, "Tools", tool).first().textContent()}]`);

@@ -1,20 +1,22 @@
-// A pen stroke.
+// A stroke of the pen or of the highlighter.
 import { boxOf, distanceToPolyline } from "../box";
 import { curveSegments, isDot } from "../curve";
 import { kindName } from "../kindNames";
+import type { Painter } from "../painter";
 import { onTenth, pointsOnTenth } from "../strokes";
 import { turnedPoints } from "../turn";
 import type { Stroke } from "../types";
-import { isNumber, lineOf } from "./checks";
+import { highlightIn, isNumber, lineOf } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
 export const stroke: ObjectDefinition<Stroke> = {
   check(raw) {
     const { id, points } = raw;
     const line = lineOf(raw);
-    if (!line || !Array.isArray(points) || points.length < 2 || points.length % 2 || !points.every(isNumber)) return null;
+    const highlight = highlightIn(raw);
+    if (!line || !highlight || !Array.isArray(points) || points.length < 2 || points.length % 2 || !points.every(isNumber)) return null;
     // On the tenth, as every stroke is kept (ADR-6HRH9JCS): the step from older versions.
-    return { id, type: "stroke", points: pointsOnTenth(points), ...line };
+    return { id, type: "stroke", points: pointsOnTenth(points), ...line, ...highlight };
   },
   bounds: (o) => boxOf(o.points),
   outline: (o) => o.points,
@@ -24,13 +26,17 @@ export const stroke: ObjectDefinition<Stroke> = {
   transform: (o, t) => ({ ...o, points: o.points.map((v, i) => onTenth(i % 2 === 0 ? v * t.sx + t.tx : v * t.sy + t.ty)) }),
   turn: (o, about, by) => ({ ...o, points: turnedPoints(o.points, about, by).map(onTenth) }),
   draw(painter, o) {
-    if (isDot(o.points)) painter.dot(o.points[0], o.points[1], o.width / 2, o.color);
-    else painter.path(curveSegments(o.points), { line: o });
+    const line = (p: Painter) => {
+      if (isDot(o.points)) p.dot(o.points[0], o.points[1], o.width / 2, o.color);
+      else p.path(curveSegments(o.points), { line: o });
+    };
+    if (o.highlight) painter.multiplied(line);
+    else line(painter);
   },
   look: "line",
   holdsEnds: false,
   keepsRatio: false,
   opens: false,
-  name: () => kindName("pen stroke"),
+  name: (o) => kindName(o.highlight ? "highlighter stroke" : "pen stroke"),
   words: () => "",
 };

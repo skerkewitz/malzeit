@@ -1,11 +1,11 @@
-// The row of choices below the toolbar for the pen, the shape tool and the connector tool
+// The row of choices below the toolbar for the pen, the highlighter, the shape tool and the connector tool
 // (tool-selection spec, "The tool option bar"), its place and that it does not
 // draw (page-layout), the routes in the connector's tool option bar (shape-tools), the pen's colours and
 // widths (drawing-style) and the recognition switch in two places (shape-recognition).
 import { ARROW_WORDS } from "../src/engine/arrowWords";
 import { expect, test, toolbar } from "./fixtures";
 
-const ROWS = ["Pen choices", "Shapes", "Connector choices"] as const;
+const ROWS = ["Pen choices", "Highlighter choices", "Shapes", "Connector choices"] as const;
 
 test("The tool option bar comes and goes: R shows it, V takes it away", async ({ board }) => {
   await board.press("r");

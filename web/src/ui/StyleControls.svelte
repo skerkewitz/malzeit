@@ -5,11 +5,11 @@
   // and fit and the corners of rectangles; the quick bar shows only the kind and the fill, as
   // menus, when only shapes are selected, and the corners when only rectangles are (quick-bar
   // spec, "Shapes in the quick bar", "Text colour in the quick bar", "Corners in the quick bar"). The quick bar shows the line
-  // colour as one button that opens the palette (`colorMenu`), right after the fill; the pen's tool option bar, which
+  // colour as one button that opens the palette (`colorMenu`), right after the fill; the tool option bar of the pen and the highlighter, which
   // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
   // quick bar").
   import type { Snippet } from "svelte";
-  import { MAX_RADIUS, type ShapeEntry, type StyleChanges } from "../engine";
+  import { HIGHLIGHT_COLORS, MAX_RADIUS, type ShapeEntry, type StyleChanges } from "../engine";
   import Button from "./Button.svelte";
   import type { Choice, ChoiceGroup } from "./choice";
   import ChoiceMenu from "./ChoiceMenu.svelte";
@@ -27,7 +27,7 @@
   import TextWidthControl from "./TextWidthControl.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { numberField } from "./typedField";
-  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, SYSTEM_FONT, swatchLook, swatchOf, textColors } from "./styleLists";
+  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, highlightColors, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, SYSTEM_FONT, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -58,7 +58,9 @@
   let connector = $derived(choice.connector);
   let shape = $derived(choice.shape);
   let onNotes = $derived(choice.kind === "note");
-  let colors = $derived(onNotes ? noteFills() : lineColors());
+  let colors = $derived(onNotes ? noteFills() : choice.highlights ? highlightColors() : lineColors());
+  /** The highlighter's colours have names of their own, and stand first in the quick bar's palette. */
+  let row = $derived(choice.highlights ? { name: "Highlighter colours", colors: HIGHLIGHT_COLORS.map((c) => ({ name: `Highlighter ${c.name.toLowerCase()}`, value: c.value })) } : undefined);
 
   const colorChange = (color: string): StyleChanges => (onNotes ? { noteColor: color } : { color });
   const fillChange = (fill: string): StyleChanges => ({ fill: fill === NO_FILL.value ? null : fill });
@@ -121,7 +123,7 @@
     ]),
     ...when(onNotes, (): StyleRow[] => [{ group: "fill", label: "Colour", control: panelColors }]),
     ...when(shape, (): StyleRow[] => [{ group: "fill", label: "Colour", control: fillColors }]),
-    ...when(choice.kind === "line" && choice.colors, (): StyleRow[] => [{ group: ofTexts ? "text" : strokes, label: "Colour", control: panelColors, brief: colorBrief, says: colorName(choice.color) }]),
+    ...when(choice.kind === "line" && choice.colors, (): StyleRow[] => [{ group: ofTexts ? "text" : strokes, label: "Colour", control: panelColors, brief: colorBrief, says: colorName(choice.color, choice.highlights ? HIGHLIGHT_COLORS : []) }]),
     ...when(choice.widths, (): StyleRow[] => [{ group: strokes, label: "Width", control: widths, brief: widthBrief, says: `width ${choice.width ?? "mixed"}` }]),
     ...when(shape, (s): StyleRow[] => [{ group: strokes, label: both ? "Outline" : "Style", control: outlines, ...apart(outlineBrief), says: styleSays("outline", nameOf(OUTLINES, s.outline)) }]),
     ...when(connector, (c): StyleRow[] => [
@@ -170,7 +172,7 @@
 {/snippet}
 
 {#snippet colorButton()}
-  <ColorMenu label="Line colour" tip={{ label: "Line colour", detail: colorName(choice.color) }} value={choice.color} onpick={(color) => onchange({ color })} onpreview={preview(colorChange)} triggerClass="ui-icon-btn ui-small menu-btn">
+  <ColorMenu label="Line colour" tip={{ label: "Line colour", detail: colorName(choice.color, choice.highlights ? HIGHLIGHT_COLORS : []) }} value={choice.color} {row} onpick={(color) => onchange({ color })} onpreview={preview(colorChange)} triggerClass="ui-icon-btn ui-small menu-btn">
     {#snippet trigger(now)}<span class={["ring", { mixed: now === null }]} style:border-color={now ?? undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
   </ColorMenu>
 {/snippet}

@@ -46,7 +46,7 @@ export { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type RecognitionSettings } fro
 export { DEFAULT_PEN, PEN_LIMITS, type PenSettings } from "./smoothing";
 export { GRID_STEPS, isObject, newBoard, type Grid } from "./grid";
 export { canLackOutline, cornersOf, DEFAULT_TEXT_SIZE, entryOf, MAX_RADIUS, MAX_TEXT_SIZE, meaningOf, MIN_TEXT_SIZE, MORE_SHAPES, OUTLINE_STYLES, outlineOf, RADII, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES } from "./shapes";
-export { COLORS, DASH_STYLES, DEFAULT_STYLE, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, TEXT_COLORS, TEXT_FONTS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS, wrapsCode } from "./style";
+export { COLORS, DASH_STYLES, DEFAULT_STYLE, FILL_COLORS, HEAD_SHAPES, HIGHLIGHT_COLORS, NOTE_COLORS, TEXT_COLORS, TEXT_FONTS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS, wrapsCode } from "./style";
 export { MAX_TEXT_WIDTH } from "./textObject";
 export type { TextConflict } from "./tools/textWatch";
 export type { ConnectChoice } from "./tools/dots";

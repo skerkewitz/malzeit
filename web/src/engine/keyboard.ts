@@ -129,6 +129,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     select: () => board.setTool("select"),
     lasso: () => board.setTool("lasso"),
     pen: () => board.setTool("pen"),
+    highlighter: () => board.setTool("highlighter"),
     shape: () => board.setTool("shape"),
     // The shape tool with the ellipse (tool-selection spec, "A key for each tool").
     ellipse: () => {

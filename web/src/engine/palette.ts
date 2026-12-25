@@ -21,6 +21,17 @@ export const NOTE_COLORS = [
   { name: "Green", value: "#b2f2bb" },
 ] as const;
 
+/** The colours of the highlighter (highlighter spec): light enough that dark text on them is read well, and stronger
+ * than notes, so that a mark is seen on one. */
+export const HIGHLIGHT_COLORS = [
+  { name: "Yellow", value: "#ffeb3b" },
+  { name: "Green", value: "#a9e34b" },
+  { name: "Blue", value: "#74c0fc" },
+  { name: "Purple", value: "#b197fc" },
+  { name: "Pink", value: "#faa2c1" },
+  { name: "Orange", value: "#ffc078" },
+] as const;
+
 /** The fills of shapes besides none (drawing-style spec, "Fill colours"): the lightest shades of the
  * line colours, so outlines and text stay readable on them. */
 export const FILL_COLORS = [
