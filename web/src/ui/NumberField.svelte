@@ -35,7 +35,6 @@
   aria-label={label}
   {min}
   {max}
-  value={shown}
   placeholder={value === null ? "Mixed" : ""}
   {@attach tooltip(() => ({ label, detail }))}
   {@attach numberField({ shown: () => shown, take: ontake })}

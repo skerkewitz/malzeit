@@ -224,7 +224,6 @@
     min={MIN_WIDTH}
     max={most}
     step="0.1"
-    value={shown ?? ""}
     {@attach numberField({ shown: () => String(shown ?? ""), take: typed })}
   />
 </div>

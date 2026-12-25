@@ -32,7 +32,8 @@
   // look and source, an image's name and description, Tidy up for pen strokes); the style of new
   // objects while a drawing tool is active; and the room when nothing is selected. The board's
   // name is at the top left of the board, beside the menu (page-layout spec).
-  import { isFlowchart, isMindmap, LOOKS, MIN_TO_ALIGN, type Engine, type EngineState, type ToolName } from "../engine";
+  import { untrack } from "svelte";
+  import { isFlowchart, isMindmap, LOOKS, MIN_TO_ALIGN, type BoardObject, type Engine, type EngineState, type ToolName } from "../engine";
   import type { Person } from "../room/session";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import ChoiceRow from "./ChoiceRow.svelte";
@@ -46,6 +47,7 @@
   import OpacityControl from "./OpacityControl.svelte";
   import PeopleRow from "./PeopleRow.svelte";
   import PlaceFields from "./PlaceFields.svelte";
+  import { followDrawn } from "./placement";
   import { DRAFT_KEPT, drafts, tooLong } from "./sourceDrafts";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import TooLong from "./TooLong.svelte";
@@ -131,10 +133,32 @@
     void es;
     return engine.objectsOf(engine.getSelection());
   });
-  let selectionStyle = $derived.by(() => {
-    // What an end sticks to can change while the selection does not.
+  /** Goes up when a drag, also somebody else's, changed the style of the selection, of which `es` says nothing. */
+  let dragged = $state(0);
+  let drawn = $derived.by(() => {
     void es;
-    return objectsStyle(selected, (id) => engine.objectsOf([id])[0]);
+    void dragged;
+    const objects = engine.drawnObjects(engine.getSelection());
+    return { objects, style: styleOf(objects) };
+  });
+  let selectionStyle = $derived(drawn.style);
+
+  function styleOf(objects: BoardObject[]): StyleChoice {
+    const ends = objects.flatMap((o) => (o.type === "connector" ? [o.start, o.end].flatMap((end) => end?.id ?? []) : []));
+    const stuckTo = new Map(ends.length ? engine.drawnObjects(ends).map((o) => [o.id, o] as const) : []);
+    return objectsStyle(objects, (id) => stuckTo.get(id));
+  }
+
+  // Most frames change none of the selected objects, and most drags none of their style: then nothing is made again.
+  $effect(() => {
+    if (collapsed || count === 0) return;
+    return untrack(() =>
+      followDrawn(engine, () => {
+        const objects = engine.drawnObjects(engine.getSelection());
+        if (objects.length === drawn.objects.length && objects.every((o, i) => o === drawn.objects[i])) return;
+        if (JSON.stringify(styleOf(objects)) !== JSON.stringify(drawn.style)) dragged++;
+      }),
+    );
   });
   /** Of each group and single object that is selected; none for frames alone. */
   let opacities = $derived.by(() => {

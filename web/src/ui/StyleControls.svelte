@@ -312,7 +312,6 @@
       {@attach tooltip(() => cornersTip("Corner radius"))}
       min="0"
       max={MAX_RADIUS}
-      value={all ?? ""}
       placeholder={all === null ? "Mixed" : ""}
       {@attach numberField({ shown: () => String(all ?? ""), take: setAll })}
     />
@@ -332,7 +331,6 @@
         {@attach tooltip(() => cornersTip(`${CORNER_NAMES[i]} radius`))}
         min="0"
         max={MAX_RADIUS}
-        value={corners[i] ?? ""}
         placeholder={corners[i] === null ? "Mixed" : ""}
         {@attach numberField({ shown: () => String(corners[i] ?? ""), take: (radius) => setCorner(i, radius) })}
       />

@@ -13,6 +13,7 @@
   import Button from "./Button.svelte";
   import ColorChoice from "./ColorChoice.svelte";
   import { lineColors } from "./styleLists";
+  import { followDrawn } from "./placement";
   import { numberField } from "./typedField";
 
   let { engine, frame }: { engine: Engine; frame: { id: string; grids: readonly LayoutGrid[] } } = $props();
@@ -32,6 +33,22 @@
   // What was typed goes to the frame it was typed for, also when `frame` is gone by then.
   const id = untrack(() => frame.id);
   const gridsNow = (): readonly LayoutGrid[] => engine.describe([id]).frame?.grids ?? [];
+
+  /** The grids as they show, also while somebody scales the frame. Only the numbers show these: a change starts from the
+   * board's own. */
+  function gridsDrawn(): readonly LayoutGrid[] {
+    const [o] = engine.drawnObjects([id]);
+    return o?.type === "frame" ? (o.grids ?? []) : [];
+  }
+  let drawn = $state.raw(gridsDrawn());
+  $effect(() =>
+    untrack(() =>
+      followDrawn(engine, () => {
+        const next = gridsDrawn();
+        if (JSON.stringify(next) !== JSON.stringify(drawn)) drawn = next;
+      }),
+    ),
+  );
 
   function setGrids(grids: LayoutGrid[]): void {
     engine.setFrame([id], { grids });
@@ -59,7 +76,9 @@
   type NumberKey = "count" | "gutter" | "margin" | "size" | "offset";
 
   function numberOf(i: number, key: NumberKey): string {
-    const grid = gridsNow()[i];
+    // `drawn` says when to look again; a number just taken is not in it yet.
+    void drawn;
+    const grid = gridsDrawn()[i];
     return grid && grid.kind !== "squares" ? String(grid[key]) : "";
   }
 
@@ -69,6 +88,8 @@
     const [min, max] = key === "count" ? [1, MAX_BANDS] : [key === "size" ? 1 : 0, MAX_LENGTH];
     change(i, { ...grid, [key]: whole(typed, min, max) });
   }
+
+  const stepOf = (grid: LayoutGrid | undefined): number | null => (grid?.kind === "squares" ? grid.step : null);
 
   const percentOf = (grid: LayoutGrid | undefined): string => (grid ? String(Math.round(grid.opacity * 100)) : "");
 
@@ -80,10 +101,10 @@
   }
 </script>
 
-{#snippet number(i: number, key: NumberKey, label: string, value: number)}
+{#snippet number(i: number, key: NumberKey, label: string)}
   <div class="ui-row">
     <label class="ui-key" for="{uid}-{i}-{key}">{label}</label>
-    <input id="{uid}-{i}-{key}" class="ui-field" type="number" inputmode="numeric" {value} {@attach numberField({ shown: () => numberOf(i, key), take: (typed) => setNumber(i, key, typed) })} />
+    <input id="{uid}-{i}-{key}" class="ui-field" type="number" inputmode="numeric" {@attach numberField({ shown: () => numberOf(i, key), take: (typed) => setNumber(i, key, typed) })} />
   </div>
 {/snippet}
 
@@ -108,20 +129,21 @@
       </div>
       <div class="look">
         <ColorChoice label="Grid colour" more="More grid colours" opacityApart items={lineColors()} value={withOpacity(grid.color, grid.opacity)} onpick={(color) => change(i, coloured(grid, color))} onpreview={(color) => preview(i, color)} />
-        <input class="ui-field opacity" type="number" inputmode="numeric" aria-label="Opacity" value={percentOf(grid)} {@attach numberField({ shown: () => percentOf(gridsNow()[i]), take: (typed) => setOpacity(i, typed) })} /><span class="unit">%</span>
+        <input class="ui-field opacity" type="number" inputmode="numeric" aria-label="Opacity" {@attach numberField({ shown: () => (void drawn, percentOf(gridsDrawn()[i])), take: (typed) => setOpacity(i, typed) })} /><span class="unit">%</span>
       </div>
       {#if grid.kind === "squares"}
+        {const step = $derived(stepOf(drawn[i]) ?? grid.step)}
         <div class="ui-row">
           <label class="ui-key" for="{uid}-{i}-step">Size</label>
-          <select id="{uid}-{i}-step" class="ui-field" value={String(grid.step)} onchange={(e) => change(i, { ...grid, step: Number(e.currentTarget.value) })}>
-            {#if !(GRID_STEPS as readonly number[]).includes(grid.step)}<option value={String(grid.step)}>{grid.step}</option>{/if}
-            {#each GRID_STEPS as step, n (step)}
-              <option value={String(step)}>{SIZE_NAMES[n]} ({step})</option>
+          <select id="{uid}-{i}-step" class="ui-field" value={String(step)} onchange={(e) => change(i, { ...grid, step: Number(e.currentTarget.value) })}>
+            {#if !(GRID_STEPS as readonly number[]).includes(step)}<option value={String(step)}>{step}</option>{/if}
+            {#each GRID_STEPS as usual, n (usual)}
+              <option value={String(usual)}>{SIZE_NAMES[n]} ({usual})</option>
             {/each}
           </select>
         </div>
       {:else}
-        {@render number(i, "count", "Count", grid.count)}
+        {@render number(i, "count", "Count")}
         <div class="ui-row">
           <label class="ui-key" for="{uid}-{i}-align">Type</label>
           <select id="{uid}-{i}-align" class="ui-field" value={grid.align} onchange={(e) => change(i, { ...grid, align: e.currentTarget.value as GridAlign })}>
@@ -130,10 +152,10 @@
             {/each}
           </select>
         </div>
-        {#if grid.align !== "stretch"}{@render number(i, "size", grid.kind === "columns" ? "Width" : "Height", grid.size)}{/if}
-        {@render number(i, "gutter", "Gutter", grid.gutter)}
-        {#if grid.align === "stretch"}{@render number(i, "margin", "Margin", grid.margin)}{/if}
-        {#if grid.align === "start" || grid.align === "end"}{@render number(i, "offset", "Offset", grid.offset)}{/if}
+        {#if grid.align !== "stretch"}{@render number(i, "size", grid.kind === "columns" ? "Width" : "Height")}{/if}
+        {@render number(i, "gutter", "Gutter")}
+        {#if grid.align === "stretch"}{@render number(i, "margin", "Margin")}{/if}
+        {#if grid.align === "start" || grid.align === "end"}{@render number(i, "offset", "Offset")}{/if}
       {/if}
     </div>
   {/each}

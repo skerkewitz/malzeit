@@ -75,6 +75,27 @@ test("Scale with Alt: a rectangle with its line, its corners and its text", asyn
   expect(a.textSize).toBeCloseTo(24 * by, 6);
 });
 
+test("The settings follow a scaling: line, corners and text of a shape, and the grid of a frame, before the release", async ({ board, page }) => {
+  await open(board, rect("a", 200, 300, 100, 100, { width: 4, radius: 16, text: "Hi", textSize: 24 }), FRAME);
+  const field = (name: string) => board.inspector().getByRole("spinbutton", { name, exact: true });
+  /** Scales what is selected by pulling its corner at (x, y) out, and asks for `values` before the release. */
+  const during = async (x: number, y: number, by: number, values: Record<string, number>) => {
+    await page.keyboard.down("Alt");
+    await grab(board, x, y);
+    await page.keyboard.down("Control");
+    await pull(board, x, y, by, by);
+    for (const [name, value] of Object.entries(values)) await expect.poll(async () => Number(await field(name).inputValue()), name).toBeCloseTo(value, 0);
+    await page.mouse.up();
+    await page.keyboard.up("Control");
+    await page.keyboard.up("Alt");
+  };
+  await board.click(...(await onPage(board, 250, 300)));
+  await during(300, 400, 100, { "Exact width": 8, "Corner radius": 32, "Exact text size": 48 });
+  await board.click(...(await onPage(board, 600, 300)));
+  expect(await board.selection()).toEqual(["f"]);
+  await during(700, 500, 100, { Gutter: 15, Count: 3 });
+});
+
 test("Alt during the drag: the resting drag follows the key both ways", async ({ board, page }) => {
   await open(board, rect("a", 400, 300, 100, 100));
   await board.press("Control+a");
