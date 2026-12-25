@@ -18,7 +18,8 @@ Box = tuple[float, float, float, float]
 Point = tuple[float, float]
 Loop = list[Point]
 
-TEXT_MARGIN, TEXT_SIZE = 8, 24
+TEXT_MARGIN, FULL_MARGIN_FROM, TEXT_SIZE = 8, 44, 24
+"""The space between a shape's edge and its text, and the shorter side below which that space gets smaller."""
 NOTE_PADDING, NOTE_SIZE = 16, 32
 STEPS = 12
 """The parts a quarter of an ellipse is cut into."""
@@ -282,14 +283,20 @@ def outline_width(shape: Object) -> float:
     return 0 if shape.get("outline") == "none" and seen else shape["width"]
 
 
+def text_margin(obj: Object) -> float:
+    """The space between the edge of a shape and its text: in proportion to the shorter side where that is short
+    (ADR-6J5JYMNH)."""
+    return min(TEXT_MARGIN, TEXT_MARGIN * min(obj["w"], obj["h"]) / FULL_MARGIN_FROM)
+
+
 def text_area(obj: Object) -> Box | None:
     """The area the text of a shape is laid out in before that turns, or None when it is not known."""
     x, y, w, h, kind = obj["x"], obj["y"], obj["w"], obj["h"], obj["shape"]
-    least = min(w, h)
+    least, margin = min(w, h), text_margin(obj)
     left = top = right = bottom = 0.0
     """What the outline takes away on each side."""
     if kind == "rect":
-        tl, tr, br, bl = (max(0, r * (1 - math.sqrt(0.5)) - TEXT_MARGIN) for r in _corners(obj))
+        tl, tr, br, bl = (max(0, r * (1 - math.sqrt(0.5)) - margin) for r in _corners(obj))
         left, top, right, bottom = max(tl, bl), max(tl, tr), max(tr, br), max(br, bl)
     elif kind in ("ellipse", "arc", "double-circle"):
         gap = least / 12 if kind == "double-circle" else 0
@@ -306,12 +313,12 @@ def text_area(obj: Object) -> Box | None:
             top, bottom = (cy - ry * math.sqrt(0.5)) * h, (1 - cy - ry * math.sqrt(0.5)) * h
     elif kind == "person":
         r, _, _, shoulder = _person(w, h)
-        left = right = min(w / 2, max(0, shoulder * (1 - math.sqrt(0.5)) - TEXT_MARGIN))
+        left = right = min(w / 2, max(0, shoulder * (1 - math.sqrt(0.5)) - margin))
         top = 2 * r
     elif kind == "document":
         bottom = 2 * min(w / 10, h / 12)
     elif kind in SLOPED:
-        left = right = max(0, least / 4 - TEXT_MARGIN / 2)
+        left = right = max(0, least / 4 - margin / 2)
     elif kind == "polygon":
         room = room_in(obj)
         if room and room[2] >= MIN_ROOM + 2 * TEXT_MARGIN:
@@ -322,7 +329,7 @@ def text_area(obj: Object) -> Box | None:
         left = right = least / 8
     else:
         return None
-    return x + left + TEXT_MARGIN, y + top + TEXT_MARGIN, max(1, max(0, w - left - right) - 2 * TEXT_MARGIN), max(1, max(0, h - top - bottom) - 2 * TEXT_MARGIN)
+    return x + left + margin, y + top + margin, max(1, max(0, w - left - right) - 2 * margin), max(1, max(0, h - top - bottom) - 2 * margin)
 
 
 class Placed(NamedTuple):

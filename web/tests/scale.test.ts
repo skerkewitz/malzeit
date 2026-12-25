@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { bindTo } from "../src/engine/connectors";
 import { directionOf, fillOf } from "../src/engine/gradient";
 import { scale, scaled, scaledWith, scalesMore } from "../src/engine/scale";
-import { MAX_RADIUS } from "../src/engine/shapes";
+import { layoutShapeText, MAX_RADIUS } from "../src/engine/shapes";
 import { selectionFrame } from "../src/engine/tools/handles";
 import { SelectTool } from "../src/engine/tools/select";
 import { ownBox } from "../src/engine/transform";
@@ -42,6 +42,15 @@ describe("what scaling changes", () => {
     expect(one(shape("a", { textSize: 48 }), 0.5)).not.toHaveProperty("textSize");
     expect(one(line(), 2)).toMatchObject({ x2: 200, width: 4, textSize: 32 });
     expect(one(line({ textSize: 32 }), 0.5)).not.toHaveProperty("textSize");
+  });
+
+  it("the text shown in a low shape, which shows as large in one resized to that size (ADR-6J5JYMNH)", () => {
+    const low = shape("a", { w: 100, h: 44, text: "Gain" });
+    const half = one(low, 0.5);
+    expect(half).toMatchObject({ w: 50, h: 22, textSize: 12 });
+    const size = (o: ShapeObject) => layoutShapeText(o, "Gain", measure).size;
+    expect(size(half) / size(low)).toBeCloseTo(0.5, 2);
+    expect(size({ ...low, w: 50, h: 22 })).toBeCloseTo(size(half), 1);
   });
 
   it("corners as round as they can be stay so", () => {

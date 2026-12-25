@@ -9,7 +9,7 @@ import math
 from typing import Any, Iterable, Iterator, NamedTuple
 
 from board import GEOMETRY, NOT_OBJECTS, PLACE, Step, holders, in_order, place_ends
-from drawn import NOTE_SIZE, TEXT_MARGIN, TEXT_SIZE, WRAP, Box, Loop, Way, box_around, corners_of, crosses, labels_of, outline, overlap, room_in, text_area, text_in, way_of
+from drawn import NOTE_SIZE, TEXT_SIZE, WRAP, Box, Loop, Way, box_around, corners_of, crosses, labels_of, outline, overlap, room_in, text_area, text_in, text_margin, way_of
 from measure import text_layout, text_size
 from objects import mistakes, turned_loop
 
@@ -212,7 +212,7 @@ class _Look:
                     yield Warned(1 - 0.5 * text.laid.size / least, "the text of %s is shrunk%s to about %.0f: give it more room or fewer words" % (self.called(i), from_size, text.laid.size))
                 continue
             area = text_area(obj)
-            if area and at_best.laid.h > area[3] + 2 * TEXT_MARGIN + NEAR:
+            if area and at_best.laid.h > area[3] + 2 * text_margin(obj) + NEAR:
                 more = text.laid.h - area[3]
                 yield Warned(0.7 + 0.3 * more / text.laid.h, "the text of %s runs out of it: it needs about %.0f more height" % (self.called(i), more))
 

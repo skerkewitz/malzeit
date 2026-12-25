@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { boxOf } from "../src/engine/box";
 import { sample, svgPath } from "../src/engine/path";
-import { checkedCorners, cornersOf, drawnCorners, entryOf, grownHeight, kindOf, layoutShapeText, SHAPE_KINDS, shapePaths, shapePolygon, textArea, TEXT_MARGIN } from "../src/engine/shapes";
+import { checkedCorners, cornersOf, drawnCorners, entryOf, grownHeight, kindOf, layoutShapeText, MAX_RADIUS, MORE_SHAPES, SHAPE_KINDS, shapePaths, shapePolygon, textArea, TEXT_MARGIN } from "../src/engine/shapes";
 import { shape as shapeType } from "../src/engine/objects/shape";
 import { pointInLoop } from "../src/engine/box";
 import { LINE_HEIGHT, type Measure } from "../src/engine/text";
@@ -146,6 +146,39 @@ describe("textArea (shape-text spec, 'Text sits in the middle of the shape')", (
     for (const { kind } of SHAPE_KINDS) {
       const a = textArea(shape(kind));
       expect(a.x >= 100 && a.y >= 100 && a.x + a.w <= 300 && a.y + a.h <= 200, kind).toBe(true);
+    }
+  });
+});
+
+describe("the space around the text of a small shape (shape-text spec, ADR-6J5JYMNH)", () => {
+  const KINDS = [...SHAPE_KINDS, ...MORE_SHAPES].map((k) => k.kind);
+  const L: Partial<ShapeObject> = { corners: [[0, 0], [0.5, 0], [0.5, 0.5], [1, 0.5], [1, 1], [0, 1]] };
+  const at = (kind: ShapeEntry, w: number, h: number, more: Partial<ShapeObject> = {}) => shape(kind, { x: 0, y: 0, w, h, ...(kind === "polygon" ? L : {}), ...more });
+
+  it("is 8 from a shorter side of 44 on, and in proportion to it below", () => {
+    expect(textArea(at("rect", 200, 44))).toEqual({ x: 8, y: 8, w: 184, h: 28 });
+    expect(textArea(at("rect", 45, 200))).toEqual({ x: 8, y: 8, w: 29, h: 184 });
+    expect(textArea(at("rect", 200, 22))).toEqual({ x: 4, y: 4, w: 192, h: 14 });
+    expect(textArea(at("rect", 22, 200))).toEqual({ x: 4, y: 4, w: 14, h: 192 });
+  });
+
+  it("scales the text area of every kind with the shape, low, narrow or with round corners", () => {
+    for (const kind of KINDS) {
+      for (const [w, h, radius = 0] of [[200, 44], [44, 200], [44, 44], [200, 44, MAX_RADIUS], [44, 200, 30]] as [number, number, number?][]) {
+        const whole = textArea(at(kind, w, h, { radius }));
+        const half = textArea(at(kind, w / 2, h / 2, { radius: radius === MAX_RADIUS ? radius : radius / 2 }));
+        for (const side of ["x", "y", "w", "h"] as const) expect(half[side], `${kind} ${w} x ${h}: ${side}`).toBeCloseTo(side === "w" || side === "h" ? Math.max(1, whole[side] / 2) : whole[side] / 2);
+      }
+    }
+  });
+
+  it("a growing shape has room for its text at the height it gets, also where a taller one is narrower inside", () => {
+    for (let w = 40; w < 160; w += 1) {
+      for (const textSize of [6, 8, 10]) {
+        const o = at("rect", w, 4, { fit: "grow", textSize, text: "one two three four" });
+        const h = grownHeight(o, measure);
+        expect(grownHeight({ ...o, h }, measure), `${w} wide, text ${textSize}`).toBe(h);
+      }
     }
   });
 });

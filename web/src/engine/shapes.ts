@@ -242,8 +242,15 @@ export const TEXT_ALIGNS = [
   { value: "center", name: "Centre" },
 ] as const;
 
-/** Room between a shape's text area and its text, in board units. */
+/** The space between a shape's edge and its text, in board units, where both sides are at least FULL_MARGIN_FROM. */
 export const TEXT_MARGIN = 8;
+/** The shorter side below which that space gets smaller, in proportion to it (ADR-6J5JYMNH). */
+const FULL_MARGIN_FROM = 44;
+
+/** The space between the edge of a shape with the sides `w` and `h` and its text. */
+function textMargin(w: number, h: number): number {
+  return Math.min(TEXT_MARGIN, (TEXT_MARGIN * Math.min(w, h)) / FULL_MARGIN_FROM);
+}
 
 export function textSizeOf(o: ShapeObject): number {
   return o.textSize ?? DEFAULT_TEXT_SIZE;
@@ -623,19 +630,20 @@ export function wholePolygon(o: ShapeObject): number[] {
   return o.shape === "arc" ? sample(shapePaths({ ...o, shape: "ellipse" }).outline) : shapePolygon(o).outline;
 }
 
-/** The narrowest place beside the outline of a polygon that its text is put into, without the margin. */
+/** The narrowest place beside the outline of a polygon that its text is put into, without TEXT_MARGIN, in small polygons too. */
 const MIN_ROOM = 24;
 
 /** The area a shape's text is laid out in: the part of the box inside its outline, less
- * TEXT_MARGIN on every side. */
+ * the textMargin on every side. */
 export function textArea(o: ShapeBox): Box {
   const { x, y, w, h } = o;
+  const margin = textMargin(w, h);
   let area: Box;
   switch (o.shape) {
     case "rect": {
       // Each side moves in so far that the area's corners lie on or inside the round corners
-      // (shape-text spec, "Text in round corners"); up to a radius of 27 the margin is enough.
-      const [tl, tr, br, bl] = drawnCorners(o).map((r) => Math.max(0, r * (1 - Math.SQRT1_2) - TEXT_MARGIN));
+      // (shape-text spec, "Text in round corners"); up to a radius of 27 the full margin is enough.
+      const [tl, tr, br, bl] = drawnCorners(o).map((r) => Math.max(0, r * (1 - Math.SQRT1_2) - margin));
       const [left, top, right, bottom] = [Math.max(tl, bl), Math.max(tl, tr), Math.max(tr, br), Math.max(br, bl)];
       area = { x: x + left, y: y + top, w: Math.max(0, w - left - right), h: Math.max(0, h - top - bottom) };
       break;
@@ -666,7 +674,7 @@ export function textArea(o: ShapeBox): Box {
     case "person": {
       // In the body, below the head and clear of the shoulders.
       const { r, shoulder } = personParts(w, h);
-      const side = Math.min(w / 2, Math.max(0, shoulder * (1 - Math.SQRT1_2) - TEXT_MARGIN));
+      const side = Math.min(w / 2, Math.max(0, shoulder * (1 - Math.SQRT1_2) - margin));
       area = { x: x + side, y: y + 2 * r, w: w - 2 * side, h: h - 2 * r };
       break;
     }
@@ -679,7 +687,7 @@ export function textArea(o: ShapeBox): Box {
     case "trapezoid":
     case "trapezoid-down": {
       // The slope itself leaves room beside most lines, so half the margin is enough.
-      const s = Math.max(0, slant(w, h) - TEXT_MARGIN / 2);
+      const s = Math.max(0, slant(w, h) - margin / 2);
       area = { x: x + s, y, w: w - 2 * s, h };
       break;
     }
@@ -707,10 +715,10 @@ export function textArea(o: ShapeBox): Box {
     }
   }
   return {
-    x: area.x + TEXT_MARGIN,
-    y: area.y + TEXT_MARGIN,
-    w: Math.max(1, area.w - 2 * TEXT_MARGIN),
-    h: Math.max(1, area.h - 2 * TEXT_MARGIN),
+    x: area.x + margin,
+    y: area.y + margin,
+    w: Math.max(1, area.w - 2 * margin),
+    h: Math.max(1, area.h - 2 * margin),
   };
 }
 
