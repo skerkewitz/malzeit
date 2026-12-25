@@ -68,7 +68,7 @@ test("the settings of a gradient keep to the inspector's width, and a collapsed 
 
 test("An arrow's settings in sections: Line, and Text that has the line's colour", async ({ board }) => {
   await open(board, ARROW);
-  expect(await groups(board)).toEqual([["Line", "Colour", "Width", "Style", "Ends", "Route", "Start", "End"], ["Text", "Colour", "Size", "Font", "Format"]]);
+  expect(await groups(board)).toEqual([["Line", "Colour", "Width", "Style", "Ends", "Route", "Start", "", "End"], ["Text", "Colour", "Size", "Font", "Format"]]);
   await expect(board.inspector().getByText("As the line", { exact: true })).toBeVisible();
 });
 

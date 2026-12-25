@@ -14,6 +14,7 @@ import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { withConnectorText } from "./connectorText";
+import { headsOf } from "./connectorPath";
 import { keptOnOutline } from "./connectors";
 import { LINE_ENDS, showsEnds, withEnds } from "./lineEnds";
 import { isLetterSpacing, isTextFont, isTextWeight } from "./palette";
@@ -233,6 +234,17 @@ export function regrow(objects: readonly BoardObject[], ids: ReadonlySet<string>
  * "Words for a new arrow"). */
 export function label(objects: readonly BoardObject[], ids: ReadonlySet<string>, text: string): Op | null {
   return updated(objects, ids, (o) => (o.type === "connector" ? withConnectorText(o, "text", text) : o));
+}
+
+/** Whether `objects` are only connectors, and one of them has two different heads: when Swap heads is offered. */
+export function canSwapHeads(objects: readonly BoardObject[]): boolean {
+  return objects.every((o) => o.type === "connector") && objects.some((o) => headsOf(o).start !== headsOf(o).end);
+}
+
+/** Gives the start of each of the connectors `ids` the head of its end, and the end that of its start
+ * (drawing-style spec, "Swap heads"). */
+export function swapHeads(objects: readonly BoardObject[], ids: ReadonlySet<string>): Op | null {
+  return updated(objects, ids, (o) => (o.type === "connector" ? reconnected(o, { startHead: headsOf(o).end, endHead: headsOf(o).start }) : o));
 }
 
 /** Takes the objects `ids` off the board, frames with everything in them that is not locked. */

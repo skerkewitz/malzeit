@@ -40,6 +40,7 @@
     colorMenu = false,
     heading,
     first,
+    onswapheads,
     onchange,
     onpreview,
   }: {
@@ -53,6 +54,8 @@
     heading?: Snippet;
     /** What stands between the heading and the groups. */
     first?: Snippet;
+    /** Swaps the heads of the selected connectors; left out where there is nothing to swap. */
+    onswapheads?: (() => void) | undefined;
     /** What the user picked; with `ids` for these objects, also when others are selected by now. */
     onchange: (changes: StyleChanges, ids?: string[]) => void;
     /** Shows a style on the objects while the width control is dragged or the colour picker is open;
@@ -162,6 +165,7 @@
       { group: strokes, label: "Route", control: routes, ...apart(routeBrief), says: nameOf(ROUTE_CHOICES, c.route) },
       { group: strokes, label: "Start", control: starts, ...apart(startBrief), says: `start ${nameOf(STARTS, c.startHead)}` },
       ...when(c.startExact, (e): StyleRow[] => [{ group: strokes, label: "", control: startPlaces, ...(e.on && { says: "start at its place" }) }]),
+      ...when(onswapheads, (): StyleRow[] => [{ group: strokes, label: "", control: swapping }]),
       { group: strokes, label: "End", control: ends, ...apart(endBrief), says: `end ${nameOf(ENDS, c.endHead)}` },
       ...when(c.endExact, (e): StyleRow[] => [{ group: strokes, label: "", control: endPlaces, ...(e.on && { says: "end at its place" }) }]),
     ]),
@@ -383,6 +387,9 @@
 {/snippet}
 {#snippet startPlaces()}{@render places("Start", connector!.startExact!.on, (startExact) => ({ startExact }))}{/snippet}
 {#snippet endPlaces()}{@render places("End", connector!.endExact!.on, (endExact) => ({ endExact }))}{/snippet}
+{#snippet swapping()}
+  <Button class="ui-button" tip={{ label: "Swap heads", detail: "The start gets the head of the end, and the end that of the start" }} icon="swap" iconSize={14} text="Swap heads" onclick={() => onswapheads!()} />
+{/snippet}
 {#snippet ends()}<ChoiceRow label="End head" look="fives" items={ENDS} selected={connector!.endHead} onpick={(endHead) => onchange({ connector: { endHead } })} />{/snippet}
 {#snippet endBrief()}{#if connector!.endHead && connector!.endHead !== "none"}<Icon name={headIcon("end", connector!.endHead)} size={15} />{/if}{/snippet}
 

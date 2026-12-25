@@ -230,7 +230,7 @@ are also in the inspector, where a connector's nine heads stand in rows of five 
 the bar; each item of the More menu is also a key, a button on the bar or in the inspector, or a double-click on the object, except Convert to Mermaid, which is used seldom and only in the menu. A shape's outline style, a connector's line style, the text size and font of both, a note's font and a shape's text fit are changed less
 often and are only in the inspector. The inspector's Corners row, below the shapes, holds the
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
-only four steps. Select connected is in More and, under the same condition, in the inspector after Align; it has no key. The inspector's shapes stand in four groups, one below the other: Happens, Exists, Plain and More.
+only four steps. Select connected is in More and, under the same condition, in the inspector after Align; it has no key. Swap heads is in both under one condition too, in the inspector between Start and End, the two it swaps, and has no key either. The inspector's shapes stand in four groups, one below the other: Happens, Exists, Plain and More.
 A diagram's look, three buttons at the top of the inspector's Diagram section, is set seldom and is only there; it shows for any selection with a diagram in it.
 The position and size, X, Y, W and H, stand at the top of the settings, since every object has them; they are only in the inspector, because
 exact numbers are typed seldom and the hand does the rest. Keep proportions is a lock beside W and H, the two it is about. The Markdown switch,
@@ -251,7 +251,7 @@ selection and every tool, so that a setting is always looked for in the same pla
 |---|---|
 | Shape | The kinds of shapes, the corners |
 | Fill | The fill, plain or a gradient, with a gradient's second colour and its place; or a note's colour |
-| Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads, and under the heads of an end that sticks whether it stops at the edge or at its place |
+| Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads, between the two heads Swap heads, and under the heads of an end that sticks whether it stops at the edge or at its place |
 | Shadow | None, Raised, Sunken or Custom, and what a custom one is made of; for images too |
 | Text | Colour, size, font, weight, letter spacing, the width of texts, alignment, fit, Markdown or plain, long lines of code |
 
@@ -291,7 +291,7 @@ at that end, where the hand is, and it goes away with Escape or a press beside i
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
-clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
+clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Swap heads when two heads of a connector differ, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
 arranging (Select connected when lines or arrows lead to more, Group, Ungroup or Remove frame, Rotate right and Rotate left, Scale…, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
 on a selection
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
