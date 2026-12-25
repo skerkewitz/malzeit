@@ -21,7 +21,7 @@ VERSION: int = RULES["version"]
 TYPES: dict[str, Any] = RULES["types"]
 WORDS: dict[str, list[str]] = RULES["words"]
 COLOURS: dict[str, dict[str, str]] = RULES["colours"]
-LIMITS: dict[str, int] = RULES["limits"]
+LIMITS: dict[str, float] = RULES["limits"]
 
 COLOUR = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?")
 """Any colour, with or without an opacity (ADR-6HYDD9RB)."""
@@ -163,6 +163,10 @@ def _are_groups(v: Any) -> bool:
     return all(isinstance(g, str) and 0 < length(g) <= 100 for g in v) and len(set(v)) == len(v)
 
 
+def _are_shares(v: Any) -> bool:
+    return isinstance(v, dict) and all(between(share, 0, 1) for share in v.values())
+
+
 def _is_order(v: Any) -> bool:
     """An order key: a whole number, whose first letter says how long it is, and a fraction."""
     if not isinstance(v, str) or len(v) > 1000 or not re.fullmatch(r"[A-Za-z][0-9A-Za-z]+", v):
@@ -202,6 +206,7 @@ KINDS: dict[str, tuple[Check, str]] = {
     "from 0": (lambda v: is_number(v) and v >= 0, "a number from 0"),
     "above 0": (lambda v: is_number(v) and v > 0, "a number above 0"),
     "share": (lambda v: between(v, 0, 1), "a number from 0 to 1"),
+    "letter spacing": (lambda v: between(v, LIMITS["letter-spacing-least"], LIMITS["letter-spacing"]), "a number from %s to %s, a share of the text size" % (LIMITS["letter-spacing-least"], LIMITS["letter-spacing"])),
     "angle": (lambda v: between(v, 0, 360) and v < 360, "a number from 0 to below 360, in degrees clockwise"),
     "clock": (lambda v: is_number(v) and 0 <= v < 360, "an angle in degrees from the top, clockwise, from 0 to below 360"),
     "hole": (lambda v: is_number(v) and 0 <= v < 1, "a share of the radius from 0 to below 1"),
@@ -218,6 +223,7 @@ KINDS: dict[str, tuple[Check, str]] = {
     "smooth": (_are_smooth, "a list of the places in corners of the smooth ones, counted from 0 and in ascending order, as [0, 2]"),
     "points": (_are_points, "a flat list x0, y0, x1, y1, ..."),
     "groups": (_are_groups, "a list of different names, the innermost group first"),
+    "shares": (_are_shares, "a number from 0 to 1 for each group by its name, as {\"panel\": 0.4}"),
     "order": (_is_order, "an order key; leave it out to lie on top"),
     "grids": (_are_grids, "a list of layout grids; copy one from a frame that has it, and give its color as one of %s, or #rrggbb" % ", ".join(NAMED["line"])),
 }
@@ -242,8 +248,8 @@ def properties(kind: str) -> dict[str, str]:
     """The properties an object of the type `kind` can have, each with its kind of value."""
     every = RULES["every"]
     if kind == "frame":
-        # A frame is in no group (web/src/engine/frames.ts).
-        every = {k: v for k, v in every.items() if k != "groups"}
+        # A frame is in no group (web/src/engine/frames.ts) and does not fade.
+        every = {k: v for k, v in every.items() if k not in ("groups", "opacity", "groupOpacity")}
     return {**TYPES[kind]["needs"], **TYPES[kind]["can"], **every}
 
 
@@ -267,6 +273,11 @@ def mistakes(obj: dict[str, Any]) -> dict[str, str]:
         out["crop"] = "crop is missing"
     if kind == "shape" and obj.get("shape") == "polygon" and "corners" not in obj:
         out["corners"] = "corners is missing"
+    groups = obj.get("groups", [])
+    if kind != "frame" and "groupOpacity" not in out and "groups" not in out:
+        strange = [g for g in obj.get("groupOpacity", {}) if g not in groups]
+        if strange:
+            out["groupOpacity"] = "groupOpacity names %s, but the object is not in that group" % json.dumps(strange[0])
     return out
 
 

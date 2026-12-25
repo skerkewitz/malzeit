@@ -1,6 +1,6 @@
 // The colours and heads objects can have, which the format checks and the controls offer
 // (drawing-style and connectors specs).
-import type { HeadShape, TextFont } from "./types";
+import type { HeadShape, TextFont, TextWeight } from "./types";
 
 export const COLORS = [
   { name: "Black", value: "#1e1e1e" },
@@ -78,6 +78,24 @@ export const TEXT_FONTS: { value: TextFont; name: string }[] = [
 
 export function isTextFont(v: unknown): v is TextFont {
   return TEXT_FONTS.some((f) => f.value === v);
+}
+
+/** The weights to pick from, the usual one first. */
+export const TEXT_WEIGHTS: { value: TextWeight | "regular"; name: string }[] = [
+  { value: "regular", name: "Regular" },
+  { value: "medium", name: "Medium" },
+  { value: "semibold", name: "Semibold" },
+];
+
+export function isTextWeight(v: unknown): v is TextWeight {
+  return v === "medium" || v === "semibold";
+}
+
+/** The least and the most room between letters, as shares of the text size. */
+export const LETTER_SPACING = { min: -0.05, max: 0.5 };
+
+export function isLetterSpacing(v: unknown): v is number {
+  return typeof v === "number" && v >= LETTER_SPACING.min && v <= LETTER_SPACING.max;
 }
 
 export function isHeadShape(v: unknown): v is HeadShape {

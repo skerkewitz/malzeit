@@ -230,3 +230,12 @@ test("Hold Alt for a smooth corner: the hint bar names it, and the outline curve
   await page.keyboard.up("Alt");
   await expect.poll(() => board.ink(450, 400, 2)).toBeGreaterThan(50);
 });
+
+test("a see-through curved polygon shows its curve outside the box too, as one picture @regression", async ({ board }) => {
+  // With a fill and an outline it fades on a sheet of its own, which has to be as large as the curve.
+  await open(board, { ...polygon(SQUARE, [0, 1, 2, 3], { x: 300, y: 400 }), fill: "#ff0000", opacity: 0.5 });
+  await board.press("Escape");
+  const inside = await board.colorAt(400, 500, 0);
+  expect(inside).not.toEqual(await board.colorAt(700, 700, 0));
+  expect(await board.colorAt(400, 392, 0)).toEqual(inside);
+});

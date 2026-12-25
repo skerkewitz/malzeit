@@ -61,7 +61,9 @@ export function copiesAt(objects: BoardObject[], cx: number, cy: number, measure
     if (!(frame && isUnder(copy))) delete copy.order;
     if (frame) copy.frame = frame;
     else delete copy.frame;
-    if (copy.groups) copy.groups = copy.groups.map((g) => groupIds.get(g) ?? groupIds.set(g, newId()).get(g)!);
+    const groupId = (g: string) => groupIds.get(g) ?? groupIds.set(g, newId()).get(g)!;
+    if (copy.groups) copy.groups = copy.groups.map(groupId);
+    if (copy.groupOpacity) copy.groupOpacity = Object.fromEntries(Object.entries(copy.groupOpacity).map(([g, opacity]) => [groupId(g), opacity]));
     if (copy.type !== "connector") return copy;
     for (const which of ["start", "end"] as const) {
       const binding = copy[which];

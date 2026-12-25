@@ -72,6 +72,11 @@ export class FakeEngine {
   setOthers(others: Other[]) {
     this.others = others;
   }
+  /** The ids of the selected objects (engine.ts, `getSelection`). */
+  selected: string[] = [];
+  getSelection() {
+    return this.selected;
+  }
   /** The laser trails (engine.ts, `takeTrails` and `receiveTrails`): the user's not sent yet, the others', and the colour. */
   trails: TrailPiece[] = [];
   readonly theirTrails: { id: string; pieces: unknown }[] = [];

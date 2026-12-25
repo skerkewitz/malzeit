@@ -47,6 +47,13 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
     const [cx, cy] = [n.x + w / 2, n.y + h / 2];
     const at = async (x: number, y: number) =>
       angle ? onPage(board, cx + (x - cx) * Math.cos(angle) - (y - cy) * Math.sin(angle), cy + (x - cx) * Math.sin(angle) + (y - cy) * Math.cos(angle)) : onPage(board, x, y);
+    // From format 20 an object and its groups can be see-through as a whole: then as much shows of its colour.
+    const share = Object.values((o.groupOpacity ?? {}) as Record<string, number>).reduce((all, v) => all * v, Number(o.opacity ?? 1));
+    if (share < 1 && (o.type === "note" || o.outline === "none")) {
+      // Between the lines of the grid, which show through it.
+      expect(Math.abs((await board.ink(...(await at(n.x + 30, n.y + n.h - 30)), 0)) - 255 * share), `opacity of ${o.id}`).toBeLessThan(3);
+      continue;
+    }
     switch (o.type) {
       case "stroke": {
         const points = o.points as number[];
@@ -126,6 +133,8 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         expect(await board.ink(...(await at(n.x + 10, n.y + 15)), 8), `text ${o.id}`).toBeGreaterThan(100);
         // From format 19 it can have a width: the text of the fixtures wraps, so there is a second line.
         if (o.w) expect(await board.ink(...(await at(n.x + 10, n.y + 45)), 8), `second line of ${o.id}`).toBeGreaterThan(100);
+        // From format 20 it can be spaced: the last of the fixture's five letters is then where none would reach without that.
+        if (o.letterSpacing) expect(await board.ink(...(await at(n.x + 105, n.y + 15)), 10), `last letter of ${o.id}`).toBeGreaterThan(100);
         break;
       case "note":
         expect(await board.colorAt(...(await at(n.x + 20, n.y + n.h - 20)), 0), `note ${o.id}`).toBe(o.color);

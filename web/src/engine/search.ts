@@ -6,7 +6,7 @@ import { holders } from "./frameTree";
 import { definitionOf } from "./objects";
 import type { TextBlock } from "./painter";
 import type { PlacedText } from "./richText";
-import { inFont, LINE_HEIGHT, type FontStyle, type Measure } from "./text";
+import { inFace, LINE_HEIGHT, type FontStyle, type Measure } from "./text";
 import { bounds } from "./transform";
 import type { BoardObject, TextPlace } from "./types";
 
@@ -132,14 +132,16 @@ export function piecesOf(o: BoardObject, place: SearchPlace, measure: Measure, p
   return within ? pieces.filter((p) => p.y + p.h <= within.y + within.h + 1e-6) : pieces;
 }
 
-const richPieces = ({ layout, family, x, top }: PlacedText): Piece[] =>
-  layout.lines.flatMap(({ runs, size, height, top: below }, line) => runs.map((run) => ({ text: run.text, x: x + run.x, y: top + below, w: run.width, h: height, size, font: family ? { ...run.font, family } : run.font, line })));
+const richPieces = (placed: PlacedText): Piece[] =>
+  placed.layout.lines.flatMap(({ runs, size, height, top: below }, line) => runs.map((run) => ({ text: run.text, x: placed.x + run.x, y: placed.top + below, w: run.width, h: height, size, font: inFace(run.font, placed), line })));
 
-function typedPieces({ lines, x, top, size, family, centred }: TypedLines, measure: Measure): Piece[] {
+function typedPieces(typed: TypedLines, measure: Measure): Piece[] {
+  const { lines, x, top, size, centred } = typed;
   const h = LINE_HEIGHT * size;
+  const font = inFace({}, typed);
   return lines.map((text, line) => {
-    const w = inFont(measure, family)(text, size);
-    return { text, x: centred ? x - w / 2 : x, y: top + line * h, w, h, size, font: family ? { family } : {}, line };
+    const w = measure(text, size, font);
+    return { text, x: centred ? x - w / 2 : x, y: top + line * h, w, h, size, font, line };
   });
 }
 
@@ -159,8 +161,8 @@ export function wordsIn(pieces: readonly Piece[], text: string, measure: Measure
   };
   pieces.forEach((piece, i) => {
     const before = pieces[i - 1];
-    // The space at which a line wraps is not in it, nor is the room between the cells of a table.
-    if (before && (before.line !== piece.line || piece.x > before.x + before.w + 0.1 * piece.size)) add(" ", null);
+    // The space at which a line wraps is not in it, nor is the room between the cells of a table, which is more than that between two letters.
+    if (before && (before.line !== piece.line || piece.x > before.x + before.w + (0.1 + (before.font.spacing ?? 0)) * piece.size)) add(" ", null);
     let at = 0;
     for (const letter of piece.text) {
       add(folded(letter).replace(/\s/g, " "), { piece: i, at, end: at + letter.length });
@@ -178,8 +180,10 @@ export function wordsIn(pieces: readonly Piece[], text: string, measure: Measure
     }
     for (const [i, { at, end }] of spans) {
       const { text: typed, x, y, h, size, font } = pieces[i];
+      // Without the room after its last letter, as a line has none there.
       const upTo = (n: number) => measure(typed.slice(0, n), size, font);
-      boxes.push({ x: x + upTo(at), y, w: upTo(end) - upTo(at), h });
+      const left = at ? upTo(at) + (font.spacing ?? 0) * size : 0;
+      boxes.push({ x: x + left, y, w: upTo(end) - left, h });
     }
   }
   return boxes;

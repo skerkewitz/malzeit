@@ -2,12 +2,13 @@
 import { boxOf, corners, type Box } from "./box";
 import { opacityOf, opaque } from "./color";
 import type { Writing } from "./connectorText";
+import { drawObjects } from "./fades";
 import { fitInto } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
 import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { tracePath, type Seg } from "./path";
-import { fontFor, type Measure } from "./text";
+import { fontFor, type FontStyle, type Measure } from "./text";
 import type { BoardObject, ImageObject, MermaidObject } from "./types";
 
 /** What an image shows: its decoded picture, or null while there is none (images spec, "Images
@@ -30,12 +31,14 @@ function scaleOf(ctx: CanvasRenderingContext2D): number {
   return Math.hypot(a, b);
 }
 
-let sheet: CanvasRenderingContext2D | null = null;
+/** The canvases for `faded`, one for each depth: what is faded can hold more that is. */
+const sheets: CanvasRenderingContext2D[] = [];
+/** How many of them are being drawn on. */
+let inUse = 0;
 
-/** An empty canvas of at least `w` by `h` pixels for `faded`, the same one every time: what is
- * faded holds nothing faded itself. */
+/** An empty canvas of at least `w` by `h` pixels, the same one every time at the same depth. */
 function sheetOf(w: number, h: number): CanvasRenderingContext2D {
-  sheet ??= document.createElement("canvas").getContext("2d")!;
+  const sheet = (sheets[inUse] ??= document.createElement("canvas").getContext("2d")!);
   const { canvas } = sheet;
   if (canvas.width < w || canvas.height < h) Object.assign(canvas, { width: Math.max(canvas.width, w), height: Math.max(canvas.height, h) });
   sheet.setTransform(1, 0, 0, 1, 0, 0);
@@ -54,11 +57,14 @@ export function drawObject(
   picture?: PictureLook,
   zoom = 1,
 ): void {
-  definitionOf(o).draw(new CanvasPainter(ctx, 1 / zoom, look, picture), o, measure, withoutText);
+  drawObjects(new CanvasPainter(ctx, 1 / zoom, look, picture), [o], measure, (p, x) => definitionOf(x).draw(p, x, measure, withoutText));
 }
 
 /** Draws on a canvas; the overview map draws with one of its own that is made from it (overview.ts). */
 export class CanvasPainter implements Painter {
+  /** The room between letters that is set on the canvas; 0 again when a block or its runs are drawn. */
+  private room = 0;
+
   constructor(
     protected readonly ctx: CanvasRenderingContext2D,
     readonly pixel: number,
@@ -109,7 +115,12 @@ export class CanvasPainter implements Painter {
     if (w <= 0 || h <= 0) return;
     const sheet = sheetOf(w, h);
     sheet.setTransform(a, b, c, d, e - left, f - top);
-    draw(new CanvasPainter(sheet, this.pixel, this.look, this.picture));
+    inUse++;
+    try {
+      draw(new CanvasPainter(sheet, this.pixel, this.look, this.picture));
+    } finally {
+      inUse--;
+    }
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha *= opacity;
@@ -162,12 +173,16 @@ export class CanvasPainter implements Painter {
   text(block: TextBlock): void {
     const { ctx } = this;
     this.clipped(block.within);
-    ctx.font = fontFor(block.size, { family: block.family });
+    ctx.font = fontFor(block.size, block);
+    this.setRoom(block.size, block);
     if (block.centred) ctx.textAlign = "center";
+    // The browser counts the room after the last letter to the line, which is centred without it.
+    const x = block.x + (block.centred ? ((block.spacing ?? 0) * block.size) / 2 : 0);
     ctx.textBaseline = "top";
     ctx.fillStyle = block.color;
-    block.lines.forEach((line, i) => ctx.fillText(line, block.x, glyphTop(block, i)));
+    block.lines.forEach((line, i) => ctx.fillText(line, x, glyphTop(block, i)));
     ctx.restore();
+    this.room = 0;
   }
 
   runs(runs: readonly TextRun[], color: string, within?: Box): void {
@@ -178,9 +193,17 @@ export class CanvasPainter implements Painter {
       ctx.fillStyle = run.color ?? color;
       const font = fontFor(run.size, run.font);
       if (ctx.font !== font) ctx.font = font;
+      this.setRoom(run.size, run.font);
       ctx.fillText(run.text, run.x, run.top + HALF_LEADING * run.size);
     }
     ctx.restore();
+    this.room = 0;
+  }
+
+  /** The room between the letters of text at `size`, set only where it differs, as setting is slow. */
+  private setRoom(size: number, { spacing = 0 }: FontStyle): void {
+    const room = spacing * size;
+    if (room !== this.room) this.ctx.letterSpacing = `${(this.room = room)}px`;
   }
 
   /** Saves the context and cuts off what is drawn outside `within`, when there is one. */

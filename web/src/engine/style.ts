@@ -8,9 +8,9 @@ import { holdsEnds } from "./lineEnds";
 import { hasCodeBlock } from "./markdown";
 import { definitionOf } from "./objects";
 import { PENTAGON, polygonThrough } from "./polygon";
-import { COLORS, HIGHLIGHT_COLORS, isHeadShape, isTextFont, NOTE_COLORS } from "./palette";
+import { COLORS, HIGHLIGHT_COLORS, isHeadShape, isLetterSpacing, isTextFont, isTextWeight, NOTE_COLORS } from "./palette";
 import { withTextWidth } from "./textObject";
-import type { BoardObject, ConnectorObject, DashStyle, HeadShape, LineEnds, NoteObject, OutlineStyle, PolygonCorner, Route, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject } from "./types";
+import type { BoardObject, ConnectorObject, DashStyle, HeadShape, Lettered, LineEnds, NoteObject, OutlineStyle, PolygonCorner, Route, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject, TextWeight } from "./types";
 
 /** The widths to pick from (drawing-style spec, "Line widths"): each step looks as large as the
  * last, since widths are seen in ratios, and the three widths of before are among them. */
@@ -107,7 +107,7 @@ export function reended(object: BoardObject, which: "start" | "end", on: boolean
   return { ...object, [which]: next };
 }
 
-export { COLORS, FILL_COLORS, HEAD_SHAPES, HIGHLIGHT_COLORS, NOTE_COLORS, TEXT_COLORS, TEXT_FONTS } from "./palette";
+export { COLORS, FILL_COLORS, HEAD_SHAPES, HIGHLIGHT_COLORS, LETTER_SPACING, NOTE_COLORS, TEXT_COLORS, TEXT_FONTS, TEXT_WEIGHTS } from "./palette";
 
 export interface Style {
   color: string;
@@ -136,23 +136,29 @@ export interface Style {
   connectorTextSize: number;
   /** The font of whatever is new and can hold text. */
   font: TextFont;
+  /** The weight and the letter spacing of new texts and of the text in new shapes. */
+  weight: TextWeight | "regular";
+  letterSpacing: number;
 }
 
-export interface NewText {
+export interface NewText extends Lettered {
   markdown?: true;
   font?: TextFont;
 }
 
 /** How new text is set in `style`: what shapes, connectors and texts have in common. */
-export const newTextIn = ({ textMarkdown, font }: Style): NewText => ({ ...(textMarkdown && { markdown: true }), font });
+const newWordsIn = ({ textMarkdown, font }: Style): NewText => ({ ...(textMarkdown && { markdown: true }), font });
+
+/** The same for a new text, with its weight and letter spacing. */
+export const newTextIn = (style: Style): NewText => ({ ...newWordsIn(style), ...(style.weight !== "regular" && { weight: style.weight }), ...(style.letterSpacing && { letterSpacing: style.letterSpacing }) });
 
 /** The same for the text in a new shape or on a new connector, with its size. */
 export function newTextOn(type: "shape" | "connector", style: Style): NewText & { textSize?: number } {
   const [size, usual] = type === "shape" ? [style.shapeTextSize, DEFAULT_TEXT_SIZE] : [style.connectorTextSize, CONNECTOR_TEXT_SIZE];
-  return { ...newTextIn(style), ...(size !== usual && { textSize: size }) };
+  return { ...(type === "shape" ? newTextIn(style) : newWordsIn(style)), ...(size !== usual && { textSize: size }) };
 }
 
-export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", color: COLORS[0].value, width: DEFAULT_WIDTH, highlightColor: HIGHLIGHT_COLORS[0].value, highlightWidth: HIGHLIGHT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", weight: "regular", letterSpacing: 0, color: COLORS[0].value, width: DEFAULT_WIDTH, highlightColor: HIGHLIGHT_COLORS[0].value, highlightWidth: HIGHLIGHT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
 /** The fill and the outline of a new shape in `style`. Without a fill it starts with an outline also after
  * None was picked: it has no text yet, and the outline would go with the first word. */
@@ -196,6 +202,25 @@ export function refonted(object: BoardObject, font: TextFont | null): BoardObjec
   const next = { ...object };
   if (font === null) delete next.font;
   else next.font = font;
+  return next;
+}
+
+/** A text, or a shape with its text, in the weight `weight`; anything else is left as it is (drawing-style spec,
+ * "Weights"). */
+export function reweighted(object: BoardObject, weight: TextWeight | "regular"): BoardObject {
+  if ((object.type !== "shape" && object.type !== "text") || (weight !== "regular" && !isTextWeight(weight))) return object;
+  const next = { ...object };
+  if (weight === "regular") delete next.weight;
+  else next.weight = weight;
+  return next;
+}
+
+/** The same with `letterSpacing` between its letters, a share of the text size (drawing-style spec, "Letter spacing"). */
+export function respaced(object: BoardObject, letterSpacing: number): BoardObject {
+  if ((object.type !== "shape" && object.type !== "text") || !isLetterSpacing(letterSpacing)) return object;
+  const next = { ...object };
+  if (letterSpacing === 0) delete next.letterSpacing;
+  else next.letterSpacing = letterSpacing;
   return next;
 }
 
