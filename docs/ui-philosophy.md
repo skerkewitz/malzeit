@@ -48,6 +48,15 @@ The version is the menu's last item, with the longer one on the server's page `/
 way: `L` and `A` pick it with Line or Arrow, and it shows the one last chosen.
 The toolbar stays short, and a sketch that needs many boxes of one kind needs one choice.
 
+**Simple things stay simple.** A mockup of a user interface can go up to the look of a finished product, and nobody who
+only wants a box has to deal with what that takes (ADR-6J3TZBBB):
+
+- Defaults stay plain: a new shape has no gradient and no shadow.
+- Advanced settings are only in the inspector, not in the quick bar, and add no button to the toolbar.
+- Settings that belong to a choice appear once that choice is made, as Wrap and Cut off do for code.
+- What has a place on the board, such as the end of an arc or the direction of a gradient, is dragged there, with the
+  exact value in the inspector.
+
 **Back to Select, unless the tool selection lock is on.** After one object the next step is mostly to move or change
 it, so a tool goes back to Select with the new object selected. The pen and the eraser stay. The lock is
 for several objects in a row. It stands first in the toolbar, apart from the tools, because it is about
@@ -224,8 +233,10 @@ both. A text that has its colour from the outline or the line says so in its own
 kinds selected, a setting shows when one of them has it and changes only those that do. The exception is a note beside lines,
 shapes or texts: there the line colour, the width and the note colours are left out, as in the quick bar. A section can be collapsed, and its
 heading then shows its values; that is the only way a setting that applies is hidden, and nothing is until the
-user collapses it. A setting that a choice leaves without effect goes away until the choice changes, as the colour and the
-width of an outline with None, and a choice that cannot be made is not offered, as None without fill and text. A section of one row has its heading as the row's label and does not collapse. A new setting
+user collapses it. A setting that belongs to a choice, as Wrap and Cut off belong to code, is not there until that choice is
+made, and one that a choice leaves without effect, as the colour and the width of an outline with None, is not there while it
+lasts. A choice that cannot be made is not offered, as None without fill and text. A section of one row has its heading as
+the row's label and does not collapse. A new setting
 goes into the section of what it changes, after the row it belongs to: one entry in the list `rows` of
 `StyleControls.svelte`, with what the collapsed heading shows of it. The sections are listed in
 `inspectorGroups.svelte.ts`. What is no style of an object, such as Align, Diagram, Image or Frame, has a section of its own
@@ -313,7 +324,8 @@ Ask, in this order:
 
 1. **Does it act on the selected objects?** Then it goes into the inspector, a style into its
    group and anything else into the section of those objects. If people will change it several times in a sketch, it also goes into the quick
-   bar, as a button, a small menu or a popover, not as a field.
+   bar, as a button, a small menu or a popover, not as a field. An advanced setting, such as a gradient or a shadow, stays
+   in the inspector only (see "Simple things stay simple").
 2. **Is it a tool, something that makes new objects?** Then it goes into the toolbar with a key.
    Its style for new objects goes into the inspector's tool section; the choices made most
    often while drawing with it also go into the tool option bar.

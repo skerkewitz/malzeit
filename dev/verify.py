@@ -151,7 +151,8 @@ def e2e() -> int:
     return run([tool("npm"), "run", "e2e"], WEB, {"MALZEIT_E2E_PORT": port})
 
 
-# In CI's order: the jobs records-and-specs, server, web and e2e of check.yml.
+# In CI's order: the jobs records-and-specs, server, web and e2e-part of check.yml. CI splits the
+# browser tests into parts; here they run in one go.
 STEPS = [
     ("records", "the decision records: dev/check_adr.py", records),
     ("openspec", "the specifications: openspec validate --all --strict, in CI's version", openspec),

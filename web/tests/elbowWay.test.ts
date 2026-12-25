@@ -130,7 +130,8 @@ describe("an elbow between two boxes", () => {
         }
       }
     }
-  });
+    // 19,200 ways take half a second; on a busy machine it can pass Vitest's limit of 5 s (issue #455).
+  }, 60_000);
 });
 
 it("is derived again when an object it sticks to changes, although the elbow itself did not", () => {

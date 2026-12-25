@@ -98,9 +98,14 @@ change, in this order, because each builds on the ones before:
 
 After it come shape libraries, one mechanism for wireframe pieces, BPMN and architecture shapes;
 formatted text with Markdown and links, which has begun with Markdown and links in sticky notes, shapes, texts and on connectors; and
-search. UI design means sketching screens with
-low-fidelity pieces from such a library. Designing them in full (components, auto layout,
-clickable prototypes, hand-off to developers) is left to tools such as Figma.
+search.
+
+UI design in malzeit means drawing mockups of screens. Most of them will be wireframes. The upper limit is a screen that
+looks like a finished product, measured by the interface of the Waldorf Lector 2 vocoder plug-in: knobs with value
+rings, raised panels, sunken lists and displays, meters and curves. malzeit offers as much of that as possible without
+making anybody deal with the more complicated parts (ADR-6J3TZBBB); `docs/ui-philosophy.md` has the rules for the
+controls, and `docs/missing-features.md` says what is planned for it. Clickable prototypes and hand-off to developers are
+left to tools such as Figma. Whether malzeit gets components and auto layout is open (issue #99).
 
 From 0.11.0 a coding agent such as Claude Code can join a room and draw with the people there. It comes
 from outside, through a command-line tool; malzeit itself holds no AI (ADR-6HYG7N48). From 0.12.0 it also sees the board, as a picture that an
