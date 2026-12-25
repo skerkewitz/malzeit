@@ -6,12 +6,12 @@
 // go a step, and with Shift ten (keyboard-shortcuts spec, "Shift and Ctrl change a step"); the browser knows only the one.
 //
 // The functions are asked when they are needed, so a control passes closures and not the values
-// of its props: `shown: () => shown`. A field for a number gets its value from there and has no `value` of its own: it
+// of its props: `shown: () => shown`. A field with `shown` gets its value from there and has no `value` of its own: it
 // follows what `shown` reads, and keeps what somebody is typing. A field for one object of its own, such as a frame, stands in a
 // `{#key}` with the object's id, and gives what was typed to that id.
 import type { Attachment } from "svelte/attachments";
 import { on } from "svelte/events";
-import { keepShown } from "./fieldValue.svelte";
+import { keepShown, setShown } from "./fieldValue.svelte";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
@@ -55,7 +55,7 @@ function typedField(typing: Typing | null, escape: "keeps" | "drops"): Attachmen
     }
 
     function show(): void {
-      if (typing) field.value = typing.shown();
+      if (typing) setShown(field, typing.shown());
     }
 
     function onInput(): void {
@@ -95,7 +95,7 @@ function typedField(typing: Typing | null, escape: "keeps" | "drops"): Attachmen
     ];
     // A text that is taken while it is typed has nothing to lose, and stays open beside a button such as Undo.
     if (typing) stops.push(on(window, "pointerdown", pressed, { capture: true }));
-    if (typing && escape === "drops") keepShown(field, typing.shown, () => open);
+    if (typing) keepShown(field, typing.shown, () => open);
     return () => {
       for (const stop of stops) stop();
       // Not every browser says that a field which goes away was left.
