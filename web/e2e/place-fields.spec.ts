@@ -115,9 +115,14 @@ test("Too small a size: it becomes 1, and the field shows that", async ({ board 
 async function zoomTo(board: Board, zoom: number): Promise<void> {
   await board.page.mouse.move(...(await onPage(board, 300, 200)));
   await board.page.keyboard.down("Control");
-  await board.page.mouse.wheel(0, -Math.log(zoom / (await board.view()).zoom) / ZOOM_SPEED);
+  // The app takes no more than 200 pixels of one event, and the browser can make one event of several turns.
+  for (let at = (await board.view()).zoom; Math.abs(at - zoom) > 1e-6; ) {
+    const pixels = -Math.log(zoom / at) / ZOOM_SPEED;
+    await board.page.mouse.wheel(0, Math.max(-150, Math.min(150, pixels)));
+    const before = at;
+    await expect.poll(async () => (at = (await board.view()).zoom)).not.toBe(before);
+  }
   await board.page.keyboard.up("Control");
-  await expect.poll(async () => (await board.view()).zoom).toBeCloseTo(zoom, 1);
 }
 
 test("The same size at every zoom: 3 is 3 at 25, 100 and 400 percent, for a shape and for a mixed selection", async ({ board }) => {
