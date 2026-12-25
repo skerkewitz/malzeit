@@ -9,12 +9,12 @@ import { textBox, textFormatted, textLines } from "../textObject";
 import type { TextObject } from "../types";
 import { colorIn, opacityOf, opaque } from "../color";
 import { cutCodeIn, fontIn, isNumber, markdownIn, numbers } from "./checks";
-import type { ObjectDefinition } from "./definition";
+import { turnable } from "./turnable";
 
 /** The lines of a text that shows as typed. */
 const typedLines = (o: TextObject, measure: Measure): TypedLines => ({ lines: textLines(o, measure), x: o.x, top: o.y, size: o.size, family: o.font });
 
-export const text: ObjectDefinition<TextObject> = {
+export const text = turnable<TextObject>({
   check(raw) {
     const { id, text, w } = raw;
     const color = colorIn(raw.color);
@@ -47,4 +47,4 @@ export const text: ObjectDefinition<TextObject> = {
   words: (o) => o.text,
   reads: (o) => [{ place: "text", text: o.markdown ? readable(o.text) : o.text }],
   laid: (o, measure) => textFormatted(o, measure) ?? typedLines(o, measure),
-};
+});

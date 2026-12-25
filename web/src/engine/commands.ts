@@ -18,6 +18,7 @@ import { isTextFont } from "./palette";
 import { canLackOutline, grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
 import { realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, retextWidened, rewidened, rewrapped, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
+import { keptInPlace } from "./transform";
 import type { BoardEntry, BoardObject, LineEnds, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextFont } from "./types";
 
 /** What a change of style sets; what is left out stays. Values an object cannot take leave it
@@ -65,11 +66,11 @@ export interface StyleChanges {
 }
 
 /** What gives the objects `ids` of `objects` the style of `changes`, also for showing a style before it is one. */
-export function restyling(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: StyleChanges): (o: BoardObject) => BoardObject {
+export function restyling(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: StyleChanges, measure: Measure): (o: BoardObject) => BoardObject {
   const { opacity } = changes;
-  if (opacity === undefined) return (o) => restyledObject(o, changes);
+  if (opacity === undefined) return (o) => restyledInPlace(o, changes, measure);
   const fade = refaded(objects, ids, opacity);
-  return (o) => fade(restyledObject(o, changes));
+  return (o) => fade(restyledInPlace(o, changes, measure));
 }
 
 /** `o` after `changes`, without an opacity, which goes by the group. */
@@ -99,6 +100,11 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
   if (wrapCode !== undefined) out = rewrapped(out, wrapCode);
   if (keepRatio !== undefined) out = rekept(out, keepRatio);
   return out;
+}
+
+/** The same with `o` where it was: what grows or shrinks at an angle does so from its own upper left corner. */
+function restyledInPlace(o: BoardObject, changes: StyleChanges, measure: Measure): BoardObject {
+  return keptInPlace(o, restyledObject(o, changes), measure);
 }
 
 /** What a style is picked for: a type of object, or a stroke of the highlighter, which has a colour and a width of its
@@ -163,7 +169,7 @@ function updated(objects: readonly BoardObject[], ids: ReadonlySet<string>, chan
 /** Gives the objects `ids` the style of `changes` (drawing-style spec, "Style applies to the
  * selection"). */
 export function restyle(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: StyleChanges, measure: Measure): Op | null {
-  const styled = restyling(objects, ids, changes);
+  const styled = restyling(objects, ids, changes, measure);
   return updated(objects, ids, (before) => {
     const after = styled(before);
     // A shape that grows stays as tall as its text needs, also in another kind or size.

@@ -134,4 +134,28 @@ describe("the view", () => {
     expect(y).toBeGreaterThan(90);
     expect(y).toBeLessThan(740);
   });
+
+  it("goes to the words of a text at an angle where they stand on the board", () => {
+    // 2030 long, about (0, 0), and running upwards: its last word is at the top.
+    open([{ id: "long", type: "text", x: -1015, y: -12.5, text: `${"line ".repeat(40)}api`, size: 20, color: "#1e1e1e", angle: 270 }], "api");
+    const [word] = search.words();
+    expect(word).toEqual({ x: -15, y: -1012.5, w: 30, h: 25, angle: 270 });
+    expect((-1000 - view.y) * view.zoom).toBeGreaterThan(90);
+    expect((-1000 - view.y) * view.zoom).toBeLessThan(740);
+  });
+});
+
+describe("the words at an angle", () => {
+  const label = (angle?: number): BoardObject => ({ id: "l", type: "text", x: 400, y: 300, text: "Accounts payable", size: 20, color: "#1e1e1e", ...(angle && { angle }) });
+
+  it("are marked where they stand in the turned object", () => {
+    open([label()], "payable");
+    expect(search.words()).toEqual([{ x: 490, y: 300, w: 70, h: 25 }]);
+    open([label(270)], "payable");
+    expect(search.words()).toEqual([{ x: 445, y: 255, w: 70, h: 25, angle: 270 }]);
+    open([{ id: "s", type: "shape", shape: "rect", x: 400, y: 300, w: 200, h: 100, text: "pay", color: "#1e1e1e", width: 2, angle: 30 }], "pay");
+    // In the middle, about which the shape turns.
+    const [{ x, y, w, h, angle }] = search.words();
+    expect([x + w / 2, y + h / 2, angle]).toEqual([expect.closeTo(500), expect.closeTo(350), 30]);
+  });
 });

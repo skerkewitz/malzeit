@@ -45,9 +45,10 @@ drawn where it should be.
 | develop-162 | the change of issue #162 before its merge into `develop`, 2026-12-25 | 20 | as develop-324, the image at an angle of 30° |
 | develop-348 | the change of issue #348 before its merge into `develop`, 2026-12-25 | 20 | as develop-277, and a stroke of the highlighter over the right part of the rectangle without an outline |
 | develop-413 | the change of issues #413 and #414 before its merge into `develop`, 2026-12-25 | 20 | as develop-277, and an arc with flat ends |
-| develop-416 | the change of issue #416 before its merge into `develop`, 2026-12-25 | 20 | as develop-413, the highlighter's stroke and the image at an angle, the group of the text and the note at 80%, and the rectangle without an outline at 70% |
+| develop-279 | the change of issue #279 before its merge into `develop`, 2026-12-25 | 20 | as develop-348, the polygon at an angle of 45° and the text that wraps at 270° |
+| develop-416 | the change of issue #416 before its merge into `develop`, 2026-12-25 | 20 | as develop-279, and an arc with flat ends, the group of the text and the note at 80%, and the rectangle without an outline at 70% |
 
-All but the last twenty-three, made from 2026-12-21 to 2026-12-25, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
+All but the last twenty-four, made from 2026-12-21 to 2026-12-25, were made on 2026-12-20 in the Chromium of Playwright 1.66.1, at two screen pixels per page
 pixel, with the script `make-fixtures.spec.ts` in this folder. It uses only Playwright and the `?test` hook, so it runs
 against old versions as well, and skips what a version does not have (images before 0.2.0, the
 shape chooser before develop, the connector chooser before develop-77), and gives what a later version added in the way that version has it. The picture is 48 × 32 pixels, drawn in the page, so the files

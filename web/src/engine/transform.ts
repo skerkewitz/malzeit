@@ -4,7 +4,7 @@
 import { boxOf, corners, pointInLoop, type Box, type Transform } from "./box";
 import { definitionOf } from "./objects";
 import type { Measure } from "./text";
-import { angleOf, upright } from "./turn";
+import { angleOf, middleOf, turnedAgain } from "./turn";
 import type { BoardObject } from "./types";
 
 export { pointInLoop, type Box, type Transform } from "./box";
@@ -25,7 +25,7 @@ export function outlinePoints(o: BoardObject, measure: Measure): number[] {
 
 /** The points of `o` that a box or a lasso has to go around. */
 function wholePoints(o: BoardObject, measure: Measure): number[] {
-  return definitionOf(o).whole?.(o) ?? outlinePoints(o, measure);
+  return definitionOf(o).whole?.(o, measure) ?? outlinePoints(o, measure);
 }
 
 /** The box `o` takes up, along the centre of its lines. */
@@ -35,7 +35,18 @@ export function bounds(o: BoardObject, measure: Measure): Box {
 
 /** The box of `o` before it turns, which the ends of connectors keep their place in. */
 export function ownBox(o: BoardObject, measure: Measure): Box {
-  return bounds(upright(o), measure);
+  const { bounds, ownBox = bounds } = definitionOf(o);
+  return ownBox(o, measure);
+}
+
+/** `after`, made of `before` by a change in its own terms, such as another text or size, with its upper left
+ * corner where the change leaves it as seen in its own upright directions: a label at an angle grows along itself. */
+export function keptInPlace<T extends BoardObject>(before: BoardObject, after: T, measure: Measure): T {
+  const angle = angleOf(before);
+  if (!angle || after === before || !("x" in after)) return after;
+  const [was, now] = [ownBox(before, measure), ownBox(after, measure)];
+  if (was.x === now.x && was.y === now.y && was.w === now.w && was.h === now.h) return after;
+  return turnedAgain(after as T & { x: number; y: number }, middleOf(was), angle, now);
 }
 
 /** The box around several objects, or null for none. */

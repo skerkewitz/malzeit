@@ -17,7 +17,7 @@ import { guidesOfEnd, snapEnd, type Guide, type SnapTargets } from "../snap";
 import { newEndsIn, newFormIn, newTextIn, newTextOn, reconnected, reshaped, type Style } from "../style";
 import type { Measure } from "../text";
 import { bounds, outlinePoints, ownBox, type Box } from "../transform";
-import { angleOf, middleOf, turnedPlace, upright } from "../turn";
+import { angleOf, boardPlace, middleOf, turnedPlace, upright } from "../turn";
 import type { BoardObject, ConnectorObject, FrameObject, NoteObject, ShapeEntry, ShapeObject, TextObject } from "../types";
 import { SELECTION_COLOR } from "./handles";
 import { snapHints, type KeyHint } from "./keyHints";
@@ -67,14 +67,11 @@ export function dotSource(objects: readonly BoardObject[], selection: ReadonlySe
   return only;
 }
 
-/** The dots sit around the box, whatever the outline is. */
+/** The dots sit around the box, whatever the outline is, and turn with it. */
 export function dotsOf(o: Source, zoom: number): Dot[] {
   const gap = DOT_GAP / zoom;
-  return SIDES.map((side) => ({
-    side,
-    x: o.x + o.w / 2 + OUT[side].x * (o.w / 2 + gap),
-    y: o.y + o.h / 2 + OUT[side].y * (o.h / 2 + gap),
-  }));
+  const { x, y } = middleOf(o);
+  return SIDES.map((side) => ({ side, ...boardPlace({ x: x + OUT[side].x * (o.w / 2 + gap), y: y + OUT[side].y * (o.h / 2 + gap) }, o) }));
 }
 
 export function dotAt(o: Source, p: Point, zoom: number): Dot | null {
@@ -267,21 +264,28 @@ function blank(o: Source, x: number, y: number): Source {
   return next;
 }
 
-/** The copy a click on the dot at `side` adds: beside `o`, slid along until it covers nothing. */
+/** The direction (x, y) of `o` before it turns, on the board. */
+const directed = (o: Source, x: number, y: number): Point => turnedPlace({ x, y }, { x: 0, y: 0 }, angleOf(o));
+
+/** The copy a click on the dot at `side` adds: beside `o` and at its angle, slid along until it covers nothing. */
 export function copyBeside(o: Source, side: Side, objects: readonly BoardObject[], measure: Measure): Source {
   const out = OUT[side];
-  const x = o.x + out.x * (o.w + COPY_GAP);
-  const y = o.y + out.y * (o.h + COPY_GAP);
+  const beside = directed(o, out.x * (o.w + COPY_GAP), out.y * (o.h + COPY_GAP));
+  const [x, y] = [o.x + beside.x, o.y + beside.y];
+  const around = bounds(o, measure);
   const taken: Box[] = [];
   for (const other of objects) {
     if (other.type === "connector" || other.type === "frame" || other.type === "stroke") continue;
     const b = bounds(other, measure);
     // A large shape around the object, such as a system around its parts, is no obstacle.
-    if (b.x <= o.x && b.y <= o.y && b.x + b.w >= o.x + o.w && b.y + b.h >= o.y + o.h) continue;
+    if (b.x <= around.x && b.y <= around.y && b.x + b.w >= around.x + around.w && b.y + b.h >= around.y + around.h) continue;
     taken.push(b);
   }
-  const free = (bx: number, by: number) => taken.every((b) => bx + o.w + CLEAR <= b.x || b.x + b.w + CLEAR <= bx || by + o.h + CLEAR <= b.y || b.y + b.h + CLEAR <= by);
-  const step = { x: out.y !== 0 ? o.w + 2 * CLEAR : 0, y: out.x !== 0 ? o.h + 2 * CLEAR : 0 };
+  const free = (atX: number, atY: number) => {
+    const [bx, by] = [around.x + atX - o.x, around.y + atY - o.y];
+    return taken.every((b) => bx + around.w + CLEAR <= b.x || b.x + b.w + CLEAR <= bx || by + around.h + CLEAR <= b.y || b.y + b.h + CLEAR <= by);
+  };
+  const step = directed(o, out.y !== 0 ? o.w + 2 * CLEAR : 0, out.x !== 0 ? o.h + 2 * CLEAR : 0);
   for (let i = 0; i < 60; i++) {
     // 0, 1, -1, 2, -2, ...: to either side in turn, so that branches spread evenly.
     const k = i % 2 ? (i + 1) / 2 : -i / 2;
@@ -296,8 +300,10 @@ export const opposite = (side: Side): Side => OPPOSITE[side];
 /** What `choice` adds at the end `to` of an arrow from `from`, and the side the arrow meets it on. */
 export function addedAt(choice: ConnectChoice, source: Source, from: Point, to: Point, style: Style, measure: Measure): { object: Source | TextObject; side: Side } {
   const [dx, dy] = [to.x - from.x, to.y - from.y];
-  const side: Side = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? "left" : "right") : dy >= 0 ? "top" : "bottom";
+  const facing: Side = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? "left" : "right") : dy >= 0 ? "top" : "bottom";
   const object = madeFor(choice, source, style);
+  // Its own side that faces the arrow: SIDES go clockwise, as it turns.
+  const side = SIDES[(SIDES.indexOf(facing) + 4 - Math.round(angleOf(object) / 90)) % 4];
   const at = connectionPoint(object, side, measure);
   return { object: { ...object, x: object.x + to.x - at.x, y: object.y + to.y - at.y }, side };
 }
@@ -314,7 +320,8 @@ function madeFor(choice: ConnectChoice, source: Source, style: Style): Source | 
     return { id: newId(), type: "note", x: 0, y: 0, w: NOTE_SIZE, h: NOTE_SIZE, text: "", color: style.noteColor, ...(style.noteMarkdown && { markdown: true as const }), font: style.font };
   }
   if (source.type === "shape") {
-    const made = reshaped(blank(source, 0, 0), choice) as ShapeObject;
+    // Another kind is a new shape, which starts upright.
+    const made = reshaped(upright(blank(source, 0, 0)), choice) as ShapeObject;
     return choice === "polygon" && source.shape !== "polygon" ? pentagon(made) : made;
   }
   const shape: ShapeObject = { id: newId(), type: "shape", shape: "rect", x: 0, y: 0, w: source.w, h: source.h, color: style.color, width: style.width, ...newTextOn("shape", style), ...newFormIn(style) };
@@ -347,7 +354,7 @@ export function drawDots(c: CanvasRenderingContext2D, o: Source, hovered: Side |
     c.lineWidth = 1.5 * px;
     disc(c, dot, (dot.side === hovered ? 9 : 4) * px);
     if (dot.side !== hovered) continue;
-    const { x: ux, y: uy } = OUT[dot.side];
+    const { x: ux, y: uy } = directed(o, OUT[dot.side].x, OUT[dot.side].y);
     const at = (along: number, beside: number): [number, number] => [dot.x + (ux * along - uy * beside) * px, dot.y + (uy * along + ux * beside) * px];
     c.lineCap = "round";
     c.lineJoin = "round";

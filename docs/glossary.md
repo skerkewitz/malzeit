@@ -50,7 +50,7 @@ More parts of the page:
 | inspector section | A part of the inspector with a heading, such as Fill, Text or Align. Not a group, which is several objects | `inspectorGroups.svelte.ts` holds those for style |
 | position fields | X and Y at the top of the inspector: the top left corner of the selection, relative to the frame it is in or from the board's origin | `PlaceFields.svelte` |
 | size fields | W and H below them: the width and height of the selection | `PlaceFields.svelte` |
-| angle | The field below them for a single image: how far it is turned clockwise, in degrees | `angle`, `PlaceFields.svelte` |
+| angle | The field below them for a single image, shape or text: how far it is turned clockwise, in degrees | `angle`, `PlaceFields.svelte` |
 | proportions lock | The button beside the size fields that keeps the ratio of width and height. Its tooltip says "Keep proportions". Not the lock that protects objects, nor the tool selection lock | `keepRatio` |
 | opacity | The row below them: how much shows of an object or a group as a whole, in percent. A colour has an opacity of its own, set in its picker | `opacity`, `groupOpacity`, `OpacityControl.svelte` |
 | viewing page | What phones and tablets show: the board, to look at only | |

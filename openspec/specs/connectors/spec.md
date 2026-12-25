@@ -520,6 +520,14 @@ most; halfway between two, left or right.
 - **WHEN** an elbow starts at the right connection point of an image and the image is turned by 60°
 - **THEN** it leaves the image downwards
 
+#### Scenario: An arrow at a turned shape
+- **WHEN** an arrow ends at a rectangle and the user turns that by 45°
+- **THEN** the arrow is drawn up to the turned outline
+
+#### Scenario: An arrow at an arc at an angle
+- **WHEN** an arrow sticks to the top of an arc that is open at the bottom, and the user turns the arc by 90°
+- **THEN** the arrow ends at the right of it, on the line of the arc
+
 ### Requirement: Ends at an arc
 An end SHALL stick to an arc on or near what is drawn of it. It SHALL be drawn on that also when the arc gets other angles: at
 the nearest place that is there, and back at its own when that is. An end at its exact place SHALL stay there. The centre SHALL

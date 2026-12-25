@@ -59,6 +59,21 @@ test("Fade a shape as one picture: no fill shows through the outline", async ({ 
   await expectSeen(page, [at(450, 300), at(308, 300), at(292, 300)], [over("#ff0000", 0.5), over("#000000", 0.5), over("#000000", 0.5)]);
 });
 
+test("A turned shape and a turned arc fade as one picture, alone and in a group, to their farthest corners", { tag: "@regression" }, async ({ board, page }) => {
+  const turned = { fill: "#ff0000", outline: "solid", width: 20, angle: 90 };
+  const at = await open(board, [
+    area("a", 200, 300, 300, 60, { ...turned, opacity: 0.5 }),
+    area("b", 500, 300, 300, 60, { ...turned, ...group(0.5) }),
+    { ...area("c", 700, 280, 100, 100, { ...turned, ...group(0.5) }), shape: "arc", arcStart: 0, arcEnd: 180 },
+  ]);
+  // Upright on end, about (350, 330) and (650, 330): the fill in the upper end, and the outline at the very top on the fill's half.
+  await expectSeen(page, [at(350, 200), at(350, 184), at(650, 200), at(650, 184)], [over("#ff0000", 0.5), over("#000000", 0.5), over("#ff0000", 0.5), over("#000000", 0.5)]);
+  // The turned box is what a click finds, and its angle stays.
+  await board.click(...at(350, 200));
+  await setOpacity(board, 80);
+  expect(await find(board, "a")).toMatchObject({ opacity: 0.8, angle: 90, x: 200, y: 300, w: 300, h: 60 });
+});
+
 test("The opacity of a colour stays: it multiplies with the object's", async ({ board, page }) => {
   const at = await open(board, [area("a", 300, 200, 300, 200, { fill: "#00000080" })]);
   await board.click(...at(450, 300));

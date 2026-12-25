@@ -13,6 +13,7 @@ import { definitionOf } from "./objects";
 import { canLackOutline, cornersOf, grown, meaningOf, outlineOf, textSizeOf } from "./shapes";
 import { reconnected, recoloured, refilled, refonted, reoutlined, repapered, reradiused, retextSizedTo, retextWidened, rewidened, rewritten } from "./style";
 import type { Measure } from "./text";
+import { keptInPlace } from "./transform";
 import type { BoardObject, HeadShape, LineEnds, MermaidObject, OutlineStyle, Route, ShapeObject, TextFont } from "./types";
 
 /** What a style can hold; the values as the objects keep them, with "no fill", a text in the
@@ -189,6 +190,7 @@ export function pasteStyle(objects: readonly BoardObject[], ids: ReadonlySet<str
     const faded = fade?.(after) ?? after;
     if (!same(faded, after)) after = faded;
     if (after === before) continue;
+    after = keptInPlace(before, after, measure);
     // A shape that grows stays as tall as its text needs, as after any change of style.
     if (after.type === "shape") after = grown(after, measure);
     else if (before.type === "mermaid" && after.type === "mermaid") after = resized(before, after);

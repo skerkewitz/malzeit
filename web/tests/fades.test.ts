@@ -59,6 +59,16 @@ describe("drawObjects", () => {
     expect(drawn([filled("a", { fill: "#000000", outline: "none", text: "hi", opacity: 0.5 } as Props)])).toBe("0.5( a#000000 )");
   });
 
+  it("makes the picture of a turned object large enough, with the opacity in its colour where that will do", () => {
+    const boxes: Box[] = [];
+    const painter = { faded: (_: number, box: Box) => boxes.push(box) } as unknown as Painter;
+    drawObjects(painter, [filled("a", { h: 20, angle: 90, opacity: 0.5 } as Props)], measure, () => {});
+    // 100 wide and 20 high about (50, 10), with a line of 2 around it.
+    expect(boxes).toHaveLength(1);
+    expect([boxes[0]!.x, boxes[0]!.y, boxes[0]!.w, boxes[0]!.h].map((v) => Math.round(v))).toEqual([39, -41, 22, 102]);
+    expect(drawn([{ ...box("a", 0, 0), color: "#000000", angle: 30, opacity: 0.5 } as BoardObject])).toBe("a#00000080");
+  });
+
   it("draws nothing at 0", () => {
     expect(drawn([filled("a", { opacity: 0 }), filled("b", inGroup(0)), filled("c", inGroup(0)), filled("d")])).toBe("d");
   });
