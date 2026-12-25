@@ -7,7 +7,7 @@ const test = base.extend<{ map: MindmapPage }>({
 });
 
 const DEEP = `${TRIP}\n        Seat`;
-const names = (map: MindmapPage) => map.board.inspector().getByRole("button", { name: /^Colour of / }).evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!.replace("Colour of ", "")));
+const names = (map: MindmapPage) => map.board.inspector().getByRole("button", { name: /^Colour of / }).evaluateAll((els) => els.map((el) => /^Colour of (.*): /.exec(el.getAttribute("aria-label")!)![1]));
 
 test("Colours of a mind map by depth: the inspector lists the root and each level", async ({ map }) => {
   await map.insert(front(BY_DEPTH, DEEP));

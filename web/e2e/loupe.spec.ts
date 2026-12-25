@@ -11,7 +11,7 @@ async function pickerOfFill(board: Board): Promise<{ id: string; panel: Locator 
   await board.drag([[150, 500], [250, 600]]);
   await board.press("v");
   await board.click(150, 550);
-  return { id: (await board.objects()).at(-1)!.id, panel: await board.picker("More fills") };
+  return { id: (await board.objects()).at(-1)!.id, panel: await board.picker(board.quickBar().getByRole("button", { name: "Fill", exact: true })) };
 }
 
 const loupe = (panel: Locator) => panel.getByRole("button", { name: "Take a colour from the board" }).click();

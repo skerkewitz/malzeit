@@ -31,10 +31,10 @@ async function at(board: Board, x: number, y: number): Promise<[number, number]>
 const click = async (board: Board, x: number, y: number) => board.click(...(await at(board, x, y)));
 const get = async (board: Board, id = "s") => (await board.objects()).find((o) => o.id === id) as BoardObject | undefined;
 const drag = async (board: Board, ...points: [number, number][]) => board.drag(await Promise.all(points.map((p) => at(board, ...p))));
-const pick = (board: Board, name: string) => board.inspector().getByRole("button", { name, exact: true }).click();
-const field = (board: Board, name: string) => board.inspector().getByRole("spinbutton", { name, exact: true });
+const pick = async (board: Board, name: string) => (await board.setting("button", name)).click();
+const field = (board: Board, name: string) => board.setting("spinbutton", name);
 async function type(board: Board, name: string, value: string): Promise<void> {
-  await field(board, name).fill(value);
+  await (await field(board, name)).fill(value);
   await board.page.keyboard.press("Enter");
 }
 
@@ -139,16 +139,15 @@ test("A screenshot with a shadow; Not from an image: around its box, and the nex
   expect((await board.objects()).at(-1)).not.toHaveProperty("shadow");
 });
 
-test("Custom from Sunken; The settings of a custom shadow: they come with Custom, also when all sections were collapsed", async ({ board }) => {
+test("Custom from Sunken; The settings of a custom shadow: they come with Custom", async ({ board }) => {
   await open(board, shape({ shadow: "sunken" }));
   await click(board, 330, 330);
-  await expect(field(board, "Shadow blur")).toHaveCount(0);
-  await pick(board, "Collapse all");
+  await expect(await field(board, "Shadow blur")).toHaveCount(0);
   await pick(board, "Custom shadow");
   const inside = { x: 0, y: 3, blur: 4, color: "#00000033", inside: true };
   expect(await get(board)).toEqual(shape({ shadow: inside }));
-  for (const [name, value] of [["Shadow to the right", "0"], ["Shadow down", "3"], ["Shadow blur", "4"]]) await expect(field(board, name)).toHaveValue(value);
-  await expect(board.inspector().getByRole("button", { name: "Shadow inside" })).toHaveAttribute("aria-pressed", "true");
+  for (const [name, value] of [["Shadow to the right", "0"], ["Shadow down", "3"], ["Shadow blur", "4"]]) await expect(await field(board, name)).toHaveValue(value);
+  await expect(await board.setting("button", "Shadow inside")).toHaveAttribute("aria-pressed", "true");
   await type(board, "Shadow to the right", "-6");
   await pick(board, "Shadow outside");
   expect(await get(board)).toEqual(shape({ shadow: { x: -6, y: 3, blur: 4, color: "#00000033" } }));
@@ -166,7 +165,7 @@ test("A coloured glow: as wide on every side, and its colour keeps the opacity",
   await click(board, 330, 330);
   await type(board, "Shadow to the right", "0");
   await type(board, "Shadow down", "0");
-  await pick(board, "Blue shadow");
+  await (await board.open("Shadow colour")).getByRole("button", { name: /^Blue/ }).click();
   expect(await get(board)).toEqual(shape({ shadow: { x: 0, y: 0, blur: 7, color: "#1971c2cc" } }));
   const sides = await light(board, [400, 293], [400, 406.9], [293, 350], [506.9, 350]);
   expect(Math.max(...sides) - Math.min(...sides)).toBeLessThan(8);
@@ -176,23 +175,25 @@ test("A coloured glow: as wide on every side, and its colour keeps the opacity",
 test("Shadows that differ: a blur past the limit goes to the custom one alone", async ({ board }) => {
   await open(board, shape({ shadow: "raised" }), shape({ id: "o", x: 600, shadow: wide }));
   await board.press("Control+a");
-  for (const name of ["No shadow", "Raised shadow", "Sunken shadow", "Custom shadow"]) await expect(board.inspector().getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
+  for (const name of ["No shadow", "Raised shadow", "Sunken shadow", "Custom shadow"]) await expect(await board.setting("button", name)).toHaveAttribute("aria-pressed", "false");
   await type(board, "Shadow blur", "20");
   expect([await get(board), await get(board, "o")]).toEqual([shape({ shadow: "raised" }), shape({ id: "o", x: 600, shadow: { ...wide, blur: 20 } })]);
   await type(board, "Shadow blur", "900");
-  await expect(field(board, "Shadow blur")).toHaveValue("100");
+  await expect(await field(board, "Shadow blur")).toHaveValue("100");
 });
 
 test("A shadow without a fill; Take the fill away: the setting stays and shows again with a fill", async ({ board }) => {
   await open(board, shape({ shadow: wide }));
   await click(board, 330, 330);
   const says = board.inspector().getByText("Shows once the shape has a fill");
+  await board.open("Shadow");
   await expect(says).toHaveCount(0);
   await pick(board, "No fill");
+  await board.open("Shadow");
   await expect(says).toBeVisible();
   expect(await get(board)).toMatchObject({ shadow: wide });
   expect(await light(board, [400, 420])).toEqual([255]);
-  await board.style("Light blue").click();
+  await (await board.style("Light blue")).click();
   expect((await light(board, [400, 420]))[0]).toBeLessThan(20);
 });
 
@@ -251,7 +252,7 @@ test("Fade a raised shape: the shadow is half as dark, and the fill as without o
   await open(board, shape({ outline: "none", opacity: 0.5 }), shape({ id: "o", x: 600, outline: "none", shadow: wide }));
   const [plain] = await light(board, [400, 380]);
   await click(board, 700, 350);
-  const opacity = board.inspector().getByRole("spinbutton", { name: "Opacity in percent" });
+  const opacity = await board.setting("spinbutton", "Opacity in percent");
   const [full] = await light(board, [700, 420]);
   await opacity.fill("50");
   await board.page.keyboard.press("Enter");
@@ -328,7 +329,7 @@ test("The next shape is raised: with the last shadow picked for a shape", async 
   await click(board, 330, 330);
   await pick(board, "Raised shadow");
   await board.chooseShape("Ellipse");
-  await expect(board.inspector().getByRole("button", { name: "Raised shadow" })).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.setting("button", "Raised shadow")).toHaveAttribute("aria-pressed", "true");
   await drag(board, [600, 300], [700, 400]);
   expect((await board.objects()).at(-1)).toMatchObject({ shape: "ellipse", shadow: "raised" });
 });

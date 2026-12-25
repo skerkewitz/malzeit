@@ -38,7 +38,7 @@ const places = async (board: Board, ...controls: Locator[]) => {
 
 test("A number shows while it is typed: the end of an arc after each digit, in one step", async ({ board, page }) => {
   await open(board, [arc()]);
-  const end = number(board.inspector(), "Arc end");
+  const end = await board.setting("spinbutton", "Arc end");
   await end.selectText();
   for (const [key, at] of [["1", 1], ["2", 12], ["0", 120]] as const) {
     await page.keyboard.type(key);
@@ -57,7 +57,7 @@ test("A number shows while it is typed: the end of an arc after each digit, in o
 
 test("No number in the field: the board shows the old width", async ({ board, page }) => {
   await open(board, [shape({})]);
-  const width = board.placeField("Width");
+  const width = await board.placeField("Width");
   await type(board, width, "300");
   expect(await only(board.drawn())).toMatchObject({ x: 300, w: 300 });
   await width.selectText();
@@ -74,16 +74,16 @@ test("No number in the field: the board shows the old width", async ({ board, pa
 
 test("A number outside the limits: the board shows what leaving the field makes of it", async ({ board, page }) => {
   await open(board, [shape({})]);
-  await type(board, board.widthField(), "80");
+  await type(board, await board.widthField(), "80");
   expect(await only(board.drawn())).toMatchObject({ width: 50 });
-  await expect(board.widthField()).toHaveValue("80");
+  await expect(await board.widthField()).toHaveValue("80");
   await page.keyboard.press("Enter");
   expect(await only(board.objects())).toMatchObject({ width: 50 });
 });
 
 test("Three digits, one change: a press on the board makes it", async ({ board }) => {
   await open(board, [shape({})]);
-  await type(board, board.placeField("Y"), "120");
+  await type(board, await board.placeField("Y"), "120");
   expect(await only(board.drawn())).toMatchObject({ y: 120 });
   await board.click(900, 650);
   expect(await only(board.objects())).toMatchObject({ y: 120 });
@@ -133,8 +133,7 @@ const FIELDS: [name: string, object: object, typed: string][] = [
 for (const [name, object, typed] of FIELDS) {
   test(`${name}: the board shows what leaving the field makes, and Escape takes it back`, { tag: "@regression" }, async ({ board, page }) => {
     await open(board, [object]);
-    if (name === "Top left radius") await board.style("Each corner").click();
-    const field = name === "Width of the columns" ? number(board.inspector().getByRole("group", { name: "Grid 1" }), "Width") : name === "Width" ? board.placeField("Width") : number(board.inspector(), name);
+    const field = name === "Width of the columns" ? number(board.inspector().getByRole("group", { name: "Grid 1" }), "Width") : name === "Width" ? await board.placeField("Width") : await board.setting("spinbutton", name);
     const before = await board.objects();
     await type(board, field, typed);
     const shown = await board.drawn();
@@ -173,7 +172,7 @@ test("Nothing moves while a number is typed: the field, its cursor and the quick
   const arrow = { id: "l", type: "connector", x1: 480, y1: 200, x2: 400, y2: 330, color: BLACK, width: 3, route: "elbow", end: { id: "s", fx: 0.5, fy: 1 } };
   await open(board, [text(), arrow]);
   for (const name of ["Letter spacing", "Exact text size", "Exact width", "Opacity in percent"]) {
-    const field = number(board.inspector(), name);
+    const field = await board.setting("spinbutton", name);
     const start = await places(board, board.quickBar(), field);
     await field.selectText();
     for (const [i, key] of [..."120"].entries()) {

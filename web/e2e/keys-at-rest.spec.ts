@@ -226,17 +226,17 @@ test("A segment of an elbow does not line up with Ctrl, and the hint bar names t
 
 test("Ctrl while the width is dragged takes effect at rest", { tag: "@regression" }, async ({ board, page }) => {
   await rects(board);
-  const track = (await board.inspector().getByRole("slider", { name: "Width" }).boundingBox())!;
+  const track = (await (await board.setting("slider", "Width")).boundingBox())!;
   const at = (stop: number): [number, number] => [track.x + 8 + ((track.width - 16) * stop) / 9, track.y + track.height / 2];
   await press(board, [at(3), at(3.3)]);
-  await expect(board.widthField()).toHaveValue("3");
+  await expect(await board.widthField()).toHaveValue("3");
   await page.keyboard.down("Control");
-  await expect(board.widthField()).toHaveValue("3.3");
+  await expect(await board.widthField()).toHaveValue("3.3");
   await page.keyboard.up("Control");
-  await expect(board.widthField()).toHaveValue("3");
+  await expect(await board.widthField()).toHaveValue("3");
   await page.keyboard.down("Control");
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
-  await expect(board.widthField()).toHaveValue("3");
+  await expect(await board.widthField()).toHaveValue("3");
   await page.mouse.up();
   await page.keyboard.up("Control");
 });

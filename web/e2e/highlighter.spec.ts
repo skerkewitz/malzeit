@@ -90,18 +90,18 @@ test("One mark over itself: where it crosses itself it is no darker, and two mar
 });
 
 test("Apart from the pen: each keeps its colour and width", async ({ board }) => {
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await board.press("h");
   await board.toolRow("Highlighter choices").getByRole("button", { name: "Pink", exact: true }).click();
   await board.width(16);
   await board.drag([[200, 300], [500, 300]]);
   expect(await last(board)).toMatchObject({ color: "#faa2c1", width: 16, highlight: true });
   await board.press("p");
-  await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.widthField()).toHaveValue("3");
+  await expect(await board.style("Red")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.widthField()).toHaveValue("3");
   await board.press("h");
-  await expect(board.style("Pink")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.widthField()).toHaveValue("16");
+  await expect(await board.style("Pink")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.widthField()).toHaveValue("16");
   expect(await board.tip(board.button("Highlighter"))).toBe("Highlighter [H] Pink, width 16");
 });
 
@@ -113,7 +113,7 @@ test("Another colour for a mark: the next mark has it, and the pen keeps its own
   await expect(board.inspector().getByRole("button", { name: "Tidy up" })).toHaveCount(0);
   await board.lineColour("Highlighter green");
   expect(await last(board)).toMatchObject({ color: "#a9e34b", highlight: true });
-  await board.style("Blue").click();
+  await (await board.style("Blue")).click();
   await board.width(12);
   expect(await last(board)).toMatchObject({ color: "#74c0fc", width: 12, highlight: true });
   await mark(board, 200, 500, 500, 500);
@@ -184,7 +184,7 @@ const widths = async (board: Board) => Object.fromEntries((await board.objects()
 
 test("A mark and a line together: the ordinary stops, and at most 50 for both", async ({ board }) => {
   await openWith(board, { width: 60 }, { id: "p", type: "stroke", points: [300, 400, 600, 400], color: "#1e1e1e", width: 3 });
-  await expect(track(board.inspector()).locator(".stop")).toHaveCount(10);
+  await expect((await board.setting("slider", "Width")).locator(".stop")).toHaveCount(10);
   await board.width(80);
   expect(await widths(board)).toEqual({ m: 50, p: 50 });
 });
@@ -201,13 +201,13 @@ test("Scale a mark: it stops at 200 and the line beside it at 50", async ({ boar
 test("A thin mark from before: it keeps its width, and a step down does not make it wider", async ({ board, page }) => {
   await openWith(board, { width: 3 });
   expect(await widths(board)).toEqual({ m: 3 });
-  await expect(board.widthField()).toHaveValue("3");
-  const slider = track(board.inspector());
+  await expect(await board.widthField()).toHaveValue("3");
+  const slider = await board.setting("slider", "Width");
   const [knob, first] = [(await slider.locator(".knob").boundingBox())!, (await slider.locator(".stop").first().boundingBox())!];
   expect(Math.abs(knob.x + knob.width / 2 - first.x - first.width / 2)).toBeLessThan(1);
   await slider.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(board.widthField()).toHaveValue("3");
+  await expect(await board.widthField()).toHaveValue("3");
   await page.keyboard.press("ArrowRight");
   await expect.poll(() => widths(board)).toEqual({ m: 16 });
 });

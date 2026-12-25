@@ -103,7 +103,7 @@ test("a click with the frame tool adds nothing", { tag: "@regression" }, async (
 
 test("Below what is drawn: a rectangle keeps its colour in a frame drawn over it later", async ({ board }) => {
   await board.press("r");
-  await board.style("Light red").click();
+  await (await board.style("Light red")).click();
   const r = await draw(board, "r", 250, 300, 350, 400);
   const fill = String((await get(board, r)).fill);
   await draw(board, "f", 200, 250, 500, 500);

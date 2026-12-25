@@ -26,24 +26,29 @@ async function pick(board: Board, id: string): Promise<void> {
 }
 
 const heading = (board: Board) => board.inspector().getByRole("heading", { level: 3 }).first();
-const idButton = (board: Board) => board.inspector().getByRole("button", { name: /^Copy the ID/ });
+const about = (board: Board) => board.inspector().getByRole("button", { name: "About this object" });
+/** The menu's item with the ID; it stays in sight after a click. */
+async function idItem(board: Board) {
+  if ((await about(board).getAttribute("aria-expanded")) !== "true") await about(board).click();
+  return board.page.getByRole("menuitem", { name: /^Copy the ID/ });
+}
 
 test("One object: a note and a rectangle say what they are, with the start of their IDs", async ({ board }) => {
   await open(board, rect(ID, 100), note(OTHER, 100));
   await pick(board, OTHER);
   await expect(heading(board)).toHaveText("Note");
-  await expect(idButton(board)).toHaveText("91bc3f2a");
+  await expect(await idItem(board)).toContainText("91bc3f2a");
   await pick(board, ID);
   await expect(heading(board)).toHaveText("Rectangle");
-  await expect(idButton(board)).toHaveText("3f2a91bc");
-  await board.inspector().getByRole("button", { name: "Diamond", exact: true }).click();
+  await expect(await idItem(board)).toContainText("3f2a91bc");
+  await (await board.setting("button", "Diamond")).click();
   await expect(heading(board)).toHaveText("Diamond");
 });
 
 test("A line that gets a head: the heading changes from Line to Arrow", async ({ board }) => {
   await open(board, { id: "c", type: "connector", x1: 100, y1: 100, x2: 300, y2: 100, ...line });
   await expect(heading(board)).toHaveText("Line");
-  await board.inspector().getByRole("group", { name: "End head" }).getByRole("button", { name: "End: Arrow", exact: true }).click();
+  await (await board.setting("button", "End: Arrow")).click();
   await expect(heading(board)).toHaveText("Arrow");
 });
 
@@ -57,7 +62,7 @@ test("A Mermaid diagram: its type is read after settings and remarks", async ({ 
 test("Several of one kind: 3 notes, and no ID", async ({ board }) => {
   await open(board, note("a", 100), note("b", 250), note("c", 400));
   await expect(heading(board)).toHaveText("3 notes");
-  await expect(idButton(board)).toHaveCount(0);
+  await expect(about(board)).toHaveCount(0);
 });
 
 test("Mixed objects: their number, and the kinds in the tooltip", async ({ board }) => {
@@ -72,7 +77,7 @@ test("A locked object is named too: Note, and that it is locked", async ({ board
   await pick(board, ID);
   await expect(heading(board)).toHaveText("Note");
   await expect(board.inspector().getByText("Locked", { exact: true })).toBeVisible();
-  await expect(idButton(board)).toHaveText("3f2a91bc");
+  await expect(await idItem(board)).toContainText("3f2a91bc");
 });
 
 test.describe("the clipboard", () => {
@@ -82,14 +87,14 @@ test.describe("the clipboard", () => {
   test("Copy the ID: eight characters, also without a secure context, and the keys stay the board's", async ({ board, page }) => {
     await open(board, rect(ID, 100), rect(OTHER, 300));
     await pick(board, ID);
-    await idButton(board).click();
-    await expect(idButton(board)).toHaveText("Copied");
+    await (await idItem(board)).click();
+    await expect(await idItem(board)).toContainText("Copied");
     await expect(board.inspector().locator("[aria-live=polite]")).toHaveText("Copied");
     expect(await clipboard(board)).toBe("3f2a91bc");
     // As on a page at a network address, where the clipboard's own interface is missing.
     await page.evaluate(() => Object.defineProperty(window, "isSecureContext", { value: false }));
     await pick(board, OTHER);
-    await idButton(board).click();
+    await (await idItem(board)).click();
     await expect.poll(() => clipboard(board)).toBe("91bc3f2a");
     await board.press("r");
     expect(await board.tool()).toBe("Shape");
@@ -99,36 +104,37 @@ test.describe("the clipboard", () => {
     await page.clock.install();
     await open(board, rect(ID, 100), rect(OTHER, 300));
     await pick(board, ID);
-    await idButton(board).click();
-    await expect(idButton(board)).toHaveText("Copied");
+    await (await idItem(board)).click();
+    await expect(await idItem(board)).toContainText("Copied");
     await pick(board, OTHER);
-    await expect(idButton(board)).toHaveText("91bc3f2a");
+    await expect(await idItem(board)).toContainText("91bc3f2a");
     await pick(board, ID);
-    await expect(idButton(board)).toHaveText("3f2a91bc");
-    await idButton(board).click();
+    await expect(await idItem(board)).toContainText("3f2a91bc");
+    await (await idItem(board)).click();
     await page.clock.runFor(2000);
-    await expect(idButton(board)).toHaveText("3f2a91bc");
+    await expect(await idItem(board)).toContainText("3f2a91bc");
   });
 
   test("the ID's button works from the keyboard", { tag: "@regression" }, async ({ board, page }) => {
     await open(board, rect(ID, 100));
-    await idButton(board).focus();
+    await about(board).focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(await idItem(board)).toBeFocused();
     await page.keyboard.press("Enter");
     expect(await clipboard(board)).toBe("3f2a91bc");
     await expect(page.getByRole("textbox", { name: "Shape text" })).toHaveCount(0);
-    await expect(idButton(board)).toBeFocused();
+    await expect(await idItem(board)).toBeFocused();
   });
 });
 
-test("a long name takes a second line, and the ID and Collapse all stay in the inspector", { tag: "@regression" }, async ({ board }) => {
+test("a long name takes a second line, and the menu with the ID stays in the inspector", { tag: "@regression" }, async ({ board }) => {
   await open(board, { ...rect(ID, 100), shape: "trapezoid-down" });
   await expect(heading(board)).toHaveText("Trapezoid upside down");
   const right = (await board.inspector().boundingBox())!;
-  const all = (await board.inspector().getByRole("button", { name: "Collapse all" }).boundingBox())!;
-  const id = (await idButton(board).boundingBox())!;
+  const id = (await about(board).boundingBox())!;
   const name = (await heading(board).boundingBox())!;
-  expect(all.x + all.width).toBeLessThanOrEqual(right.x + right.width);
-  expect(id.x + id.width).toBeLessThanOrEqual(all.x);
+  expect(id.x + id.width).toBeLessThanOrEqual(right.x + right.width);
   expect(name.x + name.width).toBeLessThanOrEqual(id.x);
   expect(await heading(board).evaluate((h) => h.scrollWidth - h.clientWidth)).toBe(0);
 });

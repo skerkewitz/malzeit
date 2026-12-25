@@ -14,7 +14,7 @@ test("A growing shape written by a colleague has the same height for both", { ta
   await anna.page.keyboard.type("one");
   await anna.press("Escape");
   await anna.click(300, 325);
-  await anna.style("Grow").click();
+  await (await anna.style("Grow")).click();
   await anna.page.mouse.dblclick(400, 325);
   await anna.page.keyboard.press("End");
   await anna.page.keyboard.type("\ntwo\nthree\nfour");

@@ -42,7 +42,7 @@ test.describe("Keep proportions", () => {
   test("A rectangle keeps its proportions: with Keep proportions, a drag to the right alone makes it larger in both directions", async ({ board }) => {
     await rect(board, 200, 200, 400, 300);
     await select(board, 200, 250);
-    await board.keepProportions().click();
+    await (await board.keepProportions()).click();
     expect(await first(board)).toMatchObject({ x: 200, y: 200, w: 200, h: 100, keepRatio: true });
     await resize(board, 100, 0);
     expect(await first(board)).toMatchObject({ x: 200, y: 200, w: 300, h: 150 });
@@ -84,37 +84,37 @@ test.describe("Square and Circle", () => {
     await board.page.keyboard.type("ok?");
     await board.press("Escape");
     await select(board, 200, 250);
-    await shape(board, "Square").click();
+    await (await shape(board, "Square")).click();
     expect(await first(board)).toMatchObject({ shape: "rect", x: 250, y: 200, w: 100, h: 100, text: "ok?", keepRatio: true });
-    await expect(board.keepProportions()).toHaveAttribute("aria-pressed", "true");
-    await shape(board, "Rectangle").click();
+    await expect(await board.keepProportions()).toHaveAttribute("aria-pressed", "true");
+    await (await shape(board, "Rectangle")).click();
     const back = await first(board);
     expect(back).toMatchObject({ w: 100, h: 100 });
     expect(back).not.toHaveProperty("keepRatio");
-    await expect(shape(board, "Rectangle")).toHaveAttribute("aria-pressed", "true");
+    await expect(await shape(board, "Rectangle")).toHaveAttribute("aria-pressed", "true");
   });
 
   test("A circle shows as a circle: Circle is chosen while it keeps its proportions, the ellipse after", async ({ board }) => {
     await draw(board, "Circle", 200, 200, 300, 300);
     await select(board, 200, 250);
-    await expect(shape(board, "Circle")).toHaveAttribute("aria-pressed", "true");
+    await expect(await shape(board, "Circle")).toHaveAttribute("aria-pressed", "true");
     expect(await board.tip(board.quickBar().getByRole("button", { name: "Shape" }))).toBe("Shape Circle");
-    await board.keepProportions().click();
-    await expect(shape(board, "Ellipse")).toHaveAttribute("aria-pressed", "true");
+    await (await board.keepProportions()).click();
+    await expect(await shape(board, "Ellipse")).toHaveAttribute("aria-pressed", "true");
   });
 });
 
 test.describe("Images and notes", () => {
   test("A pasted screenshot keeps its proportions; A pasted image: the box keeps the picture's proportions without Shift", async ({ board }) => {
     await screenshot(board);
-    await expect(board.keepProportions()).toHaveAttribute("aria-pressed", "true");
+    await expect(await board.keepProportions()).toHaveAttribute("aria-pressed", "true");
     await resize(board, -200, -200);
     expect((await images(board))[0]).toMatchObject({ x: 200, y: 200, w: 200, h: 150, keepRatio: true });
   });
 
   test("A flat box for a screenshot: with Keep proportions off, the box takes any proportions and Fill shows its middle", async ({ board }) => {
     await screenshot(board);
-    await board.keepProportions().click();
+    await (await board.keepProportions()).click();
     await resize(board, 0, -250);
     const [image] = await images(board);
     expect(image).toMatchObject({ x: 200, y: 200, w: 400, h: 50 });
@@ -136,7 +136,7 @@ test.describe("Images and notes", () => {
     await board.press("Escape");
     await select(board, 350, 350);
     expect(await first(board)).not.toHaveProperty("keepRatio");
-    await board.keepProportions().click();
+    await (await board.keepProportions()).click();
     await resize(board, 100, 0);
     expect(await first(board)).toMatchObject({ type: "note", x: 300, y: 300, w: 300, h: 300, keepRatio: true });
   });
@@ -153,7 +153,7 @@ test.describe("Keep proportions in the inspector", () => {
     await board.press("v");
     await board.press("Control+a");
     const before = await board.objects();
-    await board.keepProportions().click();
+    await (await board.keepProportions()).click();
     const after = await board.objects();
     expect(after.map((o) => o.keepRatio ?? false)).toEqual([false, true, true]);
     expect(after.map(({ w, h }) => [w, h])).toEqual(before.map(({ w, h }) => [w, h]));
@@ -166,8 +166,8 @@ test.describe("Keep proportions in the inspector", () => {
     await draw(board, "Rectangle", 350, 200, 550, 300);
     await board.press("v");
     await board.press("Control+a");
-    await expect(board.keepProportions()).toHaveAttribute("aria-pressed", "mixed");
-    await board.keepProportions().click();
+    await expect(await board.keepProportions()).toHaveAttribute("aria-pressed", "mixed");
+    await (await board.keepProportions()).click();
     expect((await board.objects()).map((o) => o.keepRatio)).toEqual([true, true]);
   });
 });
@@ -175,7 +175,7 @@ test.describe("Keep proportions in the inspector", () => {
 test("A growing circle: text that grows makes a circle larger in both directions", async ({ board }) => {
   await draw(board, "Circle", 300, 200, 400, 300);
   await select(board, 300, 250);
-  await board.style("Grow").click();
+  await (await board.style("Grow")).click();
   await board.page.mouse.dblclick(350, 250);
   await board.page.keyboard.type("word ".repeat(40).trim());
   await board.press("Escape");
@@ -192,7 +192,7 @@ test("Kept proportions come back: a circle, a screenshot and a note keep their p
   await board.click(800, 650);
   await board.press("Escape");
   await select(board, 750, 600);
-  await board.keepProportions().click();
+  await (await board.keepProportions()).click();
   const objects = await board.objects();
   expect(objects.map((o) => o.keepRatio)).toEqual([true, true, true]);
   const { name, data } = await save(board);

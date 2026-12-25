@@ -16,11 +16,12 @@ async function rect(board: Board): Promise<string> {
   return (await board.ids()).at(-1)!;
 }
 
-const track = (board: Board, within: Locator = board.inspector()) => within.getByRole("slider", { name: "Width" });
+/** The track in the popup of Stroke, unless `within` says where else. */
+const track = async (board: Board, within?: Locator) => (within ?? (await board.open("Stroke"))).getByRole("slider", { name: "Width" });
 
 /** Where stop `i` of the track is on the page, or a place between stops for a fraction. */
 async function stop(board: Board, i: number, within?: Locator): Promise<[number, number]> {
-  const box = (await track(board, within).boundingBox())!;
+  const box = (await (await track(board, within)).boundingBox())!;
   return [box.x + 8 + ((box.width - 16) * i) / (STOPS.length - 1), box.y + box.height / 2];
 }
 
@@ -32,7 +33,7 @@ test("Click a stop: the last one makes the rectangle 24 wide", async ({ board })
   const id = await rect(board);
   await board.click(...(await stop(board, 9)));
   expect(await widthOf(board, id)).toBe(24);
-  await expect(board.widthField()).toHaveValue("24");
+  await expect(await board.widthField()).toHaveValue("24");
 });
 
 test("Drag with Ctrl: the width lies between two stops, in tenths", async ({ board, page }) => {
@@ -60,7 +61,7 @@ test("The wheel: two turns up go two stops, and the board does not zoom", async 
 
 /** The width control in the inspector, or in the quick bar's menu, which this opens. */
 async function control(board: Board, place: "inspector" | "quick bar"): Promise<Locator> {
-  if (place === "inspector") return board.inspector();
+  if (place === "inspector") return board.open("Stroke");
   await board.quickBar().getByRole("button", { name: "Width" }).click();
   return board.page.getByRole("dialog", { name: "Line width" });
 }
@@ -84,7 +85,7 @@ for (const place of ["inspector", "quick bar"] as const) {
         ["Escape", () => page.keyboard.press("Escape")],
       ];
       for (const [name, act] of presses) {
-        await board.press("Escape");
+        await board.deselect();
         await board.press("Escape");
         await board.click(200, 350);
         expect(await board.selection(), name).toEqual([id]);
@@ -93,7 +94,7 @@ for (const place of ["inspector", "quick bar"] as const) {
           await page.mouse.move(...(await stop(board, 3, within)));
           await page.mouse.wheel(0, -100);
         } else {
-          await track(board, within).focus();
+          await (await track(board, within)).focus();
           await page.keyboard.press("ArrowRight");
         }
         await expect(within.getByRole("spinbutton", { name: "Exact width" }), name).toHaveValue("4");
@@ -111,7 +112,7 @@ for (const place of ["inspector", "quick bar"] as const) {
 }
 
 test("Another tool right after an arrow key on the width: the pen has it, the highlighter does not", { tag: "@regression" }, async ({ board, page }) => {
-  await track(board).focus();
+  await (await track(board)).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("h");
   expect(await board.tip(board.button("Pen"))).toBe("Pen [P] Black, width 4");
@@ -123,14 +124,14 @@ test("Drag with Shift: only every second stop and the last, also when Shift is p
   await page.mouse.move(...(await stop(board, 3)));
   await page.mouse.down();
   await page.mouse.move(...(await stop(board, 5.2)), { steps: 3 });
-  await expect(board.widthField()).toHaveValue("6");
+  await expect(await board.widthField()).toHaveValue("6");
   await page.keyboard.down("Shift");
-  await expect(board.widthField()).toHaveValue("8");
+  await expect(await board.widthField()).toHaveValue("8");
   await page.keyboard.down("Control");
-  await expect(board.widthField()).toHaveValue("6.4");
+  await expect(await board.widthField()).toHaveValue("6.4");
   await page.keyboard.up("Control");
   await page.mouse.move(...(await stop(board, 9)), { steps: 3 });
-  await expect(board.widthField()).toHaveValue("24");
+  await expect(await board.widthField()).toHaveValue("24");
   await page.mouse.move(...(await stop(board, 2.2)), { steps: 3 });
   await page.mouse.up();
   await page.keyboard.up("Shift");
@@ -153,7 +154,7 @@ test("The wheel with Ctrl: one turn down takes 0.1 off, and neither the page nor
   await page.mouse.wheel(0, 100);
   await expect.poll(() => widthOf(board, id)).toBe(2.9);
   // Beside the track, over the field, it changes nothing.
-  await board.widthField().hover();
+  await (await board.widthField()).hover();
   await page.mouse.wheel(0, 100);
   await expect.poll(wheels).toEqual([true, true]);
   await page.keyboard.up("Control");
@@ -172,13 +173,13 @@ test("The wheel with Shift: one turn up goes two stops", async ({ board, page })
 
 test("The hint names the keys: the track's tooltip has Shift and Ctrl", async ({ board }) => {
   await rect(board);
-  expect(await board.tip(track(board))).toBe("Width Shift for two stops at a time, Ctrl for steps of 0.1");
+  expect(await board.tip(await track(board))).toBe("Width Shift for two stops at a time, Ctrl for steps of 0.1");
 });
 
 test("Keys with Ctrl on macOS: Command does the same, and the selection stays where it is @regression", async ({ board, page }) => {
   const id = await rect(board);
   const { x, y } = (await board.objects()).find((o) => o.id === id)!;
-  await track(board).focus();
+  await (await track(board)).focus();
   await page.keyboard.press("Meta+ArrowRight");
   await page.keyboard.press("Control+ArrowUp");
   await expect.poll(() => widthOf(board, id)).toBe(3.2);
@@ -186,14 +187,14 @@ test("Keys with Ctrl on macOS: Command does the same, and the selection stays wh
 });
 
 test("Keys: the right arrow goes a stop, with Shift two, and Ctrl with the left arrow 0.1 back", async ({ board, page }) => {
-  await track(board).focus();
+  await (await track(board)).focus();
   await page.keyboard.press("Shift+ArrowRight");
-  await expect(board.widthField()).toHaveValue("6");
+  await expect(await board.widthField()).toHaveValue("6");
   await page.keyboard.press("Shift+ArrowLeft");
-  await expect(board.widthField()).toHaveValue("3");
+  await expect(await board.widthField()).toHaveValue("3");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Control+ArrowLeft");
-  await expect(board.widthField()).toHaveValue("3.9");
+  await expect(await board.widthField()).toHaveValue("3.9");
   // The keys are one change once they rest; the pen takes the width then.
   await expect.poll(() => board.tip(board.button("Pen"))).toBe("Pen [P] Black, width 3.9");
   await board.drag([[200, 500], [500, 500]]);
@@ -204,21 +205,21 @@ test("Type a width: 5 lies between the stops 4 and 6, and 80 is kept at 50", asy
   const id = await rect(board);
   await board.width(5);
   expect(await widthOf(board, id)).toBe(5);
-  const knob = (await track(board).locator(".knob").boundingBox())!;
+  const knob = (await (await track(board)).locator(".knob").boundingBox())!;
   const middle = knob.x + knob.width / 2;
   expect(middle).toBeGreaterThan((await stop(board, 4))[0] + 2);
   expect(middle).toBeLessThan((await stop(board, 5))[0] - 2);
   await board.width(80);
   expect(await widthOf(board, id)).toBe(50);
-  await expect(board.widthField()).toHaveValue("50");
+  await expect(await board.widthField()).toHaveValue("50");
 });
 
 test("A step beyond the stops: a width of 40 stays with a step up, and goes to 24 with one down", async ({ board, page }) => {
   const id = await rect(board);
   await board.width(40);
-  await track(board).focus();
+  await (await track(board)).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(board.widthField()).toHaveValue("40");
+  await expect(await board.widthField()).toHaveValue("40");
   await page.keyboard.press("ArrowLeft");
   await expect.poll(() => widthOf(board, id)).toBe(24);
 });
@@ -227,7 +228,8 @@ test("The exact width shows in full, in the side panel and in the quick bar's me
   await rect(board);
   await board.quickBar().getByRole("button", { name: "Width" }).click();
   const popup = page.getByRole("dialog", { name: "Line width" });
-  for (const place of [board.inspector(), popup]) {
+  for (const open of [async () => popup, () => board.open("Stroke")]) {
+    const place = await open();
     const field = place.getByRole("spinbutton", { name: "Exact width" });
     // 49.9 is the largest width with a decimal.
     for (const width of ["1.5", "12.5", "49.9", "50"]) {
@@ -238,7 +240,7 @@ test("The exact width shows in full, in the side panel and in the quick bar's me
       const { text, room } = await field.evaluate((e) => ({ text: e.scrollWidth, room: e.clientWidth }));
       expect(text, `${width} in ${room} pixels`).toBeLessThanOrEqual(room);
     }
-    expect((await track(board, place).boundingBox())!.width).toBeGreaterThan(100);
+    expect((await (await track(board, place)).boundingBox())!.width).toBeGreaterThan(100);
   }
 });
 
@@ -271,8 +273,8 @@ test("Different widths: no knob and an empty field, and 4 goes to both", async (
   await board.width(1.5);
   await board.press("Control+a");
   expect((await board.objects()).map((o) => o.width)).toEqual([1.5, 6]);
-  await expect(track(board).locator(".knob")).toHaveCount(0);
-  await expect(board.widthField()).toHaveValue("");
+  await expect((await track(board)).locator(".knob")).toHaveCount(0);
+  await expect(await board.widthField()).toHaveValue("");
   await board.width(4);
   expect((await board.objects()).map((o) => o.width)).toEqual([4, 4]);
 });
@@ -291,7 +293,7 @@ test("The width from the bar: a stop picked in the quick bar, and the control op
 
 /** A red text "API" at (400, 300), selected; its id. */
 async function text(board: Board): Promise<string> {
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await board.press("t");
   await board.click(400, 300);
   await board.page.keyboard.type("API");
@@ -313,7 +315,7 @@ test("A text alone: the line colour red and Text size in the quick bar, no width
 
 test("The text tool active: colours and text sizes, 24 selected, and no width", async ({ board }) => {
   await board.press("t");
-  await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Text size 24")).toHaveAttribute("aria-pressed", "true");
-  await expect(track(board)).toHaveCount(0);
+  await expect(await board.style("Black")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Text size 24")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.inspectorRow("Stroke")).toHaveCount(0);
 });

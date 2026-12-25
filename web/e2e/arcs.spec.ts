@@ -22,9 +22,9 @@ async function at(board: Board, x: number, y: number): Promise<[number, number]>
 }
 const click = async (board: Board, x: number, y: number) => board.click(...(await at(board, x, y)));
 const get = async (board: Board, id = "s") => (await board.objects()).find((o) => o.id === id) as BoardObject | undefined;
-const field = (board: Board, name: string) => board.inspector().getByRole("spinbutton", { name, exact: true });
+const field = (board: Board, name: string) => board.setting("spinbutton", name);
 async function type(board: Board, name: string, value: string): Promise<void> {
-  await field(board, name).fill(value);
+  await (await field(board, name)).fill(value);
   await board.page.keyboard.press("Enter");
 }
 /** The place at `degrees` on the arc's circle, `radius` from its middle. */
@@ -64,12 +64,12 @@ test("A full ring: the end at the angle of the start", async ({ board }) => {
 test("A pie piece; A ring segment; The hole comes with the fill; No ends for a pie piece: fill and hole of a quarter", async ({ board }) => {
   await open(board, quarter());
   await click(board, ...on(45));
-  await expect(field(board, "Hole")).toHaveCount(0);
-  const ends = board.inspector().getByRole("group", { name: "Line ends", exact: true });
+  await expect(await field(board, "Hole")).toHaveCount(0);
+  const ends = await board.setting("group", "Line ends");
   await expect(ends).toBeVisible();
-  await board.style("Light blue").click();
-  await expect(field(board, "Hole")).toHaveValue("0");
-  await expect(ends).toHaveCount(0);
+  await (await board.style("Light blue")).click();
+  await expect(await field(board, "Hole")).toHaveValue("0");
+  await expect(await board.setting("group", "Line ends")).toHaveCount(0);
   await plain(board);
   expect([await color(board, ...on(45, 30)), await color(board, ...on(45, 70)), await color(board, ...on(0, 50))]).toEqual([BLUE, BLUE, RED]);
   expect(await board.ink(...(await at(board, ...on(225, 50))), 2)).toBe(0);
@@ -86,7 +86,7 @@ test("A pie piece; A ring segment; The hole comes with the fill; No ends for a p
 test("An ellipse becomes an arc: with the angles of a new one, each time", async ({ board }) => {
   await open(board, arc({ shape: "ellipse" }));
   await click(board, ...on(0));
-  const pick = (name: string) => board.inspector().getByRole("button", { name, exact: true }).click();
+  const pick = async (name: string) => (await board.setting("button", name)).click();
   await pick("Arc");
   await type(board, "Arc end", "10");
   expect(await get(board)).toEqual(arc({ arcEnd: 10 }));
@@ -110,20 +110,22 @@ test("The angles follow the end of an arc: and its start, before the release, an
   await click(board, ...on(45));
   await page.mouse.move(...(await at(board, ...on(90))));
   await page.mouse.down();
+  const row = board.inspectorRow("Arc");
   for (const to of [200, 120]) {
     await page.mouse.move(...(await at(board, ...on(to))), { steps: 4 });
-    await expect(field(board, "Arc end")).toHaveValue(String(to));
+    await expect(row).toHaveAttribute("aria-label", `Arc: 0° to ${to}°`);
   }
   await board.press("Escape");
-  await expect(field(board, "Arc end")).toHaveValue("90");
+  await expect(row).toHaveAttribute("aria-label", "Arc: 0° to 90°");
   await page.mouse.up();
+  await expect(await field(board, "Arc end")).toHaveValue("90");
 
   await page.mouse.move(...(await at(board, ...on(0))));
   await page.mouse.down();
   await page.mouse.move(...(await at(board, ...on(40))), { steps: 4 });
-  await expect(field(board, "Arc start")).toHaveValue("40");
+  await expect(row).toHaveAttribute("aria-label", "Arc: 40° to 90°");
   await page.mouse.up();
-  await expect(field(board, "Arc start")).toHaveValue("40");
+  await expect(await field(board, "Arc start")).toHaveValue("40");
   expect(await get(board)).toMatchObject({ arcStart: 40, arcEnd: 90 });
 });
 
@@ -231,12 +233,12 @@ test("An arrow from the open side: it starts at an end of the arc", async ({ boa
 test("A gauge with its value: None only with a fill", async ({ board }) => {
   await open(board, arc({ text: "42 %" }));
   await click(board, ...on(0));
-  await expect(board.style("Dashed")).toBeVisible();
-  await expect(board.style("No outline")).toHaveCount(0);
-  await board.style("Light blue").click();
-  await board.style("No outline").click();
+  await expect(await board.style("Dashed")).toBeVisible();
+  await expect(await board.style("No outline")).toHaveAttribute("aria-disabled", "true");
+  await (await board.style("Light blue")).click();
+  await (await board.style("No outline")).click();
   expect(await get(board)).toMatchObject({ outline: "none" });
-  await board.style("No fill").click();
+  await (await board.style("No fill")).click();
   await plain(board);
   expect(await color(board, ...on(0))).toBe(RED);
 });
@@ -259,15 +261,15 @@ test("Type an angle: -90 is 270", async ({ board }) => {
   await open(board, arc());
   await click(board, ...on(0));
   await type(board, "Arc start", "-90");
-  await expect(field(board, "Arc start")).toHaveValue("270");
+  await expect(await field(board, "Arc start")).toHaveValue("270");
   expect(await get(board)).toEqual(arc({ arcStart: 270 }));
 });
 
 test("Arcs that differ: Mixed, and one end for both", async ({ board }) => {
   await open(board, arc(), arc({ id: "o", x: 600, arcEnd: 20 }));
   await board.press("Control+a");
-  await expect(field(board, "Arc end")).toHaveAttribute("placeholder", "Mixed");
-  await expect(field(board, "Arc end")).toHaveValue("");
+  await expect(await field(board, "Arc end")).toHaveAttribute("placeholder", "Mixed");
+  await expect(await field(board, "Arc end")).toHaveValue("");
   await type(board, "Arc end", "45.5");
   expect((await board.objects()).map((o) => o.arcEnd)).toEqual([45.5, 45.5]);
 });

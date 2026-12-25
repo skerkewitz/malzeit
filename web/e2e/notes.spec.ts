@@ -151,23 +151,23 @@ test("the field wraps a long text into as many lines as the drawn note", { tag: 
 
 test("Pick a note colour: note colours replace the line colours while the note tool is active", async ({ board }) => {
   await board.press("n");
-  await expect(board.style("Yellow")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Black")).toHaveCount(0);
+  await expect(await board.style("Yellow")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Black")).toHaveCount(0);
   // No widths for notes (sticky-notes spec, "Note colours").
-  await expect(board.inspector().getByRole("slider", { name: "Width" })).toHaveCount(0);
-  await board.style("Pink").click();
+  await expect(await board.setting("slider", "Width")).toHaveCount(0);
+  await (await board.style("Pink")).click();
   await board.click(400, 400);
   await board.press("Escape");
   expect((await board.objects())[0]).toMatchObject({ color: "#fcc2d7" });
 });
 
 test("Back to the pen: the line colour is kept through the note tool", async ({ board }) => {
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await board.press("n");
-  await board.style("Pink").click();
+  await (await board.style("Pink")).click();
   await board.press("p");
-  await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.widthField()).toHaveValue("3");
+  await expect(await board.style("Red")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.widthField()).toHaveValue("3");
   await board.drag([[200, 300], [400, 300]]);
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", color: "#e03131" });
 });
@@ -175,7 +175,7 @@ test("Back to the pen: the line colour is kept through the note tool", async ({ 
 test("Recolour a note: picking a colour recolours the open note", async ({ board }) => {
   await note(board, 400, 400, "x");
   await board.click(450, 450);
-  await board.style("Blue").click();
+  await (await board.style("Blue")).click();
   await board.frame();
   expect(await board.colorAt(310, 310, 0)).toBe("#a5d8ff");
   await board.press("Escape");
@@ -195,9 +195,9 @@ async function openNote(board: Board, look: object): Promise<void> {
 
 test("another format and font leave the colour of an open note", { tag: "@regression" }, async ({ board }) => {
   await openNote(board, { color: "#a5d8ff", markdown: true });
-  await board.style("Plain").click();
-  await board.inspector().getByRole("group", { name: "Font", exact: true }).getByRole("button", { name: "Mono font", exact: true }).click();
-  await board.press("Escape");
+  await (await board.style("Plain")).click();
+  await (await board.setting("button", "Mono font")).click();
+  await board.deselect();
   const [note] = await board.objects();
   expect(note).toMatchObject({ color: "#a5d8ff", font: "mono" });
   expect(note.markdown).toBeUndefined();
@@ -205,8 +205,8 @@ test("another format and font leave the colour of an open note", { tag: "@regres
 
 test("another colour leaves the format of an open note, also the colour that new notes have", { tag: "@regression" }, async ({ board }) => {
   await openNote(board, { color: "#a5d8ff" });
-  await board.style("Yellow").click();
-  await board.press("Escape");
+  await (await board.style("Yellow")).click();
+  await board.deselect();
   const [note] = await board.objects();
   expect(note).toMatchObject({ color: YELLOW });
   expect(note.markdown).toBeUndefined();
@@ -260,8 +260,8 @@ test("Undo a note change: text and colour come back in one step", async ({ board
   await board.click(450, 450);
   await page.keyboard.press("Control+a");
   await page.keyboard.type("two");
-  await board.style("Blue").click();
-  await board.press("Escape");
+  await (await board.style("Blue")).click();
+  await board.deselect();
   await board.press("Control+z");
   expect(await board.objects()).toEqual([expect.objectContaining({ text: "one", color: YELLOW })]);
   await board.press("Control+y");

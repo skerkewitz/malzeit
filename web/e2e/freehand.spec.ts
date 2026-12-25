@@ -63,8 +63,8 @@ test("Pan after drawing: the stroke moves with the canvas", async ({ board }) =>
 });
 
 test("Coloured stroke; Pick a colour: the stroke takes the selected colour and width", async ({ board }) => {
-  await board.style("Blue").click();
-  await expect(board.style("Blue")).toHaveAttribute("aria-pressed", "true");
+  await (await board.style("Blue")).click();
+  await expect(await board.style("Blue")).toHaveAttribute("aria-pressed", "true");
   await board.width(1.5);
   await board.drag([[200, 400], [500, 400]]);
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", color: "#1971c2", width: 1.5 });

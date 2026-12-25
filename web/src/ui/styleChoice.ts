@@ -57,6 +57,7 @@ export interface ShapeChoice {
   /** The fill: a colour, "none", or null when the shapes differ. */
   fill: string | null;
   gradient: GradientChoice;
+  /** What those with an outline share, "none" when none has one. */
   outline: OutlineStyle | null;
   /** Whether the shapes have an outline, null when some do and others do not. */
   outlined: boolean | null;
@@ -184,11 +185,12 @@ function shapesChoice(shapes: ShapeObject[], sizes: number[]): ShapeChoice | nul
   const arcs = shapes.filter((s) => s.shape === "arc");
   const holed = arcs.filter((s) => !isArcLine(s));
   const polygons = shapes.filter((s) => s.shape === "polygon");
+  const lined = shapes.filter((s) => outlineOf(s) !== "none");
   return {
     kind: shared(shapes.map(entryOf)),
     fill: shared(shapes.map((s) => s.fill ?? "none")),
     gradient: gradientsChoice(shapes),
-    outline: shared(shapes.map(outlineOf)),
+    outline: lined.length ? shared(lined.map(outlineOf)) : "none",
     outlined: shared(shapes.map((s) => outlineOf(s) !== "none")),
     canLackOutline: shapes.some(canLackOutline),
     textSize: shared([...shapes.map((s) => s.textSize ?? DEFAULT_TEXT_SIZE), ...sizes]),

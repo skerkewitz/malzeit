@@ -131,25 +131,25 @@ test("Around a box: two points make three straight segments with sharp corners",
 
 test("Sharp to smooth: curved keeps the points and runs smoothly through them, straight brings the corners back", async ({ board }) => {
   const c = await aroundABox(board);
-  await board.style("Curved").click();
+  await (await board.style("Curved")).click();
   const curved = await at(board, c.id);
   expect(curved).toMatchObject({ route: "curve", via: c.via });
-  await board.press("Escape");
+  await board.deselect();
   await board.frame();
   expect(await board.ink(300, 300, 2)).toBeGreaterThan(100);
   expect(await board.ink(700, 300, 2)).toBeGreaterThan(100);
   // The corner is rounded off: the smooth line does not reach the corner's outer edge.
   expect(await board.ink(296, 296, 1)).toBe(0);
   await board.click(300, 300);
-  await board.style("Straight").click();
+  await (await board.style("Straight")).click();
   expect(await at(board, c.id)).toMatchObject({ via: c.via });
   expect(await at(board, c.id)).not.toHaveProperty("route");
 });
 
 test("To an elbow and back: the control points are gone", async ({ board }) => {
   const c = await aroundABox(board);
-  await board.style("Elbow").click();
-  await board.style("Straight").click();
+  await (await board.style("Elbow")).click();
+  await (await board.style("Straight")).click();
   expect(await at(board, c.id)).not.toHaveProperty("via");
 });
 
@@ -233,7 +233,7 @@ test("Drag a connected elbow: its middle segment moves 40 pixels and both ends s
   await rect(board, 100, 100, 200, 200);
   await rect(board, 500, 300, 600, 400);
   await board.press("a");
-  await board.style("Elbow").click();
+  await (await board.style("Elbow")).click();
   const c = await arrow(board, 195, 150, 505, 350);
   expect(c).toMatchObject({ route: "elbow", start: expect.anything(), end: expect.anything() });
   await board.press("v");

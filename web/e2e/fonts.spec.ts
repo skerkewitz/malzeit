@@ -2,13 +2,15 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { openFile, save } from "./files";
+import type { Locator } from "@playwright/test";
 import { type Board, type BoardObject, expect, test, toolbar } from "./fixtures";
 import { CODE_COLORS } from "../src/engine/codeColors";
 import { FORMAT_VERSION } from "../src/engine/format";
 
-const fonts = (board: Board, place = board.inspector()) => place.getByRole("group", { name: "Font", exact: true });
-const font = (board: Board, name: string, place = board.inspector()) => fonts(board, place).getByRole("button", { name: `${name} font`, exact: true });
-const pressed = (board: Board) => fonts(board).locator('[aria-pressed="true"]');
+const FONT = { name: "Font", exact: true };
+/** The button of a font, in the inspector unless `place` says where else. */
+const font = async (board: Board, name: string, place?: Locator) => (place ? place.getByRole("group", FONT) : await board.open("Font")).getByRole("button", { name: `${name} font`, exact: true });
+const pressed = async (board: Board) => (await board.setting("group", "Font")).locator('[aria-pressed="true"]');
 const object = async (board: Board, id: string) => (await board.objects()).find((o) => o.id === id)!;
 
 /** Writes `words` at (x, y) with the text tool; the text's id. */
@@ -78,11 +80,11 @@ test("New text in Sans: a text, a note, a shape and an arrow, and code in malzei
 test("Pick a font: the text is set in it as one step, and the next text too", async ({ board, page }) => {
   const id = await text(board, "Quarterly plan");
   await pick(board, id);
-  await expect(pressed(board)).toHaveAccessibleName("Sans font");
+  await expect(await pressed(board)).toHaveAccessibleName("Sans font");
   for (const [name, value, family] of [["Serif", "serif", "Source Serif 4"], ["Mono", "mono", "JetBrains Mono"], ["Handwritten", "hand", "Shantell Sans"]] as const) {
-    await font(board, name).click();
+    await (await font(board, name)).click();
     expect(await object(board, id)).toMatchObject({ font: value });
-    await expect(pressed(board)).toHaveAccessibleName(`${name} font`);
+    await expect(await pressed(board)).toHaveAccessibleName(`${name} font`);
     expect(await width(board, id)).toBeCloseTo(await measured(page, "Quarterly plan", `"${family}"`), -1);
   }
   await board.history("Undo").click();
@@ -96,11 +98,11 @@ test("Point at a font: the text shows in it, and has its own again when the poin
   await pick(board, id);
   const before = (await board.selectionBox())!;
   const changes = await board.boardChanges();
-  await font(board, "Mono").hover();
+  await (await font(board, "Mono")).hover();
   await board.frame();
   expect((await board.selectionBox())!.x2).toBeGreaterThan(before.x2 + 10);
   // The control tells the font the text has, not the one that is only shown.
-  await expect(pressed(board)).toHaveAccessibleName("Sans font");
+  await expect(await pressed(board)).toHaveAccessibleName("Sans font");
   await page.mouse.move(600, 600);
   await board.frame();
   expect(await board.selectionBox()).toEqual(before);
@@ -118,12 +120,12 @@ test("Font in the quick bar: a text beside its size", async ({ board }) => {
   expect(await board.tip(button)).toBe("Font Sans");
   await button.click();
   const menu = board.page.getByRole("dialog", { name: "Font of the text" });
-  await font(board, "Handwritten", menu).hover();
+  await (await font(board, "Handwritten", menu)).hover();
   await board.press("Escape");
   await expect(menu).toBeHidden();
   expect(await object(board, id)).toMatchObject({ font: "sans" });
   await button.click();
-  await font(board, "Serif", menu).click();
+  await (await font(board, "Serif", menu)).click();
   expect(await object(board, id)).toMatchObject({ font: "serif" });
 });
 
@@ -133,7 +135,7 @@ test("A board from before the fonts: its text stays in the system's font", async
   expect(await object(board, "old")).not.toHaveProperty("font");
   const system = await measured(page, OLD.text, "system-ui, sans-serif");
   expect(await width(board, "old")).toBeCloseTo(system, -1);
-  await expect(pressed(board)).toHaveCount(0);
+  await expect(await pressed(board)).toHaveCount(0);
   await expect(board.inspector().getByText("The system's font")).toBeVisible();
 });
 
@@ -144,9 +146,9 @@ test("A new colour for an older note: it stays in the system's font until one is
   const view = await board.view();
   await board.click(400 - view.x, 300 - view.y);
   await expect(board.noteField()).toBeVisible();
-  await board.style("Blue").click();
+  await (await board.style("Blue")).click();
   expect(await object(board, "n")).not.toHaveProperty("font");
-  await font(board, "Handwritten").click();
+  await (await font(board, "Handwritten")).click();
   expect(await object(board, "n")).toMatchObject({ font: "hand" });
   await expect(board.noteField()).toHaveCSS("font-family", /Shantell Sans/);
   await board.press("Escape");
@@ -173,9 +175,9 @@ test("Objects in different fonts: the inspector shows the font of one, and none 
     { id: "n", type: "note", x: 600, y: 200, w: 160, h: 160, text: "Plan", color: "#ffec99", font: "mono" },
   ]);
   await pick(board, "a");
-  await expect(pressed(board)).toHaveAccessibleName("Serif font");
+  await expect(await pressed(board)).toHaveAccessibleName("Serif font");
   await pick(board, "n");
-  await expect(pressed(board)).toHaveAccessibleName("Mono font");
+  await expect(await pressed(board)).toHaveAccessibleName("Mono font");
   await pick(board, "a");
   const b = await object(board, "b");
   const view = await board.view();
@@ -183,8 +185,8 @@ test("Objects in different fonts: the inspector shows the font of one, and none 
   await board.click((Number(b.x) - view.x) * view.zoom + 6, (Number(b.y) - view.y) * view.zoom + 14);
   await board.page.keyboard.up("Shift");
   expect(await board.selection()).toHaveLength(2);
-  await expect(font(board, "Serif")).toBeVisible();
-  await expect(pressed(board)).toHaveCount(0);
+  await expect(await font(board, "Serif")).toBeVisible();
+  await expect(await pressed(board)).toHaveCount(0);
 });
 
 test("A font comes back: a handwritten note is one again when its file is opened", async ({ board }) => {
@@ -195,10 +197,10 @@ test("A font comes back: a handwritten note is one again when its file is opened
   await board.press("v");
   const [note] = await board.ids();
   await pick(board, note);
-  await font(board, "Handwritten").click();
+  await (await font(board, "Handwritten")).click();
   const { data } = await save(board);
   expect(data.objects[0]).toMatchObject({ type: "note", font: "hand" });
-  await font(board, "Mono").click();
+  await (await font(board, "Mono")).click();
   await openFile(board, "back.malzeit", JSON.stringify(data), { answer: "Replace" });
   expect(await object(board, note)).toMatchObject({ text: "Lunch", font: "hand" });
 });
@@ -288,13 +290,13 @@ test("A growing shape waits for the fonts: no height from another font is kept",
   await open(board, [growing()]);
   await expect.poll(() => board.ids()).toEqual(["g"]);
   await pick(board, "g");
-  await font(board, "Mono").click();
+  await (await font(board, "Mono")).click();
   const right = (await object(board, "g")).h as number;
   expect(right).toBeGreaterThan(60);
   await board.kept();
   const come = await withoutFonts(page, [growing()]);
   await pick(board, "g");
-  await font(board, "Mono").click();
+  await (await font(board, "Mono")).click();
   const waiting: BoardObject = await object(board, "g");
   expect(waiting).toMatchObject({ font: "mono", h: 60 });
   await come();

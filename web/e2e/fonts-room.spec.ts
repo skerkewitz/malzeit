@@ -14,7 +14,7 @@ test("Point at a font in a room: the others do not see it until it is picked", a
   expect(await anna.selection()).toEqual([id]);
   const seen = () => ben.page.evaluate(() => document.querySelector("canvas")!.toDataURL());
   const before = await seen();
-  const mono = anna.inspector().getByRole("button", { name: "Mono font", exact: true });
+  const mono = await anna.setting("button", "Mono font");
   await mono.hover();
   await anna.frame();
   // Something that is sent, after what must not be.

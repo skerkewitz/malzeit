@@ -73,7 +73,7 @@ test.describe("strokes become shapes", () => {
   });
 
   test("A rough box: a rectangle of the box it spans, in the stroke's colour and width", async ({ board }) => {
-    await board.style("Blue").click();
+    await (await board.style("Blue")).click();
     await board.width(6);
     await board.drag(wobbly(BOX), { steps: 6 });
     const rect = await only(board);
@@ -88,7 +88,7 @@ test.describe("strokes become shapes", () => {
 
   test("A box while a fill is chosen: the rectangle has no fill", async ({ board }) => {
     await board.press("r");
-    await board.style("Light blue").click();
+    await (await board.style("Light blue")).click();
     await board.press("p");
     await board.drag(wobbly(BOX), { steps: 6 });
     const rect = await only(board);

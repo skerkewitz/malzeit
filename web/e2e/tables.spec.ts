@@ -124,7 +124,7 @@ test("A wide table in a text with a width: the table is as wide as the text, and
   const id = await written(board, WIDE, "t");
   await board.press("v");
   await board.press("Control+a");
-  const width = board.inspector().getByRole("spinbutton", { name: "Text width" });
+  const width = await board.setting("spinbutton", "Text width");
   await width.fill("250");
   await width.press("Enter");
   await expect.poll(async () => (await placed(board, id)).layout.width).toBeCloseTo(250);

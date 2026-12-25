@@ -80,7 +80,7 @@ test("A colour while writing: the picker and the tool stay", async ({ board, pag
   await board.press("t");
   await board.click(300, 300);
   await page.keyboard.type("a");
-  const panel = await board.picker("More colours");
+  const panel = await board.mainColours();
   const hex = panel.getByRole("textbox", { name: "Hex" });
   await hex.fill("#123456");
   await hex.press("Enter");

@@ -64,7 +64,7 @@ async function label(board: Board, x: number, y: number, text: string): Promise<
 
 test("Click inside a filled shape: a click in the middle of a filled diamond removes it", async ({ board }) => {
   await board.press("r");
-  await board.style("Light blue").click();
+  await (await board.style("Light blue")).click();
   await board.chooseShape("Diamond");
   await board.drag([[200, 200], [400, 300]]);
   await board.press("e");
@@ -122,7 +122,7 @@ test("Point at what the eraser passes over: a locked outline and the inside of a
 /** A rectangle filled light blue, with a mark of the highlighter across its middle from x = 250 to 350. */
 async function markedBox(board: Board): Promise<void> {
   await board.press("r");
-  await board.style("Light blue").click();
+  await (await board.style("Light blue")).click();
   await board.drag([[200, 200], [500, 400]]);
   await board.press("h");
   await board.drag([[250, 300], [350, 300]]);

@@ -20,6 +20,7 @@
     onwidth,
     onpreview = () => {},
     zero,
+    mixed = "",
   }: {
     /** The objects it is for; left out for the next ones of a tool. */
     ids?: string[] | undefined;
@@ -31,6 +32,8 @@
     onpreview?: (value: number | null, ids?: string[]) => void;
     /** What a typed 0 does and shows, where it is not the smallest width (inspector spec, "A width of 0"). */
     zero?: { onpick: (ids?: string[]) => void; onpreview: (ids?: string[]) => void } | undefined;
+    /** What the empty field says while the widths differ. */
+    mixed?: string;
   } = $props();
 
   let { stops, most, usual } = $derived(marks ? MARK_WIDTHS : LINE_WIDTHS);
@@ -247,6 +250,7 @@
     type="number"
     inputmode="decimal"
     aria-label="Exact width"
+    placeholder={shown === null ? mixed : ""}
     min={MIN_WIDTH}
     max={most}
     step="0.1"

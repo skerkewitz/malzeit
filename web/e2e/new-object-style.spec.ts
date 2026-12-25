@@ -20,7 +20,7 @@ async function pick(board: Board, y: number): Promise<void> {
 test("Picks for the next shape: colour, outline, fill and font go to the next rectangle", async ({ board }) => {
   await draw(board, "r", 200);
   await pick(board, 200);
-  for (const name of ["Red", "Dashed", "Light blue", "Serif font"]) await board.style(name).click();
+  for (const name of ["Red", "Dashed", "Light blue", "Serif font"]) await (await board.style(name)).click();
   await draw(board, "r", 400);
   expect(await last(board)).toMatchObject({ color: "#e03131", outline: "dashed", fill: "#d0ebff", font: "serif" });
 });
@@ -28,12 +28,12 @@ test("Picks for the next shape: colour, outline, fill and font go to the next re
 test("Not for new objects: alignment, fit, corners and proportions stay with the rectangle", async ({ board }) => {
   await draw(board, "r", 200);
   await pick(board, 200);
-  await board.style("Text left").click();
-  await board.style("Grow").click();
-  const corners = board.inspector().getByRole("spinbutton", { name: "Corner radius" });
+  await (await board.style("Text left")).click();
+  await (await board.style("Grow")).click();
+  const corners = await board.setting("spinbutton", "Corner radius");
   await corners.fill("16");
   await corners.press("Enter");
-  await board.keepProportions().click();
+  await (await board.keepProportions()).click();
   const own = { textAlign: "left", fit: "grow", radius: 16, keepRatio: true };
   expect(await last(board)).toMatchObject(own);
   await draw(board, "r", 400);
@@ -44,19 +44,19 @@ test("Not for new objects: alignment, fit, corners and proportions stay with the
 test("A size for the next shape: 36 goes to the next rectangle, and the text tool keeps 24", async ({ board }) => {
   await draw(board, "r", 200);
   await pick(board, 200);
-  await size(board, 36).click();
+  await (await size(board, 36)).click();
   await draw(board, "r", 400);
   expect(await last(board)).toMatchObject({ type: "shape", textSize: 36 });
-  await expect(size(board, 36)).toHaveAttribute("aria-pressed", "true");
+  await expect(await size(board, 36)).toHaveAttribute("aria-pressed", "true");
   await board.press("t");
-  await expect(size(board, 24)).toHaveAttribute("aria-pressed", "true");
+  await expect(await size(board, 24)).toHaveAttribute("aria-pressed", "true");
 });
 
 test("A size for the next connector: 24 for two arrows, and texts and shapes keep theirs", async ({ board, page }) => {
   await board.press("t");
-  await size(board, 64).click();
+  await (await size(board, 64)).click();
   await board.press("a");
-  await size(board, 24).click();
+  await (await size(board, 24)).click();
   await board.drag([[200, 200], [400, 200]]);
   await board.drag([[200, 300], [400, 300]]);
   await draw(board, "r", 400);
@@ -75,16 +75,16 @@ test("A size for several kinds: 36 for a rectangle and an arrow is that of both 
   await draw(board, "a", 400);
   await board.press("v");
   await board.press("Control+a");
-  await size(board, 36).click();
+  await (await size(board, 36)).click();
   for (const [key, value] of [["r", 36], ["a", 36], ["t", 24]] as const) {
     await board.press(key);
-    await expect(size(board, value)).toHaveAttribute("aria-pressed", "true");
+    await expect(await size(board, value)).toHaveAttribute("aria-pressed", "true");
   }
 });
 
 test("A size for a recognized box: 36 picked for the shape tool, drawn with the pen and with Tidy up", async ({ board }) => {
   await board.press("r");
-  await size(board, 36).click();
+  await (await size(board, 36)).click();
   await board.press("p");
   const rough: [number, number][] = [[200, 200], [400, 202], [399, 330], [201, 329], [200, 204]];
   await board.drag(rough, { steps: 6 });
@@ -102,8 +102,8 @@ test("A size for a recognized box: 36 picked for the shape tool, drawn with the 
 
 test("choosing Line or Arrow sets the heads back and keeps the text size of new connectors", { tag: "@regression" }, async ({ board }) => {
   await board.press("a");
-  await size(board, 36).click();
-  await board.style("End: No head").click();
+  await (await size(board, 36)).click();
+  await (await board.style("End: No head")).click();
   let y = 150;
   const draw = async () => {
     y += 80;
@@ -116,9 +116,9 @@ test("choosing Line or Arrow sets the heads back and keeps the text size of new 
   expect(await draw()).toEqual(["none", "none", 36]);
   await board.press("a");
   expect(await draw()).toEqual(["none", "arrow", 36]);
-  await board.style("Start: Circle").click();
+  await (await board.style("Start: Circle")).click();
   expect(await draw()).toEqual(["circle", "arrow", 36]);
   await board.press("l");
-  await expect(size(board, 36)).toHaveAttribute("aria-pressed", "true");
+  await expect(await size(board, 36)).toHaveAttribute("aria-pressed", "true");
   expect(await draw()).toEqual(["none", "none", 36]);
 });

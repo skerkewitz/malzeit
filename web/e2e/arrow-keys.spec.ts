@@ -188,9 +188,9 @@ test("Past a frame; Into a frame: only where the note is at the end of the run c
 
 test("What is done next is a change of its own, and keeps the move @regression", async ({ board, page }) => {
   const was = await rectangle(board);
-  await board.press("ArrowRight");
   // The wheel over the width makes a change without a press of a key or the mouse.
-  const track = board.inspector().getByRole("slider", { name: "Width" });
+  const track = await board.setting("slider", "Width");
+  await board.press("ArrowRight");
   await track.hover();
   await board.press("ArrowRight");
   const { width } = await get(board, was.id);

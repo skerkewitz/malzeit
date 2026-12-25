@@ -167,9 +167,10 @@
     copied = true;
   }
 
-  /** Keys here are the picker's and not the board's; Enter in a field takes what was typed. */
+  /** Keys here are the picker's and not the board's; Enter in a field takes what was typed. In the inspector the wheel and the sliders
+   * leave the board all keys but their own, so that Ctrl+Z after a drag is undo. */
   function onKey(e: KeyboardEvent): void {
-    e.stopPropagation();
+    if (!short || e.target instanceof HTMLInputElement || e.defaultPrevented) e.stopPropagation();
     if (!(e.target instanceof HTMLInputElement) || (e.key !== "Enter" && e.key !== "Escape")) return;
     if (!short) return void (e.key === "Enter" && e.target.blur());
     // As in the inspector's other fields: a number is dropped, and the keys go to the board.

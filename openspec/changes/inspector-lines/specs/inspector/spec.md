@@ -576,6 +576,35 @@ gradient about its middle, and it covers as much of the shape as before. For new
 - **WHEN** a shape with a gradient from top to bottom is selected and the user types 90 as the angle
 - **THEN** the gradient goes from the left edge to the right one
 
+### Requirement: Settings follow a drag
+The rows SHALL show the present values while a drag on the board changes them, whether the user or somebody else in the room drags, a gradient with its dot. So SHALL the
+fields in the panel, and those of an open popup while somebody else drags; one's own drag starts with a press on the board, which closes the popup.
+A field for a number in which somebody is typing SHALL keep what was typed until it is taken or dropped.
+
+#### Scenario: The angles follow the end of an arc
+- **WHEN** the user drags the end of a selected arc from 90° to 120° and has not released it yet
+- **THEN** the row Arc says 120° as its end, and after Escape 90° again
+
+#### Scenario: A gradient follows its handles
+- **WHEN** the user drags an end of a linear gradient from the bottom to the right side and has not released it yet
+- **THEN** the dot in the row Fill shows the gradient in its new direction, and the popup opened after the release its new angle
+
+#### Scenario: The text width follows a dragged side
+- **WHEN** the user drags the right side of a text 300 wide 60 to the right and has not released it yet
+- **THEN** the row Layout says "360 wide"
+
+#### Scenario: The settings follow a scaling
+- **WHEN** the user drags a corner of a shape with Alt to twice its size and has not released it yet
+- **THEN** the rows Stroke, Corners and Font name twice the width, radius and text size they did
+
+#### Scenario: Somebody else turns an arc
+- **WHEN** Anna has the popup of Arc open and Stefan drags the end of her arc to 130° and has not released it yet
+- **THEN** the field for the end on Anna's page shows 130
+
+#### Scenario: A typed number stays during a drag
+- **WHEN** Anna types 7 as the end of an arc while Stefan drags that end, and presses Escape after he has let go
+- **THEN** the field shows 7 until then, and afterwards the end that Stefan gave it
+
 ### Requirement: Swap heads in the inspector
 Below the heads in the popups of Start and End the inspector SHALL show a button Swap heads, with a tooltip, when
 the More menu has that item (see `quick-bar`). For the connector tool with nothing selected there SHALL be no such button. See

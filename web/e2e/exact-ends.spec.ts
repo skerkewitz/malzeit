@@ -155,7 +155,7 @@ test("Ctrl at a frame: the end is on the edge", async ({ board }) => {
 test("An elbow into a picture: through the left side, and level to the place", async ({ board }) => {
   await target(board);
   await board.press("a");
-  await board.style("Elbow").click();
+  await (await board.style("Elbow")).click();
   await withCtrl(board, () => board.drag([[150, 200], [430, 420]]));
   await away(board);
   expect(await drawn(board, 412, 420)).toBe(true);
@@ -165,7 +165,7 @@ test("An elbow into a picture: through the left side, and level to the place", a
 test("An elbow within a picture: it does not leave the object", async ({ board }) => {
   await target(board);
   await board.press("a");
-  await board.style("Elbow").click();
+  await (await board.style("Elbow")).click();
   await withCtrl(board, () => board.drag([[430, 330], [570, 460]]));
   await away(board);
   for (const [x, y] of [[385, 330], [500, 285], [615, 460], [500, 515]] as const) expect(await board.ink(x, y, 8), `${x}, ${y}`).toBe(0);
@@ -221,11 +221,11 @@ test("Let an arrow go on into the picture: the inspector switches the end, and u
   await board.drag([[200, 650], [600, 450]]);
   await board.press("v");
   await board.click(300, 600);
-  await expect(board.style("End at the edge")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Start at the edge")).toHaveCount(0);
-  await board.style("End at its place").click();
+  await expect(await board.style("End at the edge")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Start at the edge")).toHaveCount(0);
+  await (await board.style("End at its place")).click();
   expect((await last(board)).end).toHaveProperty("exact", true);
-  await expect(board.style("End at its place")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("End at its place")).toHaveAttribute("aria-pressed", "true");
   await board.press("Control+z");
   expect((await last(board)).end).not.toHaveProperty("exact");
 });
@@ -241,8 +241,8 @@ test("Arrows that differ: neither choice is selected, and one pick sets both", a
   await page.keyboard.down("Shift");
   await board.click(300, 450);
   await page.keyboard.up("Shift");
-  for (const name of ["End at the edge", "End at its place"]) await expect(board.style(name)).toHaveAttribute("aria-pressed", "false");
-  await board.style("End at the edge").click();
+  for (const name of ["End at the edge", "End at its place"]) await expect(await board.style(name)).toHaveAttribute("aria-pressed", "false");
+  await (await board.style("End at the edge")).click();
   for (const o of (await board.objects()).slice(1)) expect(o.end).not.toHaveProperty("exact");
 });
 

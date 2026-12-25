@@ -128,8 +128,8 @@ test("Cut long lines off: they end at the edge, the text gets larger, and Ctrl+Z
   expect(wrapped.lines.length).toBeGreaterThan(4);
   await board.press("v");
   await board.click(400, 305);
-  await expect(board.style("Wrap")).toHaveAttribute("aria-pressed", "true");
-  await board.style("Cut off").click();
+  await expect(await board.style("Wrap")).toHaveAttribute("aria-pressed", "true");
+  await (await board.style("Cut off")).click();
   expect(await object(board, id)).toMatchObject({ cutCode: true, w: 200, h: 200 });
   const cut = await layoutOf(board, id);
   expect(cut.lines.map((l) => l.cut)).toEqual([true, true, true, true]);
@@ -151,26 +151,26 @@ test("The switch for long lines: it shows for objects with a code block only, an
   await board.press("v");
   await board.click(300, 205);
   expect(await board.selection()).toEqual([plain]);
-  await expect(board.style("Plain")).toBeVisible();
-  await expect(board.style("Wrap")).toHaveCount(0);
+  await expect(await board.style("Plain")).toBeVisible();
+  await expect(await board.style("Wrap")).toHaveCount(0);
   await board.click(550, 205);
-  await board.style("Cut off").click();
+  await (await board.style("Cut off")).click();
   await page.keyboard.down("Shift");
   await board.click(300, 455);
   await page.keyboard.up("Shift");
-  await expect(board.style("Wrap")).toHaveAttribute("aria-pressed", "false");
-  await expect(board.style("Cut off")).toHaveAttribute("aria-pressed", "false");
-  await board.style("Cut off").click();
+  await expect(await board.style("Wrap")).toHaveAttribute("aria-pressed", "false");
+  await expect(await board.style("Cut off")).toHaveAttribute("aria-pressed", "false");
+  await (await board.style("Cut off")).click();
   for (const id of [first, second]) expect(await object(board, id)).toMatchObject({ cutCode: true });
-  await board.style("Plain").click();
-  await expect(board.style("Cut off")).toHaveCount(0);
+  await (await board.style("Plain")).click();
+  await expect(await board.style("Cut off")).toHaveCount(0);
 });
 
 test("Cut off lines come back: a saved note still cuts them off", async ({ board }) => {
   const id = await note(board, "```\na\n```");
   await board.press("v");
   await board.click(400, 305);
-  await board.style("Cut off").click();
+  await (await board.style("Cut off")).click();
   const { data } = await save(board);
   expect(data.malzeit).toBeGreaterThanOrEqual(18);
   await board.press("Delete");

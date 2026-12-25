@@ -22,6 +22,7 @@
     {ids}
     marks={choice.marks}
     value={choice.width}
+    mixed="Mixed"
     onwidth={(width, of) => give.change({ width }, of)}
     onpreview={(width, of) => give.preview(width === null ? null : { width }, of)}
     zero={shape?.canLackOutline ? { onpick: (of) => give.change(NONE, of), onpreview: (of) => give.preview(NONE, of) } : undefined}

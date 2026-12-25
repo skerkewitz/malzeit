@@ -237,7 +237,7 @@ test("Editors and menus: the picker's colour is taken, and an open menu and the 
   await rectangle(board);
   await board.press("v");
   await board.click(300, 350);
-  const picker = await board.picker("More colours");
+  const picker = await board.mainColours();
   await picker.getByRole("textbox", { name: "Hex" }).fill("#123456");
   await page.getByRole("button", { name: "Zen Mode", exact: true }).click();
   await expect(leaveZen(page)).toBeVisible();

@@ -12,7 +12,7 @@ test("Somebody else drags it: X follows before the release, and a value being ty
   const stefan = await people.join("Stefan", await anna.share());
   await anna.press("v");
   await anna.click(350, 300);
-  await expect(anna.placeField("X")).toHaveValue("300");
+  await expect(await anna.placeField("X")).toHaveValue("300");
   await stefan.press("v");
   const o = (await stefan.objects())[0] as unknown as { x: number; y: number };
   const v = await stefan.view();
@@ -21,20 +21,20 @@ test("Somebody else drags it: X follows before the release, and a value being ty
   await stefan.page.keyboard.down("Control");
   await stefan.page.mouse.down();
   await stefan.page.mouse.move(x + 100 * v.zoom, y, { steps: 4 });
-  await expect(anna.placeField("X")).toHaveValue("400");
+  await expect(await anna.placeField("X")).toHaveValue("400");
   // Not recorded yet: the shared board has it where it was.
   expect(await anna.objects()).toMatchObject([{ x: 300 }]);
 
-  await anna.placeField("Height").fill("250");
+  await (await anna.placeField("Height")).fill("250");
   await stefan.page.mouse.move(x + 150 * v.zoom, y, { steps: 4 });
-  await expect(anna.placeField("X")).toHaveValue("450");
-  await expect(anna.placeField("Height")).toHaveValue("250");
-  await anna.placeField("X").fill("7");
+  await expect(await anna.placeField("X")).toHaveValue("450");
+  await expect(await anna.placeField("Height")).toHaveValue("250");
+  await (await anna.placeField("X")).fill("7");
   await stefan.page.mouse.move(x + 200 * v.zoom, y, { steps: 4 });
   await stefan.page.mouse.up();
   await stefan.synced();
   await expect.poll(async () => (await anna.objects())[0]).toMatchObject({ x: 500 });
-  await expect(anna.placeField("X")).toHaveValue("7");
-  await anna.placeField("X").press("Escape");
-  await expect(anna.placeField("X")).toHaveValue("500");
+  await expect(await anna.placeField("X")).toHaveValue("7");
+  await (await anna.placeField("X")).press("Escape");
+  await expect(await anna.placeField("X")).toHaveValue("500");
 });

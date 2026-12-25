@@ -40,14 +40,14 @@ async function pick(board: Board, ...ids: string[]): Promise<void> {
   expect((await board.selection()).sort()).toEqual([...ids].sort());
 }
 
-const weights = (board: Board) => board.inspector().getByRole("group", { name: "Weight", exact: true });
-const weight = (board: Board, name: string) => weights(board).getByRole("button", { name: `${name} weight` });
-const pressed = (board: Board) => weights(board).locator('[aria-pressed="true"]');
-const spacing = (board: Board) => board.inspector().getByRole("spinbutton", { name: "Letter spacing" });
+const weights = (board: Board) => board.setting("group", "Weight");
+const weight = async (board: Board, name: string) => (await weights(board)).getByRole("button", { name: `${name} weight` });
+const pressed = async (board: Board) => (await weights(board)).locator('[aria-pressed="true"]');
+const spacing = (board: Board) => board.setting("spinbutton", "Letter spacing");
 
 async function space(board: Board, percent: number): Promise<void> {
-  await spacing(board).fill(String(percent));
-  await spacing(board).press("Enter");
+  await (await spacing(board)).fill(String(percent));
+  await (await spacing(board)).press("Enter");
   await board.frame();
 }
 
@@ -79,7 +79,7 @@ test("Pick a weight: Semibold for a text and a note sets the text alone, and one
   await open(board, [text("t", 200, { text: "Quarterly plan" }), note]);
   const before = await widthOf(board, "t");
   await pick(board, "t", "note");
-  await weight(board, "Semibold").click();
+  await (await weight(board, "Semibold")).click();
   expect(await object(board, "t")).toMatchObject({ weight: "semibold" });
   expect(await object(board, "note")).toEqual(note);
   expect(await widthOf(board, "t")).toBeGreaterThan(before);
@@ -183,11 +183,11 @@ test("A browser without letter spacing: the text shows without it, can be writte
 test("The next title: a new text and a new shape take over the weight and the spacing, an arrow does not", async ({ board }) => {
   await open(board, [text("t", 100)]);
   await pick(board, "t");
-  await weight(board, "Medium").click();
+  await (await weight(board, "Medium")).click();
   await space(board, 10);
   await board.press("t");
-  await expect(pressed(board)).toHaveAccessibleName("Medium weight");
-  await expect(spacing(board)).toHaveValue("10");
+  await expect(await pressed(board)).toHaveAccessibleName("Medium weight");
+  await expect(await spacing(board)).toHaveValue("10");
   await board.click(300, 250);
   await expect(board.textField()).toHaveCSS("font-weight", "500");
   await board.page.keyboard.type("NEXT");
@@ -211,15 +211,15 @@ test("Bold in a semibold text: bold and headings stay bold, all but the code is 
 test("Type a letter spacing: each number is one change, and one too large becomes the largest", async ({ board }) => {
   await open(board, [text("t", 200)]);
   await pick(board, "t");
-  await expect(spacing(board)).toHaveValue("0");
+  await expect(await spacing(board)).toHaveValue("0");
   await space(board, 12);
   expect(await object(board, "t")).toMatchObject({ letterSpacing: 0.12 });
   await space(board, 80);
   expect(await object(board, "t")).toMatchObject({ letterSpacing: 0.5 });
-  await expect(spacing(board)).toHaveValue("50");
+  await expect(await spacing(board)).toHaveValue("50");
   await board.history("Undo").click();
   expect(await object(board, "t")).toMatchObject({ letterSpacing: 0.12 });
-  await spacing(board).focus();
+  await (await spacing(board)).focus();
   await board.page.keyboard.press("ArrowUp");
   expect(await object(board, "t")).toMatchObject({ letterSpacing: 0.13 });
   await board.page.keyboard.press("Shift+ArrowUp");
@@ -233,22 +233,22 @@ test("Type a letter spacing: each number is one change, and one too large become
 test("Weights that differ: nothing is pressed, the spacing says Mixed, and a pick sets both", async ({ board }) => {
   await open(board, [text("t", 150, { weight: "semibold", letterSpacing: 0.1 }), shape("s", 300)]);
   await pick(board, "t", "s");
-  await expect(weights(board)).toBeVisible();
-  await expect(pressed(board)).toHaveCount(0);
-  await expect(spacing(board)).toHaveAttribute("placeholder", "Mixed");
-  await expect(spacing(board)).toHaveValue("");
-  await weight(board, "Medium").click();
+  await expect(await weights(board)).toBeVisible();
+  await expect(await pressed(board)).toHaveCount(0);
+  await expect(await spacing(board)).toHaveAttribute("placeholder", "Mixed");
+  await expect(await spacing(board)).toHaveValue("");
+  await (await weight(board, "Medium")).click();
   for (const id of ["t", "s"]) expect(await object(board, id)).toMatchObject({ weight: "medium" });
-  await expect(pressed(board)).toHaveAccessibleName("Medium weight");
+  await expect(await pressed(board)).toHaveAccessibleName("Medium weight");
 });
 
 test("Where there is no weight: a note and an arrow have a font, and neither weights nor a letter spacing", async ({ board }) => {
   await open(board, [note, { id: "a", type: "connector", x1: 300, y1: 300, x2: 500, y2: 300, color: INK, width: 3, font: "sans", text: "reads" }]);
   await pick(board, "note");
   for (const next of [async () => board.click(...(await onScreen(board, 330, 300))), () => Promise.resolve()]) {
-    await expect(board.inspector().getByRole("group", { name: "Font", exact: true })).toBeVisible();
-    await expect(weights(board)).toHaveCount(0);
-    await expect(spacing(board)).toHaveCount(0);
+    await expect(await board.setting("group", "Font")).toBeVisible();
+    await expect(await weights(board)).toHaveCount(0);
+    await expect(await spacing(board)).toHaveCount(0);
     await next();
   }
   expect(await board.selection()).toEqual(["a"]);
@@ -271,11 +271,11 @@ test("Paste a weight: a style takes both along, also when they are the usual one
 test("A spaced title comes back: its file holds both, and nothing for a regular text", async ({ board }) => {
   await open(board, [text("t", 200), text("plain", 300)]);
   await pick(board, "t");
-  await weight(board, "Semibold").click();
+  await (await weight(board, "Semibold")).click();
   await space(board, 12);
   const { data } = await save(board);
   expect(data.objects).toEqual([text("t", 200, { weight: "semibold", letterSpacing: 0.12 }), text("plain", 300)]);
-  await weight(board, "Regular").click();
+  await (await weight(board, "Regular")).click();
   await openFile(board, "back.malzeit", JSON.stringify(data), { answer: "Replace" });
   expect(await object(board, "t")).toMatchObject({ weight: "semibold", letterSpacing: 0.12 });
 });
@@ -330,7 +330,7 @@ test("Spaced text at an angle: it stays in the middle of a turned shape, a turne
   await board.click(place[0] + 35, (start + end) / 2);
   expect(await board.selection()).toEqual(["t"]);
   await space(board, 50);
-  await weight(board, "Semibold").click();
+  await (await weight(board, "Semibold")).click();
   await board.press("Escape");
   await board.frame();
   const [first, last] = await along();

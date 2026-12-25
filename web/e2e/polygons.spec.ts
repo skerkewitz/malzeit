@@ -146,7 +146,7 @@ test("A diamond becomes a polygon: with its corners, which have handles", async 
   await board.drag([[300, 300], [500, 500]]);
   await board.press("v");
   await board.click(350, 350);
-  await board.inspector().getByRole("group", { name: "More shapes" }).getByRole("button", { name: "Polygon", exact: true }).click();
+  await (await board.setting("button", "Polygon")).click();
   await board.frame();
   const tips: Places = [[400, 300], [500, 400], [400, 500], [300, 400]];
   expect(await corners(board)).toEqual(tips);
@@ -158,7 +158,7 @@ test("An ellipse becomes a polygon: a pentagon in its box, and then a rectangle"
   await board.drag([[300, 300], [500, 400]]);
   await board.press("v");
   await board.click(400, 300);
-  const pick = (name: string) => board.inspector().getByRole("button", { name, exact: true }).click();
+  const pick = async (name: string) => (await board.setting("button", name)).click();
   await pick("Polygon");
   const [o] = (await board.objects()) as Polygon[];
   expect(o).toMatchObject({ shape: "polygon", x: 300, y: 300, w: 200, h: 100 });
@@ -287,7 +287,7 @@ test("A polygon becomes a box: in Mermaid it is a rectangle with an arrow to the
 
 test("A polygon comes back: a file has its corners, fill and text", async ({ board, browser, baseURL }) => {
   await board.press("r");
-  await board.style("Light blue").click();
+  await (await board.style("Light blue")).click();
   await write(board, [[300, 300], [520, 330], [480, 520], [320, 480]], "Yard");
   const objects = await board.objects();
   expect(objects[0]).toMatchObject({ shape: "polygon", fill: "#d0ebff", text: "Yard" });
@@ -304,7 +304,7 @@ test("A polygon comes back: a file has its corners, fill and text", async ({ boa
 
 test("A star that crosses itself: its points are filled and its middle is empty, also in the SVG", async ({ board, page, context }) => {
   await board.press("r");
-  await board.style("Light blue").click();
+  await (await board.style("Light blue")).click();
   await polygon(board, [[400, 300], [462, 490], [300, 373], [500, 373], [338, 490]]);
   expect(await board.colorAt(400, 335)).toBe("#d0ebff");
   expect(await board.ink(400, 410, 5)).toBe(0);

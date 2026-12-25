@@ -12,7 +12,7 @@ const names = (group: Locator) => group.getByRole("button").evaluateAll((all) =>
 
 /** The names of the colours in the palette, by its rows. */
 async function palette(board: Board): Promise<(string | null)[]> {
-  await board.style("More colours").click();
+  await board.moreColours().click();
   const panel = board.colours("More colours");
   const rows = await Promise.all((await panel.getByRole("group", { name: /colours/i }).all()).map(names));
   await board.press("Escape");
@@ -22,7 +22,7 @@ async function palette(board: Board): Promise<(string | null)[]> {
 
 /** Adds `color` under `name` in the picker of More colours, and leaves that open. */
 async function add(board: Board, color: string, name: string): Promise<Locator> {
-  const panel = await board.picker("More colours");
+  const panel = await board.picker(board.moreColours());
   await panel.getByRole("textbox", { name: "Hex" }).fill(color);
   await panel.getByRole("textbox", { name: "Name in the palette" }).fill(name);
   await panel.getByRole("textbox", { name: "Name in the palette" }).press("Enter");
@@ -31,7 +31,7 @@ async function add(board: Board, color: string, name: string): Promise<Locator> 
 
 /** Opens Edit palette… from More colours. */
 async function edit(board: Board): Promise<Locator> {
-  await board.style("More colours").click();
+  await board.moreColours().click();
   const panel = board.colours("More colours");
   await panel.getByRole("button", { name: "Edit palette…" }).click();
   return panel;
@@ -59,10 +59,10 @@ test("A colour with a name: the picker says that the palette has it, and it has 
 });
 
 test("A colour without a name: it has its hex value, without the opacity, and is not under Recently used", async ({ board }) => {
-  const panel = await board.picker("More colours");
+  const panel = await board.picker(board.moreColours());
   await panel.getByRole("textbox", { name: "Hex" }).fill(VIOLET);
   await board.press("Escape");
-  const again = await board.picker("More colours");
+  const again = await board.picker(board.moreColours());
   await again.getByRole("textbox", { name: "Opacity in percent" }).fill("50");
   await again.getByRole("textbox", { name: "Opacity in percent" }).press("Enter");
   await again.getByRole("button", { name: "Add to the palette" }).click();
@@ -70,21 +70,21 @@ test("A colour without a name: it has its hex value, without the opacity, and is
   expect(await names(again.getByRole("group", { name: "Colours of this board" }))).toEqual([VIOLET]);
   await expect(again.getByRole("group", { name: "Recently used" })).toHaveCount(0);
   await board.press("Escape");
-  await board.style("More colours").click();
+  await board.moreColours().click();
   await expect(again.getByRole("group", { name: "Colours of this board" })).toBeVisible();
   await expect(again.getByRole("group", { name: "Recently used" })).toHaveCount(0);
 });
 
 test("A see-through colour of the palette: it is not under Recently used, and is there once the palette has it no more", async ({ board }) => {
   const seeThrough = async () => {
-    const panel = await board.picker("More colours");
+    const panel = await board.picker(board.moreColours());
     await panel.getByRole("textbox", { name: "Hex" }).fill(`${VIOLET}80`);
     return panel;
   };
   await seeThrough();
   await board.press("Escape");
   const panel = board.colours("More colours");
-  await board.style("More colours").click();
+  await board.moreColours().click();
   const recent = panel.getByRole("group", { name: "Recently used" });
   await expect(recent.getByRole("button", { name: `${VIOLET}, 50%` })).toBeVisible();
   await board.press("Escape");
@@ -94,7 +94,7 @@ test("A see-through colour of the palette: it is not under Recently used, and is
   await expect(recent).toHaveCount(0);
   await board.press("Escape");
   await takeOut(board, "Brand");
-  await board.style("More colours").click();
+  await board.moreColours().click();
   await expect(recent.getByRole("button", { name: `${VIOLET}, 50%` })).toBeVisible();
 });
 
@@ -104,7 +104,7 @@ test("Another name: the palette and the tooltips call red Late, also when the pa
   await board.page.mouse.click(300, 500);
   await expect(panel).toHaveCount(0);
   expect((await palette(board))[1]).toBe("Late");
-  expect(await board.tip(board.style("Late"))).toBe("Late");
+  expect(await board.tip(await board.style("Late"))).toBe("Late");
   // An empty name gives malzeit's back.
   const again = await edit(board);
   const field = again.getByRole("textbox", { name: "Name of Late" });
@@ -123,8 +123,9 @@ test("a name is kept when Escape closes the panel", { tag: "@regression" }, asyn
 
 test("Taken out: the palette has no Red, and the red rectangle stays", async ({ board }) => {
   await board.press("r");
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await board.drag([[300, 300], [500, 400]]);
+  await board.press("p");
   await takeOut(board, "Red");
   expect(await palette(board)).toEqual(MALZEITS.filter((name) => name !== "Red"));
   expect((await board.objects())[0]).toMatchObject({ color: "#e03131" });
@@ -141,13 +142,13 @@ test("malzeit's colours again: Red is back in its place, and Brand stays", async
   expect(await palette(board)).toEqual([...MALZEITS, "Brand"]);
 });
 
-test("A colour of the board in reach: Brand takes Red's place in the row", async ({ board }) => {
+test("A colour of the board in reach: Brand takes Red's place in the row, also in the inspector", async ({ board }) => {
   await add(board, VIOLET, "Brand");
   await board.press("Escape");
-  await expect(board.style("Brand")).toHaveCount(0);
+  await expect(await board.style("Brand")).toHaveCount(0);
   await takeOut(board, "Red");
-  for (const name of ["Black", "Blue", "Green", "Orange", "Grey", "Brand"]) await expect(board.style(name)).toBeVisible();
-  await expect(board.style("Red")).toHaveCount(0);
+  for (const name of ["Black", "Blue", "Green", "Orange", "Grey", "Brand"]) await expect(await board.style(name)).toBeVisible();
+  await expect(await board.style("Red")).toHaveCount(0);
 });
 
 test("Undo a colour taken out: Ctrl+Z brings it back, Ctrl+Y takes it out again", async ({ board }) => {
@@ -186,7 +187,10 @@ test("A file without a palette; Only the palette to lose: malzeit asks, and then
 
 test("the picker with its last row is wholly inside a window 720 high", { tag: "@regression" }, async ({ board }) => {
   await board.press("r");
-  const panel = await board.picker("More fills");
+  await board.drag([[300, 300], [500, 400]]);
+  await board.press("v");
+  await board.click(300, 350);
+  const panel = await board.picker(board.quickBar().getByRole("button", { name: "Fill", exact: true }));
   await board.frame();
   const row = (await panel.getByRole("textbox", { name: "Name in the palette" }).or(panel.getByText("In the palette")).first().boundingBox())!;
   expect(row.y + row.height).toBeLessThanOrEqual(board.page.viewportSize()!.height);
