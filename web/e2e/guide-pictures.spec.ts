@@ -126,7 +126,9 @@ test("dots.png and change.png", { tag: "@internal" }, async ({ people }) => {
   const board = await people.open(null);
   await show(board, SKETCH);
   await selectShop(board);
+  await board.open("Fill");
   await shot(board, "change.png", { x: 0, y: 0, width: 1200, height: 700 });
+  await board.closePopup();
   await show(board, [SHOP]);
   await selectShop(board);
   const from = await onPage(board, SHOP.x - 60, SHOP.y - 50);

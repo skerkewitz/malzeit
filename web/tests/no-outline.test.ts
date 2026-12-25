@@ -164,7 +164,7 @@ describe("the controls", () => {
   it("offer None, and colour and width, only where they say something", () => {
     expect(objectsStyle([bare])).toMatchObject({ colors: true, widths: true, shape: { outline: "solid", canLackOutline: false } });
     expect(objectsStyle([filled])).toMatchObject({ colors: false, widths: false, width: null, shape: { outline: "none", canLackOutline: true } });
-    expect(objectsStyle([filled, { ...bare, color: "#1971c2" }])).toMatchObject({ colors: true, color: "#1971c2", widths: true, width: 6, shape: { outline: null, canLackOutline: true } });
+    expect(objectsStyle([filled, { ...bare, color: "#1971c2" }])).toMatchObject({ colors: true, color: "#1971c2", widths: true, width: 6, shape: { outline: "solid", outlined: null, canLackOutline: true } });
     expect(objectsStyle([filled, arrow])).toMatchObject({ colors: true, color: "#1e1e1e", width: 2 });
     expect(objectsStyle([shape()])).toMatchObject({ colors: true, width: 12, shape: { outline: "solid", canLackOutline: false } });
   });

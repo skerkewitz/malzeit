@@ -119,7 +119,9 @@
   }
 
   .colors {
+    /* A long name is cut off and never makes the panel wider. */
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     margin: 0 -12px;
   }
 

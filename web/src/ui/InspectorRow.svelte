@@ -25,15 +25,13 @@
   } = $props();
 
   let button: HTMLElement | undefined = $state();
-  let text: HTMLElement | undefined = $state();
   let keyboard = $state(false);
-  let cut = $state(false);
   let says = $derived(row.says ?? row.value);
 
-  $effect(() => {
-    void row.value;
-    cut = !!text && text.scrollWidth > text.clientWidth;
-  });
+  /** Whether the name or the value is cut off now. */
+  function cut(): boolean {
+    return !!button && [...button.children].some((el) => el.scrollWidth > el.clientWidth && el.clientWidth > 0 && getComputedStyle(el).textOverflow === "ellipsis");
+  }
 
   function toggle(e: MouseEvent): void {
     // A key gives a click without a place.
@@ -52,7 +50,7 @@
   aria-expanded={open}
   aria-label="{row.name}: {says}"
   bind:this={button}
-  {@attach tooltip(() => (cut || says !== row.value ? { label: row.name, detail: says } : undefined))}
+  {@attach tooltip(() => (cut() || says !== row.value ? { label: row.name, detail: says } : undefined))}
   onmousedown={keepFocus}
   onkeydown={ownKeys}
   onclick={toggle}
@@ -68,7 +66,7 @@
     {#if row.line}
       <svg viewBox="0 0 26 10" width="26" height="10" aria-hidden="true"><line x1="1" y1="5" x2="25" y2="5" stroke-width={Math.max(1, Math.min(5, row.line.width))} stroke-dasharray={STYLES[row.line.dash]} stroke-linecap={row.line.dash === "dotted" ? "round" : "butt"} /></svg>
     {/if}
-    <span class={["value", { off: row.value === "None" }]} bind:this={text}>{row.value}</span>
+    <span class={["value", { off: row.value === "None" }]}>{row.value}</span>
   {/if}
   <span class="ahead"><Icon name="chevronDown" size={12} /></span>
 </button>

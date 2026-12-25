@@ -72,6 +72,14 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
     expect(objectsStyle([{ ...note, text: code, markdown: true }, { ...written, text: code, cutCode: true }]).wrapCode).toEqual({ on: null });
   });
 
+  it("tells the outline that those with one share, and that others have none (inspector spec, 'One row for each property')", () => {
+    const dashed: BoardObject = { ...rect, fill: "#a5d8ff", outline: "dashed" };
+    const none: BoardObject = { ...rect, fill: "#a5d8ff", outline: "none" };
+    expect(objectsStyle([dashed, none]).shape).toMatchObject({ outline: "dashed", outlined: null });
+    expect(objectsStyle([dashed, rect]).shape).toMatchObject({ outline: null, outlined: true });
+    expect(objectsStyle([none]).shape).toMatchObject({ outline: "none", outlined: false });
+  });
+
   it("offers note colours beside a diagram or an image, but not in the quick bar", () => {
     for (const other of [diagram, image]) {
       expect(objectsStyle([note, other])).toMatchObject({ kind: "note", paper: { value: "#ffec99" } });

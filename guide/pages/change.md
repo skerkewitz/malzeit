@@ -14,9 +14,10 @@ With the tool Select, click an object to select it. Hold `Shift` and click to ad
 ## Colours and the rest
 
 What you change most often is in the quick bar, the small bar at the selected object. Everything else about the object is in the
-inspector on the right.
+inspector on the right. It has one line for each thing you can change and says how it is now, such as the colour of the outline. Click a
+line, and the choices open beside it. Try as many as you like: they stay open until you click somewhere else.
 
-![A selected box with the quick bar above it and the inspector on the right.](./pictures/change.png)
+![A selected box with the quick bar above it, and the choices for its fill open beside the inspector on the right.](./pictures/change.png)
 
 While nothing is selected and a drawing tool is active, the inspector shows how the next object will look.
 
