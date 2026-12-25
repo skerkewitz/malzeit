@@ -10,7 +10,7 @@ is used once a session stays out of the way of the drawing.
 ### Requirement: The controls around the board
 Outside the viewing page and Zen Mode, floating panels SHALL stand around the board: the toolbar at the top centre with
 the tool option bar below it, the menu and the board's name at the top left, the view and history controls at the bottom left, and
-the inspector on the right. Nothing else SHALL show over the board but the overview map, the search panel, the quick bar, the hint bar, menus, popovers, tooltips, editors,
+the inspector on the right. Nothing else SHALL show over the board but the overview map, the search panel, the quick bar, the hint bar, menus, popovers, popups, tooltips, editors,
 dialogs, notices and the message about a lost connection.
 
 #### Scenario: On load
