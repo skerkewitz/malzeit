@@ -16,7 +16,7 @@
   import ChoiceMenu from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
   import DetailsPopover, { subjectOf } from "./DetailsPopover.svelte";
-  import { KEYS, keyLabel } from "./keys";
+  import { KEYS } from "./keys";
   import LinkLine from "./LinkLine.svelte";
   import MoreMenu, { type MoreItem } from "./MoreMenu.svelte";
   import type { StyleAction } from "./copiedStyle";
@@ -126,7 +126,7 @@
 
   /** Writing one's own word opens the text of a connector, so it is offered for one alone. */
   const OWN = "own word";
-  let words: Choice[] = $derived([...ARROW_WORDS.map(({ word }) => ({ value: word, name: word })), ...(ids.length === 1 ? [{ value: OWN, name: "Own…", key: "Enter" }] : [])]);
+  let words: Choice[] = $derived([...ARROW_WORDS.map(({ word }) => ({ value: word, name: word })), ...(ids.length === 1 ? [{ value: OWN, name: "Own…", key: KEYS.edit }] : [])]);
   /** The text on the line that all the connectors share. */
   let word = $derived.by(() => {
     const texts = new Set(objects.map((o) => (o.type === "connector" ? o.text : undefined)));
@@ -164,14 +164,14 @@
     const writable = only && (only.type === "shape" || only.type === "note" || only.type === "text") ? only.id : null;
     const { frame } = info;
     const diagram = info.diagram;
-    const copy: MoreItem = { label: "Copy", icon: "copy", keys: keyLabel("Ctrl+C"), group: 0, run: () => engine.copyObjects(ids, false) };
-    const duplicate: MoreItem = { label: "Duplicate", icon: "duplicate", keys: keyLabel("Ctrl+D"), group: 0, run: () => engine.duplicate(ids) };
+    const copy: MoreItem = { label: "Copy", icon: "copy", keys: KEYS.copy, group: 0, run: () => engine.copyObjects(ids, false) };
+    const duplicate: MoreItem = { label: "Duplicate", icon: "duplicate", keys: KEYS.duplicate, group: 0, run: () => engine.duplicate(ids) };
     const toFile: MoreItem = { label: "Export\u2026", icon: "export", keys: KEYS.export, group: 3, run: exportThese };
     // Both leave the objects as they are, so locked ones have them too.
     const output: MoreItem[] = engine.hasFlowchart(ids) ? [{ label: "Convert to Mermaid", icon: "mermaid", keys: "", group: 3, run: () => ontomermaid(ids) }, toFile] : [toFile];
     const copyStyle: MoreItem[] = objects.some(hasStyle) ? [{ label: "Copy style", icon: "pipette", keys: KEYS.copyStyle, group: 0, run: () => onstyle("copy", ids) }] : [];
     if (locked) return [copy, duplicate, ...copyStyle, { label: unlocking, icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, ...output];
-    const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate, ...copyStyle];
+    const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: KEYS.cut, group: 0, run: () => engine.copyObjects(ids, true) }, duplicate, ...copyStyle];
     if (copyStyle.length && es.styleCopied) {
       items.push(
         { label: "Paste style", icon: "brush", keys: KEYS.pasteStyle, group: 0, run: () => onstyle("paste", ids) },

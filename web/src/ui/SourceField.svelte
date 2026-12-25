@@ -6,6 +6,7 @@
   // tall as the text, and the box around them scrolls, so they cannot get out of step. It also suggests what
   // can stand at the cursor ("Suggestions while typing").
   import { tick } from "svelte";
+  import { keyOf } from "../engine";
   import type { Rect } from "./placement";
   import { colouredLines, errorLine, lineAt, type Token } from "./sourceLines";
   import type { Suggestions } from "./suggestions";
@@ -191,7 +192,7 @@
 
   function onkeydown(e: KeyboardEvent): void {
     if (e.isComposing) return;
-    if (e.code === "Space" && e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+    if (keyOf(e, "source") === "suggest") {
       e.preventDefault();
       suggest();
       return;

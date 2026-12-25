@@ -41,12 +41,13 @@ test.describe("The menu", () => {
     await expect(page.getByRole("menu")).toHaveCount(0);
   });
 
-  test("Keys shown: Open, Save and Export show their keys", async ({ board, page }) => {
+  test("Keys shown: Open, Save, Export and Keyboard shortcuts show their keys", async ({ board, page }) => {
     await board.frame();
     await page.getByRole("button", { name: "Main menu" }).click();
     await expect(page.getByRole("menuitem", { name: "Open", exact: true })).toContainText("Ctrl+O");
     await expect(page.getByRole("menuitem", { name: "Save", exact: true })).toContainText("Ctrl+S");
     await expect(page.getByRole("menuitem", { name: "Export", exact: true })).toContainText("Ctrl+Shift+E");
+    await expect(page.getByRole("menuitem", { name: "Keyboard shortcuts", exact: true })).toContainText("?");
   });
 
   test("Close without choosing: Escape and a click elsewhere close the menu", async ({ board, page }) => {

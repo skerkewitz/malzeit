@@ -106,7 +106,7 @@
           {#each ARROW_WORDS as { word, says } (word)}
             <Button class="ui-text-btn" tip={{ label: `Write "${word}" on the arrow`, detail: offered ? `${says}. ${ARROW_RULE}` : wordDetail }} text={word} aria-disabled={!offered} onclick={() => pickWord(word)} />
           {/each}
-          <Button class="ui-text-btn" tip={{ label: "Write your own word", key: "Enter", detail: wordDetail }} text="Own…" aria-disabled={!offered} onclick={() => engine.writeOffered()} />
+          <Button class="ui-text-btn" tip={{ label: "Write your own word", key: KEYS.edit, detail: wordDetail }} text="Own…" aria-disabled={!offered} onclick={() => engine.writeOffered()} />
         </span>
       {/if}
     {:else}

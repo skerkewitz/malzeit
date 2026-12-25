@@ -17,7 +17,7 @@ export {
   type Other,
   type Progress,
 } from "./engine";
-export { TOOL_KEYS } from "./keyboard";
+export { HELD_KEYS, KEY_SECTIONS, KEY_TABLE, keyOf, type KeyId, type KeysAt } from "./keys";
 export { PICTURE_FILE_TYPES } from "./boardClipboard";
 export type { BoardPicture } from "./boardPicture";
 export type { Background, Shown } from "./export";

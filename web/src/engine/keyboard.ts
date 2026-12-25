@@ -1,29 +1,14 @@
-// The keys on the board: the tables of what each does, and the keys that count while they are held,
+// The keys on the board: what each command of the table (keys.ts) does, and the keys that count while they are held,
 // Space, Alt and Shift (tool-selection, arranging, layout, selection and undo-history specs). Keys
 // typed into a field or a dialog are not the board's.
 import type { AlignCommand } from "./align";
 import type { ArrangeCommand } from "./arrange";
 import { keepsArrows, notForBoard } from "./boardEvents";
+import { keyOf, type KeysAt } from "./keys";
 import { NONE_HELD, type DrawingKey, type Held, type Tool, type ToolName } from "./tools/tool";
 import type { ShapeEntry } from "./types";
 
-/** The single-letter keys that pick a tool (tool-selection spec). */
-export const TOOL_KEYS: Record<string, ToolName> = {
-  v: "select",
-  s: "lasso",
-  p: "pen",
-  l: "line",
-  r: "shape",
-  a: "arrow",
-  t: "text",
-  n: "note",
-  f: "frame",
-  e: "eraser",
-};
-
-/** Where each arrow key moves the selection. */
-const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-/** How far an arrow key moves it, in canvas units, and with Shift. */
+/** How far an arrow key moves the selection, in canvas units, and with Shift. */
 const STEP = 1;
 const LARGE_STEP = 10;
 /** So long after the last arrow key came up, in ms, a run of presses ends (ADR-6J3HXCZ2). */
@@ -100,21 +85,6 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
   /** What a key does; false leaves the key to the browser. */
   type KeyCommand = (e: KeyboardEvent) => false | void;
 
-  /** The keys with Ctrl on Windows and Linux or Command on macOS, with "shift+" for Shift. */
-  const chordKeys: Record<string, KeyCommand> = {
-    z: board.undo,
-    "shift+z": board.redo,
-    y: board.redo,
-    a: () => (context.dragging() ? false : board.selectAll()),
-    d: () => board.duplicate(),
-    // Taken as Ctrl+D is, so the browser's bookmark dialog never opens over the board
-    // (clipboard spec, "Duplicate").
-    "shift+d": () => {},
-    g: () => board.arrange("group"),
-    "shift+g": () => board.arrange("ungroup"),
-    "shift+l": () => board.arrange(board.locked() ? "unlock" : "lock"),
-  };
-
   /** Enter opens; on a button, such as one of the words, it presses that. */
   function open(e: KeyboardEvent): false | void {
     if (e.target instanceof HTMLButtonElement) return false;
@@ -126,15 +96,15 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
   let running = false;
   let pause: ReturnType<typeof setTimeout> | undefined;
 
-  function arrow(e: KeyboardEvent): false | void {
+  /** Moves the selection a step for an arrow key, in the direction (x, y). */
+  const move = (x: number, y: number) => (e: KeyboardEvent): false | void => {
     if (e.defaultPrevented || keepsArrows(e.target)) return false;
-    const [x, y] = ARROWS[e.key];
     const step = e.shiftKey ? LARGE_STEP : STEP;
     if (board.nudge(x * step, y * step) === false) return false;
     clearTimeout(pause);
     arrowsDown.add(e.key);
     running = true;
-  }
+  };
 
   /** The presses of the arrow keys so far are one change. */
   function endRun(): void {
@@ -147,55 +117,72 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
 
   /** Any other key ends the run before it does something, and Shift only changes the step. */
   function onOtherKey(e: KeyboardEvent): void {
-    if (!(e.key in ARROWS) && e.key !== "Shift") endRun();
+    if (!e.key.startsWith("Arrow") && e.key !== "Shift") endRun();
   }
 
-  /** The keys without Ctrl, besides those of the tools; Shift makes no difference but where the
-   * command reads it. */
-  const plainKeys: Record<string, KeyCommand> = {
-    escape: () => {
+  /** What each key of the board does that is not the page's or the browser's. Shift makes
+   * a difference to Enter and the arrow keys alone. */
+  const commands: Record<KeysAt<"board">, KeyCommand> = {
+    select: () => board.setTool("select"),
+    lasso: () => board.setTool("lasso"),
+    pen: () => board.setTool("pen"),
+    shape: () => board.setTool("shape"),
+    // The shape tool with the ellipse (tool-selection spec, "A key for each tool").
+    ellipse: () => {
+      board.chooseShape("ellipse");
+      board.setTool("shape");
+    },
+    line: () => board.setTool("line"),
+    arrow: () => board.setTool("arrow"),
+    text: () => board.setTool("text"),
+    note: () => board.setTool("note"),
+    frame: () => board.setTool("frame"),
+    eraser: () => board.setTool("eraser"),
+    diagram: () => board.insertDiagram(),
+    keepTool: () => board.toggleKeepTool(),
+    edit: (e) => (e.shiftKey ? false : board.endCrop() ? undefined : open(e)),
+    leave: () => {
       if (board.endCrop()) return;
       board.endOffer();
       board.selectOutwards();
       return false;
     },
     delete: board.deleteSelection,
-    backspace: board.deleteSelection,
-    m: () => board.insertDiagram(),
-    g: () => board.toggleGrid(),
-    q: () => board.toggleKeepTool(),
-    ...Object.fromEntries(Object.keys(ARROWS).map((key) => [key.toLowerCase(), arrow])),
-    pageup: (e) => board.arrange(e.shiftKey ? "forward" : "front"),
-    pagedown: (e) => board.arrange(e.shiftKey ? "backward" : "back"),
-    enter: (e) => (e.shiftKey ? false : board.endCrop() ? undefined : open(e)),
-    // The shape tool with the ellipse (tool-selection spec, "A key for each tool").
-    o: () => {
-      board.chooseShape("ellipse");
-      board.setTool("shape");
-    },
+    undo: board.undo,
+    redo: board.redo,
+    selectAll: () => (context.dragging() ? false : board.selectAll()),
+    duplicate: () => board.duplicate(),
+    noBookmarks: () => {},
+    group: () => board.arrange("group"),
+    ungroup: () => board.arrange("ungroup"),
+    front: () => board.arrange("front"),
+    forward: () => board.arrange("forward"),
+    backward: () => board.arrange("backward"),
+    back: () => board.arrange("back"),
+    lock: () => board.arrange(board.locked() ? "unlock" : "lock"),
+    alignLeft: () => align("left"),
+    alignCenter: () => align("center"),
+    alignRight: () => align("right"),
+    alignTop: () => align("top"),
+    alignMiddle: () => align("middle"),
+    alignBottom: () => align("bottom"),
+    distributeAcross: () => align("across"),
+    distributeDown: () => align("down"),
+    grid: () => board.toggleGrid(),
+    moveLeft: move(-1, 0),
+    moveRight: move(1, 0),
+    moveUp: move(0, -1),
+    moveDown: move(0, 1),
   };
+
+  /** Also with nothing to align, so that the browser's own Alt keys stay out of it; with nothing selected they are the
+   * browser's. */
+  function align(command: AlignCommand): false | void {
+    return board.selected() ? board.align(command) : false;
+  }
 
   /** The keys a drawing made click by click takes first (shape-tools spec, "Draw a polygon"). */
   const drawingKeys: Record<string, DrawingKey> = { enter: "enter", escape: "escape", backspace: "backspace" };
-
-  /** The keys with Alt that align, and with Shift distribute, by the letter on the key; on macOS
-   * Option changes what the key types, so there its place on the keyboard counts. */
-  const altKeys: Record<string, AlignCommand> = {
-    a: "left",
-    h: "center",
-    d: "right",
-    w: "top",
-    v: "middle",
-    s: "bottom",
-    "shift+h": "across",
-    "shift+v": "down",
-  };
-
-  function altCommand(e: KeyboardEvent): AlignCommand | undefined {
-    const typed = e.key.toLowerCase();
-    const key = /^[a-z]$/.test(typed) ? typed : e.code.replace("Key", "").toLowerCase();
-    return altKeys[e.shiftKey ? `shift+${key}` : key];
-  }
 
   function tellHeld(e: KeyboardEvent): void {
     if (e.key === "Shift" || e.key === "Control" || e.key === "Meta") context.heldChanged({ shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
@@ -221,34 +208,18 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     if (context.viewOnly()) return;
     // Held down, Enter acts once, or it would open again what it just ended.
     if (e.key === "Enter" && e.repeat) return;
-    if (e.altKey && !e.ctrlKey && !e.metaKey && board.selected()) {
-      const command = altCommand(e);
-      if (command) {
-        // Also with nothing to align, so that the browser's own Alt keys stay out of it.
-        e.preventDefault();
-        board.align(command);
-        return;
-      }
-    }
-    const key = e.key.toLowerCase();
-    const chord = (e.ctrlKey || e.metaKey) && !e.altKey;
-    if (!chord && (e.altKey || e.ctrlKey || e.metaKey || context.dragging())) return;
-    if (!chord && drawingKeys[key] && context.tool().takesKey?.(drawingKeys[key])) {
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (plain && context.dragging()) return;
+    const drawing = plain ? drawingKeys[e.key.toLowerCase()] : undefined;
+    if (drawing && context.tool().takesKey?.(drawing)) {
       e.preventDefault();
-      enterTaken = key === "enter";
+      enterTaken = drawing === "enter";
       return;
     }
-    const command = chord ? chordKeys[e.shiftKey ? `shift+${key}` : key] : plainKeys[key];
-    if (command) {
-      if (command(e) === false) return;
-      e.preventDefault();
-      enterTaken = key === "enter";
-      return;
-    }
-    if (!chord && TOOL_KEYS[key]) {
-      e.preventDefault();
-      board.setTool(TOOL_KEYS[key]);
-    }
+    const id = keyOf(e, "board");
+    if (!id || !(id in commands) || commands[id as KeysAt<"board">](e) === false) return;
+    e.preventDefault();
+    enterTaken = id === "edit";
   }
 
   /** The board took the last press of Enter. */

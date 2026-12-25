@@ -6,7 +6,7 @@
   // (ToolRow.svelte), as are the diagram types the Mermaid button opens. Colours and widths are
   // also in the quick bar and the inspector; files in the menu at the top left, zoom, undo and
   // redo at the bottom left.
-  import { TOOL_KEYS, type Engine, type EngineState, type ShapeEntry, type ToolName } from "../engine";
+  import type { Engine, EngineState, ShapeEntry, ToolName } from "../engine";
   import Button from "./Button.svelte";
   import type { IconName } from "./icons";
   import { KEYS } from "./keys";
@@ -42,8 +42,6 @@
     /** Its width, for its place. */
     width?: number;
   } = $props();
-
-  const keyOf = Object.fromEntries(Object.entries(TOOL_KEYS).map(([key, tool]) => [tool, key.toUpperCase()]));
 
   /** The tools in groups: selecting, drawing, writing and arranging, erasing. */
   const groups: { name: ToolName; label: string }[][] = [
@@ -105,13 +103,13 @@
     {#each group as tool (tool.name)}
       <Button
         class="tool"
-        tip={{ label: tool.label, key: keyOf[toolOf(tool.name)], detail: settingOf(tool.name) }}
+        tip={{ label: tool.label, key: KEYS[toolOf(tool.name)], detail: settingOf(tool.name) }}
         icon={iconOf(tool.name, state.shapeKind)}
         iconSize={18}
         aria-pressed={isActive(tool.name)}
         onclick={() => pick(tool.name)}
       >
-        <span class="key" aria-hidden="true">{keyOf[toolOf(tool.name)]}</span>
+        <span class="key" aria-hidden="true">{KEYS[toolOf(tool.name)]}</span>
       </Button>
       {#if chooserOf[tool.name]}
         <!-- Picks the tool, whose row below then shows its choices (tool-selection spec). -->
@@ -121,8 +119,8 @@
   {/each}
   <span class="divider"></span>
   <!-- Not a tool: it opens the row of diagram types (tool-selection spec). -->
-  <Button class="tool" tip={{ label: "Mermaid diagram", key: "M", detail: "The key adds a flowchart" }} icon="mermaid" iconSize={18} aria-pressed={types} onclick={ontypes}>
-    <span class="key" aria-hidden="true">M</span>
+  <Button class="tool" tip={{ label: "Mermaid diagram", key: KEYS.diagram, detail: "The key adds a flowchart" }} icon="mermaid" iconSize={18} aria-pressed={types} onclick={ontypes}>
+    <span class="key" aria-hidden="true">{KEYS.diagram}</span>
   </Button>
   <Button class="chooser" tip={{ label: "Choose the diagram type" }} icon="chevronDown" iconSize={10} aria-expanded={types} onclick={ontypes} />
   <span class="divider"></span>
