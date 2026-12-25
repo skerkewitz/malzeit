@@ -224,3 +224,10 @@ the board.
 #### Scenario: A shape at an angle grows with its text
 - **WHEN** a rectangle at 90° with Grow gets more lines than fit
 - **THEN** it is higher in its own directions, and the corner that is its upper left one is where it was
+
+### Requirement: Text in an arc
+The text of an arc SHALL be laid out as in the ellipse that fills its box, whatever its angles, its fill and its hole are.
+
+#### Scenario: The value of a gauge
+- **WHEN** the user double-clicks in the middle of a selected arc without a fill, types "78 %" and turns the arc's end
+- **THEN** the text stands in the middle of the ellipse before and after

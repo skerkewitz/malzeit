@@ -30,6 +30,14 @@ SHALL work as on an upright polygon: the other corners stay where they are on th
 - **WHEN** a triangle lies at 30° and the user drags one of its corners
 - **THEN** that corner is where the pointer is, the other two are where they were, and the angle is 30°
 
+### Requirement: The ends of an arc at an angle
+The angles of an arc SHALL count from its own top, before the turn, in the inspector as well. The handles at its start and end SHALL be where
+these are on the board, and a dragged one SHALL go to where the pointer is.
+
+#### Scenario: Set the end of an arc at an angle
+- **WHEN** an arc lies at 90° and the user drags the handle at its end to straight below its middle
+- **THEN** it ends there, the inspector shows 90 as its end, and it lies at 90° as before
+
 ## MODIFIED Requirements
 
 ### Requirement: What can be rotated

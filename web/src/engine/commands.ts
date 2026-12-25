@@ -2,6 +2,7 @@
 // or null when there is nothing to do, as tidy.ts does. The engine runs what they return as one
 // step (`run` in engine.ts), so a new command is a function here and a key or a method there.
 // Locked objects are left as they are (arranging spec, "Locked objects stay as they are").
+import { rearced } from "./arc";
 import { colorIn } from "./color";
 import type { Change, Op } from "./board";
 import { deletedWith, isFrame, without } from "./frames";
@@ -11,12 +12,13 @@ import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { withConnectorText } from "./connectorText";
+import { LINE_ENDS, showsEnds, withEnds } from "./lineEnds";
 import { isTextFont } from "./palette";
 import { canLackOutline, grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
 import { realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, retextWidened, rewidened, rewrapped, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
 import { keptInPlace } from "./transform";
-import type { BoardEntry, BoardObject, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextFont } from "./types";
+import type { BoardEntry, BoardObject, LineEnds, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextFont } from "./types";
 
 /** What a change of style sets; what is left out stays. Values an object cannot take leave it
  * as it is. */
@@ -28,9 +30,15 @@ export interface StyleChanges {
   width?: number;
   /** null for no fill. */
   fill?: string | null;
-  /** "none" leaves shapes without fill and text as they are. */
+  /** "none" leaves shapes that have nothing else to be seen by as they are. */
   outline?: OutlineStyle;
+  /** The ends of arcs and connectors where one shows. */
+  ends?: LineEnds;
   shapeKind?: ShapeEntry;
+  /** Where arcs start and end, and the hole in them (arc.ts). */
+  arcStart?: number;
+  arcEnd?: number;
+  hole?: number;
   /** The corners of rectangles. */
   radius?: RadiusChange;
   connector?: Partial<ConnectorStyle>;
@@ -56,7 +64,7 @@ export interface StyleChanges {
 
 /** `o` after `changes`. */
 export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
-  const { color, noteColor, width, fill, outline, shapeKind, radius, connector, startExact, endExact, textColor, textSize, textWidth, font, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
+  const { color, noteColor, width, fill, outline, ends, shapeKind, arcStart, arcEnd, hole, radius, connector, startExact, endExact, textColor, textSize, textWidth, font, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
   let out = color === undefined ? o : recoloured(o, color);
   if (noteColor !== undefined) out = repapered(out, noteColor);
   if (width !== undefined) out = rewidened(out, width);
@@ -64,8 +72,11 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
   // After the fill, which decides whether the shape can do without an outline.
   if (outline !== undefined && (outline !== "none" || (out.type === "shape" && canLackOutline(out)))) out = reoutlined(out, outline);
   if (shapeKind !== undefined) out = reshaped(out, shapeKind);
+  if (arcStart !== undefined || arcEnd !== undefined || hole !== undefined) out = rearced(out, { ...(arcStart !== undefined && { arcStart }), ...(arcEnd !== undefined && { arcEnd }), ...(hole !== undefined && { hole }) });
   if (radius !== undefined) out = reradiused(out, radius);
   if (connector !== undefined) out = reconnected(out, connector);
+  // After what decides whether it has an open end.
+  if (ends !== undefined && showsEnds(out)) out = withEnds(out, ends);
   if (startExact !== undefined) out = reended(out, "start", startExact);
   if (endExact !== undefined) out = reended(out, "end", endExact);
   if (textColor !== undefined) out = rewritten(out, textColor);
@@ -93,13 +104,13 @@ export const styledKind = (o: BoardObject): StyledKind => (o.type === "stroke" &
 const LINED: readonly StyledKind[] = ["stroke", "connector", "shape", "text"];
 
 /** The style of new objects after `changes` were picked for objects of the kinds `of`; `style` itself when it
- * stays the same (drawing-style spec, "What new objects take over"). Colour, width, fill, outline, the kind of
+ * stays the same (drawing-style spec, "What new objects take over"). Colour, width, fill, outline, the ends of lines, the kind of
  * shape, the style of connectors and the font are one for all, but the highlighter has a colour and a width of its own. Markdown is remembered for notes, and for shapes,
- * connectors and texts together; the text size for each of those three. Corners, text colour, text width,
+ * connectors and texts together; the text size for each of those three. Corners, the angles and the hole of an arc, text colour, text width,
  * text fit, text alignment, the wrapping of code, where ends are drawn and Keep proportions belong to the objects they
  * are set on, and no new object starts with them. */
 export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<StyledKind>): Style {
-  const { width, fill, outline, shapeKind, connector, textSize, font, markdown } = changes;
+  const { width, fill, outline, ends, shapeKind, connector, textSize, font, markdown } = changes;
   const next: Style = { ...style };
   const color = colorIn(changes.color);
   const wide = width === undefined ? null : widthOf(width);
@@ -115,6 +126,7 @@ export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<
   next.noteColor = colorIn(changes.noteColor) ?? style.noteColor;
   next.fill = fill === null ? null : (colorIn(fill) ?? style.fill);
   if (OUTLINE_STYLES.some((o) => o.value === outline)) next.outline = outline!;
+  if (LINE_ENDS.some((e) => e.value === ends)) next.ends = ends!;
   if (shapeKind !== undefined && isShapeEntry(shapeKind)) next.shapeKind = shapeKind;
   if (connector !== undefined) next.connector = { ...style.connector, ...connector };
   const size = textSize === undefined ? null : pickedTextSize(textSize);

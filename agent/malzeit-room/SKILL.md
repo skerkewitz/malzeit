@@ -170,8 +170,8 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `angle`, `color`, `width` |
-| `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `arcStart`, `arcEnd`, `hole` and `ends` (`flat`) (only `arc`), `angle`, `color`, `width` |
+| `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `ends` (`flat`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
 | `text` | `x y`, `text` | `w`, `size` (24), `font`, `markdown`, `cutCode`, `angle`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
@@ -185,11 +185,17 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - A `polygon` has any other form with straight sides. It needs `corners`: 3 to 100 of them in their order, each
   `[x, y]` as shares of its box, from `[0, 0]` (top left) to `[1, 1]`, as `"corners": [[0.5, 0], [1, 1], [0, 1]]` for
   a triangle. Let them touch all four sides of the box. Its text goes into the largest rectangle between the sides.
+- An `arc` is a part of the ellipse in its box, clockwise from `arcStart` (225) to `arcEnd` (135). The angles are degrees
+  from the top as on a clock, 0 to below 360; without them it has the range of a knob, and the same angle twice makes a full
+  ring. Without a `fill` it is a line, with one a pie piece, and with a `hole` too (0 to below 1, a share of the radius) a ring
+  segment. A gauge is two arcs with the same box, a grey one and above it one that ends earlier, with the value as
+  its `text`, which stands in the middle. A pie chart is one arc for each part, all with the same box.
+- `"ends": "flat"` cuts off the ends of an `arc` without a fill, and of a connector where it has no head, instead of rounding them.
 - `"outline": "none"` suits a coloured area behind other things, a header cell or a bar. It counts only with a `fill` or a
-  `text`: without both the shape is drawn with a solid line. `color` stays the colour of the text.
+  `text`, on an `arc` only with a `fill`: without them the shape is drawn with a solid line. `color` stays the colour of the text.
 - `angle` turns a shape, a text or an image clockwise about its middle, in degrees from 0 to below 360; `x`, `y`, `w` and
   `h` stay its box before the turn. A label at 270 runs upwards, as for the rows of a table or for swimlanes. When you change
-  the words or the size of a text at an angle, it keeps the corner where it begins, unless you give it a new place.
+  the words or the size of a text at an angle, it keeps the corner where it begins, unless you give it a new place. `arcStart` and `arcEnd` count before the turn, from the arc's own top.
 - Heads: `arrow`, `triangle`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `bar`, `cross`. Without one a
   connector is a plain line.
 - `color`, `textColor` and `fill` are any `#rrggbb`, or `#rrggbbaa` to let things show through, or one of these names:

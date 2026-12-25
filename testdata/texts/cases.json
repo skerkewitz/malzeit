@@ -397,5 +397,55 @@
    "elbow of a polygon": {"way":[820,60,778.908,60,778.908,451.259,878.988,451.259,878.988,418.296],"labels":{"text":[765.524,291.605,26.768,20]}},
    "curve to a person": {"way":[866.056,306.411,1212.661,90.175],"labels":{}},
    "elbow from a wrapped text": {"way":[70.261,301.809,70.261,60,818,60],"labels":{}}
+  }},
+ {"name": "arcs hold ends on what is drawn of them", "objects": [
+   {"id":"below","type":"shape","shape":"rect","x":20,"y":500,"w":160,"h":80,"color":"#1e1e1e","width":2},
+   {"id":"left","type":"shape","shape":"rect","x":-400,"y":60,"w":160,"h":80,"color":"#1e1e1e","width":2},
+   {"id":"right","type":"shape","shape":"rect","x":1700,"y":60,"w":160,"h":80,"color":"#1e1e1e","width":2},
+   {"id":"over","type":"shape","shape":"rect","x":500,"y":-300,"w":160,"h":80,"color":"#1e1e1e","width":2},
+   {"id":"knob","type":"shape","shape":"arc","x":0,"y":0,"w":200,"h":200,"color":"#1e1e1e","width":6,"text":"42 %","textSize":36,"font":"sans"},
+   {"id":"pie","type":"shape","shape":"arc","x":400,"y":0,"w":200,"h":200,"color":"#1e1e1e","width":12,"arcStart":0,"arcEnd":90,"fill":"#a5d8ff","outline":"none","text":"a quarter","font":"sans"},
+   {"id":"ring","type":"shape","shape":"arc","x":800,"y":0,"w":200,"h":200,"color":"#1e1e1e","width":12,"arcStart":0,"arcEnd":0,"hole":0.6,"fill":"#a5d8ff"},
+   {"id":"part","type":"shape","shape":"arc","x":1200,"y":0,"w":300,"h":200,"color":"#1e1e1e","width":12,"arcStart":200,"arcEnd":20,"hole":0.5,"fill":"#ffec99"},
+   {"id":"box","type":"shape","shape":"rect","x":400,"y":500,"w":160,"h":80,"color":"#1e1e1e","width":2},
+   {"id":"to the line of a knob","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"over","fx":0,"fy":0.5},"end":{"id":"knob","fx":0.5,"fy":0},"endHead":"arrow"},
+   {"id":"to the gap of a knob","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"below","fx":0.1,"fy":0},"end":{"id":"knob","fx":0.5,"fy":1},"endHead":"arrow"},
+   {"id":"to the empty part of a pie","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"below","fx":1,"fy":0.5},"end":{"id":"pie","fx":0,"fy":0.5},"endHead":"triangle"},
+   {"id":"from inside a pie","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"pie","fx":0.6,"fy":0.4},"end":{"id":"box","fx":1,"fy":0.5},"route":"elbow"},
+   {"id":"into a ring past where it starts","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"box","fx":1,"fy":0.5},"end":{"id":"ring","fx":0.53,"fy":0.1},"text":"value"},
+   {"id":"to a hole","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"box","fx":0.5,"fy":0.5},"end":{"id":"ring","fx":0.4,"fy":0.6},"route":"elbow","endHead":"arrow"},
+   {"id":"to a ring segment","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"right","fx":0,"fy":0.5},"end":{"id":"part","fx":1,"fy":0.5},"endHead":"arrow"},
+   {"id":"exactly in a hole","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"box","fx":0.5,"fy":0.5},"end":{"id":"ring","fx":0.5,"fy":0.5,"exact":true}},
+   {"id":"to an arc that is a line, round it","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"font":"sans","start":{"id":"knob","fx":0,"fy":0.5},"end":{"id":"box","fx":0,"fy":0.5},"route":"elbow","endHead":"arrow"}
+  ], "expected": {
+   "knob": {"size":36,"h":45},
+   "pie": {"size":24,"h":30},
+   "to the line of a knob": {"way":[500,-260,105.616,-3.65],"labels":{}},
+   "to the gap of a knob": {"way":[36,500,29.371,174.71],"labels":{}},
+   "to the empty part of a pie": {"way":[180,540,499.412,100.809],"labels":{}},
+   "from inside a pie": {"way":[597.773,80,602.887,80,602.887,540,560,540],"labels":{}},
+   "into a ring past where it starts": {"way":[560,540,892.35,40.515],"labels":{"text":[705.855,280.257,40.64,20]}},
+   "to a hole": {"way":[480,500,480,156.569,809.324,156.569],"labels":{}},
+   "to a ring segment": {"way":[1700,100,1391.634,38.349],"labels":{}},
+   "exactly in a hole": {"way":[518.182,500,900,100],"labels":{}},
+   "to an arc that is a line, round it": {"way":[0,100,176,100,176,540,398,540],"labels":{}}
+  }},
+ {"name": "arcs at an angle", "objects": [
+   {"id":"knob","type":"shape","shape":"arc","color":"#1e1e1e","width":6,"x":0,"y":0,"w":200,"h":200,"angle":90,"text":"42 %","textSize":36,"font":"sans"},
+   {"id":"pie","type":"shape","shape":"arc","color":"#1e1e1e","width":6,"x":400,"y":0,"w":260,"h":160,"angle":30,"arcStart":0,"arcEnd":90,"fill":"#a5d8ff"},
+   {"id":"ring","type":"shape","shape":"arc","color":"#1e1e1e","width":6,"x":800,"y":0,"w":200,"h":200,"angle":200,"arcStart":30,"arcEnd":300,"hole":0.6,"fill":"#a5d8ff"},
+   {"id":"box","type":"shape","shape":"rect","x":400,"y":500,"w":160,"h":80,"color":"#1e1e1e","width":2,"angle":45},
+   {"id":"to the line","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"start":{"id":"pie","fx":1,"fy":0.5},"end":{"id":"knob","fx":0.5,"fy":0},"endHead":"arrow"},
+   {"id":"to the gap","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"start":{"id":"box","fx":0,"fy":0.5},"end":{"id":"knob","fx":0.5,"fy":1},"endHead":"arrow"},
+   {"id":"to the empty part of a pie","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"start":{"id":"box","fx":0.5,"fy":0},"end":{"id":"pie","fx":0,"fy":0.5}},
+   {"id":"elbow from a pie","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"start":{"id":"pie","fx":1,"fy":0.5},"end":{"id":"ring","fx":0.5,"fy":1},"route":"elbow"},
+   {"id":"out of a hole","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"start":{"id":"box","fx":1,"fy":0.5},"end":{"id":"ring","fx":0.55,"fy":0.4},"ends":"flat"}
+  ], "expected": {
+   "knob": {"size":36,"h":45},
+   "to the line": {"way":[642.583,145,203.982,100.405],"labels":{}},
+   "to the gap": {"way":[423.431,483.431,31.911,32.31],"labels":{}},
+   "to the empty part of a pie": {"way":[508.284,511.716,530,80],"labels":{}},
+   "elbow from a pie": {"way":[642.583,145,673.306,145,673.306,-23.922,934.195,-23.922,934.195,6.046],"labels":{}},
+   "out of a hole": {"way":[536.569,596.569,853.334,137.604],"labels":{}}
   }}
 ]

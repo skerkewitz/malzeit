@@ -29,6 +29,9 @@ const END_SHARE = 0.25;
  * shows as typed and not as an empty bullet. */
 const ONLY_MARKER = /^\s*([-*+]|\d+[.)])\s*$/;
 
+/** Whether `text`, one of those of `o`, is read as Markdown. */
+export const readsAsMarkdown = (o: ConnectorObject, text: string): boolean => o.markdown === true && !ONLY_MARKER.test(text);
+
 type Vec = { x: number; y: number };
 
 /** The text being written in a field, as typed so far. */
@@ -73,7 +76,7 @@ function laidOut(o: ConnectorObject, text: string, typed: boolean, measureAny: M
   const measure = inFont(measureAny, o.font);
   const size = connectorTextSize(o);
   const wrap = WRAP * size;
-  const rich = !typed && o.markdown && !ONLY_MARKER.test(text) ? formattedText(text) : null;
+  const rich = !typed && readsAsMarkdown(o, text) ? formattedText(text) : null;
   if (rich) {
     const natural = layoutRich(rich, wrap, Infinity, size, "overflow", measure, "left", o.cutCode);
     // A little wider than its widest line, so that rounding does not wrap it again.

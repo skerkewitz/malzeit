@@ -2,19 +2,21 @@
 // changes, and where their handles, words, links and connect dots are.
 import { describe, expect, it } from "vitest";
 import { regrow, restyle } from "../src/engine/commands";
-import { placeBoundEnds } from "../src/engine/connectors";
+import { connectorGeometry } from "../src/engine/connectorPath";
+import { onForm, outlinesIn, placeBoundEnds } from "../src/engine/connectors";
 import { pasteStyle, styleOf } from "../src/engine/copiedStyle";
-import { hits } from "../src/engine/hit";
+import { exportArea, toSvg } from "../src/engine/export";
+import { hits, insideShape } from "../src/engine/hit";
 import { patchesOf } from "../src/engine/patch";
 import { place, placeOf } from "../src/engine/place";
 import { rotate } from "../src/engine/rotate";
 import { formOf, grown, MORE_SHAPES, SHAPE_KINDS } from "../src/engine/shapes";
 import { DEFAULT_STYLE, reshaped } from "../src/engine/style";
 import { addedAt, connectionPoint, copyBeside, dotAt, dotsOf } from "../src/engine/tools/dots";
-import { polygonHandles, rotateHandle, selectionFrame, textSides } from "../src/engine/tools/handles";
+import { arcHandles, polygonHandles, rotateHandle, selectionFrame, textSides } from "../src/engine/tools/handles";
 import { SelectTool } from "../src/engine/tools/select";
 import { resolvedText } from "../src/engine/tools/textWatch";
-import { bounds, ownBox } from "../src/engine/transform";
+import { bounds, insideBox, ownBox } from "../src/engine/transform";
 import { boardPlace, middleOf, turnedPlace } from "../src/engine/turn";
 import type { Op } from "../src/engine/board";
 import type { BoardObject, ConnectorObject, ShapeObject, TextObject } from "../src/engine/types";
@@ -271,5 +273,95 @@ describe("a connector at a turned shape", () => {
     const objects = ctx.board.objects.map((o) => ({ ...o }));
     placeBoundEnds(objects, measure);
     expect(objects[1]).toMatchObject({ x2: 100, y2: 150 });
+  });
+});
+
+describe("an arc at an angle", () => {
+  /** On its own a quarter from the top to the right; the angles count before the turn. */
+  const quarter = (more: Partial<ShapeObject> = {}) => rect({ shape: "arc", h: 200, arcStart: 0, arcEnd: 90, angle: 90, ...more });
+  const line = (more: Partial<ConnectorObject>): ConnectorObject => ({ id: "c", type: "connector", x1: 500, y1: 100, x2: 0, y2: 0, color: "#1e1e1e", width: 2, ...more });
+
+  it("has its handles at its ends on the board", () => {
+    expect(arcHandles(quarter(), 1)).toEqual([{ ...near({ x: 200, y: 100 }), which: "arcStart" }, { ...near({ x: 100, y: 200 }), which: "arcEnd" }]);
+  });
+
+  it("gets its end where the pointer is, counted from its own top", () => {
+    const { tool, now } = selecting(quarter());
+    drag(tool, [{ x: 100, y: 200 }, { x: 50, y: 150 }, { x: 0, y: 100 }]);
+    expect(now()).toEqual(quarter({ arcEnd: 180 }));
+    // With Shift in steps of its own angles: 57° of its own, which are 87° on the board turned by 30°.
+    const other = selecting(quarter({ angle: 30 }));
+    const to = boardPlace({ x: 100 + 90 * Math.sin((57 * Math.PI) / 180), y: 100 - 90 * Math.cos((57 * Math.PI) / 180) }, quarter({ angle: 30 }));
+    drag(other.tool, [boardPlace({ x: 200, y: 100 }, quarter({ angle: 30 })), to], { shiftKey: true });
+    expect(other.now()).toEqual(quarter({ angle: 30, arcEnd: 60 }));
+  });
+
+  it("is hit at what is drawn of it, and its text anywhere in the turned ellipse", () => {
+    const [drawn, upright] = [{ x: 170.7, y: 170.7 }, { x: 170.7, y: 29.3 }];
+    expect([drawn, upright].map((p) => hits(quarter(), p.x, p.y, 2, measure))).toEqual([true, false]);
+    const wide = quarter({ h: 100 });
+    // On the board it is 100 wide and 200 high, about (100, 50).
+    expect([insideShape(wide, 100, -40), insideShape(wide, 10, 50)]).toEqual([true, false]);
+  });
+
+  it("takes up the room of its whole ellipse, as an upright one does", () => {
+    const o = quarter({ h: 100, angle: 45 });
+    const half = Math.hypot(100, 50) / Math.SQRT2;
+    const box = bounds(o, measure);
+    expect([box.x, box.y, box.w, box.h].map((v) => Math.round(v))).toEqual([100 - half, 50 - half, 2 * half, 2 * half].map((v) => Math.round(v)));
+    expect(insideBox(o, { x: box.x - 1, y: box.y - 1, w: box.w + 2, h: box.h + 2 }, measure)).toBe(true);
+    // A box around the drawn quarter alone does not select it.
+    expect(insideBox(quarter(), { x: 95, y: 95, w: 110, h: 110 }, measure)).toBe(false);
+  });
+
+  it("holds the ends of connectors on what is drawn of it on the board", () => {
+    const { arcStart: _start, arcEnd: _end, ...knob } = quarter();
+    const ends = (o: ShapeObject, fx: number, fy: number) => {
+      const objects = [o, line({ end: { id: "r", fx, fy } })];
+      placeBoundEnds(objects, measure);
+      const { x2, y2 } = objects[1] as ConnectorObject;
+      return { x: x2, y: y2 };
+    };
+    expect(ends(knob, 0.5, 0)).toEqual(near({ x: 200, y: 100 }));
+    const { angle: _angle, ...upright } = knob;
+    // At the gap it is the place it has upright, turned with the arc.
+    expect(ends(knob, 0.5, 1)).toEqual(near(turnedPlace(ends(upright, 0.5, 1), { x: 100, y: 100 }, 90)));
+    // The pointer in the gap, which is at the left on the board.
+    expect(onForm(knob, 0, 100, measure)).toEqual(near(ends(knob, 0.5, 1)));
+    // Out of the hole of a ring segment, halfway into the ring on the board.
+    expect(onForm(quarter({ fill: "#a5d8ff", hole: 0.5 }), 110, 110, measure)).toEqual(near({ x: 100 + 75 * Math.SQRT1_2, y: 100 + 75 * Math.SQRT1_2 }));
+  });
+
+  it("offers its connection points on what is drawn, turned", () => {
+    const { arcStart: _start, arcEnd: _end, ...knob } = quarter();
+    expect(connectionPoint(knob, "top", measure)).toEqual(near({ x: 200, y: 100 }));
+  });
+
+  it("is exported turned as one, with its text in the middle", () => {
+    const o = quarter({ h: 100, text: "42 %" });
+    const svg = toSvg([o], measure, (size) => size * 0.8, "transparent")!;
+    expect(svg).toContain('transform="rotate(90 100 50)"');
+    const area = exportArea([o], measure)!;
+    expect(area.h).toBeGreaterThan(200);
+    expect(area.w).toBeLessThan(200);
+  });
+});
+
+describe("a flat end at a turned shape", () => {
+  it("runs on into the outline as at a diamond of the same form", () => {
+    const line: ConnectorObject = { id: "c", type: "connector", x1: -300, y1: 40, x2: 0, y2: 0, color: "#1e1e1e", width: 16, ends: "flat", end: { id: "r", fx: 0.5, fy: 0.5 } };
+    const ending = (target: ShapeObject, o = line) => {
+      const objects = [target, { ...o }];
+      placeBoundEnds(objects, measure);
+      const placed = objects[1] as ConnectorObject;
+      const [x, y] = connectorGeometry(placed, outlinesIn(placed, objects, measure)).line.slice(-2);
+      return { x: x!, y: y! };
+    };
+    const side = 100 * Math.SQRT2;
+    const square = rect({ x: 100 - side / 2, y: 100 - side / 2, w: side, h: side, angle: 45 });
+    const diamond = rect({ shape: "diamond", h: 200 });
+    expect(ending(square)).toEqual(near(ending(diamond)));
+    const { ends: _ends, ...round } = line;
+    expect(ending(square).x - ending(square, round).x).toBeGreaterThan(1);
   });
 });

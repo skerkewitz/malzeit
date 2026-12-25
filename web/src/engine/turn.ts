@@ -78,6 +78,13 @@ export const ownPlace = (p: Place, o: Box): Place => turnedPlace(p, middleOf(o),
 /** Where `p`, a place on `o` before that turns, is on the board. */
 export const boardPlace = (p: Place, o: Box): Place => turnedPlace(p, middleOf(o), angleOf(o));
 
+/** What `box`, a part of `o` before that turns, is on the board: a box at the angle of `o`, which turns about its own middle. */
+export function turnedPart(box: Box, o: Box): Box & Turned {
+  const middle = middleOf(box);
+  const { x, y } = boardPlace(middle, o);
+  return withAngle({ ...box, x: box.x + (x - middle.x), y: box.y + (y - middle.y) }, angleOf(o));
+}
+
 /** `o`, changed in its own terms, back at the angle it had: these are turned by `angle` about `about`, where its
  * middle was before the change. So what the change left in place, such as its upper left corner, stays where it was
  * on the board. `box` is its own box, for a type that does not hold all of it. */

@@ -14,6 +14,9 @@ const rect = (more: object = {}) => ({ id: "r", type: "shape", shape: "rect", x:
 const text = (more: object = {}) => ({ id: "t", type: "text", x: 600, y: 300, text: "Accounts", size: 24, color: "#1e1e1e", font: "sans", ...more });
 const get = async (board: Board, id = "r") => (await board.objects()).find((o) => o.id === id) as Placed;
 
+/** An arc in the box from (300, 250) to (500, 450), with the range of a knob, and the same middle as `rect`. */
+const arc = (more: object = {}) => rect({ shape: "arc", y: 250, h: 200, width: 12, ...more });
+
 /** Opens a board with `objects` in the Select tool. */
 async function open(board: Board, ...objects: object[]): Promise<void> {
   await openFile(board, "b.malzeit", JSON.stringify({ malzeit: 20, objects }));
@@ -294,6 +297,15 @@ test.describe("Sizes and handles at an angle", () => {
   });
 });
 
+test("Set the end of an arc at an angle: to straight below its middle", async ({ board }) => {
+  await open(board, arc({ angle: 90, arcStart: 0, arcEnd: 180 }));
+  await select(board, [500, 350]);
+  await board.drag([await onPage(board, [300, 350]), await onPage(board, [330, 420]), await onPage(board, [400, 460])]);
+  expect(await get(board)).toEqual(arc({ angle: 90, arcStart: 0, arcEnd: 90 }));
+  await expect(board.inspector().getByRole("spinbutton", { name: "Arc end", exact: true })).toHaveValue("90");
+  await expect(board.placeField("Angle")).toHaveValue("90");
+});
+
 test.describe("Connectors at an angle", () => {
   test("An arrow at a turned shape: drawn up to the turned outline", async ({ board }) => {
     await open(board, rect({ angle: 45 }), { id: "c", type: "connector", x1: 800, y1: 350, x2: 400, y2: 350, color: "#e03131", width: 2, end: { id: "r", fx: 0.5, fy: 0.5 } });
@@ -301,6 +313,27 @@ test.describe("Connectors at an angle", () => {
     const [x, y] = await onPage(board, [400 + 50 * Math.SQRT2 + 12, 350]);
     await expect.poll(() => board.ink(x, y, 1)).toBeGreaterThan(100);
     expect(await board.ink(...(await onPage(board, [430, 350])), 2)).toBe(0);
+  });
+
+  test("An arrow at an arc at an angle: on the line of the arc, right of it", async ({ board }) => {
+    await open(board, arc(), { id: "c", type: "connector", x1: 800, y1: 350, x2: 400, y2: 250, color: "#e03131", width: 2, end: { id: "r", fx: 0.5, fy: 0 } });
+    await select(board, [500, 350]);
+    await type(board, "Angle", 90);
+    expect(await get(board, "c")).toMatchObject({ x2: expect.closeTo(500, 3), y2: expect.closeTo(350, 3) });
+    // Its open side is at the left now.
+    await board.press("Escape");
+    await expect.poll(async () => board.ink(...(await onPage(board, [300, 350])), 4)).toBe(0);
+  });
+
+  test("@regression A wide flat line at a turned square leaves no gap at the corners of its end", async ({ board }) => {
+    await open(board, rect({ x: 350, w: 100, angle: 45 }), { id: "c", type: "connector", x1: 200, y1: 350, x2: 400, y2: 350, color: "#e03131", width: 16, ends: "flat", end: { id: "r", fx: 0.5, fy: 0.5 } });
+    // The left corner of the square is at 400 - 50 √2, and its sides run from there at 45°.
+    for (const y of [-7, 7]) {
+      for (const before of [6, 3]) {
+        const [px, py] = await onPage(board, [400 - 50 * Math.SQRT2 + 7 - before, 350 + y]);
+        await expect.poll(() => board.ink(px, py, 0), `${y}, ${before} before the side`).toBeGreaterThan(100);
+      }
+    }
   });
 
   test("A copy of a shape at an angle: further along, at the same angle", async ({ board }) => {

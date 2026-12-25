@@ -25,6 +25,8 @@ STEPS = 12
 ROOM_STEPS, MIN_SHARE, MIN_ROOM = 24, 0.1, 24
 """Of the room for text in a polygon: the steps its box is cut at each way, and the least share of the box and the
 least width a place for text has."""
+ARC_START, ARC_END = 225, 135
+"""Where an arc runs that says neither, in degrees from the top, clockwise."""
 SLOPED = ("hexagon", "parallelogram-right", "parallelogram-left", "trapezoid", "trapezoid-down")
 
 
@@ -115,6 +117,51 @@ def _aspect(w: float, h: float) -> float:
     return max(math.floor(w / h * 1000 + 0.5) / 1000, 0.001)
 
 
+def _arc_outline(obj: Object) -> Loop:
+    """The outline of an arc (web/src/engine/arc.ts and shapes.ts): there and back along its line without a fill, else
+    around the pie piece or the ring segment. A full ring goes in to its hole and out again at the same place."""
+    rx, ry = obj["w"] / 2, obj["h"] / 2
+    cx, cy = obj["x"] + rx, obj["y"] + ry
+    begin, end = obj.get("arcStart", ARC_START), obj.get("arcEnd", ARC_END)
+    sweep = (end - begin) % 360 or 360
+    start = math.radians(begin - 90)
+    line = _arc(cx, cy, rx, ry, start, start + math.radians(sweep))
+    if "fill" not in obj:
+        return line if sweep == 360 else line + line[-2:0:-1]
+    hole = obj.get("hole", 0)
+    if hole:
+        return line + _arc(cx, cy, hole * rx, hole * ry, start + math.radians(sweep), start)
+    return line if sweep == 360 else [(cx, cy), *line]
+
+
+def on_form(obj: Object, x: float, y: float) -> Point:
+    """Where an end at (x, y) in the box of `obj` is on its form: there, but for an arc the nearest place of what is
+    drawn of it, of two as near the first (web/src/engine/connectors.ts, onForm)."""
+    if obj.get("type") != "shape" or obj.get("shape") != "arc":
+        return x, y
+    loop = _arc_outline(obj)
+    if _inside((x, y), loop):
+        return x, y
+    rx, ry, hole = obj["w"] / 2, obj["h"] / 2, obj.get("hole", 0) if "fill" in obj else 0
+    if hole and rx and ry:
+        # Out of the hole of a ring halfway into the ring, so that the line stops at the edge it comes to.
+        across, down = (x - obj["x"]) / rx - 1, (y - obj["y"]) / ry - 1
+        begin, to = obj.get("arcStart", ARC_START), math.atan2(down, across)
+        if math.hypot(across, down) <= hole and (math.degrees(to) + 90 - begin) % 360 <= ((obj.get("arcEnd", ARC_END) - begin) % 360 or 360):
+            middle = (1 + hole) / 2
+            return obj["x"] + rx * (1 + middle * math.cos(to)), obj["y"] + ry * (1 + middle * math.sin(to))
+    best, least = loop[0], math.inf
+    for (ax, ay), (bx, by) in zip(loop, loop[1:] + loop[:1]):
+        dx, dy = bx - ax, by - ay
+        length = dx * dx + dy * dy
+        t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / length)) if length else 0
+        near = (ax + t * dx, ay + t * dy)
+        far = math.dist(near, (x, y))
+        if far < least - 1e-9:
+            best, least = near, far
+    return best
+
+
 def outline(obj: Object) -> Loop | None:
     """The outline of an object that connectors can stick to, or None when it is not known."""
     loop = _upright(obj)
@@ -156,6 +203,8 @@ def _upright(obj: Object) -> Loop | None:
         left = _arc(x + shoulder, y + top + shoulder, shoulder, shoulder, math.pi, 1.5 * math.pi)
         right = _arc(x + w - shoulder, y + top + shoulder, shoulder, shoulder, -math.pi / 2, 0)
         return [(x, y + h), *left, *_arc(cx, y + r, r, r, math.pi - meets, 2 * math.pi + meets), *right, (x + w, y + h)]
+    if kind == "arc":
+        return _arc_outline(obj)
     if kind == "polygon":
         return [(x + fx * w, y + fy * h) for fx, fy in obj["corners"]]
     right, bottom = x + w, y + h
@@ -171,8 +220,9 @@ def _upright(obj: Object) -> Loop | None:
 
 
 def outline_width(shape: Object) -> float:
-    """The width of the line around a shape: 0 without an outline, which counts only with a fill or a text (ADR-6J3V3P0S)."""
-    seen = "fill" in shape or (shape.get("text") or "").strip()
+    """The width of the line around a shape: 0 without an outline, which counts only with a fill or a text (ADR-6J3V3P0S),
+    on an arc only with a fill."""
+    seen = "fill" in shape or (shape["shape"] != "arc" and (shape.get("text") or "").strip())
     return 0 if shape.get("outline") == "none" and seen else shape["width"]
 
 
@@ -185,7 +235,7 @@ def text_area(obj: Object) -> Box | None:
     if kind == "rect":
         tl, tr, br, bl = (max(0, r * (1 - math.sqrt(0.5)) - TEXT_MARGIN) for r in _corners(obj))
         left, top, right, bottom = max(tl, bl), max(tl, tr), max(tr, br), max(br, bl)
-    elif kind in ("ellipse", "double-circle"):
+    elif kind in ("ellipse", "arc", "double-circle"):
         gap = least / 12 if kind == "double-circle" else 0
         left = right = (w - (w - 2 * gap) * math.sqrt(0.5)) / 2
         top = bottom = (h - (h - 2 * gap) * math.sqrt(0.5)) / 2
@@ -276,6 +326,24 @@ def _crossing(a: Point, b: Point, loop: Loop) -> float | None:
         if 0 <= t <= 1 and 0 <= u <= 1 and (best is None or t < best):
             best = t
     return best
+
+
+def _way_out(a: Point, b: Point, loop: Loop) -> float | None:
+    """The share of the way from `a`, inside `loop`, to `b` at which it first comes out. Where a full ring goes in to its
+    hole and out again, the way crosses the loop and is still inside."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    step = 1e-3 / (math.hypot(dx, dy) or 1)
+    done = 0.0
+    while done < 1:
+        t = _crossing((a[0] + dx * done, a[1] + dy * done), b, loop)
+        if t is None:
+            return None
+        at = done + t * (1 - done)
+        done = at + step
+        # One that starts on the outline comes out there, also where it goes on through the object.
+        if at < step or not _inside((a[0] + dx * done, a[1] + dy * done), loop):
+            return at
+    return None
 
 
 def crosses(points: Loop, box: Box) -> bool:
@@ -373,7 +441,7 @@ def _end(line: Object, which: str, at: Point, held: dict[str, Object]) -> _End:
 def _exit_distance(p: Point, d: Point, loop: Loop | None) -> float:
     if not loop or not _inside(p, loop):
         return 0
-    t = _crossing(p, (p[0] + d[0] * 1e6, p[1] + d[1] * 1e6), loop)
+    t = _way_out(p, (p[0] + d[0] * 1e6, p[1] + d[1] * 1e6), loop)
     return 0 if t is None else t * 1e6
 
 
@@ -503,7 +571,7 @@ def _leaving_at(points: Loop, loop: Loop) -> Loop:
     """`points` from where they first leave `loop`, if they start inside it."""
     if _inside(points[0], loop):
         for i, (a, b) in enumerate(zip(points, points[1:])):
-            t = _crossing(a, b, loop)
+            t = _way_out(a, b, loop)
             if t is not None:
                 return [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), *points[i + 1 :]]
     return points

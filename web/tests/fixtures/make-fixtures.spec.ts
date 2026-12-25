@@ -411,6 +411,13 @@ test("make the fixtures of this version", async ({ page }) => {
   if (await press(page, "No outline")) await drag(page, [[480, 560], [560, 600]]);
   // And a stroke of the highlighter over its right part, whose tool older versions do not have.
   if (await press(page, "Highlighter")) await drag(page, [[530, 580], [600, 580]]);
+  // And an arc with flat ends, from the range of a knob to the right.
+  await page.keyboard.press("r");
+  if (await press(page, "Arc")) {
+    await press(page, "No fill");
+    await press(page, "Flat ends");
+    await drag(page, [[640, 560], [680, 600]]);
+  }
   await page.keyboard.press("v");
   // From format 20: the image at an angle, and later the polygon and the text that wraps. Only a version that has the
   // field for one of them shows it when that is selected.

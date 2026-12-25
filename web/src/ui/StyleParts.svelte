@@ -7,7 +7,7 @@
   import Button from "./Button.svelte";
   import { describeDifference, type ShownValue } from "./copiedStyle";
   import { swatchLook, swatchOf } from "./styleLists";
-  import { bands, overviewMap } from "./overBoard.svelte";
+  import { bands, overviewMap, searchPanel } from "./overBoard.svelte";
   import { coversPage } from "./Popup.svelte";
   import { followDrawn, popoverPlace, sameRect, type Size } from "./placement";
 
@@ -26,7 +26,7 @@
     return (engine.styleChanges(ids)?.changes ?? []).map(describeDifference);
   });
   let ticked = $derived(rows.map((r) => r.name).filter((name) => !left.includes(name)));
-  let at = $derived(box && popoverPlace(box, { w: WIDTH, h: height }, area, bands, box.y + box.h, overviewMap.at));
+  let at = $derived(box && popoverPlace(box, { w: WIDTH, h: height }, area, bands, box.y + box.h, overviewMap.at, searchPanel.at));
 
   $effect(() =>
     followDrawn(engine, () => {

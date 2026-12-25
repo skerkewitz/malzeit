@@ -349,3 +349,10 @@ A PNG and an SVG SHALL show a rotated object as the board does. The exported are
 #### Scenario: Export a label that runs upwards
 - **WHEN** a text at 270° is exported as SVG
 - **THEN** the SVG shows it running upwards, higher than wide
+
+### Requirement: Arcs and flat ends in an export
+A PNG and an SVG SHALL show arcs and flat ends as the board does, and their area SHALL hold all that is drawn of an arc.
+
+#### Scenario: A gauge in an SVG
+- **WHEN** the user exports an arc without a fill and with flat ends as SVG
+- **THEN** it holds an open line without a fill and with flat ends

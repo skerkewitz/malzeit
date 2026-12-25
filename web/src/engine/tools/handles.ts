@@ -1,5 +1,6 @@
 // How the selection shows and where its handles are (selection spec). Sizes are in screen
 // pixels, starting values for the owner's test (design of add-selection).
+import { endOf, placeAt, startOf } from "../arc";
 import { connectorTexts, inBox } from "../connectorText";
 import { connectorGeometry, controlPoints, elbowHandles, segmentHandles, type ElbowHandle, type SegmentHandle } from "../connectorPath";
 import { outlinesIn } from "../connectors";
@@ -16,7 +17,7 @@ import type { Point } from "./tool";
 export const SELECTION_COLOR = "#1971c2";
 /** Gap between an object and its frame. */
 export const FRAME_GAP = 4;
-/** The same for a single polygon, so that the handles of its frame are clear of those on its corners. */
+/** The same for a single polygon or arc, so that the handles of its frame are clear of those on its outline. */
 const POLYGON_GAP = 12;
 export const HANDLE_SIZE = 8;
 /** How many screen pixels further out the handle under the pointer reaches. */
@@ -128,9 +129,32 @@ export function polygonHandles(o: ShapeObject, zoom: number): { corners: Point[]
   return { corners, sides: corners.length < MAX_CORNERS ? sides : [] };
 }
 
+/** The least side of an arc, in screen pixels, that has handles at its ends: on a smaller one they would leave no
+ * place to take it and move it. */
+const MIN_ARC = 4 * HANDLE_REACH;
+
+export type ArcEnd = "arcStart" | "arcEnd";
+
+/** The selected arc when it is the only selected object and not locked, else null. */
+export function singleArc(objects: BoardObject[], selection: ReadonlySet<string>): ShapeObject | null {
+  if (selection.size !== 1) return null;
+  const only = objects.find((o) => selection.has(o.id));
+  return only?.type === "shape" && only.shape === "arc" && !new Groups(objects).locked(only.id) ? only : null;
+}
+
+/** The handles of an arc besides those of its frame, on the board: where it starts and ends, on its ellipse. On a full ring they lie
+ * on each other, and the end is on top; none on one that is too small. */
+export function arcHandles(o: ShapeObject, zoom: number): (Point & { which: ArcEnd })[] {
+  if (Math.min(o.w, o.h) * zoom < MIN_ARC) return [];
+  return [
+    { ...boardPlace(placeAt(o, startOf(o)), o), which: "arcStart" },
+    { ...boardPlace(placeAt(o, endOf(o)), o), which: "arcEnd" },
+  ];
+}
+
 /** The gap between what is selected and its frame, in screen pixels. */
 export function frameGap(objects: BoardObject[], selection: ReadonlySet<string>): number {
-  return singlePolygon(objects, selection) ? POLYGON_GAP : FRAME_GAP;
+  return singlePolygon(objects, selection) || singleArc(objects, selection) ? POLYGON_GAP : FRAME_GAP;
 }
 
 /** `box` widened by `gap` screen pixels on every side. */
@@ -299,6 +323,8 @@ export function drawSelection(
       for (const p of sides) addsHandle(boardPlace(p, polygon));
       for (const p of corners) pointHandle(boardPlace(p, polygon));
     }
+    const arc = singleArc(objects, selection);
+    if (arc) arcHandles(arc, zoom).forEach(pointHandle);
   }
   ctx.restore();
 }

@@ -5,6 +5,7 @@ import type { Writing } from "../connectorText";
 import type { KindName } from "../kindNames";
 import type { Painter } from "../painter";
 import type { PlacedText } from "../richText";
+import type { ReadText, SearchPlace, TypedLines } from "../search";
 import type { Measure } from "../text";
 import type { Arranged, BoardObject } from "../types";
 import type { Raw } from "./checks";
@@ -19,6 +20,9 @@ export interface ObjectDefinition<T extends BoardObject> {
   ownBox?(o: T, measure: Measure): Box;
   /** Points along its drawn shape, as a flat list x0, y0, x1, y1, ... */
   outline(o: T, measure: Measure): number[];
+  /** The same for the whole form it is only a part of, which has to lie in a selection box or a lasso; left out
+   * where that is its outline. */
+  whole?(o: T, measure: Measure): number[];
   /** How far (px, py) is from its drawn centre line; 0 inside what is filled. */
   distance(o: T, px: number, py: number, measure: Measure): number;
   /** Half the width of its line, which counts as touching it too. */
@@ -49,4 +53,9 @@ export interface ObjectDefinition<T extends BoardObject> {
   name(o: T): KindName;
   /** What a copy of it is as plain text, or empty (clipboard spec). */
   words(o: T): string;
+  /** Its texts as one reads them, which the search goes through (board-search spec). */
+  reads(o: T): ReadText[];
+  /** Its text at `place` as the board shows it, or null while it shows none there; a screen pixel is `pixel` canvas units.
+   * Left out for types whose texts the board does not set itself. */
+  laid?(o: T, measure: Measure, place: SearchPlace, pixel: number): PlacedText | TypedLines | null;
 }

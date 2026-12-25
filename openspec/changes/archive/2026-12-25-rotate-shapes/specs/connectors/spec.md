@@ -16,3 +16,7 @@ most; halfway between two, left or right.
 #### Scenario: An arrow at a turned shape
 - **WHEN** an arrow ends at a rectangle and the user turns that by 45°
 - **THEN** the arrow is drawn up to the turned outline
+
+#### Scenario: An arrow at an arc at an angle
+- **WHEN** an arrow sticks to the top of an arc that is open at the bottom, and the user turns the arc by 90°
+- **THEN** the arrow ends at the right of it, on the line of the arc

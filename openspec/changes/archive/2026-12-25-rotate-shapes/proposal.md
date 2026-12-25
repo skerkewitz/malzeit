@@ -31,6 +31,7 @@ None.
 - `inspector`: the angle of shapes and texts, and H of a text on its side.
 - `copy-style`, `shapes-to-mermaid`: they leave the angle out.
 - `quick-bar`: room for the handle of a shape.
+- `board-search`: the marks of a hit at an angle.
 - `board-files`, `board-export`, `room-agent`: the angle in a file, an export and the tool.
 
 ## Impact

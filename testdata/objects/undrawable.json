@@ -74,5 +74,12 @@
   {"name": "A polygon with two corners", "object": {"id": "o", "type": "shape", "shape": "polygon", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "corners": [[0, 0], [1, 1]]}},
   {"name": "A corner outside the box", "object": {"id": "o", "type": "shape", "shape": "polygon", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "corners": [[0.5, -0.1], [1, 1], [0, 1]]}},
   {"name": "A corner of three numbers", "object": {"id": "o", "type": "shape", "shape": "polygon", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "corners": [[0.5, 0, 0], [1, 1], [0, 1]]}},
-  {"name": "Corners as a flat list", "object": {"id": "o", "type": "shape", "shape": "polygon", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "corners": [0.5, 0, 1, 1, 0, 1]}}
+  {"name": "Corners as a flat list", "object": {"id": "o", "type": "shape", "shape": "polygon", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "corners": [0.5, 0, 1, 1, 0, 1]}},
+  {"name": "An arc that starts at 360", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "arcStart": 360}},
+  {"name": "An arc that ends below 0", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "arcEnd": -90}},
+  {"name": "An arc with an angle as a word", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "arcStart": "90"}},
+  {"name": "An arc that is all hole", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "hole": 1}},
+  {"name": "An arc with a hole below nothing", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "hole": -0.1}},
+  {"name": "A line with square ends", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1971c2", "width": 3, "ends": "square"}},
+  {"name": "An arc with square ends", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "ends": "square"}}
 ]

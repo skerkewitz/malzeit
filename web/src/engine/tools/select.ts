@@ -20,6 +20,7 @@ import { canRotate, pivotOf } from "../rotate";
 import { grown } from "../shapes";
 import { textWidthOf, withTextWidth } from "../textObject";
 import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, withGridAround, type Guide, type SnapTargets } from "../snap";
+import { degreesAt, onClock, rearced } from "../arc";
 import { boundsOf, insideBox, insideLoop, keptInPlace, ownBox, pointInLoop, scalingAbout, type Box } from "../transform";
 import { angleOf, boardPlace, isAskew, isSideways, middleOf, normalAngle, ownPlace, turnedAgain, turnedPlace, turnedPoints } from "../turn";
 import type { BoardObject, ConnectorObject, FrameObject, ShapeObject, TextObject, TextPlace } from "../types";
@@ -27,11 +28,13 @@ import { cornerCursor, Cropping, sideCursor, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
 import { dotAt, dotSource, drawPlace, drawPoints, endingAt, endingHints, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
 import { ERASER_REACH } from "./eraser";
-import { connectorHandles, cornersOf, drawAngle, END_REACH, drawHighlight, drawNewCorner, endHandles, frameCorners, HANDLE_REACH, MIN_SIZE, polygonHandles, ROTATE_REACH, rotateHandle, selectedObjects, selectionBox, selectionFrame, singleLine, singlePolygon, textSides, type Frame, type TextSide } from "./handles";
+import { arcHandles, type ArcEnd, connectorHandles, cornersOf, drawAngle, END_REACH, drawHighlight, drawNewCorner, endHandles, frameCorners, HANDLE_REACH, MIN_SIZE, polygonHandles, ROTATE_REACH, rotateHandle, selectedObjects, selectionBox, selectionFrame, singleArc, singleLine, singlePolygon, textSides, type Frame, type TextSide } from "./handles";
 import { snapHints, type KeyHint } from "./keyHints";
 import { LOCKED, NEW_CORNER, ROTATE, SELECT_LESS, SELECT_MORE, SLIDE_TEXT } from "./pointers";
 import { NONE_HELD, placesFreely, type Held, type HeldKeys, type Point, type TextTarget, type Tool, type ToolContext } from "./tool";
 
+/** With Shift an end of an arc goes in steps of so many degrees, else in whole ones. */
+const ARC_STEP = 15;
 /** Presses and releases closer than this many screen pixels are clicks. */
 export const CLICK_DISTANCE = 3;
 /** With Shift the selection is rotated in steps of so many degrees. */
@@ -73,6 +76,8 @@ type Drag =
   /** The corner `index` of the polygon through `points`, which is `original` or `original` with the
    * corner just added, all in its terms before it turns; nothing changes until the pointer has `moved` past a click. */
   | { kind: "corner"; start: Point; original: ShapeObject; points: Point[]; index: number; adds: boolean; moved: boolean; targets: SnapTargets }
+  /** The start or the end of an arc, turned about its middle; its angles count from its own top. */
+  | { kind: "arc"; start: Point; original: ShapeObject; which: ArcEnd; moved: boolean }
   /** The text on a connector's line, slid along it; `at` is where its middle was (connector-text
    * spec, "Slide the text along the line"). */
   | { kind: "label"; start: Point; original: ConnectorObject; at: Point }
@@ -98,6 +103,11 @@ type Press =
   /** Only picks the arrow: its line is reshaped once it is selected. */
   | { kind: "select"; unit: ReadonlySet<string> }
   | { kind: "empty" };
+
+/** The handle nearest to a press, of two as near the first; null when none is within reach. */
+function nearestIn<T>(handles: readonly T[], distance: (h: T) => number): T | null {
+  return handles.reduce<T | null>((best, h) => (distance(h) <= HANDLE_REACH && (!best || distance(h) < distance(best)) ? h : best), null);
+}
 
 export class SelectTool implements Tool {
   readonly readsKeys = true;
@@ -282,6 +292,13 @@ export class SelectTool implements Tool {
         drag.moved = true;
         this.cornerTo(p);
         return;
+      case "arc": {
+        if (!drag.moved && this.distance(drag.start, p) < CLICK_DISTANCE) return;
+        drag.moved = true;
+        const step = e.shiftKey ? ARC_STEP : 1;
+        this.put([rearced(drag.original, { [drag.which]: onClock(Math.round(degreesAt(drag.original, ownPlace(p, drag.original)) / step) * step) })]);
+        return;
+      }
       case "label":
         this.put([withTextAt(drag.original, { x: drag.at.x + p.x - drag.start.x, y: drag.at.y + p.y - drag.start.y }, this.freely ? 0 : MIDDLE_REACH / this.ctx.view().zoom)], false);
         return;
@@ -343,6 +360,7 @@ export class SelectTool implements Tool {
       case "end":
       case "point":
       case "corner":
+      case "arc":
       case "label":
       case "side":
         this.recordChanges([drag.original]);
@@ -391,7 +409,7 @@ export class SelectTool implements Tool {
     this.held = [];
     if (drag.kind === "dot") this.connecting.cancel();
     else if (drag.kind === "move" || drag.kind === "resize" || drag.kind === "rotate") this.restore(drag.originals);
-    else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "corner" || drag.kind === "label" || drag.kind === "side" || drag.kind === "picture") this.restore([drag.original]);
+    else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "corner" || drag.kind === "arc" || drag.kind === "label" || drag.kind === "side" || drag.kind === "picture") this.restore([drag.original]);
     this.ctx.previewChanged();
   }
 
@@ -490,6 +508,8 @@ export class SelectTool implements Tool {
       case "corner":
         if (drag.kind === "side" && isAskew(angleOf(drag.original))) return [];
         return drag.moved ? snapHints(drag.targets, at) : [];
+      case "arc":
+        return [{ keys: ["shift"], does: "steps of 15°" }];
       case "end":
         return drag.moved ? endingHints(this.ctx, at, () => this.ctx.snapTargets(new Set())) : [];
       case "dot":
@@ -604,6 +624,8 @@ export class SelectTool implements Tool {
       case "point":
       case "corner":
         return going ? "grabbing" : drag.adds ? NEW_CORNER : "grab";
+      case "arc":
+        return going ? "grabbing" : "grab";
       case "label":
         return SLIDE_TEXT;
       default:
@@ -638,6 +660,10 @@ export class SelectTool implements Tool {
       const onBoard = (at: Point) => boardPlace(at, polygon);
       const corner = corners[drag.index];
       return drag.adds && polygon === drag.original ? nearest(sides.map(onBoard)) : corner ? onBoard(corner) : null;
+    }
+    if (drag.kind === "arc") {
+      const arc = singleArc(board.objects, selection);
+      return (arc && arcHandles(arc, zoom).find((h) => h.which === drag.which)) ?? null;
     }
     const line = singleLine(board.objects, selection);
     if (!line) return null;
@@ -949,6 +975,10 @@ export class SelectTool implements Tool {
     const polygon = singlePolygon(board.objects, selection);
     const corner = polygon && this.cornerDrag(p, polygon);
     if (corner) return corner;
+    const arc = singleArc(board.objects, selection);
+    // The one drawn on top first.
+    const end = arc && nearestIn(arcHandles(arc, zoom).reverse(), (h) => this.distance(p, h));
+    if (arc && end) return { kind: "arc", start: p, original: arc, which: end.which, moved: false };
     if (canRotate(board.objects, selection) && this.distance(p, rotateHandle(frame, zoom)) <= ROTATE_REACH) {
       const originals = this.originalsOf(selection);
       return { kind: "rotate", start: p, about: pivotOf(originals, measure), originals, frame, by: 0, moved: false };
@@ -1066,7 +1096,7 @@ export class SelectTool implements Tool {
   private cornerDrag(p: Point, polygon: ShapeObject): Drag | null {
     const { corners, sides } = polygonHandles(polygon, this.ctx.view().zoom);
     const q = ownPlace(p, polygon);
-    const at = <T extends Point>(handles: T[]): T | null => handles.reduce<T | null>((best, h) => (this.distance(q, h) <= HANDLE_REACH && (!best || this.distance(q, h) < this.distance(q, best)) ? h : best), null);
+    const at = <T extends Point>(handles: T[]) => nearestIn(handles, (h) => this.distance(q, h));
     const targets = this.targetsFor([polygon]);
     const corner = at(corners);
     if (corner) return { kind: "corner", start: p, original: polygon, points: corners, index: corners.indexOf(corner), adds: false, moved: false, targets };

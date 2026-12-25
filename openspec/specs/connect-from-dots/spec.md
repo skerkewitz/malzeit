@@ -178,3 +178,11 @@ direction of the dot, and so SHALL Same again at the end of an arrow have the an
 #### Scenario: Another shape after one at an angle
 - **WHEN** the user drags an arrow from a connect dot of a rectangle at 90° to the empty board and picks the ellipse
 - **THEN** the ellipse is upright
+
+### Requirement: Dots of an arc
+The dots of an arc SHALL be at the sides of its box, and an arrow drawn from one SHALL start at the nearest place of what is
+drawn of the arc.
+
+#### Scenario: An arrow from the open side
+- **WHEN** the user drags an arrow from the lower dot of an arc that is open at the bottom
+- **THEN** the arrow starts at an end of the arc

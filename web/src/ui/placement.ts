@@ -76,17 +76,35 @@ export function hintSpace(width: number, area: Size, map: Rect | null): number {
   return map && (area.w + width) / 2 + MARGIN > map.x ? area.h - map.y + MARGIN : 60;
 }
 
+/** Where the free board starts from the top for what is `w` wide at `x`: below the panel of the search `panel`, where that is above it. */
+const topAt = (x: number, w: number, bands: Bands, panel: Rect | null): number => (panel && x < panel.x + panel.w + MARGIN && x + w + MARGIN > panel.x ? Math.max(bands.top, panel.y + panel.h + MARGIN) : bands.top);
+
 /** The quick bar's place: centred above the selection, below it when there is no room above,
- * inside the area and off the overview map. `below` says which it took. */
-export function barPlace(box: Rect, bar: Size, area: Size, bands: Bands, gap = GAP, map: Rect | null = null): Point & { below: boolean } {
+ * inside the area and off the overview map and the panel of the search. `below` says which it took. */
+export function barPlace(box: Rect, bar: Size, area: Size, bands: Bands, gap = GAP, map: Rect | null = null, panel: Rect | null = null): Point & { below: boolean } {
+  const x = clamp(box.x + box.w / 2 - bar.w / 2, MARGIN, area.w - bar.w - MARGIN);
+  const top = topAt(x, bar.w, bands, panel);
   let y = box.y - gap - bar.h;
   let below = false;
-  if (y < bands.top) {
+  if (y < top) {
     y = box.y + box.h + gap;
     below = true;
   }
-  const x = clamp(box.x + box.w / 2 - bar.w / 2, MARGIN, area.w - bar.w - MARGIN);
-  return { ...offMap({ x, y: clamp(y, bands.top, area.h - bands.bottom - bar.h) }, bar, map, bands.top, "left"), below };
+  return { ...offMap({ x, y: clamp(y, top, area.h - bands.bottom - bar.h) }, bar, map, bands.top, "left"), below };
+}
+
+/** The width of the panel of the search, and its height. */
+export const FIND_SIZE: Size = { w: 300, h: 36 };
+
+/** The place of the panel of the search: below the menu at the top left, or below the toolbar on its second line, and below the
+ * tool option bar, `row` wide and high and centred under `middle`, where that reaches so far to the left
+ * (page-layout spec, "Where the search panel is"). `second` is how far down the second line is, 0 without one. */
+export function findPlace(area: Size, second: number, middle: number, row: Size): Rect {
+  const w = Math.min(FIND_SIZE.w, area.w - 2 * TOP_EDGE);
+  const top = ROW_TOP + second;
+  const left = clamp(middle - row.w / 2, TOP_EDGE, area.w - TOP_EDGE - row.w);
+  const under = row.h > 0 && left < TOP_EDGE + w + TOP_GAP;
+  return { x: TOP_EDGE, y: under ? top + row.h + TOP_GAP : top + 2, w, h: FIND_SIZE.h };
 }
 
 /** The space between two controls at the top, and from there to the board's sides. */
@@ -162,9 +180,10 @@ function clearSpace(size: Size, area: Size, top: number, taken: Rect[], first: n
 
 /** A popover's place beside the selection: to the right if there is room, else to the left,
  * else below `under` (the lower edge of the selection, or of the quick bar when that is below
- * the selection); and off the overview map. */
-export function popoverPlace(box: Rect, pop: Size, area: Size, bands: Bands, under: number, map: Rect | null = null): Point {
-  return offMap(besidePlace(box, pop, area, bands, under), pop, map, bands.top, "above");
+ * the selection); and off the overview map and the panel of the search. */
+export function popoverPlace(box: Rect, pop: Size, area: Size, bands: Bands, under: number, map: Rect | null = null, panel: Rect | null = null): Point {
+  const at = besidePlace(box, pop, area, bands, under);
+  return offMap({ x: at.x, y: Math.max(at.y, clamp(at.y, topAt(at.x, pop.w, bands, panel), area.h - pop.h - MARGIN)) }, pop, map, bands.top, "above");
 }
 
 function besidePlace(box: Rect, pop: Size, area: Size, bands: Bands, under: number): Point {
