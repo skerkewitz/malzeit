@@ -1,10 +1,11 @@
 # What malzeit is missing
 
 malzeit was meant as a hybrid of Miro, Figma and an endless-canvas sketch tool. This page
-compares version 0.2.0 (December 2026) with Miro, Figma (FigJam for whiteboarding, Figma Design
+compares malzeit as it is on `develop` after 0.13.1 (December 2026) with Miro, Figma (FigJam for whiteboarding, Figma Design
 for UI design) and Excalidraw, the closest browser-based sketch tool, and says which of the
-missing features malzeit should get and when. The plan that follows from it is the second
-version in `docs/vision.md`.
+missing features malzeit should get and when. The second version in `docs/vision.md` is the plan
+that followed from its first edition. "Other tools" below looks at draw.io, Microsoft Whiteboard and the whiteboards that
+lists of Miro alternatives name.
 
 ## Comparison
 
@@ -31,8 +32,8 @@ certain.
 | Eraser | Yes | Yes | Yes | Yes, whole objects |
 | Keys that change the present action, shown while it goes on | Not known | Not known | Yes, a line of hints | Yes: a line at the bottom centre with only the keys that do something then, the held one highlighted; can be switched off |
 | An overview of all keys | Yes | Yes | Yes, with `?` | Yes, with `?` or in the menu; it lists the keys of the mind map and source editors too |
-| Mermaid | Through apps or AI | Through plugins | One-way conversion into shapes | **Live block, source stays editable** |
-| Sticky notes | Yes | Yes | No real notes | Yes, with Markdown: bold, italic, strikethrough, code, code blocks, tables, headings, lists and checklists, and keys for bold, italic and the next list item while writing |
+| Mermaid | Through apps or AI | Through plugins | Five types become shapes (flowchart, sequence, class, state, entity relationship), the others an image | **Live block, source stays editable** |
+| Sticky notes | Yes | Yes | Yes | Yes, with Markdown: bold, italic, strikethrough, code, code blocks, tables, headings, lists and checklists, and keys for bold, italic and the next list item while writing |
 | Pasted pictures | Yes | Yes | Yes | Yes: Fill, Fit and Crop, cropped on the board |
 | Embeds (video, web pages, PDF) | Yes | Some | Some | No |
 
@@ -46,6 +47,7 @@ certain.
 | Moving with the arrow keys | Yes, further with Shift | Yes, by 1 and with Shift by 10; both can be changed | Not known | Yes: by 1 and with Shift by 10, without snapping; the steps cannot be changed |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
 | Search on the board | Yes | Yes | Yes | No |
+| Overview map | Yes | Not known | Yes | No |
 | Selection, undo, copy and paste | Yes | Yes | Yes | Yes, with per-person undo in rooms, and a command that selects everything connected to the selection |
 
 ### Working together
@@ -60,7 +62,7 @@ certain.
 | Showing only the board, without controls | Not known | Not known | Yes, zen mode and view mode | Yes: Zen Mode, one key, read-only for the person who switches it on |
 | Presentation from frames | Yes | Separate product | Paid plan | No |
 | Version history | Yes | Yes | Paid plan | Files only; undo lasts for the page visit |
-| AI | A lot | Yes | Text to diagram | None built in; a coding agent can join a room (0.11.0) |
+| AI | A lot | Yes; coding agents read and write boards | Text to diagram; coding agents edit saved boards in the paid plan | None built in; a coding agent can join a room (0.11.0) |
 
 ### Files and running it
 
@@ -81,6 +83,54 @@ certain.
 | Clickable prototypes | Basic | Yes | No | No |
 | Hand-off to developers (measurements, CSS) | No | Yes | No | No |
 
+## Other tools
+
+Read on 2026-12-25 from the makers' pages, or from the source a link names. None of the tools was
+tried. "Not found" means that the pages read do not mention it, so the tool may still have it.
+
+### The closest ones
+
+Excalidraw is the closest in what it is for. draw.io can be self-hosted too, and Microsoft Whiteboard
+is already there in many Teams calls.
+
+| | malzeit | Excalidraw | draw.io | Microsoft Whiteboard |
+|---|---|---|---|---|
+| Drawing together on a server of one's own | Yes, from one zip | [Needs a second server](https://plus.excalidraw.com/docs/sdk/development), for collaboration | [No](https://github.com/jgraph/drawio); together only through [Google Drive, OneDrive or Confluence](https://www.drawio.com/features) | No, only in Microsoft's cloud |
+| Starting in a call | Somebody runs the server, the others open a link | Open the website | Open the website, or a desktop app | [In the Teams meeting](https://support.microsoft.com/en-us/whiteboard/use-whiteboard-in-a-teams-meeting) |
+| Rough strokes become shapes | Yes | Not found | Not found | [Yes](https://support.microsoft.com/en-us/topic/43bd83c0-4a0f-498b-824c-3c5bb480d787) |
+| Mermaid | A block with its source, or converted to shapes | [Five types become shapes](https://plus.excalidraw.com/docs/mermaid-to-excalidraw/supported-diagrams), the others an image | [Shapes that keep their source](https://www.drawio.com/blog/mermaid-diagrams); drawing them again from it resets the layout | Not found |
+| Libraries | No | Public ones and one's own | UML, BPMN, network, cloud and more | Templates |
+| Coding agents | Join the room | [Edit saved boards in the paid plan](https://github.com/excalidraw/excalidraw) | [Create diagrams](https://github.com/jgraph/drawio-mcp) | Not found |
+| Where boards are kept | In files and the browser; a room is temporary | In the browser and files; in the cloud with the paid plan | In files or one's own cloud drive | [In OneDrive](https://learn.microsoft.com/en-us/microsoft-365/whiteboard/manage-data-organizations) |
+
+- Excalidraw is ahead in search, libraries, the overview map and the laser pointer. malzeit is
+  ahead in shape recognition, Markdown, Mermaid as a block, and drawing together on one's own server.
+- draw.io suits diagrams that are kept and maintained. Its Mermaid support is about as good as malzeit's.
+- Microsoft Whiteboard is [on by default](https://learn.microsoft.com/en-us/microsoft-365/whiteboard/manage-whiteboard-access-organizations)
+  for companies with Microsoft 365, so starting it takes less than starting malzeit. Its apps for
+  Windows, iOS and Android were announced to
+  [retire on 2026-10-16](https://support.microsoft.com/en-us/whiteboard/retirement-standalone-microsoft-whiteboard-apps);
+  the web version and the one in Teams stay.
+
+### Whiteboards from lists of Miro alternatives
+
+These run in their maker's cloud. Only Boardmix was found to offer an installation at the customer's.
+
+| Tool | Better than malzeit at | Free plan |
+|---|---|---|
+| [FigJam](https://www.figma.com/figjam/) | Voting, timer, stamps, comments, over 300 templates, AI that sorts notes | [3 files](https://www.g2.com/products/fig-jam/pricing), says G2 |
+| [Whimsical](https://whimsical.com/wireframes) | Wireframe pieces, icons, documents | [50 objects a month](https://whimsical.com/pricing) |
+| [Mural](https://mural.co/features) | Workshops: anonymous voting, timer, hiding what each person writes | [3 boards that can be edited](https://mural.co/pricing) |
+| Lucidchart | Large formal diagrams, diagrams linked to data, [Mermaid in both directions](https://community.lucid.co/community-news-and-announcements-9/new-capabilities-for-the-lucid-mcp-server-generate-mermaid-diagrams-timelines-and-more-14121) through its agent interface | [3 documents of 75 shapes](https://www.capterra.com/p/146136/Lucidchart/), says Capterra |
+| [Boardmix](https://boardmix.com/pricing/) | Import from Miro, AI, boards kept on a server; installed at the customer's [on request](https://boardmix.com/articles/miro-enterprise-on-premise/) | 3 boards of 100 objects |
+| [WorkCanvas](https://workcanvas.com/pricing) | Comments, presentation mode, video calls in the paid plan | 3 boards |
+
+MindNode, which such lists also name, makes mind maps on Apple devices and is no whiteboard.
+
+Coding agents can also work with FigJam, Whimsical, Mural and Lucidchart, so malzeit is not alone in
+that. In malzeit the agent is a person in the room: everybody sees it draw, and its undo takes
+back only its own changes.
+
 ## What malzeit should get
 
 **Next** is the second version. **Later** is wanted, after it. **Unclear** needs an idea of how
@@ -96,11 +146,11 @@ Nothing is left: everything planned for the second version is built.
 |---|---|
 | Libraries | Shape libraries with wireframe pieces (window, button, input), BPMN and architecture shapes. Could be a killer feature. One mechanism covers all of them, so BPMN does not go into the core. It needs the shapes and grouping of the second version, which are built. |
 | Formatted text | Markdown in sticky notes, shapes, texts and on connectors is built, with a switch per object between Markdown and plain text, on a text layout of its own (ADR-6HVXRQRS), with code blocks whose long lines wrap or are cut off (ADR-6HZZ24D6), in colours for Gosu, Java, SQL, JSON, JavaScript and TypeScript (ADR-6J02G2WY), with tables as on GitHub (ADR-6J02JGMT), with Ctrl+B, Ctrl+I and Enter in lists to help while writing (ADR-6HVZZK1N). Links open on Ctrl+click, for `http`, `https` and `mailto` addresses only (ADR-6HWPPGJK). A shape's text is centred or aligned left (ADR-6HWXVPPZ). Ctrl+click also ticks a box of a checklist, in notes, shapes, texts (ADR-6HXAY505) and the texts of connectors (ADR-6J37YK5G) alike, and two people can tick different boxes at once (ADR-6HX080GS). Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. |
-| Search | Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one. |
+| Search | Planned for 0.14.0 (issue #83). Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one. |
 | Comments | Would be nice. People in a call can talk, and a sticky note does much of the job, so it is not urgent. How it should work is open. |
 | Voting, timer, stamps | Nice to have. |
 | Drawing with touch | Fingers pan and zoom, and phones and tablets show a page for looking only (ADR-6J0Z7ER7). Drawing with a pen on a tablet, selecting with a finger and tapping links are left (issue #86). Owners of a tablet will rate it higher. |
-| Overview map | A small map of the whole board in a corner, showing where the view is, to jump across a large board. Came up while trying the interface prototypes. |
+| Overview map | Planned for 0.14.0 (issue #87). A small map of the whole board in a corner, showing where the view is, to jump across a large board. Came up while trying the interface prototypes. |
 | Presentation mode | Came up again while trying the interface prototypes: step through parts of the board full screen. Probably built on frames, which are there now (issue #407). Zen Mode, which hides the controls and makes the board read-only, is built (ADR-6J3F3EKB). |
 | Customisable toolbar | Choosing which tools the toolbar shows and in what order. Came up while trying the interface prototypes; `docs/ui-philosophy.md` says where controls go meanwhile. |
 
@@ -110,7 +160,7 @@ Nothing is left: everything planned for the second version is built.
 |---|---|
 | Shape recognition | Works for lines, arrows, lines with corners, rectangles and ellipses, but not yet for the newer shapes (diamond, cylinder, cloud, rounded box). It can learn them later (issue #94). |
 | Mermaid | All diagram types work and the source stays editable, in an editor with line numbers and colours, which a click on a part of the diagram takes to its place in the source, and which suggests keywords, arrows and names, though nothing inside a diagram that stands in another one. A whole diagram takes one of three looks (ADR-6J002XBZ); a single part is coloured with style lines in the source, for which there are no controls outside mind maps. Mind maps are edited on the board, node by node. Text is the quicker way for most other types; #95 lists those that may get such an editor later. A flowchart gets none: Convert to shapes adds it as shapes and connectors beside the diagram, edited like everything else on the board (ADR-6HYGENM0); Convert to Mermaid makes a flowchart of any shapes and connectors (ADR-6HYGAVFX); neither has an editor of its own (ADR-6HX9EB3K). |
-| AI | A coding agent joins a room through a command-line tool, reads the board and draws on it, in frames too, which it moves with what they hold (ADR-6J13PW9N); malzeit holds no AI, which would need an outside service (ADR-6HYG7N48). It sees a picture of the board while somebody has the room open in a browser (ADR-6HZYZN9P), and without one an estimate of how large texts are and warnings of what probably looks wrong (ADR-6J145SFH), but not what is selected, and is asked in its own window, not on the board. |
+| AI | A coding agent joins a room through a command-line tool, reads the board and draws on it, in frames too, which it moves with what they hold (ADR-6J13PW9N); malzeit holds no AI, which would need an outside service (ADR-6HYG7N48). It sees a picture of the board while somebody has the room open in a browser (ADR-6HZYZN9P), and without one an estimate of how large texts are and warnings of what probably looks wrong (ADR-6J145SFH), but not what is selected, which is planned for 0.14.0 (issue #285). It is asked in its own window, not on the board. |
 
 ### Unclear
 
@@ -124,6 +174,8 @@ Nothing is left: everything planned for the second version is built.
 | Feature | Why |
 |---|---|
 | Several versions of a board | Out of scope. |
+| Asking the coding agent from the board | The agent runs on one person's machine with that person's rights, and a room has no accounts. If text on the board counted as an instruction, everyone with the link could tell the agent what to do (issue #284). |
+| Integrations with Jira and the like | Not what malzeit's users need. A way to add plugins may be worth a thought much later. |
 | Pen tool for Bezier paths, boolean operations | Curves come with connectors and shapes, and polygons have straight sides; a Bezier pen is slow with a mouse. |
 | Clickable prototypes | malzeit is a quick tool for sketching ideas, brainstorming and explaining things to colleagues. People who design user interfaces for a living use Figma. |
 | Hand-off to developers | Rather a job for AI, and probably not malzeit's. |
