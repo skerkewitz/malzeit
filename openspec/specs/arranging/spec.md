@@ -11,9 +11,9 @@ on top of it.
 ### Requirement: Group and ungroup
 Ctrl+G (Command for Ctrl on macOS, here and below) and Group SHALL make one group of the selected
 objects and groups, when there are at least two, not counting frames (see "Frames are not grouped"); groups
-inside it SHALL stay groups. Ctrl+Shift+G and Ungroup SHALL take each selected group apart into what it was made of, leaving the groups
-inside it. Neither SHALL change how the board looks or what is selected. A group of which only one
-object is left SHALL count as that object alone.
+inside it SHALL stay groups. Ctrl+Shift+G and Ungroup SHALL take each selected group apart into what it was
+made of. Neither SHALL change what is selected or, but for "Ungroup a faded group", how the board looks. A group
+of which only one object is left SHALL count as that object alone.
 
 #### Scenario: Group two objects
 - **WHEN** a rectangle and a note are selected, the user presses Ctrl+G, clicks on empty space and then clicks the note
@@ -139,3 +139,11 @@ SHALL be grouped, and the notice SHALL say why. The selection SHALL stay as it i
 #### Scenario: Nothing to group but frames
 - **WHEN** the user presses Ctrl+G with a frame and a note selected, and then with two frames
 - **THEN** nothing is grouped, and a notice says both times that frames cannot be grouped
+
+### Requirement: Ungroup a faded group
+Ungroup SHALL multiply the opacity of the group (see `object-opacity`) into that of each object and group it was made of. As they
+then fade one by one, they can show through each other.
+
+#### Scenario: Nested groups fade on
+- **WHEN** a group of 50% holds a note of 50% and a group of two rectangles, and the user presses Ctrl+Shift+G
+- **THEN** the note has 25%, and the group of the rectangles 50%

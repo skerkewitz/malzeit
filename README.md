@@ -242,6 +242,10 @@ mouse enlarged, a click takes the one in the middle, and the wheel still zooms. 
 elsewhere, makes the last one a single change; Ctrl+Z before that takes it back. Lines, fills,
 notes, a mind map's colours and a frame's grids all use this picker.
 
+To show something pale, such as a part of a user interface that is switched off, set its Opacity below the position and size in the
+inspector, with the slider or as a number. An object fades as one picture, so its fill does not show through its
+outline or its text, and so does a whole group. Inside a group the row sets the opacity of the object alone. Frames have none.
+
 Each board has a palette of its own, saved in its file and the same for everyone in the room. "+" at the
 bottom of the picker adds the colour, with a name if you type one. Edit palette… renames colours and takes
 them out, malzeit's own as well; one button brings those back. Colours you add take the places of the ones

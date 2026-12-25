@@ -4,7 +4,7 @@ import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./b
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, framesLeftOut, type ArrangeCommand } from "./arrange";
 import { createArrivals } from "./arrivals";
-import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledInPlace, styleAfter, styledKind, type StyleChanges, type StyledKind } from "./commands";
+import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyling, styleAfter, styledKind, type StyleChanges, type StyledKind } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
@@ -62,6 +62,7 @@ import { TextTool } from "./tools/text";
 import { bounds, boundsOf, ownBox, transform, translation, type Box } from "./transform";
 import { resolvedText, type TextConflict } from "./tools/textWatch";
 import { drawBoardPicture, type BoardPicture } from "./boardPicture";
+import { opacitiesOf } from "./fades";
 import { drawPng, toSvg, type Ascent, type Background, type Shown } from "./export";
 import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
@@ -277,6 +278,9 @@ export interface Engine {
   /** Moves or scales the objects `ids` as a whole, as a drag does, so that `field` of their place becomes
    * `value`, as one change; ends cropping first. */
   setPlace(ids: string[], field: PlaceField, value: number): void;
+  /** The opacity of each group and single object that the objects `ids` are, from 0 to 1; none for frames
+   * (object-opacity spec). */
+  opacitiesOf(ids: string[]): number[];
   /** What the objects `ids` are, as EngineState says it of the selection. */
   describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image" | "frame">;
   /** The formatted text of the object `id` in its place, in canvas units; null while its text
@@ -1994,7 +1998,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     applyStyle,
     copyStyle(ids) {
       const wanted = new Set(ids);
-      const next = styleOf(board.objects.filter((o) => wanted.has(o.id)));
+      const next = styleOf(board.objects.filter((o) => wanted.has(o.id)), opacitiesOf(board.objects, wanted));
       if (!next) return false;
       copiedStyle = next;
       emitState();
@@ -2007,7 +2011,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (copiedStyle) void giveStyle(ids, copiedStyle, only);
     },
     previewStyle(changes, ids) {
-      layers.showAs(changes && ((o) => restyledInPlace(o, changes, measure)), ids ?? (selection.size ? selection : editing));
+      const wanted = ids ?? (selection.size ? selection : editing);
+      layers.showAs(changes && restyling(board.objects, new Set(wanted), changes, measure), wanted);
       // The controls show the style the objects have now.
       emitState();
     },
@@ -2096,6 +2101,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const title = objects.some((o) => isFrame(o) && o.y === box.y && !inner.has(o.id)) ? TITLE_HEIGHT : 0;
       return { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom - title, w: box.w * view.zoom, h: box.h * view.zoom + title };
     },
+    opacitiesOf: (ids) => opacitiesOf(board.objects, new Set(ids)),
     placeOf: (ids) => placeOf(layers.current(), new Set(ids), measure),
     setPlace(ids, field, value) {
       endCrop();

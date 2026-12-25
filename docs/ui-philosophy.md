@@ -233,6 +233,8 @@ two buttons Markdown and Plain, is changed seldom and is only in the inspector t
 the note colours, for shapes, connectors and texts with their other text settings. Right below it stand Wrap and Cut off for
 long lines of code, only while something selected shows a code block. There a shape's text
 colour, whose first choice is that of the outline, comes first, and its alignment, left or centre, stands between the text size and the text fit.
+The opacity stands right below the position and size, as it is of the object or group as a whole and every kind but the frame has it. It is
+a slider and a field, set seldom and only in the inspector. A colour's own opacity is in its picker.
 A text's width, a number with a button that takes it away, stands below the font. It is mostly set
 by dragging a side of the text, so the quick bar does not have it. The weight and the letter spacing of texts and shapes stand between the font and that width.
 Both are set now and then, for a title, so the quick bar does not have them either.

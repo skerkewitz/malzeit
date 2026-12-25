@@ -46,5 +46,7 @@
   {"name": "A pie piece", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "arcStart": 0, "arcEnd": 90, "fill": "#a5d8ff"}},
   {"name": "A ring with a hole and no outline", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "arcStart": 0, "arcEnd": 0, "hole": 0.6, "fill": "#a5d8ff", "outline": "none"}},
   {"name": "The angles of an arc left on another kind", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "arcStart": 10, "arcEnd": 20, "hole": 0.5, "ends": "flat"}},
-  {"name": "A line with flat ends", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1971c2", "width": 3, "ends": "flat"}}
+  {"name": "A line with flat ends", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1971c2", "width": 3, "ends": "flat"}},
+  {"name": "Faded, in two faded groups", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "opacity": 0.5, "groups": ["inner", "outer"], "groupOpacity": {"inner": 0.4, "outer": 0}}},
+  {"name": "A stroke that cannot be seen", "object": {"id": "o", "type": "stroke", "points": "AAoKoK", "color": "#1e1e1e", "width": 3, "opacity": 0}}
 ]

@@ -30,6 +30,7 @@ const NAMES: Record<StyleAttribute, string> = {
   textColor: "Text colour",
   noteColor: "Note colour",
   look: "Diagram look",
+  opacity: "Opacity",
 };
 const CHOICES: Partial<Record<StyleAttribute, readonly Choice<string | number>[]>> = {
   dash: OUTLINES,
@@ -58,6 +59,7 @@ function shown(name: StyleAttribute, value: StyleDifference["from"]): ShownValue
   if (value === undefined) return { text: "" };
   if (typeof value === "object" && value !== null) return { text: new Set(value).size === 1 ? round(value[0]) : value.map(round).join(", ") };
   if (name === "letterSpacing") return { text: `${shownSpacing(Number(value))}%` };
+  if (name === "opacity") return { text: `${round(Number(value) * 100)}%` };
   const key = value ?? (name === "textColor" ? AS_OUTLINE : name === "font" ? SYSTEM_FONT : NO_FILL).value;
   const colours = COLOURS[name];
   if (colours) return { text: colorName(String(key), colours().map((c) => ({ name: c.name, value: String(c.value) }))), swatch: String(key) };

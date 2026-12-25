@@ -157,6 +157,10 @@ def _are_groups(v: Any) -> bool:
     return all(isinstance(g, str) and 0 < length(g) <= 100 for g in v) and len(set(v)) == len(v)
 
 
+def _are_shares(v: Any) -> bool:
+    return isinstance(v, dict) and all(between(share, 0, 1) for share in v.values())
+
+
 def _is_order(v: Any) -> bool:
     """An order key: a whole number, whose first letter says how long it is, and a fraction."""
     if not isinstance(v, str) or len(v) > 1000 or not re.fullmatch(r"[A-Za-z][0-9A-Za-z]+", v):
@@ -212,6 +216,7 @@ KINDS: dict[str, tuple[Check, str]] = {
     "polygon": (_is_polygon, "a list of 3 to %d corners [x, y], as shares of the box from 0 to 1" % LIMITS["polygon"]),
     "points": (_are_points, "a flat list x0, y0, x1, y1, ..."),
     "groups": (_are_groups, "a list of different names, the innermost group first"),
+    "shares": (_are_shares, "a number from 0 to 1 for each group by its name, as {\"panel\": 0.4}"),
     "order": (_is_order, "an order key; leave it out to lie on top"),
     "grids": (_are_grids, "a list of layout grids; copy one from a frame that has it, and give its color as one of %s, or #rrggbb" % ", ".join(NAMED["line"])),
 }
@@ -236,8 +241,8 @@ def properties(kind: str) -> dict[str, str]:
     """The properties an object of the type `kind` can have, each with its kind of value."""
     every = RULES["every"]
     if kind == "frame":
-        # A frame is in no group (web/src/engine/frames.ts).
-        every = {k: v for k, v in every.items() if k != "groups"}
+        # A frame is in no group (web/src/engine/frames.ts) and does not fade.
+        every = {k: v for k, v in every.items() if k not in ("groups", "opacity", "groupOpacity")}
     return {**TYPES[kind]["needs"], **TYPES[kind]["can"], **every}
 
 
@@ -261,6 +266,11 @@ def mistakes(obj: dict[str, Any]) -> dict[str, str]:
         out["crop"] = "crop is missing"
     if kind == "shape" and obj.get("shape") == "polygon" and "corners" not in obj:
         out["corners"] = "corners is missing"
+    groups = obj.get("groups", [])
+    if kind != "frame" and "groupOpacity" not in out and "groups" not in out:
+        strange = [g for g in obj.get("groupOpacity", {}) if g not in groups]
+        if strange:
+            out["groupOpacity"] = "groupOpacity names %s, but the object is not in that group" % json.dumps(strange[0])
     return out
 
 

@@ -2,6 +2,7 @@
 import { boxOf, corners, type Box } from "./box";
 import { opacityOf, opaque } from "./color";
 import type { Writing } from "./connectorText";
+import { drawObjects } from "./fades";
 import { fitInto } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
@@ -30,12 +31,14 @@ function scaleOf(ctx: CanvasRenderingContext2D): number {
   return Math.hypot(a, b);
 }
 
-let sheet: CanvasRenderingContext2D | null = null;
+/** The canvases for `faded`, one for each depth: what is faded can hold more that is. */
+const sheets: CanvasRenderingContext2D[] = [];
+/** How many of them are being drawn on. */
+let inUse = 0;
 
-/** An empty canvas of at least `w` by `h` pixels for `faded`, the same one every time: what is
- * faded holds nothing faded itself. */
+/** An empty canvas of at least `w` by `h` pixels, the same one every time at the same depth. */
 function sheetOf(w: number, h: number): CanvasRenderingContext2D {
-  sheet ??= document.createElement("canvas").getContext("2d")!;
+  const sheet = (sheets[inUse] ??= document.createElement("canvas").getContext("2d")!);
   const { canvas } = sheet;
   if (canvas.width < w || canvas.height < h) Object.assign(canvas, { width: Math.max(canvas.width, w), height: Math.max(canvas.height, h) });
   sheet.setTransform(1, 0, 0, 1, 0, 0);
@@ -54,7 +57,7 @@ export function drawObject(
   picture?: PictureLook,
   zoom = 1,
 ): void {
-  definitionOf(o).draw(new CanvasPainter(ctx, 1 / zoom, look, picture), o, measure, withoutText);
+  drawObjects(new CanvasPainter(ctx, 1 / zoom, look, picture), [o], measure, (p, x) => definitionOf(x).draw(p, x, measure, withoutText));
 }
 
 /** Draws on a canvas; the overview map draws with one of its own that is made from it (overview.ts). */
@@ -112,7 +115,12 @@ export class CanvasPainter implements Painter {
     if (w <= 0 || h <= 0) return;
     const sheet = sheetOf(w, h);
     sheet.setTransform(a, b, c, d, e - left, f - top);
-    draw(new CanvasPainter(sheet, this.pixel, this.look, this.picture));
+    inUse++;
+    try {
+      draw(new CanvasPainter(sheet, this.pixel, this.look, this.picture));
+    } finally {
+      inUse--;
+    }
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha *= opacity;

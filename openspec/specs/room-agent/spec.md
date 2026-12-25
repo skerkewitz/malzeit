@@ -583,3 +583,11 @@ texts and shapes alone, and refuse anything else. Its estimates of sizes SHALL c
 #### Scenario: An agent adds a section title
 - **WHEN** the agent adds a semibold text with a `letterSpacing` of 0.12, and one with the weight 600
 - **THEN** the first is on the board with both and its estimate is as wide as the app shows it, and the second is refused with the weights there are
+
+### Requirement: Opacity from the tool
+The tool SHALL take `opacity` for every object but a frame, and `groupOpacity`, with a value for each group by its name, both from 0 to 1.
+It SHALL refuse a value outside that and a group the object is not in.
+
+#### Scenario: An agent fades a group
+- **WHEN** an agent adds two shapes in the group "panel" with `"groupOpacity": {"panel": 0.4}`
+- **THEN** everyone in the room sees the group at 40%
