@@ -423,7 +423,8 @@ popovers and the inspector, open or collapsed.
 - **THEN** the pinned bar does not show in Zen Mode, and afterwards is where it was
 
 ### Requirement: Zen Mode does not change the board
-In Zen Mode a drag with the left or the middle button SHALL pan and the wheel SHALL zoom, and `1` SHALL show the whole board. Clicks, the other keys of the board, among
+In Zen Mode a drag with the left or the middle button SHALL pan and the wheel SHALL zoom, and `1` SHALL show the whole board. `K` SHALL let the left button draw with
+the laser pointer instead (see `laser-pointer`), whose trail is not on the board. Clicks, the other keys of the board, among
 them undo and redo, pasting and dropped files SHALL change nothing. Ctrl+click on a link SHALL open it (see "Opening a link in Zen Mode" in `formatted-text`).
 
 #### Scenario: Drag and zoom

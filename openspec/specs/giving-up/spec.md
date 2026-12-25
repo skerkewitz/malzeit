@@ -124,7 +124,7 @@ Each press of Escape SHALL end the first of these that there is:
 
 1. a drag, or something else unfinished, such as a polygon;
 2. what is open, the topmost first: a dialog, menu, popover, editor or field, or the words offered for an arrow;
-3. Zen Mode;
+3. in Zen Mode the laser pointer (see `laser-pointer`), then Zen Mode;
 4. being inside a group, then the selection;
 5. the active tool (see "Escape picks Select" in `tool-selection`);
 6. following a person (see `presence`).

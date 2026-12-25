@@ -44,6 +44,7 @@ const table = {
   note: { section: "tools", keys: ["N"], does: "Note" },
   frame: { section: "tools", keys: ["F"], does: "Frame" },
   eraser: { section: "tools", keys: ["E"], does: "Eraser" },
+  laser: { section: "tools", keys: ["K"], does: "Laser pointer, in Zen Mode too" },
   diagram: { section: "tools", keys: ["M"], does: "Insert a Mermaid flowchart" },
   keepTool: { section: "tools", keys: ["Q"], does: "Tool selection lock" },
 

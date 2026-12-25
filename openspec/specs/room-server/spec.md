@@ -436,3 +436,16 @@ nobody has joined yet has to be joined or to grow a minute old before there is p
 #### Scenario: Why there is no room
 - **WHEN** a server started with `--max-rooms 2` holds a room with someone in it and a room made just now that nobody has joined, a new room is asked for, someone joins the second room, and a new room is asked for again
 - **THEN** both are refused with status 503, the first with `rooms-waiting`, the second with `rooms-in-use`
+
+### Requirement: Limits on the trail of the laser pointer
+A presence SHALL carry at most 8 pieces of trails of the laser pointer with 500 points together. The server SHALL refuse one with more with
+status 413, and one whose pieces are not of the right shape with status 400. It SHALL pass on only what belongs to a trail, SHALL NOT keep
+it, and SHALL NOT send it to a person who joins later or comes back.
+
+#### Scenario: Too many points
+- **WHEN** a client sends a presence with 501 points of a trail
+- **THEN** the server refuses it with status 413, and no one in the room receives it
+
+#### Scenario: A trail is not kept
+- **WHEN** Anna sends a piece of a trail and Tom joins the room after that
+- **THEN** those who were in the room got it, and Tom gets nothing of it

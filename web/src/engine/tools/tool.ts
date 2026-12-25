@@ -13,7 +13,7 @@ import type { Frame } from "./handles";
 import type { KeyHint } from "./keyHints";
 import type { TextConflict } from "./textWatch";
 
-export type ToolName = "select" | "lasso" | "pen" | "highlighter" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser";
+export type ToolName = "select" | "lasso" | "pen" | "highlighter" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser" | "laser";
 
 export interface Recognition {
   /** Live recognition is switched on: the pen turns a stroke into a shape when the button
