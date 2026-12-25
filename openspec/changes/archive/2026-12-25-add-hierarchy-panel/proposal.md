@@ -32,6 +32,6 @@ No key opens the panel. Not part of this: renaming, locking, hiding or deleting 
 ## Impact
 
 - `web/src/engine/`: a new `boardTree.ts`, and changes to `engine.ts`, `index.ts`, `arrange.ts` and `frames.ts`.
-- `web/src/ui/`: a new `HierarchyPanel.svelte`, and changes to `App.svelte`, `QuickBar.svelte`, `placement.ts`, `overBoard.svelte.ts` and `icons.ts`.
-- Documents: `README.md`, `docs/glossary.md` with its pictures, `docs/ui-philosophy.md`, `docs/missing-features.md`, and a page of the user guide where it fits.
+- `web/src/ui/`: new `HierarchyPanel.svelte` and `hierarchyRows.ts`, and changes to `App.svelte`, `placement.ts`, `overBoard.svelte.ts`, `icons.ts` and what is placed beside the docked panel.
+- Documents: `docs/glossary.md` with its pictures, `docs/ui-philosophy.md`, `docs/missing-features.md`, and a page of the user guide where it fits.
 - The server, the file format and the coding agent's tool do not change: a drop sets properties that objects have already.

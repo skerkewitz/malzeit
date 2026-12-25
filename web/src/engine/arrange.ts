@@ -174,7 +174,7 @@ function passed(command: OrderCommand, objects: readonly BoardObject[], run: Ids
 }
 
 /** The keys that put `run` behind the frames of its layer, at `at` among the objects `under` there. */
-function keysUnder(run: readonly BoardObject[], under: readonly BoardObject[], at: number): Map<string, string> {
+export function keysUnder(run: readonly BoardObject[], under: readonly BoardObject[], at: number): Map<string, string> {
   const low = under[at - 1]?.order ?? null;
   const high = under[at]?.order ?? FLOOR;
   // Two at once can have the same key: then all of them get new ones.

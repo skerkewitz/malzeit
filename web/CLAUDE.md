@@ -77,8 +77,8 @@ finds out again each time.
   `MALZEIT_BENCHMARK=1 npx playwright test e2e/benchmark.spec.ts`. It opens generated boards
   (`e2e/boards.ts`) of 1, 9, 25 and 100 4K screens, typical and dense, and an empty one, in a
   window of 3840 x 2160, and prints a table: size as saved, time to open, whether the browser
-  keeps it, frames a second and the longest frame while panning and while drawing with the pen, each without the overview map
-  and with it, how long a letter typed into the search takes, memory. `MALZEIT_BENCHMARK_BOARDS=empty,9-dense`
+  keeps it, frames a second and the longest frame while panning and while drawing with the pen, each without the overview map,
+  with it and with the hierarchy panel, how long a letter typed into the search takes, memory. `MALZEIT_BENCHMARK_BOARDS=empty,9-dense`
   picks boards; "100-dense" runs only when named. Numbers move with the machine's load: compare
   two builds back to back. The pan rate of the empty board is what redrawing the window costs.
 - `npm run guide-pictures` builds the app and makes the pictures of the user guide again (`e2e/guide-pictures.spec.ts`), always the same ones

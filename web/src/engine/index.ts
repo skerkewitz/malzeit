@@ -67,3 +67,4 @@ export { MAX_SOURCE } from "./mermaid";
 export { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, withKind, type GridAlign, type GridKind, type LayoutGrid } from "./layoutGrid";
 export type { BoardEntry, BoardObject, DashStyle, Gradient, HeadShape, LineEnds, Route, OutlineStyle, PaletteEntry, Shadow, ShadowLook, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextPlace, TextWeight, View } from "./types";
 export { IMAGE_FITS } from "./objects/image";
+export type { TreeNode, TreePlace } from "./boardTree";

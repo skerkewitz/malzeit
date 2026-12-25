@@ -323,7 +323,6 @@ Scaling a selection, by a drag or by a percentage, SHALL be one change.
 - **WHEN** two rectangles are scaled to 200% and the user presses Ctrl+Z once
 - **THEN** both have the size, place and line width they had
 
-
 ### Requirement: One change for a gradient
 Dragging a handle of a gradient, from pressing to releasing, SHALL be one change. So SHALL be picking a kind of fill, a second colour, the swap of the two, and typing a
 number.
@@ -331,3 +330,10 @@ number.
 #### Scenario: Undo a drag of a gradient
 - **WHEN** the user drags the end of a gradient in several moves and presses Ctrl+Z
 - **THEN** the gradient is as before the drag
+
+### Requirement: One change for a drop in the hierarchy
+A drop in the hierarchy (see `hierarchy`) SHALL be one change, with the new place on the board, the frame, the groups and the drawing order of all that went along.
+
+#### Scenario: Undo a drop in the hierarchy
+- **WHEN** the user drags the rows of two notes onto another frame and presses Ctrl+Z
+- **THEN** both notes are where they were, in their old frame and at their old place in the drawing order
