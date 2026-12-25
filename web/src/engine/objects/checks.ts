@@ -52,6 +52,12 @@ export function cutCodeIn(raw: Raw): { cutCode?: true } | null {
   return raw.cutCode ? { cutCode: true } : {};
 }
 
+/** The flat ends of `raw`, as markdownIn. */
+export function endsIn(raw: Raw): { ends?: "flat" } | null {
+  if (raw.ends !== undefined && raw.ends !== "flat" && raw.ends !== "round") return null;
+  return raw.ends === "flat" ? { ends: "flat" } : {};
+}
+
 /** The font of the text of `raw`, as markdownIn (ADR-6J02RJ9Y). */
 export function fontIn(raw: Raw): { font?: TextFont } | null {
   if (raw.font === undefined) return {};

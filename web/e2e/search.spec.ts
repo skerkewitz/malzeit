@@ -1,6 +1,7 @@
 // The search on the board (board-search spec, and its parts of page-layout and giving-up; issue #83). In a room:
 // search-room.spec.ts.
 import { serializeBoard } from "../src/engine/format";
+import type { Box } from "../src/engine/box";
 import type { BoardObject } from "../src/engine/types";
 import { openFile, save } from "./files";
 import { field, find, found, hits, panel, present } from "./find";
@@ -309,24 +310,28 @@ test.describe("The view", () => {
   });
 });
 
+/** How opaque the marks are at (x, y) of the page and three pixels to either side. */
+const inkAt = (board: Board, x: number, y: number) =>
+  board.page.evaluate(
+    ([x, y]) => {
+      const c = [...document.querySelectorAll<HTMLCanvasElement>(".board canvas")].at(-1)!;
+      const dpr = c.width / c.clientWidth;
+      const d = c.getContext("2d")!.getImageData(Math.round((x - 3) * dpr), Math.round(y * dpr), Math.round(6 * dpr), 1).data;
+      let ink = 0;
+      for (let i = 3; i < d.length; i += 4) ink += d[i];
+      return ink;
+    },
+    [x, y],
+  );
+
 test.describe("The marks", () => {
-  test("Marks on the board; The words in the present hit: orange around each hit, stronger at the present one, and nothing in the file", async ({ board, page }) => {
+  test("Marks on the board; The words in the present hit: orange around each hit, stronger at the present one, and nothing in the file", async ({ board }) => {
     await open(board, ROW);
     const before = await board.objects();
     /** How opaque the mark is on the left of the object at `x`. */
     const mark = async (x: number) => {
       const [px, py] = await onPage(board, x - 6, 80);
-      return page.evaluate(
-        ([x, y]) => {
-          const c = [...document.querySelectorAll<HTMLCanvasElement>(".board canvas")].at(-1)!;
-          const dpr = c.width / c.clientWidth;
-          const d = c.getContext("2d")!.getImageData(Math.round((x - 3) * dpr), Math.round(y * dpr), Math.round(6 * dpr), 1).data;
-          let ink = 0;
-          for (let i = 3; i < d.length; i += 4) ink += d[i];
-          return ink;
-        },
-        [px, py],
-      );
+      return inkAt(board, px, py);
     };
     expect(await mark(0)).toBe(0);
     await find(board, "api");
@@ -341,6 +346,56 @@ test.describe("The marks", () => {
     expect(await board.objects()).toEqual(before);
     await board.press("Escape");
     expect(await mark(200)).toBe(0);
+  });
+
+  test("A label that runs upwards: the word is marked where it stands, and the line goes round the turned text", async ({ board }) => {
+    await open(board, [text("l", 300, 300, "Accounts payable", { font: "sans", angle: 270 }), note("n", 700, 300, "Lunch")]);
+    await find(board, "payable");
+    const size = (await board.textSize("l"))!;
+    const [word] = (await found(board))!.words as (Box & { angle?: number })[];
+    const middle = [300 + size.w / 2, 300 + size.h / 2];
+    // The second word is in the upper half, on the line the text runs along.
+    expect(word.angle).toBe(270);
+    expect(word.x + word.w / 2).toBeCloseTo(middle[0], 3);
+    expect(word.y + word.h / 2).toBeLessThan(middle[1]);
+    const ink = async (x: number, y: number) => inkAt(board, ...(await onPage(board, x, y)));
+    expect(await ink(middle[0], word.y + word.h / 2)).toBeGreaterThan(0);
+    // The first word has no mark, nor has the place of the second in an upright text; the line is beside the turned text.
+    expect(await ink(middle[0], middle[1] + size.w / 2 - 20)).toBe(0);
+    expect(await ink(300 + size.w - 20, middle[1])).toBe(0);
+    expect(await ink(middle[0] - size.h / 2 - 6, middle[1])).toBeGreaterThan(0);
+  });
+
+  test("Every text is searched: a text in an arc is found and marked, on a line, a pie piece and a ring segment", async ({ board }) => {
+    const arc = (id: string, x: number, more: object): BoardObject =>
+      ({ id, type: "shape", shape: "arc", x, y: 0, w: 200, h: 200, color: "#1e1e1e", width: 4, text: "the api", ...more }) as BoardObject;
+    const arcs = [arc("line", 0, {}), arc("pie", 300, { fill: "#ffffff", arcStart: 0, arcEnd: 90 }), arc("ring", 600, { fill: "#ffffff", arcStart: 180, arcEnd: 0, hole: 0.5 })];
+    await open(board, arcs);
+    await find(board, "api");
+    expect(await hits(board)).toEqual(["line", "pie", "ring"]);
+    for (const { id, x } of arcs as { id: string; x: number }[]) {
+      expect(await present(board)).toBe(id);
+      const { words } = (await found(board))!;
+      expect(words, id).toHaveLength(1);
+      const [word] = words;
+      expect(word.x, id).toBeGreaterThan(x);
+      expect(word.x + word.w, id).toBeLessThan(x + 200);
+      expect(word.y, id).toBeGreaterThan(0);
+      expect(word.y + word.h, id).toBeLessThan(200);
+      // The marks are on the topmost canvas, the words with a half clear orange.
+      const orange = await board.page.evaluate(
+        ([x, y]) => {
+          const c = [...document.querySelectorAll<HTMLCanvasElement>(".board canvas")].at(-1)!;
+          const dpr = c.width / c.clientWidth;
+          return [...c.getContext("2d")!.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data];
+        },
+        await onPage(board, word.x + word.w / 2, word.y + word.h / 2),
+      );
+      expect(orange[3], id).toBeGreaterThan(60);
+      expect(orange[0] - orange[2], id).toBeGreaterThan(150);
+      await board.page.keyboard.press("Enter");
+      await board.frame();
+    }
   });
 });
 

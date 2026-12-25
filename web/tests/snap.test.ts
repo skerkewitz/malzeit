@@ -235,6 +235,25 @@ describe("tools", () => {
     expect(ctx.at("i")).toMatchObject({ x: 230 });
   });
 
+  it("counts an arc by its whole ellipse, moved or as a neighbour", () => {
+    // The left half of an ellipse, a line that is drawn up to its middle, and the right half.
+    const half = (id: string, x: number, y: number, h: number, arcStart: number, arcEnd: number) => ({ ...box(id, x, y, 50, h), shape: "arc", arcStart, arcEnd }) as BoardObject;
+    const ctx = withTargets([half("a", 100, 100, 50, 180, 0), half("b", 180, 100, 50, 0, 180), half("c", 400, 83, 91, 180, 0)], null);
+    ctx.selection.add("c");
+    drag(new SelectTool(ctx, false), [{ x: 400, y: 128.5 }, { x: 264, y: 135.5 }]);
+    expect(ctx.at("c")).toMatchObject({ x: 260, y: 90 });
+  });
+
+  it("counts a turned shape by the upright box around it, moved or as a neighbour", () => {
+    // 80 x 20 at 90°: 20 wide and 80 high about the middle.
+    const turned = (id: string, x: number, y: number) => ({ ...box(id, x - 40, y - 10, 80, 20), fill: "#fff", angle: 90 }) as BoardObject;
+    const ctx = withTargets([box("a", 100, 100, 50, 50), turned("b", 190, 125), turned("c", 440, 107)], null);
+    ctx.selection.add("c");
+    // 30 between the first two, 34 after the second.
+    drag(new SelectTool(ctx, false), [{ x: 440, y: 107 }, { x: 244, y: 117 }]);
+    expect(ctx.at("c")).toMatchObject({ x: 200, y: 107 });
+  });
+
   it("resizing does not snap to equal gaps", () => {
     const ctx = withTargets([box("a", 100, 100, 50, 50), box("b", 180, 100, 50, 50), box("c", 290, 80, 100, 97)] as BoardObject[], null);
     ctx.selection.add("c");

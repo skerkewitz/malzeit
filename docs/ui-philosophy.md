@@ -75,11 +75,11 @@ pen's tool option bar.
 
 **Shapes by what they mean, then the plain ones.** Wherever a shape is chosen, the seven with a meaning
 come first, under "What happens" and "What exists", then the plain shapes, and last, under "More shapes", the further
-ones of a flowchart and the polygon. The headings teach the
+ones of a flowchart, the polygon and the arc. The headings teach the
 difference while people pick. The tool option bar and the quick bar's menu write the names out; the inspector and
 the menu at an arrow's end have icons with tooltips, because they have less room. The tooltip of a shape with a meaning says in a sentence
 what it stands for, the same sentence as in the help and in a legend. That of a further shape says what it often
-means in a flowchart, which the board does not hold it to, and that of the polygon how it is drawn.
+means in a flowchart, which the board does not hold it to, that of the polygon how it is drawn, and that of the arc what a fill makes of it.
 
 The words in the tool option bar of the connector tool are the one part that is about an object already drawn: a click
 puts a word on the arrow drawn last. They are there only while the tool selection lock is on; without it the new arrow is
@@ -284,7 +284,7 @@ Delete and Edit source have. Actions on the board rather than on a selection, su
 Select all, stay out of it.
 
 **Rotating is done at the object.** The rotate handle stands above the selection border and turns with it, and the angle shows beside it
-only during the drag. The quick bar keeps clear of it as of the connect dots. Turns by 90° are in More, and the exact angle is only in the inspector, below
+only during the drag. On a shape it is beyond the upper connect dot. The quick bar keeps clear of it as of the connect dots. Turns by 90° are in More, and the exact angle is only in the inspector, below
 the size.
 
 **Pasting a style can show first what it would change.** Paste parts of style… opens a list beside the
