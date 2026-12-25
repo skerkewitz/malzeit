@@ -27,9 +27,9 @@ when the page loads.
 - **THEN** blue looks selected in the bar and in the inspector, and the next stroke is blue
 
 ### Requirement: Line widths
-The inspector, the quick bar and the pen's tool option bar SHALL offer the width where they show line colours for more than texts:
+The inspector, the quick bar and the tool option bars of the pen and the highlighter SHALL offer the width where they show line colours for more than texts:
 ten stops, 1, 1.5, 2, 3, 4, 6, 8, 12, 16 and 24 canvas units, and any width from 0.5 to 50 in steps
-of 0.1 (see "The width control"). 3 SHALL be the width when the page loads. Texts, notes, diagrams
+of 0.1 (see "The width control"). 3 SHALL be the width when the page loads, for the highlighter 24. Texts, notes, diagrams
 and images have no width.
 
 #### Scenario: Pick a width
@@ -42,7 +42,7 @@ and images have no width.
 
 ### Requirement: Style applies to new objects
 The selected colour and width SHALL apply to every object drawn after they were chosen, with
-every tool but the note tool, and the selected fill and outline style to every shape drawn after
+every tool but the note tool and the highlighter, and the selected fill and outline style to every shape drawn after
 they were chosen. They SHALL NOT change objects already on the board, except selected ones (see
 "Style applies to the selection"), and SHALL stay selected when the user switches tools, also
 through the note tool and back.
@@ -105,8 +105,8 @@ be selected when the page loads.
 - **THEN** the rectangle is filled a transparent blue, none of the seven fills looks selected, and the button for the others shows that blue
 
 ### Requirement: Outline styles
-The inspector SHALL offer, where it shows a shape's style, three outline
-styles: solid, dashed and dotted. Dashes and dots SHALL scale with the shape's width. The
+The inspector SHALL offer, where it shows a shape's style, these outline
+styles: solid, dashed, dotted and none (see "When None is offered"). Dashes and dots SHALL scale with the shape's width. The
 selected style SHALL look selected. Solid SHALL be selected when the page loads. Strokes SHALL
 stay solid; connectors have line styles of their own (see "Connector line styles" in
 `connectors`).
@@ -148,30 +148,30 @@ bar (see "Style in the quick bar" in `quick-bar`). 24 SHALL be selected for the 
 - **THEN** the text is size 16, then 50, and the control stays open until Escape
 
 ### Requirement: The width control
-The width SHALL be a track with the ten stops, thin on the left and thick on the right, with a knob
-on the width, and a field with the exact width. A click or a drag SHALL pick the nearest stop, with
-Shift any width in steps of 0.1. Over the track the wheel SHALL go one stop, with Shift 0.1, and
-not move the board; so SHALL the arrow keys while it has the focus. A typed width SHALL be kept
-between 0.5 and 50. A width between two stops SHALL put the knob between them.
+The width SHALL be a track with the ten stops, thin on the left and thick on the right, with a knob on the
+width, and a field with the exact width, kept between 0.5 and 50. A click or a drag SHALL pick the nearest stop. Over the
+track the wheel SHALL go one stop and not move the board; so SHALL the arrow keys while it has the focus. With Shift these
+SHALL go two stops, and a drag SHALL pick only every second one or the last. A width between two stops SHALL put the knob
+between them.
 
 #### Scenario: Click a stop
 - **WHEN** a rectangle 3 wide is selected and the user clicks the last stop of the track
 - **THEN** the rectangle is 24 wide
 
 #### Scenario: Drag with Shift
-- **WHEN** a rectangle is selected and the user drags the knob with Shift held to between the stops 3 and 4
-- **THEN** the rectangle's width lies between 3 and 4, in tenths
+- **WHEN** a rectangle is selected and the user drags the knob to the stop 6, presses Shift, and drags on to the last stop and back to the stop 2
+- **THEN** the width is 6, then 8, then 24 and at last 2
 
 #### Scenario: The wheel
 - **WHEN** a rectangle 3 wide is selected and the user turns the wheel up twice over the track
 - **THEN** the rectangle is 6 wide and the board did not zoom
 
 #### Scenario: The wheel with Shift
-- **WHEN** a rectangle 3 wide is selected and the user turns the wheel down once with Shift over the track
-- **THEN** the rectangle is 2.9 wide
+- **WHEN** a rectangle 3 wide is selected and the user turns the wheel up once with Shift over the track
+- **THEN** the rectangle is 6 wide
 
 #### Scenario: Keys
-- **WHEN** the track has the focus with 3, and the user presses the right arrow and then Shift and the left arrow
+- **WHEN** the track has the focus with 3, and the user presses the right arrow and then Ctrl and the left arrow
 - **THEN** the width is 3.9
 
 #### Scenario: Type a width
@@ -222,7 +222,7 @@ click on a colour SHALL pick it and close the panel. The colour in use SHALL loo
 Custom… SHALL open the picker in place of the palette, with a way back. It SHALL have a wheel for hue and
 saturation, a slider for the brightness, one for the opacity, and fields for hex, RGB, HSL and the opacity in
 percent. All SHALL follow each other. Arrow keys SHALL move the wheel and the sliders while they have the focus,
-with Shift ten steps.
+with Shift ten steps (see "Shift and Ctrl change a step" in `keyboard-shortcuts`).
 
 #### Scenario: The fields follow the wheel
 - **WHEN** the picker is open and the user clicks the right edge of the wheel's middle
@@ -487,9 +487,205 @@ Recognized shapes, and a shape added at the end of an arrow from a note, SHALL h
 - **THEN** the rectangle has the text size 36
 
 ### Requirement: What goes by another object
-A connector drawn from a connect dot and what is added at its end SHALL look as `connect-from-dots` says, and recognized shapes as
-`shape-recognition` says, whatever was picked last.
+A connector drawn from a connect dot and what is added at its end SHALL look as `connect-from-dots` says, recognized shapes as
+`shape-recognition` says, and strokes of the highlighter as `highlighter` says, whatever was picked last.
 
 #### Scenario: An arrow from a connect dot after a pick
 - **WHEN** the last arrow drawn is black, and the user picks red for a rectangle and drags an arrow from its right connect dot
 - **THEN** the new arrow is black, and an arrow drawn with the connector tool afterwards is red
+
+### Requirement: No outline
+A shape of any kind SHALL be able to have no outline. It then SHALL show its fill and its text alone, without the lines
+inside its form, such as the front of a cylinder's top. It SHALL keep the colour and the width for when an outline comes
+back, and a text in the outline's colour SHALL keep that colour.
+
+#### Scenario: A coloured area without an outline
+- **WHEN** a light blue rectangle with a red outline and the text "Rack" is selected and the user picks None
+- **THEN** no line is drawn around it, the fill is as before and "Rack" is still red
+
+#### Scenario: The outline comes back
+- **WHEN** a filled shape with a red outline 6 wide gets None and then Solid
+- **THEN** its outline is red and 6 wide again
+
+### Requirement: When None is offered
+None SHALL be offered while one of the selected shapes has a fill or a text, and for new shapes while a fill is chosen.
+Picking it SHALL leave shapes with neither as they are.
+
+#### Scenario: Nothing else to be seen
+- **WHEN** a rectangle without fill and text is selected
+- **THEN** None is not offered
+
+#### Scenario: Several shapes with None
+- **WHEN** a filled rectangle and an empty one are selected and the user picks None
+- **THEN** the filled one has no outline, and the empty one keeps its own
+
+### Requirement: No shape vanishes
+A shape that has None but neither fill nor text SHALL look and behave as with a solid outline, until it gets one of them.
+
+#### Scenario: The fill goes
+- **WHEN** a filled rectangle without an outline and without a text is selected and the user picks No fill
+- **THEN** it has a solid outline in its colour and width, and with a new fill it has none again
+
+#### Scenario: Two people take away one half each
+- **WHEN** Stefan picks None for a filled rectangle while Anna takes its fill away
+- **THEN** both see the rectangle with a solid outline
+
+### Requirement: No outline for new shapes
+None SHALL be taken over by new shapes that start with a fill. One that starts without a fill SHALL have a solid outline,
+also once a text is written into it.
+
+#### Scenario: The next bar of a meter
+- **WHEN** the user draws a shape with a light green fill, picks None for it and draws another one
+- **THEN** the other one is light green without an outline
+
+#### Scenario: A new shape without a fill
+- **WHEN** None was picked last, and the user picks No fill for the shape tool, draws a rectangle and writes into it
+- **THEN** the rectangle has a solid outline before and after
+
+### Requirement: Fine widths with Ctrl
+With Ctrl held, a click, a drag, the wheel and the arrow keys on the width control's track SHALL go in steps of 0.1 (see "Shift and Ctrl
+change a step" in `keyboard-shortcuts`). Ctrl with the wheel over the control SHALL zoom neither the page nor the board. The track's
+tooltip SHALL say what Shift and Ctrl do.
+
+#### Scenario: Drag with Ctrl
+- **WHEN** a rectangle is selected and the user drags the knob with Ctrl held to between the stops 3 and 4
+- **THEN** the rectangle's width lies between 3 and 4, in tenths
+
+#### Scenario: The wheel with Ctrl
+- **WHEN** a rectangle 3 wide is selected and the user turns the wheel down once with Ctrl over the track, and once over the field beside it
+- **THEN** the rectangle is 2.9 wide, and neither the page nor the board zoomed
+
+#### Scenario: The hint names the keys
+- **WHEN** the user rests the pointer on the track
+- **THEN** its tooltip says that Shift goes two stops at a time and Ctrl in steps of 0.1
+
+### Requirement: Flat ends
+Arcs and connectors SHALL be able to end flat instead of round, both ends alike. It SHALL show at the ends of an arc without a fill and at
+the ends of a connector without a head, and on their dashes. Dots SHALL stay round, and heads SHALL look as before. Round SHALL be the
+default. What was picked last SHALL go to new arcs and connectors. Pen strokes SHALL stay round.
+
+#### Scenario: A scale with flat ends
+- **WHEN** a wide line is selected and the user picks Flat
+- **THEN** the line stops at its end points instead of half its width behind them
+
+#### Scenario: Flat dashes
+- **WHEN** a dashed line with flat ends is made dotted
+- **THEN** its dashes were flat, and its dots are round
+
+#### Scenario: The next line ends flat too
+- **WHEN** the user picks Flat for an arc and draws a line
+- **THEN** the line has flat ends
+
+### Requirement: No None for an open arc
+None as an outline SHALL NOT be offered for an arc without a fill, also when it has a text. An arc that has None and loses its fill SHALL have a solid
+outline.
+
+#### Scenario: A gauge with its value
+- **WHEN** an arc without a fill and with the text "42 %" is selected
+- **THEN** None is not offered, and with a fill it is
+
+### Requirement: Weights
+Texts and the text in shapes SHALL have one of three weights: Regular, Medium or Semibold, a step each on the way to bold. A
+pick SHALL set the selected texts and shapes in it as one change. In the system's font a weight it lacks SHALL show as
+the nearest it has. Notes, connectors and diagrams SHALL have no weight.
+
+#### Scenario: Pick a weight
+- **WHEN** the user picks Semibold for a text and a note selected together, and then undoes it
+- **THEN** the text is set in semibold and wider than before, the note is unchanged, and the undo makes the text regular again
+
+### Requirement: Letter spacing
+Texts and the text in shapes SHALL have a letter spacing from -5% to 50% of the text size, 0 at first. It SHALL lie
+between the letters and not after the last one of a line, so that a centred line stays in the middle. Lines SHALL wrap,
+shrink and make a shape grow by their spaced width, and the field while writing SHALL break them at the same places.
+Notes, connectors and diagrams SHALL have none.
+
+#### Scenario: Space a title
+- **WHEN** a text "TITLE" of size 24 gets a letter spacing of 50%
+- **THEN** it is wider by four times 12, and twice as wide in all when its size is doubled
+
+#### Scenario: A spaced text in the middle
+- **WHEN** a shape has a centred text with a letter spacing of 50%
+- **THEN** the text has as much room on its left as on its right, on the board and in the field while writing
+
+#### Scenario: Spaced text needs more room
+- **WHEN** a shape that shrinks its text, one that grows with it and a text with a width get a letter spacing of 30%
+- **THEN** the first text is smaller, the second shape is taller, and the third text has more lines
+
+#### Scenario: Write in a spaced text
+- **WHEN** the user opens a text with a width and a letter spacing of 20%
+- **THEN** the field has the same letter spacing and as many lines as the board shows
+
+### Requirement: Letter spacing and joined scripts
+A text with a letter of a script that joins its letters, such as Arabic, SHALL show without letter spacing. It SHALL keep
+the value, and show with it once no such letter is in it.
+
+#### Scenario: Arabic stays joined
+- **WHEN** an Arabic text and a Latin one get a letter spacing of 30%
+- **THEN** the Arabic one is as wide as before and the Latin one is wider
+
+### Requirement: Letter spacing in older browsers
+A browser that cannot space letters on a canvas, as Safari before 18.4 and Firefox before 115, SHALL show every text without
+letter spacing, on the board, in the field and in exports. The objects SHALL keep their values, and nothing else SHALL change.
+
+#### Scenario: A browser without letter spacing
+- **WHEN** a board with a spaced text opens in a browser whose canvas has no letter spacing
+- **THEN** the text shows as wide as without it, can be written in, and still has its letter spacing in a saved file
+
+### Requirement: Weight and letter spacing of new objects
+New texts and shapes SHALL take over the weight and the letter spacing picked last for a text, a shape or one of their
+tools. New notes and connectors SHALL have neither.
+
+#### Scenario: The next title
+- **WHEN** the user picks Medium and a letter spacing of 10% for a text and then makes a text, a shape and an arrow
+- **THEN** the text and the shape are medium with a letter spacing of 10%, and the arrow has neither
+
+### Requirement: New objects are not faded
+New objects SHALL have an opacity of 100%, whatever was set last, also a shape or note added from a dot of a faded one.
+
+#### Scenario: The next object shows in full
+- **WHEN** a rectangle is selected, the user sets its opacity to 40% and draws another one
+- **THEN** the other one has 100%
+
+### Requirement: Shadows of new shapes
+New shapes SHALL take over the last shadow picked for shapes or the shape tool. One picked for images alone SHALL NOT go to new shapes, and new images SHALL have none.
+
+#### Scenario: The next shape is raised
+- **WHEN** the user picks Raised for a selected shape and draws another one
+- **THEN** the other one is raised too
+
+#### Scenario: Not from an image
+- **WHEN** the user picks Raised for a selected image and draws a shape
+- **THEN** the shape has no shadow
+
+### Requirement: Gradient as a fill
+The fill of a shape of any kind SHALL be plain or a gradient from its colour to a second one: a linear one along a line, or a radial one from a
+centre outwards. Before the first and after the second colour it SHALL go on in that colour. Both can be any colour with any opacity. The gradient
+SHALL keep its place in the shape's box when the shape is resized, and turn with the shape.
+
+#### Scenario: The gradient follows the box
+- **WHEN** a rectangle with a gradient from top to bottom is made half as high
+- **THEN** the gradient still goes from its top to its bottom
+
+#### Scenario: A turned gradient
+- **WHEN** a shape that is light at the top is turned by 90° clockwise
+- **THEN** it is light on the right
+
+### Requirement: How a gradient starts
+A new linear gradient SHALL go from top to bottom, and a new radial one from the middle to the edges, to a clearly darker tone of the first
+colour, or a lighter one where the first is nearly black. A shape without a fill SHALL get one with the gradient. From one kind to the other
+both colours SHALL stay.
+
+#### Scenario: From plain to linear
+- **WHEN** a rectangle with a light blue fill is selected and the user picks Linear
+- **THEN** it is light blue at the top and darker towards the bottom, and alike from left to right
+
+#### Scenario: From the middle to the edges
+- **WHEN** the user picks Radial for a shape with a linear gradient
+- **THEN** the first colour is in the middle, the second at the edges, and both are those from before
+
+### Requirement: Gradients of new shapes
+New shapes SHALL take over the last picked fill together with its gradient.
+
+#### Scenario: The next shape has the gradient
+- **WHEN** the user picks a second colour for a selected shape with a gradient and draws another shape
+- **THEN** the other one has the same fill and gradient

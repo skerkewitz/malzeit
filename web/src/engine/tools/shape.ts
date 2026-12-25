@@ -7,9 +7,9 @@ import { STICK_REACH, targetAt, withEndOn, type Target } from "../connectors";
 import { adopted, frameAround, nextFrameName } from "../frames";
 import { constrainBox, normaliseBox } from "../geometry";
 import { isEven } from "../shapes";
-import { newTextOn, reconnected, reshaped } from "../style";
+import { newEndsIn, newFormIn, newTextOn, reconnected, reshaped } from "../style";
 import { newId } from "../ids";
-import { MIN_CORNERS } from "../polygon";
+import { MIN_CORNERS, type Cornered } from "../polygon";
 import { smallestSquares, squaresGrid } from "../layoutGrid";
 import { drawObject } from "../render";
 import { drawGuides, guidesOf, SNAP_REACH, snapCorner, snapEnd, withGridAround, type SnapTargets } from "../snap";
@@ -20,7 +20,7 @@ import { drawLine, drawPlace, drawPoints, endingAt, endingHints, endsExactly, st
 import { drawHighlight, SELECTION_COLOR } from "./handles";
 import { snapHints, type KeyHint } from "./keyHints";
 import { PolygonDraft } from "./polygonDraft";
-import { placesFreely, type DrawingKey, type Held, type HeldKeys, type Point, type Tool, type ToolContext } from "./tool";
+import { heldBy, placesFreely, type DrawingKey, type Held, type HeldKeys, type Point, type Tool, type ToolContext } from "./tool";
 
 export type DragKind = "line" | "arrow" | "shape" | "frame";
 
@@ -166,7 +166,7 @@ export class ShapeTool implements Tool {
     const draft = this.drafted();
     if (draft) {
       if (draft.started) this.justClosed = false;
-      draft.down(p, { shift: e.shiftKey, ctrl: freely });
+      draft.down(p, heldBy(e));
       return;
     }
     const { start, targets, target } = this.startAt(p, { shift: e.shiftKey, ctrl: freely });
@@ -218,7 +218,7 @@ export class ShapeTool implements Tool {
   }
 
   move(points: Point[], e: HeldKeys): void {
-    this.drafted()?.move(points[points.length - 1], { shift: e.shiftKey, ctrl: placesFreely(e) });
+    this.drafted()?.move(points[points.length - 1], heldBy(e));
     if (!this.drag) return;
     this.drag.end = points[points.length - 1];
     this.drag.shift = e.shiftKey;
@@ -227,7 +227,7 @@ export class ShapeTool implements Tool {
   }
 
   up(p: Point, e: PointerEvent): void {
-    const polygon = this.drafted()?.up(p, { shift: e.shiftKey, ctrl: placesFreely(e) });
+    const polygon = this.drafted()?.up(p, heldBy(e));
     if (polygon) {
       this.justClosed = true;
       this.addPolygon(polygon);
@@ -366,7 +366,7 @@ export class ShapeTool implements Tool {
     let dy = end.y - start.y;
     if (ending) {
       const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width, ...newTextOn("connector", style) };
-      return stuck(this.ctx, reconnected(line, style.connector) as ConnectorObject, startTarget, ending.target, { start: startExact, end: ending.exact });
+      return stuck(this.ctx, { ...(reconnected(line, style.connector) as ConnectorObject), ...newEndsIn(style, line) }, startTarget, ending.target, { start: startExact, end: ending.exact });
     }
     if (shift || this.evenAlways(style)) [dx, dy] = constrainBox(dx, dy);
     const box = normaliseBox(start.x, start.y, dx, dy);
@@ -382,12 +382,10 @@ export class ShapeTool implements Tool {
   }
 
   /** A shape on `box` in `style`, of the kind that is chosen there. */
-  private styled(id: string, box: Box & Pick<ShapeObject, "corners">, style: Style = this.ctx.style()): ShapeObject {
+  private styled(id: string, box: Box & Cornered, style: Style = this.ctx.style()): ShapeObject {
     const { color, width } = style;
     // The rounded box is a rectangle with round corners (ADR-6HVT8MTV).
     const shape = reshaped({ id, type: "shape", shape: box.corners ? "polygon" : "rect", ...box, color, width, ...newTextOn("shape", style) }, style.shapeKind) as ShapeObject;
-    if (style.fill !== null) shape.fill = style.fill;
-    if (style.outline !== "solid") shape.outline = style.outline;
-    return shape;
+    return { ...shape, ...newFormIn(style), ...newEndsIn(style, shape) };
   }
 }

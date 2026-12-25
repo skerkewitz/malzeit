@@ -319,12 +319,12 @@ the More menu does (see `quick-bar`). See `selection` for what it adds.
 ### Requirement: Sections in the inspector
 Below the position and size the inspector SHALL show the style settings of the selection, and those of the active tool for new objects, in
 sections in this order: Shape (kinds, corners), Fill, Outline or, for connectors and pen strokes,
-Line (colour, width, style, route, heads, where stuck ends stop) and Text (colour, size, font, width of texts, alignment, fit, Markdown or
-plain, long lines of code). Only sections and settings that apply SHALL show.
+Line (colour, width, style, route, heads, where stuck ends stop), Shadow and Text (colour, size, font, weight, letter
+spacing, width of texts, alignment, fit, Markdown or plain, long lines of code). Only sections and settings that apply SHALL show.
 
 #### Scenario: A shape's settings in sections
 - **WHEN** the user selects a rectangle with text
-- **THEN** the inspector shows the sections Shape, Fill, Outline and Text, with the text colour in Text and the corners in Shape
+- **THEN** the inspector shows the sections Shape, Fill, Outline, Shadow and Text, with the text colour in Text and the corners in Shape
 
 #### Scenario: An arrow's settings in sections
 - **WHEN** the user selects an arrow
@@ -332,7 +332,7 @@ plain, long lines of code). Only sections and settings that apply SHALL show.
 
 #### Scenario: The sections of a tool
 - **WHEN** nothing is selected and the shape tool is active
-- **THEN** the inspector shows Shape, Fill, Outline and Text for new shapes, in this order
+- **THEN** the inspector shows Shape, Fill, Outline, Shadow and Text for new shapes, in this order
 
 ### Requirement: A colour for several sections
 With shapes selected together with connectors or pen strokes, Outline and Line SHALL be one section, Outline and
@@ -355,8 +355,8 @@ width, and all of them in words in the heading's tooltip.
 - **THEN** its heading shows red and 6, and its tooltip says red, width 6 and dashed
 
 #### Scenario: A section of one setting
-- **WHEN** the user selects a rectangle
-- **THEN** Fill has no button to collapse it, and its colours stay in sight when the other sections are collapsed
+- **WHEN** the user selects a note
+- **THEN** Fill has no button to collapse it, and its colours stay in sight when Text is collapsed
 
 #### Scenario: Collapse with the keyboard
 - **WHEN** a rectangle is selected, the heading of Outline has the keyboard focus and the user presses Enter
@@ -690,3 +690,201 @@ keep theirs.
 #### Scenario: The lock of a text
 - **WHEN** a text is selected
 - **THEN** the lock is on and cannot be clicked
+
+### Requirement: Colour and width without an outline
+While all selected shapes have no outline, or new shapes would have none, the inspector SHALL show neither the colour nor
+the width of the outline, only its style. When one of them has an outline, or another selected object takes them, both SHALL
+show and say what the objects with a line share.
+
+#### Scenario: The rows go and come back
+- **WHEN** a filled rectangle is selected and the user picks None, and then Dashed
+- **THEN** Outline has only the style after the first pick, and the colour and the width again after the second
+
+#### Scenario: One of several has an outline
+- **WHEN** a filled shape without an outline and a red one with an outline 6 wide are selected
+- **THEN** the inspector shows red and the width 6
+
+### Requirement: The angle in the inspector
+Below W and H the inspector SHALL show the angle of a single image, shape or text, in degrees clockwise from 0 to below 360, rounded to at most one decimal
+place. It SHALL follow the object while it is rotated. A typed value SHALL turn the object to that angle about its middle, as one change; whole
+turns SHALL not count, so that 450 and 90 are the same, and -90 is 270. For other objects and several of them there SHALL be no angle.
+
+#### Scenario: Type an angle
+- **WHEN** an image is selected and the user types 30 into its angle and presses Enter
+- **THEN** the image lies at 30°, its middle where it was, and one Ctrl+Z makes it upright
+
+#### Scenario: More than a whole turn
+- **WHEN** the user types 450 into the angle, and then -90
+- **THEN** the angle shows 90, and then 270
+
+#### Scenario: No angle for a note
+- **WHEN** a note is selected
+- **THEN** the inspector shows no angle
+
+#### Scenario: Type the angle of a shape
+- **WHEN** a shape is selected and the user types 37.5 into its angle and presses Enter
+- **THEN** the shape lies at 37.5°, its middle where it was
+
+### Requirement: Position and size at an angle
+For a single object at an angle that is no multiple of 90°, X and Y SHALL be the top left corner of the upright box around it, and W and H
+its own width and height, which a typed value changes along its own sides, its own top left corner staying where it is. At a multiple of 90° all four SHALL be those of the
+box it takes on the board.
+
+#### Scenario: Type the width of a rotated image
+- **WHEN** an image 200 wide that lies at 30° and does not keep its proportions is selected and the user types 300 into W
+- **THEN** it is 300 wide along its own side, at 30°, and its own top left corner is where it was
+
+#### Scenario: The size of an image on its side
+- **WHEN** an image 400 wide and 300 high is turned by 90°
+- **THEN** W shows 300 and H shows 400
+
+### Requirement: Larger steps in a field for a number
+In a field of the inspector for a number that the up and down arrow keys change by a step, Shift with one of them SHALL go ten steps (see
+"Shift and Ctrl change a step" in `keyboard-shortcuts`), within the field's limits. Each press SHALL be one change. The same fields in the
+popovers of the quick bar SHALL do the same.
+
+#### Scenario: Larger steps in a field
+- **WHEN** a rectangle 3 wide is selected and the user presses Shift and the up arrow key in X, in Corner radius and in the exact width, and then Shift and the down arrow key five times in the last
+- **THEN** X and the radius are 10 larger and the width is 4, then 0.5
+
+### Requirement: The width of a text on its side
+For a text at 90° or 270° H SHALL be the length of its lines, and a value typed there SHALL set where they wrap, as W does for a text at any other angle.
+
+#### Scenario: Wrap a text on its side
+- **WHEN** a text at 270° is selected and the user types half its height into H
+- **THEN** its lines wrap at that length, and its size stays
+
+### Requirement: Angles and hole in the inspector
+While arcs are selected, the Shape group SHALL have fields for the start and the end of the arc in degrees, and, while one of them has a
+fill, one for the hole in percent of the radius, up to 99. A number outside 0 to 360 SHALL count as the angle it stands for on the clock. What
+differs between the arcs SHALL show as "Mixed". For new arcs the fields SHALL NOT show.
+
+#### Scenario: Type an angle
+- **WHEN** an arc is selected and the user types -90 as its start
+- **THEN** it starts at 270°, and the field says so
+
+#### Scenario: The hole comes with the fill
+- **WHEN** an arc without a fill is selected and the user picks a fill
+- **THEN** the field for the hole appears, with 0
+
+#### Scenario: Arcs that differ
+- **WHEN** two arcs with different ends are selected and the user types an end
+- **THEN** the field had shown "Mixed", and both have that end
+
+### Requirement: Ends in the inspector
+The inspector SHALL offer Round and Flat after the style in the group Outline or Line, only while something selected, or a new
+object of the active tool, has an end to show as either: an arc without a fill that is not a full ring, or a connector with an end without a
+head, neither of them dotted.
+
+#### Scenario: The ends come and go
+- **WHEN** a line is selected and the user makes it dotted, and then solid with a head at each end
+- **THEN** the choice is there at first, and gone after each of the two
+
+#### Scenario: No ends for a pie piece
+- **WHEN** an arc is selected and the user picks a fill
+- **THEN** the choice of ends is gone
+
+### Requirement: Weight and letter spacing in the inspector
+For texts and shapes, and for new ones, the inspector SHALL show the three weights below the font, and below them the
+letter spacing in percent of the text size. The arrow keys SHALL change it by 1, with Shift by 10, and a number outside -5 to 50
+SHALL become the nearest one inside. When the objects differ, no weight SHALL be pressed and the field SHALL say "Mixed".
+The quick bar SHALL show neither.
+
+#### Scenario: Type a letter spacing
+- **WHEN** a text is selected and the user types 12 into the letter spacing, and then 80
+- **THEN** the text has 12% and then 50%, each as one change
+
+#### Scenario: Weights that differ
+- **WHEN** a semibold text with a letter spacing of 10% and a regular shape without one are selected
+- **THEN** no weight is pressed and the letter spacing says "Mixed", and picking Medium makes both medium
+
+#### Scenario: Where there is no weight
+- **WHEN** only a note, or only an arrow, is selected
+- **THEN** the inspector shows neither weights nor a letter spacing
+
+### Requirement: Opacity in the inspector
+Below the position and size of a selection that is not locked and not only frames, the inspector SHALL show an Opacity row
+with a slider and a field in percent. With whole groups selected it SHALL show and set the groups' opacity, inside a
+group that of the selected objects. Each group and each object outside one SHALL get the value for itself. Where they
+differ, the row SHALL say Mixed.
+
+#### Scenario: Fade a group in the inspector
+- **WHEN** a group is selected and the user types 40 in the Opacity field
+- **THEN** the group has 40%, its objects still have 100% each, and Ctrl+Z brings the group back to 100%
+
+#### Scenario: Fade an object inside a group
+- **WHEN** the user picks one object inside a group of 40% and types 50
+- **THEN** the object has 50%, and the group still has 40%
+
+#### Scenario: Several opacities
+- **WHEN** an object of 100% and one of 40% are selected and the user types 70
+- **THEN** the field said Mixed before, and both have 70%
+
+#### Scenario: No opacity for a frame
+- **WHEN** a frame alone is selected
+- **THEN** the inspector has no Opacity row
+
+### Requirement: Dragging the opacity
+While the slider is dragged the board SHALL show the opacity, and letting go SHALL make it one change. Escape SHALL give the
+drag up.
+
+#### Scenario: Drag the opacity
+- **WHEN** the user drags the slider to the left, presses Escape, and then drags it again and lets go
+- **THEN** the board shows each opacity on the way, the first drag changes nothing, and the second is one change
+
+### Requirement: Shadows in the inspector
+While shapes or images are selected or the shape tool is active, the section Shadow SHALL offer None, Raised, Sunken and Custom…. While one of the shadows is custom, it SHALL also show the
+offset to the right and down, the blur, the colour with its opacity, and Outside or Inside.
+While no fill lets a shadow be seen, the section SHALL say so.
+
+#### Scenario: The settings of a custom shadow
+- **WHEN** a raised shape is selected and the user picks Custom…
+- **THEN** the offset, blur, colour and side appear, which were not there before
+
+#### Scenario: A shadow without a fill
+- **WHEN** the user picks Raised for a shape without a fill
+- **THEN** the section says that the shadow shows once the shape has a fill
+
+### Requirement: Shadows of several objects
+What the shadows of the selected objects do not share SHALL show as "Mixed" or with nothing selected. A setting of a custom shadow SHALL change custom shadows only, and a number past a
+limit SHALL be taken as that limit.
+
+#### Scenario: Shadows that differ
+- **WHEN** a raised shape and one with a custom shadow are selected and the user types 20 as the blur
+- **THEN** none of the four was shown as chosen, the custom shadow has a blur of 20, and the other shape is still raised
+
+### Requirement: Corners of a polygon in the inspector
+While a polygon is selected, the inspector SHALL offer Sharp and Smooth, which set all corners of every selected polygon and leave other
+objects as they are. Neither SHALL be chosen while the corners differ (see "Smooth and sharp corners" in `move-and-resize`).
+
+#### Scenario: Make all corners smooth
+- **WHEN** a polygon with one smooth corner is selected, and the user chooses Smooth in the inspector and then presses Ctrl+Z
+- **THEN** neither button is chosen at first, then all corners are smooth and Smooth is chosen, and then only the one is smooth again
+
+
+
+### Requirement: Gradients in the inspector
+While shapes are selected or the shape tool is active, the Fill section SHALL offer Plain, Linear and Radial. While one of the shapes has a
+gradient, it SHALL also show the second colour, chosen as the fill is, and a button that swaps the two colours. What the shapes do not share SHALL show as
+"Mixed" or with nothing selected.
+
+#### Scenario: Settings once there is a gradient
+- **WHEN** a rectangle with a plain fill is selected and the user picks Linear
+- **THEN** the second colour, the swap and the angle appear, which were not there before
+
+#### Scenario: The second colour and its swap
+- **WHEN** the user picks light green as the second colour and then swaps the colours
+- **THEN** the gradient starts light green and ends in the colour it had started with
+
+### Requirement: The place of a gradient in numbers
+For linear gradients of shapes on the board the Fill section SHALL show the direction in degrees from the top, clockwise, and for radial ones the
+centre in percent of the width and the height and the reach in percent, where 50 goes from the middle to the edges. A typed angle SHALL turn the
+gradient about its middle, and it covers as much of the shape as before. For new shapes the numbers SHALL NOT show.
+
+#### Scenario: The centre and the reach
+- **WHEN** a shape with a radial gradient is selected and the user types 25 as the centre's X and 100 as the reach
+- **THEN** the gradient starts a quarter from the left and reaches as far as the shape is wide
+
+#### Scenario: Type the direction
+- **WHEN** a shape with a gradient from top to bottom is selected and the user types 90 as the angle
+- **THEN** the gradient goes from the left edge to the right one

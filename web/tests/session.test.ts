@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Engine } from "../src/engine";
 import type { Patch } from "../src/engine/patch";
 import type { BoardObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
-import { DEFAULT_LIMITS, drawablePatches, exceedsLimits, limitsOf, MAX_PROGRESS, RoomSession } from "../src/room/session";
+import { DEFAULT_LIMITS, drawablePatches, exceedsLimits, limitsOf, MAX_PROGRESS, RoomSession, SEND_INTERVAL } from "../src/room/session";
 import { encodePoints } from "../src/engine/strokes";
 import { SendError, type Incoming } from "../src/room/transport";
 import { FakeEngine } from "./fakeEngine";
@@ -29,8 +29,13 @@ beforeEach(() => {
   globalThis.cancelAnimationFrame = () => {};
 });
 
+/** Lets the time between two batches pass, for a session that was made after `stepwise`. */
+const step = () => vi.advanceTimersByTimeAsync(SEND_INTERVAL);
+const stepwise = () => vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+
 const sessions: RoomSession[] = [];
 afterEach(() => {
+  vi.useRealTimers();
   for (const s of sessions.splice(0)) s.stop();
 });
 
@@ -420,6 +425,47 @@ describe("a room session", () => {
     expect([...engine.changedBy]).toEqual([]);
   });
 
+  it("sends a laser trail with the pointer, in one message a step, where a pen stroke takes two", async () => {
+    stepwise();
+    const { engine, transport } = await join();
+    transport.batches.length = 0;
+    const piece = { id: 1, points: [1, 2, 0] };
+    let x = 0;
+    engine.pointerPosition = (() => ({ x: x++, y: 0 })) as never;
+    for (let i = 0; i < 5; i++) {
+      engine.trails = [piece];
+      await step();
+    }
+    expect(transport.batches.map((b) => b.map((m) => m.type))).toEqual(Array(5).fill(["presence"]));
+    expect(transport.batches.flat().every((m) => JSON.stringify(m.laser) === JSON.stringify([piece]))).toBe(true);
+    transport.batches.length = 0;
+    engine.progress = () => ({ objects: [{ ...stroke("mine"), width: ++x } as BoardObject], hidden: [] });
+    await step();
+    expect(transport.batches.map((b) => b.map((m) => m.type))).toEqual([["progress", "presence"]]);
+    expect(transport.batches.flat().some((m) => "laser" in m)).toBe(false);
+  });
+
+  it("sends a trail also while the pointer rests, and nothing once there is none", async () => {
+    stepwise();
+    const { engine, transport } = await join();
+    transport.batches.length = 0;
+    engine.trails = [{ id: 1, points: [], ended: true }];
+    for (let i = 0; i < 3; i++) await step();
+    expect(transport.batches).toHaveLength(1);
+  });
+
+  it("hands the engine the others' trails, and the user's colour while in the room", async () => {
+    const { engine, transport, session } = await join();
+    const laser = [{ id: 1, points: [1, 2, 0] }];
+    transport.deliver({ type: "presence", from: "stefan", pointer: null, view: null, laser });
+    transport.deliver({ type: "presence", from: "stefan", pointer: null, view: null });
+    transport.deliver({ type: "presence", from: "nobody", pointer: null, view: null, laser });
+    expect(engine.theirTrails).toEqual([{ id: "stefan", pieces: laser }]);
+    expect(engine.laserColor).toBe(anna.colour);
+    session.leave();
+    expect(engine.laserColor).toBeNull();
+  });
+
   it("follows a person's view, and stops when they leave", async () => {
     const { engine, transport, session } = await join();
     session.follow("stefan");
@@ -621,5 +667,32 @@ describe("a picture of the board for an agent", () => {
     transport.deliver({ type: "looked", from: "stefan" });
     transport.deliver({ type: "looked", from: "nobody" });
     expect(session.people().people[1]!.looked).toBeGreaterThanOrEqual(before);
+  });
+});
+
+describe("the user's selection for an agent", () => {
+  const toldBy = (transport: FakeTransport) => transport.batches.flat().filter((m) => m.type === "told");
+
+  it("is told only when asked, as it is at that moment", async () => {
+    const { engine, transport, refused } = await join();
+    engine.selected = ["n"];
+    await settle();
+    expect(toldBy(transport)).toEqual([]);
+    transport.deliver({ type: "tell", id: "q1" });
+    engine.selected = [];
+    transport.failWith = 413;
+    transport.deliver({ type: "tell", id: "q2" });
+    await settle();
+    expect(toldBy(transport)).toEqual([{ type: "told", id: "q1", selected: ["n"] }, { type: "told", id: "q2", selected: [] }]);
+    expect(refused).toEqual([]);
+  });
+
+  it("shows at the agent that asked, apart from a picture", async () => {
+    const { transport, session } = await join();
+    const before = Date.now();
+    transport.deliver({ type: "looked", from: "stefan", selection: true });
+    const [, agent] = session.people().people;
+    expect(agent!.sawSelection).toBeGreaterThanOrEqual(before);
+    expect(agent).not.toHaveProperty("looked");
   });
 });

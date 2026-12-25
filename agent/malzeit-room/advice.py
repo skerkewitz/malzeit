@@ -11,7 +11,7 @@ from typing import Any, Iterable, Iterator, NamedTuple
 from board import GEOMETRY, NOT_OBJECTS, PLACE, Step, holders, in_order, place_ends
 from drawn import NOTE_SIZE, TEXT_MARGIN, TEXT_SIZE, WRAP, Box, Loop, Way, box_around, corners_of, crosses, labels_of, outline, overlap, room_in, text_area, text_in, way_of
 from measure import text_layout, text_size
-from objects import mistakes
+from objects import mistakes, turned_loop
 
 Object = dict[str, Any]
 
@@ -29,7 +29,7 @@ NEAR = 4
 CELL, MANY = 400, 100
 """The side of the squares that objects are looked up by, and how many an object is entered in at most."""
 COUNTS = {
-    *GEOMETRY, "shape", "radius", "text", "startText", "endText", "textAt", "textSize", "font", "markdown", "cutCode", "fit", "textAlign",
+    *GEOMETRY, "shape", "radius", "text", "startText", "endText", "textAt", "textSize", "font", "weight", "letterSpacing", "markdown", "cutCode", "fit", "textAlign",
     "route", "via", "legs", "bend", "frame",
 }  # fmt: skip
 """The properties that say where something is and how large its text: only a change of these is looked at."""
@@ -137,7 +137,13 @@ class _Look:
                 loop = _covered(obj)
                 if loop:
                     self.loops[i] = loop
-                    self.areas.add(i, box_around(loop) if obj["type"] == "text" else (obj["x"], obj["y"], obj["w"], obj["h"]))
+                    box = (obj["x"], obj["y"], obj["w"], obj["h"]) if obj["type"] != "text" else None
+                    if box is None or obj.get("angle"):
+                        box = box_around(loop)
+                    elif obj.get("smooth"):
+                        # Its curves can run out of the box.
+                        box = box_around([*corners_of(box), *loop])
+                    self.areas.add(i, box)
         self.shifts: dict[str, Shift] = {}
         """How far the change moved each object that it did not leave where it was; None for what is new or otherwise
         different. Two that were moved alike, as a frame moves what it holds, are to each other as before."""
@@ -235,9 +241,11 @@ class _Look:
         pairs: dict[tuple[str, str], tuple[float, float, float]] = {}
         partners: dict[str, list[str]] = {}
         for i in self.changed & self.loops.keys():
+            if _has_gaps(self.held[i]):
+                continue
             for j in self.areas.near(self.areas.boxes[i]):
                 pair = (i, j) if self.at[i] < self.at[j] else (j, i)
-                if i == j or pair in pairs or self.as_before(i, j) or self.belong(i, j):
+                if i == j or pair in pairs or self.as_before(i, j) or self.belong(i, j) or _has_gaps(self.held[j]):
                     continue
                 a, b = self.areas.boxes[i], self.areas.boxes[j]
                 w, h = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
@@ -287,11 +295,13 @@ class _Look:
             line = self.held[i]
             if i == j or any(line.get(end, {}).get("id") == j for end in ("start", "end")) or self.as_before(i, j) or self.belong(i, j):
                 continue
-            if any(crosses(self.ways[i].points, box) and not self.behind(i, box) for box in self.words(j)):
+            # Compared as the object is before it turns, where its lines are level.
+            way = turned_loop(self.ways[i].points, self.held[j], back=True)
+            if any(crosses(way, box) and not self.behind(i, box_around(turned_loop(corners_of(box), self.held[j]))) for box in self.words(j)):
                 yield Warned(0.65, "%s runs through the text of %s" % (self.called(i), self.called(j)))
 
     def words(self, i: str) -> list[Box]:
-        """Where the lines of text of an object are for certain: a little inside of where they are estimated."""
+        """Where the lines of text of an object are for certain, before it turns: a little inside of where they are estimated."""
         if i not in self.written:
             obj = self.held[i]
             if obj["type"] == "text":
@@ -316,7 +326,11 @@ class _Look:
 
 def _is_opaque(obj: Object) -> bool:
     paper = obj["color"] if obj["type"] == "note" else obj.get("fill") if obj["type"] == "shape" else None
-    return paper is not None and (len(paper) == 7 or paper[7:].lower() == "ff")
+    if paper is None:
+        return False
+    # A gradient is as see-through as any of its colours.
+    papers = [paper] + ([color for _, color in obj["gradient"]["stops"]] if obj["type"] == "shape" and "gradient" in obj else [])
+    return all(len(p) == 7 or p[7:].lower() == "ff" for p in papers)
 
 
 def _covered(obj: Object) -> Loop | None:
@@ -328,7 +342,7 @@ def _covered(obj: Object) -> Loop | None:
         x, y, w, h = box_around([p for line in lines for p in corners_of(line)])
         # Letters fill the middle of their line.
         air = 0.15 * obj["size"]
-        return corners_of((obj["x"] + x, obj["y"] + y + air, w * (1 - ERROR), h - 2 * air))
+        return turned_loop(corners_of((obj["x"] + x, obj["y"] + y + air, w * (1 - ERROR), h - 2 * air)), obj)
     loop = outline(obj)
     if loop is None or obj["w"] <= 0 or obj["h"] <= 0:
         return None
@@ -336,8 +350,17 @@ def _covered(obj: Object) -> Loop | None:
     if obj.get("shape") == "polygon" and _size(loop) < 0.95 * _size(hull):
         # A polygon with dents covers less than what is around it.
         room = room_in(obj)
-        return corners_of(room) if room else None
+        return turned_loop(corners_of(room), obj) if room else None
     return hull
+
+
+def _has_gaps(obj: Object) -> bool:
+    """Whether `obj` is an arc that leaves much of its form empty, such as a line or half a pie: what lies there is seldom
+    covered."""
+    if obj.get("shape") != "arc":
+        return False
+    loop = outline(obj) or []
+    return _size(loop) < 0.95 * _size(_hull(loop))
 
 
 def _lies_in(a: Box, b: Box) -> bool:

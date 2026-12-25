@@ -5,16 +5,18 @@ import { innerFrames } from "./frames";
 import { around, type Box } from "./box";
 import { opacityOf, opaque } from "./color";
 import { drawnBox } from "./drawnBox";
+import { drawObjects } from "./fades";
 import { fitInto, withRootAttributes } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
-import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
+import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type GradientFill, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { svgPath, type Seg } from "./path";
 import { dataUrl, type Picture } from "./picture";
-import { drawObject, type PictureLook } from "./render";
+import { CanvasPainter, type PictureLook } from "./render";
+import { shadowFilter, type Caster } from "./shadow";
 import { embeddedFonts, UsedCharacters } from "./fonts";
-import { familyOf, FONT_FAMILY, type FontStyle, type Measure } from "./text";
-import type { BoardObject, ImageObject, MermaidObject } from "./types";
+import { familyOf, FONT_FAMILY, weightOf, type FontStyle, type Measure } from "./text";
+import type { BoardObject, ImageObject, MermaidObject, Shadow } from "./types";
 
 /** The room around what is drawn of the objects, in board units. */
 export const EXPORT_MARGIN = 24;
@@ -87,7 +89,7 @@ export function drawArea(
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   ctx.setTransform(scale, 0, 0, scale, -area.x * scale, -area.y * scale);
-  for (const o of objects) drawObject(ctx, o, measure, untitled.has(o.id), look, picture, zoom);
+  drawObjects(new CanvasPainter(ctx, 1 / zoom, look, picture), objects, measure, (p, o) => definitionOf(o).draw(p, o, measure, untitled.has(o.id)));
   return canvas;
 }
 
@@ -119,7 +121,7 @@ export function toSvg(
   const area = exportArea(objects, measure, untitled);
   if (!area) return null;
   const painter = new SvgPainter(ascent, look, pictureOf);
-  for (const o of objects) definitionOf(o).draw(painter, o, measure, untitled.has(o.id));
+  drawObjects(painter, objects, measure, (p, o) => definitionOf(o).draw(p, o, measure, untitled.has(o.id)));
   const fonts = embeddedFonts(painter.used.files());
   const defs = [...(fonts ? [`<style>\n${fonts}\n</style>`] : []), ...painter.defs];
   const body = [...(background === "white" ? [`<rect ${boxAttributes(area)} fill="#ffffff"/>`] : []), ...painter.body];
@@ -142,6 +144,11 @@ class SvgPainter implements Painter {
   /** The ids of the clip paths so far. */
   private readonly clips = new Set<string>();
   private throughs = 0;
+  private shadowed = 0;
+  /** The angle of what is being drawn. */
+  private angle = 0;
+  /** The gradients so far, each with its id. */
+  private readonly gradients = new Map<string, string>();
 
   constructor(
     private readonly ascent: Ascent,
@@ -153,13 +160,30 @@ class SvgPainter implements Painter {
    * such. */
   path(segs: readonly Seg[], { fill, line, as, evenOdd }: Paint): void {
     const dash = line?.dash?.length ? ` stroke-dasharray="${line.dash.map(n).join(" ")}"` : "";
-    const stroke = line ? ` ${colored("stroke", line.color)} stroke-width="${n(line.width)}" stroke-linecap="round" stroke-linejoin="round"${dash}` : "";
-    const paint = `${fill ? colored("fill", fill) + (evenOdd ? ' fill-rule="evenodd"' : "") : 'fill="none"'}${stroke}`;
+    const stroke = line ? ` ${colored("stroke", line.color)} stroke-width="${n(line.width)}" stroke-linecap="${line.flat ? "butt" : "round"}" stroke-linejoin="round"${dash}` : "";
+    const paint = `${fill ? (typeof fill === "string" ? colored("fill", fill) : `fill="url(#${this.gradient(fill)})"`) + (evenOdd ? ' fill-rule="evenodd"' : "") : 'fill="none"'}${stroke}`;
     if (as?.kind === "rect") this.body.push(`<rect ${boxAttributes(as.box)} ${paint}/>`);
     else if (as?.kind === "ellipse") {
       const { x, y, w, h } = as.box;
       this.body.push(`<ellipse cx="${n(x + w / 2)}" cy="${n(y + h / 2)}" rx="${n(w / 2)}" ry="${n(h / 2)}" ${paint}/>`);
     } else this.body.push(`<path d="${svgPath(segs, n)}" ${paint}/>`);
+  }
+
+  /** The id of `fill` among the definitions; shapes that are filled alike in one place share it. */
+  private gradient(fill: GradientFill): string {
+    const stops = fill.stops.map(([at, color]) => `<stop offset="${n(at)}" ${colored("stop", color)}/>`).join("");
+    const [tag, place] =
+      fill.kind === "linear"
+        ? ["linearGradient", `x1="${n(fill.from.x)}" y1="${n(fill.from.y)}" x2="${n(fill.to.x)}" y2="${n(fill.to.y)}"`]
+        : ["radialGradient", `cx="0" cy="0" r="1" gradientTransform="translate(${n(fill.centre.x)} ${n(fill.centre.y)}) scale(${n(fill.radii.x)} ${n(fill.radii.y)})"`];
+    const rest = `gradientUnits="userSpaceOnUse" ${place}>${stops}</${tag}>`;
+    let id = this.gradients.get(tag + rest);
+    if (!id) {
+      id = `fill-gradient-${this.gradients.size + 1}`;
+      this.gradients.set(tag + rest, id);
+      this.defs.push(`<${tag} id="${id}" ${rest}`);
+    }
+    return id;
   }
 
   dot(x: number, y: number, radius: number, color: string): void {
@@ -170,6 +194,22 @@ class SvgPainter implements Painter {
     if (opacity < 1) this.body.push(`<g opacity="${n(opacity)}">`);
     draw(this);
     if (opacity < 1) this.body.push("</g>");
+  }
+
+  /** As a style, because `mix-blend-mode` is no attribute of SVG; a viewer that does not know it draws the
+   * colour over what is below. */
+  multiplied(draw: (painter: Painter) => void): void {
+    this.body.push('<g style="mix-blend-mode: multiply">');
+    draw(this);
+    this.body.push("</g>");
+  }
+
+  turned(angle: number, { x, y }: { x: number; y: number }, draw: (painter: Painter) => void): void {
+    this.body.push(`<g transform="rotate(${n(angle)} ${n(x)} ${n(y)})">`);
+    this.angle = angle;
+    draw(this);
+    this.angle = 0;
+    this.body.push("</g>");
   }
 
   paper(box: Box, color: string): void {
@@ -193,13 +233,20 @@ class SvgPainter implements Painter {
     this.body.push(`<rect ${boxAttributes(box)} fill="${opaque(color)}" filter="url(#note-shadow-around)"/>`, `<rect ${boxAttributes(box)} ${colored("fill", color)}/>`);
   }
 
+  shadows(of: Caster, shadows: readonly Shadow[]): void {
+    const id = `shadow-${++this.shadowed}`;
+    this.defs.push(shadowFilter(id, of, shadows, this.angle, n));
+    this.body.push(`<path d="${svgPath(of.segs, n)}"${of.evenOdd ? ' fill-rule="evenodd"' : ""} filter="url(#${id})"/>`);
+  }
+
   text(block: TextBlock): void {
-    const { lines, x, size, family, color, centred, within } = block;
+    const { lines, size, family, color, centred, within } = block;
     const style: FontStyle = { family };
+    const x = centred ? middleOf(block.x, size, block) : block.x;
     for (const line of lines) this.used.add(line, style);
     const clip = within ? this.clip(within) : "";
     const placed = lines.map((t, i) => ({ text: t, x, y: glyphTop(block, i) + this.ascent(size, style) }));
-    this.body.push(...textGroup(`${colored("fill", color)}${centred ? ' text-anchor="middle"' : ""}${clip}`, familyOf(style), size, placed));
+    this.body.push(...textGroup(`${colored("fill", color)}${centred ? ' text-anchor="middle"' : ""}${clip}${letters(block)}`, familyOf(style), size, placed));
   }
 
   /** One `text` element per run, each with its own font, in a group that carries the colour. */
@@ -213,8 +260,8 @@ class SvgPainter implements Painter {
       ...shown.map((r) => {
         this.used.add(r.text, r.font);
         const family = familyOf(r.font);
-        const font = `${r.font.bold ? ' font-weight="bold"' : ""}${r.font.italic ? ' font-style="italic"' : ""}${family === common ? "" : ` font-family="${attr(family)}"`}`;
-        const element = `<text x="${n(r.middle ?? r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size, r.font))}" font-size="${n(r.size)}"${r.color ? ` ${colored("fill", r.color)}` : ""}${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
+        const font = `${letters(r.font)}${r.font.italic ? ' font-style="italic"' : ""}${family === common ? "" : ` font-family="${attr(family)}"`}`;
+        const element = `<text x="${n(r.middle === undefined ? r.x : middleOf(r.middle, r.size, r.font))}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size, r.font))}" font-size="${n(r.size)}"${r.color ? ` ${colored("fill", r.color)}` : ""}${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
         return r.link ? `<a href="${attr(r.link)}" target="_blank" rel="noopener noreferrer">${element}</a>` : element;
       }),
       "</g>",
@@ -264,11 +311,20 @@ class SvgPainter implements Painter {
   }
 }
 
+/** The attributes for the weight and the letter spacing of text in `style`, each left out at its default. */
+function letters(style: FontStyle): string {
+  const weight = weightOf(style);
+  return `${weight === "normal" ? "" : ` font-weight="${weight}"`}${style.spacing ? ` letter-spacing="${style.spacing}em"` : ""}`;
+}
+
+/** Where a line in the middle of `x` is anchored: a viewer counts the room after its last letter to it. */
+const middleOf = (x: number, size: number, { spacing = 0 }: FontStyle): number => x + (spacing * size) / 2;
+
 /** The attributes that paint with `color`, its opacity apart: programs that know only SVG 1.1 read no
  * "#rrggbbaa". */
-function colored(what: "fill" | "stroke", color: string): string {
+function colored(what: "fill" | "stroke" | "stop", color: string): string {
   const opacity = opacityOf(color);
-  return `${what}="${attr(opaque(color))}"${opacity < 1 ? ` ${what}-opacity="${n(opacity)}"` : ""}`;
+  return `${what === "stop" ? "stop-color" : what}="${attr(opaque(color))}"${opacity < 1 ? ` ${what}-opacity="${n(opacity)}"` : ""}`;
 }
 
 function boxAttributes({ x, y, w, h }: Box): string {

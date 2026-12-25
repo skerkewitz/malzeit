@@ -1,12 +1,14 @@
 // An image: the box its picture is drawn into (picture.ts holds the pictures), and how the picture
 // sits in it: Fill, Fit or Crop (images spec, "How a picture sits in its box").
-import type { Box, Transform } from "../box";
+import { corners, type Box, type Transform } from "../box";
 import { kindName } from "../kindNames";
 import { isPictureName } from "../picture";
+import { polySegs } from "../path";
+import { shaded, SHADOW_LENGTH } from "../shadow";
 import type { ImageFit, ImageObject } from "../types";
 import { boxed } from "./boxed";
-import { boxIn, isRecord, keptIn, numbers } from "./checks";
-import type { ObjectDefinition } from "./definition";
+import { boxIn, isRecord, keptIn, numbers, shadowIn } from "./checks";
+import { turnable } from "./turnable";
 
 /** The longest name and description of an image (images spec, "Name and description"). */
 export const MAX_IMAGE_NAME = 200;
@@ -44,13 +46,14 @@ export function windowed(o: ImageObject, box: Box): ImageObject {
   return croppedTo({ ...o, ...box }, { x: o.x + o.crop.x, y: o.y + o.crop.y, w: o.crop.w, h: o.crop.h });
 }
 
-export const image: ObjectDefinition<ImageObject> = {
+export const image = turnable<ImageObject>({
   ...boxed,
   check(raw) {
     const { id, picture, name, description, fit, crop } = raw;
     const box = boxIn(raw);
     const kept = keptIn(raw);
-    if (!box || !kept || !isPictureName(picture)) return null;
+    const shadow = shadowIn(raw);
+    if (!box || !kept || !shadow || !isPictureName(picture)) return null;
     if (name !== undefined && (typeof name !== "string" || name.length > MAX_IMAGE_NAME)) return null;
     if (description !== undefined && (typeof description !== "string" || description.length > MAX_IMAGE_DESCRIPTION)) return null;
     if (fit !== undefined && fit !== "fit" && fit !== "crop") return null;
@@ -65,6 +68,7 @@ export const image: ObjectDefinition<ImageObject> = {
       ...(fit !== undefined && { fit }),
       ...(fit === "crop" && isRecord(crop) && numbers(crop, ["x", "y", "w", "h"]) && { crop: { x: crop.x, y: crop.y, w: crop.w, h: crop.h } }),
       ...kept,
+      ...shadow,
     };
   },
   /** The box and the picture scale together; the picture keeps its proportions, at the middle of
@@ -77,10 +81,17 @@ export const image: ObjectDefinition<ImageObject> = {
     const [w, h] = [o.crop.w * s, o.crop.h * s];
     return { ...next, crop: { x: cx - w / 2, y: cy - h / 2, w, h } };
   },
-  draw: (painter, o) => painter.image(o),
+  lengths: { shadow: SHADOW_LENGTH },
+  /** Its box throws the shadow. What the picture lets through cannot be known, so no shadow is left below it. */
+  draw(painter, o) {
+    const { x, y, w, h } = o;
+    if (!o.shadow) painter.image(o);
+    else shaded(painter, { owner: o, segs: polySegs(corners(o), true), evenOdd: false, box: { x, y, w, h }, seeThrough: true }, o.shadow, () => painter.image(o));
+  },
   look: "own",
   keepsRatio: false,
   opens: false,
   name: () => kindName("image"),
   words: () => "",
-};
+  reads: ({ name = "", description = "" }) => [{ place: "name", text: name }, { place: "description", text: description }],
+});

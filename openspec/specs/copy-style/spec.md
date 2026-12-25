@@ -9,10 +9,10 @@ pasting all or parts of it onto others.
 
 ### Requirement: Copy a style
 Ctrl+Shift+C (Command for Ctrl on macOS) and Copy style SHALL keep the style of the selected objects: line
-colour, width, line style, heads, route, fill, corners, text size, font, text colour and note colour,
+colour, width, line style, heads, route, fill, corners, shadow, text size, font, text colour and note colour,
 defaults included. Of
 several objects it SHALL keep what those that have an attribute share. The clipboard SHALL stay as it is. The
-style SHALL stay until another is copied or the page is closed. Objects without one, as an image, SHALL give
+style SHALL stay until another is copied or the page is closed. Objects without one, as a frame, SHALL give
 a notice and leave the style copied before.
 
 #### Scenario: The clipboard stays
@@ -102,3 +102,75 @@ style of a text without one SHALL leave the width of others as it is.
 #### Scenario: The width of a text goes along
 - **WHEN** the user copies the style of a text 200 wide and pastes it onto a text 300 wide and a text without a width
 - **THEN** the first is 200 wide, and the second still has no width
+
+### Requirement: No outline in a style
+A copied style SHALL hold None as an outline style. A connector SHALL keep its own line style when it is pasted, and so
+SHALL a shape that would have neither fill nor text afterwards. The list of attributes SHALL leave it out where all keep
+their own.
+
+#### Scenario: None goes along with the fill
+- **WHEN** the user copies the style of a filled rectangle without an outline and pastes it onto an empty rectangle
+- **THEN** the second rectangle has the fill and no outline
+
+#### Scenario: None pasted onto an arrow
+- **WHEN** the user copies the style of a filled red rectangle without an outline and pastes it onto a dashed black arrow
+- **THEN** the arrow is red and still dashed
+
+### Requirement: The angle is no style
+Copy style and Paste style SHALL leave the angle out.
+
+#### Scenario: The style of a shape at an angle
+- **WHEN** the user copies the style of a red rectangle at 30° and pastes it onto a black one that is upright
+- **THEN** that one is red and upright
+
+### Requirement: Ends in a style
+A copied style SHALL hold whether ends are round or flat, when an object it was copied from shows it. Pasted, it SHALL change arcs and connectors that then
+have an end to show. The angles and the hole of an arc SHALL NOT be part of a style.
+
+#### Scenario: Flat ends go along
+- **WHEN** the user copies the style of an arc with flat ends and pastes it onto a line and another arc
+- **THEN** both have flat ends, and the other arc has its own angles
+
+### Requirement: Weight and letter spacing in a style
+A copied style SHALL have the weight and the letter spacing of texts and shapes, also Regular and 0%.
+
+#### Scenario: Paste a weight
+- **WHEN** the user copies the style of a semibold text with a letter spacing of 10% and pastes it onto a shape, and then that of a text with neither
+- **THEN** the shape's text is semibold and spaced by 10%, and then has neither
+
+### Requirement: The opacity in a style
+A copied style SHALL hold the opacity as the inspector shows it: of a whole group the group's, else the object's own. Pasting
+SHALL set it in the same way, and the list of parts SHALL offer it. An image SHALL have a style only while it is faded or has
+a shadow. An opacity that the selected objects have already SHALL NOT count as something that fits.
+
+#### Scenario: The opacity goes along
+- **WHEN** the user copies the style of a group of 40% and pastes it onto an image
+- **THEN** the image has 40%
+
+#### Scenario: Leave the opacity out
+- **WHEN** the user copies the style of a red line of 40%, opens the list for a black line, unticks Opacity and presses Enter
+- **THEN** the line is red and still has 100%
+
+### Requirement: Shadow in a style
+A copied style SHALL hold the shadow of a shape, also None, and that of an image that has one. Pasted, a shadow SHALL go to shapes and images.
+
+#### Scenario: From a button to a screenshot
+- **WHEN** the user copies the style of a raised shape and pastes it onto an image
+- **THEN** the image is raised too
+
+### Requirement: Smooth corners are no style
+Copy style and Paste style SHALL leave alone which corners of a polygon are smooth, as they do its corners.
+
+#### Scenario: Paste a style on a curved polygon
+- **WHEN** the user copies the style of a red polygon with smooth corners and pastes it onto a black one with sharp corners
+- **THEN** that one is red and its corners are sharp
+
+
+
+### Requirement: Gradient in a style
+A copied style SHALL hold the gradient of a shape, or that its fill is plain, as a part of its own beside the fill. A gradient SHALL NOT be pasted onto a shape
+that has no fill then.
+
+#### Scenario: A gradient in a style
+- **WHEN** the user copies the style of a shape with a gradient and pastes it onto a white shape
+- **THEN** the white shape has the same fill and gradient

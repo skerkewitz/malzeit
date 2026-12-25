@@ -9,16 +9,19 @@ from __future__ import annotations
 import uuid
 from typing import Any, Iterable, NamedTuple
 
-from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, has_numbers, is_number, mistakes, with_colours, with_defaults
+from drawn import on_form
+from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, has_numbers, is_number, mistakes, own_middle, turned, with_colours, with_defaults
 
 Object = dict[str, Any]
 Patch = dict[str, Any]
 Box = tuple[float, float, float, float]
 
-GEOMETRY = ("x", "y", "w", "h", "x1", "y1", "x2", "y2", "start", "end", "size", "points", "corners")
+GEOMETRY = ("x", "y", "w", "h", "angle", "x1", "y1", "x2", "y2", "start", "end", "size", "points", "corners", "smooth")
 """An object's place and size: one property as far as changes meeting go, as in web/src/engine/patch.ts."""
 PLACE = frozenset(("x", "y", "x1", "y1", "x2", "y2", "points"))
 """What of GEOMETRY is a place on the board. A connector's control points count from its ends (web/src/engine/types.ts)."""
+TEXT_SIZED = frozenset(("text", "w", "size", "font", "markdown", "cutCode"))
+"""What the size of a text follows from."""
 FREE_GAP = 60
 """How far from other objects a free place keeps."""
 NOT_OBJECTS = ("grid", "palette")
@@ -177,8 +180,13 @@ def side_towards(box: Box, x: float, y: float) -> tuple[float, float]:
 
 
 def _held_box(end: Any, held: dict[str, Object]) -> Box | None:
+    """The box of what `end` sticks to, before that turns."""
     target = held.get(end["id"]) if isinstance(end, dict) and isinstance(end.get("id"), str) else None
-    return box_of(target) if target and target.get("type") not in HOLDS_NO_ENDS and not mistakes(target) else None
+    return box_of({**target, "angle": 0}) if target and target.get("type") not in HOLDS_NO_ENDS and not mistakes(target) else None
+
+
+def _middle(box: Box) -> tuple[float, float]:
+    return box[0] + box[2] / 2, box[1] + box[3] / 2
 
 
 def place_ends(line: Object, held: dict[str, Object]) -> Object:
@@ -190,20 +198,38 @@ def place_ends(line: Object, held: dict[str, Object]) -> Object:
 
     def middle(end: str, x: str, y: str) -> tuple[Any, Any]:
         box = boxes[end]
-        return (box[0] + box[2] / 2, box[1] + box[3] / 2) if box else (line.get(x), line.get(y))
+        return _middle(box) if box else (line.get(x), line.get(y))
 
     facing = {"start": middle("end", "x2", "y2"), "end": middle("start", "x1", "y1")}
     for end, x, y in (("start", "x1", "y1"), ("end", "x2", "y2")):
         box = boxes[end]
         if not box:
             continue
+        angle = held[line[end]["id"]].get("angle", 0)
         if "fx" not in line[end] and "fy" not in line[end] and all(map(is_number, facing[end])):
-            fx, fy = side_towards(box, *facing[end])
+            fx, fy = side_towards(box, *turned(facing[end], _middle(box), -angle))
             line[end] = {**line[end], "fx": fx, "fy": fy}
         fx, fy = line[end].get("fx"), line[end].get("fy")
         if is_number(fx) and is_number(fy):
-            line[x], line[y] = box[0] + fx * box[2], box[1] + fy * box[3]
+            at = (box[0] + fx * box[2], box[1] + fy * box[3])
+            if not line[end].get("exact"):
+                at = on_form(held[line[end]["id"]], *at)
+            line[x], line[y] = turned(at, _middle(box), angle)
     return line
+
+
+def place_kept(old: Object, props: dict[str, Any]) -> dict[str, float]:
+    """The `x` and `y` with which a text at an angle keeps its upper left corner, as seen in its own upright directions,
+    when `props` give it other words or another size and no place; so it grows along itself as in the app (text-tool spec,
+    "A text at an angle"). Empty for anything else."""
+    now = with_props(old, props)
+    if old.get("type") != "text" or not old.get("angle") or not props.keys() & TEXT_SIZED or props.keys() & {"x", "y", "angle"} or mistakes(old) or mistakes(now):
+        return {}
+    (x, y), about = own_middle(now), own_middle(old)
+    if (x, y) == about:
+        return {}
+    to = turned((x, y), about, old["angle"])
+    return {"x": round(now["x"] + to[0] - x, 3), "y": round(now["y"] + to[1] - y, 3)}
 
 
 def free_place(boxes: list[Box], view: dict[str, float] | None, w: float, h: float) -> tuple[float, float]:
@@ -434,7 +460,7 @@ class _Request:
             if relative:
                 new = self.on_board(new["id"], {}, new)
             self.give_place(new["id"], new, relative)
-            self.held[new["id"]] = with_colours(self.linked(new), new.get("type"))
+            self.held[new["id"]] = with_colours(self.linked(new), new.get("type"), bool(new.get("highlight")))
             self.plan.append((at, "add", new["id"], {}))
         elif keys == {"set", "props"} and isinstance(patch["props"], dict):
             object_id = self.target(patch["set"])
@@ -442,13 +468,14 @@ class _Request:
             if old is None:
                 raise Refused("%r is not on the board at this place of the list" % patch["set"])
             given = self.on_board(object_id, old, patch["props"]) if relative else patch["props"]
-            props = with_colours(self.linked(given), old.get("type"))
+            props = with_colours(self.linked(given), old.get("type"), bool(given.get("highlight", old.get("highlight"))))
             if props.keys() & {"id", "type"}:
                 raise Refused("an object's id and type cannot be changed")
             if old.get("type") not in TYPES:
                 raise Refused("a %s cannot be changed" % old.get("type"))
             unlocks = "locked" in props and not props["locked"] and old.get("locked")
             self.refuse_locked(object_id, patch["set"], bool(unlocks))
+            props = {**props, **place_kept(old, props)}
             now = self.held[object_id] = with_props(old, props)
             self.plan.append((at, "set", object_id, props))
             self.give_place(object_id, props, relative)
@@ -702,7 +729,7 @@ def taking_back(board: list[Object], steps: list[Step], own: dict[str, Object] |
             back = [k for k in mine if obj.get(k) == after.get(k)]
             if any(obj.get(k) != after.get(k) for k in GEOMETRY):
                 # Moved since: it stays where it is, but what becomes a polygon again needs its corners.
-                back = [k for k in back if k not in GEOMETRY or (k == "corners" and "shape" in back)]
+                back = [k for k in back if k not in GEOMETRY or (k in ("corners", "smooth") and "shape" in back)]
             if back:
                 patches.append({"set": step.id, "props": {k: before.get(k) for k in back}})
             left += ["%s: %s changed since" % (step.id, k) for k in mine if k not in back]

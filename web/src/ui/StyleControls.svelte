@@ -5,11 +5,11 @@
   // and fit and the corners of rectangles; the quick bar shows only the kind and the fill, as
   // menus, when only shapes are selected, and the corners when only rectangles are (quick-bar
   // spec, "Shapes in the quick bar", "Text colour in the quick bar", "Corners in the quick bar"). The quick bar shows the line
-  // colour as one button that opens the palette (`colorMenu`), right after the fill; the pen's tool option bar, which
+  // colour as one button that opens the palette (`colorMenu`), right after the fill; the tool option bar of the pen and the highlighter, which
   // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
   // quick bar").
   import type { Snippet } from "svelte";
-  import { MAX_RADIUS, type ShapeEntry, type StyleChanges } from "../engine";
+  import { HIGHLIGHT_COLORS, LETTER_SPACING, MAX_HOLE, MAX_RADIUS, MAX_SHADOW_BLUR, MAX_SHADOW_OFFSET, type GradientChanges, type ShapeEntry, type ShadowKind, type StyleChanges } from "../engine";
   import Button from "./Button.svelte";
   import type { Choice, ChoiceGroup } from "./choice";
   import ChoiceMenu from "./ChoiceMenu.svelte";
@@ -19,15 +19,17 @@
   import FontControl from "./FontControl.svelte";
   import FontMenu from "./FontMenu.svelte";
   import Icon from "./Icon.svelte";
+  import { keyLabel } from "./keys";
+  import NumberField from "./NumberField.svelte";
   import type { StyleChoice } from "./styleChoice";
   import StyleGroups from "./StyleGroups.svelte";
-  import type { GroupId, StyleRow } from "./inspectorGroups.svelte";
+  import { setCollapsed, type GroupId, type StyleRow } from "./inspectorGroups.svelte";
   import TextSizeControl from "./TextSizeControl.svelte";
   import TextSizeMenu from "./TextSizeMenu.svelte";
   import TextWidthControl from "./TextWidthControl.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { numberField } from "./typedField";
-  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, SYSTEM_FONT, swatchLook, swatchOf, textColors } from "./styleLists";
+  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, FILL_CHOICES, fills, FITS, FONTS, headIcon, highlightColors, KIND_GROUPS, kindIcon, KINDS, LINE_END_CHOICES, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, SHADOW_CHOICES, SHADOW_SIDES, shadowColors, shownSize, STARTS, secondColors, shownSpacing, SYSTEM_FONT, swatchLook, swatchOf, textColors, WEIGHTS } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -58,11 +60,16 @@
   let connector = $derived(choice.connector);
   let shape = $derived(choice.shape);
   let onNotes = $derived(choice.kind === "note");
-  let colors = $derived(onNotes ? noteFills() : lineColors());
+  let colors = $derived(onNotes ? noteFills() : choice.highlights ? highlightColors() : lineColors());
+  /** The highlighter's colours have names of their own, and stand first in the quick bar's palette. */
+  let row = $derived(choice.highlights ? { name: "Highlighter colours", colors: HIGHLIGHT_COLORS.map((c) => ({ name: `Highlighter ${c.name.toLowerCase()}`, value: c.value })) } : undefined);
 
   const colorChange = (color: string): StyleChanges => (onNotes ? { noteColor: color } : { color });
   const fillChange = (fill: string): StyleChanges => ({ fill: fill === NO_FILL.value ? null : fill });
+  const secondChange = (second: string): StyleChanges => ({ gradient: { second } });
+  const regrade = (gradient: GradientChanges) => onchange({ gradient });
   const textChange = (color: string): StyleChanges => ({ textColor: color === AS_OUTLINE.value ? null : color });
+  const shadowChange = (color: string): StyleChanges => ({ shadow: { color } });
   const preview = (change: (value: string) => StyleChanges) => (value: string | null) => onpreview(value === null ? null : change(value));
   const previewWidth = (width: number | null) => onpreview(width === null ? null : { width });
 
@@ -79,6 +86,11 @@
     { value: "cut", name: "Cut off", detail: "Long lines of code end at the edge" },
   ];
 
+  const BENDS: Choice[] = [
+    { value: "sharp", name: "Sharp", detail: `All corners. ${keyLabel("Alt+click")} on a corner switches that one`, spoken: "All corners sharp" },
+    { value: "smooth", name: "Smooth", detail: `The outline curves through all corners. ${keyLabel("Alt+click")} on a corner switches that one`, spoken: "All corners smooth" },
+  ];
+
   /** Where the line stops at an object that its start or end sticks to. */
   const placesOf = (end: "Start" | "End"): Choice[] => [
     { value: "edge", name: "At the edge", detail: "The line stops at the object's outline", spoken: `${end} at the edge` },
@@ -91,8 +103,9 @@
 
   /** Shapes and lines are selected together: one colour and width for both. */
   let both = $derived(!!shape && choice.lines && (choice.widths || !!connector));
+  let outlineItems = $derived(shape?.canLackOutline ? OUTLINES : OUTLINES.filter((o) => o.value !== "none"));
   /** Only texts take the colour, so it stands with their other settings. */
-  let ofTexts = $derived(choice.kind === "line" && !choice.widths);
+  let ofTexts = $derived(choice.kind === "line" && !choice.widths && !shape);
   let strokes: GroupId = $derived(both ? "outline-and-line" : shape ? "outline" : "line");
   /** Where the texts that have no colour of their own get theirs from. */
   let following = $derived(both ? "As the outline or line" : shape ? "As the outline" : "As the line");
@@ -106,6 +119,9 @@
   const apart = (brief: Snippet) => (both ? {} : { brief });
   const styleSays = (of: string, style: string) => (both ? `${of} ${style.toLowerCase()}` : style);
 
+  /** After the style, that of the line when shapes and lines are selected together. */
+  let endsRow: StyleRow = $derived({ group: strokes, label: "Ends", control: lineEnds, says: `ends ${nameOf(LINE_END_CHOICES, choice.ends?.value ?? null).toLowerCase()}` });
+
   /** The inspector's rows. "Outline and line" has room for colour and width only when it is collapsed; its
    * tooltip says the rest. A new row goes here, after the row of its group it follows; the groups and
    * their order are in inspectorGroups.svelte.ts. */
@@ -115,26 +131,54 @@
       { group: "shape", label: "Exists", control: exists },
       { group: "shape", label: "Plain", control: plain },
       { group: "shape", label: "More", control: further },
+      ...when(s.arc, (a): StyleRow[] => [{ group: "shape", label: "Angles", control: arcAngles, says: `from ${degrees(a.start)} to ${degrees(a.end)}` }]),
+      ...when(s.arc?.hole, (h): StyleRow[] => [{ group: "shape", label: "Hole", control: arcHole, says: h.share === null ? "hole mixed" : `hole ${inPercent(h.share)}%` }]),
+      ...when(s.bends, (b): StyleRow[] => [{ group: "shape", label: "Corners", control: bends, says: `corners ${b.value ?? "mixed"}` }]),
       ...when(s.corners, (c): StyleRow[] => [{ group: "shape", label: "Corners", control: cornerField, says: `corners ${allCorners(c) ?? "mixed"}` }]),
       ...when(s.corners && eachCorner, (): StyleRow[] => [{ group: "shape", label: "", control: cornerFields }]),
     ]),
     ...when(onNotes, (): StyleRow[] => [{ group: "fill", label: "Colour", control: panelColors }]),
-    ...when(shape, (): StyleRow[] => [{ group: "fill", label: "Colour", control: fillColors }]),
-    ...when(choice.kind === "line", (): StyleRow[] => [{ group: ofTexts ? "text" : strokes, label: "Colour", control: panelColors, brief: colorBrief, says: colorName(choice.color) }]),
+    ...when(shape, (): StyleRow[] => [{ group: "fill", label: "Colour", control: fillColors, brief: fillBrief, says: colorName(shape!.fill) }]),
+    ...when(shape?.gradient, (g): StyleRow[] => [
+      { group: "fill", label: "Kind", control: fillKinds, says: nameOf(FILL_CHOICES, g.kind).toLowerCase() },
+      ...when(g.second, (s): StyleRow[] => [{ group: "fill", label: "Second", control: secondColor, brief: secondBrief, says: `to ${colorName(s.value).toLowerCase()}` }]),
+      ...when(g.linear, (l): StyleRow[] => [{ group: "fill", label: "Angle", control: gradientAngle, says: `angle ${degrees(l.angle)}` }]),
+      ...when(g.radial, (r): StyleRow[] => [
+        { group: "fill", label: "Centre", control: gradientCentre, says: `centre ${r.x ?? "mixed"}, ${r.y ?? "mixed"}` },
+        { group: "fill", label: "Reach", control: gradientReach, says: r.reach === null ? "reach mixed" : `reach ${r.reach}%` },
+      ]),
+    ]),
+    ...when(choice.kind === "line" && choice.colors, (): StyleRow[] => [{ group: ofTexts ? "text" : strokes, label: "Colour", control: panelColors, brief: colorBrief, says: colorName(choice.color, choice.highlights ? HIGHLIGHT_COLORS : []) }]),
     ...when(choice.widths, (): StyleRow[] => [{ group: strokes, label: "Width", control: widths, brief: widthBrief, says: `width ${choice.width ?? "mixed"}` }]),
     ...when(shape, (s): StyleRow[] => [{ group: strokes, label: both ? "Outline" : "Style", control: outlines, ...apart(outlineBrief), says: styleSays("outline", nameOf(OUTLINES, s.outline)) }]),
+    ...when(!connector && choice.ends, (): StyleRow[] => [endsRow]),
     ...when(connector, (c): StyleRow[] => [
       { group: strokes, label: both ? "Line" : "Style", control: dashes, ...apart(dashBrief), says: styleSays("line", nameOf(DASHES, c.dash)) },
+      ...when(choice.ends, (): StyleRow[] => [endsRow]),
       { group: strokes, label: "Route", control: routes, ...apart(routeBrief), says: nameOf(ROUTE_CHOICES, c.route) },
       { group: strokes, label: "Start", control: starts, ...apart(startBrief), says: `start ${nameOf(STARTS, c.startHead)}` },
       ...when(c.startExact, (e): StyleRow[] => [{ group: strokes, label: "", control: startPlaces, ...(e.on && { says: "start at its place" }) }]),
       { group: strokes, label: "End", control: ends, ...apart(endBrief), says: `end ${nameOf(ENDS, c.endHead)}` },
       ...when(c.endExact, (e): StyleRow[] => [{ group: strokes, label: "", control: endPlaces, ...(e.on && { says: "end at its place" }) }]),
     ]),
+    ...when(choice.shadow, (s): StyleRow[] => [
+      { group: "shadow", label: "Look", control: shadowKinds, brief: shadowBrief, says: nameOf(SHADOW_CHOICES, s.kind) },
+      ...when(s.custom, (c): StyleRow[] => [
+        { group: "shadow", label: "Offset", control: shadowOffset, says: `${c.x ?? "mixed"} right, ${c.y ?? "mixed"} down` },
+        { group: "shadow", label: "Blur", control: shadowBlur, says: `blur ${c.blur ?? "mixed"}` },
+        { group: "shadow", label: "Colour", control: shadowColor, says: colorName(c.color) },
+        { group: "shadow", label: "Side", control: shadowSide, says: nameOf(SHADOW_SIDES, c.side).toLowerCase() },
+      ]),
+      ...when(s.unseen, (): StyleRow[] => [{ group: "shadow", label: "", control: shadowUnseen }]),
+    ]),
     ...when(shape?.textColor, (t): StyleRow[] => [{ group: "text", label: "Colour", control: textColorsOfShapes, brief: textColorBrief, says: colorName(t.value) }]),
     ...when(choice.kind === "line" && choice.texts && !ofTexts, (): StyleRow[] => [{ group: "text", label: shape?.textColor ? "" : "Colour", control: follows, brief: followsBrief, says: followingToo }]),
     ...when(shape ?? choice.texts, (): StyleRow[] => [{ group: "text", label: "Size", control: textSizes, brief: sizeBrief, says: `size ${shownSize(size) || "mixed"}` }]),
     ...when(choice.font, (f): StyleRow[] => [{ group: "text", label: "Font", control: fonts, brief: fontBrief, says: f.value ? nameOf([...FONTS, SYSTEM_FONT], f.value) : "fonts mixed" }]),
+    ...when(choice.lettered, (l): StyleRow[] => [
+      { group: "text", label: "Weight", control: weights, ...(l.weight !== "regular" && { says: l.weight ? nameOf(WEIGHTS, l.weight) : "weights mixed" }) },
+      { group: "text", label: "Spacing", control: spacings, ...(l.spacing !== 0 && { says: l.spacing === null ? "letter spacing mixed" : `letter spacing ${shownSpacing(l.spacing)}%` }) },
+    ]),
     ...when(choice.textWidth, (t): StyleRow[] => [{ group: "text", label: "Width", control: textWidths, says: t.value === "auto" ? "no width" : `text width ${shownSize(t.value) || "mixed"}` }]),
     ...when(shape?.text, (t): StyleRow[] => [
       { group: "text", label: "Align", control: aligns, brief: alignBrief, says: nameOf(ALIGNS, t.align) },
@@ -143,6 +187,15 @@
     ...when(choice.markdown, (): StyleRow[] => [{ group: "text", label: "Format", control: formats, ...(onNotes && { brief: formatBrief }), says: nameOf(TEXT_MARKDOWN, format) }]),
     ...when(choice.wrapCode, (): StyleRow[] => [{ group: "text", label: "Code", control: codeLines, says: `code ${nameOf(CODE_LINES, code).toLowerCase()}` }]),
   ]);
+
+  /** Its settings show at once, also when the group was collapsed while it was a single row. */
+  function pickShadow(kind: ShadowKind): void {
+    if (kind === "custom") setCollapsed(false, { keeps: ["shadow"] });
+    onchange({ shadow: kind });
+  }
+
+  const degrees = (angle: number | null) => (angle === null ? "mixed" : `${angle}°`);
+  const inPercent = (share: number | null) => (share === null ? null : Math.round(share * 1e4) / 100);
 
   const CORNER_NAMES = ["Top left", "Top right", "Bottom right", "Bottom left"];
   /** The radius of all corners, null when the corners or the rectangles differ. */
@@ -160,6 +213,9 @@
   /** A typed radius, kept between 0 and MAX_RADIUS. */
   const radiusOf = (typed: number) => Math.min(MAX_RADIUS, Math.max(0, Math.round(typed * 10) / 10));
 
+  /** A typed letter spacing in percent, as a share between the least and the most. */
+  const spacingOf = (typed: number) => Math.min(LETTER_SPACING.max, Math.max(LETTER_SPACING.min, Math.round(typed * 10) / 1000));
+
   const setAll = (typed: number) => onchange({ radius: radiusOf(typed) });
   const setCorner = (i: number, typed: number) => onchange({ radius: [0, 1, 2, 3].map((j) => (j === i ? radiusOf(typed) : null)) });
 </script>
@@ -169,7 +225,7 @@
 {/snippet}
 
 {#snippet colorButton()}
-  <ColorMenu label="Line colour" tip={{ label: "Line colour", detail: colorName(choice.color) }} value={choice.color} onpick={(color) => onchange({ color })} onpreview={preview(colorChange)} triggerClass="ui-icon-btn ui-small menu-btn">
+  <ColorMenu label="Line colour" tip={{ label: "Line colour", detail: colorName(choice.color, choice.highlights ? HIGHLIGHT_COLORS : []) }} value={choice.color} {row} onpick={(color) => onchange({ color })} onpreview={preview(colorChange)} triggerClass="ui-icon-btn ui-small menu-btn">
     {#snippet trigger(now)}<span class={["ring", { mixed: now === null }]} style:border-color={now ?? undefined}></span><Icon name="chevronDown" size={10} />{/snippet}
   </ColorMenu>
 {/snippet}
@@ -178,6 +234,15 @@
 
 {#snippet fonts()}<FontControl value={choice.font!.value} {onchange} {onpreview} />{/snippet}
 {#snippet fontBrief()}{const own = $derived(FONTS.find((f) => f.value === choice.font!.value))}{#if own}<span style:font-family={own.family}>Aa</span>{/if}{/snippet}
+
+{#snippet weights()}<ChoiceRow label="Weight" items={WEIGHTS} selected={choice.lettered!.weight} onpick={(weight) => onchange({ weight })} />{/snippet}
+
+{#snippet spacings()}
+  <div class="spacing">
+    <NumberField label="Letter spacing" detail="The room between letters, in percent of the text size" value={shownSpacing(choice.lettered!.spacing)} min={100 * LETTER_SPACING.min} max={100 * LETTER_SPACING.max} step={1} ontake={(typed) => onchange({ letterSpacing: spacingOf(typed) })} />
+    <span>%</span>
+  </div>
+{/snippet}
 
 {#snippet textWidths()}<TextWidthControl value={choice.textWidth!.value} onwidth={(textWidth) => onchange({ textWidth })} />{/snippet}
 
@@ -201,6 +266,36 @@
 {#snippet plain()}{@render kinds(KIND_GROUPS[2])}{/snippet}
 {#snippet further()}{@render kinds(KIND_GROUPS[3])}{/snippet}
 {#snippet kindBrief()}<Icon name={kindIcon(shape!.kind)} size={15} />{/snippet}
+
+{#snippet shadowKinds()}<ChoiceRow label="Shadow" items={SHADOW_CHOICES} selected={choice.shadow!.kind} onpick={pickShadow} />{/snippet}
+{#snippet shadowBrief()}{const icon = $derived(SHADOW_CHOICES.find((c) => c.value === choice.shadow!.kind)?.icon)}{#if icon}<Icon name={icon} size={15} />{/if}{/snippet}
+{#snippet shadowOffset()}
+  <div class="pair">
+    <NumberField label="Shadow to the right" detail="How far it lies to the right, or with a minus to the left" value={choice.shadow!.custom!.x} min={-MAX_SHADOW_OFFSET} max={MAX_SHADOW_OFFSET} ontake={(x) => onchange({ shadow: { x } })} />
+    <NumberField label="Shadow down" detail="How far it lies down, or with a minus up" value={choice.shadow!.custom!.y} min={-MAX_SHADOW_OFFSET} max={MAX_SHADOW_OFFSET} ontake={(y) => onchange({ shadow: { y } })} />
+  </div>
+{/snippet}
+{#snippet shadowBlur()}
+  <NumberField label="Shadow blur" detail="0 for a sharp edge" value={choice.shadow!.custom!.blur} max={MAX_SHADOW_BLUR} ontake={(blur) => onchange({ shadow: { blur } })} />
+{/snippet}
+{#snippet shadowColor()}
+  <ColorChoice label="Shadow colour" more="More shadow colours" items={shadowColors()} value={choice.shadow!.custom!.color} onpick={(color) => onchange(shadowChange(color))} onpreview={preview(shadowChange)} />
+{/snippet}
+{#snippet shadowSide()}<ChoiceRow label="Side of the shadow" items={SHADOW_SIDES} selected={choice.shadow!.custom!.side} onpick={(side) => onchange({ shadow: { inside: side === "inside" } })} />{/snippet}
+{#snippet shadowUnseen()}<span class="follows">Shows once the shape has a fill</span>{/snippet}
+
+{#snippet arcAngles()}
+  <div class="angles">
+    <NumberField label="Arc start" detail="In degrees from the top, clockwise" value={shape!.arc!.start} max={360} ontake={(arcStart) => onchange({ arcStart })} />
+    <span aria-hidden="true">to</span>
+    <NumberField label="Arc end" detail="In degrees from the top, clockwise. The same as the start makes a full ring" value={shape!.arc!.end} max={360} ontake={(arcEnd) => onchange({ arcEnd })} />
+  </div>
+{/snippet}
+{#snippet arcHole()}
+  <NumberField label="Hole" detail="How much of the radius is empty, in percent" value={inPercent(shape!.arc!.hole!.share)} max={MAX_HOLE * 100} ontake={(percent) => onchange({ hole: percent / 100 })} />
+{/snippet}
+
+{#snippet bends()}<ChoiceRow label="Corners of the polygon" items={BENDS} selected={shape!.bends!.value} onpick={(v) => onchange({ smooth: v === "smooth" })} />{/snippet}
 
 {#snippet cornerField()}
   {const all = $derived(shape?.corners ? allCorners(shape.corners) : null)}
@@ -245,11 +340,35 @@
   <ColorChoice label="Fill" more="More fills" items={fills()} value={shape!.fill} none={NO_FILL} onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} />
 {/snippet}
 
+{#snippet fillBrief()}<span class={["ui-color", swatchLook(shape!.fill)]} style:background={swatchOf(shape!.fill)}></span>{/snippet}
+{#snippet fillKinds()}<ChoiceRow label="Plain or gradient" items={FILL_CHOICES} selected={shape!.gradient.kind} onpick={(kind) => regrade({ kind })} />{/snippet}
+{#snippet secondColor()}
+  <div class="second">
+    <ColorChoice label="Second colour" more="More second colours" items={secondColors()} value={shape!.gradient.second!.value} onpick={(color) => onchange(secondChange(color))} onpreview={preview(secondChange)} />
+    <Button class="ui-icon-btn ui-small" tip={{ label: "Swap the colours" }} icon="swap" iconSize={14} onclick={() => regrade({ swap: true })} />
+  </div>
+{/snippet}
+{#snippet secondBrief()}{const second = $derived(shape!.gradient.second!.value)}<span class={["ui-color", swatchLook(second)]} style:background={swatchOf(second)}></span>{/snippet}
+{#snippet gradientAngle()}
+  <NumberField label="Gradient angle" detail="Where the second colour is, in degrees from the top, clockwise" value={shape!.gradient.linear!.angle} max={360} ontake={(angle) => regrade({ angle })} />
+{/snippet}
+{#snippet gradientCentre()}
+  <div class="pair">
+    <NumberField label="Gradient centre X" detail="In percent of the width, from the left" value={shape!.gradient.radial!.x} min={-200} max={200} ontake={(x) => regrade({ centreX: x / 100 })} />
+    <NumberField label="Gradient centre Y" detail="In percent of the height, from the top" value={shape!.gradient.radial!.y} min={-200} max={200} ontake={(y) => regrade({ centreY: y / 100 })} />
+  </div>
+{/snippet}
+{#snippet gradientReach()}
+  <NumberField label="Gradient reach" detail="In percent of the width and the height: 50 goes from the middle to the edges" value={shape!.gradient.radial!.reach} min={1} max={500} ontake={(reach) => regrade({ reach: reach / 100 })} />
+{/snippet}
+
 {#snippet widths()}<WidthControl value={choice.width} onwidth={(width) => onchange({ width })} onpreview={previewWidth} />{/snippet}
 {#snippet widthBrief()}<span>{choice.width ?? "Mixed"}</span>{/snippet}
 
-{#snippet outlines()}<ChoiceRow label="Outline style" items={OUTLINES} selected={shape!.outline} onpick={(outline) => onchange({ outline })} />{/snippet}
-{#snippet outlineBrief()}{#if shape!.outline}<Icon name={shape!.outline} size={15} />{/if}{/snippet}
+{#snippet outlines()}<ChoiceRow label="Outline style" items={outlineItems} selected={shape!.outline} onpick={(outline) => onchange({ outline })} />{/snippet}
+{#snippet outlineBrief()}{#if shape!.outline}<Icon name={shape!.outline === "none" ? "noOutline" : shape!.outline} size={15} />{/if}{/snippet}
+
+{#snippet lineEnds()}<ChoiceRow label="Line ends" items={LINE_END_CHOICES} selected={choice.ends!.value} onpick={(ends) => onchange({ ends })} />{/snippet}
 
 {#snippet dashes()}<ChoiceRow label="Line style" items={DASHES} selected={connector!.dash} onpick={(dash) => onchange({ connector: { dash } })} />{/snippet}
 {#snippet dashBrief()}{#if connector!.dash}<Icon name={connector!.dash} size={15} />{/if}{/snippet}
@@ -293,7 +412,7 @@
     <ColorMenu label="Fill" tip={{ label: "Fill", detail: colorName(shape.fill) }} value={shape.fill} none={NO_FILL} onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger(now)}<span class={["ui-color fill", swatchLook(now)]} style:background={swatchOf(now)}></span><Icon name="chevronDown" size={10} />{/snippet}
     </ColorMenu>
-    {#if colorFirst}{@render colorButton()}{/if}
+    {#if colorFirst && choice.colors}{@render colorButton()}{/if}
     {#if shape.textColor}
       {const value = $derived(shape.textColor.value)}
       <ColorMenu label="Text colour" tip={{ label: "Text colour", detail: colorName(value) }} {value} none={AS_OUTLINE} onpick={(color) => onchange(textChange(color))} onpreview={preview(textChange)} triggerClass="ui-icon-btn ui-small menu-btn">
@@ -322,7 +441,7 @@
     <span class="ui-divider"></span>
   {/if}
   {#if lineMenu}
-    {#if !colorFirst}{@render colorButton()}{/if}
+    {#if !colorFirst && choice.colors}{@render colorButton()}{/if}
   {:else}
     {@render colorSwatches()}
   {/if}
@@ -347,8 +466,51 @@
     min-width: 0;
   }
 
+  .second {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .second > :global(.choice) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .second > :global(button) {
+    flex: none;
+  }
+
+  .pair {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .angles {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--ui-text-2);
+    font-size: var(--ui-small);
+  }
+
   .corners input {
     width: 72px;
+  }
+
+  .spacing {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+
+  .spacing span {
+    color: var(--ui-text-2);
+    font-size: var(--ui-small);
   }
 
   /* The four corners two by two, where they sit on the rectangle. */

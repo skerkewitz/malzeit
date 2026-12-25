@@ -3,7 +3,7 @@
 ## Purpose
 
 Looking up which keys malzeit has and what they do, in one place that always agrees with the tooltips, the menus and what
-the keys really do.
+the keys really do; and the rule for what Shift and Ctrl do to a step, to which the controls point.
 
 ## Requirements
 
@@ -43,7 +43,8 @@ map, drags something or has a dialog open, nor in Zen Mode or on the viewing pag
 ### Requirement: What the overview lists
 The overview SHALL list every key of the board, of writing with Markdown, of the mind map editor and of the Mermaid source editor,
 each with a few words on what it does, sorted by where it works. A command with several keys SHALL show all of them. Keys inside a
-control, such as the arrow keys in a menu, SHALL NOT be listed.
+control, such as the arrow keys in a menu, SHALL NOT be listed. For Escape it
+SHALL say what to do when lost (see "Escape is always safe" in `giving-up`).
 
 #### Scenario: Look up a key
 - **WHEN** the user opens the keyboard shortcuts
@@ -53,13 +54,21 @@ control, such as the arrow keys in a menu, SHALL NOT be listed.
 - **WHEN** the user looks for Redo in the keyboard shortcuts
 - **THEN** it shows Ctrl+Y and Ctrl+Shift+Z
 
+#### Scenario: Look up Escape
+- **WHEN** the user opens the keyboard shortcuts
+- **THEN** it says to press Esc until one is back
+
 ### Requirement: The held keys in the overview
-The overview SHALL say what Shift, Ctrl, Alt and Space do while they are held with the mouse, and that the hint bar shows
+The overview SHALL say what Shift, Ctrl, Alt and Space do while they are held, also what Shift and Ctrl do to a step, and that the hint bar shows
 the keys of the present action while it goes on (see `key-hints`).
 
 #### Scenario: Look up Alt
 - **WHEN** the user opens the keyboard shortcuts
-- **THEN** it says that Alt with a drag on an empty spot selects with a lasso, and that Space with a drag moves the view
+- **THEN** it says that Alt with a drag on an empty spot selects with a lasso and at a corner of the selection scales it as a picture, that Alt with a click makes a corner of a polygon smooth or sharp, and that Space with a drag moves the view
+
+#### Scenario: Look up Shift and Ctrl
+- **WHEN** the user opens the keyboard shortcuts
+- **THEN** it says that Shift takes larger steps in a control and with the arrow keys, and that Ctrl sets a width in steps of 0.1
 
 ### Requirement: Keys as on the user's keyboard
 The overview, the menus and the tooltips SHALL write the same keys for the same command, with Command, Option and Shift as their
@@ -80,3 +89,12 @@ takes a key first, such as drawing a polygon or cropping, the key SHALL do what 
 #### Scenario: No key twice
 - **WHEN** all keys of one place are compared
 - **THEN** no two commands have the same key
+
+### Requirement: Shift and Ctrl change a step
+Where the arrow keys, the wheel or a drag on a control change a value in steps, Shift SHALL take a larger step and never a finer one.
+Where a control has fixed stops, Ctrl (Command on macOS) SHALL leave them for fine steps, as it places freely on the board (see
+`layout`), also with Shift held; no other control SHALL have a finer step with Ctrl. How large the steps are is said with each control.
+
+#### Scenario: Shift is the larger step everywhere
+- **WHEN** the user presses the up arrow key with and without Shift on the width's track, in the exact width's field, on the brightness of the colour picker and with a rectangle selected on the board
+- **THEN** each goes further with Shift than without

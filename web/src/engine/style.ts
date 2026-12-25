@@ -1,15 +1,16 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
-import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, pickedTextSize, ROUNDED_RADIUS, shapePaths, storedCorners } from "./shapes";
+import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, OUTLINE_STYLES, pickedTextSize, ROUNDED_RADIUS, shapePaths, storedCorners } from "./shapes";
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { CONNECTOR_TEXT_SIZE } from "./connectorText";
 import { colorIn } from "./color";
+import { holdsEnds } from "./lineEnds";
 import { hasCodeBlock } from "./markdown";
 import { definitionOf } from "./objects";
 import { PENTAGON, polygonThrough } from "./polygon";
-import { COLORS, isHeadShape, isTextFont, NOTE_COLORS } from "./palette";
+import { COLORS, HIGHLIGHT_COLORS, isHeadShape, isLetterSpacing, isTextFont, isTextWeight, NOTE_COLORS } from "./palette";
 import { withTextWidth } from "./textObject";
-import type { BoardObject, ConnectorObject, DashStyle, HeadShape, NoteObject, OutlineStyle, PolygonCorner, Route, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject } from "./types";
+import type { BoardObject, ConnectorObject, DashStyle, Gradient, HeadShape, Lettered, LineEnds, NoteObject, OutlineStyle, PolygonCorner, Route, ShadowLook, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject, TextWeight } from "./types";
 
 /** The widths to pick from (drawing-style spec, "Line widths"): each step looks as large as the
  * last, since widths are seen in ratios, and the three widths of before are among them. */
@@ -17,6 +18,8 @@ export const WIDTH_STOPS = [1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24] as const;
 export const MIN_WIDTH = 0.5;
 export const MAX_WIDTH = 50;
 export const DEFAULT_WIDTH = 3;
+/** The highlighter's width at first: about the height of a line of text at the usual size. */
+export const HIGHLIGHT_WIDTH = 24;
 
 /** `value` as a width: rounded to a tenth and kept between MIN_WIDTH and MAX_WIDTH; null for
  * what is no number. */
@@ -104,11 +107,14 @@ export function reended(object: BoardObject, which: "start" | "end", on: boolean
   return { ...object, [which]: next };
 }
 
-export { COLORS, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, TEXT_COLORS, TEXT_FONTS } from "./palette";
+export { COLORS, FILL_COLORS, HEAD_SHAPES, HIGHLIGHT_COLORS, LETTER_SPACING, NOTE_COLORS, TEXT_COLORS, TEXT_FONTS, TEXT_WEIGHTS } from "./palette";
 
 export interface Style {
   color: string;
   width: number;
+  /** The colour and width of the highlighter, apart from those of all other lines. */
+  highlightColor: string;
+  highlightWidth: number;
   noteColor: string;
   /** Whether new notes read their text as Markdown (formatted-text spec). */
   noteMarkdown: boolean;
@@ -117,7 +123,13 @@ export interface Style {
   textMarkdown: boolean;
   /** The fill of new shapes, null for none. */
   fill: string | null;
+  /** How it goes on when it is a gradient, null for a plain one. */
+  gradient: Gradient | null;
   outline: OutlineStyle;
+  /** The shadow of new shapes, null for none. */
+  shadow: ShadowLook | null;
+  /** The ends of new arcs and connectors where they have no head. */
+  ends: LineEnds;
   /** The entry of the chooser the shape tool draws. */
   shapeKind: ShapeEntry;
   connector: ConnectorStyle;
@@ -128,23 +140,40 @@ export interface Style {
   connectorTextSize: number;
   /** The font of whatever is new and can hold text. */
   font: TextFont;
+  /** The weight and the letter spacing of new texts and of the text in new shapes. */
+  weight: TextWeight | "regular";
+  letterSpacing: number;
 }
 
-export interface NewText {
+export interface NewText extends Lettered {
   markdown?: true;
   font?: TextFont;
 }
 
 /** How new text is set in `style`: what shapes, connectors and texts have in common. */
-export const newTextIn = ({ textMarkdown, font }: Style): NewText => ({ ...(textMarkdown && { markdown: true }), font });
+const newWordsIn = ({ textMarkdown, font }: Style): NewText => ({ ...(textMarkdown && { markdown: true }), font });
+
+/** The same for a new text, with its weight and letter spacing. */
+export const newTextIn = (style: Style): NewText => ({ ...newWordsIn(style), ...(style.weight !== "regular" && { weight: style.weight }), ...(style.letterSpacing && { letterSpacing: style.letterSpacing }) });
 
 /** The same for the text in a new shape or on a new connector, with its size. */
 export function newTextOn(type: "shape" | "connector", style: Style): NewText & { textSize?: number } {
   const [size, usual] = type === "shape" ? [style.shapeTextSize, DEFAULT_TEXT_SIZE] : [style.connectorTextSize, CONNECTOR_TEXT_SIZE];
-  return { ...newTextIn(style), ...(size !== usual && { textSize: size }) };
+  return { ...(type === "shape" ? newTextIn(style) : newWordsIn(style)), ...(size !== usual && { textSize: size }) };
 }
 
-export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", weight: "regular", letterSpacing: 0, color: COLORS[0].value, width: DEFAULT_WIDTH, highlightColor: HIGHLIGHT_COLORS[0].value, highlightWidth: HIGHLIGHT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, gradient: null, outline: "solid", shadow: null, ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+
+/** The fill, the outline and the shadow of a new shape in `style`. Without a fill it starts with an outline also after
+ * None was picked: it has no text yet, and the outline would go with the first word. */
+export function newFormIn({ fill, gradient, outline, shadow }: Style): Pick<ShapeObject, "fill" | "gradient" | "outline" | "shadow"> {
+  return { ...(fill !== null && { fill, ...(gradient && { gradient }) }), ...(outline !== "solid" && (outline !== "none" || fill !== null) && { outline }), ...(shadow && { shadow }) };
+}
+
+/** The ends of a new object like `o` in `style`; nothing for one of a kind without any. */
+export function newEndsIn({ ends }: Pick<Style, "ends">, o: BoardObject): { ends?: "flat" } {
+  return ends === "flat" && holdsEnds(o) ? { ends } : {};
+}
 
 /** `object` with the line colour `color`; notes, diagrams, images and frames are left as they are,
  * and so is everything for what is no colour (drawing-style spec, "Style applies to the
@@ -177,6 +206,25 @@ export function refonted(object: BoardObject, font: TextFont | null): BoardObjec
   const next = { ...object };
   if (font === null) delete next.font;
   else next.font = font;
+  return next;
+}
+
+/** A text, or a shape with its text, in the weight `weight`; anything else is left as it is (drawing-style spec,
+ * "Weights"). */
+export function reweighted(object: BoardObject, weight: TextWeight | "regular"): BoardObject {
+  if ((object.type !== "shape" && object.type !== "text") || (weight !== "regular" && !isTextWeight(weight))) return object;
+  const next = { ...object };
+  if (weight === "regular") delete next.weight;
+  else next.weight = weight;
+  return next;
+}
+
+/** The same with `letterSpacing` between its letters, a share of the text size (drawing-style spec, "Letter spacing"). */
+export function respaced(object: BoardObject, letterSpacing: number): BoardObject {
+  if ((object.type !== "shape" && object.type !== "text") || !isLetterSpacing(letterSpacing)) return object;
+  const next = { ...object };
+  if (letterSpacing === 0) delete next.letterSpacing;
+  else next.letterSpacing = letterSpacing;
   return next;
 }
 
@@ -223,7 +271,8 @@ export function rewidened(object: BoardObject, width: number): BoardObject {
  * kept as the meaning; a plain one takes the meaning away (shape-meanings spec). Square, Circle and the double circle make both sides the shorter
  * one, about the centre, and keep the proportions; the other rectangles and the ellipse
  * do not keep them; the other kinds leave that as it is ("Square or Circle for a selected
- * shape"). The polygon starts with the corners the shape had ("Turn a shape into a polygon"). */
+ * shape"). The polygon starts with the corners the shape had ("Turn a shape into a polygon"), and an arc has the angles
+ * of a new one ("Turn a shape into an arc"). */
 export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
   if (object.type !== "shape" || !isShapeEntry(kind)) return object;
   const next = { ...object, shape: kindOf(kind) };
@@ -236,6 +285,14 @@ export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
   }
   if (kind === "polygon") next.corners = cornersFrom(object);
   else delete next.corners;
+  // As its corners, kept only from polygon to polygon.
+  if (kind !== "polygon" || object.shape !== "polygon") delete next.smooth;
+  if (kind !== "arc") {
+    delete next.arcStart;
+    delete next.arcEnd;
+    delete next.hole;
+    delete next.ends;
+  }
   if (isFormMeaning(kind)) next.meaning = kind;
   else delete next.meaning;
   if (isEven(kind)) {
@@ -255,6 +312,13 @@ function cornersFrom(o: ShapeObject): PolygonCorner[] {
   const points = outline.flatMap((s) => (s.op === "M" || s.op === "L" ? [{ x: s.p[0], y: s.p[1] }] : []));
   const straight = o.shape !== "polygon" && outline.every((s) => s.op !== "C" && s.op !== "Q");
   return straight && o.w > 0 && o.h > 0 ? polygonThrough(points).corners : [...PENTAGON];
+}
+
+/** A polygon with all its corners `smooth`, or sharp; anything else is left as it is. */
+export function smoothed(object: BoardObject, smooth: boolean): BoardObject {
+  if (object.type !== "shape" || object.shape !== "polygon" || !object.corners) return object;
+  const { smooth: _, ...sharp } = object;
+  return smooth ? { ...sharp, smooth: object.corners.map((_, i) => i) } : sharp;
 }
 
 /** A shape, image or note that keeps its proportions when `on`, without changing its size;
@@ -287,14 +351,16 @@ export function reradiused(object: BoardObject, change: RadiusChange): BoardObje
   return next;
 }
 
-/** A shape with the fill `fill`, or none for null; anything else is left as it is. */
+/** A shape with the fill `fill`, or none for null. A gradient goes on from the new colour, and goes with the fill; anything else is left as it is. */
 export function refilled(object: BoardObject, fill: string | null): BoardObject {
   if (object.type !== "shape") return object;
   const color = fill === null ? undefined : colorIn(fill);
   if (color === null) return object;
   const next = { ...object };
-  if (color === undefined) delete next.fill;
-  else next.fill = color;
+  if (color === undefined) {
+    delete next.fill;
+    delete next.gradient;
+  } else next.fill = color;
   return next;
 }
 
@@ -312,7 +378,7 @@ export function rewritten(object: BoardObject, textColor: string | null): BoardO
 
 /** A shape with the outline style `outline`; anything else is left as it is. */
 export function reoutlined(object: BoardObject, outline: OutlineStyle): BoardObject {
-  if (object.type !== "shape" || !["solid", "dashed", "dotted"].includes(outline)) return object;
+  if (object.type !== "shape" || !OUTLINE_STYLES.some((o) => o.value === outline)) return object;
   const next = { ...object };
   if (outline === "solid") delete next.outline;
   else next.outline = outline;

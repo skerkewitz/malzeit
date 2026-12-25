@@ -9,7 +9,7 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { ARROW_RULE, ARROW_WORDS, hasStyle, isFlowchart, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
+  import { ARROW_RULE, ARROW_WORDS, hasStyle, isFlowchart, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, notForBoard, type StyleChanges } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
@@ -20,11 +20,13 @@
   import LinkLine from "./LinkLine.svelte";
   import MoreMenu, { type MoreItem } from "./MoreMenu.svelte";
   import type { StyleAction } from "./copiedStyle";
+  import ScalePopover from "./ScalePopover.svelte";
   import StyleControls from "./StyleControls.svelte";
   import { barStyle } from "./styleChoice";
-  import { bands, takesPlace } from "./overBoard.svelte";
+  import { bands, overviewMap, searchPanel, takesPlace } from "./overBoard.svelte";
+  import { coversPage } from "./Popup.svelte";
   import { tooltip } from "./tooltip.svelte";
-  import { barPlace, DOTS_GAP, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
+  import { barPlace, DOTS_GAP, SHAPE_GAP, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
 
   let {
     engine,
@@ -195,7 +197,14 @@
     if (info.selection.groupable) items.push({ label: "Group", icon: "group", keys: KEYS.group, group: 2, run: arrange("group") });
     if (info.selection.grouped) items.push({ label: "Ungroup", icon: "ungroup", keys: KEYS.ungroup, group: 2, run: arrange("ungroup") });
     if (info.selection.onlyFrames) items.push({ label: objects.length > 1 ? "Remove frames" : "Remove frame", icon: "ungroup", keys: KEYS.ungroup, group: 2, run: arrange("ungroup") });
+    if (info.selection.rotatable) {
+      items.push(
+        { label: "Rotate right", icon: "rotateRight", keys: KEYS.rotateRight, group: 2, run: () => engine.rotate("right", ids) },
+        { label: "Rotate left", icon: "rotateLeft", keys: KEYS.rotateLeft, group: 2, run: () => engine.rotate("left", ids) },
+      );
+    }
     items.push(
+      { label: "Scale\u2026", icon: "scale", keys: "", group: 2, run: openScale },
       { label: "Bring to front", icon: "front", keys: KEYS.front, group: 2, run: arrange("front") },
       { label: "Bring forward", icon: "forward", keys: KEYS.forward, group: 2, run: arrange("forward") },
       { label: "Send backward", icon: "backward", keys: KEYS.backward, group: 2, run: arrange("backward") },
@@ -229,7 +238,9 @@
   let barH = $state(0);
   let shown = $derived(!hidden && objects.length > 0 && (pinned ? !dragged : box !== null && onScreen(box, area) && !busy && !es.connecting));
   let dotted = $derived(live && !locked && objects.length === 1 && (objects[0].type === "shape" || objects[0].type === "note"));
-  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, bands, dotted ? DOTS_GAP : undefined) : null);
+  /** The rotate handle is above the selection too. */
+  let handled = $derived(live && info.selection.rotatable);
+  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, bands, handled && dotted ? SHAPE_GAP : dotted || handled ? DOTS_GAP : undefined, overviewMap.at, searchPanel.at) : null);
   let bar: Rect | null = $derived.by(() => {
     if (at) return { ...keepInside(at, { w: barW, h: barH }, area), w: barW, h: barH };
     return auto ? { x: auto.x, y: auto.y, w: barW, h: barH } : null;
@@ -248,16 +259,40 @@
   let popShown = $derived(details && !locked && shown && subject !== null && !popPinnedHere);
   let pop: Rect | null = $derived.by(() => {
     const size = { w: POPOVER_WIDTH, h: popH };
-    if (popAt) return { ...keepInside(popAt, size, area), ...size };
+    return popAt ? { ...keepInside(popAt, size, area), ...size } : beside(size);
+  });
+
+  /** The place of a popover as large as `size` beside the objects. */
+  function beside(size: Size): Rect | null {
     if (!box) return null;
     // Below the objects, or below the bar when that is below them.
     const under = !at && auto?.below ? auto.y + barH : box.y + box.h;
-    return { ...popoverPlace(box, size, area, bands, under), ...size };
-  });
+    return { ...popoverPlace(box, size, area, bands, under, overviewMap.at, searchPanel.at), ...size };
+  }
+
+  // --- the Scale popover ----------------------------------------------------------------------
+
+  let scaling = $state(false);
+  let scaleSize: Size = $state({ w: 0, h: 0 });
+  let scaleAt = $derived(scaling && !locked && shown ? beside(scaleSize) : null);
+
+  function openScale(): void {
+    closeDetails();
+    scaling = true;
+  }
 
   function closeDetails(): void {
     details = false;
     popAt = null;
+  }
+
+  /** Escape closes the popover before the board sees it, so the selection stays. In a field of it, Escape
+   * leaves the field first. */
+  function escape(e: KeyboardEvent): void {
+    if (!popShown || e.key !== "Escape" || e.defaultPrevented || coversPage() || notForBoard(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeDetails();
   }
 
   // Other objects (a new selection): the popover closes.
@@ -267,6 +302,7 @@
     if (key === shownFor) return;
     shownFor = key;
     untrack(closeDetails);
+    scaling = false;
   });
 
   function pinPopover(): void {
@@ -280,6 +316,8 @@
     else if (bar) onpin({ x: bar.x, y: bar.y });
   }
 </script>
+
+<svelte:window onkeydowncapture={escape} />
 
 {#if shown && bar && (at || pinned)}
   <LinkLine from={bar} to={box} width={area.w} height={area.h} />
@@ -359,7 +397,7 @@
           onclick={() => (popPinnedHere ? onshowpinned(frame.id) : details ? closeDetails() : (details = true))}
         />
       {/if}
-      {#if style.kind || info.diagram || image || info.frame}<span class="ui-divider"></span>{/if}
+      {#if style.colors || style.onlyShapes || info.diagram || image || info.frame}<span class="ui-divider"></span>{/if}
       {#if aligning.length}<MoreMenu items={aligning} option={{ label: KEEP_FIRST.label, on: es.keepFirst, set: (on) => engine.setKeepFirst(on) }} label="Align" icon="align" tip={{ label: "Align", detail: "Lines the objects up or spaces them evenly" }} />{/if}
       <!-- Spelled out for frames alone, whose bar has the room. -->
       {const inWords = $derived(info.selection.contents && info.selection.onlyFrames)}
@@ -391,6 +429,10 @@
     onpin={pinPopover}
     onclose={closeDetails}
   />
+{/if}
+
+{#if scaleAt}
+  <ScalePopover {engine} {ids} x={scaleAt.x} y={scaleAt.y} bind:size={scaleSize} onclose={() => (scaling = false)} />
 {/if}
 
 <style>

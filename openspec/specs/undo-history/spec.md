@@ -282,11 +282,15 @@ In a room, the tooltips of the undo and the redo button SHALL say that they act 
 
 ### Requirement: One change for a polygon
 Drawing a polygon SHALL be one change, whatever the number of its corners. Moving or adding a corner, from pressing to
-releasing, SHALL be one change, and so SHALL be removing one, each with the ends of connectors that went along.
+releasing, SHALL be one change, and so SHALL be removing one, and making one or all of them sharp or smooth, each with the ends of connectors that went along.
 
 #### Scenario: Undo a corner
 - **WHEN** the user draws a triangle, adds a corner to it and presses Ctrl+Z twice
 - **THEN** it is a triangle again after the first and gone after the second
+
+#### Scenario: Undo a smooth corner
+- **WHEN** an arrow ends at a triangle, and the user makes a corner smooth and presses Ctrl+Z
+- **THEN** the triangle and the arrow are as they were before
 
 ### Requirement: Late arrivals in the history
 What is ready late (see `clipboard`) SHALL be a change of its own, also when it comes while the user drags or writes.
@@ -303,3 +307,27 @@ went into.
 #### Scenario: Undo a run of arrow keys
 - **WHEN** the user presses the right arrow key five times and the down arrow key once, and at once Ctrl+Z
 - **THEN** the selection is back where it was, and Ctrl+Y moves it there again
+
+### Requirement: One change for the end of an arc
+Dragging an end of an arc, from pressing to releasing, SHALL be one change, with the ends of connectors that went along. So SHALL be typing
+an angle or a hole.
+
+#### Scenario: Undo an arc's end
+- **WHEN** the user drags the end of an arc in several moves and presses Ctrl+Z
+- **THEN** the arc has the angles from before the drag
+
+### Requirement: One change for scaling
+Scaling a selection, by a drag or by a percentage, SHALL be one change.
+
+#### Scenario: Undo a scaling
+- **WHEN** two rectangles are scaled to 200% and the user presses Ctrl+Z once
+- **THEN** both have the size, place and line width they had
+
+
+### Requirement: One change for a gradient
+Dragging a handle of a gradient, from pressing to releasing, SHALL be one change. So SHALL be picking a kind of fill, a second colour, the swap of the two, and typing a
+number.
+
+#### Scenario: Undo a drag of a gradient
+- **WHEN** the user drags the end of a gradient in several moves and presses Ctrl+Z
+- **THEN** the gradient is as before the drag

@@ -11,7 +11,7 @@ from tests import ROOT, TOOL
 from tests.server_cases import expand
 
 from board import Refused, apply_patches, in_order, left_after_undo, left_by_agent, locked_ids, prepare, steps_of, taking_back
-from objects import encode_points
+from objects import box_of, encode_points
 
 ROOMS = ROOT / "testdata" / "rooms" / "changes"
 
@@ -119,6 +119,64 @@ class PrepareTest(unittest.TestCase):
         self.assertEqual(find(board, names["t"])["corners"], triangle["corners"])
         self.assertIn("corners is missing", self.refused([], [{"add": {**box("t"), "shape": "polygon"}}]))
         self.assertIn("corners has to be a list of 3 to 100", self.refused([], [{"add": {**triangle, "corners": [[0, 0], [1, 1]]}}]))
+
+    def test_a_polygon_with_smooth_corners(self):
+        drop = {**box("t"), "shape": "polygon", "corners": [[0.5, 0], [1, 1], [0, 1]], "smooth": [1, 2]}
+        board, names = changed([], [{"add": drop}])
+        self.assertEqual(find(board, names["t"])["smooth"], [1, 2])
+        self.assertIn("smooth has to be a list of the places in corners", self.refused([], [{"add": {**drop, "smooth": True}}]))
+
+    def test_the_angle_of_an_image_and_what_sticks_to_it(self):
+        image = {"id": "i", "type": "image", "x": 0, "y": 0, "w": 200, "h": 100, "picture": "sha256-" + "ab" * 32}
+        line = {"id": "l", "type": "connector", "x1": 200, "y1": 50, "x2": 500, "y2": 50, "start": {"id": "i", "fx": 1, "fy": 0.5}, "color": "#1e1e1e", "width": 2}
+        board, names = changed([image, line, box("b", y=400)], [
+            {"set": "i", "props": {"angle": 90}}, {"set": "l", "props": {"y2": 60}}, {"add": {"type": "connector", "start": "i", "end": "b"}},
+        ])
+        self.assertEqual(find(board, "i"), {**image, "angle": 90})
+        self.assertEqual((find(board, "l")["x1"], find(board, "l")["y1"]), (100, 150))
+        # Its lower side on the board is its right one.
+        self.assertEqual(find(board, names["#2"])["start"], {"id": "i", "fx": 1, "fy": 0.5})
+        self.assertIn("angle has to be a number from 0 to below 360", self.refused([image], [{"set": "i", "props": {"angle": 360}}]))
+        self.assertIn('a note has no "angle"', self.refused([note("n")], [{"set": "n", "props": {"angle": 90}}]))
+
+    def test_the_angle_of_a_shape_and_of_a_text(self):
+        text = {"id": "t", "type": "text", "x": 0, "y": 0, "text": "Rows", "size": 24, "color": "#1e1e1e", "font": "sans"}
+        board, names = changed([box("a"), text], [
+            {"set": "a", "props": {"angle": 90}},
+            {"set": "t", "props": {"angle": 270}},
+            {"add": {"type": "connector", "start": {"id": "a", "fx": 1, "fy": 0.5}, "end": {"id": "t", "fx": 0, "fy": 0.5}}},
+        ])
+        self.assertEqual(find(board, "a"), {**box("a"), "angle": 90})
+        self.assertEqual(find(board, "t"), {**text, "angle": 270})
+        line = find(board, names["#2"])
+        self.assertAlmostEqual(line["x1"], 50, places=2)
+        self.assertAlmostEqual(line["y1"], 80, places=2)
+        # The beginning of a text that runs upwards is its lower end.
+        x, y, w, h = box_of(find(board, "t"))
+        self.assertGreater(h, w)
+        self.assertAlmostEqual(line["x2"], x + w / 2, places=2)
+        self.assertAlmostEqual(line["y2"], y + h, places=2)
+
+    def test_a_text_that_runs_upwards_grows_upwards(self):
+        upright = {"id": "t", "type": "text", "x": 0, "y": 0, "text": "Rows", "size": 24, "color": "#1e1e1e", "font": "sans"}
+        text, more = {**upright, "angle": 270}, {"text": "Rows of the table"}
+        board, _ = changed([text], [{"set": "t", "props": more}])
+        (x, y, _, h), (nx, ny, _, nh) = box_of(text), box_of(find(board, "t"))
+        self.assertGreater(nh, h + 50)
+        self.assertAlmostEqual(nx, x, places=2)
+        self.assertAlmostEqual(ny + nh, y + h, places=2)
+        # A place that is given counts, and an upright text has nothing to keep.
+        for before, props, place in ((text, {**more, "x": 5}, (5, 0)), (upright, more, (0, 0))):
+            board, _ = changed([before], [{"set": "t", "props": props}])
+            self.assertEqual((find(board, "t")["x"], find(board, "t")["y"]), place)
+
+    def test_a_weight_and_a_letter_spacing(self):
+        title = {"id": "t", "type": "text", "x": 0, "y": 0, "text": "TITLE"}
+        after, _ = changed([], [{"add": {**title, "weight": "semibold", "letterSpacing": 0.12}}])
+        self.assertEqual((after[0]["weight"], after[0]["letterSpacing"]), ("semibold", 0.12))
+        self.assertIn("weight has to be one of", self.refused([], [{"add": {**title, "weight": 600}}]))
+        self.assertIn("letterSpacing has to be a number from -0.05 to 0.5", self.refused([], [{"add": {**title, "letterSpacing": 12}}]))
+        self.assertIn('a note has no "weight"', self.refused([], [{"add": note("n", weight="medium")}]))
 
     def test_every_mistake_is_told_with_its_place(self):
         text = self.refused([], [{"add": box("a", shape="star")}, {"remove": "nobody"}, {"move": "a"}, 5, {"add": box("a")}])
@@ -278,6 +336,11 @@ class TakingBackTest(unittest.TestCase):
         triangle = {**box("t"), "shape": "polygon", "corners": [[0.5, 0], [1, 1], [0, 1]]}
         asked = [{"set": "t", "props": {"shape": "rect", "corners": None}}]
         self.assertEqual(self.back([triangle], asked, [{"set": "t", "props": {"x": 50}}]), ([{**triangle, "x": 50}], []))
+
+    def test_a_polygon_moved_since_gets_its_smooth_corners_back(self):
+        drop = {**box("t"), "shape": "polygon", "corners": [[0.5, 0], [1, 1], [0, 1]], "smooth": [1, 2]}
+        asked = [{"set": "t", "props": {"shape": "rect", "corners": None, "smooth": None}}]
+        self.assertEqual(self.back([drop], asked, [{"set": "t", "props": {"x": 50}}]), ([{**drop, "x": 50}], []))
 
     def test_a_property_the_agent_added_goes_again(self):
         self.assertEqual(self.back([note("n")], [{"set": "n", "props": {"markdown": True}}]), ([note("n")], []))

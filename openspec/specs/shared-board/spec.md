@@ -245,3 +245,35 @@ SHALL name no cause.
 #### Scenario: A refusal that names no reason
 - **WHEN** a proxy in front of the server refuses a change with status 413
 - **THEN** a message says the server did not take the change, and nothing about a full board
+
+### Requirement: Arcs in a room
+The start, the end and the hole of an arc SHALL be properties of their own, so that two people who change different ones at the same time
+both get their way.
+
+#### Scenario: Two people turn one end each
+- **WHEN** Stefan sets the start of an arc while Anna sets its end
+- **THEN** both see the arc with the new start and the new end
+
+### Requirement: Shadows in a room
+The shadow of an object SHALL be one property: people who change it and something else at the same time all get their way, and of two changes of the shadow the last one counts as a whole.
+
+#### Scenario: One raises, another fills
+- **WHEN** Anna picks Raised for a shape while Stefan picks another fill
+- **THEN** both see the shadow and the new fill
+
+### Requirement: Smooth corners in a room
+Which corners of a polygon are smooth SHALL count as part of its corners, so that when two people change them at the same time, one of the
+two changes lands whole.
+
+#### Scenario: Two change the corners of a polygon
+- **WHEN** Anna makes a corner of a polygon smooth and Ben then adds a corner before it
+- **THEN** both see the same polygon, with the corner smooth that Anna chose
+
+
+### Requirement: Gradients in a room
+The gradient of a shape SHALL be one property beside its first colour: two people who change one of the two each at the same time both get their way, and of two changes of the
+gradient the last one counts as a whole.
+
+#### Scenario: One turns the gradient, another picks the first colour
+- **WHEN** Anna sets the angle of a gradient while Stefan picks another first colour
+- **THEN** both see the new angle and the new colour

@@ -17,6 +17,8 @@ const PLUS = "M21 15v8M17 19h8";
 export const NEW_CORNER = pointer(28, 3, 2, ARROW + rimmed(PLUS, 2), "copy");
 /** A drag slides the text along its line. */
 export const SLIDE_TEXT = pointer(32, 16, 16, rimmed("M13 10h6M16 10v12M11 16H3M6 13l-3 3 3 3M21 16h8M26 13l3 3-3 3"), "ew-resize");
+/** A drag rotates what is selected. */
+export const ROTATE = pointer(32, 16, 16, rimmed("M24 16a8 8 0 1 1-2.6-5.9M22 5v5.5h-5.5"), "grab");
 /** A click adds the object to the selection, or takes it out. */
 const boxed = (d: string) => `<rect x="15.5" y="14.5" width="11" height="11" rx="2" fill="#1971c2" stroke="#fff" stroke-width="1.5"/><path d="${d}" stroke="#fff" stroke-width="1.75" fill="none"/>`;
 export const SELECT_MORE = pointer(28, 3, 2, ARROW + boxed("M21 17.5v5M18.5 20h5"), "default");

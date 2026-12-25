@@ -10,7 +10,8 @@ import math
 from functools import lru_cache
 from typing import Any, NamedTuple
 
-from measure import Laid, lay_out, text_size
+from measure import Laid, lay_out, lettered, text_size
+from objects import box_around, corners_of, turned_loop
 
 Object = dict[str, Any]
 Box = tuple[float, float, float, float]
@@ -24,6 +25,8 @@ STEPS = 12
 ROOM_STEPS, MIN_SHARE, MIN_ROOM = 24, 0.1, 24
 """Of the room for text in a polygon: the steps its box is cut at each way, and the least share of the box and the
 least width a place for text has."""
+ARC_START, ARC_END = 225, 135
+"""Where an arc runs that says neither, in degrees from the top, clockwise."""
 SLOPED = ("hexagon", "parallelogram-right", "parallelogram-left", "trapezoid", "trapezoid-down")
 
 
@@ -75,21 +78,69 @@ def _person(w: float, h: float) -> tuple[float, float, float, float]:
     return r, top, neck, max(0, min(w / 2 - neck, (h - top) / 2, 1.4 * r))
 
 
+def _curve_through(a: Point, b: Point, c: Point, d: Point) -> Loop:
+    """The step from b to c of the smooth line through all four, without b: a centripetal Catmull-Rom curve written as a cubic one
+    (web/src/engine/curve.ts)."""
+    k1, k2, k3 = (max(math.sqrt(math.dist(p, q)), 1e-6) for p, q in ((a, b), (b, c), (c, d)))
+    p1 = [b[i] + (k1 * k1 * (c[i] - b[i]) + k2 * k2 * (b[i] - a[i])) / (3 * k1 * (k1 + k2)) for i in (0, 1)]
+    p2 = [c[i] + (k3 * k3 * (b[i] - c[i]) + k2 * k2 * (c[i] - d[i])) / (3 * k3 * (k3 + k2)) for i in (0, 1)]
+    out = []
+    for step in range(1, STEPS + 1):
+        t = step / STEPS
+        s = 1 - t
+        x, y = (s * s * s * b[i] + 3 * s * s * t * p1[i] + 3 * s * t * t * p2[i] + t * t * t * c[i] for i in (0, 1))
+        out.append((x, y))
+    return out
+
+
+def _smooth(obj: Object) -> set[int]:
+    """The places of the smooth corners of a polygon (ADR-6J4ZK2WZ)."""
+    return {i for i in obj.get("smooth") or [] if i < len(obj["corners"])}
+
+
+def _polygon(obj: Object) -> Loop:
+    """The outline of a polygon: through its smooth corners as a curve, and straight between two sharp ones."""
+    points = [(obj["x"] + fx * obj["w"], obj["y"] + fy * obj["h"]) for fx, fy in obj["corners"]]
+    smooth = _smooth(obj)
+    if not smooth:
+        return points
+    n = len(points)
+    out = [points[0]]
+    for i in range(n):
+        b, c = points[i], points[(i + 1) % n]
+        if i not in smooth and (i + 1) % n not in smooth:
+            out.append(c)
+            continue
+        before = points[i - 1] if i in smooth else (2 * b[0] - c[0], 2 * b[1] - c[1])
+        after = points[(i + 2) % n] if (i + 1) % n in smooth else (2 * c[0] - b[0], 2 * c[1] - b[1])
+        out += _curve_through(before, b, c, after)
+    return out[:-1]
+
+
 @lru_cache(maxsize=2000)
-def _room(corners: tuple[Point, ...]) -> Box | None:
-    """The largest rectangle between the sides of a polygon, all in shares of its box (web/src/engine/polygon.ts)."""
-    even = [i / ROOM_STEPS for i in range(ROOM_STEPS + 1)]
-    xs, ys = (sorted({*even, *(c[i] for c in corners)}) for i in (0, 1))
+def _room(loop: tuple[Point, ...], sharp: tuple[Point, ...]) -> Box | None:
+    """The largest rectangle inside the outline `loop` of a polygon with the sharp corners `sharp`, all in shares of its box
+    (web/src/engine/polygon.ts)."""
+
+    def lines(axis: int) -> list[float]:
+        low, high = min(0, *(p[axis] for p in loop)), max(1, *(p[axis] for p in loop))
+        return sorted({*(low + (high - low) * i / ROOM_STEPS for i in range(ROOM_STEPS + 1)), *(c[axis] for c in sharp)})
+
+    xs, ys = lines(0), lines(1)
     best, most = None, 0.0
     tops = [0] * (len(xs) - 1)
     for row, (y0, y1) in enumerate(zip(ys, ys[1:])):
-        sides = []
-        for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
-            if min(ay, by) <= y0 and max(ay, by) >= y1:
-                a, b = (ax + (bx - ax) * (y - ay) / (by - ay) for y in (y0, y1))
-                sides.append(((a + b) / 2, min(a, b) + 1e-9, max(a, b) - 1e-9))
+        middle = (y0 + y1) / 2
+        sides, crossings = [], []
+        for (ax, ay), (bx, by) in zip(loop, loop[1:] + loop[:1]):
+            if max(ay, by) <= y0 + 1e-9 or min(ay, by) >= y1 - 1e-9:
+                continue
+            a, b = (ax, bx) if ay == by else (ax + (bx - ax) * (y - ay) / (by - ay) for y in (max(y0, min(ay, by)), min(y1, max(ay, by))))
+            sides.append((min(a, b) + 1e-9, max(a, b) - 1e-9))
+            if (ay <= middle) != (by <= middle):
+                crossings.append(ax + (bx - ax) * (middle - ay) / (by - ay))
         inside = [
-            not any(right > low and left < high for _, low, high in sides) and sum(middle < (left + right) / 2 for middle, _, _ in sides) % 2 == 1
+            not any(right > low and left < high for low, high in sides) and sum(x < (left + right) / 2 for x in crossings) % 2 == 1
             for left, right in zip(xs, xs[1:])
         ]
         tops = [top if free else row + 1 for top, free in zip(tops, inside)]
@@ -105,8 +156,16 @@ def _room(corners: tuple[Point, ...]) -> Box | None:
 
 
 def room_in(obj: Object) -> Box | None:
-    """The largest rectangle inside a polygon on the board."""
-    room = _room(tuple((x, y) for x, y in obj["corners"]))
+    """The largest rectangle inside a polygon on the board, before that turns."""
+    corners = tuple((x, y) for x, y in obj["corners"])
+    smooth = _smooth(obj)
+    if not smooth:
+        room = _room(corners, corners)
+    elif obj["w"] <= 0 or obj["h"] <= 0:
+        return None
+    else:
+        loop = _polygon({**obj, "x": 0, "y": 0})
+        room = _room(tuple((x / obj["w"], y / obj["h"]) for x, y in loop), tuple(c for i, c in enumerate(corners) if i not in smooth))
     return room and (obj["x"] + room[0] * obj["w"], obj["y"] + room[1] * obj["h"], room[2] * obj["w"], room[3] * obj["h"])
 
 
@@ -114,8 +173,59 @@ def _aspect(w: float, h: float) -> float:
     return max(math.floor(w / h * 1000 + 0.5) / 1000, 0.001)
 
 
+def _arc_outline(obj: Object) -> Loop:
+    """The outline of an arc (web/src/engine/arc.ts and shapes.ts): there and back along its line without a fill, else
+    around the pie piece or the ring segment. A full ring goes in to its hole and out again at the same place."""
+    rx, ry = obj["w"] / 2, obj["h"] / 2
+    cx, cy = obj["x"] + rx, obj["y"] + ry
+    begin, end = obj.get("arcStart", ARC_START), obj.get("arcEnd", ARC_END)
+    sweep = (end - begin) % 360 or 360
+    start = math.radians(begin - 90)
+    line = _arc(cx, cy, rx, ry, start, start + math.radians(sweep))
+    if "fill" not in obj:
+        return line if sweep == 360 else line + line[-2:0:-1]
+    hole = obj.get("hole", 0)
+    if hole:
+        return line + _arc(cx, cy, hole * rx, hole * ry, start + math.radians(sweep), start)
+    return line if sweep == 360 else [(cx, cy), *line]
+
+
+def on_form(obj: Object, x: float, y: float) -> Point:
+    """Where an end at (x, y) in the box of `obj` is on its form: there, but for an arc the nearest place of what is
+    drawn of it, of two as near the first (web/src/engine/connectors.ts, onForm)."""
+    if obj.get("type") != "shape" or obj.get("shape") != "arc":
+        return x, y
+    loop = _arc_outline(obj)
+    if _inside((x, y), loop):
+        return x, y
+    rx, ry, hole = obj["w"] / 2, obj["h"] / 2, obj.get("hole", 0) if "fill" in obj else 0
+    if hole and rx and ry:
+        # Out of the hole of a ring halfway into the ring, so that the line stops at the edge it comes to.
+        across, down = (x - obj["x"]) / rx - 1, (y - obj["y"]) / ry - 1
+        begin, to = obj.get("arcStart", ARC_START), math.atan2(down, across)
+        if math.hypot(across, down) <= hole and (math.degrees(to) + 90 - begin) % 360 <= ((obj.get("arcEnd", ARC_END) - begin) % 360 or 360):
+            middle = (1 + hole) / 2
+            return obj["x"] + rx * (1 + middle * math.cos(to)), obj["y"] + ry * (1 + middle * math.sin(to))
+    best, least = loop[0], math.inf
+    for (ax, ay), (bx, by) in zip(loop, loop[1:] + loop[:1]):
+        dx, dy = bx - ax, by - ay
+        length = dx * dx + dy * dy
+        t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / length)) if length else 0
+        near = (ax + t * dx, ay + t * dy)
+        far = math.dist(near, (x, y))
+        if far < least - 1e-9:
+            best, least = near, far
+    return best
+
+
 def outline(obj: Object) -> Loop | None:
     """The outline of an object that connectors can stick to, or None when it is not known."""
+    loop = _upright(obj)
+    return turned_loop(loop, obj) if loop else loop
+
+
+def _upright(obj: Object) -> Loop | None:
+    """The same before the object turns."""
     if obj["type"] == "text":
         w, h = text_size(obj)
         return corners_of((obj["x"], obj["y"], w, h))
@@ -149,8 +259,10 @@ def outline(obj: Object) -> Loop | None:
         left = _arc(x + shoulder, y + top + shoulder, shoulder, shoulder, math.pi, 1.5 * math.pi)
         right = _arc(x + w - shoulder, y + top + shoulder, shoulder, shoulder, -math.pi / 2, 0)
         return [(x, y + h), *left, *_arc(cx, y + r, r, r, math.pi - meets, 2 * math.pi + meets), *right, (x + w, y + h)]
+    if kind == "arc":
+        return _arc_outline(obj)
     if kind == "polygon":
-        return [(x + fx * w, y + fy * h) for fx, fy in obj["corners"]]
+        return _polygon(obj)
     right, bottom = x + w, y + h
     return {
         "diamond": [(cx, y), (right, cy), (cx, bottom), (x, cy)],
@@ -163,8 +275,15 @@ def outline(obj: Object) -> Loop | None:
     }.get(kind)
 
 
+def outline_width(shape: Object) -> float:
+    """The width of the line around a shape: 0 without an outline, which counts only with a fill or a text (ADR-6J3V3P0S),
+    on an arc only with a fill."""
+    seen = "fill" in shape or (shape["shape"] != "arc" and (shape.get("text") or "").strip())
+    return 0 if shape.get("outline") == "none" and seen else shape["width"]
+
+
 def text_area(obj: Object) -> Box | None:
-    """The area the text of a shape is laid out in, or None when it is not known."""
+    """The area the text of a shape is laid out in before that turns, or None when it is not known."""
     x, y, w, h, kind = obj["x"], obj["y"], obj["w"], obj["h"], obj["shape"]
     least = min(w, h)
     left = top = right = bottom = 0.0
@@ -172,7 +291,7 @@ def text_area(obj: Object) -> Box | None:
     if kind == "rect":
         tl, tr, br, bl = (max(0, r * (1 - math.sqrt(0.5)) - TEXT_MARGIN) for r in _corners(obj))
         left, top, right, bottom = max(tl, bl), max(tl, tr), max(tr, br), max(br, bl)
-    elif kind in ("ellipse", "double-circle"):
+    elif kind in ("ellipse", "arc", "double-circle"):
         gap = least / 12 if kind == "double-circle" else 0
         left = right = (w - (w - 2 * gap) * math.sqrt(0.5)) / 2
         top = bottom = (h - (h - 2 * gap) * math.sqrt(0.5)) / 2
@@ -207,7 +326,7 @@ def text_area(obj: Object) -> Box | None:
 
 
 class Placed(NamedTuple):
-    """The text of an object where it lies on the board."""
+    """The text of an object where it lies on the board, or would before that turns."""
 
     laid: Laid
     x: float
@@ -234,21 +353,11 @@ def text_in(obj: Object, narrow: float = 0) -> Placed | None:
         area = found
         size, shrink, centred = obj.get("textSize", TEXT_SIZE), obj.get("fit", "shrink") == "shrink", obj.get("textAlign") != "left"
     x, y, w, h = area
-    laid = lay_out(text, obj.get("font"), size, w * (1 + narrow), h, markdown=markdown, always=obj["type"] == "note", shrink=shrink, centred=centred, cut=bool(obj.get("cutCode")))
+    laid = lay_out(text, obj.get("font"), size, w * (1 + narrow), h, markdown=markdown, always=obj["type"] == "note", shrink=shrink, centred=centred, cut=bool(obj.get("cutCode")), **lettered(obj))
     return Placed(laid, x, y + (h - laid.h) / 2)
 
 
 # --- geometry ----------------------------------------------------------------------------------
-
-
-def corners_of(box: Box) -> Loop:
-    x, y, w, h = box
-    return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
-
-
-def box_around(points: Loop) -> Box:
-    xs, ys = [p[0] for p in points], [p[1] for p in points]
-    return min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
 
 
 def _inside(p: Point, loop: Loop) -> bool:
@@ -273,6 +382,24 @@ def _crossing(a: Point, b: Point, loop: Loop) -> float | None:
         if 0 <= t <= 1 and 0 <= u <= 1 and (best is None or t < best):
             best = t
     return best
+
+
+def _way_out(a: Point, b: Point, loop: Loop) -> float | None:
+    """The share of the way from `a`, inside `loop`, to `b` at which it first comes out. Where a full ring goes in to its
+    hole and out again, the way crosses the loop and is still inside."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    step = 1e-3 / (math.hypot(dx, dy) or 1)
+    done = 0.0
+    while done < 1:
+        t = _crossing((a[0] + dx * done, a[1] + dy * done), b, loop)
+        if t is None:
+            return None
+        at = done + t * (1 - done)
+        done = at + step
+        # One that starts on the outline comes out there, also where it goes on through the object.
+        if at < step or not _inside((a[0] + dx * done, a[1] + dy * done), loop):
+            return at
+    return None
 
 
 def crosses(points: Loop, box: Box) -> bool:
@@ -329,7 +456,8 @@ class _End(NamedTuple):
     loop: Loop | None
     """The outline of that object, None when it is not there or not known."""
     size: tuple[float, float]
-    """The width and height of its box; of a square when that is not known."""
+    """The width and height of its box before it turns; of a square when that is not known."""
+    angle: float
     frame: bool
     exact: bool
     gap: float
@@ -360,16 +488,16 @@ def _end(line: Object, which: str, at: Point, held: dict[str, Object]) -> _End:
     loop = outline(target) if target and target["type"] not in ("connector", "stroke") else None
     frame = bool(target) and target["type"] == "frame"
     exact = bool(bound and bound.get("exact")) and not frame
-    painted = target["width"] if loop and target["type"] == "shape" else 0
-    size = (1, 1) if not target or not loop else box_around(loop)[2:] if target["type"] == "text" else (target["w"], target["h"])
+    painted = outline_width(target) if loop and target["type"] == "shape" else 0
+    size = (1, 1) if not target or not loop else text_size(target) if target["type"] == "text" else (target["w"], target["h"])
     head = line.get(which + "Head", "none")
-    return _End(at, bound, loop, size, frame, exact, 0 if head == "none" or exact else (line["width"] + painted) / 2)
+    return _End(at, bound, loop, size, target.get("angle", 0) if target else 0, frame, exact, 0 if head == "none" or exact else (line["width"] + painted) / 2)
 
 
 def _exit_distance(p: Point, d: Point, loop: Loop | None) -> float:
     if not loop or not _inside(p, loop):
         return 0
-    t = _crossing(p, (p[0] + d[0] * 1e6, p[1] + d[1] * 1e6), loop)
+    t = _way_out(p, (p[0] + d[0] * 1e6, p[1] + d[1] * 1e6), loop)
     return 0 if t is None else t * 1e6
 
 
@@ -385,13 +513,17 @@ def _is_middle(share: float) -> bool:
     return abs(share - 0.5) < 1e-6
 
 
-def _side(fx: float, fy: float, size: tuple[float, float]) -> Point:
-    """The side of a box nearest to a place in it, on the board; of two as near the first in the order below. Halfway
-    between two opposite sides, where the connection points are, the shares say it."""
+def _side(fx: float, fy: float, size: tuple[float, float], angle: float) -> Point:
+    """The side of a box, turned by `angle`, nearest to a place in it, on the board; of two as near the first in the order below. Halfway
+    between two opposite sides, where the connection points are, the shares say it. A turned side counts as the one of an upright box it is
+    closest to, and just between two as the one across."""
     w, h = (1, 1) if _is_middle(fx) or _is_middle(fy) else size
     far = [fx * w, (1 - fx) * w, fy * h, (1 - fy) * h]
     least = min(far)
-    return next(side for side, d in zip(((-1, 0), (1, 0), (0, -1), (0, 1)), far) if d <= least + 1e-6)
+    degrees = next(turn for turn, d in zip((0, 180, 90, 270), far) if d <= least + 1e-6) + angle
+    level = degrees % 180
+    nearest = 0 if level <= 45 + 1e-6 else 1 if level < 135 - 1e-6 else 2
+    return ((-1, 0), (0, -1), (1, 0), (0, 1))[(2 * int(degrees // 180) + nearest) % 4]
 
 
 def _leaving(end: _End, other: Point) -> Point | None:
@@ -400,7 +532,7 @@ def _leaving(end: _End, other: Point) -> Point | None:
         return None
     dx, dy = other[0] - end.at[0], other[1] - end.at[1]
     fx, fy = end.bound.get("fx", 0.5), end.bound.get("fy", 0.5)
-    side = _side(fx, fy, end.size)
+    side = _side(fx, fy, end.size, end.angle)
     if end.frame and end.loop:
         return (-side[0], -side[1]) if _within(other, end.loop) else side
     if end.exact and end.loop and _within(other, end.loop):
@@ -495,7 +627,7 @@ def _leaving_at(points: Loop, loop: Loop) -> Loop:
     """`points` from where they first leave `loop`, if they start inside it."""
     if _inside(points[0], loop):
         for i, (a, b) in enumerate(zip(points, points[1:])):
-            t = _crossing(a, b, loop)
+            t = _way_out(a, b, loop)
             if t is not None:
                 return [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), *points[i + 1 :]]
     return points

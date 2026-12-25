@@ -7,12 +7,24 @@ import type { LayoutGrid } from "./layoutGrid";
 export interface Arranged {
   /** The ids of the groups the object is in, the innermost first (groups.ts). */
   groups?: string[];
+  /** How much of the object shows as a whole, from 0 to 1, besides the opacity of its colours; left out at 1
+   * (fades.ts). Frames have none. */
+  opacity?: number;
+  /** The opacity of groups the object is in, by their ids, each left out at 1. Every member carries it; where they
+   * differ, that of the lowest one with a value counts. */
+  groupOpacity?: Record<string, number>;
   /** Locked: nothing changes the object until it is unlocked. */
   locked?: true;
   /** The object's place in the drawing order; without it, its place in the list (order.ts). */
   order?: string;
   /** The id of the frame the object is in, also for a frame; read it through `holders` (frameTree.ts). */
   frame?: string;
+}
+
+/** What an object that can turn has besides (ADR-6J3VPXSA): x, y, w and h are its box before it turns. */
+export interface Turned {
+  /** How far it is turned clockwise about the middle of its box, in degrees below 360; left out at 0. */
+  angle?: number;
 }
 
 export interface Stroke extends Arranged {
@@ -22,6 +34,9 @@ export interface Stroke extends Arranged {
   points: number[];
   color: string;
   width: number;
+  /** Drawn with the highlighter: it colours what lies below it as ink does (highlighter spec, ADR-6J3XA533); left out for
+   * the pen's. */
+  highlight?: true;
 }
 
 /** Where the end of a connector sticks to another object: the object's id and the end's
@@ -40,6 +55,8 @@ export type HeadShape = "none" | "arrow" | "triangle" | "hollow-triangle" | "dia
 /** How a connector runs from its start to its end (connectors spec, "Connector routes"). */
 export type Route = "straight" | "elbow" | "curve";
 export type DashStyle = "solid" | "dashed" | "dotted";
+/** How a line ends without a head (drawing-style spec, "Flat ends"). */
+export type LineEnds = "round" | "flat";
 
 /** A control point of a connector, kept relative to its ends: it lies at the share `t` of the
  * way from start to end, moved by (dx, dy) in canvas units (design of connector-control-points). */
@@ -81,6 +98,8 @@ export interface ConnectorObject extends Arranged {
   startHead?: HeadShape;
   endHead?: HeadShape;
   dash?: "dashed" | "dotted";
+  /** Its ends without a head, and its dashes, are flat; left out when they are round (lineEnds.ts). */
+  ends?: "flat";
   route?: "elbow" | "curve";
   /** The control points of a straight or curved connector, ordered by `t`. */
   via?: ViaPoint[];
@@ -111,7 +130,7 @@ export interface ConnectorObject extends Arranged {
 export type FlowKind = "hexagon" | "parallelogram-right" | "parallelogram-left" | "trapezoid" | "trapezoid-down" | "double-box" | "double-circle" | "flag";
 /** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV, ADR-6HXYHFKM, ADR-6HYD84K8 and
  * ADR-6J0Z795P). */
-export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document" | "polygon" | FlowKind;
+export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document" | "polygon" | "arc" | FlowKind;
 /** The meanings that draw a form a plain shape has too, so that the shape holds them beside its
  * form (shape-meanings spec). A person and a document have forms of their own, which say it. */
 export type FormMeaning = "start" | "step" | "decision" | "system" | "store";
@@ -125,17 +144,48 @@ export type ShapeEntry = ShapeKind | "roundrect" | "square" | "circle" | FormMea
 export type Corners = number | [number, number, number, number];
 /** A corner of a polygon as shares of its box, from [0, 0] at the top left to [1, 1] (ADR-6J0Z795P). */
 export type PolygonCorner = [number, number];
-export type OutlineStyle = "solid" | "dashed" | "dotted";
+export type OutlineStyle = DashStyle | "none";
 /** How a shape's text fits (shape-text spec, "How the text fits"). */
 export type TextFit = "shrink" | "grow" | "overflow";
 /** How a shape's text lies in it from left to right (shape-text spec, "Text alignment"). */
 export type TextAlign = "center" | "left";
 
+/** How a gradient runs: along a line, or outwards from a centre. */
+export type GradientKind = "linear" | "radial";
+/** How the fill of a shape goes on after its first colour, which is `fill` (gradient.ts). */
+export interface Gradient {
+  kind: GradientKind;
+  /** Where the first colour is, and where the last one: of a linear gradient the ends of its line, of a radial one its centre and
+   * a place on the ellipse it reaches to. Both are shares of the shape's box, and may lie outside it. */
+  from: [number, number];
+  to: [number, number];
+  /** The colours after the first, each with its share of the way: for now a single one, at 1. */
+  stops: [number, string][];
+}
+
 /** A shape of any kind, stored normalised: (x, y) is the top left corner of the box it fills,
  * w and h >= 0. Properties at their default are left out: no fill, a solid outline, no text,
  * text size 24, text that shrinks, centred and shown as typed (design of add-shapes,
  * ADR-6HPC35GD, ADR-6HWXVPPZ). */
-export interface ShapeObject extends Arranged {
+/** One shadow, in canvas units: how far it lies to the right and down, whatever the angle of the object, how blurred it is as
+ * a standard deviation, and its colour with its opacity. */
+export interface Shadow {
+  x: number;
+  y: number;
+  blur: number;
+  color: string;
+  /** It lies on the object and not around it. */
+  inside?: true;
+}
+/** One of malzeit's looks, or a shadow of one's own (shadow.ts). */
+export type ShadowLook = "raised" | "sunken" | Shadow;
+
+/** What can have a shadow, which is left out for none. */
+export interface Shadowed {
+  shadow?: ShadowLook;
+}
+
+export interface ShapeObject extends Arranged, Turned, Lettered, Shadowed {
   id: string;
   type: "shape";
   shape: ShapeKind;
@@ -149,7 +199,12 @@ export interface ShapeObject extends Arranged {
   width: number;
   /** "#rrggbb" or "#rrggbbaa". */
   fill?: string;
-  outline?: "dashed" | "dotted";
+  /** Makes the fill a gradient; left out for a plain one, and not drawn without a fill. Read it through `gradientOf`. */
+  gradient?: Gradient;
+  /** "none" counts only while the shape has a fill or a text, on an arc only a fill; read it through `outlineOf` (ADR-6J3V3P0S). */
+  outline?: "dashed" | "dotted" | "none";
+  /** As that of a connector, for an arc that is a line. */
+  ends?: "flat";
   text?: string;
   /** The colour of the text, as `color`; left out when it is that of the outline (ADR-6HZFWS02). */
   textColor?: string;
@@ -165,6 +220,14 @@ export interface ShapeObject extends Arranged {
   radius?: Corners;
   /** The corners of a polygon in their order, which has at least three; other kinds do not draw them. */
   corners?: PolygonCorner[];
+  /** The places in `corners` of the smooth ones, in ascending order; left out when all are sharp (ADR-6J4ZK2WZ). */
+  smooth?: number[];
+  /** Where an arc starts and ends, in degrees from the top, clockwise, from 0 to below 360; left out at ARC_START
+   * and ARC_END (arc.ts). It is a full ring when both are the same. Other kinds do not draw them. */
+  arcStart?: number;
+  arcEnd?: number;
+  /** The hole in a filled arc, as a share of its radius from 0 to below 1; left out for none. */
+  hole?: number;
   /** Keep proportions: every resize keeps w / h (move-and-resize spec); left out when off. */
   keepRatio?: true;
 }
@@ -172,9 +235,20 @@ export interface ShapeObject extends Arranged {
 /** The fonts malzeit brings along (ADR-6J02RJ9Y); an object without one is set in the system's font. */
 export type TextFont = "sans" | "serif" | "mono" | "hand";
 
+/** A weight between regular and bold, for all of a text but what is bold anyway. */
+export type TextWeight = "medium" | "semibold";
+
+/** How the letters of a text or of the text in a shape are set besides their font (ADR-6J451XDN). */
+export interface Lettered {
+  /** Left out for regular. */
+  weight?: TextWeight;
+  /** The room between two letters besides their own, as a share of the text size; left out at 0. */
+  letterSpacing?: number;
+}
+
 /** (x, y) is the top left corner of the first line; `size` is the font size, of body text when
  * `markdown` has its text read as Markdown (text-tool spec). */
-export interface TextObject extends Arranged {
+export interface TextObject extends Arranged, Turned, Lettered {
   id: string;
   type: "text";
   x: number;
@@ -227,7 +301,7 @@ export interface MermaidObject extends Arranged {
 
 /** An image (images spec): the box on the board its picture is drawn into, and the name of the
  * picture, which is stored once apart from the objects (picture.ts). */
-export interface ImageObject extends Arranged {
+export interface ImageObject extends Arranged, Turned, Shadowed {
   id: string;
   type: "image";
   x: number;

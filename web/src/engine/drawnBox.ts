@@ -4,11 +4,13 @@
 // board and the export draw (ADR-6J3BG09F).
 import { around, corners, type Box } from "./box";
 import { definitionOf } from "./objects";
-import { LINE_HEIGHT, type Measure } from "./text";
+import { LINE_HEIGHT, measureIn, type Measure } from "./text";
 import { SHADOW, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { sample, type Seg } from "./path";
+import { shadowBoxes, type Caster } from "./shadow";
 import { bounds } from "./transform";
-import type { BoardObject, ImageObject, MermaidObject } from "./types";
+import { turnedPoints } from "./turn";
+import type { BoardObject, ImageObject, MermaidObject, Shadow } from "./types";
 
 /** The part of `box` inside `within`, or null for none. */
 function cutTo(box: Box, within: Box): Box | null {
@@ -26,6 +28,9 @@ class MeasuringPainter implements Painter {
   private right = -Infinity;
   private bottom = -Infinity;
 
+  /** Where what is drawn turned goes. */
+  private turn: ((points: readonly number[]) => readonly number[]) | null = null;
+
   constructor(private readonly measure: Measure) {}
 
   get box(): Box {
@@ -33,7 +38,8 @@ class MeasuringPainter implements Painter {
   }
 
   /** Takes in the points of a flat list, with `room` around each. */
-  private points(points: readonly number[], room = 0): void {
+  private points(drawn: readonly number[], room = 0): void {
+    const points = this.turn ? this.turn(drawn) : drawn;
     for (let i = 0; i + 1 < points.length; i += 2) {
       this.left = Math.min(this.left, points[i] - room);
       this.right = Math.max(this.right, points[i] + room);
@@ -47,7 +53,7 @@ class MeasuringPainter implements Painter {
     if (seen) this.points(corners(seen));
   }
 
-  // Lines have round ends and corners, so they reach half their width in every direction.
+  // Lines have round corners and most of them round ends, so they reach half their width in every direction.
   path(segs: readonly Seg[], { line }: Paint): void {
     this.points(sample(segs), line ? line.width / 2 : 0);
   }
@@ -60,16 +66,38 @@ class MeasuringPainter implements Painter {
     draw(this);
   }
 
+  multiplied(draw: (painter: Painter) => void): void {
+    draw(this);
+  }
+
+  turned(angle: number, about: { x: number; y: number }, draw: (painter: Painter) => void): void {
+    this.turn = (points) => turnedPoints(points, about, angle);
+    draw(this);
+    this.turn = null;
+  }
+
   paper(box: Box): void {
     this.add(box);
     const shadow = around(box, SHADOW.reach);
     this.add({ ...shadow, y: shadow.y + SHADOW.down });
   }
 
-  text({ lines, x, top, size, family, centred, within }: TextBlock): void {
+  /** The shape is turned, but the light is not. */
+  shadows({ segs }: Caster, shadows: readonly Shadow[]): void {
+    const { turn } = this;
+    const points = sample(segs);
+    const boxes = shadowBoxes(turn ? turn(points) : points, shadows);
+    this.turn = null;
+    for (const box of boxes) this.add(box);
+    this.turn = turn;
+  }
+
+  text(block: TextBlock): void {
+    const { lines, x, top, size, family, weight, spacing, centred, within } = block;
+    const measure = measureIn(this.measure, { family, ...(weight && { weight }), ...(spacing && { spacing }) });
     lines.forEach((line, i) => {
       if (line.trim() === "") return;
-      const w = this.measure(line, size, { family });
+      const w = measure(line, size);
       this.add({ x: centred ? x - w / 2 : x, y: top + i * LINE_HEIGHT * size, w, h: LINE_HEIGHT * size }, within);
     });
   }

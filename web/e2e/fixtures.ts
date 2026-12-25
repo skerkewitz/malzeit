@@ -1,6 +1,7 @@
 // The page under test, opened with ?test, and helpers that read the canvas and the board.
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { FORMAT_VERSION } from "../src/engine/format";
+import type { OverviewState } from "../src/engine/overview";
 import { WRITE_DELAY } from "../src/ui/storage";
 import { KEEP_TOOL_KEY } from "../src/ui/switches";
 
@@ -233,6 +234,16 @@ export class Board {
     return this.page.evaluate(() => (window as unknown as { malzeit: { view(): { x: number; y: number; zoom: number } } }).malzeit.view());
   }
 
+  /** What the overview map shows, or null while there is none (overview-map spec). */
+  async overview(): Promise<OverviewState | null> {
+    return this.page.evaluate(() => (window as unknown as { malzeit: { overview(): OverviewState | null } }).malzeit.overview());
+  }
+
+  /** The panel of the overview map. */
+  overviewMap() {
+    return this.page.getByRole("img", { name: "Overview map" });
+  }
+
   /** The name of the tool whose toolbar button looks pressed. */
   async tool(): Promise<string | null> {
     const pressed = this.toolbar().locator("button.tool[aria-pressed='true']");
@@ -262,9 +273,9 @@ export class Board {
     return this.toolbar().getByRole("button", { name, exact: true });
   }
 
-  /** The row of choices below the toolbar: "Pen choices", "Shapes" or "Connector choices"
+  /** The row of choices below the toolbar: "Pen choices", "Highlighter choices", "Shapes" or "Connector choices"
    * (tool-selection spec, "The tool option bar"), or "Diagram types". */
-  toolRow(name: "Pen choices" | "Shapes" | "Connector choices" | "Diagram types") {
+  toolRow(name: "Pen choices" | "Highlighter choices" | "Shapes" | "Connector choices" | "Diagram types") {
     return this.page.getByRole("toolbar", { name, exact: true });
   }
 
@@ -281,7 +292,7 @@ export class Board {
 
   /** The field for the position or the size of the selection, in the inspector (inspector spec, "Position and
    * size"). */
-  placeField(name: "X" | "Y" | "Width" | "Height") {
+  placeField(name: "X" | "Y" | "Width" | "Height" | "Angle") {
     return this.inspector().getByRole("group", { name: "Position and size" }).getByRole("spinbutton", { name, exact: true });
   }
 
@@ -337,7 +348,7 @@ export class Board {
   }
 
   /** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
-  async menu(item: "Open" | "Save" | "Export" | "Insert legend" | "What shapes mean" | "Keyboard shortcuts" | "New board" | "New room"): Promise<void> {
+  async menu(item: "Open" | "Save" | "Export" | "Find on the board" | "Insert legend" | "What shapes mean" | "Keyboard shortcuts" | "New board" | "New room"): Promise<void> {
     await openMenu(this.page, item);
   }
 

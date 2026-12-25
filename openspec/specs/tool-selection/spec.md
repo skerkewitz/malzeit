@@ -8,15 +8,15 @@ single key, so that switching costs no more than reaching for another pen.
 ## Requirements
 
 ### Requirement: Toolbar with the tools
-The toolbar (see "The controls around the board" in `page-layout`) SHALL hold the switch of "Tool
-selection lock", one button each for select, lasso, pen, shape, connector, text, note, frame and eraser, the Mermaid
+The toolbar (`page-layout`) SHALL hold the switch of "Tool
+selection lock", one button each for select, lasso, pen, highlighter, shape, connector, text, note, frame, eraser and laser pointer, the Mermaid
 button (`mermaid-diagrams`) and the recognition switch (`shape-recognition`), and nothing else.
-The pen, shape and connector buttons SHALL have a small arrow that picks the tool. Each tool's
-button SHALL show its key, look pressed while active, and name its tool and key on hover.
+The pen, highlighter, shape and connector buttons SHALL have a small arrow that picks the tool. Each tool's button
+SHALL show its key, look pressed while active, and name both on hover.
 
 #### Scenario: Toolbar on load
 - **WHEN** the page has loaded
-- **THEN** the toolbar shows the nine tools, the shape button shows a rectangle, the connector button an arrow, and the pen's button looks pressed
+- **THEN** the toolbar shows the eleven tools, the shape button shows a rectangle, the connector button an arrow, and the pen's button looks pressed
 
 #### Scenario: Pick a tool with the mouse
 - **WHEN** the user clicks the shape button
@@ -31,11 +31,11 @@ button SHALL show its key, look pressed while active, and name its tool and key 
 - **THEN** the toolbar holds no colours, widths, fills, file, room or undo buttons
 
 ### Requirement: A key for each tool
-Pressing `V`, `S`, `P`, `L`, `R`, `A`, `T`, `N`, `F` or `E` SHALL make select, lasso, pen, the
-connector with Line, shape, the connector with Arrow, text, note, frame or eraser the active tool; `R`
+Pressing `V`, `S`, `P`, `H`, `L`, `R`, `A`, `T`, `N`, `F`, `E` or `K` SHALL make select, lasso, pen, highlighter, the
+connector with Line, shape, the connector with Arrow, text, note, frame, eraser or laser pointer the active tool; `R`
 keeps the chosen shape. `O` SHALL make the shape tool active with the ellipse as its chosen
-shape. The keys SHALL do nothing while the user writes in a text field (see "Keys go into a
-focused text field" in `page-layout`), while Ctrl, Alt or Meta is held, or while a drag is in
+shape. The keys SHALL do nothing while the user writes in a text field
+(see `page-layout`), while Ctrl, Alt or Meta is held, or while a drag is in
 progress.
 
 #### Scenario: Switch with a key
@@ -70,8 +70,16 @@ progress.
 - **WHEN** the pen is active and the user presses `F`
 - **THEN** the frame tool is active
 
+#### Scenario: Highlighter by key
+- **WHEN** the pen is active and the user presses `H`
+- **THEN** the highlighter is active
+
+#### Scenario: Laser pointer by key
+- **WHEN** the pen is active and the user presses `K`
+- **THEN** the laser pointer is active
+
 ### Requirement: The tool option bar
-While the pen, the shape tool or the connector tool is active, the tool option bar SHALL show below the
+While the pen, the highlighter, the shape tool or the connector tool is active, the tool option bar SHALL show below the
 toolbar with that tool's choices, picked with one click and the chosen ones pressed. It SHALL
 show when the tool is picked, by click, key or the small arrow, and SHALL go away when another
 tool is picked. The other tools have none.
@@ -134,7 +142,7 @@ inside the board's area.
 While the tool selection lock is off, Select SHALL become the active tool, with only the new object selected,
 after the shape, connector or frame tool added an object. After the lasso caught something, Select SHALL
 become active and what it caught SHALL stay selected. A tool that made or caught nothing SHALL stay
-active. The pen and the eraser SHALL always stay active.
+active. The pen, the highlighter, the eraser and the laser pointer SHALL always stay active.
 
 #### Scenario: Back to Select after a rectangle
 - **WHEN** the user presses R, draws a rectangle and then drags its outline
@@ -151,6 +159,10 @@ active. The pen and the eraser SHALL always stay active.
 #### Scenario: Pen and eraser stay
 - **WHEN** the user draws a stroke with the pen and then erases it with the eraser
 - **THEN** the pen was still active after the stroke, and the eraser is still active
+
+#### Scenario: The highlighter stays
+- **WHEN** the user draws a mark with the highlighter
+- **THEN** the highlighter is still active, and nothing is selected
 
 ### Requirement: Back to Select after writing
 While the tool selection lock is off, Select SHALL become the active tool when the user ends writing with the text
@@ -173,7 +185,7 @@ a press what a click there selects, and on the empty board nothing. Moving the f
 The toolbar SHALL begin with a switch, Tool selection lock, that shows an open or a closed lock. A click
 on it or `Q`, under the same conditions as the keys of the tools, SHALL switch it, without changing the
 active tool. While it is on, every tool SHALL stay active after use, with its chosen shape and without
-selecting what it made, until the user picks another. It SHALL be off at first, and the browser SHALL keep
+selecting what it made, until the user picks another or presses Escape. It SHALL be off at first, and the browser SHALL keep
 the choice for the next visit.
 
 #### Scenario: Several rectangles in a row
@@ -187,3 +199,11 @@ the choice for the next visit.
 #### Scenario: The tool selection lock after a reload
 - **WHEN** the user presses Q and reloads the page
 - **THEN** the tool selection lock is still on
+
+### Requirement: Escape picks Select
+When a tool other than Select is active and nothing before it in "The order in which things end" (`giving-up`) is left, Escape SHALL make
+Select the active tool, whether the tool selection lock is on or off. The lock SHALL stay as it is.
+
+#### Scenario: Put the tool down
+- **WHEN** the shape tool is active, with the tool selection lock on or off, and the user presses Escape
+- **THEN** Select is active, and the lock is as it was

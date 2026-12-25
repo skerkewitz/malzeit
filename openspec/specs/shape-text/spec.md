@@ -200,7 +200,7 @@ it SHALL change all selected shapes in one step of the undo history, and no shap
 
 ### Requirement: Text in a polygon
 The text of a polygon SHALL be laid out in the largest upright rectangle found inside its outline, also when the outline
-has notches. The same corners SHALL give the same rectangle in every browser. Where that rectangle is narrower or lower
+has notches or curves. The same corners SHALL give the same rectangle in every browser. Where that rectangle is narrower or lower
 than a tenth of the box, or too narrow for a few letters, the text SHALL have the whole box.
 
 #### Scenario: Text in an L
@@ -210,3 +210,28 @@ than a tenth of the box, or too narrow for a few letters, the text SHALL have th
 #### Scenario: A polygon without room
 - **WHEN** the user writes in a polygon that is a thin slanted strip
 - **THEN** the text is in the middle of its box
+
+#### Scenario: Text in a drop
+- **WHEN** the user writes several words in a polygon whose lower corners are smooth, so that it is wider below than its corners
+- **THEN** the text is inside the outline and touches no side
+
+### Requirement: The text of a shape at an angle
+How a text fits its shape, wraps and lets it grow SHALL be worked out as if the shape were upright. While the text of a shape at an
+angle is written, its field SHALL be upright, at the middle of the place the text has in the turned shape and at the size it has; the
+shape SHALL stay at its angle without its text meanwhile. A shape that grows SHALL keep its own upper left corner where it is on
+the board.
+
+#### Scenario: Write in a shape at an angle
+- **WHEN** the user double-clicks a rectangle at 90°, writes a word and presses Escape
+- **THEN** the field was upright at the middle of the rectangle, and the word stands in the rectangle at 90°
+
+#### Scenario: A shape at an angle grows with its text
+- **WHEN** a rectangle at 90° with Grow gets more lines than fit
+- **THEN** it is higher in its own directions, and the corner that is its upper left one is where it was
+
+### Requirement: Text in an arc
+The text of an arc SHALL be laid out as in the ellipse that fills its box, whatever its angles, its fill and its hole are.
+
+#### Scenario: The value of a gauge
+- **WHEN** the user double-clicks in the middle of a selected arc without a fill, types "78 %" and turns the arc's end
+- **THEN** the text stands in the middle of the ellipse before and after

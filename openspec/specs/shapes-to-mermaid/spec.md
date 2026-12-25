@@ -80,12 +80,12 @@ be bold, and code SHALL be plain text.
 
 ### Requirement: One notice for what is left out
 After a conversion one notice SHALL say how many of each are left out: connectors that do not join two boxes,
-texts at the ends of connectors, notes without a converted connector, texts, pen strokes, images and
+texts at the ends of connectors, notes without a converted connector, texts, pen strokes, highlighter strokes, images and
 Mermaid diagrams. When nothing is left out, there SHALL be no notice.
 
 #### Scenario: Something is left out
-- **WHEN** a box, an arrow from it to nothing and a pen stroke are converted
-- **THEN** the diagram has only the box, and one notice says that it leaves out 1 connector and 1 pen stroke
+- **WHEN** a box, an arrow from it to nothing, a pen stroke and a highlighter stroke are converted
+- **THEN** the diagram has only the box, and one notice says that it leaves out 1 connector, 1 pen stroke and 1 highlighter stroke
 
 #### Scenario: A note is left out
 - **WHEN** a box with an arrow to a note is converted, together with a second note
@@ -114,3 +114,31 @@ A polygon SHALL become a rectangle with its text and colours, since Mermaid has 
 #### Scenario: A polygon becomes a box
 - **WHEN** a polygon "Yard" with an arrow to a diamond "Open?" is converted
 - **THEN** the diagram has a rectangle "Yard" with an arrow to the diamond
+
+### Requirement: Boxes without an outline in the source
+A box without an outline SHALL have its fill in the source and no line, and no fill either when it has none.
+
+#### Scenario: A box without an outline is converted
+- **WHEN** a light blue box without an outline and a box with a text alone are converted
+- **THEN** the diagram shows the first light blue without a line around it, and of the second only the text
+
+### Requirement: Shapes at an angle in a flowchart
+Convert to Mermaid SHALL take a shape at an angle as the upright one, as Mermaid has no angles.
+
+#### Scenario: Convert a turned diamond
+- **WHEN** the user converts a decision at 90° and a step with an arrow between them to Mermaid
+- **THEN** the diagram has the same source as with both upright
+
+### Requirement: Arcs in a converted flowchart
+An arc SHALL become a rectangle with its text and colours, as a polygon does.
+
+#### Scenario: An arc becomes a box
+- **WHEN** an arc "Load" with an arrow to a diamond "Full?" is converted
+- **THEN** the diagram has a rectangle "Load" with an arrow to the diamond
+
+### Requirement: Gradients in a converted flowchart
+A shape with a gradient SHALL become a node filled with the first colour.
+
+#### Scenario: A gradient becomes its first colour
+- **WHEN** a box with a gradient from light blue to blue is converted
+- **THEN** its node is filled light blue

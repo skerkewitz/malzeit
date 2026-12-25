@@ -4,6 +4,7 @@
 // and its tools; each method names the code it stands for.
 import { Board, type Change, type Op, type Placed } from "../src/engine/board";
 import type { BoardPicture, Other, Progress, Shown } from "../src/engine";
+import type { TrailPiece } from "../src/engine/laser";
 import type { Patch } from "../src/engine/patch";
 import type { BoardEntry, BoardObject, TextPlace } from "../src/engine/types";
 
@@ -30,6 +31,9 @@ export class FakeEngine {
     finish();
   }
   onUserView() {
+    return () => {};
+  }
+  onNothingToEnd() {
     return () => {};
   }
   load(objects: BoardObject[]) {
@@ -67,6 +71,24 @@ export class FakeEngine {
   }
   setOthers(others: Other[]) {
     this.others = others;
+  }
+  /** The ids of the selected objects (engine.ts, `getSelection`). */
+  selected: string[] = [];
+  getSelection() {
+    return this.selected;
+  }
+  /** The laser trails (engine.ts, `takeTrails` and `receiveTrails`): the user's not sent yet, the others', and the colour. */
+  trails: TrailPiece[] = [];
+  readonly theirTrails: { id: string; pieces: unknown }[] = [];
+  laserColor: string | null = null;
+  takeTrails() {
+    return this.trails.splice(0);
+  }
+  receiveTrails(id: string, pieces: unknown) {
+    this.theirTrails.push({ id, pieces });
+  }
+  setLaserColor(color: string | null) {
+    this.laserColor = color;
   }
   /** What was asked of `pictureOf`, and what it gives. */
   readonly pictured: { ids: string[]; shown: Shown }[] = [];

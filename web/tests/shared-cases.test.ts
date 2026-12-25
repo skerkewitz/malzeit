@@ -104,7 +104,7 @@ describe("the messages in testdata/rooms/messages.json", () => {
   const message = (e: Example) => e.message ?? (JSON.parse(e.text!) as Record<string, unknown>);
 
   it("include a valid one of every type a browser or an agent sends", () => {
-    expect(new Set(valid.map((e) => message(e).type))).toEqual(new Set(["change", "progress", "presence", "look", "drawn", "leave"]));
+    expect(new Set(valid.map((e) => message(e).type))).toEqual(new Set(["change", "progress", "presence", "look", "drawn", "selection", "told", "leave"]));
   });
 
   // The server passes on a change it takes as it came, so every browser draws all of it.

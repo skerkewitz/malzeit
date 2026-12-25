@@ -2,17 +2,21 @@
 // stick to, the SVG path, and the area their text is laid out in (shape-tools and shape-text
 // specs, design of add-shapes, "One outline per kind"); and the corners of rectangles
 // (ADR-6HVT8MTV).
+import { holeOf, isArcLine, isOpenArc, startOf, sweepOf, toRadians } from "./arc";
 import { boxOf, type Box } from "./box";
+import { opacityOf } from "./color";
 import { fontsReady } from "./fontsReady";
+import { gradientOf } from "./gradient";
 import { kindName, type KindName } from "./kindNames";
 import { layoutCache } from "./layoutCache";
 import { formattedText } from "./markdown";
 import { polySegs, sample, type Seg } from "./path";
-import { cornerPoints, PENTAGON, roomInside } from "./polygon";
+import { polygonPath, roomInside } from "./polygon";
 import { layoutRich, type PlacedText } from "./richText";
-import { inFont, LINE_HEIGHT, type Measure } from "./text";
+import { faceOf, LINE_HEIGHT, measureIn, type Measure } from "./text";
 import { blockHeight, layoutText, type TextLayout } from "./textLayout";
-import type { Corners, FlowKind, FormMeaning, ShapeEntry, ShapeKind, ShapeObject, TextAlign, TextFit } from "./types";
+import { angleOf, middleOf, turnedAgain } from "./turn";
+import type { Corners, FlowKind, FormMeaning, OutlineStyle, ShapeEntry, ShapeKind, ShapeObject, TextAlign, TextFit } from "./types";
 
 /** The plain entries of the chooser in the order it shows them; the rounded box and Square are
  * rectangles, Circle an ellipse (shape-tools spec, "Square and Circle"). */
@@ -27,9 +31,9 @@ export const SHAPE_KINDS: readonly { kind: ShapeEntry; name: string; many?: stri
   { kind: "cloud", name: "Cloud" },
 ];
 
-/** The other shapes of a flowchart and the polygon, under "More shapes" (shape-tools spec, "More
- * shapes" and "Draw a polygon"); each sentence says what it usually stands for there, which the board does not hold it to. */
-export const MORE_SHAPES: readonly { kind: FlowKind | "polygon"; name: string; many?: string; says?: string }[] = [
+/** The other shapes of a flowchart, the polygon and the arc, under "More shapes" (shape-tools spec, "More
+ * shapes", "Draw a polygon" and "Draw an arc"); each sentence says what it usually stands for there, which the board does not hold it to. */
+export const MORE_SHAPES: readonly { kind: FlowKind | "polygon" | "arc"; name: string; many?: string; says?: string }[] = [
   { kind: "hexagon", name: "Hexagon", says: "In a flowchart often a preparation" },
   { kind: "parallelogram-right", name: "Parallelogram right", many: "parallelograms right", says: "In a flowchart often input or output" },
   { kind: "parallelogram-left", name: "Parallelogram left", many: "parallelograms left", says: "In a flowchart often input or output" },
@@ -39,6 +43,7 @@ export const MORE_SHAPES: readonly { kind: FlowKind | "polygon"; name: string; m
   { kind: "double-circle", name: "Double circle", says: "In a flowchart often the end" },
   { kind: "flag", name: "Notched flag" },
   { kind: "polygon", name: "Polygon", says: "Click to set each corner" },
+  { kind: "arc", name: "Arc", says: "An open line, or with a fill a pie piece or a ring" },
 ];
 
 /** A shape in the help, with the text in it. */
@@ -208,6 +213,7 @@ export const OUTLINE_STYLES = [
   { value: "solid", name: "Solid" },
   { value: "dashed", name: "Dashed" },
   { value: "dotted", name: "Dotted" },
+  { value: "none", name: "None" },
 ] as const;
 
 /** The sizes of text to pick from (drawing-style spec, "Text size"); any other from MIN_TEXT_SIZE to
@@ -256,6 +262,29 @@ export function isFilled(o: ShapeObject): boolean {
   return o.fill !== undefined;
 }
 
+/** Whether a filled shape lets something through what it is filled with, in one of its colours. */
+export function isSeeThrough(o: ShapeObject): boolean {
+  const colors = [...(o.fill === undefined ? [] : [o.fill]), ...(gradientOf(o)?.stops.map(([, color]) => color) ?? [])];
+  return colors.some((color) => opacityOf(color) < 1);
+}
+
+/** Whether a shape can do without an outline: something else of it is seen. An arc without a fill is nothing but
+ * its line, also around a text. */
+export function canLackOutline(o: ShapeObject): boolean {
+  return isFilled(o) || (!isArcLine(o) && !!o.text?.trim());
+}
+
+/** The outline a shape is drawn with. Where "none" would leave nothing to see, as after one person took the
+ * fill away and another chose None, it is solid (ADR-6J3V3P0S). */
+export function outlineOf(o: ShapeObject): OutlineStyle {
+  return o.outline === "none" && !canLackOutline(o) ? "solid" : (o.outline ?? "solid");
+}
+
+/** The width of the line around a shape, 0 for one without an outline. */
+export function outlineWidth(o: ShapeObject): number {
+  return outlineOf(o) === "none" ? 0 : o.width;
+}
+
 /** The dash pattern of an outline, which scales with its width. */
 export function dashPattern(o: ShapeObject): number[] {
   if (o.outline === "dashed") return [4 * o.width, 3 * o.width];
@@ -264,13 +293,13 @@ export function dashPattern(o: ShapeObject): number[] {
 }
 
 export interface ShapePaths {
-  /** The closed outline, which is filled and stroked. */
+  /** The outline, which is filled and stroked; closed but for an open arc. */
   outline: Seg[];
   /** Lines drawn over the fill only, such as the front of a cylinder's top. */
   detail: Seg[];
 }
 
-type ShapeBox = Pick<ShapeObject, "shape" | "x" | "y" | "w" | "h" | "radius" | "corners">;
+type ShapeBox = Pick<ShapeObject, "shape" | "x" | "y" | "w" | "h" | "radius" | "corners" | "smooth" | "fill" | "arcStart" | "arcEnd" | "hole">;
 
 /** Appends an arc of the ellipse around (cx, cy) from angle a0 to a1, as cubic curves of at
  * most a quarter turn each; with `move`, starts with a move to its first point. */
@@ -294,6 +323,32 @@ function arc(out: Seg[], cx: number, cy: number, rx: number, ry: number, a0: num
       ],
     });
   }
+}
+
+/** The outline of an arc: its line without a fill; with one it goes all the way round a pie piece, or a ring
+ * segment when there is a hole. A full one has no edges from the middle outwards. */
+function arcOutline(o: ShapeBox): Seg[] {
+  const [rx, ry] = [o.w / 2, o.h / 2];
+  const [cx, cy] = [o.x + rx, o.y + ry];
+  const from = toRadians(startOf(o));
+  const to = from + (sweepOf(o) * Math.PI) / 180;
+  const hole = holeOf(o);
+  const whole = sweepOf(o) === 360;
+  const out: Seg[] = [];
+  if (isOpenArc(o)) {
+    arc(out, cx, cy, rx, ry, from, to, true);
+    return out;
+  }
+  if (!whole && !hole) out.push({ op: "M", p: [cx, cy] }, { op: "L", p: [cx + rx * Math.cos(from), cy + ry * Math.sin(from)] });
+  arc(out, cx, cy, rx, ry, from, to, whole || hole > 0);
+  if (hole) {
+    if (whole) out.push({ op: "Z" });
+    // Back, so that the inside of a full ring is not filled.
+    else out.push({ op: "L", p: [cx + hole * rx * Math.cos(to), cy + hole * ry * Math.sin(to)] });
+    arc(out, cx, cy, hole * rx, hole * ry, to, from, whole);
+  }
+  out.push({ op: "Z" });
+  return out;
 }
 
 /** The radius a rounded box of format 12 and older was drawn with; it becomes the radius of its
@@ -505,8 +560,10 @@ export function shapePaths(o: ShapeBox): ShapePaths {
       const s = slant(w, h);
       return { outline: polySegs([x, y, x + w, y, x + w - s, y + h, x + s, y + h], true), detail: [] };
     }
+    case "arc":
+      return { outline: arcOutline(o), detail: [] };
     case "polygon":
-      return { outline: polySegs(cornerPoints(o).flatMap((p) => [p.x, p.y]), true), detail: [] };
+      return { outline: polygonPath(o), detail: [] };
     case "flag":
       return { outline: polySegs([x, y, x + w, y, x + w, y + h, x, y + h, x + slant(w, h), cy], true), detail: [] };
     case "double-box": {
@@ -531,16 +588,29 @@ export function shapePaths(o: ShapeBox): ShapePaths {
 
 const polygons = new WeakMap<object, { outline: number[]; detail: number[] }>();
 
+/** The points of `line` there and back again: a polygon with nothing inside, closed without a further side. */
+function thereAndBack(line: readonly number[]): number[] {
+  const out = [...line];
+  for (let i = line.length - 4; i > 0; i -= 2) out.push(line[i], line[i + 1]);
+  return out;
+}
+
 /** The outline of `o` as a polygon (flat list, not repeated at the end), and its details as a
- * polyline; kept per object, as a changed shape is a new object. */
+ * polyline; an open arc runs back along itself, and a full ring goes in to its hole and out again at the same place; kept per object, as a changed shape is a new object. */
 export function shapePolygon(o: ShapeObject): { outline: number[]; detail: number[] } {
   let known = polygons.get(o);
   if (!known) {
     const paths = shapePaths(o);
-    known = { outline: sample(paths.outline), detail: sample(paths.detail) };
+    const outline = sample(paths.outline);
+    known = { outline: isOpenArc(o) ? thereAndBack(outline) : outline, detail: sample(paths.detail) };
     polygons.set(o, known);
   }
   return known;
+}
+
+/** The polygon of the whole form `o` is a part of: the ellipse of an arc, whatever its angles; else its outline. */
+export function wholePolygon(o: ShapeObject): number[] {
+  return o.shape === "arc" ? sample(shapePaths({ ...o, shape: "ellipse" }).outline) : shapePolygon(o).outline;
 }
 
 /** The narrowest place beside the outline of a polygon that its text is put into, without the margin. */
@@ -561,6 +631,7 @@ export function textArea(o: ShapeBox): Box {
       break;
     }
     case "ellipse":
+    case "arc":
       area = { x: x + (w - w / Math.SQRT2) / 2, y: y + (h - h / Math.SQRT2) / 2, w: w / Math.SQRT2, h: h / Math.SQRT2 };
       break;
     case "diamond":
@@ -603,7 +674,7 @@ export function textArea(o: ShapeBox): Box {
       break;
     }
     case "polygon": {
-      const room = roomInside(o.corners ?? PENTAGON);
+      const room = roomInside(o);
       const fits = room && room.w * w >= MIN_ROOM + 2 * TEXT_MARGIN;
       area = fits ? { x: x + room.x * w, y: y + room.y * h, w: room.w * w, h: room.h * h } : { x, y, w, h };
       break;
@@ -642,7 +713,7 @@ export interface ShapeTextLayout extends TextLayout {
 /** How `text` sits in a shape like `o`. */
 export function layoutShapeText(o: ShapeObject, text: string, measure: Measure): ShapeTextLayout {
   const area = textArea(o);
-  const layout = layoutText(text, area.w, area.h, textSizeOf(o), fitOf(o), inFont(measure, o.font));
+  const layout = layoutText(text, area.w, area.h, textSizeOf(o), fitOf(o), measureIn(measure, faceOf(o, text)));
   return { ...layout, area, top: area.y + (area.h - blockHeight(layout.lines.length, layout.size)) / 2 };
 }
 
@@ -656,8 +727,9 @@ export function shapeFormatted(o: ShapeObject, measure: Measure): PlacedText | n
   if (placed === undefined) {
     const rich = formattedText(o.text);
     const area = textArea(o);
-    const layout = rich && layoutRich(rich, area.w, area.h, textSizeOf(o), fitOf(o), inFont(measure, o.font), alignOf(o), o.cutCode);
-    placed = layout && { layout, family: o.font, x: area.x, top: area.y + (area.h - layout.height) / 2 };
+    const face = faceOf(o, o.text);
+    const layout = rich && layoutRich(rich, area.w, area.h, textSizeOf(o), fitOf(o), measureIn(measure, face), alignOf(o), o.cutCode);
+    placed = layout && { layout, ...face, x: area.x, top: area.y + (area.h - layout.height) / 2 };
     formatted.set(o, placed);
   }
   return placed;
@@ -683,7 +755,7 @@ export function shapeTextLayout(o: ShapeObject, measure: Measure): ShapeTextLayo
 export function grownHeight(o: ShapeObject, measureAny: Measure, source?: string): number {
   const text = source ?? o.text ?? "";
   if (fitOf(o) !== "grow" || text.trim() === "" || !fontsReady()) return o.h;
-  const measure = inFont(measureAny, o.font);
+  const measure = measureIn(measureAny, faceOf(o, text));
   const size = textSizeOf(o);
   const rich = source === undefined && o.markdown ? formattedText(text) : null;
   const heightIn = (area: Box) => (rich ? layoutRich(rich, area.w, area.h, size, "grow", measure, "left", o.cutCode).height : blockHeight(layoutText(text, area.w, area.h, size, "grow", measure).lines.length, size));
@@ -712,5 +784,10 @@ export function widthFor(o: ShapeObject): (h: number) => number {
 /** `o` at least as tall as its text needs, if it grows, from its top left corner. */
 export function grown(o: ShapeObject, measure: Measure): ShapeObject {
   const h = grownHeight(o, measure);
-  return h === o.h ? o : { ...o, h, w: widthFor(o)(h) };
+  return h === o.h ? o : resized(o, { w: widthFor(o)(h), h });
+}
+
+/** `o` with the sides `size`, its upper left corner where it is, also at an angle. */
+export function resized(o: ShapeObject, size: { w: number; h: number }): ShapeObject {
+  return turnedAgain({ ...o, ...size }, middleOf(o), angleOf(o));
 }

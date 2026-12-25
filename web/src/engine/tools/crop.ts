@@ -3,6 +3,7 @@
 import type { Box } from "../box";
 import { croppedTo, pictureBox } from "../objects/image";
 import { sizeOf } from "../render";
+import { angleOf, middleOf, turnedPlace } from "../turn";
 import type { ImageObject } from "../types";
 import { cornersOf, HANDLE_REACH, MIN_SIZE, sameSpot } from "./handles";
 import type { KeyHint } from "./keyHints";
@@ -76,16 +77,22 @@ export class Cropping {
     return pictureBox(o, ...(image ? sizeOf(image) : ([0, 0] as [number, number])));
   }
 
-  /** The corners of the picture. */
+  /** The corners of the picture where they are on the board. */
   corners(): Point[] {
     const o = this.image();
-    return o ? cornersOf(this.seenPicture(o)) : [];
+    return o ? cornersOf(this.seenPicture(o)).map((p) => turnedPlace(p, middleOf(o), angleOf(o))) : [];
   }
 
-  /** A drag of the picture at `p`: by a corner it scales, inside it moves; null elsewhere. */
-  grab(p: Point): PictureDrag | null {
+  /** `p` on the board as it is to `o` before that turns, in whose terms all of the drag is. */
+  private within(o: ImageObject, p: Point): Point {
+    return turnedPlace(p, middleOf(o), -angleOf(o));
+  }
+
+  /** A drag of the picture at `pointer`: by a corner it scales, inside it moves; null elsewhere. */
+  grab(pointer: Point): PictureDrag | null {
     const o = this.image();
     if (!o) return null;
+    const p = this.within(o, pointer);
     const at = this.seenPicture(o);
     const corners = cornersOf(at);
     const { zoom } = this.ctx.view();
@@ -95,8 +102,9 @@ export class Cropping {
     return inside ? { kind: "picture", start: p, original: o, at, corner: null, anchor: { x: at.x, y: at.y } } : null;
   }
 
-  /** The image with its picture where `drag` has it with the pointer at `p`. */
-  dragged(drag: PictureDrag, p: Point): ImageObject {
+  /** The image with its picture where `drag` has it with the pointer at `pointer`. */
+  dragged(drag: PictureDrag, pointer: Point): ImageObject {
+    const p = this.within(drag.original, pointer);
     const [dx, dy] = [p.x - drag.start.x, p.y - drag.start.y];
     const { at, corner, anchor } = drag;
     let to: Box;
@@ -112,9 +120,15 @@ export class Cropping {
   }
 
   /** While cropping: the whole picture, dimmed outside the box, with its outline and corners. */
-  draw(c: CanvasRenderingContext2D, hot: Point | null): void {
+  draw(c: CanvasRenderingContext2D, pointed: Point | null): void {
     const o = this.image();
     if (!o) return;
+    const hot = pointed && this.within(o, pointed);
+    const { x, y } = middleOf(o);
+    c.save();
+    c.translate(x, y);
+    c.rotate((angleOf(o) * Math.PI) / 180);
+    c.translate(-x, -y);
     const at = this.seenPicture(o);
     const image = this.ctx.pictureOf(o);
     const px = 1 / this.ctx.view().zoom;
@@ -142,10 +156,17 @@ export class Cropping {
       c.stroke();
     }
     c.restore();
+    c.restore();
   }
 }
 
-/** The pointer for a corner that is dragged about the opposite one, `anchor`. */
-export function cornerCursor(corner: Point, anchor: Point): string {
-  return (corner.x - anchor.x) * (corner.y - anchor.y) > 0 ? "nwse-resize" : "nesw-resize";
+/** The pointer for a corner that is dragged about the opposite one, `anchor`, of something turned by `angle`. */
+export function cornerCursor(corner: Point, anchor: Point, angle = 0): string {
+  const falling = (corner.x - anchor.x) * (corner.y - anchor.y) > 0;
+  return sideCursor(angle + (falling ? 45 : 135));
+}
+
+/** The pointer for the right or the left side of something turned by `angle`. */
+export function sideCursor(angle: number): string {
+  return ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"][Math.round(angle / 45) % 4];
 }

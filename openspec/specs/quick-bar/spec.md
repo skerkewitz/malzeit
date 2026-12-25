@@ -201,7 +201,7 @@ SHALL act on the bar's objects, also a pinned bar's. Escape or a click elsewhere
 
 #### Scenario: The items and their keys
 - **WHEN** one rectangle is selected and the user opens More in its quick bar
-- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Copy style Ctrl+Shift+C, Edit text Enter, Bring to front PgUp, Bring forward Shift+PgUp, Send backward Shift+PgDn, Send to back PgDn, Lock Ctrl+Shift+L, Convert to Mermaid, Export… Ctrl+Shift+E and Delete Delete, in that order
+- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Copy style Ctrl+Shift+C, Edit text Enter, Rotate right Shift+R, Rotate left Shift+L, Scale…, Bring to front PgUp, Bring forward Shift+PgUp, Send backward Shift+PgDn, Send to back PgDn, Lock Ctrl+Shift+L, Convert to Mermaid, Export… Ctrl+Shift+E and Delete Delete, in that order
 
 #### Scenario: Edit source in the menu
 - **WHEN** one diagram is selected and the user opens More
@@ -249,7 +249,8 @@ SHALL act on the bar's objects, also a pinned bar's. Escape or a click elsewhere
 
 ### Requirement: Arranging in the More menu
 Between editing and Export…, More SHALL hold Group (Ctrl+G) when the bar's objects without the frames
-among them are more than one object or group, Ungroup (Ctrl+Shift+G) when they hold a group, Bring to front (PgUp), Bring forward
+among them are more than one object or group, Ungroup (Ctrl+Shift+G) when they hold a group, Rotate right (Shift+R) and Rotate left (Shift+L)
+when they can be rotated (see "What can be rotated" in `move-and-resize`), Scale…, Bring to front (PgUp), Bring forward
 (Shift+PgUp), Send backward (Shift+PgDn), Send to back (PgDn) and Lock (Ctrl+Shift+L). See
 `arranging` for what they do.
 
@@ -264,6 +265,10 @@ among them are more than one object or group, Ungroup (Ctrl+Shift+G) when they h
 #### Scenario: Arrange from a pinned bar
 - **WHEN** the quick bar of a rectangle is pinned, an ellipse drawn later is selected, and the user chooses Bring to front in the pinned bar's More
 - **THEN** the rectangle is above the ellipse, and the ellipse is still selected
+
+#### Scenario: Rotate from the menu
+- **WHEN** an image is selected and the user chooses Rotate right in More, and then Rotate left
+- **THEN** the image is turned by 90° to the right, and then as before
 
 ### Requirement: The quick bar of locked objects
 For locked objects the quick bar SHALL hold only Unlock and More, and More only Copy, Duplicate,
@@ -496,3 +501,43 @@ frames in the selection SHALL make no difference to this; with a note in it the 
 #### Scenario: A frame and a shape
 - **WHEN** a frame and a red rectangle beside it are selected
 - **THEN** the quick bar shows the line colour red, the width, Align, Delete and More
+
+### Requirement: The quick bar without an outline
+While all selected shapes have no outline and nothing else selected takes a line colour, the quick bar SHALL hold neither
+the line colour nor the width.
+
+#### Scenario: A shape without an outline
+- **WHEN** a filled rectangle without an outline is selected
+- **THEN** the quick bar shows the kind, the fill and the corners, and neither the line colour nor the width
+
+### Requirement: The quick bar and the rotate handle
+The quick bar SHALL leave the rotate handle (see "Rotate by the handle" in `move-and-resize`) free, as it does the connect dots.
+
+#### Scenario: Clear of the rotate handle
+- **WHEN** the user selects an image in the middle of the board
+- **THEN** the quick bar is above the image's rotate handle and does not cover it
+
+#### Scenario: Clear of the rotate handle of a shape
+- **WHEN** the user selects a rectangle in the middle of the board
+- **THEN** the quick bar is above its rotate handle, which is above its upper connect dot
+
+### Requirement: Scale popover
+Scale… SHALL open a small popover beside the objects, as Details does, with a field for a percentage that holds 100, selected for typing, and a button Scale that does what
+Enter does. What the percentage does is in "Scale by a percentage" in `move-and-resize`.
+
+#### Scenario: Open Scale…
+- **WHEN** a rectangle is selected and the user chooses Scale… in More
+- **THEN** a popover beside the rectangle shows 100 %, and what the user types replaces the 100
+
+
+### Requirement: The fill of a gradient in the quick bar
+For a shape with a gradient the quick bar's fill SHALL show and set the first colour and leave the rest of the gradient as it is. No fill SHALL take the
+gradient away too. The quick bar SHALL NOT offer the kinds of fill.
+
+#### Scenario: Another first colour
+- **WHEN** a shape with a gradient is selected and the user picks light green as the fill in the quick bar
+- **THEN** the gradient goes from light green to its second colour
+
+#### Scenario: No fill takes the gradient along
+- **WHEN** the user then picks No fill
+- **THEN** the shape has neither a fill nor a gradient

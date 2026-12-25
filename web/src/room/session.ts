@@ -55,6 +55,9 @@ export interface Person {
   /** When this agent last got a picture of the board, as Date.now() (presence spec, "Who looked at a
    * picture"). */
   looked?: number;
+  /** When this agent last got to know what the user has selected, as Date.now() (presence spec, "Who asked for
+   * your selection"). */
+  sawSelection?: number;
 }
 
 export interface RoomListener {
@@ -217,11 +220,10 @@ export class RoomSession {
   ) {
     this.client = client;
     this.stops.push(engine.onChange((patches) => this.ownChange(patches)));
-    this.stops.push(
-      engine.onUserView(() => {
-        if (this.followed) this.follow(null);
-      }),
-    );
+    const lookAway = () => {
+      if (this.followed) this.follow(null);
+    };
+    this.stops.push(engine.onUserView(lookAway), engine.onNothingToEnd(lookAway));
     transport.onMessage((m) => this.receive(m));
     transport.onState((s) => this.setState(s));
     this.timer = setInterval(() => this.tick(), SEND_INTERVAL);
@@ -261,6 +263,7 @@ export class RoomSession {
     for (const stop of this.stops) stop();
     this.transport.close();
     this.engine.setOthers([]);
+    this.engine.setLaserColor(null);
   }
 
   /** What the room's people look like right now, for the browser tests. */
@@ -359,8 +362,10 @@ export class RoomSession {
       this.lastProgress = progress;
     }
     const presence = JSON.stringify({ pointer: this.engine.pointerPosition(), view: this.engine.visibleArea(), editing: this.engine.writingObject() });
-    if (presence !== this.lastPresence) {
-      messages.push({ type: "presence", ...(JSON.parse(presence) as object) });
+    // What the laser pointer drew goes along once and is not kept: whoever comes later sees nothing of it.
+    const laser = this.engine.takeTrails();
+    if (presence !== this.lastPresence || laser.length) {
+      messages.push({ type: "presence", ...(JSON.parse(presence) as object), ...(laser.length && { laser }) });
       this.lastPresence = presence;
     }
     if (messages.length === 0) return;
@@ -447,6 +452,7 @@ export class RoomSession {
         other.pointer = isPoint(m.pointer) ? { x: m.pointer.x, y: m.pointer.y } : null;
         other.view = isArea(m.view) ? m.view : null;
         other.editing = typeof m.editing === "string" ? m.editing : null;
+        if (m.laser !== undefined) this.engine.receiveTrails(other.client, m.laser);
         if (this.followed === other.client && other.view) this.engine.showArea(other.view);
         this.othersDirty = true;
         return this.schedule();
@@ -471,11 +477,16 @@ export class RoomSession {
       case "looked": {
         const other = this.others.get(String(m.from));
         if (!other) return;
-        other.looked = Date.now();
+        if (m.selection === true) other.sawSelection = Date.now();
+        else other.looked = Date.now();
         return this.peopleChanged();
       }
       case "draw":
         void this.draw(m);
+        return;
+      case "tell":
+        // What an agent asked for (ADR-6J3ZCCPQ). As with a picture, a failed answer costs the user nothing.
+        void this.transport.send([{ type: "told", id: m.id, selected: this.engine.getSelection() }]).catch(() => {});
         return;
     }
   }
@@ -496,6 +507,7 @@ export class RoomSession {
     const you = asPerson(m.you);
     if (!you) return;
     this.you = you;
+    this.engine.setLaserColor(you.colour);
     this.limits = limitsOf(m.limits);
     const shown = this.board();
     // The board as it would be had nobody else changed it since the drop.
@@ -602,7 +614,13 @@ export class RoomSession {
   }
 
   private list(): Person[] {
-    const others = [...this.others.values()].map(({ client, name, colour, looked }) => ({ client, name, colour, ...(looked !== undefined && { looked }) }));
+    const others = [...this.others.values()].map(({ client, name, colour, looked, sawSelection }) => ({
+      client,
+      name,
+      colour,
+      ...(looked !== undefined && { looked }),
+      ...(sawSelection !== undefined && { sawSelection }),
+    }));
     return this.you ? [this.you, ...others] : others;
   }
 

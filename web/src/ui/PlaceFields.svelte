@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Where the selection is and how large, as numbers (inspector spec, "Position and size"): X, Y, W and H, and
-  // the lock for the proportions. The fields follow what is dragged, also by others, and a typed value is
+  // Where the selection is and how large, as numbers (inspector spec, "Position and size"): X, Y, W and H, the
+  // lock for the proportions, and the angle of a single object that can be turned. The fields follow what is dragged, also by others, and a typed value is
   // one change. The parent makes a new one for another selection, so that a value goes to what it was typed for.
   import { inTenths, type Engine, type PlaceField } from "../engine";
   import Button from "./Button.svelte";
@@ -37,8 +37,10 @@
     { field: "w", label: "W", name: "Width" },
     { field: "h", label: "H", name: "Height" },
   ];
+  const ANGLE = { field: "angle", label: "∠", name: "Angle" } as const;
+  let fields = $derived(place?.angle == null ? FIELDS : [...FIELDS, ANGLE]);
 
-  const shown = (field: PlaceField) => (place ? String(inTenths(place[field])) : "");
+  const shown = (field: PlaceField) => (place && place[field] !== null ? String(inTenths(place[field])) : "");
   /** What the field being typed in showed before: it does not follow meanwhile. */
   let typing: { field: PlaceField; from: string } | null = $state.raw(null);
 
@@ -52,13 +54,14 @@
 
   function tip(field: PlaceField, name: string): Tip {
     const from = place?.frame ? `From the top left corner of ${place.frame.name || "the frame"}` : "From the board's origin";
-    const detail = [...(field === "x" || field === "y" ? [from] : []), ...(place?.fixed === "stuck" ? ["Not to be typed, as an end sticks to an object"] : [])].join(". ");
+    const own = (field === "w" || field === "h") && place && (place.angle ?? 0) % 90 !== 0;
+    const detail = [...(field === "x" || field === "y" ? [from] : []), ...(own ? ["Along its own side"] : []), ...(field === "angle" ? ["In degrees, clockwise"] : []), ...(place?.fixed === "stuck" ? ["Not to be typed, as an end sticks to an object"] : [])].join(". ");
     return { label: name, ...(detail && { detail }) };
   }
 </script>
 
 <div class="place" role="group" aria-label="Position and size">
-  {#each FIELDS as { field, label, name } (field)}
+  {#each fields as { field, label, name } (field)}
     <label class={["cell", field]}>
       <span class="ui-key" aria-hidden="true">{label}</span>
       <input
@@ -114,6 +117,10 @@
 
   .h {
     grid-area: 2 / 2;
+  }
+
+  .angle {
+    grid-area: 3 / 1;
   }
 
   .place :global(.ratio) {

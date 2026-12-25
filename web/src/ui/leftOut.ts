@@ -7,6 +7,7 @@ const WORDS: readonly [keyof LeftOut, string, string][] = [
   ["note", "note", "notes"],
   ["text", "text", "texts"],
   ["stroke", "pen stroke", "pen strokes"],
+  ["highlight", "highlighter stroke", "highlighter strokes"],
   ["image", "image", "images"],
   ["mermaid", "Mermaid diagram", "Mermaid diagrams"],
 ];

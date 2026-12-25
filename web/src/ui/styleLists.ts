@@ -1,6 +1,6 @@
 // The values the style controls offer, each with its name and icon, for the quick bar's menus,
 // the inspector's rows and the toolbar's row: one list wherever a value can be chosen.
-import { COLORS, DASH_STYLES, familyOf, FILL_COLORS, HEAD_SHAPES, inPaletteOf, MORE_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, ownPaletteColors, paletteRows, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_COLORS, TEXT_FITS, TEXT_FONTS, TEXT_SIZES, type HeadShape, type NamedColor, type Route, type ShapeEntry, type TextAlign, type TextFit, type TextFont } from "../engine";
+import { COLORS, DASH_STYLES, familyOf, FILL_COLORS, FILL_KINDS, HEAD_SHAPES, HIGHLIGHT_COLORS, inPaletteOf, LINE_ENDS, MORE_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, ownPaletteColors, paletteRows, RADII, ROUTES, SHADOW_KINDS, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_COLORS, TEXT_FITS, TEXT_FONTS, TEXT_SIZES, TEXT_WEIGHTS, type FillKind, type HeadShape, type LineEnds, type NamedColor, type OutlineStyle, type Route, type ShadowKind, type ShapeEntry, type TextAlign, type TextFit, type TextFont, type TextWeight } from "../engine";
 import { boardPalette } from "./boardPalette.svelte";
 import type { Choice, ChoiceGroup } from "./choice";
 import type { IconName } from "./icons";
@@ -18,7 +18,23 @@ export const STARTS = heads("start");
 export const ENDS = heads("end");
 export const ROUTE_CHOICES: Choice<Route>[] = ROUTES.map((r) => ({ ...r, icon: routeIcon(r.value) }));
 export const DASHES = DASH_STYLES.map((d) => ({ ...d, icon: d.value }));
-export const OUTLINES = OUTLINE_STYLES.map((o) => ({ ...o, icon: o.value }));
+const NO_OUTLINE = { icon: "noOutline", spoken: "No outline" } as const;
+export const OUTLINES: Choice<OutlineStyle>[] = OUTLINE_STYLES.map((o) => (o.value === "none" ? { ...o, ...NO_OUTLINE } : { ...o, icon: o.value }));
+
+const ABOUT_SHADOW: Record<ShadowKind, Pick<Choice, "icon" | "detail" | "spoken">> = {
+  none: { icon: "noOutline", detail: "No shadow", spoken: "No shadow" },
+  raised: { icon: "raised", detail: "As if it lay above the board", spoken: "Raised shadow" },
+  sunken: { icon: "sunken", detail: "As if it lay below the board", spoken: "Sunken shadow" },
+  custom: { icon: "sliders", detail: "Set where it lies, its blur and its colour", spoken: "Custom shadow" },
+};
+export const SHADOW_CHOICES: Choice<ShadowKind>[] = SHADOW_KINDS.map((k) => ({ ...k, ...ABOUT_SHADOW[k.value] }));
+export const SHADOW_SIDES: Choice<"outside" | "inside">[] = [
+  { value: "outside", name: "Outside", detail: "Around the shape, as if it lay above the board", spoken: "Shadow outside" },
+  { value: "inside", name: "Inside", detail: "On the shape, as if it lay below the board", spoken: "Shadow inside" },
+];
+export const shadowColors = (): Choice[] => few(COLORS).map((c) => ({ ...c, spoken: `${c.name} shadow` }));
+
+export const LINE_END_CHOICES: Choice<LineEnds>[] = LINE_ENDS.map((e) => ({ ...e, icon: `ends${e.name}`, spoken: `${e.name} ends` }));
 
 const FORM_ICONS: Partial<Record<ShapeEntry, IconName>> = { decision: "diamond", system: "cornersNone", store: "cylinder" };
 /** The icon of a shape: its form; of several that differ, the shape tool's. */
@@ -37,6 +53,8 @@ export const swatches = (colors: readonly NamedColor[]): Choice[] => colors.map(
  * the others the first ones added to it. */
 const few = (colors: readonly NamedColor[]): Choice[] => swatches([...inPaletteOf(boardPalette(), colors), ...ownPaletteColors(boardPalette())].slice(0, colors.length));
 export const lineColors = (): Choice[] => few(COLORS);
+/** The highlighter's stay as they are: they are not among the colours of the board's palette. */
+export const highlightColors = (): Choice[] => swatches(HIGHLIGHT_COLORS);
 export const noteFills = (): Choice[] => few(NOTE_COLORS);
 /** What stands before the colours where an object can do without one of its own, and its value for the
  * controls, which is no colour: a shape without a fill, and a text in the colour of the outline. */
@@ -47,6 +65,11 @@ export const isColor = (value: string | null): value is string => value !== null
 
 export const textColors = (): Choice[] => [{ ...AS_OUTLINE, spoken: "Text as the outline" }, ...few(TEXT_COLORS).map((c) => ({ ...c, spoken: `${c.name} text` }))];
 export const fills = (): Choice[] => [NO_FILL, ...few(FILL_COLORS)];
+
+/** How a shape can be filled, and the colours a gradient can end with. */
+const ABOUT_FILL: Record<FillKind, string> = { plain: "One colour", linear: "From one colour to another along a line", radial: "From one colour in the middle to another around it" };
+export const FILL_CHOICES: Choice<FillKind>[] = FILL_KINDS.map((k) => ({ ...k, detail: ABOUT_FILL[k.value], spoken: `${k.name} fill` }));
+export const secondColors = (): Choice[] => few(FILL_COLORS).map((c) => ({ ...c, spoken: `${c.name} as the second colour` }));
 
 const inRows = (): NamedColor[] => paletteRows(boardPalette()).flatMap((row) => [...row.colors]);
 export const inPalette = (color: string): boolean => inRows().some((c) => c.value === color);
@@ -85,6 +108,9 @@ export const FONTS: (Choice<TextFont> & { family: string })[] = TEXT_FONTS.map((
 export const SYSTEM_FONT = { value: "system", name: "System font", detail: "The system's font" } as const satisfies Choice;
 /** A font as its controls show it. */
 export type FontChoice = TextFont | typeof SYSTEM_FONT.value;
+export const WEIGHTS: Choice<TextWeight | "regular">[] = TEXT_WEIGHTS.map((w) => ({ ...w, spoken: `${w.name} weight` }));
+/** A letter spacing in percent of the text size, as its controls show it; null for some that differ. */
+export const shownSpacing = (spacing: number | null): number | null => (spacing === null ? null : Math.round(spacing * 1000) / 10);
 export const ALIGNS: Choice<TextAlign>[] = TEXT_ALIGNS.map((a) => ({ ...a, icon: a.value === "left" ? "textLeft" : "textCenter", spoken: `Text ${a.name.toLowerCase()}` }));
 export const FITS: readonly Choice<TextFit>[] = TEXT_FITS;
 

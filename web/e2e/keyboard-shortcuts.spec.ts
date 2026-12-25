@@ -108,10 +108,24 @@ test("Two keys for one command: Redo shows both", async ({ board, page }) => {
   await expect(keysFor(page, "Edit", "Redo")).toHaveText(["Ctrl+Y", "Ctrl+Shift+Z"]);
 });
 
+test("Look up Escape: what to do when lost", async ({ board, page }) => {
+  await board.press("?");
+  const edit = dialog(page).getByRole("region", { name: "Edit", exact: true });
+  await expect(edit.locator(".item").filter({ hasText: /^Esc/ })).toContainText("Lost? Press Esc until you are back");
+});
+
+test("Look up Shift and Ctrl: larger steps with Shift, and a width in steps of 0.1 with Ctrl", async ({ board, page }) => {
+  await board.press("?");
+  const held = dialog(page).getByRole("region", { name: "While held" });
+  await expect(held.locator(".item").filter({ hasText: /^Shift/ })).toContainText("with the arrow keys it takes larger steps");
+  await expect(held.locator(".item").filter({ hasText: /^Ctrl/ })).toContainText("sets a width in steps of 0.1");
+});
+
 test("Look up Alt: what the held keys do, and where the keys of an action show", async ({ board, page }) => {
   await board.press("?");
-  const held = dialog(page).getByRole("region", { name: "Held with the mouse" });
-  await expect(held.locator(".item").filter({ hasText: /^Alt/ })).toContainText("selects with a lasso");
+  const held = dialog(page).getByRole("region", { name: "While held" });
+  await expect(held.locator(".item").filter({ hasText: /^Alt/ })).toContainText("selects with a lasso. At a corner of the selection it scales");
+  await expect(held.locator(".item").filter({ hasText: /^Alt/ })).toContainText("makes a corner of a polygon smooth or sharp");
   await expect(held.locator(".item").filter({ hasText: /^Space/ })).toContainText("moves the view");
   await expect(held).toContainText("the hint bar at the bottom shows the keys that change it");
 });
@@ -133,7 +147,7 @@ test("The overview agrees with the menus: the menu, the More menu and the toolti
   shown.push(...(await items("More")));
   await board.press("Escape");
   const tips = new Map<string, string>();
-  for (const tool of ["Select", "Lasso", "Pen", "Text", "Note", "Frame", "Eraser"]) tips.set(tool, await board.tip(board.toolbar().getByRole("button", { name: tool, exact: true })));
+  for (const tool of ["Select", "Lasso", "Pen", "Highlighter", "Text", "Note", "Frame", "Eraser"]) tips.set(tool, await board.tip(board.toolbar().getByRole("button", { name: tool, exact: true })));
   await board.press("?");
   await expect(dialog(page)).toBeVisible();
   for (const [tool, tip] of tips) expect(tip).toContain(`[${await keysFor(page, "Tools", tool).first().textContent()}]`);
@@ -161,6 +175,29 @@ test("On macOS: the keys have the signs of macOS", async ({ board, page }) => {
   await board.press("?");
   await expect(keysFor(page, "Arrange", "Group")).toHaveText(["⌘G"]);
   await expect(keysFor(page, "Arrange", "Ungroup, or remove a frame")).toHaveText(["⌘⇧G"]);
-  await expect(dialog(page).getByRole("region", { name: "Held with the mouse" }).locator("kbd")).toHaveText(["⇧", "⌘", "⌥", "Space"]);
+  await expect(dialog(page).getByRole("region", { name: "While held" }).locator("kbd")).toHaveText(["⇧", "⌘", "⌥", "Space"]);
   await expect(keysFor(page, "In the Mermaid source", "Suggest what can stand at the cursor")).toHaveText(["⌃Space"]);
+});
+
+test("Shift is the larger step everywhere: the width, its field, the colour picker and the board", async ({ board, page }) => {
+  await rectangle(board);
+  /** How far the up arrow key goes from where `read` is, without and with Shift. */
+  const steps = async (read: () => Promise<number>, focus: () => Promise<void>): Promise<[number, number]> => {
+    const gone: number[] = [];
+    for (const key of ["ArrowUp", "Shift+ArrowUp"]) {
+      await focus();
+      const from = await read();
+      await page.keyboard.press(key);
+      await expect.poll(read).not.toBe(from);
+      gone.push(Math.abs((await read()) - from));
+    }
+    return [gone[0], gone[1]];
+  };
+  const track = board.inspector().getByRole("slider", { name: "Width" });
+  const exact = async () => Number(await board.widthField().inputValue());
+  const y = async () => (await board.objects())[0].y as number;
+  const found = [await steps(y, async () => {}), await steps(exact, () => track.focus()), await steps(exact, () => board.widthField().focus())];
+  const brightness = (await board.picker("More colours")).getByRole("slider", { name: "Brightness" });
+  found.push(await steps(async () => Number(await brightness.getAttribute("aria-valuenow")), () => brightness.focus()));
+  for (const [plain, shift] of found) expect(shift).toBeGreaterThan(plain);
 });

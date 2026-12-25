@@ -493,3 +493,60 @@ where they are drawn".
 #### Scenario: A point behind a frame
 - **WHEN** a frame covers the right side of a rectangle, and the user draws an arrow to a place in the frame 8 pixels from where the rectangle's right connection point is
 - **THEN** the arrow ends where it was drawn and does not stick to the rectangle
+
+### Requirement: Ends at shapes without an outline
+Ends SHALL stick to a shape without an outline as to any other: inside its form or within 6 screen pixels of its edge, with
+a fill or without, and with the same connection points and centre. They SHALL be drawn up to the edge of the form, with no
+gap for a line that is not there, and SHALL move up to it, or back, when the outline goes or comes back.
+
+#### Scenario: An arrow to a filled area
+- **WHEN** an arrow ends at a filled rectangle with an outline 12 wide, and the user picks None for the rectangle
+- **THEN** the tip of the arrow's head touches the edge of the fill
+
+#### Scenario: An arrow to a shape that is only a text
+- **WHEN** the user draws an arrow to a place inside a rectangle without fill and outline, away from its text
+- **THEN** the arrow sticks to the rectangle and ends at the edge of its form
+
+### Requirement: Ends at something rotated
+When an object is rotated, every end stuck to it SHALL keep its place on it. Its connection points SHALL turn with it. The side an elbow leaves
+by SHALL be found on the object before it turns, and the elbow SHALL leave in the direction left, right, up or down that this side points to
+most; halfway between two, left or right.
+
+#### Scenario: Rotate a connected image
+- **WHEN** an arrow ends at the middle of an image's right side and the user rotates the image by 90° to the right
+- **THEN** the arrow ends at the middle of its lower side on the board, which was the right one
+
+#### Scenario: An elbow from a rotated image
+- **WHEN** an elbow starts at the right connection point of an image and the image is turned by 60°
+- **THEN** it leaves the image downwards
+
+#### Scenario: An arrow at a turned shape
+- **WHEN** an arrow ends at a rectangle and the user turns that by 45°
+- **THEN** the arrow is drawn up to the turned outline
+
+#### Scenario: An arrow at an arc at an angle
+- **WHEN** an arrow sticks to the top of an arc that is open at the bottom, and the user turns the arc by 90°
+- **THEN** the arrow ends at the right of it, on the line of the arc
+
+### Requirement: Ends at an arc
+An end SHALL stick to an arc on or near what is drawn of it. It SHALL be drawn on that also when the arc gets other angles: at
+the nearest place that is there, and back at its own when that is. An end at its exact place SHALL stay there. The centre SHALL
+be offered only on an arc with a fill and without a hole.
+
+#### Scenario: An arrow to a gauge
+- **WHEN** an arrow ends at the right end of an arc, and the user turns that end to the top
+- **THEN** the arrow still sticks and ends at the top, and when the arc is turned back it ends at the right again
+
+### Requirement: Flat ends at an outline
+A flat end that sticks to an outline that is slanted or round SHALL leave no gap between the line and the outline.
+
+#### Scenario: A wide flat line at a diamond
+- **WHEN** a line 16 wide with flat ends sticks to the slanted side of a diamond
+- **THEN** both corners of its end touch the side
+
+### Requirement: Stuck ends while scaling
+An end that sticks to an object SHALL stay stuck when its connector is scaled without that object.
+
+#### Scenario: Scale an arrow with one of its objects
+- **WHEN** an arrow sticks to two rectangles, and the user selects the arrow and one of them and scales them to 200%
+- **THEN** the arrow still sticks to both, the other rectangle is where it was, and the arrow's line is twice as wide

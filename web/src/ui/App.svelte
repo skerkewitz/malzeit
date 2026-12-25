@@ -20,13 +20,15 @@
     type Area,
     type BoardEntry,
     type EngineState,
+    type KeyId,
+    type SearchState,
     type ShownHint,
     type TextConflict,
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
   import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed } from "./Inspector.svelte";
   import { onPaletteChange, showPalette } from "./boardPalette.svelte";
-  import BottomBar from "./BottomBar.svelte";
+  import BottomBar, { BOTTOM_LEFT, TIGHT } from "./BottomBar.svelte";
   import DropHintLabel from "./DropHint.svelte";
   import { dropHint, type DropHint } from "./dropHint";
   import ConnectMenu from "./ConnectMenu.svelte";
@@ -40,6 +42,7 @@
   import Notice from "./Notice.svelte";
   import { styleKey, type StyleAction } from "./copiedStyle";
   import StyleParts from "./StyleParts.svelte";
+  import { coversPage } from "./Popup.svelte";
   import ReplaceDialog from "./ReplaceDialog.svelte";
   import TextConflictDialog from "./TextConflictDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
@@ -48,6 +51,7 @@
   import NameDialog from "./NameDialog.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
   import OutdatedDialog from "./OutdatedDialog.svelte";
+  import OverviewMap from "./OverviewMap.svelte";
   import { BoardKeeper, forgetRoom, keepRoom, keptPictures, restoreBoard, roomKey } from "./storage";
   import { PictureStore } from "./pictureStore";
   import { RoomController, type RoomState } from "../room/controller";
@@ -56,16 +60,17 @@
   import { leftOutText } from "./leftOut";
   import { loadPenSettings } from "./penSettings";
   import { loadPictureSettings } from "./pictureSettings";
-  import { loadKeepFirst, loadKeepTool, loadKeyHints, loadSnapToObjects, saveKeepFirst, saveKeepTool, saveKeyHints, saveSnapToObjects } from "./switches";
+  import { loadKeepFirst, loadKeepTool, loadKeyHints, loadOverview, loadSnapToObjects, saveKeepFirst, saveKeepTool, saveKeyHints, saveOverview, saveSnapToObjects } from "./switches";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
-  import { bands } from "./overBoard.svelte";
-  import { BANDS, ROW_TOP, SECOND_LINE, topPlace } from "./placement";
+  import { bands, overviewMap, searchPanel } from "./overBoard.svelte";
+  import { BANDS, findPlace, mapPlace, MARGIN, ROW_TOP, SECOND_LINE, topPlace } from "./placement";
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
   import TuningPanel from "./TuningPanel.svelte";
   import { provideLoupe } from "./Loupe.svelte";
   import LostMessage from "./LostMessage.svelte";
   import MainMenu from "./MainMenu.svelte";
+  import SearchPanel from "./SearchPanel.svelte";
   import { nextZoom } from "./zoomSteps";
   import ViewingPage from "./ViewingPage.svelte";
   import ZenButton from "./ZenButton.svelte";
@@ -93,6 +98,13 @@
 
   let zoom = $state(1);
 
+  /** Shows the whole board or the selection; a view the user chose ends following someone. */
+  function show(what: "showAll" | "showSelection"): void {
+    if (!engine || engine.busy() || (what === "showSelection" && !engineState.selection.count)) return;
+    engine[what]();
+    if (room.following) rooms.follow(null);
+  }
+
   /** Zooms to the next step out or in, around the middle of the board, as the wheel does. */
   function zoomStep(direction: 1 | -1): void {
     if (!engine || !board) return;
@@ -114,7 +126,7 @@
     palette: DEFAULT_PALETTE,
     canUndo: false,
     canRedo: false,
-    selection: { count: 0, onlyNotes: false, onlyFrames: false, contents: false, partOfGroup: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0 },
+    selection: { count: 0, onlyNotes: false, onlyFrames: false, contents: false, partOfGroup: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0, rotatable: false },
     diagram: null,
     diagramLook: null,
     image: null,
@@ -197,7 +209,7 @@
     types = false;
   });
   function closeTypesOnKey(e: KeyboardEvent): void {
-    if (!types || e.key !== "Escape" || (e.target instanceof Element && e.target.closest("dialog"))) return;
+    if (!types || e.key !== "Escape" || e.repeat || coversPage() || (e.target instanceof Element && e.target.closest("dialog"))) return;
     e.preventDefault();
     e.stopPropagation();
     types = false;
@@ -234,14 +246,26 @@
     if (!zenWaits && !viewing) zen = true;
   }
 
-  /** Zen Mode's key, in it Escape too, and `?`: after fields, menus and editors had the key. */
+  /** What a key of the page does; in Zen Mode only those that leave it or move the view. */
+  const pageKeys: Partial<Record<KeyId, { does: () => void; zen?: true }>> = {
+    zen: { does: switchZen, zen: true },
+    showAll: { does: () => show("showAll"), zen: true },
+    showSelection: { does: () => show("showSelection") },
+    overview: { does: toggleOverview },
+    shortcuts: { does: openShortcuts },
+  };
+
+  /** The keys of the page but those for files and styles, and in Zen Mode Escape: after fields, menus and editors
+   * had the key. */
   function onPageKey(e: KeyboardEvent): void {
     if (viewing || e.repeat || e.defaultPrevented || takesTyping(e.target as Element | null)) return;
     const id = keyOf(e, "board");
-    const what = id === "zen" || (zen && id === "leave") ? switchZen : id === "shortcuts" && !zen ? openShortcuts : null;
-    if (!what || engine?.busy()) return;
+    // The laser pointer ends before Zen Mode does.
+    if (zen && id === "leave" && engine?.endLaser()) return e.preventDefault();
+    const key = id && pageKeys[zen && id === "leave" ? "zen" : id];
+    if (!key || (zen && !key.zen) || engine?.busy()) return;
     e.preventDefault();
-    what();
+    key.does();
   }
 
   $effect(() => {
@@ -266,12 +290,51 @@
   let namingBoard = $state(false);
   const atTop = $derived(topPlace(stageWidth, toolsWidth, nameWidth, collapsed ? inspectorWidth : 0, namingBoard));
   const lowered = $derived(!looking && atTop.second ? SECOND_LINE : 0);
+  let rowWidth = $state(0);
   let rowHeight = $state(0);
   /** Where the message about a lost connection goes: below the toolbar and its row, in Zen Mode at the edge. */
   const messageTop = $derived(zen ? 12 : viewing || !rowHeight ? BANDS.top + lowered : ROW_TOP + lowered + rowHeight + 10);
   $effect.pre(() => {
     bands.top = BANDS.top + lowered;
   });
+  /** Whether the overview map is on, as on the last visit (overview-map spec), and where it is. */
+  let overview = $state(loadOverview());
+  let bottomWidth = $state(0);
+  /** The search on the board while it is open (board-search spec), and where its panel is. */
+  let search: SearchState | null = $state.raw(null);
+  let searchField: { focus(): void } | undefined = $state();
+  const searchAt = $derived(search && !looking ? findPlace(area, lowered, atTop.x + toolsWidth / 2, { w: rowWidth, h: rowHeight }) : null);
+  const mapAt = $derived(overview && !looking && bottomWidth ? mapPlace(area, BOTTOM_LEFT + bottomWidth, Math.max(messageTop, searchAt ? searchAt.y + searchAt.h + MARGIN : 0)) : null);
+  $effect.pre(() => {
+    overviewMap.at = mapAt;
+    searchPanel.at = searchAt;
+    if (searchAt) engine?.search.setCovered({ ...bands, panel: searchAt, map: mapAt });
+  });
+
+  /** Opens the search on the board, or goes back into its field. What is being written or edited ends as with a press elsewhere. */
+  function openSearch(): void {
+    if (!engine || looking || engine.busy()) return;
+    if (takesTyping(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    inHistory(beginSearch);
+  }
+
+  /** The search waits for the answer which of two texts to keep. */
+  let searchWaits = false;
+  function beginSearch(): void {
+    engine?.finishWriting();
+    mindmap = null;
+    choosingFor = null;
+    searchWaits = conflict !== null;
+    if (searchWaits) return;
+    engine?.search.begin();
+    searchField?.focus();
+  }
+
+  function toggleOverview(): void {
+    if (engine?.busy()) return;
+    overview = !overview;
+    saveOverview(overview);
+  }
   /** Whether the export dialog is open. */
   let exporting = $state(false);
   /** Whether the help on what shapes and words mean is open. */
@@ -647,6 +710,13 @@
       return;
     }
     const id = keyOf(e, "board");
+    if (id === "find") {
+      // In a dialog the browser's own search finds what is in it.
+      if (document.querySelector("dialog:modal")) return;
+      e.preventDefault();
+      if (!e.repeat) openSearch();
+      return;
+    }
     if (id !== "open" && id !== "save" && id !== "export") return;
     e.preventDefault();
     // Opening a file changes the board.
@@ -702,11 +772,16 @@
       engineState = next;
       showPalette(next.palette);
     });
+    const stopSearch = created.search.onChange((next) => (search = next));
     const stopEditor = created.onOpenDiagramEditor(openDiagram);
     const stopTargets = created.onTargetHover((hover) => {
       if (!hover) return tipAt(null);
-      const key = keyLabel("Ctrl+click");
       const { target } = hover;
+      if (target.kind === "corner") {
+        const detail = [`Makes it ${target.smooth ? "sharp" : "smooth"}`, ...(target.removable ? ["A double-click removes it"] : [])].join(". ");
+        return tipAt(hover.rect, { label: target.smooth ? "Smooth corner" : "Sharp corner", key: keyLabel("Alt+click"), detail });
+      }
+      const key = keyLabel("Ctrl+click");
       tipAt(hover.rect, target.kind === "link" ? { label: "Open link", key, detail: target.href } : { label: target.checked ? "Untick" : "Tick", key });
     });
     const stopHints = created.onKeyHints((next) => (hints = next));
@@ -739,6 +814,8 @@
           textSize: (id: string) => created.textSize(id),
           room: () => rooms.people(),
           area: () => created.visibleArea(),
+          overview: () => created.overviewState(),
+          search: () => created.search.state() && { ...created.search.state(), words: created.search.words() },
           picture: (name: string) => {
             const p = created.pictures.get(name);
             return p ? { type: p.type, width: p.width, height: p.height, bytes: p.bytes.length } : null;
@@ -751,6 +828,7 @@
       stopView();
       stopState();
       stopBoard();
+      stopSearch();
       stopEditor();
       stopTargets();
       stopHints();
@@ -782,7 +860,8 @@
 <!-- The board, with its menu, tool bar, zoom and quick bar, takes the window beside the inspector. -->
 <div class="stage" style:right="{looking ? 0 : collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
   <div class="board" bind:this={board}></div>
-  <!-- Before the controls, so that they lie over it. -->
+  <!-- Before the controls, so that they lie over it, as does what the user drags onto the map. -->
+  {#if engine && mapAt}<OverviewMap {engine} at={mapAt} />{/if}
   {#if shownHints.length && !looking}<KeyLine label="Keys" hints={shownHints} {area} />{/if}
   {#if engine}
     {#if mindmap && board}
@@ -810,6 +889,7 @@
     <!-- Before the quick bar and the menu, whose popups may lie over them. -->
     {#if room.phase === "lost" && room.you}<LostMessage viewing={looking} {area} top={messageTop} />{/if}
     {#if message}<Notice {message} {area} ondismiss={() => (message = null)} />{/if}
+    {#if search && searchAt}<SearchPanel bind:this={searchField} {engine} {search} at={searchAt} />{/if}
     {#if viewing}
       <ViewingPage name={name ?? placeholder} {zoom} onreset={() => engine?.resetZoom()} onstep={zoomStep} />
     {:else}
@@ -826,6 +906,7 @@
         onopen={chooseFile}
         onsave={save}
         onexport={openExport}
+        onfind={openSearch}
         onlegend={insertLegend}
         onmeanings={openMeanings}
         onshortcuts={openShortcuts}
@@ -849,11 +930,18 @@
       <ToolRow {engine} state={engineState} {types} ontype={(source) => {
         types = false;
         void engine?.insertDiagram(source);
-      }} {recognizing} onrecognize={toggleRecognition} middle={atTop.x + toolsWidth / 2} board={stageWidth} second={atTop.second} bind:height={rowHeight} />
+      }} {recognizing} onrecognize={toggleRecognition} middle={atTop.x + toolsWidth / 2} board={stageWidth} second={atTop.second} bind:width={rowWidth} bind:height={rowHeight} />
       <BottomBar
         {zoom}
         onreset={() => engine?.resetZoom()}
         onstep={zoomStep}
+        onall={() => show("showAll")}
+        onselection={() => show("showSelection")}
+        selected={engineState.selection.count > 0}
+        overview={!overview ? "off" : mapAt ? "on" : "no room"}
+        onoverview={toggleOverview}
+        tight={stageWidth < TIGHT}
+        bind:width={bottomWidth}
         canUndo={engineState.canUndo}
         canRedo={engineState.canRedo}
         inRoom={room.id !== null}
@@ -910,6 +998,7 @@
       if (conflict) engine?.resolveText(conflict, keep);
       conflict = null;
       if (zenWaits) beginZen();
+      if (searchWaits) beginSearch();
     }}
   />
 {/if}

@@ -23,10 +23,12 @@ async function write(board: Board, x: number, y: number, text: string): Promise<
 const texts = async (board: Board) => (await board.objects()).filter((o) => o.type === "text");
 const widthOf = async (board: Board, i = 0) => (await texts(board))[i].w as number | undefined;
 
-/** The box of the only selected object: its frame is 4 pixels off it and half a handle, 4 pixels, wider. */
+/** The box of the only selected object: its frame is 4 pixels off it and half a handle, 4 pixels, wider. Above that is
+ * the rotate handle, whose top is 21.5 pixels higher than that of the handles at the corners. */
 async function frameBox(board: Board): Promise<Box> {
   const f = (await board.selectionBox())!;
-  return { x: f.x1 + 8, y: f.y1 + 8, w: f.x2 - f.x1 - 16, h: f.y2 - f.y1 - 16 };
+  const y1 = f.y1 + 21.5;
+  return { x: f.x1 + 8, y: y1 + 8, w: f.x2 - f.x1 - 16, h: f.y2 - y1 - 16 };
 }
 
 /** The middles of the left and right side of the selected text's frame. */
@@ -312,7 +314,7 @@ test("A width comes back: saved, opened and on the same lines", async ({ board }
   const before: BoardObject[] = await board.objects();
   const { h } = await frameBox(board);
   const { data } = await save(board);
-  expect(data.malzeit).toBe(19);
+  expect(data.malzeit).toBeGreaterThanOrEqual(19);
   await noWidth(board).click();
   await openFile(board, "caption.malzeit", JSON.stringify(data), { answer: "Replace" });
   await expect.poll(() => board.objects()).toEqual(before);

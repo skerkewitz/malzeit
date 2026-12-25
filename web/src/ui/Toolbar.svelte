@@ -1,7 +1,7 @@
 <script lang="ts">
   // The tools, a new diagram and live shape recognition, floating at the top centre of the
   // board, each with its key on the icon (tool-selection, mermaid-diagrams, shape-recognition
-  // specs). The shape tool's button shows the kind it draws. The pen, the shape tool and the
+  // specs). The shape tool's button shows the kind it draws. The pen, the highlighter, the shape tool and the
   // connector tool have a small arrow that picks the tool; their choices are in the row below
   // (ToolRow.svelte), as are the diagram types the Mermaid button opens. Colours and widths are
   // also in the quick bar and the inspector; files in the menu at the top left, zoom, undo and
@@ -12,7 +12,7 @@
   import { KEYS } from "./keys";
   import { SECOND_LINE } from "./placement";
   import RecognitionSwitch from "./RecognitionSwitch.svelte";
-  import { colorName, kindIcon, KINDS, nameOf, noteFills } from "./styleLists";
+  import { colorName, highlightColors, kindIcon, KINDS, nameOf, noteFills } from "./styleLists";
 
   let {
     engine,
@@ -43,7 +43,7 @@
     width?: number;
   } = $props();
 
-  /** The tools in groups: selecting, drawing, writing and arranging, erasing. */
+  /** The tools in groups: selecting, drawing, writing and arranging, erasing and pointing. */
   const groups: { name: ToolName; label: string }[][] = [
     [
       { name: "select", label: "Select" },
@@ -51,6 +51,7 @@
     ],
     [
       { name: "pen", label: "Pen" },
+      { name: "highlighter", label: "Highlighter" },
       { name: "shape", label: "Shape" },
       { name: "arrow", label: "Connector" },
     ],
@@ -59,17 +60,22 @@
       { name: "note", label: "Note" },
       { name: "frame", label: "Frame" },
     ],
-    [{ name: "eraser", label: "Eraser" }],
+    [
+      { name: "eraser", label: "Eraser" },
+      { name: "laser", label: "Laser pointer" },
+    ],
   ];
 
   /** The small arrows beside the tools that have a row of choices. */
-  const chooserOf: Partial<Record<ToolName, string>> = { pen: "Choose the pen", shape: "Choose the shape", arrow: "Choose the connector" };
+  const chooserOf: Partial<Record<ToolName, string>> = { pen: "Choose the pen", highlighter: "Choose the highlighter", shape: "Choose the shape", arrow: "Choose the connector" };
   /** What the tool draws next, for its tooltip: the shape, Line or Arrow, the colour and width. */
   function settingOf(name: ToolName): string | undefined {
     if (name === "shape") return nameOf(KINDS, state.shapeKind);
     if (name === "arrow") return state.connectorKind === "line" ? "Line" : "Arrow";
     if (name === "pen") return [colorName(state.color), `width ${state.width}`].filter(Boolean).join(", ");
+    if (name === "highlighter") return [colorName(state.highlightColor, highlightColors()), `width ${state.highlightWidth}`].join(", ");
     if (name === "text") return [colorName(state.color), `size ${state.textSize}`].filter(Boolean).join(", ");
+    if (name === "laser") return "Its trail fades by itself and is never on the board";
     if (name === "note") return colorName(state.noteColor, noteFills());
     return undefined;
   }
@@ -89,7 +95,7 @@
   <!-- Not a tool: whether the others stay active after use (tool-selection spec, "Tool selection lock"). -->
   <Button
     class="keep"
-    tip={{ label: "Tool selection lock", key: KEYS.keepTool, detail: state.keepTool ? "On: a tool stays until you pick another" : "Off: back to Select after each object. Pen and eraser always stay" }}
+    tip={{ label: "Tool selection lock", key: KEYS.keepTool, detail: state.keepTool ? "On: a tool stays until you pick another" : "Off: back to Select after each object. Pen, highlighter, eraser and laser pointer always stay" }}
     icon={state.keepTool ? "lock" : "unlock"}
     iconSize={18}
     aria-pressed={state.keepTool}
@@ -156,7 +162,7 @@
     width: 32px;
   }
 
-  /* The small arrow beside the pen, the shape tool and the connector tool. */
+  /* The small arrow beside the pen, the highlighter, the shape tool and the connector tool. */
   .toolbar :global(.chooser) {
     width: 12px;
     margin-left: -1px;

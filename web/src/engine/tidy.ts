@@ -21,9 +21,9 @@ export function shapeObject(shape: Recognized, id: string, color: string, width:
     : { id, type: "shape", shape: shape.type, x: shape.x, y: shape.y, w: shape.w, h: shape.h, color, width, ...text("shape") };
 }
 
-/** The groups and the place in the drawing order of `o`, for what takes its place. */
-function placeOf({ groups, order }: Arranged): Arranged {
-  return { ...(groups && { groups }), ...(order !== undefined && { order }) };
+/** The groups, the opacity and the place in the drawing order of `o`, for what takes its place. */
+function placeOf({ groups, opacity, groupOpacity, order }: Arranged): Arranged {
+  return { ...(groups && { groups }), ...(opacity !== undefined && { opacity }), ...(groupOpacity && { groupOpacity }), ...(order !== undefined && { order }) };
 }
 
 /** A straight connector from the first of `points` through the others to the last: each corner
@@ -87,7 +87,7 @@ export function tidy(
   objects.forEach((o, index) => {
     if (!selected.has(o.id)) return;
     if (isPlainLine(o)) lines.push({ index, line: o, drawn: o });
-    if (o.type !== "stroke") return;
+    if (o.type !== "stroke" || o.highlight) return;
     const shape = recognize(o.points, zoom, settings);
     // A stroke that is no shape, or a V that is a line with one corner, may be a head.
     if (!shape || (shape.type === "corners" && shape.points.length === 3)) heads.push({ index, stroke: o });

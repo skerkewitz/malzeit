@@ -83,12 +83,27 @@ describe("parseInline", () => {
     expect(parseInline("a\\b")).toEqual([{ text: "a\\b" }]);
   });
 
-  it("reads a long line of unclosed marks quickly", () => {
+  it("reads a long line of unclosed marks", () => {
     const text = "*a _b ~~c ".repeat(200) + "`d";
-    const started = performance.now();
     expect(parseInline(text)).toEqual([{ text }]);
-    expect(performance.now() - started).toBeLessThan(1000);
-  });
+  }, 60_000);
+
+  // The square is what the reader has today (issue #455). Four times the length then takes 16 times as
+  // long; by the cube it would be 64 times. Both lengths are measured right after each other and the best
+  // of several runs counts, so a busy machine does not matter. The shorter pair comes first: without
+  // `found` in markdown.ts it fails there, where the longer one would not come to an end.
+  it.each([5, 10])("reads unclosed marks in a time that grows no faster than the square, from %i to four times as many", (n) => {
+    const best = [Infinity, Infinity];
+    for (let run = 0; run < 10; run++) {
+      for (const [i, times] of [n, 4 * n].entries()) {
+        const text = "*a _b ~~c ".repeat(times) + "`d";
+        const started = performance.now();
+        parseInline(text);
+        best[i] = Math.min(best[i], performance.now() - started);
+      }
+    }
+    expect(best[1] / best[0]).toBeLessThan(32);
+  }, 60_000);
 });
 
 describe("parseMarkdown", () => {

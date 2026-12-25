@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Clean lines, arrows and shapes (plain ones such as rectangles and clouds, those of flowcharts, and
-polygons): the parts sketches of ideas are made of, which a mouse cannot draw cleanly by hand.
+Clean lines, arrows and shapes (plain ones such as rectangles and clouds, those of flowcharts,
+polygons and arcs): the parts sketches of ideas are made of, which a mouse cannot draw cleanly by hand.
 
 ## Requirements
 
@@ -93,7 +93,7 @@ outline of bulges. A rounded box SHALL be a rectangle like any other.
 ### Requirement: Choose the shape
 The shape tool's button SHALL show the chosen shape. While the tool is active, the tool option bar
 SHALL show the shapes with a meaning (see `shape-meanings`), the six plain shapes, the
-presets Square and Circle, the eight further shapes (see "More shapes") and after them the polygon, with the chosen
+presets Square and Circle, the eight further shapes (see "More shapes") and after them the polygon and the arc, with the chosen
 one pressed; picking one SHALL keep the tool active with it. The chosen shape SHALL be kept for the page visit; it starts as the rectangle. The inspector
 SHALL show the same choices.
 
@@ -246,7 +246,8 @@ shape SHALL NOT hold this as a meaning (see `shape-meanings`), and a legend SHAL
 - **THEN** the tooltip says that it is often a preparation
 
 ### Requirement: Draw a polygon
-With the polygon chosen, each click SHALL set a corner. Straight sides SHALL join the corners in their order. A
+With the polygon chosen, each click SHALL set a corner, a sharp one, or with Alt held a smooth one (see "Smooth and sharp
+corners" in `move-and-resize`). Sides SHALL join the corners in their order, straight ones between two sharp corners. A
 click on the first corner, a double-click or Enter SHALL close the polygon and add it as one shape in the chosen style,
 in the box around its corners.
 
@@ -261,6 +262,10 @@ in the box around its corners.
 #### Scenario: Close with a double-click
 - **WHEN** the user sets two corners and double-clicks at a third place
 - **THEN** a triangle with its third corner there is on the board, and no text is open
+
+#### Scenario: Set a smooth corner
+- **WHEN** the user sets a corner, holds Alt for the click that sets the second, releases it, sets a third and presses Enter
+- **THEN** the outline curves through the second corner, and the side between the other two is straight
 
 ### Requirement: Where the corners of a polygon go
 A corner SHALL snap as the corner of a drawn box does, unless Ctrl is held; with Shift its side SHALL point in the
@@ -318,3 +323,37 @@ choosing. Heads picked after that SHALL hold until Line or Arrow is chosen again
 #### Scenario: Choosing Arrow again
 - **WHEN** the connector tool is active with Arrow, the user picks no head for the end, draws a connector, presses `A` and draws another
 - **THEN** the first connector has no head, and the second an open arrow at its end
+
+### Requirement: Draw an arc
+With the arc chosen, a drag SHALL draw a part of the ellipse that fills the dragged box, from 225° to 135° through the
+top. Angles SHALL count from the top, clockwise, in degrees. The arc SHALL run clockwise from its start to its end, and all the
+way round where both are the same. Without a fill it SHALL be an open line. Its box SHALL be that of the whole ellipse,
+whatever its angles are.
+
+#### Scenario: The range of a knob
+- **WHEN** the user picks the arc and drags a box of 200 by 200
+- **THEN** a line runs around it from the lower left over the top to the lower right, open at the bottom, and its box is 200 by 200
+
+#### Scenario: A full ring
+- **WHEN** an arc is selected and the user sets its end to the angle of its start
+- **THEN** the line goes all the way round
+
+### Requirement: Fill an arc
+With a fill an arc SHALL be a pie piece, whose outline also runs along both straight sides to the middle. With a hole it SHALL
+be a ring segment, whose outline goes around it along the hole too. The hole SHALL be a share of the radius from 0 to below 1, and SHALL count only with a fill.
+
+#### Scenario: A pie piece
+- **WHEN** an arc from 0° to 90° is selected and the user picks a fill
+- **THEN** the upper right quarter is filled up to the middle, with an outline all the way round
+
+#### Scenario: A ring segment
+- **WHEN** the user then sets its hole to 50
+- **THEN** the half near the middle is empty, and the outline runs around the rest
+
+### Requirement: Turn a shape into an arc
+Picking the arc for a selected shape SHALL turn it into one with the angles of a new arc, in the same box. Picking another shape for an arc
+SHALL drop its angles, its hole and its flat ends.
+
+#### Scenario: An ellipse becomes an arc
+- **WHEN** an ellipse is selected, and the user picks Arc, sets another end and picks Ellipse and Arc again
+- **THEN** it is an arc from 225° to 135° in the box of the ellipse

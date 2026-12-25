@@ -13,7 +13,7 @@ The pictures are screenshots labelled in malzeit. `web/e2e/glossary-pictures.spe
 
 With a shape selected:
 
-![The page with a selected shape. Labels name the main menu, the tool selection lock, the toolbar, the inspector and one of its sections, the quick bar, the selection border, a connect dot, a handle and the bottom bar.](pictures/page.png)
+![The page with a selected shape. Labels name the main menu, the tool selection lock, the toolbar, the inspector and one of its sections, the quick bar, the selection border, a connect dot, a handle, the bottom bar and the overview map.](pictures/page.png)
 
 While an arrow is drawn, just after a file could not be opened:
 
@@ -23,15 +23,19 @@ While an arrow is drawn, just after a file could not be opened:
 |---|---|---|
 | main menu | The menu at the top left, beside the board's name: open, save, export and the like | `MainMenu.svelte` |
 | toolbar | The bar at the top with all tools | |
-| tool option bar | The bar below the toolbar with the options of the active tool, or the diagram types after a click on the Mermaid button. Only the pen, the shape tool and the connector tool have one | `ToolRow.svelte` |
+| tool option bar | The bar below the toolbar with the options of the active tool, or the diagram types after a click on the Mermaid button. Only the pen, the highlighter, the shape tool and the connector tool have one | `ToolRow.svelte` |
 | inspector | The panel on the right with everything about the selection, or about new objects when nothing is selected | |
 | quick bar | The small bar at the selection with what is changed most often | `Bar.svelte` is one bar, `QuickBar.svelte` all of them |
 | selection border | The line around what is selected | |
 | handle | A point on the selection that is dragged to resize or reshape it | |
+| rotate handle | The round handle above the selection border that turns the selection | `rotateHandle` in `handles.ts` |
 | connect dot | One of the four dots outside a selected shape or note. A click adds a connected copy, a drag draws an arrow | |
 | notice | A short message at the bottom that goes by itself | |
 | hint bar | The bar at the bottom centre with the keys that change what the user is doing right now. What it shows are key hints, as the switch in the main menu says | `KeyLine.svelte` |
-| bottom bar | Zen Mode, zoom, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte`, `ZenButton.svelte` |
+| bottom bar | Zen Mode, zoom, the whole board, the selection and the overview map, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte`, `ZenButton.svelte` |
+| overview map | The small picture of the whole board at the bottom right, with the view as a rectangle. Not a mind map, and never just "the map" where that could be meant | `OverviewMap.svelte`, `overview.ts` in the engine |
+| search panel | The small panel below the main menu that finds text on the board, opened with Find on the board | `SearchPanel.svelte`, `boardSearch.ts` in the engine |
+| hit | A text on the board that has what is searched for. The present hit is the one the search is at, with the stronger line around it | `Hit` in `search.ts` |
 
 More parts of the page:
 
@@ -46,7 +50,9 @@ More parts of the page:
 | inspector section | A part of the inspector with a heading, such as Fill, Text or Align. Not a group, which is several objects | `inspectorGroups.svelte.ts` holds those for style |
 | position fields | X and Y at the top of the inspector: the top left corner of the selection, relative to the frame it is in or from the board's origin | `PlaceFields.svelte` |
 | size fields | W and H below them: the width and height of the selection | `PlaceFields.svelte` |
+| angle | The field below them for a single image, shape or text: how far it is turned clockwise, in degrees | `angle`, `PlaceFields.svelte` |
 | proportions lock | The button beside the size fields that keeps the ratio of width and height. Its tooltip says "Keep proportions". Not the lock that protects objects, nor the tool selection lock | `keepRatio` |
+| opacity | The row below them: how much shows of an object or a group as a whole, in percent. A colour has an opacity of its own, set in its picker | `opacity`, `groupOpacity`, `OpacityControl.svelte` |
 | viewing page | What phones and tablets show: the board, to look at only | |
 | keyboard shortcuts | The dialog with all keys and what they do, which `?` opens. Not the key hints, which are the keys of the present action | `ShortcutsDialog.svelte`, with the table in `keys.ts` of the engine |
 | Zen Mode | Only the board shows, without the controls, and the person who switched it on cannot change it. Not the viewing page, not full screen and not a presentation, which would have slides | `zen` in `App.svelte` |
@@ -72,6 +78,7 @@ More parts of the page:
 | Name | What it is | In the code |
 |---|---|---|
 | pen stroke | What the pen draws | `stroke` |
+| highlighter stroke | What the highlighter draws. It mixes with what is below it. "Mark" for short | `stroke` with `highlight` |
 | connector | A line or an arrow. Use it for what is true of both | `connector` |
 | line | A connector without heads | |
 | arrow | A connector with a head at one end or both | |
@@ -112,10 +119,21 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 |---|---|---|
 | kind | Which shape it is: rectangle, cylinder, polygon | `ShapeKind` |
 | meaning | What a shape stands for, such as step, decision or system. Optional | |
-| outline | The line around a shape. Part of the shape, unlike the selection border | |
+| shadow | What makes a shape or an image look raised above the board or sunken into it: None, Raised, Sunken or Custom | `shadow.ts` |
+| custom shadow | A shadow with an offset, a blur, a colour and a side of one's own. Outside it lies around the object, inside on it | `Shadow` |
+| outline | The line around a shape. Part of the shape, unlike the selection border. A shape with a fill or a text can have none: the outline style None | |
 | corner radius | How round a rectangle's corners are. "Corners" as a label | `radius` |
 | corner | Of a polygon: a point that was clicked | `PolygonCorner` |
+| sharp corner, smooth corner | Of a polygon: at a sharp one two sides meet at an angle, at a smooth one the outline runs through as a curve | `smooth` |
+| arc | A part of an ellipse: a line without a fill, a pie piece with one, and with a hole a ring segment | `arc.ts` |
+| hole | The empty middle of a filled arc, as a share of the radius | |
+| gradient | A fill that goes from the first colour, which is the fill, to a second colour. Linear along a line, or radial from a centre outwards | `gradient.ts` |
+| gradient line | The line on a selected shape that shows where its gradient runs, with a handle at each end | `tools/gradientLine.ts` |
+| reach | How far a radial gradient goes from its centre, as a share of the shape's box | `reachOf` |
+| ends | How a line looks where it has no head: Round or Flat | `LineEnds` |
 | text fit | What happens when a shape's text is too long: shrink, grow or overflow | `TextFit` |
+| weight | How thick the letters of a text or of the text in a shape are: Regular, Medium or Semibold. Bold is not one of them: it belongs to words, through Markdown | `TextWeight` |
+| letter spacing | The room between the letters of a text or of the text in a shape, in percent of the text size. "Spacing" as a label | `letterSpacing` |
 | style | Colours, widths, fonts and the like, as taken along by Copy style | |
 | look | How a whole Mermaid diagram is coloured: Board, Mermaid or Plain | |
 | mode | How a picture sits in its image: fill, fit or crop | `ImageFit` |
@@ -124,7 +142,8 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 
 | Name | What it is | Not |
 |---|---|---|
-| tool | What a drag or click on the board does: Select, Lasso, Pen, Shape, Connector, Text, Note, Frame, Eraser | mode |
+| tool | What a drag or click on the board does: Select, Lasso, Pen, Highlighter, Shape, Connector, Text, Note, Frame, Eraser, Laser pointer | mode |
+| laser trail | What the laser pointer draws, "trail" for short. It fades by itself and is no object | laser stroke, laser line |
 | tool selection lock | The switch at the start of the toolbar (`Q`): a tool stays active after use. `keepTool` in the code | the lock, Keep the tool |
 | lock, unlock | To protect objects from changes | |
 | selection box | The rectangle dragged on empty board to select what is in it | |
@@ -132,7 +151,12 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | recognition | Turning pen strokes into clean shapes while drawing | |
 | Tidy up | The same afterwards, for selected strokes | |
 | align, distribute | To put objects on one line, and to space them evenly | |
-| step | What one press of an arrow key moves the selection by: 1 unit, with Shift 10. Presses that follow each other are a **run**, which is one change | nudge |
+| resize | To make objects larger or smaller while their line widths, corners and the text sizes in shapes stay | |
+| scale | To make objects larger or smaller as a picture, with all of these, in proportion: Alt at a corner handle, or Scale… | `scale.ts` in the engine |
+| equal gap | A gap between neighbours in a row or column that is as large as the one beside it. What is moved snaps to it, and a short line with the length shows in each | |
+| rotate | To turn objects about their middle: Rotate right and Rotate left by 90°, the rotate handle by any angle | |
+| step | What one press of an arrow key moves the selection by: 1 unit, with Shift 10. Presses that follow each other are a **run**, which is one change. Also what a key or a turn of the wheel changes a value by in a control: Shift makes every step larger | nudge |
+| stop | One of the ten fixed widths on the track of the width control. Ctrl leaves the stops, for steps of 0.1 | |
 | place freely | To hold Ctrl (Command on macOS) so that nothing snaps | |
 | convert | To make something else of objects and leave them as they are, as in Convert to Mermaid | |
 

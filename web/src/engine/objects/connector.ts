@@ -1,15 +1,20 @@
 // A connector: a line with or without heads whose ends can stick to other objects.
 import { opacityOf, opaque } from "../color";
 import { around, boxOf, distanceToBox, distanceToPolyline, pointInLoop } from "../box";
-import { connectorDash, geometryOf } from "../connectorPath";
-import { CONNECTOR_TEXT_SIZE, connectorTexts, labelCorners } from "../connectorText";
+import { connectorDash, connectorTurned, geometryOf } from "../connectorPath";
+import { CONNECTOR_TEXT_SIZE, connectorTexts, labelCorners, readsAsMarkdown } from "../connectorText";
 import { kindName } from "../kindNames";
+import { isFlat } from "../lineEnds";
+import { readable } from "../markdown";
 import { isHeadShape } from "../palette";
 import { polySegs } from "../path";
 import { drawRich } from "../richText";
+import { MAX_TEXT_SIZE, MIN_TEXT_SIZE } from "../shapes";
+import { MAX_WIDTH, MIN_WIDTH } from "../style";
 import type { Binding, ConnectorObject, ElbowLeg, HeadShape, TextPlace, ViaPoint } from "../types";
-import { cutCodeIn, fontIn, isNumber, isRecord, lineOf, markdownIn, numbers, type Raw } from "./checks";
+import { cutCodeIn, endsIn, fontIn, isNumber, isRecord, lineOf, markdownIn, numbers, type Raw } from "./checks";
 import type { ObjectDefinition } from "./definition";
+import { within } from "./lengths";
 
 /** The most control points a connector may have. */
 const MAX_VIA = 200;
@@ -100,13 +105,14 @@ export const connector: ObjectDefinition<ConnectorObject> = {
     const points = via(raw.via);
     const inner = legs(raw.legs);
     const texts = textsIn(raw);
-    if (!texts) return null;
+    const ends = endsIn(raw);
+    if (!texts || !ends) return null;
     if (start === null || end === null || startHead === null || endHead === null || points === null || inner === null) return null;
     if (dash !== undefined && dash !== "solid" && dash !== "dashed" && dash !== "dotted") return null;
     if (route !== undefined && route !== "straight" && route !== "elbow" && route !== "curve") return null;
     if (bend !== undefined && !isNumber(bend)) return null;
     const { id, x1, y1, x2, y2 } = raw;
-    const c: ConnectorObject = { id, type: "connector", x1, y1, x2, y2, ...line, ...texts };
+    const c: ConnectorObject = { id, type: "connector", x1, y1, x2, y2, ...line, ...ends, ...texts };
     if (start) c.start = start;
     if (end) c.end = end;
     if (startHead && startHead !== "none") c.startHead = startHead;
@@ -142,22 +148,25 @@ export const connector: ObjectDefinition<ConnectorObject> = {
     if (o.bend !== undefined) next.bend = (o.bend * (t.sx + t.sy)) / 2;
     return next;
   },
+  lengths: { width: within(() => [MIN_WIDTH, MAX_WIDTH]), textSize: within(() => [MIN_TEXT_SIZE, MAX_TEXT_SIZE], () => CONNECTOR_TEXT_SIZE) },
+  turn: connectorTurned,
   draw(painter, o, measure, withoutText) {
     const { heads } = geometryOf(o);
     const { width } = o;
+    const flat = isFlat(o);
     const color = opaque(o.color);
     const writing = typeof withoutText === "object" ? withoutText : null;
     const { line, labels } = connectorTexts(o, measure, writing);
     // Parts of one stroke that overlap look like one, so the usual see-through arrow needs no
-    // `faded`, which is slow.
-    if (opacityOf(o.color) < 1 && !labels.length && !connectorDash(o).length && !heads.some((h) => h.filled)) {
+    // `faded`, which is slow. Flat ends are the line's alone.
+    if (opacityOf(o.color) < 1 && !(flat && heads.length) && !labels.length && !connectorDash(o).length && !heads.some((h) => h.filled)) {
       const parts = [...line.map((part) => polySegs(part)), ...heads.map((h) => polySegs(h.points, h.closed))];
-      painter.path(parts.flat(), { line: { color: o.color, width } });
+      painter.path(parts.flat(), { line: { color: o.color, width, flat } });
       return;
     }
     painter.faded(opacityOf(o.color), around(connector.bounds(o, measure), width), (p) => {
-      p.path(line.flatMap((part) => polySegs(part)), { line: { color, width, dash: connectorDash(o) } });
-      // The heads are solid whatever the line's dash.
+      p.path(line.flatMap((part) => polySegs(part)), { line: { color, width, dash: connectorDash(o), flat } });
+      // The heads are solid whatever the line's dash, and round whatever its ends.
       for (const h of heads) p.path(polySegs(h.points, h.closed), { ...(h.filled && { fill: color }), line: { color, width } });
       for (const { place, box, size, lines, formatted } of labels) {
         if (place === writing?.place) continue;
@@ -173,4 +182,9 @@ export const connector: ObjectDefinition<ConnectorObject> = {
   opens: false,
   name: (o) => kindName(o.startHead || o.endHead ? "arrow" : "line"),
   words: (o) => PLACES.flatMap((place) => o[place] ?? []).join("\n"),
+  reads: (o) => PLACES.flatMap((place) => (o[place] ? [{ place, text: readsAsMarkdown(o, o[place]) ? readable(o[place]) : o[place] }] : [])),
+  laid(o, measure, place) {
+    const label = connectorTexts(o, measure).labels.find((l) => l.place === place);
+    return label ? (label.formatted ?? { lines: label.lines, x: label.box.x + label.box.w / 2, top: label.box.y, size: label.size, family: o.font, centred: true }) : null;
+  },
 };

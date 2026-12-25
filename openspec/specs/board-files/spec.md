@@ -470,3 +470,75 @@ the line name what happens to a board file and to a picture. A file with an endi
 #### Scenario: Drag a file that may be a board
 - **WHEN** the board has a stroke and the user drags a `.json` file over it
 - **THEN** the line says that a board file replaces this board and that a picture is added to it
+
+### Requirement: Shapes without an outline in a file
+That a shape has no outline SHALL be saved and come back, also from the clipboard, from the browser and in a room, together
+with the colour and the width it keeps. Files are written in format version 20 or higher from then on, so that a malzeit
+that knows no such shapes says that the file is from a newer version. Shapes in older files SHALL keep their outlines.
+
+#### Scenario: A shape without an outline in a file
+- **WHEN** the user saves a board with a filled shape without an outline and opens the file again
+- **THEN** the shape has no outline, and with Solid it has the colour and width from before
+
+### Requirement: Angles in a file
+A file SHALL hold the angle of an image, a shape and a text that is rotated, and so SHALL the clipboard, what the browser keeps, and a room. Its position and
+size SHALL be those before it was turned. Files are written in format version 20 or higher from then on. Boards of version 19 and older SHALL
+open as they were.
+
+#### Scenario: A rotated image comes back
+- **WHEN** the user saves a board with an image at 30° and opens the file again
+- **THEN** the image lies at 30° in the same place
+
+#### Scenario: Rotated shapes and texts come back
+- **WHEN** the user saves a board with a shape at 30° and a text at 270° and opens the file again
+- **THEN** both lie at their angles in the same places
+
+### Requirement: Arcs and flat ends in a file
+The angles and the hole of an arc and the flat ends of arcs and connectors SHALL be saved and come back, also from the clipboard, from
+the browser and in a room. Files are written in format version 20 or higher from then on. Lines in older files SHALL keep their round ends.
+
+#### Scenario: A ring segment comes back
+- **WHEN** the user saves a board with a ring segment and a line with flat ends and opens the file again
+- **THEN** both are as before
+
+### Requirement: Weights and letter spacing in a file
+A file SHALL hold the weight and the letter spacing of a text or shape, and neither where it is Regular or 0%. Texts and
+shapes of older malzeit SHALL have neither and look as before.
+
+#### Scenario: A spaced title comes back
+- **WHEN** a semibold text with a letter spacing of 12% is saved and the file opened again
+- **THEN** the text has both, and a regular text beside it has neither in the file
+
+### Requirement: Opacity in a file
+A file SHALL hold the opacity of objects and groups, and leave out 100%. A board of an older version SHALL open with
+everything at 100%.
+
+#### Scenario: Save and open a faded group
+- **WHEN** the user saves a board with a group of 40% that holds an object of 50% and opens the file
+- **THEN** both have the opacity they had
+
+### Requirement: Shadows in a file
+The shadows of shapes and images SHALL be saved and come back, also from the clipboard, from the browser and in a room. Files are written in format version 20 or higher from
+then on. Objects in older files SHALL have none.
+
+#### Scenario: Save and open shadows
+- **WHEN** the user saves a board with a raised shape, a sunken image and a custom shadow and opens the file again
+- **THEN** all three are as before
+
+### Requirement: Smooth corners in a file
+Which corners of a polygon are smooth SHALL be saved and come back, also from the clipboard, from the browser and in a room. Files are
+written in format version 20 or higher from then on. Polygons in older files SHALL keep their straight sides.
+
+#### Scenario: Smooth corners come back
+- **WHEN** the user saves a board with a polygon with a smooth and two sharp corners and opens the file again
+- **THEN** the same corner is smooth
+
+
+
+### Requirement: Gradients in a file
+The gradients of shapes SHALL be saved and come back, also from the clipboard, from the browser and in a room. Files are written in format version 20 or higher from
+then on. Shapes in older files SHALL keep their plain fills.
+
+#### Scenario: Save and open a gradient
+- **WHEN** the user saves a board with a linear and a radial gradient and opens the file again
+- **THEN** both are as before

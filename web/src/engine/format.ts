@@ -8,7 +8,7 @@ import { isOrderKey } from "./order";
 import type { Patch } from "./patch";
 import { fromBase64, isPictureName, pictureFrom, toBase64, type Picture } from "./picture";
 import { definitionNamed } from "./objects";
-import { isRecord, type Raw } from "./objects/checks";
+import { isNumber, isRecord, type Raw } from "./objects/checks";
 import { decodePoints, encodePoints } from "./strokes";
 import type { Arranged, BoardEntry, BoardObject } from "./types";
 
@@ -31,8 +31,18 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - texts with a width (ADR-6J0Y5C5V),
  * - polygons (ADR-6J0Z795P),
  * - frames in frames, and frames that are a layer in the drawing order (ADR-6J0YKWCT).
+ * Version 20, of malzeit 0.14.0, adds:
+ * - shapes without an outline (ADR-6J3V3P0S);
+ * - images, shapes and texts that are turned (ADR-6J3VPXSA);
+ * - strokes of the highlighter (ADR-6J3XA533);
+ * - arcs (ADR-6J3Y3344), and lines with flat ends (ADR-6J3Y33PA);
+ * - gradients as the fill of shapes (ADR-6J4WBMCP);
+ * - texts and shapes with a weight and a letter spacing (ADR-6J451XDN);
+ * - the opacity of objects and groups as a whole (ADR-6J4VT1RN);
+ * - smooth corners of polygons (ADR-6J4ZK2WZ);
+ * - shadows of shapes and images (ADR-6J4ZC45P).
  * Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 19;
+export const FORMAT_VERSION = 20;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
@@ -176,6 +186,14 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // - `corners` and the kind `polygon`: no shape before it is one (ADR-6J0Z795P),
   // - `frame` and `layer` of frames: without them a frame is in none and lies below what is beside it,
   //   as before (ADR-6J0YKWCT).
+  // Nor the one to version 20, which only adds:
+  // - `none` as the outline of a shape: no shape before it has that (ADR-6J3V3P0S).
+  // - `angle` on images: without it one is upright (ADR-6J3VPXSA).
+  // - arcs, and `ends` of connectors: a line without them has the round ends it had (ADR-6J3Y33PA).
+  // - `weight` and `letterSpacing` on texts and shapes: without them a text is regular and not spaced (ADR-6J451XDN).
+  // - `opacity` and `groupOpacity`: without them an object and its groups show in full (ADR-6J4VT1RN).
+  // - `shadow` of shapes and images: without it they have none (ADR-6J4ZC45P).
+  // - `smooth` on polygons: without it all corners are sharp (ADR-6J4ZK2WZ).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);
@@ -211,14 +229,26 @@ function withoutLoose(o: BoardEntry, ids: ReadonlySet<string>): BoardEntry {
   return next;
 }
 
-/** The groups, lock, order key and frame of `raw`, or null when one of them is none. */
+const isOpacity = (v: unknown): v is number => isNumber(v) && v >= 0 && v <= 1;
+
+/** The groups, opacity, lock, order key and frame of `raw`, or null when one of them is none. */
 function arranged(raw: Record<string, unknown>): Arranged | null {
-  const { groups, locked, order, frame } = raw;
+  const { groups, opacity, groupOpacity, locked, order, frame } = raw;
   const out: Arranged = {};
   if (groups !== undefined) {
     if (!Array.isArray(groups) || groups.length > MAX_GROUPS || !groups.every((g) => typeof g === "string" && g !== "" && g.length <= 100)) return null;
     if (new Set(groups).size !== groups.length) return null;
     if (groups.length) out.groups = [...groups];
+  }
+  if (opacity !== undefined) {
+    if (!isOpacity(opacity)) return null;
+    if (opacity < 1) out.opacity = opacity;
+  }
+  if (groupOpacity !== undefined) {
+    if (!isRecord(groupOpacity) || !Object.values(groupOpacity).every(isOpacity)) return null;
+    // What was left of a group the object is no longer in, as after two people changed both at once, goes.
+    const values = Object.entries(groupOpacity as Record<string, number>).filter(([g, v]) => v < 1 && out.groups?.includes(g));
+    if (values.length) out.groupOpacity = Object.fromEntries(values);
   }
   if (locked !== undefined && typeof locked !== "boolean") return null;
   if (locked) out.locked = true;
@@ -249,8 +279,10 @@ export function checkedObject(raw: unknown): BoardObject | null {
   const object = definitionNamed(raw.type)?.check(raw as Raw) ?? null;
   const place = object && arranged(raw);
   if (place && raw.type === "frame") {
-    // Frames are in no group (frames.ts).
+    // Frames are in no group (frames.ts) and do not fade.
     delete place.groups;
+    delete place.opacity;
+    delete place.groupOpacity;
   }
   // The type's fields and those every object has are together all of its type.
   return place && (Object.assign(object, place) as BoardObject);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyOp, Board, type Op } from "../src/engine/board";
-import { add, label, remove, replaceAll, restyle, styleAfter, type StyleChanges } from "../src/engine/commands";
+import { add, label, remove, replaceAll, restyle, styleAfter, styledKind, type StyledKind, type StyleChanges } from "../src/engine/commands";
 import { TEXT_SIZES } from "../src/engine/shapes";
 import { COLORS, DEFAULT_STYLE, NOTE_COLORS } from "../src/engine/style";
 import type { BoardObject } from "../src/engine/types";
@@ -56,7 +56,7 @@ describe("restyle", () => {
 });
 
 describe("styleAfter", () => {
-  const next = (changes: StyleChanges, ...of: BoardObject["type"][]) => styleAfter(DEFAULT_STYLE, changes, new Set(of));
+  const next = (changes: StyleChanges, ...of: StyledKind[]) => styleAfter(DEFAULT_STYLE, changes, new Set(of));
 
   it("takes over what new objects start with, checked and rounded as on objects", () => {
     expect(next({ width: 4.04 })).toEqual({ ...DEFAULT_STYLE, width: 4 });
@@ -71,6 +71,18 @@ describe("styleAfter", () => {
     expect(next({ noteColor: NOTE_COLORS[1].value })).toEqual({ ...DEFAULT_STYLE, noteColor: NOTE_COLORS[1].value });
     expect(next({ color: NOTE_COLORS[1].value }).color).toBe(NOTE_COLORS[1].value);
     expect(next({ color: "red", noteColor: "#12" })).toEqual(DEFAULT_STYLE);
+  });
+
+  it("keeps the highlighter's colour and width apart from those of all other lines (highlighter spec)", () => {
+    const mark = { highlightColor: RED, highlightWidth: 16 };
+    expect(next({ color: RED, width: 16 }, "highlight")).toEqual({ ...DEFAULT_STYLE, ...mark });
+    expect(next({ color: RED, width: 16 }, "highlight", "note")).toEqual({ ...DEFAULT_STYLE, ...mark });
+    for (const type of ["stroke", "connector", "shape", "text"] as const) {
+      expect(next({ color: RED, width: 16 }, type)).toEqual({ ...DEFAULT_STYLE, color: RED, width: 16 });
+      expect(next({ color: RED, width: 16 }, type, "highlight")).toEqual({ ...DEFAULT_STYLE, ...mark, color: RED, width: 16 });
+    }
+    expect(styledKind({ id: "s", type: "stroke", points: [0, 0], color: RED, width: 3 })).toBe("stroke");
+    expect(styledKind({ id: "s", type: "stroke", points: [0, 0], color: RED, width: 3, highlight: true })).toBe("highlight");
   });
 
   it("keeps Markdown for notes apart from Markdown for the others", () => {

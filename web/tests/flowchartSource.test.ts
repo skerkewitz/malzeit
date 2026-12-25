@@ -131,6 +131,7 @@ describe("shapes", () => {
       store: "cylinder",
       document: "doc",
       polygon: "square",
+      arc: "square",
     });
   });
 
@@ -391,5 +392,19 @@ describe("besideOf", () => {
     expect(at(right, below, left, above)).toMatchObject({ x: 160, y: 20 });
     // A frame around the shapes does not count.
     expect(at({ x: -50, y: -50, w: 600, h: 600 })).toMatchObject({ x: 160 });
+  });
+});
+
+describe("boxes without an outline", () => {
+  it("have their fill and no line in the source, and none of both with a text alone", () => {
+    const objects = [box("a", 0, 0, { outline: "none", fill: "#a5d8ff" }), box("b", 200, 0, { outline: "none" }), arrow("1", "a", "b")];
+    const styles = lines(objects).filter((l) => l.includes("style"));
+    expect(styles).toEqual(["  style a fill:#a5d8ff,stroke:none", "  style b fill:none,stroke:none"]);
+    parsed(convert(objects)!.source);
+  });
+
+  it("do not count for the usual width, which says what a thick arrow is", () => {
+    const wide = (id: string, x: number) => box(id, x, 0, { outline: "none", fill: "#a5d8ff", width: 1 });
+    expect(convert([wide("a", 0), wide("b", 200), wide("c", 400), arrow("1", "a", "b"), arrow("2", "b", "c")])!.source).not.toContain("==");
   });
 });

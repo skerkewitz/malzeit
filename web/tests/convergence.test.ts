@@ -980,6 +980,8 @@ const SIZES = TEXT_SIZES;
 const SAID = ["todo", "ask Anna", "two\nlines", "- [ ] a\n- [ ] b\n- [x] c", "- [ ] b\n- [ ] a"];
 const WORDS = ["", ...SAID];
 const POLYGONS: PolygonCorner[][] = [[[0.5, 0], [1, 1], [0, 1]], [[0, 0], [1, 0.25], [0.75, 1], [0, 0.5]]];
+/** Which corners of a polygon are smooth; the last one names a place that the triangle lacks. */
+const SMOOTH = [[0], [1, 2], [0, 3]];
 const KINDS_OF_SHAPE = [...[...SHAPE_KINDS, ...MORE_SHAPES].map((k) => k.kind).filter(isShapeKind), "person" as const, "document" as const];
 const MEANT = ["start", "step", "decision", "system", "store"] as const;
 const RADII_KEPT: (number | [number, number, number, number])[] = [8, 9999, [0, 30, 0, 30]];
@@ -988,7 +990,8 @@ const FILLS = [...FILL_COLORS.map((c) => c.value), "#d0ebff80"];
 /** The text sizes a shape stores; the default one is left out of the object. */
 const TEXT_SIZES_KEPT = TEXT_SIZES.filter((size) => size !== DEFAULT_TEXT_SIZE);
 const FONTS = TEXT_FONTS.map((f) => f.value);
-const OUTLINES = ["dashed", "dotted"] as const;
+const OUTLINES = ["dashed", "dotted", "none"] as const;
+const ARCS = [{}, { arcStart: 0, arcEnd: 0 }, { arcEnd: 45, ends: "flat" }, { arcStart: 90, hole: 0.5 }] as const;
 const FITS = ["grow", "overflow"] as const;
 const SOURCES = ["graph TD; A-->B", "graph LR; A-->B-->C"];
 const PICTURES = ["a", "b"].map((digit) => "sha256-" + digit.repeat(64));
@@ -1154,7 +1157,9 @@ class Generator {
         // Properties at their default are left out, as the tools leave them out.
         const shape: ShapeObject = { id, type: "shape", shape: r.pick(KINDS_OF_SHAPE), x, y, w, h, color, width };
         if (shape.shape === "polygon") shape.corners = r.pick(POLYGONS);
+        if (shape.shape === "polygon" && r.chance(0.5)) shape.smooth = r.pick(SMOOTH);
         if (r.chance(0.4)) shape.fill = r.pick(FILLS);
+        if (shape.shape === "arc") Object.assign(shape, r.pick(ARCS));
         if (r.chance(0.3)) shape.outline = r.pick(OUTLINES);
         if (r.chance(0.4)) shape.text = r.pick(SAID);
         if (r.chance(0.2)) shape.textSize = r.pick(TEXT_SIZES_KEPT);
@@ -1225,9 +1230,14 @@ class Generator {
           { width: r.pick(WIDE) },
           { shape: r.pick(KINDS_OF_SHAPE.filter((k) => k !== "polygon")) },
           { shape: "polygon", corners: r.pick(POLYGONS) },
-          { shape: "rect", corners: null },
+          { smooth: r.pick([...SMOOTH, null]) },
+          { shape: "rect", corners: null, smooth: null },
           { fill: r.pick([...FILLS, null]) },
           { outline: r.pick([...OUTLINES, null]) },
+          { arcStart: r.pick([0, 90, null]) },
+          { arcEnd: r.pick([0, 45, null]) },
+          { hole: r.pick([0.5, null]) },
+          { ends: r.pick(["flat", null]) },
           { text: r.pick([...SAID, null]) },
           { textSize: r.pick([...TEXT_SIZES_KEPT, null]) },
           { font: r.pick([...FONTS, null]) },

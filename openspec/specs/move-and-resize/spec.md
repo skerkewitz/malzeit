@@ -22,12 +22,12 @@ less than 3 screen pixels SHALL NOT move anything.
 - **THEN** the stroke and the rectangle move together
 
 ### Requirement: Resize with the corner handles
-Dragging a corner handle of the selection SHALL scale the selected objects from the opposite
+Dragging a corner handle SHALL resize the selected objects from the opposite
 corner, following the pointer. Shift SHALL keep the selection's proportions. A selection with a
 text, a Mermaid diagram or an object that keeps its proportions SHALL always keep them; a text's
 size and a diagram's drawing SHALL scale with it. An image's picture sits in its box by its mode
-(see `images`). Line widths SHALL stay. The selection SHALL NOT turn over: it stops at a small
-minimum size.
+(see `images`). Line widths SHALL stay unless Alt is held. The selection SHALL stop at a small
+size and not turn over.
 
 #### Scenario: Larger rectangle
 - **WHEN** a 100 by 100 rectangle is selected and the user drags its bottom right handle 50 pixels right and 100 pixels down
@@ -255,12 +255,16 @@ frame of a polygon SHALL be further out than that of other objects, so that its 
 - **THEN** the long sides have a handle in their middle and the short one has none
 
 ### Requirement: Connectors at a polygon
-While a corner is moved, added or removed, an end of a connector stuck to the polygon SHALL stay at its place on the
+While a corner is moved, added, removed or switched between sharp and smooth, an end of a connector stuck to the polygon SHALL stay at its place on the
 board as long as that is inside the outline, and else go to the nearest place on the outline. An end at the
 centre SHALL stay at the centre of the box. All SHALL still stick.
 
 #### Scenario: An arrow at a corner that moves away
 - **WHEN** an arrow ends on the right side of a polygon and the user drags the corner there 100 pixels to the left
+- **THEN** the arrow still sticks and ends on the new outline
+
+#### Scenario: An arrow at a side that curves
+- **WHEN** an arrow ends on a straight side of a polygon and a corner beside it is made smooth, so that the outline there runs further in
 - **THEN** the arrow still sticks and ends on the new outline
 
 ### Requirement: The nearest handle of a connector
@@ -287,8 +291,8 @@ jump to that size. A polygon that small SHALL show only the handles of its frame
 - **THEN** it is 4 wide and 61 high
 
 ### Requirement: Move with the arrow keys
-With the Select or Lasso tool, an arrow key SHALL move the selection by 1 canvas unit in its direction, and with Shift by 10, at every zoom and
-without snapping. A key held down SHALL go on moving. While an image is cropped, an arrow key SHALL end that first.
+With the Select or Lasso tool, an arrow key SHALL move the selection by 1 canvas unit in its direction, and with Shift by 10 (see "Shift and Ctrl
+change a step" in `keyboard-shortcuts`), at every zoom and without snapping. A key held down SHALL go on moving. While an image is cropped, an arrow key SHALL end that first.
 
 #### Scenario: One unit and ten
 - **WHEN** the grid is on, the zoom is not 100%, a rectangle is selected, and the user presses the right arrow key and then Shift and the down arrow key
@@ -334,3 +338,292 @@ would go into SHALL be highlighted.
 #### Scenario: Into a frame
 - **WHEN** the user moves a note with the arrow keys until its middle is in a frame, and pauses
 - **THEN** the note belongs to the frame
+
+### Requirement: What can be rotated
+The selection SHALL be rotatable when it holds at least one image, shape or text and nothing but these, pen strokes, lines and arrows, none
+of them locked. An image, a shape of any kind and a text SHALL keep how far they are turned as their angle, clockwise about their middle; strokes and connectors SHALL turn by
+their points. The text in a shape SHALL turn with it. Notes, diagrams and frames SHALL always stay upright.
+
+#### Scenario: A note stays upright
+- **WHEN** an image and a note are selected
+- **THEN** there is no rotate handle, More has neither Rotate right nor Rotate left, and Shift+R changes nothing
+
+#### Scenario: A stroke on a photo
+- **WHEN** a photo and a pen stroke that circles something on it are selected and the user rotates them
+- **THEN** the stroke still circles the same thing on the photo
+
+#### Scenario: Rotate a shape with its text
+- **WHEN** a rectangle with a text is selected and the user presses Shift+L
+- **THEN** the rectangle is on its side about the same middle, and its text runs upwards in it
+
+#### Scenario: Shapes and texts turn as a whole
+- **WHEN** a rectangle, a text beside it and an arrow between them are selected and the user presses Shift+R
+- **THEN** the text is below the rectangle, both are turned by 90°, and the arrow still runs between them
+
+### Requirement: Rotate by the handle
+A selection that can be rotated SHALL have a round rotate handle a little above the middle of the selection border's top edge. Dragging it SHALL
+rotate the selection about its middle, following the pointer to a tenth of a degree, and the angle SHALL show beside the handle. With Shift
+the angle of a single object SHALL go in steps of 15°, and that of several objects in steps of 15° from where they were. The
+whole drag SHALL be one change in the history. Several objects SHALL turn as a whole.
+
+#### Scenario: Rotate freely
+- **WHEN** an image is selected and the user drags its rotate handle a quarter of the way round to the right and a little further
+- **THEN** the image lies at that angle, its middle where it was, and one Ctrl+Z puts it back
+
+#### Scenario: Steps of 15 degrees
+- **WHEN** an image lies at an angle of 7° and the user drags the rotate handle with Shift held
+- **THEN** its angle is always a multiple of 15°
+
+#### Scenario: Rotate two images
+- **WHEN** two images side by side are selected and the user drags the rotate handle to the right of them with Shift held
+- **THEN** one is below the other, each turned by 90°
+
+#### Scenario: Escape during a rotation
+- **WHEN** the user drags the rotate handle and presses Escape before the release
+- **THEN** the image lies as before the drag and is still selected, and there is no change to undo for it
+
+### Requirement: Rotate by 90 degrees
+Rotate right (Shift+R) and Rotate left (Shift+L) SHALL rotate the selection by 90° about its middle, clockwise and
+counterclockwise, each as one change. Four turns the same way SHALL give what was there before.
+
+#### Scenario: Rotate right
+- **WHEN** an image 400 wide and 300 high is selected and the user presses Shift+R
+- **THEN** it takes a place 300 wide and 400 high about the same middle, and the top of its picture is at the right
+
+#### Scenario: Four turns
+- **WHEN** the user presses Shift+R four times, or once Shift+R and once Shift+L
+- **THEN** the image is as before
+
+### Requirement: Resize something at an angle
+A single object at an angle that is no multiple of 90° SHALL be resized along its own sides by the handles at its corners, the
+opposite corner staying where it is, without snapping. A selection of several objects with one of them SHALL keep its proportions. An object
+at a multiple of 90° SHALL be resized as an upright one.
+
+#### Scenario: Along its own sides
+- **WHEN** an image that lies at 30° and does not keep its proportions is selected and the user drags its bottom right corner outwards along its lower side
+- **THEN** it is wider along that side, as high as before and at 30°, and its opposite corner is where it was
+
+#### Scenario: Resize an image on its side
+- **WHEN** an image that does not keep its proportions is turned by 90° and the user drags its bottom right handle 50 pixels down
+- **THEN** it is 50 higher on the board and as wide as before
+
+#### Scenario: One at an angle among others
+- **WHEN** an image at 30° and an arrow are selected and the user drags a corner only to the right
+- **THEN** the selection keeps its proportions
+
+### Requirement: The rotate handle of a shape
+The rotate handle of a single shape SHALL be further out than the connect dot at the same side, so that a press on either means only that one.
+
+#### Scenario: Turn the pointer of a knob
+- **WHEN** a small bar is selected and the user drags its rotate handle
+- **THEN** the bar follows the pointer to any angle, and no connector starts at the connect dot below the handle
+
+### Requirement: New objects start upright
+A new shape or text SHALL be upright, whatever was turned before it.
+
+#### Scenario: Draw a shape after rotating one
+- **WHEN** the user turns a rectangle by 30° and then draws another one
+- **THEN** the new rectangle is upright
+
+### Requirement: The sides of a text at an angle
+The left and right side of a text at an angle SHALL be those where its lines begin and end, and a drag on one SHALL set the width along
+the lines, the opposite side staying where it is. The side SHALL snap while it is level or upright on the board, and not at other angles.
+
+#### Scenario: Drag the side of a text that runs upwards
+- **WHEN** a text with a width runs upwards and the user drags its upper side on the board 40 pixels up
+- **THEN** its lines are 40 longer, and its lower side on the board is where it was
+
+### Requirement: The corners of a polygon at an angle
+The handles on the corners and sides of a polygon at an angle SHALL be where these are on the board. A drag, a new corner and a removed one
+SHALL work as on an upright polygon: the other corners stay where they are on the board, and the angle stays.
+
+#### Scenario: Move a corner of a polygon at an angle
+- **WHEN** a triangle lies at 30° and the user drags one of its corners
+- **THEN** that corner is where the pointer is, the other two are where they were, and the angle is 30°
+
+### Requirement: The ends of an arc at an angle
+The angles of an arc SHALL count from its own top, before the turn, in the inspector as well. The handles at its start and end SHALL be where
+these are on the board, and a dragged one SHALL go to where the pointer is.
+
+#### Scenario: Set the end of an arc at an angle
+- **WHEN** an arc lies at 90° and the user drags the handle at its end to straight below its middle
+- **THEN** it ends there, the inspector shows 90 as its end, and it lies at 90° as before
+
+### Requirement: Set the ends of an arc by its handles
+Dragging the handle at the start or the end of a single selected arc SHALL turn that end about the middle to where the pointer is, in
+whole degrees, and with Shift in steps of 15°. The other end and the box SHALL stay as they are. Where both lie on each other, a
+drag SHALL take the end. Resizing an arc SHALL keep its angles.
+
+#### Scenario: Turn a gauge up
+- **WHEN** an arc from 225° to 0° is selected and the user drags the handle at its end to the right of its middle
+- **THEN** it ends at 90°, and its start, its place and its size are as before
+
+#### Scenario: Steps of 15 degrees
+- **WHEN** the user drags the end of an arc to about 50° with Shift held
+- **THEN** it ends at 45°
+
+#### Scenario: Open a full ring
+- **WHEN** a full ring is selected and the user drags the handle on it
+- **THEN** its end moves and its start stays
+
+#### Scenario: Give the drag of an arc's end up
+- **WHEN** the user drags the end of an arc and presses Escape before the release
+- **THEN** the arc is as before and still selected
+
+### Requirement: Scale with Alt
+While Alt is held during the drag of a corner handle, the selection SHALL be scaled as a picture from the opposite corner instead of
+being resized. Pressing or releasing Alt SHALL change to the other at once, also while the pointer rests, and the release of the mouse button SHALL keep
+what shows. It SHALL snap and stop at the smallest size as resizing in proportion does.
+
+#### Scenario: Scale with Alt
+- **WHEN** a rectangle with a line width of 4, a corner radius of 16 and a text of size 24 is selected and the user holds Alt and drags its bottom right handle until it is twice as wide
+- **THEN** it is twice as wide and twice as high with its top left corner where it was, its line width is 8, its corner radius 32 and its text size 48
+
+#### Scenario: Alt during the drag
+- **WHEN** the user drags a corner handle only to the right, presses Alt while the pointer rests, and releases Alt again
+- **THEN** the selection is scaled in proportion with its line width while Alt is held, and after that is only wider, with the line width it had
+
+### Requirement: Scale by a percentage
+Scale… in the More menu (see `quick-bar`) SHALL scale the bar's objects about their middle by a typed percentage. The board SHALL show the result
+while the percentage is typed, for the user alone, and Enter SHALL make it a change. Escape or a press elsewhere SHALL leave
+the objects as they were. A percentage SHALL count from 1 to 10000, and one SHALL NOT make a selection smaller than 1 unit on its longer side.
+
+#### Scenario: Scale to twice the size
+- **WHEN** a rectangle 100 wide and 100 high with a line width of 2 is selected and the user chooses Scale… in More, types 200 and presses Enter
+- **THEN** the board shows it at twice its size before Enter, and after it the rectangle is 200 wide and 200 high about the same middle with a line width of 4
+
+#### Scenario: Close without scaling
+- **WHEN** the user opens Scale…, types 300 and presses Escape
+- **THEN** the popover is closed, the rectangle shows as before and is still selected, and there is nothing new to undo
+
+### Requirement: What scaling changes
+Scaling SHALL multiply every length of the selected objects by one factor: their boxes and points, line widths, corner radii, the text sizes of texts, shapes
+and connectors, the width of texts, control points, and the crop of an image. Angles, shares, colours and line styles SHALL stay, and
+an object at an angle SHALL keep its angle. Notes, diagrams and images SHALL scale as in resizing in proportion. Corners as round as they can be SHALL
+stay so. Locked objects SHALL be left out.
+
+#### Scenario: A knob of several objects
+- **WHEN** a group of a circle, an arc, a line and a text is scaled to 50%
+- **THEN** every place, size, line width and text size in it is half of what it was, and the angles of the arc are the same
+
+#### Scenario: Scale something at an angle
+- **WHEN** a rectangle at 30° is scaled with Alt at a corner handle
+- **THEN** both of its sides and its line width grow by the same factor, it is still at 30°, and its opposite corner is where it was
+
+#### Scenario: A locked object is not scaled
+- **WHEN** a frame that holds a rectangle and a locked rectangle is scaled to 200%
+- **THEN** the locked rectangle is as it was
+
+### Requirement: Limits while scaling
+A line width, text size, corner radius or grid that reaches the smallest or largest value it can have SHALL stop there while the rest goes on. Within one drag
+the values SHALL follow from those at its start. Scaling down and up again in two steps can therefore leave other values where a limit was
+reached.
+The space between the edge of a shape or note and its text is fixed and SHALL stay, so in something small a text can be shown smaller than its size, as after resizing.
+
+#### Scenario: A thin line stays at its limit
+- **WHEN** a rectangle with a line width of 1 is dragged with Alt to a quarter of its size and, in the same drag, back to its full size
+- **THEN** its line width is 0.5 at the quarter and 1 again at the end
+
+### Requirement: Scale in a room
+A scaling SHALL reach the others in a room as other changes of the objects do.
+
+#### Scenario: Scale in a room
+- **WHEN** Stefan scales a rectangle to 200% in a room with Anna
+- **THEN** Anna sees nothing of the percentage while he types it, and after Enter the rectangle at twice its size and line width
+
+### Requirement: Smooth and sharp corners
+Each corner of a polygon SHALL be sharp or smooth. The outline SHALL run through a smooth corner as a curved connector runs through its
+control points, and a side between two sharp corners SHALL be straight. Alt+click on a corner's handle SHALL switch that corner and leave
+everything else as it is; two of them in quick succession SHALL switch it back and remove nothing. A press with Alt that becomes a drag
+SHALL move the corner and switch nothing.
+
+#### Scenario: Make a corner smooth
+- **WHEN** a triangle is selected and the user holds Alt and clicks its top corner
+- **THEN** the outline curves through that corner, the lower side is straight, and the corners are where they were
+
+#### Scenario: Make a corner sharp again
+- **WHEN** the top corner of a triangle is smooth and the user double-clicks it with Alt held, and then clicks it once with Alt held
+- **THEN** it is still smooth after the double-click and sharp after the click, and the triangle has three corners
+
+#### Scenario: Drag a corner with Alt
+- **WHEN** a triangle is selected and the user holds Alt and drags a corner
+- **THEN** the corner is at the new place and still sharp
+
+#### Scenario: Switch a corner at an angle
+- **WHEN** a triangle lies at 90° and the user holds Alt and clicks one of its corners
+- **THEN** that corner is smooth, and all corners and the angle are as before
+
+### Requirement: Corners added and removed beside smooth ones
+A corner added on a curved side SHALL be smooth, and one added on a straight side sharp. Adding, removing and moving a corner SHALL leave the
+others sharp or smooth as they were.
+
+#### Scenario: Add a corner to a curve
+- **WHEN** the user drags the handle in the middle of a side that curves
+- **THEN** the new corner is smooth, and the others are as they were
+
+#### Scenario: Remove a corner before a smooth one
+- **WHEN** the third of four corners is smooth and the user double-clicks the first
+- **THEN** of the three corners left the second is smooth
+
+### Requirement: Handles on a curved side
+The handle in the middle of a curved side SHALL be on the curve. Where a handle on the outline, the rotate handle, a connect dot or
+a handle of the frame are all in reach of the pointer, a press SHALL take the nearest.
+
+#### Scenario: The handle on a curve
+- **WHEN** a square whose corners are all smooth is selected
+- **THEN** the handle of its right side is on the curve, further out than the corners
+
+#### Scenario: A curve at the rotate handle
+- **WHEN** the upper side of a polygon curves out to just beside the rotate handle, and the user drags the rotate handle from its middle
+- **THEN** the polygon is rotated and has no new corner
+
+### Requirement: The box of a curved polygon
+The box of a polygon SHALL be the one around its corners, also where a curve runs out of it. Its position and size, resizing, snapping and
+aligning SHALL go by that box. Clicks SHALL go by the curved outline, and a selection box and a lasso SHALL have to go around all of it.
+
+#### Scenario: Draw a box around a curve
+- **WHEN** a curve runs out of the box of a polygon, and the user drags a selection box around its corners alone, and then one around all of it
+- **THEN** the first selects nothing, and the second selects the polygon
+
+
+
+### Requirement: Set a gradient by its handles
+A single selected shape with a gradient SHALL show the gradient's line with a handle at each end, in the colour that is there. Dragging an end of a
+linear gradient SHALL set its direction and length, dragging the outer end of a radial one its reach, and dragging the centre SHALL move the whole
+gradient. On a shape at an angle all of this SHALL go by the shape's own sides.
+
+#### Scenario: Drag the end of the line
+- **WHEN** the user drags the lower end of a gradient from top to bottom to the right edge
+- **THEN** the gradient runs from the top to that place
+
+#### Scenario: Move the centre
+- **WHEN** the user drags the centre of a radial gradient
+- **THEN** the gradient reaches as far as before around the new centre
+
+#### Scenario: Drag on a turned shape
+- **WHEN** a shape at 90° with a gradient is selected and the user drags an end
+- **THEN** that end of the gradient is where the pointer is
+
+#### Scenario: Give the drag of a gradient up
+- **WHEN** the user presses Escape during such a drag
+- **THEN** the gradient is as before, and the shape stays selected
+
+### Requirement: Where the end of a gradient goes
+The dragged end of a gradient SHALL snap to the edges and the middles of the shape, with Ctrl to nothing. With Shift the line SHALL keep to
+steps of 15°.
+
+#### Scenario: Steps of 15 degrees for a gradient
+- **WHEN** the user drags an end with Shift held
+- **THEN** the line keeps to steps of 15°, and the hint bar names Shift
+
+#### Scenario: Without snapping
+- **WHEN** the user drags an end close to an edge with Ctrl held
+- **THEN** it stays at the pointer
+
+### Requirement: Where a gradient's handles sit
+Where another handle or a connect dot is, the gradient's handle SHALL show beside it on the line, and a press on the other handle SHALL be for that
+one. A locked shape, and one smaller than 24 screen pixels in one direction or than 48 in the other, SHALL NOT show the handles.
+
+#### Scenario: Room for the other handles
+- **WHEN** a triangle with a gradient from top to bottom is selected and the user drags its upper corner
+- **THEN** the corner moves and the gradient stays, and a drag of the handle a little below sets the gradient

@@ -494,3 +494,136 @@ sticks to SHALL NOT count.
 #### Scenario: Stefan moved a box with an arrow
 - **WHEN** the agent adds two boxes and an arrow between them, Stefan moves one box, and the agent takes its change back
 - **THEN** the box that Stefan moved stays where he put it, and the other box and the arrow go
+
+### Requirement: Shapes without an outline from the tool
+The agent SHALL be able to add shapes without an outline and to take the outline off a shape or give it back. The tool SHALL
+know where a connector ends at such a shape.
+
+#### Scenario: The agent adds an area without an outline
+- **WHEN** the agent adds a rectangle with a fill and the outline none
+- **THEN** the people see the fill without a line around it
+
+### Requirement: Rotated objects from the tool
+The tool SHALL take an `angle` for an image, a shape and a text, a number from 0 to below 360, and refuse any other. What it says about
+the place of a rotated object, its words and connectors at it SHALL go by how it lies on the board. When the agent changes the words
+or the size of a text at an angle and gives it no place, the text SHALL keep its own upper left corner, as in the app.
+
+#### Scenario: Rotate an image from the tool
+- **WHEN** the agent sets the `angle` of an image on the board to 90
+- **THEN** the image is on its side about the same middle, and arrows stuck to it follow
+
+#### Scenario: An angle that is none
+- **WHEN** the agent sets the `angle` of an image to 360
+- **THEN** nothing changes, and the answer says which angles there are
+
+#### Scenario: A label from the tool
+- **WHEN** the agent adds a text with an `angle` of 270 beside a table
+- **THEN** the people see it running upwards, and `read` gives its `angle`
+
+### Requirement: Marks from the tool
+The agent SHALL be able to add strokes of the highlighter and to change them, with the names yellow, green, blue, purple,
+pink and orange for the highlighter's colours. Without a colour and a width such a stroke SHALL be yellow and 24 wide.
+
+#### Scenario: The agent marks a text
+- **WHEN** the agent adds a stroke with `highlight` and no colour or width
+- **THEN** the people see a yellow mark 24 units wide that mixes with what is below it
+
+### Requirement: Know what a person has selected
+On request, the tool SHALL give the agent the objects that one person in the room has selected, found by the person's screen
+name. It SHALL give each object as it does when the agent reads the board, and SHALL say so when nothing is selected. It SHALL
+ask that person's page at that moment. A name in other upper and lower case SHALL do when nobody has the exact one.
+
+#### Scenario: This note
+- **WHEN** Stefan has selected one of two notes and the agent asks what Stefan has selected
+- **THEN** it gets that note with its id, place, size, colour and text, and not the other
+
+#### Scenario: Nothing selected
+- **WHEN** Stefan has nothing selected and the agent asks what Stefan has selected
+- **THEN** the tool says that nothing is selected, and that is no error
+
+#### Scenario: Deleted a moment ago
+- **WHEN** Stefan's page names an object that is no longer on the board
+- **THEN** the tool gives the other selected objects and says which id is not on the board
+
+### Requirement: When the selection is not known
+When the tool cannot know a person's selection, it SHALL say why, end with an error and guess nothing: nobody in the room has the name, and
+it lists the names there are; several people have it; that person's page cannot tell it or did not answer in time; too many questions
+were asked; or the connection was lost. Unless exactly one person has the name, no page SHALL be asked. The other commands SHALL work while
+the question is open.
+
+#### Scenario: Two people of one name
+- **WHEN** two people called Stefan are in the room and the agent asks what Stefan has selected
+- **THEN** the tool says that there are two, and neither page is asked
+
+#### Scenario: Nobody of that name
+- **WHEN** Stefan and Anna are in the room and the agent asks what Tom has selected
+- **THEN** the tool says that there is no Tom, and names Stefan and Anna
+
+#### Scenario: The page does not answer
+- **WHEN** Stefan's page does not answer in time
+- **THEN** the tool says that Stefan's page did not answer, and gives no objects
+
+### Requirement: Arcs and flat ends from the tool
+The tool SHALL take a shape `arc` with `arcStart`, `arcEnd` and `hole`, and flat ends for arcs and connectors, and refuse angles outside 0 to below
+360 and holes outside 0 to below 1. It SHALL know where a connector ends at an arc.
+
+#### Scenario: The agent draws a gauge
+- **WHEN** the agent adds an arc that ends at 45 with flat ends and the text "75 %"
+- **THEN** the people see it with these
+
+#### Scenario: An arc to 360
+- **WHEN** the agent adds an arc that ends at 360
+- **THEN** nothing changes, and the answer says which angles there are
+
+### Requirement: Weights and letter spacing from the tool
+The tool SHALL take `weight` as `medium`, `semibold` or `regular` and `letterSpacing` as a share of the text size from -0.05 to 0.5, for
+texts and shapes alone, and refuse anything else. Its estimates of sizes SHALL count both.
+
+#### Scenario: An agent adds a section title
+- **WHEN** the agent adds a semibold text with a `letterSpacing` of 0.12, and one with the weight 600
+- **THEN** the first is on the board with both and its estimate is as wide as the app shows it, and the second is refused with the weights there are
+
+### Requirement: Opacity from the tool
+The tool SHALL take `opacity` for every object but a frame, and `groupOpacity`, with a value for each group by its name, both from 0 to 1.
+It SHALL refuse a value outside that and a group the object is not in.
+
+#### Scenario: An agent fades a group
+- **WHEN** an agent adds two shapes in the group "panel" with `"groupOpacity": {"panel": 0.4}`
+- **THEN** everyone in the room sees the group at 40%
+
+### Requirement: Shadows from the tool
+The tool SHALL take a shadow for shapes and images, with the colour of a custom one also by its name, and refuse one that malzeit cannot draw with an answer that says what one is.
+
+#### Scenario: The agent raises a button
+- **WHEN** the agent adds a filled shape that is raised and one with a custom shadow in blue
+- **THEN** the people see both with their shadows
+
+#### Scenario: A shadow that is none
+- **WHEN** the agent adds a shape with a shadow by a name that does not exist
+- **THEN** nothing changes, and the answer says which there are
+
+### Requirement: Smooth corners from the tool
+The tool SHALL take a list `smooth` with the places of a polygon's smooth corners in `corners`, counted from 0 in ascending order, and measure
+texts and warn by the curved outline.
+
+#### Scenario: A drop from the tool
+- **WHEN** the agent adds a polygon with three corners and `smooth` with 1 and 2
+- **THEN** the board shows a drop with a sharp tip
+
+#### Scenario: Smooth corners that are no list of places
+- **WHEN** the agent adds a polygon with `smooth` set to true
+- **THEN** nothing changes, and the answer says what `smooth` can be
+
+
+
+### Requirement: Gradients from the tool
+The tool SHALL take a gradient for the fill of a shape, with the second colour also by its name, and refuse one that malzeit cannot draw with an answer that says what one is.
+A shape with a see-through colour in its gradient SHALL count as see-through in the tool's warnings.
+
+#### Scenario: The agent draws a knob
+- **WHEN** the agent adds a white ellipse with a radial gradient to grey whose centre is up and to the left
+- **THEN** the people see it with that gradient
+
+#### Scenario: A gradient that is none
+- **WHEN** the agent adds a shape with a gradient of a kind that does not exist
+- **THEN** nothing changes, and the answer says which kinds there are

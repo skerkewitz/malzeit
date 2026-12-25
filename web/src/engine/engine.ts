@@ -4,7 +4,7 @@ import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./b
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, framesLeftOut, type ArrangeCommand } from "./arrange";
 import { createArrivals } from "./arrivals";
-import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
+import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyling, styleAfter, styledKind, type StyleChanges, type StyledKind } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
@@ -20,10 +20,15 @@ import type { Grid } from "./grid";
 import { FONTS_WAIT, fontsReady, onFontsReady, whenFontsReady } from "./fontsReady";
 import { Groups } from "./groups";
 import { createKeyboard } from "./keyboard";
+import { LASER_RED, OwnTrails, type TrailPiece } from "./laser";
 import { legendFor } from "./legend";
 import { forgetLayouts } from "./layoutCache";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
+import { createSearch, type BoardSearch } from "./boardSearch";
+import { createOverview, type Overview, type OverviewState } from "./overview";
+import { canRotate, rotate, type RotateCommand } from "./rotate";
+import { scale } from "./scale";
 import { place, placeOf, type Place, type PlaceField } from "./place";
 import { clampZoom, panBy, type ScreenPoint, toCanvas, toScreen, viewUnderFingers, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
@@ -42,31 +47,34 @@ import { shapeTextLayout } from "./shapes";
 import { MIN_STROKE_TARGET, snapBoxes } from "./snap";
 import type { LayoutGrid } from "./layoutGrid";
 import { DEFAULT_STYLE, headsFor, newTextOn, type ConnectorStyle, type Style } from "./style";
-import { fontFor, type Measure } from "./text";
+import { faceOf, fontFor, measureIn, type Measure } from "./text";
 import { blockHeight } from "./textLayout";
 import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
 import { NoteTool } from "./tools/note";
+import { HighlighterTool } from "./tools/highlighter";
+import { LaserTool } from "./tools/laser";
 import { PenTool } from "./tools/pen";
 import { CLICK_DISTANCE, SelectTool } from "./tools/select";
 import { ShapeTool, stuckAsDrawn } from "./tools/shape";
 import { ConnectorWriter } from "./tools/connectorText";
 import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
-import { bounds, boundsOf, transform, translation, type Box } from "./transform";
+import { bounds, boundsOf, ownBox, transform, translation, type Box } from "./transform";
 import { resolvedText, type TextConflict } from "./tools/textWatch";
 import { drawBoardPicture, type BoardPicture } from "./boardPicture";
+import { opacitiesOf } from "./fades";
 import { drawPng, toSvg, type Ascent, type Background, type Shown } from "./export";
 import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
 import { givingUp, shownHints, type KeyHint, type ShownHint } from "./tools/keyHints";
-import { heldBy, NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, View } from "./types";
+import { heldBy, NONE_HELD, type Held, type Point, type CornerTarget, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
+import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, Gradient, MermaidObject, LineEnds, OutlineStyle, PaletteEntry, ShadowLook, ShapeEntry, ShapeObject, TextFont, TextPlace, TextWeight, View } from "./types";
 
-/** What the tools that make objects with text make. */
-const MAKES: Partial<Record<ToolName, BoardObject["type"]>> = { text: "text", note: "note", shape: "shape", line: "connector", arrow: "connector" };
+/** What the tools make that keep some of their style apart: those of objects with text, and the highlighter. */
+const MAKES: Partial<Record<ToolName, StyledKind>> = { highlighter: "highlight", text: "text", note: "note", shape: "shape", line: "connector", arrow: "connector" };
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -77,12 +85,18 @@ export interface EngineState {
   tool: ToolName;
   color: string;
   width: number;
+  /** The colour and width of the highlighter. */
+  highlightColor: string;
+  highlightWidth: number;
   /** The size of new texts, and of the text in new shapes and on new connectors. */
   textSize: number;
   shapeTextSize: number;
   connectorTextSize: number;
   /** The font of whatever is new and can hold text. */
   font: TextFont;
+  /** The weight and the letter spacing of new texts and of the text in new shapes. */
+  weight: TextWeight | "regular";
+  letterSpacing: number;
   /** The colour of new notes, and of the note that is open. */
   noteColor: string;
   /** Whether new notes, and the note that is open, read their text as Markdown. */
@@ -91,7 +105,13 @@ export interface EngineState {
   textMarkdown: boolean;
   /** The fill of new shapes, null for none; their outline style; the kind the shape tool draws. */
   fill: string | null;
+  /** How that fill goes on when it is a gradient, null for a plain one. */
+  gradient: Gradient | null;
   outline: OutlineStyle;
+  /** The shadow of new shapes, null for none. */
+  shadow: ShadowLook | null;
+  /** The ends of new arcs and connectors. */
+  ends: LineEnds;
   shapeKind: ShapeEntry;
   /** The heads, dash and route of new connectors. */
   connector: ConnectorStyle;
@@ -114,11 +134,11 @@ export interface EngineState {
    * shape (inspector spec). */
   /** `locked`: the selection is locked; `groupable`: it is more than one object or group;
    * `grouped`: it holds a group (arranging spec). `alignable`: how many objects and groups in
-   * it align and distribute can move (layout spec). */
+   * it align and distribute can move (layout spec). `rotatable`: all of it can turn (move-and-resize spec). */
   /** `onlyFrames`: it is nothing but frames, which Ungroup removes. `contents`: deleting it also
    * deletes objects in its frames that are not selected. `partOfGroup`: locking it locks more than it, the
    * rest of a group. */
-  selection: { count: number; onlyNotes: boolean; onlyFrames: boolean; contents: boolean; partOfGroup: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean; alignable: number };
+  selection: { count: number; onlyNotes: boolean; onlyFrames: boolean; contents: boolean; partOfGroup: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean; alignable: number; rotatable: boolean };
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
   diagram: { id: string; source: string; look: Look; error: string | null } | null;
@@ -142,10 +162,10 @@ export interface EngineState {
   connecting: Point | null;
 }
 
-/** What Ctrl+click acts on under the pointer, a link or a box of a checklist, and where it is in
- * the page. */
+/** What a click with a key acts on under the pointer, a link, a box of a checklist or a corner of a polygon, and where it
+ * is in the page. */
 export interface TargetHover {
-  target: TextTarget;
+  target: TextTarget | CornerTarget;
   rect: Box;
 }
 
@@ -263,6 +283,9 @@ export interface Engine {
   /** Moves or scales the objects `ids` as a whole, as a drag does, so that `field` of their place becomes
    * `value`, as one change; ends cropping first. */
   setPlace(ids: string[], field: PlaceField, value: number): void;
+  /** The opacity of each group and single object that the objects `ids` are, from 0 to 1; none for frames
+   * (object-opacity spec). */
+  opacitiesOf(ids: string[]): number[];
   /** What the objects `ids` are, as EngineState says it of the selection. */
   describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image" | "frame">;
   /** The formatted text of the object `id` in its place, in canvas units; null while its text
@@ -280,6 +303,14 @@ export interface Engine {
   /** Aligns or distributes the objects `ids` as one change, or the selection without them
    * (layout spec). */
   align(command: AlignCommand, ids?: string[]): void;
+  /** Rotates the objects `ids`, or the selection without them, as a whole by a quarter turn, as one change
+   * (move-and-resize spec, "Rotate by 90 degrees"); ends cropping first. */
+  rotate(command: RotateCommand, ids?: string[]): void;
+  /** Makes the objects `ids` `by` times as large about their middle, as a picture: with their line widths, text sizes and
+   * corners, as one change (move-and-resize spec, "Scale by a percentage"); ends cropping first. */
+  scale(ids: string[], by: number): void;
+  /** Shows that without changing anything, also while the board changes; null ends it. */
+  previewScale(ids: string[], by: number | null): void;
   /** Adds copies of the objects `ids` to the right of them as one change and selects only the
    * copies, with Select, as Ctrl+D does for the selection (clipboard spec, "Duplicate"). */
   duplicate(ids: string[]): void;
@@ -342,6 +373,15 @@ export interface Engine {
   /** Shows all objects, centred, at the zoom that fits them but not above 100%; an empty board
    * at 100% from the origin (board-files spec, "The view after opening"). */
   showAll(): void;
+  /** Shows the selected objects, centred, at the zoom that fits them but not above 200%; nothing without a
+   * selection (canvas-navigation spec, "Show the selection"). */
+  showSelection(): void;
+  /** The search on the board (board-search spec). */
+  readonly search: BoardSearch;
+  /** Shows the overview map in `container`, until the returned function is called (overview-map spec). */
+  showOverview(container: HTMLElement): () => void;
+  /** What the overview map shows, or null while there is none; for the browser tests. */
+  overviewState(): OverviewState | null;
   /** The pixels of the board as the screen shows it, `reach` on each side of the one at (x, y) in the
    * window, without the selection and what else lies over the objects; null outside the board. */
   pixelsAt(x: number, y: number, reach: number): ImageData | null;
@@ -403,6 +443,14 @@ export interface Engine {
   progress(): Progress;
   /** Draws the others in the room: their work in progress on the board, and their pointers. */
   setOthers(others: Other[]): void;
+  /** What was added to the user's trails of the laser pointer since the last call, for the others in the room. */
+  takeTrails(): TrailPiece[];
+  /** Shows what a message of the person `id` says of their trails, as `takeTrails` gave it there. */
+  receiveTrails(id: string, pieces: unknown): void;
+  /** Sets the colour of the user's own trails, that of their pointer in the room, or null for the one without a room. */
+  setLaserColor(color: string | null): void;
+  /** Goes from the laser pointer back to panning in Zen Mode; false when it is not on there. */
+  endLaser(): boolean;
   /** Where the pointer is on the board, or null while it is not over the board. */
   pointerPosition(): { x: number; y: number } | null;
   /** The part of the board the canvas shows. */
@@ -412,6 +460,9 @@ export interface Engine {
   /** Calls `listener` when the user pans or zooms; not for setView, showAll or showArea.
    * Returns a function to stop. */
   onUserView(listener: () => void): () => void;
+  /** Calls `listener` when Escape was pressed and nothing on the board was left to end: no drag, no selection,
+   * and Select is active (giving-up spec, "The order in which things end"). Returns a function to stop. */
+  onNothingToEnd(listener: () => void): () => void;
   /** Calls `listener` with a diagram's id when its editor should open: after inserting, and on
    * a double-click with the place of it, in pixels from the board's corner. Returns a function
    * to stop. */
@@ -478,8 +529,15 @@ export interface Engine {
   destroy(): void;
 }
 
-/** The space left around the objects by showAll(), in screen pixels. */
+/** The space left around the objects by showAll(), and beside them by showSelection(), in screen pixels. */
 export const SHOW_ALL_MARGIN = 40;
+/** The size of the letters in a diagram as Mermaid draws it. */
+const DIAGRAM_TEXT = 16;
+
+/** The space above and below the selection that showSelection() leaves, in screen pixels, for the toolbar and the quick bar
+ * with the connect dots, and the largest zoom it takes. */
+const SHOW_SELECTION_MARGIN = 140;
+const SHOW_SELECTION_ZOOM = 2;
 
 type Gesture =
   | { kind: "none" }
@@ -487,6 +545,8 @@ type Gesture =
   | { kind: "tool"; pointerId: number; x: number; y: number }
   /** `link`: the link its press opens if it stays a click, and where that was. */
   | { kind: "pan"; pointerId: number; lastX: number; lastY: number; link?: { href: string; at: ScreenPoint } | undefined }
+  /** A drag of the view on the overview map. */
+  | { kind: "overview"; pointerId: number }
   | FingerGesture;
 
 /** What Escape goes back to when it gives up a drag. */
@@ -544,22 +604,34 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const conflictListeners = new Set<(conflict: TextConflict) => void>();
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
+  const nothingToEndListeners = new Set<() => void>();
   let gesture: Gesture = { kind: "none" };
   let press: Press = { at: [0, 0], moved: false, selection: null, live: [], view: null };
   /** Whether the board is only looked at (setViewOnly). */
   let viewOnly = false;
   /** Whether Ctrl+click opens links while it is. */
   let linksOpen = false;
+  /** Whether the laser pointer is on in Zen Mode, where a drag then draws its trail in place of panning. `tool` is then
+   * the laser, while `toolName` stays the one that is active after leaving. */
+  const lasing = (): boolean => viewOnly && linksOpen && tool === tools.laser;
+  const trails = new OwnTrails();
+  let laserColor = LASER_RED;
   /** Whether the last press on the canvas was a finger's; a double click does not say what made it. */
   let byFinger = false;
   /** Where the pointer is over the canvas, in screen pixels, or null when it is elsewhere. */
   let pointer: [number, number] | null = null;
   // One context for measuring text, shared by hit testing and the text field.
   const measureCtx = document.createElement("canvas").getContext("2d")!;
+  /** The room between letters set there. */
+  let measureRoom = 0;
   const measure: Measure = (line, size, style) => {
     const font = fontFor(size, style);
     if (measureCtx.font !== font) measureCtx.font = font;
-    return measureCtx.measureText(line).width;
+    const room = (style?.spacing ?? 0) * size;
+    if (room !== measureRoom) measureCtx.letterSpacing = `${(measureRoom = room)}px`;
+    const { width } = measureCtx.measureText(line);
+    // The browser counts the room after the last letter too.
+    return room && line ? width - room : width;
   };
   const layers = createLayers(container, {
     board,
@@ -572,8 +644,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     keepFirst: () => keepFirst,
     diagram: (o) => diagrams.look(o),
     picture: (o) => images.look(o),
+    trails,
+    laserColor: () => laserColor,
+    marks: (ctx) => search.draw(ctx),
   });
-  const { canvas, size, visibleArea, sceneChanged, liveChanged } = layers;
+  const { canvas, size, visibleArea, liveChanged } = layers;
+
+  /** The overview map while it shows. */
+  let overview: Overview | null = null;
+
+  /** The objects changed, or how they look. */
+  function sceneChanged(): void {
+    layers.sceneChanged();
+    overview?.changed();
+  }
 
   // How far the canvas puts the alphabetic baseline below the top it draws text from, so that
   // SVG text, which is placed by its baseline, lines up with the board.
@@ -730,6 +814,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     select: new SelectTool(context, false),
     lasso: new SelectTool(context, true),
     pen: new PenTool(context),
+    highlighter: new HighlighterTool(context),
     line: new ShapeTool(context, "line"),
     shape: new ShapeTool(context, "shape"),
     arrow: new ShapeTool(context, "arrow"),
@@ -737,6 +822,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     note: noteTool,
     frame: new ShapeTool(context, "frame"),
     eraser: new EraserTool(context),
+    laser: new LaserTool(context, trails, () => laserColor),
   };
   let toolName: ToolName = "pen";
   let tool: Tool = tools.pen;
@@ -802,7 +888,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function dragAgain(): void {
     if (gesture.kind !== "tool" || !tool.readsKeys) return;
     const [x, y] = toCanvas(view, gesture.x, gesture.y);
-    tool.move([{ x, y }], { shiftKey: held.shift, ctrlKey: held.ctrl, metaKey: false });
+    tool.move([{ x, y }], { shiftKey: held.shift, ctrlKey: held.ctrl, metaKey: false, altKey: held.alt === true });
   }
 
   /** The keys that change what is going on now. A press that has not moved is not a drag yet: a click would
@@ -810,7 +896,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function keyHints(): readonly KeyHint[] {
     const own = tool.hints?.() ?? [];
     if (viewOnly || !press.moved) return own;
-    if (gesture.kind === "pan") return givingUp(own.filter((hint) => hint.keys.includes("escape")));
+    if (gesture.kind === "pan" || gesture.kind === "overview") return givingUp(own.filter((hint) => hint.keys.includes("escape")));
     return gesture.kind === "tool" && (tool.givesUp?.() ?? true) ? givingUp(own) : own;
   }
 
@@ -834,14 +920,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tellHints();
     if (gesture.kind === "pan") canvas.style.cursor = "grabbing";
     else if (gesture.kind === "none" && pointer && linkToOpen(pointer, held)) canvas.style.cursor = "pointer";
-    else if ((keyboard.space() || viewOnly) && gesture.kind === "none") canvas.style.cursor = "grab";
+    else if ((keyboard.space() || (viewOnly && !lasing())) && gesture.kind === "none") canvas.style.cursor = "grab";
     else canvas.style.cursor = tool.cursor;
   }
 
   function state(): EngineState {
-    const { color, width, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font } = style;
+    const { color, width, highlightColor, highlightWidth, noteColor, noteMarkdown, textMarkdown, fill, gradient, outline, shadow, ends, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font, weight, letterSpacing } = style;
     return {
       font,
+      weight,
+      letterSpacing,
       textSize,
       shapeTextSize,
       connectorTextSize,
@@ -850,11 +938,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       tool: toolName,
       color,
       width,
+      highlightColor,
+      highlightWidth,
       noteColor,
       noteMarkdown,
       textMarkdown,
       fill,
+      gradient,
       outline,
+      shadow,
+      ends,
       shapeKind,
       snapToObjects,
       keepFirst,
@@ -886,11 +979,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         onlyFrames: selected.length > 0 && selected.every(isFrame),
         contents: beyond(deletedWith(board.objects, ids, groups)).length > 0,
         partOfGroup: selected.some((o) => beyond(groups.unit(o.id)).length > 0),
-        strokes: selected.some((o) => o.type === "stroke"),
+        strokes: selected.some((o) => o.type === "stroke" && !o.highlight),
         locked: selected.some((o) => groups.locked(o.id)),
         groupable: units.length > 1,
         grouped: units.some((u) => u.size > 1),
         alignable: alignable(board.objects, groups, ids).length,
+        rotatable: canRotate(board.objects, ids),
       },
       diagram: only?.type === "mermaid" ? diagrams.info(only) : null,
       diagramLook: otherLooks.length ? "mixed" : look,
@@ -1012,13 +1106,23 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // Someone locked a part of the selection: the rest stays selected.
     const free = new Groups(board.objects).free(selection);
     if (free.size > 0) for (const id of selection) if (!free.has(id)) selection.delete(id);
+    if (scaling) showScaling();
     sceneChanged();
     liveChanged();
     emitState();
+    search.boardChanged();
   }
 
   function selectedObjects(): BoardObject[] {
     return board.objects.filter((o) => selection.has(o.id));
+  }
+
+  function select(ids: string[]): void {
+    if (gesture.kind !== "none") return;
+    setTool("select");
+    selection.clear();
+    for (const id of ids) if (objectById(id)) selection.add(id);
+    context.selectionChanged();
   }
 
   function clearSelection(): void {
@@ -1065,9 +1169,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const free = new Groups(board.objects).free(wanted);
     const made = MAKES[toolName];
     // What the pick is for: the objects that take it, or without any what the tool makes.
-    const of = new Set<BoardObject["type"]>(wanted.size ? board.objects.filter((o) => free.has(o.id)).map((o) => o.type) : made ? [made] : []);
+    const of = new Set<StyledKind>(wanted.size ? board.objects.filter((o) => free.has(o.id)).map(styledKind) : made ? [made] : []);
     run(restyle(board.objects, wanted, changes, measure));
-    const next = styleAfter(style, changes, of);
+    const next = styleAfter(style, changes, of, board.objects.find((o): o is ShapeObject => o.type === "shape" && free.has(o.id)));
     // The colour, the Markdown switch and the font reach the open note also when new notes have them
     // already: the note may be another one.
     if (next === style && !(of.has("note") && (changes.noteColor !== undefined || changes.markdown !== undefined || changes.font !== undefined))) return;
@@ -1122,6 +1226,46 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // Other objects than the selection, of a pinned bar, were not picked one by one.
     const selected = wanted.size === selection.size && [...wanted].every((id) => selection.has(id));
     run(align(command, board.objects, wanted, measure, keepFirst && selected ? selection.first : null));
+  }
+
+  function rotateObjects(command: RotateCommand, ids?: string[]): void {
+    if (gesture.kind !== "none") return;
+    endCrop();
+    run(rotate(command, board.objects, ids ? new Set(ids) : selection, measure));
+  }
+
+  function scaleObjects(ids: string[], by: number): void {
+    previewScale(ids, null);
+    if (gesture.kind !== "none") return;
+    endCrop();
+    endNudge();
+    run(scale(board.objects, new Set(ids), by, measure));
+  }
+
+  /** What previewScale shows. */
+  let scaling: { ids: Set<string>; by: number } | null = null;
+
+  function previewScale(ids: string[], by: number | null): void {
+    if (by === null && !scaling) return;
+    scaling = by === null ? null : { ids: new Set(ids), by };
+    showScaling();
+    emitState();
+  }
+
+  function showScaling(): void {
+    const op = scaling && scale(board.objects, scaling.ids, scaling.by, measure);
+    if (op?.kind !== "update") {
+      layers.showAs(null);
+      return;
+    }
+    const after = new Map(op.items.map((item) => [item.after.id, item.after] as [string, BoardObject]));
+    const sticks = (o: BoardObject) => o.type === "connector" && [o.start, o.end].some((end) => end && after.has(end.id));
+    // A connector that sticks to one of them follows. It is a copy, as how a connector is drawn is kept with the object.
+    const shown = board.objects.map((o) => after.get(o.id) ?? (sticks(o) ? { ...o } : o));
+    const other = shown.map((o, i) => o !== board.objects[i]);
+    derive(shown);
+    const looks = new Map(shown.filter((_, i) => other[i]).map((o) => [o.id, o] as [string, BoardObject]));
+    layers.showAs((o) => looks.get(o.id) ?? o, looks.keys());
   }
 
   function setSnapToObjects(on: boolean): void {
@@ -1259,6 +1403,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     sceneChanged();
     liveChanged();
     emitState();
+    search.boardChanged();
   }
 
   /** Records `change` as a part of `step`, recorded earlier. */
@@ -1423,9 +1568,86 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       setView({ x: 0, y: 0, zoom: 1 });
       return;
     }
-    const fit = (room: number, size: number) => (size > 0 ? (room - 2 * SHOW_ALL_MARGIN) / size : Infinity);
-    const zoom = clampZoom(Math.min(1, fit(size.width, box.w), fit(size.height, box.h)));
-    setView({ x: box.x + box.w / 2 - size.width / 2 / zoom, y: box.y + box.h / 2 - size.height / 2 / zoom, zoom });
+    showBox(box, 1, SHOW_ALL_MARGIN);
+  }
+
+  /** Shows all of `box`, centred, at the zoom that fits it with `margin` above and below, and `most` at most. */
+  function showBox(box: Box, most: number, margin: number): void {
+    const fit = (room: number, size: number, margin: number) => (size > 0 ? (room - 2 * margin) / size : Infinity);
+    const zoom = clampZoom(Math.min(most, fit(size.width, box.w, SHOW_ALL_MARGIN), fit(size.height, box.h, margin)));
+    setView(viewAround(box.x + box.w / 2, box.y + box.h / 2, zoom));
+  }
+
+  /** The view at `zoom` with the canvas point (x, y) in the middle. */
+  function viewAround(x: number, y: number, zoom: number): View {
+    return { x: x - size.width / 2 / zoom, y: y - size.height / 2 / zoom, zoom };
+  }
+
+  function showSelection(): void {
+    const box = boundsOf(selectedObjects(), measure);
+    // In a low window the selection comes before the space around it.
+    if (box) showBox(box, SHOW_SELECTION_ZOOM, Math.min(SHOW_SELECTION_MARGIN, size.height / 4));
+  }
+
+  const search = createSearch({
+    board,
+    measure,
+    view: () => view,
+    size,
+    goTo(next) {
+      if (next !== view) setView(next, true);
+      else for (const listener of userViewListeners) listener();
+    },
+    diagramText(o) {
+      const shown = o.type === "mermaid" ? diagrams.drawingOf(o) : null;
+      return shown && (DIAGRAM_TEXT * shown.box.w) / shown.drawing.width;
+    },
+    liveChanged,
+    select,
+    viewOnly: () => viewOnly,
+  });
+
+  function showOverview(container: HTMLElement): () => void {
+    const shown = createOverview(container, {
+      objects: () => board.objects,
+      measure,
+      view: () => view,
+      size,
+      diagram: diagrams.look,
+      picture: images.look,
+      dragging,
+      begin(pointerId, at) {
+        if (gesture.kind !== "none") return false;
+        gesture = { kind: "overview", pointerId };
+        pressedAt(at);
+        return true;
+      },
+      going: () => gesture.kind === "overview",
+      moved(at) {
+        noteMoved(at);
+        return press.moved;
+      },
+      goTo: (x, y) => setView(viewAround(x, y, view.zoom), true),
+      end() {
+        gesture = { kind: "none" };
+        dragEnded();
+      },
+    });
+    overview = shown;
+    const stop = layers.onDrawn(shown.viewChanged);
+    return () => {
+      stop();
+      shown.destroy();
+      if (overview === shown) overview = null;
+    };
+  }
+
+  /** After every drag: a frame, also when it changed nothing at its end, so that controls that step aside during
+   * a drag come back (onDrawn), and what waited for its end. */
+  function dragEnded(): void {
+    hoverAgain();
+    liveChanged();
+    arrivals.dragEnded();
   }
 
   /** Shows the whole board unless `box` is in view, within the margin that leaves, where the
@@ -1460,7 +1682,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function setView(next: View, byUser = false): void {
     if (byUser && gesture.kind !== "none") press.view ??= view;
     view = next;
-    sceneChanged();
+    // The overview map moves its rectangle alone.
+    layers.sceneChanged();
     liveChanged();
     tool.viewChanged?.();
     for (const listener of viewListeners) listener(view);
@@ -1508,10 +1731,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (press.view) setView(press.view, true);
     // The next press is the first of a double-click.
     pressed = [null, null];
-    hoverAgain();
-    // As after every drag (onPointerUp).
-    liveChanged();
-    arrivals.dragEnded();
+    dragEnded();
     return true;
   }
 
@@ -1551,7 +1771,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (gesture.at.size > 0) return fingersFromHere(gesture);
     gesture = { kind: "none" };
     settle();
-    // As after every drag (onPointerUp).
+    // As after every drag (dragEnded).
     liveChanged();
     arrivals.dragEnded();
   }
@@ -1569,7 +1789,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     }
     if (gesture.kind !== "none") return;
     context.targetHovered(null);
-    const pan = e.button === 1 || (e.button === 0 && (keyboard.space() || viewOnly));
+    const pan = e.button === 1 || (e.button === 0 && (keyboard.space() || (viewOnly && !lasing()) || linkToOpen(screenPoint(e), heldBy(e)) !== null));
     if (!pan && e.button !== 0) return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
@@ -1601,7 +1821,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     pointer = screenPoint(e);
     held = heldBy(e);
     if (gesture.kind === "none") hoverAgain();
-    if (gesture.kind === "none" || gesture.kind === "fingers" || e.pointerId !== gesture.pointerId) return;
+    if (gesture.kind === "none" || gesture.kind === "fingers" || gesture.kind === "overview" || e.pointerId !== gesture.pointerId) return;
     if (gesture.kind === "pan") {
       const [sx, sy] = screenPoint(e);
       if (gesture.link) {
@@ -1630,7 +1850,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // On Linux, releasing the middle button pastes the primary selection: a pan would drop the
     // text selected last onto the board. Text fields are not the canvas and still take it.
     if (e.button === 1) e.preventDefault();
-    if (gesture.kind === "none" || gesture.kind === "fingers" || e.pointerId !== gesture.pointerId) return;
+    if (gesture.kind === "none" || gesture.kind === "fingers" || gesture.kind === "overview" || e.pointerId !== gesture.pointerId) return;
     const ended = gesture;
     gesture = { kind: "none" };
     if (ended.kind === "tool") {
@@ -1638,11 +1858,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       else tool.up(canvasPoint(e), e);
       settle();
     } else if (ended.link && e.type === "pointerup") context.openLink(ended.link.href);
-    hoverAgain();
-    // A frame after every drag, also a pan that changed nothing at its end, so that controls
-    // that step aside during a drag come back (onDrawn).
-    liveChanged();
-    arrivals.dragEnded();
+    dragEnded();
   }
 
   function onWheel(e: WheelEvent): void {
@@ -1698,16 +1914,18 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function setViewOnly(on: boolean, openLinks = false): void {
     linksOpen = openLinks;
     if (on === viewOnly) return;
-    if (on) {
-      if (gesture.kind === "tool") {
-        gesture = { kind: "none" };
-        tool.cancel();
-      }
+    if (gesture.kind === "tool") {
+      gesture = { kind: "none" };
+      tool.cancel();
+    }
+    if (!on) tool = tools[toolName];
+    else {
       endCrop();
       tool.finish?.();
       tool.leave?.();
       endEdit();
       endOffer();
+      search.close();
       clearSelection();
       context.targetHovered(null);
       settle();
@@ -1718,12 +1936,21 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (gesture.kind === "none") arrivals.dragEnded();
   }
 
+  /** Switches the laser pointer in Zen Mode; the tool that was active before is so again after leaving. */
+  function setLasing(on: boolean): boolean {
+    if (!viewOnly || !linksOpen || gesture.kind !== "none" || on === lasing()) return false;
+    // Select does nothing here: a press pans.
+    tool = on ? tools.laser : tools[toolName === "laser" ? "select" : toolName];
+    updateCursor();
+    return true;
+  }
+
   const keyboard = createKeyboard({
     tool: () => tool,
     viewOnly: () => viewOnly,
     dragging: () => gesture.kind !== "none",
     heldChanged(now) {
-      const same = now.shift === held.shift && now.ctrl === held.ctrl;
+      const same = now.shift === held.shift && now.ctrl === held.ctrl && !!now.alt === !!held.alt;
       held = now;
       // A key held down repeats.
       if (!same) dragAgain();
@@ -1743,14 +1970,25 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       duplicate: () => clipboard.duplicate([...selection]),
       arrange: arrangeObjects,
       align: alignObjects,
+      rotate: rotateObjects,
       insertDiagram: () => void insertDiagram(),
       toggleGrid: () => setGrid({ on: !board.grid().on }),
       toggleKeepTool: () => setKeepTool(!keepTool),
+      toggleLaser: () => setLasing(!lasing()),
       openSelected,
+      backToSelect() {
+        if (toolName === "select") return false;
+        setTool("select");
+        return true;
+      },
+      nothingToEnd() {
+        for (const listener of nothingToEndListeners) listener();
+      },
       offering: () => offeredArrow !== null,
       writeOffered,
       endOffer,
       endCrop,
+      endSearch: search.end,
       nudge,
       endNudge,
       giveUpDrag,
@@ -1807,7 +2045,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     applyStyle,
     copyStyle(ids) {
       const wanted = new Set(ids);
-      const next = styleOf(board.objects.filter((o) => wanted.has(o.id)));
+      const next = styleOf(board.objects.filter((o) => wanted.has(o.id)), opacitiesOf(board.objects, wanted));
       if (!next) return false;
       copiedStyle = next;
       emitState();
@@ -1820,7 +2058,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (copiedStyle) void giveStyle(ids, copiedStyle, only);
     },
     previewStyle(changes, ids) {
-      layers.showAs(changes && ((o) => restyledObject(o, changes)), ids ?? (selection.size ? selection : editing));
+      const wanted = ids ?? (selection.size ? selection : editing);
+      layers.showAs(changes && restyling(board.objects, new Set(wanted), changes, measure), wanted);
       // The controls show the style the objects have now.
       emitState();
     },
@@ -1879,6 +2118,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       record(op);
     },
     showAll,
+    showSelection,
+    search,
+    showOverview,
+    overviewState: () => overview?.state() ?? null,
     pixelsAt: layers.pixelsAt,
     getView() {
       return { ...view };
@@ -1905,6 +2148,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const title = objects.some((o) => isFrame(o) && o.y === box.y && !inner.has(o.id)) ? TITLE_HEIGHT : 0;
       return { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom - title, w: box.w * view.zoom, h: box.h * view.zoom + title };
     },
+    opacitiesOf: (ids) => opacitiesOf(board.objects, new Set(ids)),
     placeOf: (ids) => placeOf(layers.current(), new Set(ids), measure),
     setPlace(ids, field, value) {
       endCrop();
@@ -1928,16 +2172,20 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const o = objectById(id);
       if (o?.type !== "text" && o?.type !== "note" && o?.type !== "shape") return null;
       const formatted = definitionOf(o).formatted?.(o, measure)[0]?.layout;
-      if (o.type === "text") return { size: o.size, w: bounds(o, measure).w, h: bounds(o, measure).h };
+      if (o.type === "text") return { size: o.size, w: ownBox(o, measure).w, h: ownBox(o, measure).h };
       if (formatted) return { size: formatted.size, w: formatted.width, h: formatted.height };
       const { size, lines } = o.type === "note" ? noteLayout(o, measure) : shapeTextLayout(o, measure);
-      return { size, w: Math.max(...lines.map((line) => measure(line, size, { family: o.font }))), h: blockHeight(lines.length, size) };
+      const inIt = measureIn(measure, faceOf(o, o.text ?? ""));
+      return { size, w: Math.max(...lines.map((line) => inIt(line, size))), h: blockHeight(lines.length, size) };
     },
     deleteObjects(ids) {
       run(remove(board.objects, new Set(ids)));
     },
     arrange: arrangeObjects,
     align: alignObjects,
+    rotate: rotateObjects,
+    scale: scaleObjects,
+    previewScale,
     duplicate: clipboard.duplicate,
     copyObjects: clipboard.copyObjects,
     writeText(id, place) {
@@ -1953,13 +2201,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     writeOffered() {
       writeOffered();
     },
-    select(ids) {
-      if (gesture.kind !== "none") return;
-      setTool("select");
-      selection.clear();
-      for (const id of ids) if (objectById(id)) selection.add(id);
-      context.selectionChanged();
-    },
+    select,
     hasConnected: (ids) => connectedCheck.adds(ids),
     selectConnected,
     writing() {
@@ -2063,6 +2305,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       };
     },
     setOthers: layers.setOthers,
+    takeTrails: () => trails.take(performance.now()),
+    receiveTrails: layers.receiveTrails,
+    setLaserColor(color) {
+      laserColor = color ?? LASER_RED;
+      liveChanged();
+      updateCursor();
+    },
+    endLaser: () => setLasing(false),
     pointerPosition() {
       if (!pointer) return null;
       const [x, y] = toCanvas(view, ...pointer);
@@ -2072,11 +2322,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     showArea(area) {
       if (![area.x, area.y, area.w, area.h].every(Number.isFinite) || area.w <= 0 || area.h <= 0 || size.width <= 0 || size.height <= 0) return;
       const zoom = clampZoom(Math.min(size.width / area.w, size.height / area.h));
-      setView({ x: area.x + area.w / 2 - size.width / 2 / zoom, y: area.y + area.h / 2 - size.height / 2 / zoom, zoom });
+      setView(viewAround(area.x + area.w / 2, area.y + area.h / 2, zoom));
     },
     onUserView(listener) {
       userViewListeners.add(listener);
       return () => userViewListeners.delete(listener);
+    },
+    onNothingToEnd(listener) {
+      nothingToEndListeners.add(listener);
+      return () => nothingToEndListeners.delete(listener);
     },
     onOpenDiagramEditor(listener) {
       editorListeners.add(listener);
@@ -2136,6 +2390,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       hintListeners.clear();
       changeListeners.clear();
       userViewListeners.clear();
+      nothingToEndListeners.clear();
       images.destroy();
     },
   };

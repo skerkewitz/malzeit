@@ -74,7 +74,7 @@ test("Escape while the view is moved: the hint bar names it, also with a polygon
   }
 });
 
-test("Move and resize: Ctrl while a rectangle moves, Shift and Ctrl while it is resized", async ({ board, page }) => {
+test("Move and resize: Ctrl while a rectangle moves, Shift, Alt and Ctrl while it is resized", async ({ board, page }) => {
   await board.press("r");
   await board.drag([[200, 200], [300, 300]]);
   await board.drag([[500, 500], [600, 600]]);
@@ -84,14 +84,14 @@ test("Move and resize: Ctrl while a rectangle moves, Shift and Ctrl while it is 
   await release(board);
   const { x2, y2 } = (await board.selectionBox())!;
   await hold(board, [x2 - 4, y2 - 4], [x2 + 30, y2 + 40]);
-  await expect(line(page)).toHaveText("Shift keep the proportions Ctrl snap to nothing Esc give up");
+  await expect(line(page)).toHaveText("Shift keep the proportions Alt scale as a picture Ctrl snap to nothing Esc give up");
   await release(board);
 });
 
 test("The keys of a polygon: they come with the corners and go when it is given up", async ({ board, page }) => {
   await board.chooseShape("Polygon");
   await board.click(300, 500);
-  await expect(line(page)).toHaveText("Shift steps of 45° Ctrl snap to nothing Backspace Ctrl+Z take back a corner Esc give up");
+  await expect(line(page)).toHaveText("Shift steps of 45° Alt smooth corner Ctrl snap to nothing Backspace Ctrl+Z take back a corner Esc give up");
   await board.click(400, 300);
   await board.click(500, 500);
   await expect(line(page)).toContainText("Enter Double-click finish");

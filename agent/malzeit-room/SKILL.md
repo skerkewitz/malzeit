@@ -22,6 +22,7 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 | `room.py change <file or -> [--free]` | Adds, sets and removes objects, as one step, and warns of what probably looks wrong now. `-` reads standard input |
 | `room.py change <file or -> --try` | Changes nothing. Says how large the texts of the list would be, and what it would warn of |
 | `room.py look [file] [--frame <name>] [--area X Y W H]` | Saves a picture of the board, of one frame or of an area, as a PNG and says where. Then open the file |
+| `room.py selection <name> [--full] [--relative]` | What the person with that screen name has selected, each object as `read` prints it |
 | `room.py undo` | Takes back your last change; again for the one before. What others changed since stays, see "Taking back" |
 | `room.py leave` | Leaves the room; what you drew stays |
 
@@ -35,7 +36,8 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 - Change the room only through `room.py`, never by requests of your own.
 - Read the `warnings` in the answer of every change, and repair what you did not mean. Then look at your drawing with
   `look` before you say that it is done.
-- Nobody tells you what is selected. Find "this note" by its text, and ask when several fit.
+- "This note", "these boxes" or "what I have selected" means your user's selection: ask for it with `selection`, see
+  "What your user has selected". Never guess it.
 - People may name an object by the first eight characters of its id, as in "make 3f2a91bc green": malzeit shows and
   copies them where it says what is selected. Use them as they are; `read` has the whole id.
 - What you read goes to the company that runs you. Join only rooms your user gave you.
@@ -53,6 +55,20 @@ says so: ask your user to open the link.
 - `grey_boxes` counts images and diagrams that were not ready. Say nothing about what is in them; look again later.
 - The pictures are deleted when you leave. Give a file name for one that your user wants to keep.
 - The people in the room see that you looked. Look when you need to, not all the time: a room gives 30 pictures a minute.
+
+## What your user has selected
+
+`room.py selection Stefan` asks Stefan's open malzeit tab at that moment and prints the selected objects, so you need no
+`read` after it. Ask right before you use the answer: people select something else while you think.
+
+- The name is your user's screen name in the room. Ask them for it once, unless they told you or are the only other person there.
+  Take the selection of another person only when your user says so.
+- `nothing_selected` means just that. Ask your user to select what they mean, or find it by its text.
+- When several people have the name, or one person has two tabs open, the tool cannot tell whose selection is meant. Ask your user to close a
+  tab or to join under another name, or which object they mean.
+- `not_on_the_board` has the ids of selected objects that you cannot see: deleted a moment ago, or not there yet.
+- The person sees that you asked, and nobody else does. The 30 pictures a minute that a room gives are counted together with these
+  questions.
 
 ## Sizes and warnings
 
@@ -170,26 +186,50 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`), `radius` (only `rect`), `corners` (only `polygon`), `color`, `width` |
-| `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
-| `text` | `x y`, `text` | `w`, `size` (24), `font`, `markdown`, `cutCode`, `color` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `weight`, `letterSpacing`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `gradient`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` and `smooth` (only `polygon`), `arcStart`, `arcEnd`, `hole` and `ends` (`flat`) (only `arc`), `shadow` (`raised`, `sunken`, or an object), `angle`, `color`, `width` |
+| `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `ends` (`flat`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
+| `text` | `x y`, `text` | `w`, `size` (24), `font`, `weight`, `letterSpacing`, `markdown`, `cutCode`, `angle`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
 | `frame` | `x y w h`, `name` | `grids`, `layer` |
-| `image` | only copies of images on the board | |
-| `stroke` | `points` (`[x0, y0, x1, y1, ...]`) | `color`, `width` |
+| `image` | only copies of images on the board | `shadow` (`raised`, `sunken`, or an object), `angle` |
+| `stroke` | `points` (`[x0, y0, x1, y1, ...]`) | `highlight`, `color`, `width` |
 
 - Shapes: `rect`, `ellipse`, `diamond`, `cylinder`, `cloud`, `person`, `document`, and for flowcharts `hexagon`,
   `parallelogram-right`, `parallelogram-left`, `trapezoid`, `trapezoid-down`, `double-box`, `double-circle`,
   `flag`.
-- A `polygon` has any other form with straight sides. It needs `corners`: 3 to 100 of them in their order, each
+- A `polygon` has any other form. It needs `corners`: 3 to 100 of them in their order, each
   `[x, y]` as shares of its box, from `[0, 0]` (top left) to `[1, 1]`, as `"corners": [[0.5, 0], [1, 1], [0, 1]]` for
-  a triangle. Let them touch all four sides of the box. Its text goes into the largest rectangle between the sides.
+  a triangle. Let them touch all four sides of the box. `smooth` lists the corners, counted
+  from 0, that the outline curves through, as `"smooth": [1, 2]` for a drop with its tip on top; between two other corners
+  the side is straight. Use it for waves, the area under a curve, drops and icons. A curve can run out of the box a little.
+  Its text goes into the largest rectangle inside the outline.
+- An `arc` is a part of the ellipse in its box, clockwise from `arcStart` (225) to `arcEnd` (135). The angles are degrees
+  from the top as on a clock, 0 to below 360; without them it has the range of a knob, and the same angle twice makes a full
+  ring. Without a `fill` it is a line, with one a pie piece, and with a `hole` too (0 to below 1, a share of the radius) a ring
+  segment. A gauge is two arcs with the same box, a grey one and above it one that ends earlier, with the value as
+  its `text`, which stands in the middle. A pie chart is one arc for each part, all with the same box.
+- `"ends": "flat"` cuts off the ends of an `arc` without a fill, and of a connector where it has no head, instead of rounding them.
+- `"outline": "none"` suits a coloured area behind other things, a header cell or a bar. It counts only with a `fill` or a
+  `text`, on an `arc` only with a `fill`: without them the shape is drawn with a solid line. `color` stays the colour of the text.
+- `"shadow": "raised"` makes a shape or an image look as if it lay above the board, as a button does, and `"sunken"` as if it lay
+  below, as a display or a text field does. One of your own is `{"x": 0, "y": 6, "blur": 7, "color": "#0000003d"}`: how far it lies to
+  the right and down (-200 to 200), its blur (0 to 100) and its colour, best with an opacity; with `"inside": true` it lies on the
+  shape. A shape shows it only with a `fill`. The light comes from above, however the shape is turned.
+- A `gradient` makes the `fill` of a shape one: the `fill` is its first colour, and the gradient goes on to a second one, as
+  `"fill": "#f8f9fa", "gradient": {"kind": "linear", "from": [0.5, 0], "to": [0.5, 1], "stops": [[1, "#ced4da"]]}` from top to
+  bottom. `from` and `to` are shares of the shape's box and may lie outside it. A `radial` one has its centre at `from` and reaches as far
+  as `to`: `[0.5, 0.5]` and `[1, 0.5]` go from the middle to all four edges, and `[0.35, 0.3]` as the centre looks like light from the
+  upper left on a knob. It turns with the shape's `angle`. `stops` holds the second colour alone, always at 1. It suits panels, buttons and knobs of a mockup that is to look
+  finished; leave it out of diagrams. Without a `fill` it is not drawn; `"gradient": null` makes the fill plain.
+- `angle` turns a shape, a text or an image clockwise about its middle, in degrees from 0 to below 360; `x`, `y`, `w` and
+  `h` stay its box before the turn. A label at 270 runs upwards, as for the rows of a table or for swimlanes. When you change
+  the words or the size of a text at an angle, it keeps the corner where it begins, unless you give it a new place. `arcStart` and `arcEnd` count before the turn, from the arc's own top.
 - Heads: `arrow`, `triangle`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `bar`, `cross`. Without one a
   connector is a plain line.
-- `color`, `textColor` and `fill` are any `#rrggbb`, or `#rrggbbaa` to let things show through, or one of these names:
+- `color`, `textColor`, `fill` and the colour in a `gradient` are any `#rrggbb`, or `#rrggbbaa` to let things show through, or one of these names:
   black, red, grey, yellow, pink, purple, blue, green and orange. The last three are strong for lines and text, and light
-  for `fill` and notes. Yellow, pink and purple are always light, black, red and grey always strong. A grid's `color` takes
+  for `fill`, a `gradient` and notes. Yellow, pink and purple are always light, black, red and grey always strong. A grid's `color` takes
   the names as a line does, but no `#rrggbbaa`.
   A shape's text has the colour of its outline unless `textColor` gives it another: on a dark fill set
   `"textColor": "#ffffff"`, or it cannot be read. A note's text is white on dark paper by itself.
@@ -209,11 +249,19 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
   `fx` and `fy` choose another place, from 0, 0 (top left) to 1, 1. The line stops at the object's outline. To point at something inside,
   such as a button in a screenshot, add `"exact": true`: `{"id": "shot", "fx": 0.3, "fy": 0.7, "exact": true}`. An end cannot stick to a connector or
   to handwriting.
+- A `stroke` with `"highlight": true` is one of the highlighter. It mixes with what it lies on as ink on paper does: dark
+  text stays readable, white takes the colour, and on a dark fill it is hardly seen. It is yellow and 24 wide unless you say
+  otherwise, which covers a line of text at size 24. Two points along the middle of the line mark it, as
+  `"points": [100, 215, 340, 215]` for a text at 100, 200. Its names of colours are yellow, green, blue, purple, pink and
+  orange. Add it after what it marks, so that it lies above it, and in the same frame.
 - An object is in a frame when its `frame` names it; lying on it is not enough. A frame can be in a larger
   frame the same way. A frame that is moved takes along what it holds, see "Places in a frame".
 - The board does not draw the title of a frame that is in another one. Its `name` is still there to read, and
   people see it in the inspector. Put a text into the frame when it needs a heading.
 - Objects with the same name in `groups` are one group, such as `"groups": ["icon"]`.
+- To show something pale, such as a part of a user interface that is switched off, give it an `opacity` from 0 to 1: it fades
+  as one picture, and its colours stay. A group fades as one picture with `"groupOpacity": {"icon": 0.4}` on each of its
+  objects, beside `groups`. Set it on all of them. Frames do not fade.
 - A locked object cannot be changed, nor one grouped with it, but it goes along when its frame is moved. Unlock it
   (`"locked": null`) only when the user says so.
 - Text sizes are any number above 0. The people's controls offer 16, 24, 36, 64 and 96: 64 or 96 suit the heading of a
@@ -221,13 +269,17 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - `font` is `sans` (which what you add gets), `serif`, `mono` or `hand`, a handwriting. An object without one is
   older and shows in the system's font; leave it, or its lines may break elsewhere. One font for a board looks
   best; `hand` suits a sketch.
+- `weight` is `medium` or `semibold`, and `letterSpacing` a share of the text size from -0.05 to 0.5, both for texts and shapes only. A
+  section title in capitals looks good semibold with 0.08 to 0.15. Leave both out for running text. Arabic and
+  other joined scripts show without letter spacing.
 - Leave 60 units between boxes, and 140 where a connector carries text. Text shrinks to fit its shape:
   about 14 units a character at size 24 keeps it large.
 
 ## What malzeit cannot draw yet
 
 - Text on a connector in another colour than its line.
-- Icons: put a simple one together from small shapes, polygons and lines, and group them.
+- Icons: put a simple one together from small shapes, polygons with smooth corners and lines, and group them.
 - Swimlanes, and tables with other objects in their cells: large rectangles added first, as a background. Offer
   to lock it. A table of words is Markdown, see above.
-- Turned text, text aligned right, shapes without an outline, polygons with curved sides, and elbows with round corners.
+- Turned notes, diagrams and frames.
+- Text aligned right, and elbows with round corners.

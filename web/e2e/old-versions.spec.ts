@@ -41,12 +41,26 @@ async function shows(board: Board, [x, y]: [number, number], color: string): Pro
 async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
   for (const o of objects) {
     const n = o as BoardObject & Record<string, number>;
-    const at = async (x: number, y: number) => onPage(board, x, y);
+    // From format 20 it can lie at an angle about the middle of its box, which for a text follows from its lines.
+    const angle = (Number(o.angle ?? 0) * Math.PI) / 180;
+    const { w, h } = angle && o.type === "text" ? (await board.textSize(o.id))! : n;
+    const [cx, cy] = [n.x + w / 2, n.y + h / 2];
+    const at = async (x: number, y: number) =>
+      angle ? onPage(board, cx + (x - cx) * Math.cos(angle) - (y - cy) * Math.sin(angle), cy + (x - cx) * Math.sin(angle) + (y - cy) * Math.cos(angle)) : onPage(board, x, y);
+    // From format 20 an object and its groups can be see-through as a whole: then as much shows of its colour.
+    const share = Object.values((o.groupOpacity ?? {}) as Record<string, number>).reduce((all, v) => all * v, Number(o.opacity ?? 1));
+    if (share < 1 && (o.type === "note" || o.outline === "none")) {
+      // Between the lines of the grid, which show through it.
+      expect(Math.abs((await board.ink(...(await at(n.x + 30, n.y + n.h - 30)), 0)) - 255 * share), `opacity of ${o.id}`).toBeLessThan(3);
+      continue;
+    }
     switch (o.type) {
       case "stroke": {
         const points = o.points as number[];
         const i = 2 * Math.floor(points.length / 4);
         expect(await board.ink(...(await at(points[i], points[i + 1])), 2), `stroke ${o.id}`).toBeGreaterThan(100);
+        // From format 20 it can be the highlighter's; the fixture's ends on the empty board, where it has its own colour.
+        if (o.highlight) expect(await shows(board, await at(points.at(-2)!, points.at(-1)!), String(o.color)), `mark ${o.id}`).toBe(true);
         break;
       }
       case "connector": {
@@ -86,6 +100,37 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         if (o.shape === "polygon") {
           const [[fx, fy]] = o.corners as [number, number][];
           expect(await shows(board, await at(n.x + fx * n.w, n.y + fy * n.h), String(o.color)), `${o.shape} ${o.id}`).toBe(true);
+          // From format 20 its last corner can be smooth: the outline there runs outside of where the straight side is.
+          const [lx, ly] = (o.corners as [number, number][]).at(-1)!;
+          const [mx, my] = [n.x + ((fx + lx) / 2) * n.w - 4, n.y + ((fy + ly) / 2) * n.h + 4];
+          expect(await shows(board, await at(mx, my), String(o.color)), `the curve of ${o.id}`).toBe(!!o.smooth);
+          break;
+        }
+        // From format 20 an arc, a line that is open at the bottom of its box.
+        if (o.shape === "arc") {
+          expect(await shows(board, await at(n.x, n.y + n.h / 2), String(o.color)), `${o.shape} ${o.id}`).toBe(true);
+          expect(await shows(board, await at(n.x + n.w / 2, n.y + n.h), String(o.color)), `the gap of ${o.id}`).toBe(false);
+          break;
+        }
+        // From format 20 it can have a shadow: here one that is seen below it.
+        if (o.shadow) {
+          const shade = await board.ink(...(await at(n.x + n.w / 2, n.y + n.h + 5)), 0);
+          expect(shade > 10 && shade < 100, `shadow of ${o.id}: ${shade}`).toBe(true);
+        }
+        // From format 20 its fill can be a gradient: here from a light colour to a darker one.
+        if (o.gradient) {
+          const { from, to } = o.gradient as { from: [number, number]; to: [number, number] };
+          const light = async (f: number) => {
+            const [x, y] = await at(n.x + (from[0] + (to[0] - from[0]) * f) * n.w, n.y + (from[1] + (to[1] - from[1]) * f) * n.h);
+            return parseInt((await board.colorAt(x, y, 0)).slice(1, 3), 16);
+          };
+          expect(await light(0.15), `gradient of ${o.id}`).toBeGreaterThan((await light(0.85)) + 25);
+          break;
+        }
+        // From format 20 it can have no outline: then its fill begins at its edge, with nothing outside it.
+        if (o.outline === "none") {
+          expect(await shows(board, await at(n.x + 3, n.y + n.h / 2), String(o.fill)), `${o.shape} ${o.id}`).toBe(true);
+          expect(await shows(board, await at(n.x, n.y + n.h / 2), String(o.color)), `outline of ${o.id}`).toBe(false);
           break;
         }
         // The left end of the middle line is on the outline of every other kind the fixtures have.
@@ -103,6 +148,8 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         expect(await board.ink(...(await at(n.x + 10, n.y + 15)), 8), `text ${o.id}`).toBeGreaterThan(100);
         // From format 19 it can have a width: the text of the fixtures wraps, so there is a second line.
         if (o.w) expect(await board.ink(...(await at(n.x + 10, n.y + 45)), 8), `second line of ${o.id}`).toBeGreaterThan(100);
+        // From format 20 it can be spaced: the last of the fixture's five letters is then where none would reach without that.
+        if (o.letterSpacing) expect(await board.ink(...(await at(n.x + 105, n.y + 15)), 10), `last letter of ${o.id}`).toBeGreaterThan(100);
         break;
       case "note":
         expect(await board.colorAt(...(await at(n.x + 20, n.y + n.h - 20)), 0), `note ${o.id}`).toBe(o.color);

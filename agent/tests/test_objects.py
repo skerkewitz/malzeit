@@ -55,7 +55,7 @@ class RulesTest(unittest.TestCase):
         for case in cases("drawable.json"):
             shown[case["object"]["type"]] |= set(case["object"])
         for kind in TYPES:
-            every = {"locked", "order", "frame", "groups"} if kind != "shape" else set()
+            every = {"locked", "order", "frame", "groups", "opacity", "groupOpacity"} if kind != "shape" else set()
             self.assertEqual(set(properties(kind)) - every - shown[kind], set(), kind)
 
     def test_takes_every_object_of_the_newest_saved_boards(self):
@@ -79,6 +79,30 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(with_colours({"color": "blue", "textColor": "blue", "fill": "blue"}, "shape"), {"color": line["blue"], "textColor": line["blue"], "fill": light["blue"]})
         self.assertEqual(with_colours({"x": 1, "text": "red"}, "shape"), {"x": 1, "text": "red"})
         self.assertEqual(with_colours({"color": "red"}, None), {"color": "red"})
+
+    def test_the_colour_of_a_shadow_is_a_strong_one(self):
+        own = {"x": 0, "y": 4, "blur": 6, "color": "blue"}
+        self.assertEqual(with_colours({"shadow": own}, "shape"), {"shadow": {**own, "color": COLOURS["line"]["blue"]}})
+        self.assertEqual(own["color"], "blue")
+        self.assertEqual(with_colours({"shadow": "raised"}, "image"), {"shadow": "raised"})
+
+    def test_the_second_colour_of_a_gradient_goes_by_its_name_as_a_fill_does(self):
+        gradient = {"kind": "linear", "from": [0.5, 0], "to": [0.5, 1], "stops": [[1, "blue"]]}
+        named = with_colours({"gradient": gradient}, "shape")["gradient"]
+        self.assertEqual(named, {**gradient, "stops": [[1, COLOURS["note"]["blue"]]]})
+        self.assertEqual(gradient["stops"], [[1, "blue"]])
+        for broken in ("blue", {"stops": 1}, {"stops": ["blue"]}, {"stops": [[1]]}, {"stops": [[1, ["blue"]]]}):
+            self.assertEqual(with_colours({"gradient": broken}, "shape"), {"gradient": broken})
+
+    def test_a_highlighter_has_its_own_colours_and_width(self):
+        marks = COLOURS["highlight"]
+        self.assertEqual(with_colours({"color": "yellow"}, "stroke", True), {"color": marks["yellow"]})
+        self.assertEqual(with_colours({"color": "yellow"}, "stroke"), {"color": COLOURS["note"]["yellow"]})
+        self.assertEqual(with_colours({"color": "red"}, "stroke", True), {"color": COLOURS["line"]["red"]})
+        mark = with_defaults({"type": "stroke", "highlight": True})
+        self.assertEqual((mark["color"], mark["width"]), ("yellow", 24))
+        pen = with_defaults({"type": "stroke"})
+        self.assertEqual((pen["color"], pen["width"]), ("black", 3))
 
     def test_every_colour_takes_every_name_its_message_offers(self):
         # Each object that can be drawn, with one colour after the other as each name and as none.

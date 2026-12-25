@@ -77,7 +77,7 @@ when the drag starts.
 ### Requirement: Select all and clear
 Ctrl+A (Command+A on macOS) SHALL make the Select tool active and select every object on the
 board that is not locked. Escape SHALL clear the selection, or go back from inside a group to the
-whole group (see `arranging`). Switching to a tool other than Select or Lasso SHALL
+whole group (see `arranging`), in its place in "The order in which things end" (`giving-up`). Switching to a tool other than Select or Lasso SHALL
 clear the selection.
 
 #### Scenario: Select all
@@ -238,7 +238,7 @@ frame is too low on the screen to tell them from those at the corners.
 
 ### Requirement: How a polygon shows
 A single selected polygon SHALL show, besides its frame, a handle on each of its corners and a smaller one in the middle
-of each side, which look like those of a connector's control points and segments (see "Shape a polygon by its corners" in
+of each side, which look like those of a connector's control points and segments, but for a smooth corner (see "What a corner's handle says" and "Shape a polygon by its corners" in
 `move-and-resize`). With other objects in the selection it SHALL show only the frames.
 
 #### Scenario: A polygon selected
@@ -282,3 +282,68 @@ it ended. On a focused button Enter SHALL press the button and open nothing.
 #### Scenario: Hold Enter on an image
 - **WHEN** an image is selected and the user keeps Enter down, releases it and presses it again
 - **THEN** cropping opened and stayed open while the key was held, and the second press ended it
+
+### Requirement: Click on a shape without an outline
+A shape without an outline SHALL be under the pointer inside its form when it has a fill, and else at the box around its
+text. A double-click inside it SHALL open it for writing with or without a fill.
+
+#### Scenario: A shape without fill and outline
+- **WHEN** the user clicks inside a large rectangle without fill and outline, first at its edge and then on its text
+- **THEN** nothing is selected at first, and then the rectangle
+
+#### Scenario: A filled shape without an outline
+- **WHEN** the user clicks inside a filled rectangle without an outline, away from its text
+- **THEN** the rectangle is selected
+
+#### Scenario: Write in a shape without fill and outline
+- **WHEN** the user double-clicks inside a rectangle without fill and outline, away from its text
+- **THEN** the rectangle opens for writing
+
+### Requirement: The selection at an angle
+A single object at an angle that is no multiple of 90° SHALL show a frame that lies at the same angle, with a handle at each corner and
+the rotate handle (see "Rotate by the handle" in `move-and-resize`). A click SHALL select an object at an angle only on the object itself, not on the empty
+corners of the upright box around it. A shape without fill and outline SHALL be hit at the turned box of its words. The box and the lasso SHALL select it by that upright box.
+
+#### Scenario: A corner beside a rotated image
+- **WHEN** an image lies at 45° and the user clicks inside the upright box around it but beside the image
+- **THEN** nothing is selected, and a click on the image selects it
+
+#### Scenario: Lasso around a rotated image
+- **WHEN** the user draws a lasso around the upright box of an image at 45°
+- **THEN** the image is selected
+
+#### Scenario: Erase a rotated image
+- **WHEN** the user clicks with the eraser beside an image at 45°, inside the upright box around it, and then on the image
+- **THEN** only the second click removes it
+
+#### Scenario: Click the words of a turned shape without an outline
+- **WHEN** a shape with None as its outline, no fill and a short text lies at 90°, and the user clicks where its words are on the board
+- **THEN** it is selected, and a click where they would be if it were upright selects nothing
+
+### Requirement: How an arc shows
+A single selected arc SHALL show, besides its frame, a handle at its start and one at its end, unless it is smaller than 24
+screen pixels in a direction. Its frame SHALL be as far out as that of a polygon.
+
+#### Scenario: An arc selected
+- **WHEN** an arc is selected on its own
+- **THEN** a handle is at each of its ends, clear of those of the frame, and with a second object selected there is none
+
+### Requirement: Hits on an arc
+A click and the eraser SHALL hit an arc at what is drawn of it: without a fill its line, with one its area, not the hole or
+the part of the ellipse that is left out. A double-click anywhere inside the ellipse of a selected arc SHALL open its text. Selecting by a box SHALL go by the whole ellipse.
+
+#### Scenario: Click beside the pie piece
+- **WHEN** the user clicks inside the ellipse of a pie piece, in the part that is left out, and then on the piece
+- **THEN** the first click selects nothing and the second selects it
+
+#### Scenario: Click into a ring
+- **WHEN** the user clicks into the hole of a filled ring that lies on a rectangle
+- **THEN** the rectangle is selected
+
+### Requirement: What a corner's handle says
+The handle of a sharp corner SHALL be a diamond, and that of a smooth one a circle of the same size. With the pointer resting on it a tooltip
+SHALL say which of the two the corner is, that Alt+click switches it, and, while it can be removed, that a double-click does so.
+
+#### Scenario: Rest on a corner
+- **WHEN** the pointer rests on a corner of a selected polygon with four corners, and the user then clicks it with Alt held and rests there again
+- **THEN** the tooltip says "Sharp corner" and names Alt+click and the double-click, and afterwards it says "Smooth corner"

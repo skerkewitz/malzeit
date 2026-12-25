@@ -9,10 +9,11 @@ import type { Style } from "../style";
 import type { Box } from "../box";
 import type { Measure } from "../text";
 import type { BoardObject, ConnectorObject, ImageObject, TextPlace, View } from "../types";
+import type { Frame } from "./handles";
 import type { KeyHint } from "./keyHints";
 import type { TextConflict } from "./textWatch";
 
-export type ToolName = "select" | "lasso" | "pen" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser";
+export type ToolName = "select" | "lasso" | "pen" | "highlighter" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser" | "laser";
 
 export interface Recognition {
   /** Live recognition is switched on: the pen turns a stroke into a shape when the button
@@ -73,8 +74,8 @@ export interface ToolContext {
   /** Ticks or unticks the box on line `line` of the text of the object `id`, of a connector the one at
    * `place`, as one change. */
   tick(id: string, line: number, place?: TextPlace): void;
-  /** The pointer rests on `target` in a formatted text, or on nothing that Ctrl+click acts on. */
-  targetHovered(target: TextTarget | null): void;
+  /** The pointer rests on `target`, or on nothing that a click with a key acts on. */
+  targetHovered(target: TextTarget | CornerTarget | null): void;
   /** The active tool did what it was picked for: it made or wrote the object `id`, or null when it
    * only selected. Goes back to Select, with that object alone selected, unless the user keeps the
    * tool (tool-selection spec, "Back to Select after use"). */
@@ -97,6 +98,15 @@ export interface ToolContext {
  * which it opens (ADR-6HWPPGJK), or a box of a checklist, which it ticks (ADR-6HX080GS). */
 export type TextTarget = { kind: "link"; href: string; box: Box } | { kind: "check"; id: string; place: TextPlace; line: number; checked: boolean; box: Box };
 
+/** A corner of the selected polygon, which Alt+click switches between sharp and smooth, with the box of its handle on
+ * the board; `removable`: a double-click takes it away. */
+export interface CornerTarget {
+  kind: "corner";
+  smooth: boolean;
+  removable: boolean;
+  box: Box;
+}
+
 export interface Point {
   x: number;
   y: number;
@@ -106,12 +116,13 @@ export interface Point {
 export interface Held {
   shift: boolean;
   ctrl: boolean;
+  alt?: boolean;
 }
 
 export const NONE_HELD: Held = { shift: false, ctrl: false };
 
 /** What a drag reads of a pointer event besides its place. */
-export type HeldKeys = Pick<PointerEvent, "shiftKey" | "ctrlKey" | "metaKey">;
+export type HeldKeys = Pick<PointerEvent, "shiftKey" | "ctrlKey" | "metaKey"> & { readonly altKey?: boolean };
 
 /** Whether the user holds Ctrl, or Command on macOS, to place something freely (layout spec). */
 export function placesFreely(e: HeldKeys): boolean {
@@ -119,7 +130,7 @@ export function placesFreely(e: HeldKeys): boolean {
 }
 
 /** The keys held during `e`. */
-export const heldBy = (e: HeldKeys): Held => ({ shift: e.shiftKey, ctrl: placesFreely(e) });
+export const heldBy = (e: HeldKeys): Held => ({ shift: e.shiftKey, ctrl: placesFreely(e), alt: e.altKey === true });
 
 /** What a drawing made click by click takes before the board does. */
 export type DrawingKey = "enter" | "escape" | "backspace" | "undo" | "redo";
@@ -130,7 +141,7 @@ export interface Tool {
   down(p: Point, e: PointerEvent): void;
   /** `points` are the positions since the last move, oldest first; the last is where the pointer is. */
   move(points: Point[], e: HeldKeys): void;
-  /** Its drags read Shift or Ctrl: when one goes down or up while the pointer rests, the engine moves the
+  /** Its drags read Shift, Ctrl or Alt: when one goes down or up while the pointer rests, the engine moves the
    * drag to its present place again. Not for a tool that adds something with every move, such as the pen. */
   readonly readsKeys?: true;
   up(p: Point, e: PointerEvent): void;
@@ -142,6 +153,9 @@ export interface Tool {
   /** Whether giving up the present drag makes a difference, so that the hint bar names Escape;
    * without it every drag does. */
   givesUp?(): boolean;
+  /** What it is making mixes with the board as ink on paper (highlighter spec): the preview then lies on a layer of
+   * its own that does. */
+  readonly multiplies?: true;
   /** Draws what the tool is making on the live layer, in canvas units. */
   preview(ctx: CanvasRenderingContext2D): void;
   /** What the tool is making that is not on the board yet, such as a stroke being drawn, for
@@ -158,6 +172,8 @@ export interface Tool {
   hover?(p: Point, held: Held): void;
   /** The handle of the selection that is under the pointer or dragged, which shows larger. */
   hotHandle?(): Point | null;
+  /** The selection border while it is rotated, which turns with it. */
+  turningFrame?(): Frame | null;
   /** `o`, which is dragged, with the frame and the place in the drawing order it would have if it were
    * let go now. */
   landed?(o: BoardObject): BoardObject;

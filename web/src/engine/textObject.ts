@@ -5,7 +5,7 @@ import type { Box } from "./box";
 import { layoutCache } from "./layoutCache";
 import { formattedText } from "./markdown";
 import { layoutRich, type PlacedText } from "./richText";
-import { inFont, splitLines, type Measure } from "./text";
+import { faceOf, measureIn, splitLines, type Measure } from "./text";
 import { blockHeight, wrapText } from "./textLayout";
 import type { TextObject } from "./types";
 
@@ -24,15 +24,16 @@ export function textFormatted(t: TextObject, measure: Measure): PlacedText | nul
   let placed = cache.get(t);
   if (placed === undefined) {
     const rich = formattedText(t.text);
-    placed = rich && { layout: layoutRich(rich, t.w ?? Infinity, Infinity, t.size, "overflow", inFont(measure, t.font), "left", t.cutCode, true), family: t.font, x: t.x, top: t.y };
+    const face = faceOf(t, t.text);
+    placed = rich && { layout: layoutRich(rich, t.w ?? Infinity, Infinity, t.size, "overflow", measureIn(measure, face), "left", t.cutCode, true), ...face, x: t.x, top: t.y };
     cache.set(t, placed);
   }
   return placed;
 }
 
 /** The lines of `text` as typed, wrapped as in a text object that looks like `look`. */
-export function typedLines(text: string, { w, size, font }: Pick<TextObject, "w" | "size" | "font">, measure: Measure): string[] {
-  return w === undefined ? splitLines(text) : wrapText(text, w, size, inFont(measure, font), true);
+export function typedLines(text: string, look: Pick<TextObject, "w" | "size" | "font" | "weight" | "letterSpacing">, measure: Measure): string[] {
+  return look.w === undefined ? splitLines(text) : wrapText(text, look.w, look.size, measureIn(measure, faceOf(look, text)), true);
 }
 
 const lineCache = layoutCache<TextObject, string[]>();
@@ -50,7 +51,8 @@ export function textBox(t: TextObject, measure: Measure): Box {
   const formatted = textFormatted(t, measure);
   if (formatted) return { x, y, w: t.w ?? formatted.layout.width, h: formatted.layout.height };
   const lines = textLines(t, measure);
-  return { x, y, w: t.w ?? Math.max(0, ...lines.map((line) => inFont(measure, t.font)(line, size))), h: blockHeight(lines.length, size) };
+  const inIt = measureIn(measure, faceOf(t, t.text));
+  return { x, y, w: t.w ?? Math.max(0, ...lines.map((line) => inIt(line, size))), h: blockHeight(lines.length, size) };
 }
 
 /** `t` at the width `w`, or without one for null. */

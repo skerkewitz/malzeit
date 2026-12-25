@@ -30,7 +30,7 @@ action and say in a few words what it does. During every drag, also one that sel
 
 #### Scenario: Move and resize
 - **WHEN** the user moves one of two rectangles and then resizes it
-- **THEN** the hint bar names Ctrl and Escape while it moves, and Shift, Ctrl and Escape while it is resized
+- **THEN** the hint bar names Ctrl and Escape while it moves, and Shift, Alt, Ctrl and Escape while it is resized
 
 #### Scenario: The keys of a polygon
 - **WHEN** the user sets the first corner of a polygon and then two more
@@ -83,3 +83,17 @@ touch, the viewing page and Zen Mode (see `page-layout`) SHALL show none.
 #### Scenario: Keys and the viewing page
 - **WHEN** a polygon is being drawn and the browser reports a finger as the main input
 - **THEN** the viewing page shows without the hint bar
+
+### Requirement: The keys while rotating
+While the user rotates something, the hint bar SHALL name Shift for steps of 15° and Escape.
+
+#### Scenario: Rotate an image
+- **WHEN** the user drags the rotate handle of an image
+- **THEN** the hint bar names Shift and Escape, and neither after the release
+
+### Requirement: Alt while a polygon is drawn
+While a polygon is being drawn and another corner can be set, the hint bar SHALL name Alt for a smooth corner, highlighted while it is held.
+
+#### Scenario: Hold Alt for a smooth corner
+- **WHEN** the user has set two corners of a polygon and holds Alt
+- **THEN** the hint bar names Alt for a smooth corner and highlights it, and the outline shown curves through the corner at the pointer

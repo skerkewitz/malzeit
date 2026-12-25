@@ -88,18 +88,24 @@ that way, and a browser that stopped reading is still cut off after 8 MB of smal
 
 LOOK_TRY = 8.0
 """Seconds a page has to draw a picture of the board before the next one is asked (room-server spec,
-"Which tab draws")."""
+"Which tab draws"), or to tell what is selected in it."""
 LOOK_PAGES = 3
 """The most pages asked for one picture of the board."""
 MAX_LOOKS = 4
-"""The most questions for a picture that are open in a room at a time (room-server spec, "Limits on
-pictures of the board")."""
+"""The most questions for a picture or a selection that are open in a room at a time (room-server spec,
+"Limits on pictures of the board")."""
 LOOKS_A_MINUTE = 30
-"""The most questions for a picture in a room within a minute."""
+"""The most questions for a picture or a selection in a room within a minute."""
 MAX_LOOK_BYTES = 2 * 1024 * 1024
 """The largest picture of the board, in bytes."""
 MAX_LOOK_SIDE = 1568
 """The longest side of a picture of the board, in pixels (PICTURE_SIDE in web/src/engine/export.ts)."""
+
+MAX_TRAILS = 8
+"""The most pieces of laser trails in one message (room-server spec, "Limits on the trail of the laser
+pointer"); laser.ts has the same numbers."""
+MAX_TRAIL_POINTS = 500
+"""The most points of laser trails in one message, over all its pieces."""
 
 MAX_VERSION = 2**31 - 1
 """The highest malzeit version a browser may send (room-server spec, "A page that sends no
@@ -378,9 +384,38 @@ def _check_drawn(picture: Any) -> None:
         raise MessageError("a picture of the board has at most %d bytes and %d pixels a side" % (MAX_LOOK_BYTES, MAX_LOOK_SIDE), 413)
 
 
-def check_message(msg: Any, max_patches: int = MAX_PATCHES) -> Dict[str, Any]:
-    """Checks the shape of one message from a browser, a change against `max_patches`; raises
-    MessageError."""
+def _check_laser(pieces: Any) -> None:
+    """Checks the pieces of trails of the laser pointer in a presence: x, y and age of each point
+    after the other."""
+    if not isinstance(pieces, list):
+        raise MessageError("laser is a list of pieces of trails")
+    points = 0
+    for piece in pieces:
+        if not isinstance(piece, dict) or not _is_number(piece.get("id")) or not isinstance(piece.get("points"), list):
+            raise MessageError("a piece of a trail needs a number as its id, and points")
+        if len(piece["points"]) % 3 or not all(_is_number(n) for n in piece["points"]):
+            raise MessageError("the points of a trail are numbers, x, y and age of each")
+        if any(age < 0 for age in piece["points"][2::3]):
+            raise MessageError("a point of a trail has no age below 0")
+        if not all(isinstance(piece.get(k, True), bool) for k in ("ended", "dropped")):
+            raise MessageError("ended and dropped are true or false")
+        points += len(piece["points"]) // 3
+    if len(pieces) > MAX_TRAILS or points > MAX_TRAIL_POINTS:
+        raise MessageError("a message holds at most %d pieces of trails with %d points" % (MAX_TRAILS, MAX_TRAIL_POINTS), 413)
+
+
+def _presence(client: str, msg: Dict[str, Any]) -> Dict[str, Any]:
+    """The presence `msg` of `client` for the others. The room keeps none, so whoever comes later sees
+    no trail that was drawn before."""
+    event = {"type": "presence", "from": client, "pointer": msg.get("pointer"), "view": msg.get("view"), "editing": msg.get("editing")}
+    if msg.get("laser"):
+        event["laser"] = [{k: piece[k] for k in ("id", "points", "ended", "dropped") if k in piece} for piece in msg["laser"]]
+    return event
+
+
+def check_message(msg: Any, max_patches: int = MAX_PATCHES, max_objects: int = MAX_OBJECTS) -> Dict[str, Any]:
+    """Checks the shape of one message from a browser, a change against `max_patches` and a
+    selection against `max_objects`; raises MessageError."""
     if not isinstance(msg, dict):
         raise MessageError("a message must be an object")
     kind = msg.get("type")
@@ -407,6 +442,8 @@ def check_message(msg: Any, max_patches: int = MAX_PATCHES) -> Dict[str, Any]:
         editing = msg.get("editing")
         if editing is not None and not _is_id(editing):
             raise MessageError("editing is the id of an object")
+        if msg.get("laser") is not None:
+            _check_laser(msg["laser"])
     elif kind == "look":
         frame, area = msg.get("frame"), msg.get("area")
         if not _is_id(msg.get("id")):
@@ -420,6 +457,15 @@ def check_message(msg: Any, max_patches: int = MAX_PATCHES) -> Dict[str, Any]:
         _check_drawn(msg.get("picture"))
         if msg.get("picture") is not None and not _is_area(msg.get("area")):
             raise MessageError("a picture needs the area it shows")
+    elif kind == "selection":
+        if not _is_id(msg.get("id")) or not _is_id(msg.get("of")):
+            raise MessageError("selection needs an id and the client id of a person")
+    elif kind == "told":
+        selected = msg.get("selected")
+        if not _is_id(msg.get("id")) or not isinstance(selected, list) or not all(_is_id(i) for i in selected):
+            raise MessageError("told needs the id of the question and the ids of the selected objects")
+        if len(selected) > max_objects:
+            raise MessageError("more than %d objects are selected" % max_objects, 413, TOO_MANY_OBJECTS)
     elif kind == "leave":
         pass
     else:
@@ -677,7 +723,7 @@ class Stream:
 class Person:
     """Someone in a room: their name and colour, the malzeit version their browser sent, their
     open event streams, the ids of the changes of theirs the room has applied, whether their page
-    draws pictures of the board for others, and when they last did something."""
+    draws pictures of the board for others and tells what is selected in it, and when they last did something."""
 
     def __init__(self, client: str, name: str, colour: str, version: int):
         self.client = client
@@ -688,6 +734,7 @@ class Person:
         self.applied: "deque[str]" = deque(maxlen=REMEMBERED_CHANGES)
         self.left = False
         self.draws = False
+        self.selects = False
         self.active = 0.0
 
     def public(self) -> Dict[str, str]:
@@ -695,8 +742,9 @@ class Person:
 
 
 class Look:
-    """A participant's question for a picture of the board, until it is answered (room-server spec,
-    "A picture of the board for a participant"). It never holds the picture."""
+    """A participant's question for a picture of the board, or for what one person has selected, until it
+    is answered (room-server spec, "A picture of the board for a participant" and "A person's selection for a
+    participant"). It never holds the answer."""
 
     def __init__(self, asker: Person, msg: Dict[str, Any]):
         self.id = str(uuid.uuid4())
@@ -704,6 +752,8 @@ class Look:
         self.name = msg["id"]
         """The id the asker gave it."""
         self.what = {k: msg[k] for k in ("frame", "area") if msg.get(k) is not None}
+        self.of: Optional[str] = msg["of"] if msg["type"] == "selection" else None
+        """The client whose selection is asked for, or None for a picture."""
         self.asked: List[str] = []
         """The clients of the pages asked so far; the last one has its time now."""
 
@@ -766,7 +816,8 @@ class Room:
         self.shortener = shortener
         self.short_lock = threading.Lock()
         self.kept_short_link: Optional[str] = None
-        # The open questions for a picture of the board, by id, and when the latest were asked.
+        # The open questions for a picture of the board or a selection, by id, and when the latest
+        # were asked.
         self.looks: Dict[str, Look] = {}
         self.look_times: "deque[float]" = deque(maxlen=LOOKS_A_MINUTE)
         self.look_try = LOOK_TRY
@@ -800,13 +851,13 @@ class Room:
                         # It did not keep up and has ended; the person may connect again.
                         self._detach(person, stream)
 
-    def join(self, client: str, name: str, version: Optional[int], draws: bool = False) -> Stream:
+    def join(self, client: str, name: str, version: Optional[int], draws: bool = False, selects: bool = False) -> Stream:
         """Opens an event stream for `client`, whose browser draws up to `version`; its first
         event is the welcome with the board. A person who is still in the room, after a short
         drop, keeps their colour. A lower version than the room's is refused; a higher one
         takes the people of lower versions out of the room first (room-server spec, "A newer
         browser raises the room's version"). `draws` says that the page draws pictures of the board
-        when asked."""
+        when asked, `selects` that it tells what is selected in it."""
         if not isinstance(client, str) or not CLIENT_ID.match(client):
             raise MessageError("a client id has 1 to 64 letters, digits, - or _")
         check_name(name)
@@ -832,6 +883,7 @@ class Room:
                 self._broadcast({"type": "joined", **person.public()}, skip=client)
             person.streams.append(stream)
             person.draws = draws
+            person.selects = selects
             person.active = self.clock()
             self.empty_since = None
             self.joined = True
@@ -922,7 +974,7 @@ class Room:
         would make the board too large, which stops the batch there."""
         if not isinstance(messages, list):
             raise MessageError("messages must be a list")
-        checked = [check_message(m, self.max_patches) for m in messages]
+        checked = [check_message(m, self.max_patches, self.max_objects) for m in messages]
         version = check_version(version)
         if version is None:
             raise _sent_no_version()
@@ -935,27 +987,26 @@ class Room:
                 raise MessageError("not in this room", 403)
             for msg in checked:
                 kind = msg["type"]
-                # A page in the background draws too, but its user does nothing.
-                if kind != "drawn":
+                # A page in the background answers too, but its user does nothing.
+                if kind not in ("drawn", "told"):
                     person.active = self.clock()
                 if kind == "change":
                     self._change(person, msg)
                 elif kind == "progress":
                     self._broadcast({"type": "progress", "from": client, "objects": msg["objects"], "hidden": msg["hidden"]}, skip=client)
                 elif kind == "presence":
-                    self._broadcast(
-                        {"type": "presence", "from": client, "pointer": msg.get("pointer"), "view": msg.get("view"), "editing": msg.get("editing")},
-                        skip=client,
-                    )
-                elif kind == "look":
+                    self._broadcast(_presence(client, msg), skip=client)
+                elif kind in ("look", "selection"):
                     self._look(person, msg)
                 elif kind == "drawn":
                     self._drawn(person, msg)
+                elif kind == "told":
+                    self._told(person, msg)
                 elif kind == "leave":
                     self._remove(person)
                     return
 
-    # --- pictures of the board (ADR-6HZYZN9P); all of it runs under the room's lock ---------
+    # --- pictures of the board (ADR-6HZYZN9P) and selections (ADR-6J3ZCCPQ), under the lock --
 
     def _tell(self, person: Person, event: Dict[str, Any]) -> None:
         data = encode(event)
@@ -965,24 +1016,28 @@ class Room:
 
     def _look(self, person: Person, msg: Dict[str, Any]) -> None:
         if not person.streams:
-            raise MessageError("there is no event stream to send a picture to")
+            raise MessageError("there is no event stream to send the answer to")
         now = self.clock()
         if any(look.asker is person for look in self.looks.values()):
-            raise MessageError("your last picture of the board is still being drawn", 429)
+            raise MessageError("your last question for a picture or a selection is still open", 429)
         full = len(self.look_times) == LOOKS_A_MINUTE and now - self.look_times[0] < 60.0
         if len(self.looks) >= MAX_LOOKS or full:
-            raise MessageError("too many pictures of the board are being asked for; try again in a minute", 429)
+            raise MessageError("too many pictures and selections are being asked for; try again in a minute", 429)
         self.look_times.append(now)
         look = Look(person, msg)
         self.looks[look.id] = look
         self._ask_page(look)
 
     def _ask_page(self, look: Look) -> None:
-        """Asks the next page for the picture, or ends the question when there is none."""
-        pages = [p for p in self.people.values() if p.draws and p.streams and p.client not in look.asked]
+        """Asks the next page for the picture, or the one page for its selection, or ends the question
+        when there is none."""
+        pages = [
+            p for p in self.people.values()
+            if p.streams and p.client not in look.asked and (p.draws if look.of is None else p.selects and p.client == look.of)
+        ]
         if not pages or len(look.asked) >= LOOK_PAGES:
             del self.looks[look.id]
-            self._tell(look.asker, {"type": "picture", "id": look.name, "why": "no-answer" if look.asked else "nobody"})
+            self._tell(look.asker, {"type": "picture" if look.of is None else "selected", "id": look.name, "why": "no-answer" if look.asked else "nobody"})
             return
         page = max(pages, key=lambda p: p.active)
         look.asked.append(page.client)
@@ -990,7 +1045,7 @@ class Room:
         timer.daemon = True
         timer.start()
         # A page whose stream ends here is gone, and `_no_page` asks the next.
-        self._tell(page, {"type": "draw", "id": look.id, **look.what})
+        self._tell(page, {"type": "draw" if look.of is None else "tell", "id": look.id, **look.what})
 
     def _page_is_late(self, look: Look, client: str) -> None:
         with self.lock:
@@ -1012,7 +1067,7 @@ class Room:
     def _drawn(self, person: Person, msg: Dict[str, Any]) -> None:
         look = self.looks.get(msg["id"])
         # Too late, or not asked: a page cannot know the first, so neither is an error.
-        if look is None or person.client not in look.asked:
+        if look is None or look.of is not None or person.client not in look.asked:
             return
         if msg.get("picture") is None:
             if look.asked[-1] == person.client:
@@ -1021,6 +1076,15 @@ class Room:
         del self.looks[look.id]
         self._tell(look.asker, {"type": "picture", "id": look.name, "picture": msg["picture"], "area": msg["area"], "missing": msg.get("missing", 0)})
         self._broadcast({"type": "looked", "from": look.asker.client}, skip=look.asker.client)
+
+    def _told(self, person: Person, msg: Dict[str, Any]) -> None:
+        look = self.looks.get(msg["id"])
+        if look is None or look.of != person.client:
+            return
+        del self.looks[look.id]
+        self._tell(look.asker, {"type": "selected", "id": look.name, "selected": msg["selected"]})
+        # Nobody else hears of it (presence spec, "Who asked for your selection").
+        self._tell(person, {"type": "looked", "from": look.asker.client, "selection": True})
 
     def _change(self, person: Person, msg: Dict[str, Any]) -> None:
         if msg["id"] in person.applied:

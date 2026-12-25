@@ -119,7 +119,7 @@ test("Back to Select after a lasso: what it caught stays selected", async ({ boa
 
 test("The tool selection lock keeps the tool: the button and Q switch it, and the frame tool then stays too", async ({ board }) => {
   await expect(lock(board)).toHaveAttribute("aria-pressed", "false");
-  expect(await board.tip(lock(board))).toBe("Tool selection lock [Q] Off: back to Select after each object. Pen and eraser always stay");
+  expect(await board.tip(lock(board))).toBe("Tool selection lock [Q] Off: back to Select after each object. Pen, highlighter, eraser and laser pointer always stay");
   await board.press("f");
   await lock(board).click();
   await expect(lock(board)).toHaveAttribute("aria-pressed", "true");

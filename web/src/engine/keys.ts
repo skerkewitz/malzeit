@@ -35,6 +35,7 @@ const table = {
   select: { section: "tools", keys: ["V"], does: "Select" },
   lasso: { section: "tools", keys: ["S"], does: "Lasso" },
   pen: { section: "tools", keys: ["P"], does: "Pen" },
+  highlighter: { section: "tools", keys: ["H"], does: "Highlighter" },
   shape: { section: "tools", keys: ["R"], does: "Shape" },
   ellipse: { section: "tools", keys: ["O"], does: "Ellipse" },
   line: { section: "tools", keys: ["L"], does: "Line" },
@@ -43,11 +44,12 @@ const table = {
   note: { section: "tools", keys: ["N"], does: "Note" },
   frame: { section: "tools", keys: ["F"], does: "Frame" },
   eraser: { section: "tools", keys: ["E"], does: "Eraser" },
+  laser: { section: "tools", keys: ["K"], does: "Laser pointer, in Zen Mode too" },
   diagram: { section: "tools", keys: ["M"], does: "Insert a Mermaid flowchart" },
   keepTool: { section: "tools", keys: ["Q"], does: "Tool selection lock" },
 
   edit: { section: "edit", keys: ["Enter"], does: "Open what is selected, to write or edit" },
-  leave: { section: "edit", keys: ["Esc"], does: "Give up or end what is going on, or select nothing" },
+  leave: { section: "edit", keys: ["Esc"], does: "End what is going on. Lost? Press Esc until you are back" },
   delete: { section: "edit", keys: ["Delete", "Backspace"], does: "Delete" },
   undo: { section: "edit", keys: ["Ctrl+Z"], does: "Undo" },
   redo: { section: "edit", keys: ["Ctrl+Y", "Ctrl+Shift+Z"], does: "Redo" },
@@ -69,6 +71,8 @@ const table = {
   forward: { section: "arrange", keys: ["Shift+PgUp"], does: "Bring forward" },
   backward: { section: "arrange", keys: ["Shift+PgDn"], does: "Send backward" },
   back: { section: "arrange", keys: ["PgDn"], does: "Send to back" },
+  rotateRight: { section: "arrange", keys: ["Shift+R"], does: "Rotate right by 90°" },
+  rotateLeft: { section: "arrange", keys: ["Shift+L"], does: "Rotate left by 90°" },
   lock: { section: "arrange", keys: ["Ctrl+Shift+L"], does: "Lock or unlock" },
 
   alignLeft: { section: "align", keys: ["Alt+A"], does: "Align left" },
@@ -87,7 +91,11 @@ const table = {
   open: { section: "view", keys: ["Ctrl+O"], does: "Open a file", by: "page" },
   save: { section: "view", keys: ["Ctrl+S"], does: "Save to a file", by: "page" },
   export: { section: "view", keys: ["Ctrl+Shift+E"], does: "Export as an image", by: "page" },
+  find: { section: "view", keys: ["Ctrl+F"], does: "Find on the board", by: "page" },
   grid: { section: "view", keys: ["G"], does: "Grid" },
+  showAll: { section: "view", keys: ["1"], does: "Show the whole board", by: "page" },
+  showSelection: { section: "view", keys: ["2"], does: "Show the selection", by: "page" },
+  overview: { section: "view", keys: ["W"], does: "Overview map", by: "page" },
   zen: { section: "view", keys: ["Z"], does: "Zen Mode", by: "page" },
   shortcuts: { section: "view", keys: ["?"], does: "Keyboard shortcuts", by: "page" },
 
@@ -125,11 +133,12 @@ export type KeysAt<P extends KeyPlace, By = undefined> = {
 
 export const KEY_TABLE: Readonly<Record<KeyId, KeyEntry>> = table;
 
-/** What a key does while it is held, with the mouse. */
+/** What a key does while it is held, with the mouse or an arrow key. What Shift and Ctrl do to a step is one rule for all
+ * controls (keyboard-shortcuts spec, "Shift and Ctrl change a step"). */
 export const HELD_KEYS: readonly { keys: string; does: string }[] = [
-  { keys: "Shift", does: "Keeps to something regular: steps of 45°, equal sides, the proportions. With a click or a box it adds to the selection" },
-  { keys: "Ctrl", does: "Places freely, without snapping. A click with it opens a link or ticks a box in a text" },
-  { keys: "Alt", does: "A drag on an empty spot selects with a lasso" },
+  { keys: "Shift", does: "Keeps to something regular: steps of 45°, equal sides, the proportions. With a click or a box it adds to the selection. In a control and with the arrow keys it takes larger steps" },
+  { keys: "Ctrl", does: "Places freely, without snapping, and sets a width in steps of 0.1 instead of stops. A click with it opens a link or ticks a box in a text" },
+  { keys: "Alt", does: "A drag on an empty spot selects with a lasso. At a corner of the selection it scales everything as a picture, line widths and text sizes too. A click makes a corner of a polygon smooth or sharp, also while the polygon is drawn" },
   { keys: "Space", does: "A drag moves the view, as with the middle mouse button" },
 ];
 

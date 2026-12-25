@@ -5,7 +5,7 @@
   // (`onpick`), whatever closes it: a press elsewhere, Escape or a key for the board. Ctrl+Z takes
   // back what the picker shows and closes it.
   import type { Snippet } from "svelte";
-  import { opaque, paletteRows, withOpacity } from "../engine";
+  import { opaque, paletteRows, withOpacity, type NamedColor } from "../engine";
   import { boardPalette } from "./boardPalette.svelte";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
@@ -24,6 +24,7 @@
     tip,
     value,
     none,
+    row,
     opacity = true,
     onpick,
     onpreview,
@@ -38,6 +39,8 @@
     value: string | null;
     /** What the objects can have in place of a colour of their own, such as no fill. */
     none?: Choice | undefined;
+    /** Colours of the object's own that the palette does not have, which stand before it. */
+    row?: { name: string; colors: readonly NamedColor[] } | undefined;
     /** Whether the colour can let something through. */
     opacity?: boolean;
     onpick: (value: string) => void;
@@ -66,7 +69,7 @@
   /** The palette holds colours without an opacity, and stands for them with any. */
   let recent = $derived(recentColors().filter((c) => (opacity || c === opaque(c)) && !inPalette(opaque(c))));
   /** The colour in use when the palette has none like it. */
-  let own = $derived(isColor(now) && !inPalette(now) ? now : null);
+  let own = $derived(isColor(now) && !inPalette(now) && !row?.colors.some((c) => c.value === now) ? now : null);
 
   /** Ends the picker: what it shows becomes a change, or goes with `drop`. */
   function finish(drop = false): void {
@@ -139,8 +142,8 @@
       {#if none}
         <Button class="ui-text-btn wide" aria-pressed={now === none.value} onclick={() => pick(none.value)}><span class={["ui-color", swatchLook(none.value)]}></span>{none.name}</Button>
       {/if}
-      {#each paletteRows(boardPalette()) as row (row.name)}
-        <ChoiceRow look="swatches" label={row.name} items={swatches(row.colors)} selected={now && opaque(now)} onpick={(color) => pick(opacity ? withOpacity(color, keptOpacity(now)) : color)} />
+      {#each [...(row ? [row] : []), ...paletteRows(boardPalette())] as { name, colors } (name)}
+        <ChoiceRow look="swatches" label={name} items={swatches(colors)} selected={now && opaque(now)} onpick={(color) => pick(opacity ? withOpacity(color, keptOpacity(now)) : color)} />
       {/each}
       {#if recent.length}
         <span class="ui-group-title" aria-hidden="true">Recently used</span>

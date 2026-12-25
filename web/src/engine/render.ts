@@ -1,14 +1,17 @@
 // Draws board objects on a 2D context whose transform maps canvas units (ADR-6HKC2RSF).
-import type { Box } from "./box";
+import { boxOf, corners, type Box } from "./box";
 import { opacityOf, opaque } from "./color";
 import type { Writing } from "./connectorText";
+import { drawObjects } from "./fades";
 import { fitInto } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
-import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
+import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type GradientFill, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { tracePath, type Seg } from "./path";
-import { fontFor, type Measure } from "./text";
-import type { BoardObject, ImageObject, MermaidObject } from "./types";
+import type { Caster } from "./shadow";
+import { drawShadows, type ShadowPictures } from "./shadowPictures";
+import { fontFor, type FontStyle, type Measure } from "./text";
+import type { BoardObject, ImageObject, MermaidObject, Shadow } from "./types";
 
 /** What an image shows: its decoded picture, or null while there is none (images spec, "Images
  * in a room": a grey box marks its place). */
@@ -24,12 +27,20 @@ export function sizeOf(image: CanvasImageSource): [number, number] {
 }
 const SOLID: number[] = [];
 
-let sheet: CanvasRenderingContext2D | null = null;
+/** How many pixels of the canvas a unit has, also when it is turned. */
+function scaleOf(ctx: CanvasRenderingContext2D): number {
+  const { a, b } = ctx.getTransform();
+  return Math.hypot(a, b);
+}
 
-/** An empty canvas of at least `w` by `h` pixels for `faded`, the same one every time: what is
- * faded holds nothing faded itself. */
+/** The canvases for `faded`, one for each depth: what is faded can hold more that is. */
+const sheets: CanvasRenderingContext2D[] = [];
+/** How many of them are being drawn on. */
+let inUse = 0;
+
+/** An empty canvas of at least `w` by `h` pixels, the same one every time at the same depth. */
 function sheetOf(w: number, h: number): CanvasRenderingContext2D {
-  sheet ??= document.createElement("canvas").getContext("2d")!;
+  const sheet = (sheets[inUse] ??= document.createElement("canvas").getContext("2d")!);
   const { canvas } = sheet;
   if (canvas.width < w || canvas.height < h) Object.assign(canvas, { width: Math.max(canvas.width, w), height: Math.max(canvas.height, h) });
   sheet.setTransform(1, 0, 0, 1, 0, 0);
@@ -48,15 +59,20 @@ export function drawObject(
   picture?: PictureLook,
   zoom = 1,
 ): void {
-  definitionOf(o).draw(new CanvasPainter(ctx, 1 / zoom, look, picture), o, measure, withoutText);
+  drawObjects(new CanvasPainter(ctx, 1 / zoom, look, picture), [o], measure, (p, x) => definitionOf(x).draw(p, x, measure, withoutText));
 }
 
-class CanvasPainter implements Painter {
+/** Draws on a canvas; the overview map draws with one of its own that is made from it (overview.ts). */
+export class CanvasPainter implements Painter {
+  /** The room between letters that is set on the canvas; 0 again when a block or its runs are drawn. */
+  private room = 0;
+
   constructor(
-    private readonly ctx: CanvasRenderingContext2D,
+    protected readonly ctx: CanvasRenderingContext2D,
     readonly pixel: number,
     private readonly look?: DiagramLook,
     private readonly picture?: PictureLook,
+    private readonly shadowPictures?: ShadowPictures,
   ) {}
 
   path(segs: readonly Seg[], { fill, line, evenOdd }: Paint): void {
@@ -64,17 +80,39 @@ class CanvasPainter implements Painter {
     ctx.beginPath();
     tracePath(ctx, segs);
     if (fill) {
-      ctx.fillStyle = fill;
-      ctx.fill(evenOdd ? "evenodd" : "nonzero");
+      const rule = evenOdd ? "evenodd" : "nonzero";
+      if (typeof fill === "string") {
+        ctx.fillStyle = fill;
+        ctx.fill(rule);
+      } else this.fillGradient(fill, rule);
     }
     if (!line) return;
     ctx.lineWidth = line.width;
-    ctx.lineCap = "round";
+    ctx.lineCap = line.flat ? "butt" : "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = line.color;
     if (line.dash?.length) ctx.setLineDash(line.dash);
     ctx.stroke();
     if (line.dash?.length) ctx.setLineDash(SOLID);
+  }
+
+  /** Fills the path that is traced. */
+  private fillGradient(fill: GradientFill, rule: CanvasFillRule): void {
+    const { ctx } = this;
+    const paint = fill.kind === "linear" ? ctx.createLinearGradient(fill.from.x, fill.from.y, fill.to.x, fill.to.y) : ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    for (const [at, color] of fill.stops) paint.addColorStop(at, color);
+    ctx.fillStyle = paint;
+    if (fill.kind === "linear") {
+      ctx.fill(rule);
+      return;
+    }
+    // A circle, stretched to the ellipse: the path keeps its place, as it was traced before.
+    const { centre, radii } = fill;
+    ctx.save();
+    ctx.translate(centre.x, centre.y);
+    ctx.scale(radii.x, radii.y);
+    ctx.fill(rule);
+    ctx.restore();
   }
 
   dot(x: number, y: number, radius: number, color: string): void {
@@ -92,15 +130,22 @@ class CanvasPainter implements Painter {
       return;
     }
     const { ctx } = this;
-    const { a: scale, e, f } = ctx.getTransform();
-    const left = Math.max(0, Math.floor(box.x * scale + e) - 1);
-    const top = Math.max(0, Math.floor(box.y * scale + f) - 1);
-    const w = Math.min(ctx.canvas.width, Math.ceil((box.x + box.w) * scale + e) + 1) - left;
-    const h = Math.min(ctx.canvas.height, Math.ceil((box.y + box.h) * scale + f) + 1) - top;
+    // As it lies on the canvas, also when it is drawn turned.
+    const { a, b, c, d, e, f } = ctx.getTransform();
+    const at = boxOf(corners(box).flatMap((_, i, list) => (i % 2 ? [] : [a * list[i] + c * list[i + 1] + e, b * list[i] + d * list[i + 1] + f])));
+    const left = Math.max(0, Math.floor(at.x) - 1);
+    const top = Math.max(0, Math.floor(at.y) - 1);
+    const w = Math.min(ctx.canvas.width, Math.ceil(at.x + at.w) + 1) - left;
+    const h = Math.min(ctx.canvas.height, Math.ceil(at.y + at.h) + 1) - top;
     if (w <= 0 || h <= 0) return;
     const sheet = sheetOf(w, h);
-    sheet.setTransform(scale, 0, 0, scale, e - left, f - top);
-    draw(new CanvasPainter(sheet, this.pixel, this.look, this.picture));
+    sheet.setTransform(a, b, c, d, e - left, f - top);
+    inUse++;
+    try {
+      draw(new CanvasPainter(sheet, this.pixel, this.look, this.picture, this.shadowPictures));
+    } finally {
+      inUse--;
+    }
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha *= opacity;
@@ -108,11 +153,28 @@ class CanvasPainter implements Painter {
     ctx.restore();
   }
 
+  multiplied(draw: (painter: Painter) => void): void {
+    const { ctx } = this;
+    ctx.globalCompositeOperation = "multiply";
+    draw(this);
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  turned(angle: number, { x, y }: { x: number; y: number }, draw: (painter: Painter) => void): void {
+    const { ctx } = this;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((angle * Math.PI) / 180);
+    ctx.translate(-x, -y);
+    draw(this);
+    ctx.restore();
+  }
+
   paper({ x, y, w, h }: Box, color: string): void {
     const { ctx } = this;
     const through = opacityOf(color) < 1;
     // Shadows are in device pixels and ignore the transform: scale them by hand.
-    const scale = ctx.getTransform().a;
+    const scale = scaleOf(ctx);
     ctx.save();
     if (through) {
       // Only around the paper: everything but the paper is left to draw on.
@@ -133,15 +195,24 @@ class CanvasPainter implements Painter {
     ctx.fillRect(x, y, w, h);
   }
 
+  shadows(of: Caster, shadows: readonly Shadow[]): void {
+    if (this.shadowPictures) this.shadowPictures.draw(this.ctx, of, shadows);
+    else drawShadows(this.ctx, of, shadows);
+  }
+
   text(block: TextBlock): void {
     const { ctx } = this;
     this.clipped(block.within);
-    ctx.font = fontFor(block.size, { family: block.family });
+    ctx.font = fontFor(block.size, block);
+    this.setRoom(block.size, block);
     if (block.centred) ctx.textAlign = "center";
+    // The browser counts the room after the last letter to the line, which is centred without it.
+    const x = block.x + (block.centred ? ((block.spacing ?? 0) * block.size) / 2 : 0);
     ctx.textBaseline = "top";
     ctx.fillStyle = block.color;
-    block.lines.forEach((line, i) => ctx.fillText(line, block.x, glyphTop(block, i)));
+    block.lines.forEach((line, i) => ctx.fillText(line, x, glyphTop(block, i)));
     ctx.restore();
+    this.room = 0;
   }
 
   runs(runs: readonly TextRun[], color: string, within?: Box): void {
@@ -152,9 +223,17 @@ class CanvasPainter implements Painter {
       ctx.fillStyle = run.color ?? color;
       const font = fontFor(run.size, run.font);
       if (ctx.font !== font) ctx.font = font;
+      this.setRoom(run.size, run.font);
       ctx.fillText(run.text, run.x, run.top + HALF_LEADING * run.size);
     }
     ctx.restore();
+    this.room = 0;
+  }
+
+  /** The room between the letters of text at `size`, set only where it differs, as setting is slow. */
+  private setRoom(size: number, { spacing = 0 }: FontStyle): void {
+    const room = spacing * size;
+    if (room !== this.room) this.ctx.letterSpacing = `${(this.room = room)}px`;
   }
 
   /** Saves the context and cuts off what is drawn outside `within`, when there is one. */
@@ -206,7 +285,7 @@ class CanvasPainter implements Painter {
   /** A grey box with a thin outline, where a diagram or picture is not there yet. */
   private placeholder({ x, y, w, h }: Box): void {
     const { ctx } = this;
-    const scale = ctx.getTransform().a;
+    const scale = scaleOf(ctx);
     ctx.save();
     ctx.fillStyle = PLACEHOLDER;
     ctx.fillRect(x, y, w, h);

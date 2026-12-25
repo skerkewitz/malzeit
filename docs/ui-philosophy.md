@@ -10,7 +10,7 @@ about 95% of the time.
 ```
 +--------------------------------------------------------------+-----------+
 | [=] Board name          [ tools with their keys ]            | Inspector |
-|                         [ the tool option bar ]              |  people,  |
+| [ search panel ]        [ the tool option bar ]              |  people,  |
 |                   +---------------------+                    |  Share    |
 |                   | quick bar           |                    |-----------|
 |                   +---------------------+                    |  style    |
@@ -18,7 +18,7 @@ about 95% of the time.
 |                                                              |  room     |
 |                         [ a notice ]                         |           |
 |                   [ the hint bar ]                           |           |
-| [zen] [- 100% +] [undo redo]                                 |  hint     |
+| [zen] [- 100% + all sel map] [undo redo]    [ overview map ] |  hint     |
 +--------------------------------------------------------------+-----------+
 ```
 
@@ -38,8 +38,8 @@ the keys that are held, and "move" only where the whole object moves; the handle
 
 **Place a control by how often it is used.** What is used all the time is closest to the work:
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
-sits at the edge: Zen Mode, zoom and undo at the bottom left, the inspector on the right. What is used a
-few times a session goes into the menu at the top left: open, save, export, a legend, a new board or room, and
+sits at the edge: Zen Mode, zoom, the whole board, the selection and undo at the bottom left, the inspector on the right. What is used a
+few times a session goes into the menu at the top left: open, save, export, find, a legend, a new board or room, and
 the help on what shapes mean. The switch for the key hints is there too.
 The version is the menu's last item, with the longer one on the server's page `/info`.
 
@@ -48,17 +48,27 @@ The version is the menu's last item, with the longer one on the server's page `/
 way: `L` and `A` pick it with Line or Arrow, and it shows the one last chosen.
 The toolbar stays short, and a sketch that needs many boxes of one kind needs one choice.
 
+**Simple things stay simple.** A mockup of a user interface can go up to the look of a finished product, and nobody who
+only wants a box has to deal with what that takes (ADR-6J3TZBBB):
+
+- Defaults stay plain: a new shape has no gradient and no shadow.
+- Advanced settings are only in the inspector, not in the quick bar, and add no button to the toolbar.
+- Settings that belong to a choice appear once that choice is made, as Wrap and Cut off do for code.
+- What has a place on the board, such as the end of an arc or the direction of a gradient, is dragged there, with the
+  exact value in the inspector. Where two such handles would be in one place, the one of the less common setting steps aside: that of a
+  gradient moves along its line until the handle of a corner or an arc's end is free.
+
 **Back to Select, unless the tool selection lock is on.** After one object the next step is mostly to move or change
-it, so a tool goes back to Select with the new object selected. The pen and the eraser stay. The lock is
+it, so a tool goes back to Select with the new object selected. The pen, the highlighter, the eraser and the laser pointer stay. The lock is
 for several objects in a row. It stands first in the toolbar, apart from the tools, because it is about
 all of them (ADR-6HZZWB72).
 
-**The active tool's choices in the tool option bar.** While the pen, the shape tool or the
+**The active tool's choices in the tool option bar.** While the pen, the highlighter, the shape tool or the
 connector tool is active, the tool option bar hangs centred below the toolbar, in the look of a
 floating panel, with that tool's choices all visible: the shapes; Line, Arrow, the three
-routes for new connectors and the words for arrows; the pen's six colours with a button for all others, its width and the recognition switch. One
+routes for new connectors and the words for arrows; the pen's six colours with a button for all others, its width and the recognition switch; the highlighter's own colours and width. One
 click picks, the chosen ones look pressed, and the bar goes away with another tool. The small
-arrow beside the pen, shape and connector buttons picks the tool and so opens the bar; it
+arrow beside the pen, highlighter, shape and connector buttons picks the tool and so opens the bar; it
 opens no menu. The bar is a shortcut to the inspector's tool section, which stays the full
 view: both show the same style, and fills, outlines, heads and where a stuck end stops are only in the inspector. The
 recognition switch is one switch shown in two places, at the end of the toolbar and in the
@@ -66,11 +76,15 @@ pen's tool option bar.
 
 **Shapes by what they mean, then the plain ones.** Wherever a shape is chosen, the seven with a meaning
 come first, under "What happens" and "What exists", then the plain shapes, and last, under "More shapes", the further
-ones of a flowchart and the polygon. The headings teach the
+ones of a flowchart, the polygon and the arc. The headings teach the
 difference while people pick. The tool option bar and the quick bar's menu write the names out; the inspector and
 the menu at an arrow's end have icons with tooltips, because they have less room. The tooltip of a shape with a meaning says in a sentence
 what it stands for, the same sentence as in the help and in a legend. That of a further shape says what it often
-means in a flowchart, which the board does not hold it to, and that of the polygon how it is drawn.
+means in a flowchart, which the board does not hold it to, that of the polygon how it is drawn, and that of the arc what a fill makes of it.
+
+**A handle shows what its corner is.** On a polygon a diamond is a sharp corner and a circle of the same size a smooth one. Alt+click switches one,
+and the tooltip of the handle says so, as nothing else on the board would. The inspector's Sharp and Smooth are for all corners at once, and
+like other settings that few need they are neither in the quick bar nor in the tool option bar.
 
 The words in the tool option bar of the connector tool are the one part that is about an object already drawn: a click
 puts a word on the arrow drawn last. They are there only while the tool selection lock is on; without it the new arrow is
@@ -122,6 +136,11 @@ worth reading when it appears. A held key looks pressed and its words are underl
 reads a key brings its words along (ADR-6J149YDE), so such a key is not listed anywhere else. The line lies below all controls and takes
 no press. Key hints in the menu switches it off, which people do once they know the keys.
 
+**Shift is the larger step, Ctrl leaves the stops.** Wherever a key, the wheel or a drag on a control changes a value in steps, Shift takes
+a larger step and never a finer one: ten steps in a number field and in the colour picker, 10 units for the arrow keys on the board, two stops in the
+width control. A control with fixed stops gives the values between them with Ctrl, which places freely on the board too, and its tooltip
+names the key (ADR-6J3YG1G5). A new control with steps follows this, and Ctrl with the wheel over it must not zoom the page.
+
 **Enter opens, Escape goes back to the object.** Enter does what a double-click does on the one selected object, and every control that opens
 the same shows the key. Escape ends writing, cropping and the editors of diagrams with the object selected; a press on the board ends them and does what it always
 does (ADR-6J38DJX5).
@@ -130,16 +149,32 @@ does (ADR-6J38DJX5).
 rest of the drag does nothing (ADR-6J3F77ZY). Of several things begun, it ends the innermost: a drag before cropping or Zen Mode, the corner
 being set before the polygon.
 
+**Lost? Escape leads back.** Each press ends the innermost thing going on and never changes or loses anything finished, and pressed often enough it ends at
+the plain board with Select and nothing selected (ADR-6J3VB48W). The order is in the spec `giving-up`. A new tool, panel, dialog or mode follows the rule and adds its line to the
+states in `web/e2e/escape.spec.ts`, or in `escape-room.spec.ts` when only a room has it. What may lie under a menu or a dialog
+asks `coversPage` in `Popup.svelte` before it takes the key.
+
 **Fingers move the view, and a phone is for looking.** A finger on the board pans and two zoom, whatever tool is
 active; they never change anything (ADR-6J0Z7ER7). Where a finger is the main input, as on phones and tablets,
 the controls above are not there: the board fills the window, with its name and "View only" at the top left and the
 zoom at the bottom left, in buttons of 44 pixels. A new control does not go onto that page unless it helps with looking.
 
+**The overview map shows where the view is, and is off until somebody wants it.** `W` or its button beside the zoom shows it at the bottom right, and it stays
+open until the same switches it off, like the inspector, so Escape leaves it alone. It only moves the view: a click goes there, a drag takes the rectangle along, and nothing on it can be selected or
+changed. The pointer says which it will be, a hand on the rectangle and a finger beside it. `1` and `2`, with their buttons, show the whole board and the selection, also without the map
+(ADR-6J3WQSQ7).
+
+**The search shows hits without touching them.** Ctrl+F opens a small panel below the menu, where the browser's own search would be of no use on a drawing. It has no button in the
+toolbar, since it is used now and then and its key is known from everywhere. The hits have orange lines around them, a colour that the selection does not use, and nothing is selected while one steps through them, so no
+quick bar covers the text and the others in the room see nothing of it. The view stays wherever it can. Escape selects the present hit, so the next key can work on it
+(ADR-6J43QH7Q).
+
 **Zen Mode leaves only the board.** For showing a board in a call, `Z` or the button in the bottom left corner takes every control away and
 makes the board read-only for this person (ADR-6J3F3EKB). The button that leaves it is at the same place, so a second click undoes the first. It is faint, so
 that it does not disturb what is shown, and says "Leave Zen Mode" with its key once the pointer or the keyboard focus is on it. That stands in the place
 of a tooltip, as Zen Mode shows no tooltips and no key hints. Notices and the message that the connection is lost still show. A new control does not
-show in Zen Mode, and what it has open ends before Zen Mode begins.
+show in Zen Mode, and what it has open ends before Zen Mode begins. A key that only moves the view, such as `1`, works there, as the wheel and Space do.
+The laser pointer works there with its key too, as its trail is not on the board, and the mouse pointer alone says that it is on (ADR-6J41JTXY).
 
 **Typing ends the same way everywhere.** What was typed goes to the object it was typed for, also when the next press is on
 another one. Enter takes it, and Escape leaves the field: a text is kept, a number dropped (ADR-6J34TPM6). Then the keys are the
@@ -169,7 +204,10 @@ the other way round, since the quick bar is what the user is working with. It al
 something would cover it, and then far enough not to be pushed along. The message that the connection is lost gives way in the same manner, at the top: people
 go on drawing while it shows, so it stands below the toolbar and the tool option bar, and below the quick bar where that needs the place. It may show for
 minutes, so unlike a notice it goes back as soon as it can. Presses go through it to the board, and a notice gives way to it. What opens from a button for a moment, such as a menu, may lie over
-anything. A new bar over the board reports its place with `takesPlace` (`overBoard.svelte.ts`), and one more control at the top
+anything. The
+overview map stays in its corner, and the others keep clear of it: the hint bar goes above it where the two would touch, the quick bar goes to its left, a popover above it. The map
+itself goes above the bottom bar where there is no room beside it, and where there is none at all it does not show, and its button says so. The
+search panel goes below the tool option bar where that reaches it, and a quick bar or popover at the selection goes below the panel. A new bar over the board reports its place with `takesPlace` (`overBoard.svelte.ts`), and one more control at the top
 goes into `topPlace` (`placement.ts`).
 
 **Keep the frame quiet.** The board is a light neutral grey and is the page: grey sets it apart from
@@ -179,7 +217,7 @@ grey and flat, in one look shared through the custom properties in `web/src/ui/g
 the dialogs share its `.ui-dialog` class as well, and a floating panel `.ui-panel`.
 Nothing is coloured to draw attention: Share is a plain button in the inspector's header, not
 a call to action. That a coding agent looked at the board shows as a small eye at its avatar, which goes by itself; the
-avatar's tooltip keeps the time. Colour on the controls means a state, such as the active tool or a pinned
+avatar's tooltip keeps the time. The same eye shows a person that the agent asked what they have selected. Colour on the controls means a state, such as the active tool or a pinned
 panel. The text in the Mermaid source editor is the exception: its colours tell keywords, names
 and arrows apart (ADR-6HXBGJKS).
 
@@ -200,8 +238,11 @@ two buttons Markdown and Plain, is changed seldom and is only in the inspector t
 the note colours, for shapes, connectors and texts with their other text settings. Right below it stand Wrap and Cut off for
 long lines of code, only while something selected shows a code block. There a shape's text
 colour, whose first choice is that of the outline, comes first, and its alignment, left or centre, stands between the text size and the text fit.
+The opacity stands right below the position and size, as it is of the object or group as a whole and every kind but the frame has it. It is
+a slider and a field, set seldom and only in the inspector. A colour's own opacity is in its picker.
 A text's width, a number with a button that takes it away, stands below the font. It is mostly set
-by dragging a side of the text, so the quick bar does not have it.
+by dragging a side of the text, so the quick bar does not have it. The weight and the letter spacing of texts and shapes stand between the font and that width.
+Both are set now and then, for a title, so the quick bar does not have them either.
 
 **The inspector's settings stand in sections by what they are about.** The sections keep one order for every
 selection and every tool, so that a setting is always looked for in the same place:
@@ -209,9 +250,10 @@ selection and every tool, so that a setting is always looked for in the same pla
 | Section | Holds |
 |---|---|
 | Shape | The kinds of shapes, the corners |
-| Fill | The fill, or a note's colour |
+| Fill | The fill, plain or a gradient, with a gradient's second colour and its place; or a note's colour |
 | Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads, and under the heads of an end that sticks whether it stops at the edge or at its place |
-| Text | Colour, size, font, the width of texts, alignment, fit, Markdown or plain, long lines of code |
+| Shadow | None, Raised, Sunken or Custom, and what a custom one is made of; for images too |
+| Text | Colour, size, font, weight, letter spacing, the width of texts, alignment, fit, Markdown or plain, long lines of code |
 
 Above the sections stand the position and size. They belong to no section and do not collapse. X and Y of what is in a frame count from the frame, which
 a light tint shows, as a number alone would not say it, and the tooltip names the frame. A value that cannot be typed, such as the place of
@@ -223,8 +265,11 @@ and connectors selected together have one section Outline and line, because one 
 both. A text that has its colour from the outline or the line says so in its own section. With objects of different
 kinds selected, a setting shows when one of them has it and changes only those that do. The exception is a note beside lines,
 shapes or texts: there the line colour, the width and the note colours are left out, as in the quick bar. A section can be collapsed, and its
-heading then shows its values; that is the only way a setting is hidden, and nothing is until the
-user collapses it. A section of one row has its heading as the row's label and does not collapse. A new setting
+heading then shows its values; that is the only way a setting that applies is hidden, and nothing is until the
+user collapses it. A setting that belongs to a choice, as Wrap and Cut off belong to code, is not there until that choice is
+made, and one that a choice leaves without effect, as the colour and the width of an outline with None, is not there while it
+lasts. A choice that cannot be made is not offered, as None without fill and text. A section of one row has its heading as
+the row's label and does not collapse. A new setting
 goes into the section of what it changes, after the row it belongs to: one entry in the list `rows` of
 `StyleControls.svelte`, with what the collapsed heading shows of it. The sections are listed in
 `inspectorGroups.svelte.ts`. What is no style of an object, such as Align, Diagram, Image or Frame, has a section of its own
@@ -247,11 +292,19 @@ at that end, where the hand is, and it goes away with Escape or a press beside i
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
 clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
-arranging (Select connected when lines or arrows lead to more, Group, Ungroup or Remove frame, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
+arranging (Select connected when lines or arrows lead to more, Group, Ungroup or Remove frame, Rotate right and Rotate left, Scale…, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
 on a selection
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
 Delete and Edit source have. Actions on the board rather than on a selection, such as Paste and
 Select all, stay out of it.
+
+**Rotating is done at the object.** The rotate handle stands above the selection border and turns with it, and the angle shows beside it
+only during the drag. On a shape it is beyond the upper connect dot. The quick bar keeps clear of it as of the connect dots. Turns by 90° are in More, and the exact angle is only in the inspector, below
+the size.
+
+**Scaling hangs on resizing.** Alt at a corner handle makes a resize a scaling, and the hint bar says so during the drag, so nobody
+has to know it before. Scale… in More is for an exact percentage, and for desktops that keep Alt with a drag for themselves. Its popover
+holds one number and shows the result on the board before Enter. There is no button and no setting for it.
 
 **Pasting a style can show first what it would change.** Paste parts of style… opens a list beside the
 objects with each attribute that would change, its old and its new value, all ticked. It is for the
@@ -312,7 +365,8 @@ Ask, in this order:
 
 1. **Does it act on the selected objects?** Then it goes into the inspector, a style into its
    group and anything else into the section of those objects. If people will change it several times in a sketch, it also goes into the quick
-   bar, as a button, a small menu or a popover, not as a field.
+   bar, as a button, a small menu or a popover, not as a field. An advanced setting, such as a gradient or a shadow, stays
+   in the inspector only (see "Simple things stay simple").
 2. **Is it a tool, something that makes new objects?** Then it goes into the toolbar with a key.
    Its style for new objects goes into the inspector's tool section; the choices made most
    often while drawing with it also go into the tool option bar.

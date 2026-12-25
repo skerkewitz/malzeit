@@ -8,10 +8,10 @@ is used once a session stays out of the way of the drawing.
 ## Requirements
 
 ### Requirement: The controls around the board
-Except on the viewing page and in Zen Mode, small floating panels SHALL stand around the board: the toolbar at the top centre with
+Outside the viewing page and Zen Mode, floating panels SHALL stand around the board: the toolbar at the top centre with
 the tool option bar below it, the menu and the board's name at the top left, the view and history controls at the bottom left, and
-the inspector on the right. Nothing else SHALL show over the board but the quick bar, the hint bar, menus, popovers, tooltips, the
-source and mind map editors, dialogs, notices and the message about a lost connection.
+the inspector on the right. Nothing else SHALL show over the board but the overview map, the search panel, the quick bar, the hint bar, menus, popovers, tooltips, editors,
+dialogs, notices and the message about a lost connection.
 
 #### Scenario: On load
 - **WHEN** malzeit is opened on an empty board
@@ -26,10 +26,9 @@ source and mind map editors, dialogs, notices and the message about a lost conne
 - **THEN** the quick bar is gone and the pen's tool option bar shows
 
 ### Requirement: The menu
-A menu button at the top left SHALL open a menu with Open, Save, Export, Insert legend and New board, in a room New room
+A menu button at the top left SHALL open a menu with Open, Save, Export, Find on the board, Insert legend and New board, in a room New room
 instead of it, What shapes mean (see `shape-meanings` for both), Keyboard shortcuts, Key hints and last About malzeit, each item showing its key
-where it has one. Choosing an item SHALL do what its key does, where it has one (see `board-files`, `board-export`,
-`rooms`), and close the menu. Escape or a click elsewhere SHALL close the menu without doing anything.
+where it has one. Choosing an item SHALL do what its key does and close the menu. Escape or a click elsewhere SHALL close the menu without doing anything.
 
 #### Scenario: Save from the menu
 - **WHEN** the board has a rectangle and the user opens the menu and chooses Save
@@ -37,7 +36,7 @@ where it has one. Choosing an item SHALL do what its key does, where it has one 
 
 #### Scenario: Keys shown
 - **WHEN** the user opens the menu
-- **THEN** Open shows Ctrl+O, Save shows Ctrl+S, Export shows Ctrl+Shift+E (Command on macOS) and Keyboard shortcuts shows ?
+- **THEN** Open shows Ctrl+O, Save shows Ctrl+S, Export shows Ctrl+Shift+E (Command on macOS), Find on the board shows Ctrl+F and Keyboard shortcuts shows ?
 
 #### Scenario: Close without choosing
 - **WHEN** the menu is open and the user presses Escape
@@ -84,14 +83,18 @@ controls, the quick bar and its popovers SHALL NOT draw on the canvas below them
 - **THEN** nothing is drawn, and the pen is still active with red
 
 ### Requirement: The controls at the bottom left
-At the bottom left of the board the page SHALL show the button for Zen Mode, beside it a zoom out button, the zoom as a percentage
-and a zoom in button (see "Show and reset the zoom" in `canvas-navigation`), and beside them an
-undo and a redo button (see "Undo and redo" in `undo-history`) and the switches for the grid and for
-snapping to objects (see `layout`).
+At the bottom left of the board the page SHALL show the button for Zen Mode, beside it the zoom with its two buttons (see
+`canvas-navigation`), the buttons for the whole board, the selection and the overview map (see `overview-map`), and beside them an undo and a redo button (see "Undo and redo" in `undo-history`) and the switches for the grid and for
+snapping to objects (see `layout`). In a narrow board the
+buttons SHALL be narrower, so that all of them are on a board 360 pixels wide.
 
 #### Scenario: Bottom left on load
 - **WHEN** malzeit is opened on an empty board
-- **THEN** the bottom left shows the button for Zen Mode, zoom out, 100% and zoom in, and beside them the undo and redo buttons, the grid switched off and snapping to objects switched on
+- **THEN** the bottom left shows the button for Zen Mode, zoom out, 100%, zoom in, the whole board, the selection and the overview map, which is off, and beside them the undo and redo buttons, the grid switched off and snapping to objects switched on
+
+#### Scenario: The bottom left in a narrow board
+- **WHEN** the board is 360 pixels wide
+- **THEN** every button at the bottom left is on the board
 
 ### Requirement: Keys go into a focused text field
 While the user writes in a text field, which is the board's name field, a text box or field of
@@ -206,7 +209,7 @@ controls at the bottom left. A click on it SHALL NOT draw or change the selectio
 
 ### Requirement: Where the hint bar shows
 The hint bar (see `key-hints`) SHALL be at the bottom centre of the board, above the
-controls at the bottom left, and wrap in a narrow window. It SHALL NOT cover any control, and presses and drags SHALL go
+controls at the bottom left, and above the overview map where it would touch that, and wrap in a narrow window. It SHALL NOT cover any control, and presses and drags SHALL go
 through it to the board.
 
 #### Scenario: In a narrow window
@@ -300,8 +303,8 @@ the gap before the toolbar. Once the field is left, the toolbar SHALL take its p
 
 ### Requirement: Where a notice shows
 A notice SHALL show at the bottom centre of the board, above the controls at the bottom left. It SHALL NOT overlap a quick
-bar, a pinned one included, the hint bar, or the message about a lost connection. When one of them would come to lie where the notice is, the notice SHALL move up or down
-to a free place in the same moment, and not be pushed along step by step. Otherwise it SHALL stay where it is, also when what it gave way to is gone. Popups the quick bar opens MAY lie over it.
+bar, a pinned one included, the hint bar, the overview map, the search panel, or the message about a lost connection. When one of them would come to lie where the notice is, the notice SHALL move up or down
+to a free place in the same moment, not step by step. Otherwise it SHALL stay, also when what it gave way to is gone. Popups of the quick bar MAY lie over it.
 
 #### Scenario: A notice while the selection is low
 - **WHEN** a selection's quick bar is at the bottom centre of the board and a notice shows
@@ -346,7 +349,7 @@ viewing page it SHALL show below the board's name, and in Zen Mode at the top ed
 - **THEN** the message is centred at the top of the board, and Zen Mode stays on
 
 ### Requirement: What the message about a lost connection gives way to
-When a quick bar would come to lie where the message about a lost connection is, the message SHALL move below the bar in the
+When a quick bar or the search panel would come to lie where the message about a lost connection is, the message SHALL move below it in the
 same moment, and not be pushed along step by step, and SHALL go back once its usual place is free. Popups MAY lie over it.
 Presses SHALL go through it to the board.
 
@@ -393,7 +396,7 @@ screen. The viewing page SHALL have no Zen Mode.
 
 ### Requirement: What shows in Zen Mode
 In Zen Mode the toolbar, the tool option bar, the menu and the name, the inspector, the quick bars, the popovers, the controls at the bottom
-left, the hint bar and tooltips SHALL NOT show. Over the board SHALL show only a small button that leaves Zen Mode, notices,
+left, the overview map, the search panel, the hint bar and tooltips SHALL NOT show. Over the board SHALL show only a small button that leaves Zen Mode, notices,
 the message about a lost connection, and dialogs.
 
 #### Scenario: Notices show
@@ -401,10 +404,10 @@ the message about a lost connection, and dialogs.
 - **THEN** the notice about it shows
 
 ### Requirement: Leave Zen Mode
-Escape, `Z` and a small button SHALL leave Zen Mode. The button SHALL be where the one that switches Zen Mode on is, SHALL be faint
+Escape (in the order of `giving-up`), `Z` and a small button SHALL leave Zen Mode. The button SHALL be where the one that switches Zen Mode on is, SHALL be faint
 until the pointer or the keyboard focus is on it, and SHALL then say what it does and with which key. A screen reader SHALL find it as "Leave Zen Mode". After
-leaving, the view SHALL stay where it is and the controls SHALL be back as they were, with the same tool, the pinned quick bars and
-popovers, and the inspector open or collapsed as before.
+leaving, the view SHALL stay and the controls SHALL be back as they were, with the tool, the pinned quick bars and
+popovers and the inspector, open or collapsed.
 
 #### Scenario: Leave with a key
 - **WHEN** the user pans in Zen Mode and presses Escape, or Z
@@ -419,7 +422,8 @@ popovers, and the inspector open or collapsed as before.
 - **THEN** the pinned bar does not show in Zen Mode, and afterwards is where it was
 
 ### Requirement: Zen Mode does not change the board
-In Zen Mode a drag with the left or the middle button SHALL pan and the wheel SHALL zoom. Clicks, the keys of the board, among
+In Zen Mode a drag with the left or the middle button SHALL pan and the wheel SHALL zoom, and `1` SHALL show the whole board. `K` SHALL let the left button draw with
+the laser pointer instead (see `laser-pointer`), whose trail is not on the board. Clicks, the other keys of the board, among
 them undo and redo, pasting and dropped files SHALL change nothing. Ctrl+click on a link SHALL open it (see "Opening a link in Zen Mode" in `formatted-text`).
 
 #### Scenario: Drag and zoom
@@ -429,6 +433,10 @@ them undo and redo, pasting and dropped files SHALL change nothing. Ctrl+click o
 #### Scenario: Keys, pasting and files
 - **WHEN** the user presses Ctrl+Z, Ctrl+A and Delete, pastes a text, drops a picture and double-clicks a note in Zen Mode
 - **THEN** the board is as it was
+
+#### Scenario: The whole board in Zen Mode
+- **WHEN** the user has panned away in Zen Mode and presses 1, then 2 and W
+- **THEN** all objects are in the window, Zen Mode stays on, and no overview map shows, then or after leaving
 
 ### Requirement: What is open when Zen Mode begins
 What is being written, cropped or edited, an open menu, popover, diagram types, source editor or mind map editor SHALL end as
@@ -455,3 +463,51 @@ have one.
 #### Scenario: A name or an icon in a menu
 - **WHEN** the menu at an arrow's end is open and the pointer rests on the cloud, and then on Same again
 - **THEN** the cloud has the tooltip "Cloud", and Same again has none
+
+### Requirement: Where the overview map is
+The overview map (see `overview-map`) SHALL be at the bottom right of the board, beside the inspector. Where there is no room beside the controls at the bottom left, it SHALL be above them,
+and in a window too low for that it SHALL NOT show, and its button SHALL say so. The viewing page SHALL have no overview map.
+
+#### Scenario: The overview map beside the inspector
+- **WHEN** the overview map shows and the user collapses the inspector, and then makes the window 800 pixels wide with the inspector open
+- **THEN** the map is in the bottom right corner of the board each time, first beside the controls at the bottom left and then above them
+
+#### Scenario: No room for the overview map
+- **WHEN** the overview map is on and the window gets only 200 pixels high
+- **THEN** it does not show, the tooltip of its button says that there is no room, and it is back in a higher window
+
+#### Scenario: No overview map on a phone
+- **WHEN** the overview map is on in a browser whose main input is a finger
+- **THEN** the viewing page shows without it
+
+### Requirement: What keeps clear of the overview map
+The overview map SHALL NOT overlap another control, a notice, the message about a lost connection, or a quick bar or popover that is placed at the selection. What the user drags onto
+it, and what opens for a moment or in a window of its own, MAY lie over it.
+
+#### Scenario: The quick bar beside the overview map
+- **WHEN** an object is selected so that its quick bar would lie over the overview map
+- **THEN** the quick bar is on the board without touching the map
+
+#### Scenario: The hint bar and a notice beside the overview map
+- **WHEN** the board is 560 pixels wide, the overview map shows, a notice shows and the user drags a rectangle
+- **THEN** the hint bar and the notice overlap neither the map nor each other
+
+### Requirement: Where the search panel is
+The search panel (see `board-search`) SHALL be at the left edge of the board, below the menu and the board's name, and below the toolbar where that is on a line of its own. Where the tool option
+bar reaches so far to the left, the panel SHALL be below that. The viewing page SHALL have no search.
+
+#### Scenario: The search panel and the controls
+- **WHEN** the search is open in windows 660, 800, 1024 and 1400 pixels wide, and the user goes from Select to the pen and to the shape tool, with and without the overview map
+- **THEN** the panel overlaps none of the controls
+
+#### Scenario: No search on a phone
+- **WHEN** the board is open in a browser whose main input is a finger and Ctrl+F is pressed
+- **THEN** there is no search panel
+
+### Requirement: What keeps clear of the search panel
+The search panel SHALL NOT overlap another control, a notice, the message about a lost connection, or a quick bar or popover that is placed at the selection. What the user drags onto it, and
+menus and popups, which open for a moment, MAY lie over it.
+
+#### Scenario: The quick bar beside the search panel
+- **WHEN** an object near the top left is selected, so that its quick bar would lie where the search panel is, and the user opens the search
+- **THEN** the two do not overlap, and every button of the quick bar can be clicked

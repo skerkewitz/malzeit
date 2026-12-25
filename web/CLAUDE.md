@@ -9,7 +9,9 @@ finds out again each time.
   and links, as the tests read no glyphs; `noteLayout` gives a note's layout alone), and where the texts
   of a connector lie (`connectorLabels`), at which size a text is set and how much room it takes (`textSize`), and Mermaid's drawing of a diagram (`drawing`)
   and whether it is the one of its present source (`diagramSettled`; until then the earlier one shows),
-  and how many pasted or inserted things and styles wait for the end of a drag (`late`).
+  and how many pasted or inserted things and styles wait for the end of a drag (`late`),
+  and what the overview map shows and how often it was drawn (`overview`),
+  and the open search with its hits, the present one and where its words lie (`search`; `e2e/find.ts` has the helpers).
   `src/ui/App.svelte` sets that
   hook only when the address has `?test` (look for `params.has("test")`). `e2e/fixtures.ts`
   wraps it as `Board`, and `e2e/room.ts` puts several people into one room. The tests compare
@@ -71,7 +73,8 @@ finds out again each time.
   `MALZEIT_BENCHMARK=1 npx playwright test e2e/benchmark.spec.ts`. It opens generated boards
   (`e2e/boards.ts`) of 1, 9, 25 and 100 4K screens, typical and dense, and an empty one, in a
   window of 3840 x 2160, and prints a table: size as saved, time to open, whether the browser
-  keeps it, frames a second while panning, memory. `MALZEIT_BENCHMARK_BOARDS=empty,9-dense`
+  keeps it, frames a second and the longest frame while panning and while drawing with the pen, each without the overview map
+  and with it, how long a letter typed into the search takes, memory. `MALZEIT_BENCHMARK_BOARDS=empty,9-dense`
   picks boards; "100-dense" runs only when named. Numbers move with the machine's load: compare
   two builds back to back. The pan rate of the empty board is what redrawing the window costs.
 - `e2e/glossary-pictures.spec.ts` makes the labelled screenshots of `docs/glossary.md` and is skipped unless

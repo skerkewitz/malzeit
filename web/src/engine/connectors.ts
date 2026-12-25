@@ -1,13 +1,18 @@
 // Ends of connectors that stick to shapes, notes, texts, Mermaid diagrams, images and frames
-// (connectors spec). An end keeps its place as fractions of its target's box, so it
-// follows the target when that is moved or scaled, also unevenly.
+// (connectors spec). An end keeps its place as fractions of its target's box before it turns, so it
+// follows the target when that is moved, turned or scaled, also unevenly.
 import type { Change } from "./board";
 import { deriveGeometry, type Outlines } from "./connectorPath";
+import { fromHole } from "./arc";
 import { isFrame, uncovered } from "./frames";
+import { distanceToLoop } from "./box";
 import { hits } from "./hit";
+import { nearestOnOutline } from "./polygon";
 import { definitionOf } from "./objects";
+import { outlineWidth } from "./shapes";
 import type { Measure } from "./text";
-import { bounds, outlinePoints, pointInLoop } from "./transform";
+import { outlinePoints, ownBox, pointInLoop } from "./transform";
+import { angleOf, boardPlace, middleOf, ownPlace, turnedPlace, upright } from "./turn";
 import type { Binding, BoardObject, FrameObject, ImageObject, ConnectorObject, MermaidObject, NoteObject, ShapeObject, TextObject } from "./types";
 
 /** How close to a target's outline an end still sticks, in screen pixels. */
@@ -22,7 +27,11 @@ export function isTarget(o: BoardObject): o is Target {
 /** Whether (x, y) is inside `o` or within `reach` canvas units of its outline; of a frame only the
  * second, since its inside is for what it holds (ADR-6HYDBT6B). */
 function isOn(o: Target, x: number, y: number, reach: number, measure: Measure): boolean {
-  return (!isFrame(o) && pointInLoop(x, y, outlinePoints(o, measure))) || hits(o, x, y, reach, measure);
+  if (hits(o, x, y, reach, measure)) return true;
+  if (isFrame(o)) return false;
+  const points = outlinePoints(o, measure);
+  // A shape without fill and outline is hit at its text only, but ends stick to its form.
+  return pointInLoop(x, y, points) || (o.type === "shape" && distanceToLoop(x, y, points) <= reach);
 }
 
 /** The topmost target at (x, y), ignoring the objects whose ids are in `skip`. */
@@ -66,17 +75,37 @@ export function withEndOn(line: ConnectorObject, which: "start" | "end", target:
   return withBinding(placed, which, bindTo(target, x, y, measure, exact));
 }
 
-/** The binding of an end at (x, y) to `target`, which ends at that place if `exact` and else at the
+/** The binding of an end at (atX, atY) to `target`, which ends at that place if `exact` and else at the
  * outline. At a frame the two are the same. */
-export function bindTo(target: Target, x: number, y: number, measure: Measure, exact = false): Binding {
-  const b = bounds(target, measure);
+export function bindTo(target: Target, atX: number, atY: number, measure: Measure, exact = false): Binding {
+  const b = ownBox(target, measure);
+  const { x, y } = turnedPlace({ x: atX, y: atY }, middleOf(b), -angleOf(target));
   return { id: target.id, fx: b.w ? (x - b.x) / b.w : 0.5, fy: b.h ? (y - b.y) / b.h : 0.5, ...(exact && !isFrame(target) && { exact: true as const }) };
+}
+
+/** Where an end at (x, y) on the board, in the box of `target`, is on its form: there, but for an arc, of which much of the box can
+ * be empty. An end that is not on what is drawn of it goes to the nearest place that is (connectors spec, "Ends at an arc");
+ * one in the hole of a ring goes halfway into the ring, so that the line stops at the edge it comes to. */
+export function onForm(target: Target, x: number, y: number, measure: Measure): { x: number; y: number } {
+  if (target.type !== "shape" || target.shape !== "arc") return { x, y };
+  if (angleOf(target)) {
+    // Worked out before the turn, as the angles of the arc count from its own top.
+    const own = ownPlace({ x, y }, target);
+    return boardPlace(onForm(upright(target), own.x, own.y, measure), target);
+  }
+  const loop = outlinePoints(target, measure);
+  if (pointInLoop(x, y, loop)) return { x, y };
+  const inRing = fromHole(target, x, y);
+  if (inRing) return inRing;
+  const points = Array.from({ length: loop.length / 2 }, (_, i) => ({ x: loop[2 * i], y: loop[2 * i + 1] }));
+  return nearestOnOutline(points, { x, y });
 }
 
 /** Where an end bound by `binding` to `target` belongs. */
 export function boundPoint(target: Target, binding: Binding, measure: Measure): { x: number; y: number } {
-  const b = bounds(target, measure);
-  return { x: b.x + binding.fx * b.w, y: b.y + binding.fy * b.h };
+  const b = ownBox(target, measure);
+  const p = { x: b.x + binding.fx * b.w, y: b.y + binding.fy * b.h };
+  return turnedPlace(binding.exact ? p : onForm(upright(target), p.x, p.y, measure), middleOf(b), angleOf(target));
 }
 
 /** `line` with the binding of one end set, or dropped for null. */
@@ -94,6 +123,23 @@ export function heldOutside(before: BoardObject, after: BoardObject, moving: Rea
   const next = { ...after };
   if (before.start && !moving.has(before.start.id)) [next.x1, next.y1] = [before.x1, before.y1];
   if (before.end && !moving.has(before.end.id)) [next.x2, next.y2] = [before.x2, before.y2];
+  return next;
+}
+
+/** `line` with its ends that stick to `target`, whose outline changed, at their places on the board, or at the nearest
+ * place on the outline when they would be outside; an end at the centre stays there (move-and-resize spec, "Connectors at
+ * a polygon"). */
+export function keptOnOutline(line: ConnectorObject, target: Target, measure: Measure): ConnectorObject {
+  let next = line;
+  for (const which of ["start", "end"] as const) {
+    const binding = next[which];
+    if (binding?.id !== target.id || (binding.fx === 0.5 && binding.fy === 0.5)) continue;
+    const [x, y] = which === "start" ? [next.x1, next.y1] : [next.x2, next.y2];
+    const loop = outlinePoints(target, measure);
+    const outline = Array.from({ length: loop.length / 2 }, (_, i) => ({ x: loop[2 * i], y: loop[2 * i + 1] }));
+    const place = pointInLoop(x, y, loop) ? { x, y } : nearestOnOutline(outline, { x, y });
+    next = withBinding(which === "start" ? { ...next, x1: place.x, y1: place.y } : { ...next, x2: place.x, y2: place.y }, which, bindTo(target, place.x, place.y, measure, binding.exact));
+  }
   return next;
 }
 
@@ -169,12 +215,12 @@ export { touchedIds } from "./board";
 export function outlinesOf(o: ConnectorObject, byId: ReadonlyMap<string, BoardObject>, measure: Measure): Outlines {
   const outline = (binding: Binding | undefined) => {
     const target = binding && byId.get(binding.id);
-    if (!target || !isTarget(target)) return { points: null, size: null, width: 0, open: false };
+    if (!target || !isTarget(target)) return { points: null, size: null, angle: 0, width: 0, open: false };
     // Only shapes have a line around them; the others end at the edge of their box.
-    return { points: outlinePoints(target, measure), size: bounds(target, measure), width: target.type === "shape" ? target.width : 0, open: isFrame(target) };
+    return { points: outlinePoints(target, measure), size: ownBox(target, measure), angle: angleOf(target), width: target.type === "shape" ? outlineWidth(target) : 0, open: isFrame(target) };
   };
   const [start, end] = [outline(o.start), outline(o.end)];
-  return { start: start.points, end: end.points, widths: { start: start.width, end: end.width }, sizes: { start: start.size, end: end.size }, open: { start: start.open, end: end.open } };
+  return { start: start.points, end: end.points, widths: { start: start.width, end: end.width }, sizes: { start: start.size, end: end.size }, angles: { start: start.angle, end: end.angle }, open: { start: start.open, end: end.open } };
 }
 
 /** Derives how every connector of `objects` is drawn, cut at the outlines of the objects its

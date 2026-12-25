@@ -407,3 +407,19 @@ or six SHALL be as large as the text.
 #### Scenario: Small headings
 - **WHEN** the user writes "### Plan", "#### Rooms" and "today" on three lines of a new note and presses Escape
 - **THEN** "Plan" is larger than "today" and bold, and "Rooms" is bold and as large as "today"
+
+### Requirement: Links and boxes at an angle
+A link and the box of a list item in a shape or text at an angle SHALL be opened, ticked and named by the tooltip where they are on the board.
+
+#### Scenario: Tick a box in a shape at an angle
+- **WHEN** a shape at 90° has a checklist and the user presses Ctrl and clicks one of its boxes where it is on the board
+- **THEN** the box is ticked
+
+
+### Requirement: Weight and letter spacing in formatted text
+In a formatted text with a weight, bold words, headings and the header of a table SHALL stay bold, and all the rest SHALL
+have the weight. Its letter spacing SHALL hold for all of it but code, inline and in blocks.
+
+#### Scenario: Bold in a semibold text
+- **WHEN** a semibold text with a letter spacing of 10% reads "plain **bold** `code`" under a heading
+- **THEN** "plain" is semibold, "bold" and the heading are bold, all three are spaced, and "code" has no letter spacing

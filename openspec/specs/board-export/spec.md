@@ -326,3 +326,72 @@ line from there to the outside crosses an odd number of sides, and a click there
 #### Scenario: A star that crosses itself
 - **WHEN** the user draws a five-pointed star in one line with a fill and exports it as SVG
 - **THEN** its points are filled and its middle is empty, on the board and in the SVG
+
+### Requirement: Shapes without an outline in an export
+A PNG and an SVG SHALL show a shape without an outline as the board does, without a line, in a picture that is no larger for
+one.
+
+#### Scenario: An area without an outline in an SVG
+- **WHEN** the user exports a light red ellipse without an outline and with the text "ok?" as SVG
+- **THEN** the file draws the ellipse light red without a stroke, and holds "ok?" as text
+
+#### Scenario: An area without an outline in a PNG
+- **WHEN** the user exports a light blue rectangle without an outline, whose colour is red, as PNG
+- **THEN** the picture shows the light blue area and nothing red
+
+### Requirement: Rotated objects in an export
+A PNG and an SVG SHALL show a rotated object as the board does. The exported area SHALL go around all that shows of it.
+
+#### Scenario: Export a rotated image
+- **WHEN** an image 400 wide and 300 high is turned by 90° and exported as SVG
+- **THEN** the SVG shows it on its side, higher than wide
+
+#### Scenario: Export a label that runs upwards
+- **WHEN** a text at 270° is exported as SVG
+- **THEN** the SVG shows it running upwards, higher than wide
+
+### Requirement: Arcs and flat ends in an export
+A PNG and an SVG SHALL show arcs and flat ends as the board does, and their area SHALL hold all that is drawn of an arc.
+
+#### Scenario: A gauge in an SVG
+- **WHEN** the user exports an arc without a fill and with flat ends as SVG
+- **THEN** it holds an open line without a fill and with flat ends
+
+### Requirement: Weights and letter spacing in an export
+A PNG and an SVG SHALL show the weight and the letter spacing of texts and shapes as the board does. In an SVG they SHALL
+be properties of the SVG text, which stays one text for each line or piece.
+
+#### Scenario: A spaced title in an SVG
+- **WHEN** the user exports a shape whose centred semibold text "TITLE" has a letter spacing of 50%
+- **THEN** the SVG holds "TITLE" as one text in weight 600, as wide as on the board and in the middle of the shape
+
+### Requirement: Opacity in an export
+A PNG and an SVG SHALL show the opacity of objects and groups as the board does, each as one picture, and marks mixed with what
+is below them.
+
+#### Scenario: A faded group in both formats
+- **WHEN** a group of 40% with a white button on a black panel is exported as PNG and as SVG
+- **THEN** in both the button is white with no black in it, and the panel is grey
+
+### Requirement: Shadows in an export
+A PNG and an SVG SHALL show shadows as the board does, and the exported area SHALL hold them.
+
+#### Scenario: Shadows in an SVG
+- **WHEN** the user exports a shape with a shadow far below it as SVG
+- **THEN** the picture reaches as far down as the shadow, and shows it there
+
+### Requirement: Curved sides in an export
+A PNG and an SVG SHALL show the curved sides of a polygon as the board does, with the fill, and the exported area SHALL hold all of them.
+
+#### Scenario: A curve in an SVG
+- **WHEN** the user exports a filled polygon whose curves run out of its box as SVG
+- **THEN** the SVG has the curves as curves, and the picture is larger than the box by what is outside
+
+
+
+### Requirement: Gradients in an export
+A PNG and an SVG SHALL show gradients as the board does, with the opacity of their colours.
+
+#### Scenario: Gradients in an SVG
+- **WHEN** the user exports a shape with a gradient to a see-through colour as SVG
+- **THEN** it holds a gradient with both colours, the second with its opacity

@@ -4,7 +4,7 @@
 import { distanceToPolyline, type Box } from "../box";
 import { kindName } from "../kindNames";
 import type { Painter, TextBlock } from "../painter";
-import { checkedGrids } from "../layoutGrid";
+import { checkedGrids, gridTimes } from "../layoutGrid";
 import { polySegs } from "../path";
 import { LINE_HEIGHT, type Measure } from "../text";
 import type { FrameObject } from "../types";
@@ -64,6 +64,7 @@ export const frame: ObjectDefinition<FrameObject> = {
     if (!box || typeof name !== "string" || name.length > MAX_FRAME_NAME || !grids || (layer !== undefined && typeof layer !== "boolean")) return null;
     return { id, type: "frame", ...box, name, ...(grids.length > 0 && { grids }), ...(layer && { layer }) };
   },
+  lengths: { grids: { times: (grids, by) => grids.map((g) => gridTimes(g, by)) } },
   // Only its edge: inside it, presses are for what it holds, as on the board.
   distance: (o, px, py) => distanceToPolyline(px, py, [...edge(o), o.x, o.y]),
   draw(painter: Painter, o, measure, withoutText) {
@@ -78,4 +79,6 @@ export const frame: ObjectDefinition<FrameObject> = {
   opens: true,
   name: () => kindName("frame"),
   words: (o) => o.name,
+  reads: (o) => [{ place: "name", text: o.name }],
+  laid: (o, measure, _place, pixel) => titleOf(o, measure, pixel),
 };

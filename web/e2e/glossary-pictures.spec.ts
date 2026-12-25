@@ -91,6 +91,7 @@ const SKETCH: BoardObject[] = [
 test("The page with a selected shape", { tag: "@internal" }, async ({ board, page }) => {
   await openFile(board, "Shop.malzeit", serializeBoard(SKETCH));
   await board.press("v");
+  await board.press("w");
   const edge = await onPage(board, 330, 360);
   await board.click(edge.x, edge.y);
   await expect(board.quickBar()).toBeVisible();
@@ -105,10 +106,12 @@ test("The page with a selected shape", { tag: "@internal" }, async ({ board, pag
     { text: "inspector", at: { x: 1060, y: -60 }, to: { x: (area.x + area.width + 1200) / 2, y: 4 } },
     { text: "inspector section", at: { x: 1320, y: 500 }, to: await on(page.getByRole("button", { name: "Outline", exact: true }), 1, 0.5) },
     { text: "quick bar", at: { x: -130, y: 200 }, to: await on(board.quickBar(), 0, 0.5) },
+    { text: "rotate handle", at: { x: -130, y: 265 }, to: await onPage(board, 393, 318) },
     { text: "connect dot", at: { x: -130, y: 415 }, to: await onPage(board, 280, 415) },
-    { text: "selection border", at: { x: -130, y: 330 }, to: { x: at.x1, y: at.y1 + 25 } },
+    { text: "selection border", at: { x: -130, y: 330 }, to: await onPage(board, 296, 385) },
     { text: "handle", at: { x: -130, y: 540 }, to: { x: at.x1, y: at.y2 } },
     { text: "bottom bar", at: { x: 150, y: 860 }, to: await on(page.locator(".corner"), 0.5, 1) },
+    { text: "overview map", at: { x: 840, y: 860 }, to: await on(board.overviewMap(), 0.5, 1) },
   ]);
 });
 
