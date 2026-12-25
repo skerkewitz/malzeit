@@ -21,10 +21,10 @@ spacing, width of texts, alignment, fit, Markdown or plain, long lines of code).
 ## ADDED Requirements
 
 ### Requirement: Weight and letter spacing in the inspector
-With texts or shapes selected, and while the text or shape tool is active, the inspector SHALL show below the font the
-three weights, and below them the letter spacing as a number in percent of the text size, which the arrow keys change by 1.
-What the objects share, or that of new objects, SHALL be pressed or shown; when they differ, nothing SHALL be pressed and
-the field SHALL say "Mixed". A number outside -5 to 50 SHALL become the nearest one inside. The quick bar SHALL show neither.
+For texts and shapes, and for new ones, the inspector SHALL show the three weights below the font, and below them the
+letter spacing in percent of the text size. The arrow keys SHALL change it by 1, with Shift by 10, and a number outside -5 to 50
+SHALL become the nearest one inside. When the objects differ, no weight SHALL be pressed and the field SHALL say "Mixed".
+The quick bar SHALL show neither.
 
 #### Scenario: Type a letter spacing
 - **WHEN** a text is selected and the user types 12 into the letter spacing, and then 80

@@ -738,6 +738,15 @@ box it takes on the board.
 - **WHEN** an image 400 wide and 300 high is turned by 90°
 - **THEN** W shows 300 and H shows 400
 
+### Requirement: Larger steps in a field for a number
+In a field of the inspector for a number that the up and down arrow keys change by a step, Shift with one of them SHALL go ten steps (see
+"Shift and Ctrl change a step" in `keyboard-shortcuts`), within the field's limits. Each press SHALL be one change. The same fields in the
+popovers of the quick bar SHALL do the same.
+
+#### Scenario: Larger steps in a field
+- **WHEN** a rectangle 3 wide is selected and the user presses Shift and the up arrow key in X, in Corner radius and in the exact width, and then Shift and the down arrow key five times in the last
+- **THEN** X and the radius are 10 larger and the width is 4, then 0.5
+
 ### Requirement: The width of a text on its side
 For a text at 90° or 270° H SHALL be the length of its lines, and a value typed there SHALL set where they wrap, as W does for a text at any other angle.
 
@@ -777,10 +786,10 @@ head, neither of them dotted.
 
 
 ### Requirement: Weight and letter spacing in the inspector
-With texts or shapes selected, and while the text or shape tool is active, the inspector SHALL show below the font the
-three weights, and below them the letter spacing as a number in percent of the text size, which the arrow keys change by 1.
-What the objects share, or that of new objects, SHALL be pressed or shown; when they differ, nothing SHALL be pressed and
-the field SHALL say "Mixed". A number outside -5 to 50 SHALL become the nearest one inside. The quick bar SHALL show neither.
+For texts and shapes, and for new ones, the inspector SHALL show the three weights below the font, and below them the
+letter spacing in percent of the text size. The arrow keys SHALL change it by 1, with Shift by 10, and a number outside -5 to 50
+SHALL become the nearest one inside. When the objects differ, no weight SHALL be pressed and the field SHALL say "Mixed".
+The quick bar SHALL show neither.
 
 #### Scenario: Type a letter spacing
 - **WHEN** a text is selected and the user types 12 into the letter spacing, and then 80

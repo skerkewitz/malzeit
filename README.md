@@ -6,7 +6,7 @@ board with colleagues so that everyone draws on it at the same time. It runs on 
 server your team shares, with nothing but Python 3 and contacts no service outside, unless you turn on
 [short links](#short-links-for-a-demo).
 
-**State:** prototype. You can draw with a pen, mark text and pictures with a highlighter, draw lines, arrows, text and six plain shapes (rectangle,
+**State:** prototype. You can draw with a pen, mark text and pictures with a highlighter, point things out with a laser pointer, draw lines, arrows, text and six plain shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud), eight further flowchart shapes such as hexagon, parallelogram and
 trapezoid, seven shapes that say what they stand for (start / end, step,
 decision, person, system, data store, document), polygons with corners you click, arcs, rings and pie pieces, squares and circles that keep their proportions,
@@ -54,7 +54,7 @@ server listen there alone and print it
 
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
 drag with the left mouse button. After one object, malzeit goes back to Select with the
-new object selected; the pen, the highlighter and the eraser stay active. The tool selection lock at the start of the toolbar, or `Q`, keeps every
+new object selected; the pen, the highlighter, the eraser and the laser pointer stay active. The tool selection lock at the start of the toolbar, or `Q`, keeps every
 tool active until you pick another, for several objects in a row; the browser remembers it. While the pen, the highlighter, the
 shape tool or the connector tool is active, the tool option bar below the toolbar shows its choices: six
 colours and a button for all others, the width and the recognition switch for the pen, the highlighter's own colours and width, the shapes, with a meaning and plain, and Line, Arrow
@@ -77,7 +77,8 @@ Select active and nothing selected. In a room the last press stops following a p
 
 To show a board in a call, press `Z` or click the button at the far bottom left. Zen Mode hides all controls and leaves only the board, over
 the whole window: any drag pans, the wheel zooms, `1` shows the whole board, Ctrl+click opens a link, and nothing you do changes the board. Escape, `Z` or the faint button at
-the bottom left brings the controls back. In a room only your own page changes, and the others go on drawing. Zen Mode is not full screen, which is the browser's F11.
+the bottom left brings the controls back. In a room only your own page changes, and the others go on drawing.
+`K` lets you point there with the laser pointer, and `K` again or Escape goes back to moving the board. Zen Mode is not full screen, which is the browser's F11.
 
 | Key | Tool | What a drag does |
 |---|---|---|
@@ -92,6 +93,7 @@ the bottom left brings the controls back. In a room only your own page changes, 
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note. New notes read Markdown: while writing, Ctrl+B and Ctrl+I mark the selection bold or italic, and Enter in a list starts the next item |
 | `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline, or at its text when it has no outline. What a click would remove is faint while the pointer is on it |
+| `K` | Laser pointer | Draws a trail to circle or underline something while you explain it. It fades by itself, about a second after you let go, and is never on the board: not saved, exported or undone. In a room everyone sees it in your colour; alone it is red ([ADR-6J41JTXY](docs/adr/6J41JTXY-the-laser-pointer-s-trail-is-presence-and-never-on.md)) |
 
 The switch at the end of the toolbar, also in the pen's tool option bar, turns shape recognition on and off; the browser remembers it. While
 it is on, a pen stroke that looks like a line, an arrow, a rectangle or an ellipse becomes that

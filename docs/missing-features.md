@@ -57,7 +57,7 @@ certain.
 | Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
 |---|---|---|---|---|
 | Live editing together | Yes | Yes | Yes | Yes; the others see who is writing in a text, and a second writer is asked before replacing it, without typing together in one text |
-| Pointers, following a person | Yes | Yes | Yes, plus a laser tool | Yes |
+| Pointers, following a person | Yes | Yes | Yes, plus a laser tool | Yes, plus a laser pointer whose trail fades by itself, in Zen Mode too (ADR-6J41JTXY) |
 | Joining | Account | Account | Link | Link and screen name |
 | Comments | Yes | Yes | Paid plan | No |
 | Voting, timer, stamps | Yes | Yes | No | No |
@@ -105,7 +105,7 @@ is already there in many Teams calls.
 | Coding agents | Join the room | [Edit saved boards in the paid plan](https://github.com/excalidraw/excalidraw) | [Create diagrams](https://github.com/jgraph/drawio-mcp) | Not found |
 | Where boards are kept | In files and the browser; a room is temporary | In the browser and files; in the cloud with the paid plan | In files or one's own cloud drive | [In OneDrive](https://learn.microsoft.com/en-us/microsoft-365/whiteboard/manage-data-organizations) |
 
-- Excalidraw is ahead in libraries and the laser pointer. malzeit is
+- Excalidraw is ahead in libraries. malzeit is
   ahead in shape recognition, Markdown, Mermaid as a block, and drawing together on one's own server.
 - draw.io suits diagrams that are kept and maintained. Its Mermaid support is about as good as malzeit's.
 - Microsoft Whiteboard is [on by default](https://learn.microsoft.com/en-us/microsoft-365/whiteboard/manage-whiteboard-access-organizations)
@@ -158,7 +158,6 @@ a finished product (ADR-6J3TZBBB).
 | Polygons with curved sides | Corners that the outline runs through as a curve, without Bezier handles (issue #419). |
 | Snapping to equal gaps | While an object is moved near others in a row or column (issue #420). |
 | Letter spacing and more weights | For texts and the text in shapes (issue #421). |
-| Laser pointer | A trail that fades by itself and is never an object on the board (issue #408). |
 | A coding agent knows what is selected | So that "convert this note" works (issue #285). |
 
 ### Later

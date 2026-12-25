@@ -54,7 +54,7 @@ export { MAX_TEXT_WIDTH } from "./textObject";
 export type { TextConflict } from "./tools/textWatch";
 export type { ConnectChoice } from "./tools/dots";
 export type { HintKey, ShownHint } from "./tools/keyHints";
-export type { ToolName } from "./tools/tool";
+export { heldBy, NONE_HELD, type Held, type ToolName } from "./tools/tool";
 export type { Drawing } from "./mermaid";
 export type { DrawnFlowchart, FlowchartLosses } from "./flowchart";
 export { canSetColors, isFlowchart, isMindmap, mindmapPalette, ownColors, setColors, setOwnColors, setPaletteColor, shownColors, type MindmapColors } from "./mindmapSettings";

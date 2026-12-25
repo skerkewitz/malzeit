@@ -222,6 +222,8 @@ test("Type a letter spacing: each number is one change, and one too large become
   await spacing(board).focus();
   await board.page.keyboard.press("ArrowUp");
   expect(await object(board, "t")).toMatchObject({ letterSpacing: 0.13 });
+  await board.page.keyboard.press("Shift+ArrowUp");
+  expect(await object(board, "t")).toMatchObject({ letterSpacing: 0.23 });
   await space(board, -9);
   expect(await object(board, "t")).toMatchObject({ letterSpacing: -0.05 });
   await space(board, 0);
