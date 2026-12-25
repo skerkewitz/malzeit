@@ -21,6 +21,7 @@
     onlegend,
     onnew,
     onmeanings,
+    onshortcuts,
     keyHints,
     onkeyhints,
     onrename,
@@ -40,6 +41,7 @@
     onnew: () => void;
     /** Opens the help on what shapes and words mean. */
     onmeanings: () => void;
+    onshortcuts: () => void;
     /** Whether the keys of the present action show. */
     keyHints: boolean;
     onkeyhints: (on: boolean) => void;
@@ -78,7 +80,7 @@
   let open = $state(false);
 
   /** The items that ask or show something first. */
-  const DIALOGS = new Set(["Open", "Export", "What shapes mean"]);
+  const DIALOGS = new Set(["Open", "Export", "What shapes mean", "Keyboard shortcuts"]);
 
   let items: { label: string; icon: IconName; keys: string; run: () => void }[] = $derived([
     { label: "Open", icon: "open", keys: KEYS.open, run: onopen },
@@ -87,6 +89,7 @@
     { label: "Insert legend", icon: "legend", keys: "", run: onlegend },
     { label: inRoom ? "New room" : "New board", icon: "newBoard", keys: "", run: onnew },
     { label: "What shapes mean", icon: "help", keys: "", run: onmeanings },
+    { label: "Keyboard shortcuts", icon: "shortcuts", keys: KEYS.shortcuts, run: onshortcuts },
   ]);
 
   function choose(run: () => void): void {

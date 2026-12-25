@@ -119,10 +119,9 @@ Delete and Backspace SHALL remove the selected objects from the board.
 - **THEN** both are gone from the board
 
 ### Requirement: Double-click to write
-With the Select tool, a double-click SHALL open a text or a note for writing, as a click with its
-tool does; the text of a shape, also inside one without a fill (see `shape-text`); a text of a
+With the Select tool, a double-click SHALL open a text or a note for writing; the text of a shape, also inside one without a fill (see `shape-text`); a text of a
 connector (see `connector-text`); a Mermaid diagram's source editor, or a mind map's editor (see
-`mindmap-editor`); and a frame's name on its title (see `frames`). An object in a group SHALL first
+`mindmap-editor`); the cropping of an image; and a frame's name on its title or edge (see `frames`). An object in a group SHALL first
 be picked in it (see "Inside a group" in `arranging`). The tool SHALL stay Select.
 
 #### Scenario: Edit a note from Select

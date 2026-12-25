@@ -143,6 +143,33 @@ test.describe("What the quick bar holds", () => {
     expect(await buttons(board.quickBar())).toEqual(["Align", "Delete", "More", "Pin the quick bar"]);
   });
 
+  test("A text and an image: the line colour red, Text size, Font, Align, Delete and More, and no width", async ({ board }) => {
+    await board.style("Red").click();
+    await board.press("t");
+    await board.click(600, 300);
+    await board.page.keyboard.type("API");
+    await board.press("Escape");
+    await image(board);
+    await board.press("Control+a");
+    expect((await board.objects()).map((o) => o.type)).toEqual(["text", "image"]);
+    const bar = board.quickBar();
+    expect(await buttons(bar)).toEqual(["Line colour", "Text size", "Font", "Align", "Delete", "More", "Pin the quick bar"]);
+    expect(await board.tip(bar.getByRole("button", { name: "Line colour" }))).toBe("Line colour Red");
+  });
+
+  test("A frame and a shape: the line colour red, the width, Align, Delete and More", async ({ board }) => {
+    await board.press("f");
+    await board.drag([[200, 250], [400, 450]]);
+    await board.press("r");
+    await board.style("Red").click();
+    await board.drag([[500, 250], [600, 350]]);
+    await board.press("Control+a");
+    expect(await board.selection()).toHaveLength(2);
+    const bar = board.quickBar();
+    expect(await buttons(bar)).toEqual(["Line colour", "Width", "Align", "Delete", "More", "Pin the quick bar"]);
+    expect(await board.tip(bar.getByRole("button", { name: "Line colour" }))).toBe("Line colour Red");
+  });
+
   test("An image: Details, Crop, Delete and More", async ({ board }) => {
     await image(board);
     expect(await buttons(board.quickBar())).toEqual(["Details", "Crop", "Delete", "More", "Pin the quick bar"]);

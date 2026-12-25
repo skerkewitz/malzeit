@@ -51,7 +51,8 @@ elbow that turns where the arrow did. An invisible one SHALL be left out.
 - **THEN** the connector's end sticks to the edge of the frame
 
 ### Requirement: Colours of the source
-Colours, line widths and dashes from `style`, `classDef` and `linkStyle` SHALL be taken over exactly, widths at the scale the diagram is shown at. A box's
+Colours and line widths from `style`, `classDef` and `linkStyle` SHALL be taken over exactly, widths at the scale the diagram is shown at. Dashes
+set there SHALL become solid, dashed or dotted, whichever is nearest, without a message. A box's
 line and text SHALL each keep their own colour; a text without one SHALL be dark, or white on a dark fill. An arrow
 SHALL have the colour of its line for both. What the source gives no colour SHALL have that of the diagram's look.
 
@@ -66,6 +67,10 @@ SHALL have the colour of its line for both. What the source gives no colour SHAL
 #### Scenario: Colours of the look
 - **WHEN** the user converts a flowchart in the look Board with two boxes, one with the line `style B fill:#ffd8a8`
 - **THEN** both shapes have the look's blue outline, the first its light blue fill and the second the fill #ffd8a8
+
+#### Scenario: Dashes from styles
+- **WHEN** the user converts a flowchart with a `style` with the dashes 8 4 and a `linkStyle` with the dashes 2 2
+- **THEN** the shape's outline is dashed and the connector dotted, and no message appears
 
 ### Requirement: Labels are text
 Labels SHALL become text and never part of the page: a line break stays one, other HTML tags go, and characters

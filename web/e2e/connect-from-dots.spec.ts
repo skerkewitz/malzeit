@@ -275,6 +275,17 @@ test.describe("a drag from a dot", () => {
     expect((await lines(board))[0]).toMatchObject({ x2: 250, y2: 500, end: { id: cloud.id, fx: 0.5 } });
   });
 
+  test("Pick a circle: as wide and as high as the rectangle's shorter side, at the connector's end", async ({ board }) => {
+    await rect(board, 200, 300, 400, 380);
+    await board.click(200, 320);
+    await board.drag([[418, 340], [500, 340], [600, 340]]);
+    await menu(board).getByRole("menuitem", { name: "Circle", exact: true }).click();
+    await board.press("Escape");
+    const [, circle] = await boxes(board);
+    expect(circle).toMatchObject({ shape: "ellipse", x: 600, y: 300, w: 80, h: 80 });
+    expect((await lines(board))[0]).toMatchObject({ x2: 600, y2: 340, end: { id: circle.id } });
+  });
+
   test("Same again: Enter adds an empty note like the first", async ({ board }) => {
     await board.press("n");
     await board.click(300, 300);
@@ -416,4 +427,17 @@ test.describe("the connector's look", () => {
     await board.press("Escape");
     expect((await lines(board)).at(-1)!.color).toBe(green);
   });
+});
+
+test("An arrow from a dot after a pick: it looks like the last arrow, and one drawn with the tool takes the pick", async ({ board }) => {
+  await board.press("a");
+  await board.drag([[200, 550], [400, 550]]);
+  await first(board);
+  await board.lineColour("Red");
+  await board.drag([RIGHT, [450, 340], [500, 340]]);
+  await board.press("Escape");
+  expect((await lines(board)).map((l) => l.color)).toEqual(["#1e1e1e", "#1e1e1e"]);
+  await board.press("a");
+  await board.drag([[200, 620], [400, 620]]);
+  expect((await lines(board)).map((l) => l.color)).toEqual(["#1e1e1e", "#1e1e1e", "#e03131"]);
 });

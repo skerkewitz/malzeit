@@ -119,7 +119,7 @@ history.
 
 ### Requirement: Markdown in a shape
 A shape with Markdown on SHALL show its text formatted as `formatted-text` says, in its text size,
-headings larger, and fitted as its text fit says. A text without marks, lists and links SHALL look the
+headings as much larger as in a note, and fitted as its text fit says. A text without marks, lists and links SHALL look the
 same with Markdown on or off.
 
 #### Scenario: A bold label

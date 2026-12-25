@@ -385,6 +385,17 @@ test("Rename by double-click; An empty name: the title is written where it stand
   expect((await get(board, f)).name).toBe("Frame 1");
 });
 
+test("Rename at the edge: a double-click on the right edge opens the name", async ({ board, page }) => {
+  const f = await draw(board, "f", 150, 250, 550, 450);
+  await board.press("Escape");
+  await page.mouse.dblclick(550, 350);
+  await expect(nameField(board)).toBeFocused();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("Login");
+  await board.press("Enter");
+  expect((await get(board, f)).name).toBe("Login");
+});
+
 test("Rename in the inspector: Name changes the title", async ({ board, page }) => {
   const f = await draw(board, "f", 150, 250, 550, 450);
   await board.inspector().getByRole("textbox", { name: "Name" }).fill("Checkout");

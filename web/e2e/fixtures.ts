@@ -337,7 +337,7 @@ export class Board {
   }
 
   /** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
-  async menu(item: "Open" | "Save" | "Export" | "Insert legend" | "What shapes mean" | "New board" | "New room"): Promise<void> {
+  async menu(item: "Open" | "Save" | "Export" | "Insert legend" | "What shapes mean" | "Keyboard shortcuts" | "New board" | "New room"): Promise<void> {
     await openMenu(this.page, item);
   }
 

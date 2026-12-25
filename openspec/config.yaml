@@ -18,6 +18,8 @@ context: |
   - Most users draw with a mouse.
 
 rules:
+  proposal:
+    - A change with a new or changed key names the key and the place where it works, and says that web/src/engine/keys.ts has no other command for it there (ADR-6J3JVQRP).
   design:
     - Cite ADRs by ID instead of repeating their reasons. A lasting decision made here gets a new ADR in the same pull request.
   specs:

@@ -72,8 +72,8 @@ changed, its stuck ends SHALL keep their place relative to its box.
 
 ### Requirement: Unstick
 An end SHALL stop sticking when it is dragged by its handle off any object, when its connector
-is moved with other objects but without the one it sticks to, and when that object is removed.
-An end dragged onto another object SHALL stick to it. A connector moved with the objects it
+is moved or resized with other objects but without the one it sticks to, and when that object is removed.
+An end dragged onto another object SHALL stick to it. A connector moved or resized with the objects it
 sticks to SHALL stay stuck, and so SHALL one dragged on its own (see "Reshape a stuck connector
 by dragging it" in `move-and-resize`).
 
@@ -96,6 +96,10 @@ by dragging it" in `move-and-resize`).
 #### Scenario: Move everything
 - **WHEN** an arrow and both rectangles it sticks to are selected and moved
 - **THEN** the arrow still sticks to both
+
+#### Scenario: Resize the arrow with another object
+- **WHEN** an arrow is stuck to two rectangles, and the user selects the arrow and a note and resizes them
+- **THEN** the arrow is resized with the note and neither of its ends sticks any more
 
 ### Requirement: Stuck ends stay stuck in a room
 In a room, every end stuck to an object SHALL be shown at its place on that object on every

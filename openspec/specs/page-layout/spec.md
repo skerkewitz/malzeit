@@ -27,7 +27,7 @@ the board but the quick bar (see `quick-bar`), the line with the keys of the pre
 
 ### Requirement: The menu
 A menu button at the top left SHALL open a menu with Open, Save, Export, Insert legend and New board, in a room New room
-instead of it, What shapes mean (see `shape-meanings` for both), Key hints and last About malzeit, each item showing its key
+instead of it, What shapes mean (see `shape-meanings` for both), Keyboard shortcuts, Key hints and last About malzeit, each item showing its key
 where it has one. Choosing an item SHALL do what its key does, where it has one (see `board-files`, `board-export`,
 `rooms`), and close the menu. Escape or a click elsewhere SHALL close the menu without doing anything.
 
@@ -37,7 +37,7 @@ where it has one. Choosing an item SHALL do what its key does, where it has one 
 
 #### Scenario: Keys shown
 - **WHEN** the user opens the menu
-- **THEN** Open shows Ctrl+O, Save shows Ctrl+S and Export shows Ctrl+Shift+E (Command on macOS)
+- **THEN** Open shows Ctrl+O, Save shows Ctrl+S, Export shows Ctrl+Shift+E (Command on macOS) and Keyboard shortcuts shows ?
 
 #### Scenario: Close without choosing
 - **WHEN** the menu is open and the user presses Escape
@@ -136,8 +136,8 @@ page" in `server`) in a new tab, so that the board stays open.
 Every control of the toolbar, the active tool's row, the menu and name at the top left, the
 bottom left controls, the quick bar with its popovers, and every button of the inspector SHALL
 have a tooltip with its name and, when it has a key, the key in a badge beside the name. Where
-the current setting of a tool or a choice matters, a second, smaller line SHALL show it. An item
-of an open menu shows its name and key itself and SHALL have none. No control SHALL use the
+the current setting of a tool or a choice matters, a second, smaller line SHALL show it. Which
+controls need none is in "Controls without a tooltip". No control SHALL use the
 browser's own tooltip.
 
 #### Scenario: Name and key
@@ -446,3 +446,12 @@ keep, Zen Mode SHALL begin after the answer. While a dialog waits for an answer,
 #### Scenario: A question first
 - **WHEN** Anna writes in a note that Stefan changed meanwhile and clicks the button for Zen Mode
 - **THEN** she is asked which text to keep, and Zen Mode begins after her answer
+
+### Requirement: Controls without a tooltip
+A button that bears its name and has nothing more to tell, such as a diagram type, Add grid or Custom…, MAY have no
+tooltip. An item of an open menu that shows its name and key itself SHALL have none, and one that is only an icon SHALL
+have one.
+
+#### Scenario: A name or an icon in a menu
+- **WHEN** the menu at an arrow's end is open and the pointer rests on the cloud, and then on Same again
+- **THEN** the cloud has the tooltip "Cloud", and Same again has none
