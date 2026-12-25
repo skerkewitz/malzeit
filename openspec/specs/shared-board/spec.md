@@ -253,3 +253,11 @@ both get their way.
 #### Scenario: Two people turn one end each
 - **WHEN** Stefan sets the start of an arc while Anna sets its end
 - **THEN** both see the arc with the new start and the new end
+
+### Requirement: Gradients in a room
+The gradient of a shape SHALL be one property beside its first colour: two people who change one of the two each at the same time both get their way, and of two changes of the
+gradient the last one counts as a whole.
+
+#### Scenario: One turns the gradient, another picks the first colour
+- **WHEN** Anna sets the angle of a gradient while Stefan picks another first colour
+- **THEN** both see the new angle and the new colour

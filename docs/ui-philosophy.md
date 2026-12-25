@@ -55,7 +55,8 @@ only wants a box has to deal with what that takes (ADR-6J3TZBBB):
 - Advanced settings are only in the inspector, not in the quick bar, and add no button to the toolbar.
 - Settings that belong to a choice appear once that choice is made, as Wrap and Cut off do for code.
 - What has a place on the board, such as the end of an arc or the direction of a gradient, is dragged there, with the
-  exact value in the inspector.
+  exact value in the inspector. Where two such handles would be in one place, the one of the less common setting steps aside: that of a
+  gradient moves along its line until the handle of a corner or an arc's end is free.
 
 **Back to Select, unless the tool selection lock is on.** After one object the next step is mostly to move or change
 it, so a tool goes back to Select with the new object selected. The pen, the highlighter and the eraser stay. The lock is
@@ -236,7 +237,7 @@ selection and every tool, so that a setting is always looked for in the same pla
 | Section | Holds |
 |---|---|
 | Shape | The kinds of shapes, the corners |
-| Fill | The fill, or a note's colour |
+| Fill | The fill, plain or a gradient, with a gradient's second colour and its place; or a note's colour |
 | Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads, and under the heads of an end that sticks whether it stops at the edge or at its place |
 | Text | Colour, size, font, the width of texts, alignment, fit, Markdown or plain, long lines of code |
 

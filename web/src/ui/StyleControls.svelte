@@ -282,7 +282,7 @@
 {/snippet}
 
 {#snippet fillBrief()}<span class={["ui-color", swatchLook(shape!.fill)]} style:background={swatchOf(shape!.fill)}></span>{/snippet}
-{#snippet fillKinds()}<ChoiceRow label="Kind of fill" items={FILL_CHOICES} selected={shape!.gradient.kind} onpick={(kind) => regrade({ kind })} />{/snippet}
+{#snippet fillKinds()}<ChoiceRow label="Plain or gradient" items={FILL_CHOICES} selected={shape!.gradient.kind} onpick={(kind) => regrade({ kind })} />{/snippet}
 {#snippet secondColor()}
   <div class="second">
     <ColorChoice label="Second colour" more="More second colours" items={secondColors()} value={shape!.gradient.second!.value} onpick={(color) => onchange(secondChange(color))} onpreview={preview(secondChange)} />

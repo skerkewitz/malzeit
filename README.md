@@ -9,7 +9,7 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 **State:** prototype. You can draw with a pen, mark text and pictures with a highlighter, draw lines, arrows, text and six plain shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud), eight further flowchart shapes such as hexagon, parallelogram and
 trapezoid, seven shapes that say what they stand for (start / end, step,
-decision, person, system, data store, document), polygons with corners you click, arcs, rings and pie pieces, squares and circles that keep their proportions,
+decision, person, system, data store, document), polygons with corners you click, arcs, rings and pie pieces, fills that go from one colour to another, squares and circles that keep their proportions,
 with a fill, a dashed or dotted outline or none, rounded corners of any radius on rectangles, and text inside,
 let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with nine kinds of head and a solid, dashed or dotted line, with round or flat ends, bend them through as many control points as needed and write on them, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
@@ -127,6 +127,11 @@ Arc, also under "More shapes", draws the line around a knob or a gauge. A select
 Shift moves them in steps of 15°. The inspector takes the exact angles, which count from the top, clockwise, and the same angle twice
 makes a full ring. With a fill an arc is a pie piece, and with a hole, in the inspector too, a ring segment. Its text stands in the middle
 of the whole ellipse. An arc without a fill, and a line or an arrow where it has no head, can end round or flat: Ends in the inspector.
+
+The fill of a shape can be a gradient, which gives a panel, a button or the cap of a knob its light. Pick Linear or Radial under Fill in the inspector, then
+the second colour; the button beside it swaps the two. The selected shape then shows the line of its gradient. Drag its ends on the board to
+set the direction and the length, or the centre and the reach: they snap to the edges and middles of the shape, with Shift to steps of 15° and with
+Ctrl to nothing. The inspector takes the same as numbers. The fill in the quick bar is the first colour, and No fill takes the gradient away.
 
 A rounded box is a rectangle that starts with a corner radius of 16. The radius of selected
 rectangles is in the quick bar as None, Small, Large and Pill, and in the inspector as one number
