@@ -41,8 +41,6 @@
   let fields = $derived(place?.angle == null ? FIELDS : [...FIELDS, ANGLE]);
 
   const shown = (field: PlaceField) => (place && place[field] !== null ? String(inTenths(place[field])) : "");
-  /** What the field being typed in showed before: it does not follow meanwhile. */
-  let typing: { field: PlaceField; from: string } | null = $state.raw(null);
 
   function take(field: PlaceField, value: number): void {
     engine.setPlace(ids, field, value);
@@ -71,10 +69,6 @@
         step="any"
         aria-label={name}
         readonly={isFixed(field)}
-        value={typing?.field === field ? typing.from : shown(field)}
-        oninput={() => (typing ??= { field, from: shown(field) })}
-        onchange={() => (typing = null)}
-        onblur={() => (typing = null)}
         {@attach tooltip(() => tip(field, name))}
         {@attach numberField({ shown: () => shown(field), take: (value) => take(field, value) })}
       />

@@ -358,6 +358,9 @@ export interface Engine {
   getObjects(): BoardObject[];
   /** A copy of those of the objects `ids` that are on the board, in drawing order. */
   objectsOf(ids: Iterable<string>): BoardObject[];
+  /** The same as they show now, also while somebody else drags them. These are the engine's own objects and no
+   * copies, so that asking after every frame costs little: only to be read. */
+  drawnObjects(ids: Iterable<string>): BoardObject[];
   /** The ids of the objects on the board, in drawing order. */
   getObjectIds(): string[];
   /** A copy of what a file or a new room holds of the board: its objects and its grid. */
@@ -2087,6 +2090,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     objectsOf(ids) {
       const wanted = new Set(ids);
       return structuredClone(board.objects.filter((o) => wanted.has(o.id)).map(layers.shown));
+    },
+    drawnObjects(ids) {
+      const wanted = new Set(ids);
+      return layers.current().filter((o) => wanted.has(o.id));
     },
     getObjectIds() {
       return board.objects.map((o) => o.id);
