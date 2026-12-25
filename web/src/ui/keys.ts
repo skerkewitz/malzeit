@@ -18,6 +18,7 @@ export const KEYS = Object.fromEntries(Object.entries(KEY_TABLE).map(([id, { key
 export const HINT_KEYS: Record<HintKey, string> = {
   shift: keyLabel("Shift"),
   ctrl: keyLabel("Ctrl"),
+  alt: keyLabel("Alt"),
   enter: "Enter",
   escape: KEYS.leave,
   backspace: "Backspace",

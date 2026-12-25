@@ -9,6 +9,7 @@ import type { ReadText, SearchPlace, TypedLines } from "../search";
 import type { Measure } from "../text";
 import type { Arranged, BoardObject } from "../types";
 import type { Raw } from "./checks";
+import type { Lengths } from "./lengths";
 
 export interface ObjectDefinition<T extends BoardObject> {
   /** A clean copy of `raw` with only the fields the type has besides those of Arranged, or null
@@ -28,6 +29,9 @@ export interface ObjectDefinition<T extends BoardObject> {
   /** Half the width of its line, which counts as touching it too. */
   halfWidth(o: T): number;
   transform(o: T, t: Transform): T;
+  /** What of it is a length that `transform` leaves or does not keep within limits: scaling multiplies it. A new
+   * property that is a length gets an entry here. */
+  lengths: Lengths<T>;
   /** Draws it; `withoutText` leaves out the text while that is being written in a field, for a
    * connector the one of its texts that is. */
   draw(painter: Painter, o: T, measure: Measure, withoutText: boolean | Writing): void;

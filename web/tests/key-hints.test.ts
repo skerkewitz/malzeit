@@ -57,8 +57,12 @@ const ACTIONS: Record<string, Action> = {
   "an arrow with an object to stick to": { objects: [target], tool: drawing("arrow"), from: at(0, 0), to: BESIDE, names: ["shift", "ctrl"] },
   "moving an object alone on the board": { objects: [box("a", 0, 0)], selected: ["a"], tool: select, from: at(0, 50), to: [at(130, 90)], names: [] },
   "moving an object": { objects: [box("a", 0, 0), target], selected: ["a"], tool: select, from: at(0, 50), to: [at(196, 345), at(130, 90)], names: ["ctrl"] },
-  "resizing a shape": { objects: [box("a", 0, 0), target], selected: ["a"], tool: select, from: at(104, 104), to: BESIDE, names: ["shift", "ctrl"] },
+  "resizing a shape": { objects: [box("a", 0, 0), target], selected: ["a"], tool: select, from: at(104, 104), to: BESIDE, names: ["shift", "alt", "ctrl"] },
   "resizing a text, which keeps its proportions": { objects: [text, target], selected: ["x"], tool: select, from: at(328, 90), to: [at(303, 83), at(600, 95)], names: ["ctrl"] },
+  "resizing a shape that keeps its proportions, for its line": { objects: [{ ...box("a", 0, 0), keepRatio: true } as BoardObject], selected: ["a"], tool: select, from: at(104, 104), to: [at(130, 120)], names: ["alt"] },
+  "resizing an image that keeps its proportions": { objects: [{ ...image, keepRatio: true }], selected: ["i"], tool: select, from: at(104, 104), to: [at(130, 120)], names: [] },
+  "resizing the window of a cropped image": { objects: [{ ...image, keepRatio: true, fit: "crop", crop: { x: -10, y: -10, w: 200, h: 200 } }], selected: ["i"], tool: select, from: at(104, 104), to: [at(130, 120)], names: ["alt"] },
+  "resizing a frame with something in it": { objects: [{ id: "f", type: "frame", x: 0, y: 0, w: 100, h: 100, name: "" }, { ...box("a", 20, 20, 40, 40), frame: "f" }], selected: ["f"], tool: select, from: at(104, 104), to: [at(130, 120), at(67, 67)], names: ["shift", "alt", "ctrl"] },
   "the side of a text": { objects: [text, target], selected: ["x"], tool: select, from: at(328, 40), to: [at(307, 40), at(200, 40)], names: ["ctrl"] },
   "an end of a line": { objects: [line(), target], selected: ["c"], tool: select, from: at(200, 0), to: BESIDE, names: ["shift", "ctrl"] },
   "an end of a line alone": { objects: [line()], selected: ["c"], tool: select, from: at(200, 0), to: [at(130, 90)], names: ["shift"] },
@@ -126,7 +130,7 @@ describe("the keys of a drag", () => {
   });
 
   it.each(Object.entries(ACTIONS))("%s: a key that changes while the pointer rests counts as if it had been so all along", (_name, action) => {
-    const names = action.names.filter((key): key is "shift" | "ctrl" => key === "shift" || key === "ctrl");
+    const names = action.names.filter((key): key is "shift" | "ctrl" | "alt" => key === "shift" || key === "ctrl" || key === "alt");
     // What the engine moves the drag again for (dragAgain).
     expect(start(action).tool.readsKeys === true || names.length === 0).toBe(true);
     for (const key of names) {
@@ -150,7 +154,7 @@ describe("the keys of a drag", () => {
 
   it.each(Object.entries(ACTIONS))("%s: names none before the press and after the release", (_name, action) => {
     const { tool } = start(action);
-    tool.hover?.(action.from, { shift: false, ctrl: false });
+    tool.hover?.(action.from, { shift: false, ctrl: false, alt: false });
     expect(tool.hints?.() ?? []).toEqual([]);
     tool.down(action.from, pointer());
     tool.move([action.to[0]!], pointer());
@@ -205,7 +209,7 @@ describe("the keys of a polygon", () => {
         const it = drafted(CORNERS.slice(0, n));
         it.tool.down(at(150, 3), pointer(keys));
         it.tool.up(at(150, 3), pointer(keys));
-        it.tool.hover(at(300, 100), { shift: false, ctrl: false });
+        it.tool.hover(at(300, 100), { shift: false, ctrl: false, alt: false });
         return state(it);
       };
       expect(names.includes(key), key).toBe(next(MODIFIERS[key]) !== next({}));
@@ -227,7 +231,7 @@ describe("the keys while cropping", () => {
     expect(crop.hints()).toEqual([{ keys: ["enter", "escape"], does: "finish cropping", always: true }]);
     crop.down(at(104, 104), pointer());
     crop.move([at(150, 140)], pointer());
-    expect(crop.hints().flatMap((h) => h.keys)).toEqual(["enter", "escape", "shift", "ctrl"]);
+    expect(crop.hints().flatMap((h) => h.keys)).toEqual(["enter", "escape", "shift", "alt", "ctrl"]);
     crop.up(at(150, 140), pointer());
     crop.endCrop();
     expect(crop.hints()).toEqual([]);
