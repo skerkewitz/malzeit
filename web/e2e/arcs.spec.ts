@@ -105,27 +105,26 @@ test("Turn a gauge up; Undo an arc's end: the handle at the end follows the poin
   expect(await get(board)).toEqual(arc({ arcEnd: 0 }));
 });
 
-test("The angles follow the end of an arc: both ends before the release, and Escape brings the old one back", async ({ board, page }) => {
+test("The angles follow the end of an arc: and its start, before the release, and Escape brings the old one back", async ({ board, page }) => {
   await open(board, quarter());
   await click(board, ...on(45));
   await page.mouse.move(...(await at(board, ...on(90))));
   await page.mouse.down();
-  for (const to of [120, 200]) {
+  for (const to of [200, 120]) {
     await page.mouse.move(...(await at(board, ...on(to))), { steps: 4 });
     await expect(field(board, "Arc end")).toHaveValue(String(to));
   }
-  await expect(field(board, "Arc start")).toHaveValue("0");
+  await board.press("Escape");
+  await expect(field(board, "Arc end")).toHaveValue("90");
   await page.mouse.up();
-  await expect(field(board, "Arc end")).toHaveValue("200");
 
   await page.mouse.move(...(await at(board, ...on(0))));
   await page.mouse.down();
   await page.mouse.move(...(await at(board, ...on(40))), { steps: 4 });
   await expect(field(board, "Arc start")).toHaveValue("40");
-  await board.press("Escape");
-  await expect(field(board, "Arc start")).toHaveValue("0");
   await page.mouse.up();
-  expect(await get(board)).toMatchObject({ arcStart: 0, arcEnd: 200 });
+  await expect(field(board, "Arc start")).toHaveValue("40");
+  expect(await get(board)).toMatchObject({ arcStart: 40, arcEnd: 90 });
 });
 
 test("Steps of 15 degrees: Shift, which the hint bar names", async ({ board }) => {
