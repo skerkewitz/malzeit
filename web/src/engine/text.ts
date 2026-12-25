@@ -54,6 +54,8 @@ export function faceOf({ font, weight, letterSpacing }: Lettered & { font?: Text
 
 /** A piece of text set in `style` in an object with the face `face`: code has no room between its letters. */
 export function inFace(style: FontStyle | undefined, face: Face): FontStyle {
+  // Most texts have a font alone, and a board measures and draws many words.
+  if (!face.weight && !face.spacing) return { ...style, family: face.family };
   const font = { ...style, ...face };
   if (font.mono) delete font.spacing;
   return font;

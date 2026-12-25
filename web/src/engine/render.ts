@@ -165,7 +165,8 @@ export class CanvasPainter implements Painter {
   text(block: TextBlock): void {
     const { ctx } = this;
     this.clipped(block.within);
-    this.setFont(block.size, block);
+    ctx.font = fontFor(block.size, block);
+    this.setRoom(block.size, block);
     if (block.centred) ctx.textAlign = "center";
     // The browser counts the room after the last letter to the line, which is centred without it.
     const x = block.x + (block.centred ? ((block.spacing ?? 0) * block.size) / 2 : 0);
@@ -182,20 +183,19 @@ export class CanvasPainter implements Painter {
     ctx.textBaseline = "top";
     for (const run of runs) {
       ctx.fillStyle = run.color ?? color;
-      this.setFont(run.size, run.font);
+      const font = fontFor(run.size, run.font);
+      if (ctx.font !== font) ctx.font = font;
+      this.setRoom(run.size, run.font);
       ctx.fillText(run.text, run.x, run.top + HALF_LEADING * run.size);
     }
     ctx.restore();
     this.room = 0;
   }
 
-  /** The font for text at `size` in `style`, and the room between its letters; only what differs is set, as setting is slow. */
-  private setFont(size: number, style: FontStyle): void {
-    const { ctx } = this;
-    const font = fontFor(size, style);
-    if (ctx.font !== font) ctx.font = font;
-    const room = (style.spacing ?? 0) * size;
-    if (room !== this.room) ctx.letterSpacing = `${(this.room = room)}px`;
+  /** The room between the letters of text at `size`, set only where it differs, as setting is slow. */
+  private setRoom(size: number, { spacing = 0 }: FontStyle): void {
+    const room = spacing * size;
+    if (room !== this.room) this.ctx.letterSpacing = `${(this.room = room)}px`;
   }
 
   /** Saves the context and cuts off what is drawn outside `within`, when there is one. */
