@@ -97,6 +97,9 @@ class SmallPainter extends CanvasPainter {
     this.ctx.fillRect(x, y, w, h);
   }
 
+  /** Too small to be seen, and the map is to be quick (overview-map spec). */
+  override shadows(): void {}
+
   override text({ lines, x, top, size, color, centred }: TextBlock): void {
     this.shaded(TEXT_SHADE, () =>
       lines.forEach((line, i) => {

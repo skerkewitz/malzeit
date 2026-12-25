@@ -167,7 +167,25 @@ export interface Gradient {
  * w and h >= 0. Properties at their default are left out: no fill, a solid outline, no text,
  * text size 24, text that shrinks, centred and shown as typed (design of add-shapes,
  * ADR-6HPC35GD, ADR-6HWXVPPZ). */
-export interface ShapeObject extends Arranged, Turned, Lettered {
+/** One shadow, in canvas units: how far it lies to the right and down, whatever the angle of the object, how blurred it is as
+ * a standard deviation, and its colour with its opacity. */
+export interface Shadow {
+  x: number;
+  y: number;
+  blur: number;
+  color: string;
+  /** It lies on the object and not around it. */
+  inside?: true;
+}
+/** One of malzeit's looks, or a shadow of one's own (shadow.ts). */
+export type ShadowLook = "raised" | "sunken" | Shadow;
+
+/** What can have a shadow, which is left out for none. */
+export interface Shadowed {
+  shadow?: ShadowLook;
+}
+
+export interface ShapeObject extends Arranged, Turned, Lettered, Shadowed {
   id: string;
   type: "shape";
   shape: ShapeKind;
@@ -283,7 +301,7 @@ export interface MermaidObject extends Arranged {
 
 /** An image (images spec): the box on the board its picture is drawn into, and the name of the
  * picture, which is stored once apart from the objects (picture.ts). */
-export interface ImageObject extends Arranged, Turned {
+export interface ImageObject extends Arranged, Turned, Shadowed {
   id: string;
   type: "image";
   x: number;

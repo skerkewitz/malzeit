@@ -252,6 +252,7 @@ selection and every tool, so that a setting is always looked for in the same pla
 | Shape | The kinds of shapes, the corners |
 | Fill | The fill, plain or a gradient, with a gradient's second colour and its place; or a note's colour |
 | Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads, and under the heads of an end that sticks whether it stops at the edge or at its place |
+| Shadow | None, Raised, Sunken or Custom, and what a custom one is made of; for images too |
 | Text | Colour, size, font, weight, letter spacing, the width of texts, alignment, fit, Markdown or plain, long lines of code |
 
 Above the sections stand the position and size. They belong to no section and do not collapse. X and Y of what is in a frame count from the frame, which

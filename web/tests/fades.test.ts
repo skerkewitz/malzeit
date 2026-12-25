@@ -99,6 +99,14 @@ describe("drawObjects", () => {
     expect(drawn([mark("m", inGroup(0.5)), filled("a", inGroup(0.5))])).toBe("0.5( m#ffeb3b a )");
     expect(drawn([mark("m", inGroup(0.5)), filled("a", inGroup(0.5), 300), filled("b", inGroup(0.5), 350)])).toBe("0.5( a b ) m#ffeb3b80");
   });
+
+  it("fades what has a shadow as one picture, not through the colour of its fill", () => {
+    const opacities: number[] = [];
+    const painter = { faded: (opacity: number) => opacities.push(opacity) } as unknown as Painter;
+    const drawn: BoardObject[] = [];
+    drawObjects(painter, [filled("a", { outline: "none", opacity: 0.5 }), filled("b", { outline: "none", opacity: 0.4, shadow: "raised" }), filled("c", { outline: "none", opacity: 0.3, shadow: "raised", gradient: { kind: "linear", from: [0.5, 0], to: [0.5, 1], stops: [[1, "#0000ff"]] } })], measure, (_, o) => drawn.push(o));
+    expect([opacities, drawn.map((o) => o.id)]).toEqual([[0.4, 0.3], ["a"]]);
+  });
 });
 
 describe("the opacity of a selection", () => {

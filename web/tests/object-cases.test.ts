@@ -78,6 +78,8 @@ describe("agent/malzeit-room/objects.json", () => {
     ["route", "connector", "route"],
     ["text-fit", "shape", "fit"],
     ["text-align", "shape", "textAlign"],
+    ["shadow", "shape", "shadow"],
+    ["shadow", "image", "shadow"],
   ])("has only words for %s that a %s takes as its %s", (words, type, property) => {
     for (const word of rules.words[words]) expect(taken({ ...example(type), [property]: word })).not.toBeNull();
   });
@@ -97,6 +99,8 @@ describe("agent/malzeit-room/objects.json", () => {
     ["length", "frame", (n) => ({ grids: grid({ gutter: n }) })],
     ["step", "frame", (n) => ({ grids: [{ kind: "squares", step: n, color: "#1e1e1e", opacity: 1 }] })],
     ["radius", "shape", (n) => ({ radius: n })],
+    ["shadow-offset", "shape", (n) => ({ shadow: { x: n, y: 0, blur: 0, color: "#1e1e1e" } })],
+    ["shadow-blur", "image", (n) => ({ shadow: { x: 0, y: 0, blur: n, color: "#1e1e1e" } })],
     ["gradient", "shape", (n) => ({ fill: "#a5d8ff", gradient: { kind: "linear", from: [0, 0], to: [0, n], stops: [[1, "#1971c2"]] } })],
     ["polygon", "shape", (n) => ({ shape: "polygon", corners: times(n, () => [0, 0]) })],
   ])("has the app's limit for %s", (limit, type, props) => {

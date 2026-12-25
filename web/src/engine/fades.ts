@@ -159,7 +159,7 @@ function inColours(o: BoardObject, opacity: number): BoardObject | null {
     // A line, its heads and its texts fade together with their colour already (drawing-style spec, "See-through lines").
     const thin = (color: string) => withOpacity(color, opacityOf(color) * opacity);
     if (o.type === "stroke" || o.type === "connector" || o.type === "text" || (o.type === "shape" && !o.fill && !(o.text && o.textColor))) as = { ...o, color: thin(o.color) };
-    else if (o.type === "shape" && o.fill && !o.text && outlineOf(o) === "none") as = { ...o, fill: thin(o.fill), ...(o.gradient && { gradient: { ...o.gradient, stops: o.gradient.stops.map(([at, color]) => [at, thin(color)]) } }) };
+    else if (o.type === "shape" && o.fill && !o.text && !o.shadow && outlineOf(o) === "none") as = { ...o, fill: thin(o.fill), ...(o.gradient && { gradient: { ...o.gradient, stops: o.gradient.stops.map(([at, color]) => [at, thin(color)]) } }) };
     else return null;
     thinned.set(o, { opacity, as });
   }

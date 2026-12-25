@@ -584,7 +584,6 @@ outline.
 - **WHEN** an arc without a fill and with the text "42 %" is selected
 - **THEN** None is not offered, and with a fill it is
 
-
 ### Requirement: Weights
 Texts and the text in shapes SHALL have one of three weights: Regular, Medium or Semibold, a step each on the way to bold. A
 pick SHALL set the selected texts and shapes in it as one change. In the system's font a weight it lacks SHALL show as
@@ -647,6 +646,16 @@ New objects SHALL have an opacity of 100%, whatever was set last, also a shape o
 - **WHEN** a rectangle is selected, the user sets its opacity to 40% and draws another one
 - **THEN** the other one has 100%
 
+### Requirement: Shadows of new shapes
+New shapes SHALL take over the last shadow picked for shapes or the shape tool. One picked for images alone SHALL NOT go to new shapes, and new images SHALL have none.
+
+#### Scenario: The next shape is raised
+- **WHEN** the user picks Raised for a selected shape and draws another one
+- **THEN** the other one is raised too
+
+#### Scenario: Not from an image
+- **WHEN** the user picks Raised for a selected image and draws a shape
+- **THEN** the shape has no shadow
 
 ### Requirement: Gradient as a fill
 The fill of a shape of any kind SHALL be plain or a gradient from its colour to a second one: a linear one along a line, or a radial one from a

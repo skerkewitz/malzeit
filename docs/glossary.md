@@ -119,6 +119,8 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 |---|---|---|
 | kind | Which shape it is: rectangle, cylinder, polygon | `ShapeKind` |
 | meaning | What a shape stands for, such as step, decision or system. Optional | |
+| shadow | What makes a shape or an image look raised above the board or sunken into it: None, Raised, Sunken or Custom | `shadow.ts` |
+| custom shadow | A shadow with an offset, a blur, a colour and a side of one's own. Outside it lies around the object, inside on it | `Shadow` |
 | outline | The line around a shape. Part of the shape, unlike the selection border. A shape with a fill or a text can have none: the outline style None | |
 | corner radius | How round a rectangle's corners are. "Corners" as a label | `radius` |
 | corner | Of a polygon: a point that was clicked | `PolygonCorner` |

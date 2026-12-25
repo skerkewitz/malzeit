@@ -2,7 +2,8 @@
 import type { Box } from "../box";
 import { colorIn } from "../color";
 import { isLetterSpacing, isTextFont, isTextWeight } from "../palette";
-import type { Lettered, TextFont } from "../types";
+import { MAX_SHADOW_BLUR, MAX_SHADOW_OFFSET } from "../shadow";
+import type { Lettered, Shadowed, TextFont } from "../types";
 
 /** An object from outside of which only the id is checked. */
 export type Raw = Record<string, unknown> & { id: string };
@@ -83,4 +84,16 @@ export function letteredIn({ weight, letterSpacing }: Raw): Lettered | null {
 export function keptIn(raw: Raw): { keepRatio?: true } | null {
   if (raw.keepRatio === undefined) return {};
   return raw.keepRatio === true ? { keepRatio: true } : null;
+}
+
+/** The shadow of `raw`: `{}` for none, or null for a value it cannot have. */
+export function shadowIn({ shadow }: Raw): Shadowed | null {
+  if (shadow === undefined) return {};
+  if (shadow === "raised" || shadow === "sunken") return { shadow };
+  if (!isRecord(shadow) || !numbers(shadow, ["x", "y", "blur"])) return null;
+  const { x, y, blur, inside } = shadow;
+  const color = colorIn(shadow.color);
+  if (!color || Math.max(Math.abs(x), Math.abs(y)) > MAX_SHADOW_OFFSET || blur < 0 || blur > MAX_SHADOW_BLUR) return null;
+  if (inside !== undefined && inside !== true) return null;
+  return { shadow: { x, y, blur, color, ...(inside && { inside }) } };
 }

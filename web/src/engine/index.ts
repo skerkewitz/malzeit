@@ -38,6 +38,7 @@ export {
 } from "./picture";
 export { directionOf, FILL_KINDS, gradientOf, reachOf, secondOf, type FillKind, type GradientChanges } from "./gradient";
 export { endOf, isArcLine, MAX_HOLE, startOf } from "./arc";
+export { kindOfShadow, MAX_SHADOW_BLUR, MAX_SHADOW_OFFSET, SHADOW_KINDS, shadowLookOf, type ShadowKind } from "./shadow";
 export { endsOf, LINE_ENDS, showsEnds } from "./lineEnds";
 export { DEFAULT_PALETTE, inPaletteOf, MAX_COLOR_NAME, MAX_OWN_COLORS, ownPaletteColors, paletteRows, withBuiltIns, withoutPaletteColor, withPaletteColor, type NamedColor } from "./boardPalette";
 export { channelsOf, colorIn, opacityOf, opaque, withOpacity } from "./color";
@@ -64,5 +65,5 @@ export { canSetColors, isFlowchart, isMindmap, mindmapPalette, ownColors, setCol
 export { MAX_FRAME_NAME } from "./objects/frame";
 export { MAX_SOURCE } from "./mermaid";
 export { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, withKind, type GridAlign, type GridKind, type LayoutGrid } from "./layoutGrid";
-export type { BoardEntry, BoardObject, DashStyle, Gradient, HeadShape, LineEnds, Route, OutlineStyle, PaletteEntry, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextPlace, TextWeight, View } from "./types";
+export type { BoardEntry, BoardObject, DashStyle, Gradient, HeadShape, LineEnds, Route, OutlineStyle, PaletteEntry, Shadow, ShadowLook, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextPlace, TextWeight, View } from "./types";
 export { IMAGE_FITS } from "./objects/image";

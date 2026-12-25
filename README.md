@@ -9,7 +9,7 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 **State:** prototype. You can draw with a pen, mark text and pictures with a highlighter, point things out with a laser pointer, draw lines, arrows, text and six plain shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud), eight further flowchart shapes such as hexagon, parallelogram and
 trapezoid, seven shapes that say what they stand for (start / end, step,
-decision, person, system, data store, document), polygons with sharp and smooth corners you click, arcs, rings and pie pieces, fills that go from one colour to another, squares and circles that keep their proportions,
+decision, person, system, data store, document), polygons with sharp and smooth corners you click, arcs, rings and pie pieces, fills that go from one colour to another, shadows that make a shape look raised or sunken, squares and circles that keep their proportions,
 with a fill, a dashed or dotted outline or none, rounded corners of any radius on rectangles, and text inside,
 let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with nine kinds of head and a solid, dashed or dotted line, with round or flat ends, bend them through as many control points as needed and write on them, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
@@ -131,6 +131,11 @@ Arc, also under "More shapes", draws the line around a knob or a gauge. A select
 Shift moves them in steps of 15°. The inspector takes the exact angles, which count from the top, clockwise, and the same angle twice
 makes a full ring. With a fill an arc is a pie piece, and with a hole, in the inspector too, a ring segment. Its text stands in the middle
 of the whole ellipse. An arc without a fill, and a line or an arrow where it has no head, can end round or flat: Ends in the inspector.
+
+Shadow in the inspector makes shapes and images look raised above the board, as a button, or sunken into it, as a display. Custom
+starts from the look it was picked from and shows how far the shadow lies to the right and down, its blur, its colour with an
+opacity, and whether it lies outside or inside. The light comes from above and stays there when the shape is turned. A shape
+without a fill keeps its setting but shows no shadow.
 
 The fill of a shape can be a gradient, which gives a panel, a button or the cap of a knob its light. Pick Linear or Radial under Fill in the inspector, then
 the second colour; the button beside it swaps the two. The selected shape then shows the line of its gradient. Drag its ends on the board to

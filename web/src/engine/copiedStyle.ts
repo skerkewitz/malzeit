@@ -13,11 +13,12 @@ import { lookOf, withLook, type Look } from "./diagramLooks";
 import { definitionOf } from "./objects";
 import { canLackOutline, cornersOf, grown, meaningOf, outlineOf, textSizeOf } from "./shapes";
 import { reconnected, recoloured, refilled, refonted, reoutlined, repapered, reradiused, respaced, retextSizedTo, retextWidened, reweighted, rewidened, rewritten } from "./style";
+import { shadowLookOf, withShadow } from "./shadow";
 import type { Measure } from "./text";
 import { keptInPlace } from "./transform";
-import type { BoardObject, Gradient, HeadShape, LineEnds, MermaidObject, OutlineStyle, Route, ShapeObject, TextFont, TextWeight } from "./types";
+import type { BoardObject, Gradient, HeadShape, LineEnds, MermaidObject, OutlineStyle, Route, ShadowLook, ShapeObject, TextFont, TextWeight } from "./types";
 
-/** What a style can hold; the values as the objects keep them, with "no fill", a text in the
+/** What a style can hold; the values as the objects keep them, with "no fill", no shadow, a text in the
  * colour of the outline and the system's font as null. */
 export interface CopiedStyle {
   color?: string;
@@ -33,6 +34,8 @@ export interface CopiedStyle {
   /** How the fill goes on when it is a gradient; null for a plain one. */
   gradient?: Gradient | null;
   corners?: readonly number[];
+  /** The shadow of a shape or an image; null for none. */
+  shadow?: ShadowLook | null;
   textSize?: number;
   /** The width of a text that has one. */
   textWidth?: number;
@@ -53,7 +56,7 @@ export type StyleAttribute = keyof CopiedStyle;
 /** The attributes an object has by itself; the opacity can be that of its group (fades.ts). */
 type OwnAttribute = Exclude<StyleAttribute, "opacity">;
 
-type Value<K extends OwnAttribute> = NonNullable<CopiedStyle[K]> | (K extends "fill" | "gradient" | "textColor" | "font" ? null : never);
+type Value<K extends OwnAttribute> = NonNullable<CopiedStyle[K]> | (K extends "fill" | "gradient" | "shadow" | "textColor" | "font" ? null : never);
 interface Attribute<K extends OwnAttribute> {
   /** The value `o` has, or undefined when it has no such attribute. */
   of(o: BoardObject): Value<K> | undefined;
@@ -113,6 +116,12 @@ const ATTRIBUTES: { [K in OwnAttribute]: Attribute<K> } = {
     // meaning away (shape-meanings spec).
     keeps: (o) => o.type === "shape" && meaningOf(o) !== null,
   },
+  shadow: {
+    of: shadowLookOf,
+    on: withShadow,
+    // An image without one has no style of its own to copy.
+    shows: (o) => o.type !== "image" || o.shadow !== undefined,
+  },
   textSize: {
     of: (o) => (o.type === "text" ? o.size : o.type === "shape" ? textSizeOf(o) : o.type === "connector" ? connectorTextSize(o) : undefined),
     on: retextSizedTo,
@@ -130,16 +139,17 @@ const NAMES: readonly StyleAttribute[] = [...OWN, "opacity"];
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const valueOf = (o: BoardObject, name: OwnAttribute) => ATTRIBUTES[name].of(o);
+const shownValue = (o: BoardObject, name: OwnAttribute) => (ATTRIBUTES[name].shows?.(o) === false ? undefined : valueOf(o, name));
 
-/** Whether `o` has a style to copy or change: frames have none, and images only when they are faded. */
-export const hasStyle = (o: BoardObject): boolean => OWN.some((name) => valueOf(o, name) !== undefined) || o.opacity !== undefined || o.groupOpacity !== undefined;
+/** Whether `o` has a style to copy or change: frames have none, and images only when they have a shadow or are faded. */
+export const hasStyle = (o: BoardObject): boolean => OWN.some((name) => shownValue(o, name) !== undefined) || o.opacity !== undefined || o.groupOpacity !== undefined;
 
 /** The style of `objects`: each attribute that all of them that have it share; null for none. `opacities` are
  * those of the groups and single objects they are (opacitiesOf in fades.ts). */
 export function styleOf(objects: readonly BoardObject[], opacities: readonly number[] = []): CopiedStyle | null {
   const out: Record<string, unknown> = {};
   for (const name of OWN) {
-    const values = objects.map((o) => (ATTRIBUTES[name].shows?.(o) === false ? undefined : valueOf(o, name))).filter((v) => v !== undefined);
+    const values = objects.map((o) => shownValue(o, name)).filter((v) => v !== undefined);
     if (values.length && values.every((v) => same(v, values[0]))) out[name] = values[0];
   }
   const [opacity] = opacities;

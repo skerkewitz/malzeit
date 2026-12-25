@@ -3,7 +3,7 @@
 import { checkedArc } from "../arc";
 import { colorIn, opacityOf, opaque } from "../color";
 import { around, boxOf, corners as cornersAround, distanceToBox, distanceToLoop, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
-import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isShapeKind, MAX_RADIUS, MAX_TEXT_SIZE, MIN_TEXT_SIZE, outlineOf, outlineWidth, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout, wholePolygon } from "../shapes";
+import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isSeeThrough, isShapeKind, MAX_RADIUS, MAX_TEXT_SIZE, MIN_TEXT_SIZE, outlineOf, outlineWidth, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout, wholePolygon } from "../shapes";
 import { checkedGradient, fillOf } from "../gradient";
 import { isFlat } from "../lineEnds";
 import { readable } from "../markdown";
@@ -11,10 +11,11 @@ import type { Painter } from "../painter";
 import { checkedPolygon, checkedSmooth, isCurved } from "../polygon";
 import { drawRich, type PlacedText } from "../richText";
 import type { TypedLines } from "../search";
+import { shaded, SHADOW_LENGTH } from "../shadow";
 import { MAX_WIDTH, MIN_WIDTH } from "../style";
 import { faceOf, LINE_HEIGHT, measureIn, type Measure } from "../text";
 import type { Corners, ShapeObject } from "../types";
-import { boxIn, cutCodeIn, endsIn, fontIn, isNumber, keptIn, letteredIn, lineOf, markdownIn } from "./checks";
+import { boxIn, cutCodeIn, endsIn, fontIn, isNumber, keptIn, letteredIn, lineOf, markdownIn, shadowIn } from "./checks";
 import { timesWithin, within } from "./lengths";
 import { turnable } from "./turnable";
 
@@ -86,8 +87,9 @@ export const shape = turnable<ShapeObject>({
     const cut = cutCodeIn(raw);
     const font = fontIn(raw);
     const lettered = letteredIn(raw);
-    if (!line || !box || !kept || !marked || !cut || !font || !lettered || !isShapeKind(kind)) return null;
-    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked, ...cut, ...font, ...lettered };
+    const shadow = shadowIn(raw);
+    if (!line || !box || !kept || !marked || !cut || !font || !lettered || !shadow || !isShapeKind(kind)) return null;
+    const shape: ShapeObject = { id: raw.id, type: "shape", shape: kind, ...box, ...line, ...kept, ...marked, ...cut, ...font, ...lettered, ...shadow };
     const { meaning, fill, gradient, outline, text, textColor, textSize, fit, textAlign } = raw;
     const radius = old && raw.radius === undefined ? cornerRadius(box.w, box.h) : checkedCorners(raw.radius);
     if (radius === null) return null;
@@ -160,8 +162,8 @@ export const shape = turnable<ShapeObject>({
   },
   halfWidth: (o) => outlineWidth(o) / 2,
   transform: (o, t) => ({ ...o, ...placed(o, t) }),
-  lengths: { width: within(() => [MIN_WIDTH, MAX_WIDTH]), textSize: within(() => [MIN_TEXT_SIZE, MAX_TEXT_SIZE], () => DEFAULT_TEXT_SIZE), radius: { times: cornersTimes } },
-  /** Its fill, then its outline and details if it has one, then its text in its own colour or the outline's
+  lengths: { width: within(() => [MIN_WIDTH, MAX_WIDTH]), textSize: within(() => [MIN_TEXT_SIZE, MAX_TEXT_SIZE], () => DEFAULT_TEXT_SIZE), radius: { times: cornersTimes }, shadow: SHADOW_LENGTH },
+  /** Its shadows around it and in it, with its fill between them, then its outline and details if it has one, then its text in its own colour or the outline's
    * (design of add-shapes, "Fill, outline style and drawing order"; ADR-6HZFWS02). */
   draw(painter, o, measure, withoutText) {
     const paths = shapePaths(o);
@@ -175,8 +177,12 @@ export const shape = turnable<ShapeObject>({
     const lined = outlineOf(o) !== "none";
     const fill = fillOf(o);
     // The fill has an opacity of its own, so it is drawn apart where the line's is another, or there is none.
-    const apart = (opacity < 1 || !lined) && fill;
-    if (apart) painter.path(paths.outline, { fill: apart, ...as, ...evenOdd });
+    // A shadow in the shape lies between the two. Without a fill nothing throws one.
+    const shadow = isFilled(o) && o.shadow;
+    const apart = (opacity < 1 || !lined || shadow) && fill;
+    const filled = () => painter.path(paths.outline, { fill: fill!, ...as, ...evenOdd });
+    if (shadow) shaded(painter, { owner: o, segs: paths.outline, evenOdd: o.shape === "polygon", box: formOf(o), seeThrough: isSeeThrough(o) }, shadow, filled);
+    else if (apart) filled();
     const text = withoutText || !o.text ? null : (shapeFormatted(o, measure) ?? shapeTextLayout(o, measure));
     // A text in a colour of its own has the opacity of that colour, and is drawn after the outline.
     const along = text && !o.textColor ? text : null;

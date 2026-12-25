@@ -10,7 +10,7 @@ import { definitionOf } from "./objects";
 import { PENTAGON, polygonThrough } from "./polygon";
 import { COLORS, HIGHLIGHT_COLORS, isHeadShape, isLetterSpacing, isTextFont, isTextWeight, NOTE_COLORS } from "./palette";
 import { withTextWidth } from "./textObject";
-import type { BoardObject, ConnectorObject, DashStyle, Gradient, HeadShape, Lettered, LineEnds, NoteObject, OutlineStyle, PolygonCorner, Route, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject, TextWeight } from "./types";
+import type { BoardObject, ConnectorObject, DashStyle, Gradient, HeadShape, Lettered, LineEnds, NoteObject, OutlineStyle, PolygonCorner, Route, ShadowLook, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject, TextWeight } from "./types";
 
 /** The widths to pick from (drawing-style spec, "Line widths"): each step looks as large as the
  * last, since widths are seen in ratios, and the three widths of before are among them. */
@@ -126,6 +126,8 @@ export interface Style {
   /** How it goes on when it is a gradient, null for a plain one. */
   gradient: Gradient | null;
   outline: OutlineStyle;
+  /** The shadow of new shapes, null for none. */
+  shadow: ShadowLook | null;
   /** The ends of new arcs and connectors where they have no head. */
   ends: LineEnds;
   /** The entry of the chooser the shape tool draws. */
@@ -160,12 +162,12 @@ export function newTextOn(type: "shape" | "connector", style: Style): NewText & 
   return { ...(type === "shape" ? newTextIn(style) : newWordsIn(style)), ...(size !== usual && { textSize: size }) };
 }
 
-export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", weight: "regular", letterSpacing: 0, color: COLORS[0].value, width: DEFAULT_WIDTH, highlightColor: HIGHLIGHT_COLORS[0].value, highlightWidth: HIGHLIGHT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, gradient: null, outline: "solid", ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", weight: "regular", letterSpacing: 0, color: COLORS[0].value, width: DEFAULT_WIDTH, highlightColor: HIGHLIGHT_COLORS[0].value, highlightWidth: HIGHLIGHT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, gradient: null, outline: "solid", shadow: null, ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
-/** The fill and the outline of a new shape in `style`. Without a fill it starts with an outline also after
+/** The fill, the outline and the shadow of a new shape in `style`. Without a fill it starts with an outline also after
  * None was picked: it has no text yet, and the outline would go with the first word. */
-export function newFormIn({ fill, gradient, outline }: Style): Pick<ShapeObject, "fill" | "gradient" | "outline"> {
-  return { ...(fill !== null && { fill, ...(gradient && { gradient }) }), ...(outline !== "solid" && (outline !== "none" || fill !== null) && { outline }) };
+export function newFormIn({ fill, gradient, outline, shadow }: Style): Pick<ShapeObject, "fill" | "gradient" | "outline" | "shadow"> {
+  return { ...(fill !== null && { fill, ...(gradient && { gradient }) }), ...(outline !== "solid" && (outline !== "none" || fill !== null) && { outline }), ...(shadow && { shadow }) };
 }
 
 /** The ends of a new object like `o` in `style`; nothing for one of a kind without any. */

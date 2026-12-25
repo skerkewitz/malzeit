@@ -51,6 +51,9 @@ export const ICONS = {
   endsRound: "M21 8H9a4 4 0 0 0 0 8h12",
   swap: "m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16", // arrow-right-left
   endsFlat: "M21 8H5v8h16",
+  raised: "M4 4h16v11H4zM6 19h12",
+  sunken: "M3 4h18v16H3zM7 8h10M9 11h6",
+  sliders: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   noOutline: "M4.93 4.93 19.07 19.07M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0", // ban
   arrow: "M5 19 19 5M8 5h11v11",
   text: "M12 4v16M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2M9 20h6", // type

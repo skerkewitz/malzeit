@@ -11,6 +11,7 @@ const GROUPS = [
   { id: "outline", name: "Outline", keeps: ["outline"] },
   { id: "line", name: "Line", keeps: ["line"] },
   { id: "outline-and-line", name: "Outline and line", keeps: ["outline", "line"] },
+  { id: "shadow", name: "Shadow", keeps: ["shadow"] },
   { id: "text", name: "Text", keeps: ["text"] },
 ] as const;
 

@@ -437,6 +437,17 @@ test("make the fixtures of this version", async ({ page }) => {
     await page.keyboard.press("Enter");
     await page.keyboard.press("Escape");
   }
+  // And a raised rectangle and one with a shadow of its own, both without an outline.
+  await page.keyboard.press("r");
+  await page.getByRole("button", { name: "Rectangle", exact: true }).first().click();
+  await press(page, "Light blue");
+  if (await press(page, "Raised shadow")) {
+    await drag(page, [[320, 640], [360, 680]]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("r");
+    await press(page, "Custom shadow");
+    await drag(page, [[400, 640], [440, 680]]);
+  }
   // And a rectangle with a linear gradient and an ellipse with a radial one.
   await page.keyboard.press("r");
   await page.getByRole("button", { name: "Rectangle", exact: true }).first().click();

@@ -80,6 +80,12 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(with_colours({"x": 1, "text": "red"}, "shape"), {"x": 1, "text": "red"})
         self.assertEqual(with_colours({"color": "red"}, None), {"color": "red"})
 
+    def test_the_colour_of_a_shadow_is_a_strong_one(self):
+        own = {"x": 0, "y": 4, "blur": 6, "color": "blue"}
+        self.assertEqual(with_colours({"shadow": own}, "shape"), {"shadow": {**own, "color": COLOURS["line"]["blue"]}})
+        self.assertEqual(own["color"], "blue")
+        self.assertEqual(with_colours({"shadow": "raised"}, "image"), {"shadow": "raised"})
+
     def test_the_second_colour_of_a_gradient_goes_by_its_name_as_a_fill_does(self):
         gradient = {"kind": "linear", "from": [0.5, 0], "to": [0.5, 1], "stops": [[1, "blue"]]}
         named = with_colours({"gradient": gradient}, "shape")["gradient"]

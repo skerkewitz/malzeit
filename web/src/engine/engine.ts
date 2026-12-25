@@ -71,7 +71,7 @@ import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
 import { givingUp, shownHints, type KeyHint, type ShownHint } from "./tools/keyHints";
 import { heldBy, NONE_HELD, type Held, type Point, type CornerTarget, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, Gradient, MermaidObject, LineEnds, OutlineStyle, PaletteEntry, ShapeEntry, ShapeObject, TextFont, TextPlace, TextWeight, View } from "./types";
+import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, Gradient, MermaidObject, LineEnds, OutlineStyle, PaletteEntry, ShadowLook, ShapeEntry, ShapeObject, TextFont, TextPlace, TextWeight, View } from "./types";
 
 /** What the tools make that keep some of their style apart: those of objects with text, and the highlighter. */
 const MAKES: Partial<Record<ToolName, StyledKind>> = { highlighter: "highlight", text: "text", note: "note", shape: "shape", line: "connector", arrow: "connector" };
@@ -108,6 +108,8 @@ export interface EngineState {
   /** How that fill goes on when it is a gradient, null for a plain one. */
   gradient: Gradient | null;
   outline: OutlineStyle;
+  /** The shadow of new shapes, null for none. */
+  shadow: ShadowLook | null;
   /** The ends of new arcs and connectors. */
   ends: LineEnds;
   shapeKind: ShapeEntry;
@@ -923,7 +925,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, highlightColor, highlightWidth, noteColor, noteMarkdown, textMarkdown, fill, gradient, outline, ends, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font, weight, letterSpacing } = style;
+    const { color, width, highlightColor, highlightWidth, noteColor, noteMarkdown, textMarkdown, fill, gradient, outline, shadow, ends, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font, weight, letterSpacing } = style;
     return {
       font,
       weight,
@@ -944,6 +946,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       fill,
       gradient,
       outline,
+      shadow,
       ends,
       shapeKind,
       snapToObjects,

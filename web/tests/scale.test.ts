@@ -48,6 +48,15 @@ describe("what scaling changes", () => {
     expect(one(shape("a", { radius: MAX_RADIUS }), 0.5).radius).toBe(MAX_RADIUS);
   });
 
+  it("a custom shadow: its offset and blur up to their limits, and not Raised or Sunken", () => {
+    const own = { x: -30, y: 60, blur: 8, color: "#00000080", inside: true } as const;
+    expect(one(shape("a", { fill: "#ff0000", shadow: own }), 2).shadow).toEqual({ ...own, x: -60, y: 120, blur: 16 });
+    expect(one(shape("a", { shadow: own }), 20).shadow).toEqual({ ...own, x: -200, y: 200, blur: 100 });
+    expect(one(shape("a", { shadow: "raised" }), 2).shadow).toBe("raised");
+    const image: ImageObject = { id: "i", type: "image", x: 0, y: 0, w: 40, h: 20, picture: "p", shadow: own };
+    expect([one(image, 0.5).shadow, scalesMore(image), scalesMore({ ...image, shadow: "raised" })]).toEqual([{ ...own, x: -15, y: 30, blur: 4 }, true, false]);
+  });
+
   it("the angles and the hole of an arc stay", () => {
     const arc = shape("a", { shape: "arc", arcStart: 225, arcEnd: 135, hole: 0.7 });
     expect(one(arc, 3)).toMatchObject({ arcStart: 225, arcEnd: 135, hole: 0.7, width: 12 });

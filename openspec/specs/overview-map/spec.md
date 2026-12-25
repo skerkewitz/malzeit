@@ -65,6 +65,13 @@ nothing.
 - **WHEN** Anna has the overview map open and Stefan adds a note far away from the others
 - **THEN** her overview map shows the note a moment later, without anything she does
 
+### Requirement: No shadows on the overview map
+The overview map SHALL show shapes and images without their shadows.
+
+#### Scenario: A raised shape on the map
+- **WHEN** a shape with a wide black shadow is on the board and the overview map is open
+- **THEN** the map shows the shape and nothing black around it
+
 ### Requirement: Gradients on the overview map
 The overview map SHALL show the gradients of shapes.
 

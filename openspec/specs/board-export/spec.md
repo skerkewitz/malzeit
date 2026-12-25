@@ -373,6 +373,13 @@ is below them.
 - **WHEN** a group of 40% with a white button on a black panel is exported as PNG and as SVG
 - **THEN** in both the button is white with no black in it, and the panel is grey
 
+### Requirement: Shadows in an export
+A PNG and an SVG SHALL show shadows as the board does, and the exported area SHALL hold them.
+
+#### Scenario: Shadows in an SVG
+- **WHEN** the user exports a shape with a shadow far below it as SVG
+- **THEN** the picture reaches as far down as the shadow, and shows it there
+
 ### Requirement: Curved sides in an export
 A PNG and an SVG SHALL show the curved sides of a polygon as the board does, with the fill, and the exported area SHALL hold all of them.
 
