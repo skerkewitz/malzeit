@@ -18,6 +18,7 @@ certain.
 | Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
 |---|---|---|---|---|
 | Pen ready at once, smoothed | Pen, behind a tool | Marker | Yes | **Yes, pen ready on load** |
+| Highlighter | Yes | Yes | Not known | Yes: marks mix with what is below as ink on paper does, so dark text stays readable; colours and width of its own, straight with Shift (ADR-6J3XA533) |
 | Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow, and Square and Circle as presets; eight further flowchart shapes (hexagon, parallelograms, trapezoids, double-sided box, double circle, notched flag); polygons with corners set by clicks and moved by handles; seven shapes with a meaning, person and document among them, with a help dialog and a legend to insert; rectangles take any corner radius, for all corners or each; shapes, images and notes can keep their proportions |
 | Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Any colour with any opacity for lines, fills, notes and the text in shapes, from the board's own palette, a picker or the board itself with a loupe; dashed and dotted outlines and connectors, shapes without an outline, widths from 0.5 to 50 with ten stops. |
 | Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
@@ -161,7 +162,6 @@ a finished product (ADR-6J3TZBBB).
 | Letter spacing and more weights | For texts and the text in shapes (issue #421). |
 | Rotating texts and shapes | Images can be rotated already. The engine can turn any object with a box (ADR-6J3VPXSA); how a turned text is edited is to be settled. Notes, diagrams and frames stay upright (issue #279). |
 | Search | Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one (issue #83). |
-| Highlighter | A broad, see-through stroke to mark text and pictures on the board (issue #348). |
 | Laser pointer | A trail that fades by itself and is never an object on the board (issue #408). |
 | A coding agent knows what is selected | So that "convert this note" works (issue #285). |
 

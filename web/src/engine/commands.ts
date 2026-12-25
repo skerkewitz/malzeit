@@ -79,18 +79,34 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
   return out;
 }
 
+/** What a style is picked for: a type of object, or a stroke of the highlighter, which has a colour and a width of its
+ * own (highlighter spec, "Its own colour and width"). */
+export type StyledKind = BoardObject["type"] | "highlight";
+export const styledKind = (o: BoardObject): StyledKind => (o.type === "stroke" && o.highlight ? "highlight" : o.type);
+/** What takes the colour and width of lines besides the highlighter. */
+const LINED: readonly StyledKind[] = ["stroke", "connector", "shape", "text"];
+
 /** The style of new objects after `changes` were picked for objects of the kinds `of`; `style` itself when it
  * stays the same (drawing-style spec, "What new objects take over"). Colour, width, fill, outline, the kind of
- * shape, the style of connectors and the font are one for all. Markdown is remembered for notes, and for shapes,
+ * shape, the style of connectors and the font are one for all, but the highlighter has a colour and a width of its own. Markdown is remembered for notes, and for shapes,
  * connectors and texts together; the text size for each of those three. Corners, text colour, text width,
  * text fit, text alignment, the wrapping of code, where ends are drawn and Keep proportions belong to the objects they
  * are set on, and no new object starts with them. */
-export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<BoardObject["type"]>): Style {
+export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<StyledKind>): Style {
   const { width, fill, outline, shapeKind, connector, textSize, font, markdown } = changes;
   const next: Style = { ...style };
-  next.color = colorIn(changes.color) ?? style.color;
+  const color = colorIn(changes.color);
+  const wide = width === undefined ? null : widthOf(width);
+  const marks = of.has("highlight");
+  if (marks) {
+    next.highlightColor = color ?? style.highlightColor;
+    next.highlightWidth = wide ?? style.highlightWidth;
+  }
+  if (!marks || LINED.some((kind) => of.has(kind))) {
+    next.color = color ?? style.color;
+    next.width = wide ?? style.width;
+  }
   next.noteColor = colorIn(changes.noteColor) ?? style.noteColor;
-  if (width !== undefined) next.width = widthOf(width) ?? style.width;
   next.fill = fill === null ? null : (colorIn(fill) ?? style.fill);
   if (OUTLINE_STYLES.some((o) => o.value === outline)) next.outline = outline!;
   if (shapeKind !== undefined && isShapeEntry(shapeKind)) next.shapeKind = shapeKind;

@@ -112,6 +112,7 @@
     select: "Select",
     lasso: "Lasso",
     pen: "Pen",
+    highlighter: "Highlighter",
     line: "Connector",
     shape: "Shape",
     arrow: "Connector",

@@ -1,9 +1,9 @@
 <script lang="ts">
-  // The row of choices hanging below the toolbar while the pen, the shape tool or the connector
+  // The row of choices hanging below the toolbar while the pen, the highlighter, the shape tool or the connector
   // tool is active (tool-selection spec, "The tool option bar"): the shapes,
   // with a meaning, plain, and the further ones of a flowchart;
   // Line, Arrow, the routes of new connectors and the words for the arrow drawn last; the pen's colours, widths (as in the quick bar) and
-  // the recognition switch. The Mermaid button opens the diagram types in its place. Its buttons call the same engine methods as the inspector, so both show one state.
+  // the recognition switch; the highlighter's colours and widths. The Mermaid button opens the diagram types in its place. Its buttons call the same engine methods as the inspector, so both show one state.
   import { ARROW_RULE, ARROW_WORDS, DIAGRAM_TYPES, type Engine, type EngineState, type ShapeEntry } from "../engine";
   import Button from "./Button.svelte";
   import type { Choice, ChoiceGroup } from "./choice";
@@ -45,7 +45,7 @@
   } = $props();
 
   let row = $derived(rowOf(state.tool));
-  const names = { pen: "Pen choices", shape: "Shapes", connector: "Connector choices" } as const;
+  const names = { pen: "Pen choices", highlighter: "Highlighter choices", shape: "Shapes", connector: "Connector choices" } as const;
   const CONNECTORS: Choice<"line" | "arrow">[] = [
     { value: "line", name: "Line", icon: "line", key: KEYS.line },
     { value: "arrow", name: "Arrow", icon: "arrow", key: KEYS.arrow },
@@ -111,8 +111,10 @@
       {/if}
     {:else}
       <StyleControls choice={toolStyle(state)} layout="bar" onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
-      <span class="divider"></span>
-      <RecognitionSwitch {recognizing} {onrecognize} />
+      {#if row === "pen"}
+        <span class="divider"></span>
+        <RecognitionSwitch {recognizing} {onrecognize} />
+      {/if}
     {/if}
   </div>
 {/if}

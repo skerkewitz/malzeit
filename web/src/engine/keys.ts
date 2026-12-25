@@ -35,6 +35,7 @@ const table = {
   select: { section: "tools", keys: ["V"], does: "Select" },
   lasso: { section: "tools", keys: ["S"], does: "Lasso" },
   pen: { section: "tools", keys: ["P"], does: "Pen" },
+  highlighter: { section: "tools", keys: ["H"], does: "Highlighter" },
   shape: { section: "tools", keys: ["R"], does: "Shape" },
   ellipse: { section: "tools", keys: ["O"], does: "Ellipse" },
   line: { section: "tools", keys: ["L"], does: "Line" },

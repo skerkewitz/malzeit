@@ -58,16 +58,16 @@ only wants a box has to deal with what that takes (ADR-6J3TZBBB):
   exact value in the inspector.
 
 **Back to Select, unless the tool selection lock is on.** After one object the next step is mostly to move or change
-it, so a tool goes back to Select with the new object selected. The pen and the eraser stay. The lock is
+it, so a tool goes back to Select with the new object selected. The pen, the highlighter and the eraser stay. The lock is
 for several objects in a row. It stands first in the toolbar, apart from the tools, because it is about
 all of them (ADR-6HZZWB72).
 
-**The active tool's choices in the tool option bar.** While the pen, the shape tool or the
+**The active tool's choices in the tool option bar.** While the pen, the highlighter, the shape tool or the
 connector tool is active, the tool option bar hangs centred below the toolbar, in the look of a
 floating panel, with that tool's choices all visible: the shapes; Line, Arrow, the three
-routes for new connectors and the words for arrows; the pen's six colours with a button for all others, its width and the recognition switch. One
+routes for new connectors and the words for arrows; the pen's six colours with a button for all others, its width and the recognition switch; the highlighter's own colours and width. One
 click picks, the chosen ones look pressed, and the bar goes away with another tool. The small
-arrow beside the pen, shape and connector buttons picks the tool and so opens the bar; it
+arrow beside the pen, highlighter, shape and connector buttons picks the tool and so opens the bar; it
 opens no menu. The bar is a shortcut to the inspector's tool section, which stays the full
 view: both show the same style, and fills, outlines, heads and where a stuck end stops are only in the inspector. The
 recognition switch is one switch shown in two places, at the end of the toolbar and in the

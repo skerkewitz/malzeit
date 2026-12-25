@@ -6,7 +6,7 @@ board with colleagues so that everyone draws on it at the same time. It runs on 
 server your team shares, with nothing but Python 3 and contacts no service outside, unless you turn on
 [short links](#short-links-for-a-demo).
 
-**State:** prototype. You can draw with a pen, lines, arrows, text and six plain shapes (rectangle,
+**State:** prototype. You can draw with a pen, mark text and pictures with a highlighter, draw lines, arrows, text and six plain shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud), eight further flowchart shapes such as hexagon, parallelogram and
 trapezoid, seven shapes that say what they stand for (start / end, step,
 decision, person, system, data store, document), polygons with corners you click, squares and circles that keep their proportions,
@@ -54,10 +54,10 @@ server listen there alone and print it
 
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
 drag with the left mouse button. After one object, malzeit goes back to Select with the
-new object selected; the pen and the eraser stay active. The tool selection lock at the start of the toolbar, or `Q`, keeps every
-tool active until you pick another, for several objects in a row; the browser remembers it. While the pen, the
+new object selected; the pen, the highlighter and the eraser stay active. The tool selection lock at the start of the toolbar, or `Q`, keeps every
+tool active until you pick another, for several objects in a row; the browser remembers it. While the pen, the highlighter, the
 shape tool or the connector tool is active, the tool option bar below the toolbar shows its choices: six
-colours and a button for all others, the width and the recognition switch for the pen, the shapes, with a meaning and plain, and Line, Arrow
+colours and a button for all others, the width and the recognition switch for the pen, the highlighter's own colours and width, the shapes, with a meaning and plain, and Line, Arrow
 and the three routes for connectors, with the tool selection lock on also seven words to put on the arrow just drawn. The menu at the
 top left opens, saves and exports boards, inserts a legend, explains what shapes mean, lists the keyboard shortcuts, starts a new one, switches the key hints and shows malzeit's version, next to the board's name; zoom,
 the overview map, undo and the switches for grid and snapping are at the bottom left, beside the button for Zen Mode, and the inspector on the right shows everything about the
@@ -80,6 +80,7 @@ the bottom left brings the controls back. In a room only your own page changes, 
 | `V` | Select | On an object: moves it, or the whole selection. On empty space: selects what lies inside the box; with Alt held, inside a lasso |
 | `S` | Lasso | Selects what lies inside the loop you draw |
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
+| `H` | Highlighter | Draws a broad mark that mixes with what is below it as ink does: dark text stays readable, white takes the colour, and on a dark fill it is hardly seen. With Shift it is straight, in steps of 45°. Its colour and width are kept apart from the pen's, and it never becomes a shape ([ADR-6J3XA533](docs/adr/6J3XA533-the-highlighter-s-strokes-are-pen-strokes-with-a.md)) |
 | `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it, and one drawn to the edge or the name of a frame to the frame; what an end will stick to is highlighted, for the start already before you press. Line or Arrow and the route are in the tool option bar; heads and line style are in the inspector and the quick bar. Choosing Line or Arrow sets the heads again |
 | `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool option bar chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, Square or Circle, which draw equal sides without Shift, one of eight further shapes for flowcharts, or Polygon, whose corners you click one by one; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |

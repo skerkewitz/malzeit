@@ -172,6 +172,14 @@ class SvgPainter implements Painter {
     if (opacity < 1) this.body.push("</g>");
   }
 
+  /** As a style, because `mix-blend-mode` is no attribute of SVG; a viewer that does not know it draws the
+   * colour over what is below. */
+  multiplied(draw: (painter: Painter) => void): void {
+    this.body.push('<g style="mix-blend-mode: multiply">');
+    draw(this);
+    this.body.push("</g>");
+  }
+
   turned(angle: number, { x, y }: { x: number; y: number }, draw: (painter: Painter) => void): void {
     this.body.push(`<g transform="rotate(${n(angle)} ${n(x)} ${n(y)})">`);
     draw(this);

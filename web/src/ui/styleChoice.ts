@@ -38,7 +38,7 @@ function connectorsChoice(lines: Lineish[], find: Lookup): ConnectorChoice | nul
 }
 
 /** The tools whose new objects take a line colour and a width. */
-const STYLED_TOOLS = new Set<EngineState["tool"]>(["pen", "line", "shape", "arrow", "text"]);
+const STYLED_TOOLS = new Set<EngineState["tool"]>(["pen", "highlighter", "line", "shape", "arrow", "text"]);
 
 /** What the shape controls show; null for a value the shapes do not share. */
 export interface ShapeChoice {
@@ -78,6 +78,8 @@ export interface StyleChoice {
   /** Whether long lines wrap in the code blocks of the objects, null when they differ; no entry where
    * none shows a code block. */
   wrapCode: { on: boolean | null } | null;
+  /** Whether it is for strokes of the highlighter alone, whose colours are then offered. */
+  highlights: boolean;
   /** Whether a colour is offered: not for shapes alone that all have no outline. */
   colors: boolean;
   /** Whether a width is offered: something it is for has one. */
@@ -91,7 +93,7 @@ export interface StyleChoice {
   textWidth: { value: number | "auto" | null } | null;
   shape: ShapeChoice | null;
   connector: ConnectorChoice | null;
-  /** Whether connectors or pen strokes are among what it is for. */
+  /** Whether connectors or strokes are among what it is for. */
   lines: boolean;
   /** Whether the shapes, images, notes, texts and diagrams on the board keep their proportions, null when they
    * differ; `always` for texts and diagrams alone, which have no choice. No entry without any of them. */
@@ -102,7 +104,7 @@ export interface StyleChoice {
   onlyShapes: boolean;
 }
 
-const NOTHING: StyleChoice = { kind: null, color: null, markdown: null, font: null, wrapCode: null, colors: false, widths: false, width: null, texts: null, textWidth: null, shape: null, onlyShapes: false, connector: null, lines: false, keepRatio: null, onlyConnectors: false };
+const NOTHING: StyleChoice = { kind: null, color: null, markdown: null, font: null, wrapCode: null, highlights: false, colors: false, widths: false, width: null, texts: null, textWidth: null, shape: null, onlyShapes: false, connector: null, lines: false, keepRatio: null, onlyConnectors: false };
 
 /** The value every item has, or null. */
 function shared<T>(values: T[]): T | null {
@@ -165,6 +167,7 @@ export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefi
     lines: styled.some((o) => o.type === "connector" || o.type === "stroke"),
     onlyConnectors: lines.length === objects.length,
     kind,
+    highlights: styled.length > 0 && styled.every((o) => o.type === "stroke" && o.highlight),
     color: kind === "note" ? shared(notes.map((o) => o.color)) : shared((lined.length ? lined : styled).map((o) => ("color" in o ? o.color : null))),
     colors: kind === "note" || (kind === "line" && lined.length > 0),
     widths: kind === "line" && wide.length > 0,
@@ -189,9 +192,10 @@ export function barStyle(objects: BoardObject[]): StyleChoice {
 /** For new objects of the active tool: its line colour and width, the note colour for the note
  * tool, nothing for the tools that draw no styled objects; the size of their text; for the shape tool
  * also its kind, fill and outline. */
-export function toolStyle(state: Pick<EngineState, "tool" | "font" | "color" | "width" | "textSize" | "shapeTextSize" | "connectorTextSize" | "noteColor" | "noteMarkdown" | "textMarkdown" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
+export function toolStyle(state: Pick<EngineState, "tool" | "font" | "color" | "width" | "highlightColor" | "highlightWidth" | "textSize" | "shapeTextSize" | "connectorTextSize" | "noteColor" | "noteMarkdown" | "textMarkdown" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
   if (state.tool === "note") return { ...NOTHING, kind: "note", colors: true, color: state.noteColor, markdown: { on: state.noteMarkdown }, font: { value: state.font } };
   if (!STYLED_TOOLS.has(state.tool)) return NOTHING;
+  if (state.tool === "highlighter") return { ...NOTHING, kind: "line", highlights: true, color: state.highlightColor, colors: true, widths: true, width: state.highlightWidth, lines: true };
   // Without a fill a new shape has an outline, whatever was picked last (newFormIn).
   const outline = state.outline === "none" && state.fill === null ? "solid" : state.outline;
   const lined = state.tool !== "shape" || outline !== "none";

@@ -409,6 +409,8 @@ test("make the fixtures of this version", async ({ page }) => {
   await page.getByRole("button", { name: "Rectangle", exact: true }).first().click();
   await press(page, "Light green");
   if (await press(page, "No outline")) await drag(page, [[480, 560], [560, 600]]);
+  // And a stroke of the highlighter over its right part, whose tool older versions do not have.
+  if (await press(page, "Highlighter")) await drag(page, [[530, 580], [600, 580]]);
   await page.keyboard.press("v");
   // From format 20: the image at an angle. Only a version that has the field shows it for a selected image.
   const picture = (await objects(page)).find((o) => o.type === "image") as { x: number; y: number; w: number; h: number } | undefined;

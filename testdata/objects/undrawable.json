@@ -57,6 +57,7 @@
   {"name": "An angle as text", "object": {"id": "o", "type": "image", "x": 0, "y": 0, "w": 48, "h": 32, "picture": "sha256-abababababababababababababababababababababababababababababababab", "angle": "90"}},
   {"name": "A stroke with a cut-off point", "object": {"id": "o", "type": "stroke", "points": "oGo", "color": "#e03131", "width": 3.5}},
   {"name": "A stroke with a stray character", "object": {"id": "o", "type": "stroke", "points": "oG!G", "color": "#e03131", "width": 3.5}},
+  {"name": "A stroke whose highlight is off instead of left out", "object": {"id": "o", "type": "stroke", "points": "oGoGUU", "color": "#ffeb3b", "width": 24, "highlight": false}},
   {"name": "A stroke without points", "object": {"id": "o", "type": "stroke", "points": "", "color": "#e03131", "width": 3.5}},
   {"name": "Locked by a word", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "locked": "yes"}},
   {"name": "The same group twice", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "groups": ["a", "a"]}},

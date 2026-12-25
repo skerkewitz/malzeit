@@ -17,6 +17,25 @@ const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 100, y: 50
 
 const svg = (objects: BoardObject[], background: "white" | "transparent" = "white") => toSvg(objects, measure, ascent, background)!;
 
+describe("a highlighter's stroke (highlighter spec)", () => {
+  const mark: BoardObject = { id: "m", type: "stroke", points: [100, 100, 300, 100], color: "#ffeb3b", width: 24, highlight: true };
+
+  it("multiplies in an SVG, also as a dot, and a pen's stroke does not", () => {
+    const lines = svg([rect, mark, { ...mark, points: [50, 50] }]).split("\n");
+    const at = lines.flatMap((line, i) => (line === '<g style="mix-blend-mode: multiply">' ? [i] : []));
+    expect(at.map((i) => [lines[i + 1].slice(0, 8), lines[i + 2]])).toEqual([["<path d=", "</g>"], ["<circle ", "</g>"]]);
+    // After the rectangle, where it lies on the board.
+    expect(lines.findIndex((line) => line.startsWith("<rect") && line.includes("#e03131"))).toBeLessThan(at[0]);
+    const { highlight: _, ...pen } = mark;
+    expect(svg([pen])).not.toContain("mix-blend-mode");
+  });
+
+  it("takes as much room as a pen's", () => {
+    const { highlight: _, ...pen } = mark;
+    expect(exportArea([mark], measure)).toEqual(exportArea([pen], measure));
+  });
+});
+
 describe("exportArea", () => {
   it("widens the bounds by the margin on every side", () => {
     expect(EXPORT_MARGIN).toBe(24);

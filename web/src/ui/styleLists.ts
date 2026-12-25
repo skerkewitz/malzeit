@@ -1,6 +1,6 @@
 // The values the style controls offer, each with its name and icon, for the quick bar's menus,
 // the inspector's rows and the toolbar's row: one list wherever a value can be chosen.
-import { COLORS, DASH_STYLES, familyOf, FILL_COLORS, HEAD_SHAPES, inPaletteOf, MORE_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, ownPaletteColors, paletteRows, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_COLORS, TEXT_FITS, TEXT_FONTS, TEXT_SIZES, type HeadShape, type NamedColor, type OutlineStyle, type Route, type ShapeEntry, type TextAlign, type TextFit, type TextFont } from "../engine";
+import { COLORS, DASH_STYLES, familyOf, FILL_COLORS, HEAD_SHAPES, HIGHLIGHT_COLORS, inPaletteOf, MORE_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, ownPaletteColors, paletteRows, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_COLORS, TEXT_FITS, TEXT_FONTS, TEXT_SIZES, type HeadShape, type NamedColor, type OutlineStyle, type Route, type ShapeEntry, type TextAlign, type TextFit, type TextFont } from "../engine";
 import { boardPalette } from "./boardPalette.svelte";
 import type { Choice, ChoiceGroup } from "./choice";
 import type { IconName } from "./icons";
@@ -38,6 +38,8 @@ export const swatches = (colors: readonly NamedColor[]): Choice[] => colors.map(
  * the others the first ones added to it. */
 const few = (colors: readonly NamedColor[]): Choice[] => swatches([...inPaletteOf(boardPalette(), colors), ...ownPaletteColors(boardPalette())].slice(0, colors.length));
 export const lineColors = (): Choice[] => few(COLORS);
+/** The highlighter's stay as they are: they are not among the colours of the board's palette. */
+export const highlightColors = (): Choice[] => swatches(HIGHLIGHT_COLORS);
 export const noteFills = (): Choice[] => few(NOTE_COLORS);
 /** What stands before the colours where an object can do without one of its own, and its value for the
  * controls, which is no colour: a shape without a fill, and a text in the colour of the outline. */

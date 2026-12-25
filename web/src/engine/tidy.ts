@@ -87,7 +87,7 @@ export function tidy(
   objects.forEach((o, index) => {
     if (!selected.has(o.id)) return;
     if (isPlainLine(o)) lines.push({ index, line: o, drawn: o });
-    if (o.type !== "stroke") return;
+    if (o.type !== "stroke" || o.highlight) return;
     const shape = recognize(o.points, zoom, settings);
     // A stroke that is no shape, or a V that is a line with one corner, may be a head.
     if (!shape || (shape.type === "corners" && shape.points.length === 3)) heads.push({ index, stroke: o });

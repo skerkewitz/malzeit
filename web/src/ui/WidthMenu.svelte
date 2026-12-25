@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The width in the quick bar and the pen's tool option bar: a button that shows the width as a line and
+  // The width in the quick bar and the tool option bar of the pen and the highlighter: a button that shows the width as a line and
   // opens the width control below it (ui-philosophy, "a choice of one value out of a few"). The
   // control stays open for more than one try; Escape or a press elsewhere closes it.
   import Button from "./Button.svelte";

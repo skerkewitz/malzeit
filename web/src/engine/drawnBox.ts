@@ -65,6 +65,10 @@ class MeasuringPainter implements Painter {
     draw(this);
   }
 
+  multiplied(draw: (painter: Painter) => void): void {
+    draw(this);
+  }
+
   turned(angle: number, about: { x: number; y: number }, draw: (painter: Painter) => void): void {
     this.turn = (points) => turnedPoints(points, about, angle);
     draw(this);

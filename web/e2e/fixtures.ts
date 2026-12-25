@@ -273,9 +273,9 @@ export class Board {
     return this.toolbar().getByRole("button", { name, exact: true });
   }
 
-  /** The row of choices below the toolbar: "Pen choices", "Shapes" or "Connector choices"
+  /** The row of choices below the toolbar: "Pen choices", "Highlighter choices", "Shapes" or "Connector choices"
    * (tool-selection spec, "The tool option bar"), or "Diagram types". */
-  toolRow(name: "Pen choices" | "Shapes" | "Connector choices" | "Diagram types") {
+  toolRow(name: "Pen choices" | "Highlighter choices" | "Shapes" | "Connector choices" | "Diagram types") {
     return this.page.getByRole("toolbar", { name, exact: true });
   }
 

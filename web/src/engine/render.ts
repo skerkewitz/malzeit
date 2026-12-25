@@ -117,6 +117,13 @@ export class CanvasPainter implements Painter {
     ctx.restore();
   }
 
+  multiplied(draw: (painter: Painter) => void): void {
+    const { ctx } = this;
+    ctx.globalCompositeOperation = "multiply";
+    draw(this);
+    ctx.globalCompositeOperation = "source-over";
+  }
+
   turned(angle: number, { x, y }: { x: number; y: number }, draw: (painter: Painter) => void): void {
     const { ctx } = this;
     ctx.save();
