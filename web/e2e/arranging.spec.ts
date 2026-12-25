@@ -133,7 +133,7 @@ test("Into a group: the first double-click picks the note, the second opens it f
   await doubleClick(board, 600, 300);
   expect(await board.selection()).toEqual([n]);
   await expect(board.noteField()).toHaveCount(0);
-  // The group it is in shows around it: a dashed frame 12 pixels outside the rectangle.
+  // The group it is in shows around it: a dashed group border 12 pixels outside the rectangle.
   expect(await board.selectionPixels(188, 300, 6, 100)).toBeGreaterThan(3);
   await doubleClick(board, 600, 300);
   await expect(board.noteField()).toBeVisible();

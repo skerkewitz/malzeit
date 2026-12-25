@@ -36,7 +36,7 @@ async function pick(board: Board, id: string): Promise<void> {
   expect(await board.selection()).toEqual([id]);
 }
 
-/** The frame of the selection stands this far around its box, with both sides taken together. */
+/** The selection border stands this far around its box, with both sides taken together. */
 const FRAME = 16;
 
 /** How wide the selected text is drawn: the width of its frame. */

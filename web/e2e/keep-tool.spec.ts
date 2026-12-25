@@ -1,10 +1,10 @@
-// Back to Select after a tool was used, and the lock in the toolbar that keeps the tool
-// (tool-selection spec, "Back to Select after use", "Back to Select after writing" and "Keep the tool").
+// Back to Select after a tool was used, and the tool selection lock
+// (tool-selection spec, "Back to Select after use", "Back to Select after writing" and "Tool selection lock").
 import { type Board, expect, kindOf, test } from "./fixtures";
 
 test.use({ keepTool: false });
 
-const lock = (board: Board) => board.button("Keep the tool");
+const lock = (board: Board) => board.button("Tool selection lock");
 const words = (board: Board) => board.toolRow("Connector choices").getByRole("group", { name: "Words for the new arrow" });
 
 /** Select is active with only the newest object selected. */
@@ -117,9 +117,9 @@ test("Back to Select after a lasso: what it caught stays selected", async ({ boa
   await backToSelect(board);
 });
 
-test("The lock keeps the tool: the button and Q switch it, and the frame tool then stays too", async ({ board }) => {
+test("The tool selection lock keeps the tool: the button and Q switch it, and the frame tool then stays too", async ({ board }) => {
   await expect(lock(board)).toHaveAttribute("aria-pressed", "false");
-  expect(await board.tip(lock(board))).toBe("Keep the tool [Q] Off: back to Select after each object. Pen and eraser always stay");
+  expect(await board.tip(lock(board))).toBe("Tool selection lock [Q] Off: back to Select after each object. Pen and eraser always stay");
   await board.press("f");
   await lock(board).click();
   await expect(lock(board)).toHaveAttribute("aria-pressed", "true");
@@ -134,7 +134,7 @@ test("The lock keeps the tool: the button and Q switch it, and the frame tool th
   await expect(words(board)).toHaveCount(0);
 });
 
-test("The lock after a reload: it is still on", async ({ board, page }) => {
+test("The tool selection lock after a reload: it is still on", async ({ board, page }) => {
   await board.press("q");
   await page.reload();
   await expect(lock(board)).toHaveAttribute("aria-pressed", "true");

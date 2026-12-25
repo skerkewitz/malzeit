@@ -31,8 +31,8 @@ held. The viewing page (see `page-layout`) SHALL take no notice of the key.
 - **WHEN** a rectangle is selected, and the user draws a box or a lasso around a note and presses Escape before letting go
 - **THEN** only the rectangle is selected
 
-#### Scenario: Give up an arrow from a dot
-- **WHEN** the user drags from a dot of a rectangle to another rectangle and presses Escape before letting go
+#### Scenario: Give up an arrow from a connect dot
+- **WHEN** the user drags from a connect dot of a rectangle to another rectangle and presses Escape before letting go
 - **THEN** there is no arrow, no menu opens, and the first rectangle is selected
 
 #### Scenario: Give up beside the source editor

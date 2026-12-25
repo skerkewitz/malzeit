@@ -28,7 +28,7 @@ async function moved(board: Board, was: Boxed): Promise<[number, number]> {
 
 const line = (board: Board) => board.page.getByRole("note", { name: "Keys", exact: true });
 
-/** Waits until the pause has ended the run; the line of keys goes with it. */
+/** Waits until the pause has ended the run; the hint bar goes with it. */
 async function paused(board: Board): Promise<void> {
   await expect(line(board)).toHaveCount(0);
 }
@@ -57,7 +57,7 @@ test("One unit and ten: exact steps with the grid on, at another zoom", async ({
   await expect(board.quickBar()).toBeVisible();
 });
 
-test("Undo a run of arrow keys; Move with the keys: one Ctrl+Z, one Ctrl+Y, and the line names Shift until the pause", async ({ board }) => {
+test("Undo a run of arrow keys; Move with the keys: one Ctrl+Z, one Ctrl+Y, and the hint bar names Shift until the pause", async ({ board }) => {
   const was = await rectangle(board);
   for (let i = 0; i < 5; i++) await board.press("ArrowRight");
   await board.press("ArrowDown");

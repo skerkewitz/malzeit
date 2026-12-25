@@ -9,21 +9,21 @@ is used once a session stays out of the way of the drawing.
 
 ### Requirement: The controls around the board
 Except on the viewing page and in Zen Mode, small floating panels SHALL stand around the board: the toolbar at the top centre with
-the active tool's row below it, the menu and the board's name at the top left, the view and history controls at the bottom left, and
-the inspector on the right. Nothing else SHALL show over the board but the quick bar, the keys of the present action, menus, popovers,
-tooltips, the source and mind map editors, dialogs, notices and the message about a lost connection.
+the tool option bar below it, the menu and the board's name at the top left, the view and history controls at the bottom left, and
+the inspector on the right. Nothing else SHALL show over the board but the quick bar, the hint bar, menus, popovers, tooltips, the
+source and mind map editors, dialogs, notices and the message about a lost connection.
 
 #### Scenario: On load
 - **WHEN** malzeit is opened on an empty board
 - **THEN** the toolbar is at the top centre, the menu and the board's name at the top left, zoom and undo at the bottom left, and the inspector on the right
 
-#### Scenario: The row under the toolbar
+#### Scenario: The tool option bar under the toolbar
 - **WHEN** the user picks the shape tool
-- **THEN** its row shows centred below the toolbar, without touching it
+- **THEN** the tool option bar shows centred below the toolbar, without touching it
 
-#### Scenario: The quick bar keeps clear of the row
+#### Scenario: The quick bar keeps clear of the tool option bar
 - **WHEN** a rectangle is selected with its quick bar showing and the user presses P
-- **THEN** the quick bar is gone and the pen's row shows
+- **THEN** the quick bar is gone and the pen's tool option bar shows
 
 ### Requirement: The menu
 A menu button at the top left SHALL open a menu with Open, Save, Export, Insert legend and New board, in a room New room
@@ -68,7 +68,7 @@ change.
 - **THEN** the name was "api", and opening the file asks no question about unsaved changes
 
 ### Requirement: Controls do not draw
-Clicks and drags on the toolbar, the active tool's row, the menu, the name field, the bottom left
+Clicks and drags on the toolbar, the tool option bar, the menu, the name field, the bottom left
 controls, the quick bar and its popovers SHALL NOT draw on the canvas below them.
 
 #### Scenario: Click the menu button
@@ -79,8 +79,8 @@ controls, the quick bar and its popovers SHALL NOT draw on the canvas below them
 - **WHEN** the user clicks a toolbar button
 - **THEN** nothing is drawn on the canvas
 
-#### Scenario: Click the pen's row
-- **WHEN** the pen is active and the user clicks the red colour in its row
+#### Scenario: Click the pen's tool option bar
+- **WHEN** the pen is active and the user clicks the red colour in the tool option bar
 - **THEN** nothing is drawn, and the pen is still active with red
 
 ### Requirement: The controls at the bottom left
@@ -133,7 +133,7 @@ page" in `server`) in a new tab, so that the board stays open.
 - **THEN** the info page opens in a new tab, and the board with the rectangle stays as it was
 
 ### Requirement: Tooltips
-Every control of the toolbar, the active tool's row, the menu and name at the top left, the
+Every control of the toolbar, the tool option bar, the menu and name at the top left, the
 bottom left controls, the quick bar with its popovers, and every button of the inspector SHALL
 have a tooltip with its name and, when it has a key, the key in a badge beside the name. Where
 the current setting of a tool or a choice matters, a second, smaller line SHALL show it. Which
@@ -188,42 +188,42 @@ what is below it.
 - **THEN** the first tooltip is above its button, the second below its button
 
 #### Scenario: Clicks go through
-- **WHEN** the pen's tooltip hangs over the pen's row
-- **THEN** a click there reaches the row
+- **WHEN** the pen's tooltip hangs over the pen's tool option bar
+- **THEN** a click there reaches the bar
 
 ### Requirement: Keys shown while a mind map is edited
-While the mind map editor is open, a line at the bottom centre of the board SHALL show its keys:
+While the mind map editor is open, the hint bar SHALL show its keys:
 those for a selected node, while a node is named those for naming, and while one is dragged the one that gives the drag up. It SHALL NOT cover the
 controls at the bottom left. A click on it SHALL NOT draw or change the selection.
 
 #### Scenario: The keys change while naming
 - **WHEN** the mind map editor is open and the user presses F2
-- **THEN** the line shows the keys that finish a name instead of those for a selected node
+- **THEN** the hint bar shows the keys that finish a name instead of those for a selected node
 
 #### Scenario: The key while a node is dragged
 - **WHEN** the user drags a node of a mind map onto another one
-- **THEN** the line says that Esc leaves the node where it is, and Escape does that
+- **THEN** the hint bar says that Esc leaves the node where it is, and Escape does that
 
-### Requirement: Where the keys of the present action show
-The line with the keys of the present action (see `key-hints`) SHALL be at the bottom centre of the board, above the
+### Requirement: Where the hint bar shows
+The hint bar (see `key-hints`) SHALL be at the bottom centre of the board, above the
 controls at the bottom left, and wrap in a narrow window. It SHALL NOT cover any control, and presses and drags SHALL go
 through it to the board.
 
 #### Scenario: In a narrow window
 - **WHEN** the board is 480 pixels wide and the user has set three corners of a polygon
-- **THEN** the line is inside the board and above the controls at the bottom left
+- **THEN** the hint bar is inside the board and above the controls at the bottom left
 
-#### Scenario: A press on the line
-- **WHEN** the line shows and the user clicks in the middle of it to set a corner of a polygon
+#### Scenario: A press on the hint bar
+- **WHEN** the hint bar shows and the user clicks in the middle of it to set a corner of a polygon
 - **THEN** the corner is set there
 
 ### Requirement: Switch the key hints
-Key hints in the menu SHALL switch the line with the keys of the present action off and on, and show which it is. It SHALL be on in a new
+Key hints in the menu SHALL switch the hint bar off and on, and show which it is. It SHALL be on in a new
 browser, and the browser SHALL remember the choice.
 
 #### Scenario: Switch them off
 - **WHEN** the user chooses Key hints in the menu, reloads the page and draws a rectangle
-- **THEN** no line shows, and the menu says that they are off
+- **THEN** no hint bar shows, and the menu says that they are off
 
 ### Requirement: The viewing page
 On a device whose main input is a finger, as the browser reports it, the board SHALL fill the whole window. Over it
@@ -260,7 +260,7 @@ with an ellipsis while it is not being edited. This SHALL follow at once when an
 
 #### Scenario: The toolbar moves aside
 - **WHEN** the window is 1100 pixels wide with the inspector open, and the board has no name yet
-- **THEN** the toolbar stands right of the name with a small gap, and the pen's row is centred below the toolbar
+- **THEN** the toolbar stands right of the name with a small gap, and the pen's tool option bar is centred below the toolbar
 
 #### Scenario: A long name gets shorter
 - **WHEN** the window is 1024 pixels wide with the inspector open, and the board gets a name of 50 letters
@@ -280,15 +280,15 @@ menu, and quick bars placed at a selection SHALL keep below it. In a board narro
 
 #### Scenario: Too narrow for one line
 - **WHEN** the window is 800 pixels wide with the inspector open
-- **THEN** the toolbar is below the menu and the name, its row below the toolbar, and the quick bar of a selection at the top is below the toolbar
+- **THEN** the toolbar is below the menu and the name, the tool option bar below the toolbar, and the quick bar of a selection at the top is below the toolbar
 
-### Requirement: The row stays under the toolbar
-The active tool's row SHALL be centred below the toolbar wherever the toolbar is, as far as the board's edges allow, and SHALL
+### Requirement: The tool option bar stays under the toolbar
+The tool option bar SHALL be centred below the toolbar wherever the toolbar is, as far as the board's edges allow, and SHALL
 stay inside the board.
 
-#### Scenario: The row at the board's edge
-- **WHEN** the window is 1024 pixels wide with the inspector open, the toolbar has moved aside, and the user picks the shape tool, whose row is wider than the toolbar
-- **THEN** the whole row is on the board, below the toolbar
+#### Scenario: The tool option bar at the board's edge
+- **WHEN** the window is 1024 pixels wide with the inspector open, the toolbar has moved aside, and the user picks the shape tool, whose tool option bar is wider than the toolbar
+- **THEN** the whole bar is on the board, below the toolbar
 
 ### Requirement: The toolbar rests while the name is written
 While the user writes in the name field, the toolbar SHALL stay where it is, and the field SHALL grow no further than
@@ -300,7 +300,7 @@ the gap before the toolbar. Once the field is left, the toolbar SHALL take its p
 
 ### Requirement: Where a notice shows
 A notice SHALL show at the bottom centre of the board, above the controls at the bottom left. It SHALL NOT overlap a quick
-bar, a pinned one included, a line with keys, or the message about a lost connection. When one of them would come to lie where the notice is, the notice SHALL move up or down
+bar, a pinned one included, the hint bar, or the message about a lost connection. When one of them would come to lie where the notice is, the notice SHALL move up or down
 to a free place in the same moment, and not be pushed along step by step. Otherwise it SHALL stay where it is, also when what it gave way to is gone. Popups the quick bar opens MAY lie over it.
 
 #### Scenario: A notice while the selection is low
@@ -311,31 +311,31 @@ to a free place in the same moment, and not be pushed along step by step. Otherw
 - **WHEN** a notice shows and the user drags the quick bar by its grip through the notice's place
 - **THEN** in every frame the two do not overlap, and the notice moves once when the bar reaches it, not along with the bar
 
-#### Scenario: A notice and the keys
-- **WHEN** a notice shows and the user draws an arrow, so that the line with the keys shows
-- **THEN** the notice does not overlap the line or the controls at the bottom left, and does not move
+#### Scenario: A notice and the hint bar
+- **WHEN** a notice shows and the user draws an arrow, so that the hint bar shows
+- **THEN** the notice does not overlap the hint bar or the controls at the bottom left, and does not move
 
 #### Scenario: A popup over the notice
 - **WHEN** a notice shows right above the quick bar and the user opens the bar's More menu, which opens upwards
 - **THEN** the menu's items can be clicked where it lies over the notice
 
 #### Scenario: A notice in a low window
-- **WHEN** the window is 330 pixels high, a notice shows while the connection is lost, and the user picks the shape tool, whose row pushes the message about the connection down to the notice
-- **THEN** the notice moves out of the message's way, and the message stands right below the row
+- **WHEN** the window is 330 pixels high, a notice shows while the connection is lost, and the user picks the shape tool, whose tool option bar pushes the message about the connection down to the notice
+- **THEN** the notice moves out of the message's way, and the message stands right below the bar
 
 ### Requirement: Where the message about a lost connection shows
 The message that the connection is lost SHALL show at the top of the board, centred over it, right below the toolbar, and
-below the active tool's row or the row of diagram types while one shows. It SHALL NOT overlap the board's name, the toolbar,
-the row, or the people and Share, and SHALL follow in the same moment when the row appears, goes or changes its height. On the
+below the tool option bar while it shows. It SHALL NOT overlap the board's name, the toolbar,
+the tool option bar, or the people and Share, and SHALL follow in the same moment when the bar appears, goes or changes its height. On the
 viewing page it SHALL show below the board's name, and in Zen Mode at the top edge.
 
-#### Scenario: The connection is lost while a row shows
+#### Scenario: The connection is lost while the tool option bar shows
 - **WHEN** the shape tool is active in a room and the connection is lost, in windows 800, 1024 and 1400 pixels wide, with the inspector open and collapsed
-- **THEN** the message is right below the row, and every choice in the row can be clicked
+- **THEN** the message is right below the bar, and every choice in it can be clicked
 
-#### Scenario: The row changes
+#### Scenario: The tool option bar changes
 - **WHEN** the connection is lost and the user goes from the shape tool to the pen and then to Select
-- **THEN** the message moves up below the pen's row and then below the toolbar, and overlaps neither in any frame
+- **THEN** the message moves up below the pen's tool option bar and then below the toolbar, and overlaps neither in any frame
 
 #### Scenario: The message on a phone
 - **WHEN** the connection of a phone in a room is lost
@@ -392,8 +392,8 @@ screen. The viewing page SHALL have no Zen Mode.
 - **THEN** Anna's view moves with his, until she pans or zooms herself
 
 ### Requirement: What shows in Zen Mode
-In Zen Mode the toolbar with its row, the menu and the name, the inspector, the quick bars, the popovers, the controls at the bottom
-left, the line with the keys and tooltips SHALL NOT show. Over the board SHALL show only a small button that leaves Zen Mode, notices,
+In Zen Mode the toolbar, the tool option bar, the menu and the name, the inspector, the quick bars, the popovers, the controls at the bottom
+left, the hint bar and tooltips SHALL NOT show. Over the board SHALL show only a small button that leaves Zen Mode, notices,
 the message about a lost connection, and dialogs.
 
 #### Scenario: Notices show
@@ -431,7 +431,7 @@ them undo and redo, pasting and dropped files SHALL change nothing. Ctrl+click o
 - **THEN** the board is as it was
 
 ### Requirement: What is open when Zen Mode begins
-What is being written, cropped or edited, an open menu, popover, row of diagram types, source editor or mind map editor SHALL end as
+What is being written, cropped or edited, an open menu, popover, diagram types, source editor or mind map editor SHALL end as
 by a click beside it before the controls go, and what was typed SHALL be kept. When that asks a question, such as which of two texts to
 keep, Zen Mode SHALL begin after the answer. While a dialog waits for an answer, `Z` SHALL NOT switch Zen Mode on.
 

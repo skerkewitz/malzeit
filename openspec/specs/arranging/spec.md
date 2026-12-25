@@ -38,7 +38,7 @@ restyled, copied, exported and deleted as several selected objects are.
 
 ### Requirement: Inside a group
 A double-click on an object in a group SHALL go one group further in and pick the object, or the
-group it is in there. While something is picked inside a group, a dashed frame SHALL show around that
+group it is in there. While something is picked inside a group, a dashed group border SHALL show around that
 group, and clicks on its other objects SHALL pick within it. Escape SHALL go back from inside a
 group to the whole group. A click outside the group SHALL leave it.
 

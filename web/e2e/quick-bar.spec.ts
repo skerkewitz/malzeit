@@ -63,7 +63,7 @@ test.describe("The quick bar at the selection", () => {
   });
 
   test("No room above: the bar shows below a rectangle at the top edge", async ({ board }) => {
-    // Drawn from the bottom corner up: the shape tool's row covers the top corner.
+    // Drawn from the bottom corner up: the tool option bar of the shape tool covers the top corner.
     await rect(board, 560, 170, 400, 70);
     await select(board, 400, 120);
     const b = await box(board.quickBar());

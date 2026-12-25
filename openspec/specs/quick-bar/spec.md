@@ -11,7 +11,7 @@ they never cover what is being edited.
 ### Requirement: The quick bar at the selection
 While objects are selected with the Select or Lasso tool, a quick bar SHALL show just above the
 selection, below it when there is no room above, and always inside the board's area, and far
-enough away to leave the dots around a shape or note free (see `connect-from-dots`). It SHALL
+enough away to leave the connect dots around a shape or note free (see `connect-from-dots`). It SHALL
 follow the selection when the selection or the view moves. It SHALL be hidden while the user
 drags, draws, pans or writes a text or note, and
 while the menu at an arrow's end is open.
@@ -28,9 +28,9 @@ while the menu at an arrow's end is open.
 - **WHEN** the user drags the selected rectangle
 - **THEN** the quick bar is hidden during the drag and shows above the rectangle's new place after it
 
-#### Scenario: Clear of the dots
+#### Scenario: Clear of the connect dots
 - **WHEN** the user selects a rectangle in the middle of the board
-- **THEN** the quick bar is above the rectangle's top dot and does not cover it
+- **THEN** the quick bar is above the rectangle's top connect dot and does not cover it
 
 ### Requirement: What the quick bar holds
 The quick bar SHALL hold what "Style in the quick bar" says; the note colours for notes alone; Details and Crop (Reset while
@@ -378,7 +378,7 @@ The menu that offers what to add at the end of an arrow (see "Choose what comes 
 view moves.
 
 #### Scenario: Menu near the edge
-- **WHEN** the user drags an arrow from a dot to 10 pixels from the right edge of the board and releases it
+- **WHEN** the user drags an arrow from a connect dot to 10 pixels from the right edge of the board and releases it
 - **THEN** the whole menu shows inside the board's area
 
 ### Requirement: Styles in the More menu

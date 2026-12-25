@@ -107,7 +107,7 @@ test("Start inside an object: Ctrl at the press is enough", async ({ board, page
   expect(await drawn(board, 450, 440)).toBe(true);
 });
 
-test("From a dot to a place inside: with Ctrl the head is in the ellipse", async ({ board }) => {
+test("From a connect dot to a place inside: with Ctrl the head is in the ellipse", async ({ board }) => {
   await target(board, "o");
   await board.press("r");
   await board.drag([[200, 300], [300, 380]]);

@@ -233,7 +233,7 @@ test("Editors and menus: cropping ends and keeps the crop", async ({ board, page
   expect((await images(board))[0]).toHaveProperty("crop");
 });
 
-test("Editors and menus: the picker's colour is taken, and an open menu and row of diagram types are closed afterwards", async ({ board, page }) => {
+test("Editors and menus: the picker's colour is taken, and an open menu and the diagram types are closed afterwards", async ({ board, page }) => {
   await rectangle(board);
   await board.press("v");
   await board.click(300, 350);

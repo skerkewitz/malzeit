@@ -1,4 +1,4 @@
-// The words offered for arrows: for a new one in the connector tool's row (connector-text and
+// The words offered for arrows: for a new one in the tool option bar of the connector tool (connector-text and
 // tool-selection specs), and for selected connectors in the quick bar (quick-bar spec).
 import { type Board, expect, test } from "./fixtures";
 
@@ -15,7 +15,7 @@ async function boxes(board: Board): Promise<void> {
   await board.press("a");
 }
 
-/** The words and Own… in the tool's row. */
+/** The words and Own… in the tool option bar. */
 const row = (board: Board) => board.toolRow("Connector choices").getByRole("group", { name: "Words for the new arrow" });
 const word = (board: Board, name: string) => row(board).getByRole("button", { name, exact: true });
 
@@ -142,7 +142,7 @@ test("writing a word of one's own ends with Escape, follows the view, and leaves
   expect(await board.tool()).toBe("Connector");
 });
 
-test("Own word from the row: Own… opens the arrow and the tool stays", async ({ board, page }) => {
+test("Own word from the tool option bar: Own… opens the arrow and the tool stays", async ({ board, page }) => {
   await boxes(board);
   await board.drag(AB);
   await word(board, "Own…").click();

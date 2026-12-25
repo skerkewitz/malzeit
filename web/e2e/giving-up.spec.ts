@@ -168,7 +168,7 @@ test("Give up selecting: a box, a lasso, and a click with Shift leave the select
   expect(await board.selection()).toEqual(selected);
 });
 
-test("Give up an arrow from a dot: no arrow and no menu, over an object and over the empty board", async ({ board, page }) => {
+test("Give up an arrow from a connect dot: no arrow and no menu, over an object and over the empty board", async ({ board, page }) => {
   await board.press("r");
   await board.drag([[200, 300], [300, 400]]);
   await board.drag([[600, 300], [700, 400]]);

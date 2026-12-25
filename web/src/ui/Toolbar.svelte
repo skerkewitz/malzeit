@@ -28,9 +28,9 @@
   }: {
     engine: Engine;
     state: EngineState;
-    /** Whether the row of diagram types is open. */
+    /** Whether the diagram types are open. */
     types: boolean;
-    /** Opens or closes the row of diagram types. */
+    /** Opens or closes the diagram types. */
     ontypes: () => void;
     /** A tool was picked, the active one included. */
     onpick: () => void;
@@ -86,10 +86,10 @@
 </script>
 
 <div class="toolbar ui-panel" role="toolbar" aria-label="Drawing tools" style:left="{x}px" style:top="{10 + (second ? SECOND_LINE : 0)}px" bind:offsetWidth={width}>
-  <!-- Not a tool: whether the others stay active after use (tool-selection spec, "Keep the tool"). -->
+  <!-- Not a tool: whether the others stay active after use (tool-selection spec, "Tool selection lock"). -->
   <Button
     class="keep"
-    tip={{ label: "Keep the tool", key: KEYS.keepTool, detail: state.keepTool ? "On: a tool stays until you pick another" : "Off: back to Select after each object. Pen and eraser always stay" }}
+    tip={{ label: "Tool selection lock", key: KEYS.keepTool, detail: state.keepTool ? "On: a tool stays until you pick another" : "Off: back to Select after each object. Pen and eraser always stay" }}
     icon={state.keepTool ? "lock" : "unlock"}
     iconSize={18}
     aria-pressed={state.keepTool}
@@ -118,7 +118,7 @@
     {/each}
   {/each}
   <span class="divider"></span>
-  <!-- Not a tool: it opens the row of diagram types (tool-selection spec). -->
+  <!-- Not a tool: it opens the diagram types (tool-selection spec). -->
   <Button class="tool" tip={{ label: "Mermaid diagram", key: KEYS.diagram, detail: "The key adds a flowchart" }} icon="mermaid" iconSize={18} aria-pressed={types} onclick={ontypes}>
     <span class="key" aria-hidden="true">{KEYS.diagram}</span>
   </Button>

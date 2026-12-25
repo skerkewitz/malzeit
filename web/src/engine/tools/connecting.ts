@@ -1,4 +1,4 @@
-// Connecting from the dots around the selected shape or note, while the Select or Lasso tool is
+// Connecting from the connect dots around the selected shape or note, while the Select or Lasso tool is
 // active (connect-from-dots spec): the preview at a dot, the copy a click adds, the connector a drag
 // draws, and the one that waits for what comes at its end.
 import { bindTo, boundPoint, isTarget, withBinding } from "../connectors";
@@ -33,7 +33,7 @@ export class Connecting {
     private readonly host: Host,
   ) {}
 
-  /** The pointer is at `p`, or away for null, and the dots of `source` show; whether it is on one. */
+  /** The pointer is at `p`, or away for null, and the connect dots of `source` show; whether it is on one. */
   hover(source: Source | null, p: Point | null): boolean {
     const side = (source && p && dotAt(source, p, this.ctx.view().zoom)?.side) ?? null;
     if (side !== this.hovered) {
@@ -125,7 +125,7 @@ export class Connecting {
     return { ...line, x1: from.x, y1: from.y };
   }
 
-  /** Draws the connector, or the dots of `source` with what a click on the one under the pointer
+  /** Draws the connector, or the connect dots of `source` with what a click on the one under the pointer
    * would add. */
   draw(c: CanvasRenderingContext2D, source: Source | null): void {
     const { board, measure } = this.ctx;
