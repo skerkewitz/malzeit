@@ -115,24 +115,25 @@ test("Too small a size: it becomes 1, and the field shows that", async ({ board 
 async function zoomTo(board: Board, zoom: number): Promise<void> {
   await board.page.mouse.move(...(await onPage(board, 300, 200)));
   await board.page.keyboard.down("Control");
+  // Playwright's wheel counts device pixels: with two of them to a pixel of the page, half of each turn arrives.
+  const ratio = await board.page.evaluate(() => devicePixelRatio);
   // The app takes no more than 200 pixels of one event, and the browser can make one event of several turns.
   for (let at = (await board.view()).zoom; Math.abs(at - zoom) > 1e-6; ) {
     const pixels = -Math.log(zoom / at) / ZOOM_SPEED;
-    await board.page.mouse.wheel(0, Math.max(-150, Math.min(150, pixels)));
+    await board.page.mouse.wheel(0, ratio * Math.max(-150, Math.min(150, pixels)));
     const before = at;
     await expect.poll(async () => (at = (await board.view()).zoom)).not.toBe(before);
   }
   await board.page.keyboard.up("Control");
 }
 
-test("The same size at every zoom: 3 is 3 at 25, 100 and 400 percent, for a shape and for a mixed selection", async ({ board }) => {
-  const note = { id: "n", type: "note", x: 600, y: 200, w: 100, h: 100, text: "", color: "#ffec99" };
-  await open(board, rect("a", 300, 200, 200, 100), note, line("l", 300, 400, 700, 450));
-  for (const [ids, points, w, h] of [
-    [["a"], [[350, 200]], "200", "100"],
-    [["a", "l", "n"], [[350, 200], [650, 250], [500, 425]], "400", "250"],
-  ] as [string[], [number, number][], string, string][]) {
-    await zoomTo(board, 1);
+for (const [what, ids, points, w, h] of [
+  ["a shape", ["a"], [[350, 200]], "200", "100"],
+  ["a mixed selection", ["a", "l", "n"], [[350, 200], [650, 250], [500, 425]], "400", "250"],
+] as [string, string[], [number, number][], string, string][]) {
+  test(`The same size at every zoom: 3 is 3 at 25, 100 and 400 percent, for ${what}`, async ({ board }) => {
+    const note = { id: "n", type: "note", x: 600, y: 200, w: 100, h: 100, text: "", color: "#ffec99" };
+    await open(board, rect("a", 300, 200, 200, 100), note, line("l", 300, 400, 700, 450));
     await pick(board, ...points);
     expect((await board.selection()).sort()).toEqual(ids);
     for (const zoom of [0.25, 1, 4]) {
@@ -147,8 +148,8 @@ test("The same size at every zoom: 3 is 3 at 25, 100 and 400 percent, for a shap
         await shows(board, "300", "200", w, h);
       }
     }
-  }
-});
+  });
+}
 
 test("A height the text does not fit in: the shape stays as tall as its text, and the field says so", async ({ board }) => {
   await open(board, rect("a", 300, 200, 120, 400, { text: "one two three four five six seven", fit: "grow" }));
