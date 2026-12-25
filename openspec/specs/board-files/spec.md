@@ -500,3 +500,12 @@ the browser and in a room. Files are written in format version 20 or higher from
 #### Scenario: A ring segment comes back
 - **WHEN** the user saves a board with a ring segment and a line with flat ends and opens the file again
 - **THEN** both are as before
+
+
+### Requirement: Weights and letter spacing in a file
+A file SHALL hold the weight and the letter spacing of a text or shape, and neither where it is Regular or 0%. Texts and
+shapes of older malzeit SHALL have neither and look as before.
+
+#### Scenario: A spaced title comes back
+- **WHEN** a semibold text with a letter spacing of 12% is saved and the file opened again
+- **THEN** the text has both, and a regular text beside it has neither in the file

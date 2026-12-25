@@ -1,7 +1,7 @@
 // The field a text or a note is written in: a plain <textarea> over the canvas
 // (ADR-6HK9Y68F). Its owner decides where it sits, and its font and size.
 import { applyEdit, keyEdit, writingKey } from "../markdownKeys";
-import { LINE_HEIGHT } from "../text";
+import { familyOf, LINE_HEIGHT, weightOf, type Face } from "../text";
 
 export interface FieldOwner {
   /** Puts the field in place; called when its text changes. */
@@ -24,6 +24,14 @@ export interface FieldOptions {
   /** Whether Ctrl+B, Ctrl+I, Enter and Tab help with Markdown now (formatted-text spec, "Formatting
    * keys while writing" and "Writing in a code block"); asked on each key, so the Markdown switch takes effect at once. */
   markdownKeys?: () => boolean;
+}
+
+/** The style of a field with text of `fontSize` pixels in `face`, and how much wider than the text's area the field is
+ * for it: the browser counts the room after the last letter of a line to it, and the board does not, so that both
+ * break and centre the lines at the same places. */
+export function lettering(face: Face, fontSize: number): { style: Partial<CSSStyleDeclaration>; room: number } {
+  const room = (face.spacing ?? 0) * fontSize;
+  return { style: { fontFamily: familyOf(face), fontWeight: weightOf(face), letterSpacing: room ? `${room}px` : "normal" }, room };
 }
 
 export class EditField {

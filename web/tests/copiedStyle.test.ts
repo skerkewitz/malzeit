@@ -24,11 +24,11 @@ const context = { measure, resized: (_: MermaidObject, after: MermaidObject) => 
 describe("styleOf", () => {
   it("holds the attributes an object has, defaults included", () => {
     expect(styleOf([line({ endHead: "arrow" })])).toEqual({ color: "#1e1e1e", width: 3, dash: "solid", startHead: "none", endHead: "arrow", route: "straight", ends: "round", textSize: expect.any(Number), font: null });
-    expect(styleOf([shape({ radius: 8, outline: "dotted" })])).toEqual({ color: "#1e1e1e", width: 3, dash: "dotted", fill: null, corners: [8, 8, 8, 8], textSize: expect.any(Number), font: null, textColor: null });
+    expect(styleOf([shape({ radius: 8, outline: "dotted" })])).toEqual({ color: "#1e1e1e", width: 3, dash: "dotted", fill: null, corners: [8, 8, 8, 8], textSize: expect.any(Number), font: null, weight: "regular", letterSpacing: 0, textColor: null });
     expect(styleOf([shape({ shape: "ellipse" })])).not.toHaveProperty("corners");
     expect(styleOf([note])).toEqual({ noteColor: "#a5d8ff", font: null });
     expect(styleOf([stroke])).toEqual({ color: "#2f9e44", width: 8 });
-    expect(styleOf([text()])).toEqual({ color: "#1e1e1e", textSize: 20, font: null });
+    expect(styleOf([text()])).toEqual({ color: "#1e1e1e", textSize: 20, font: null, weight: "regular", letterSpacing: 0 });
     expect(styleOf([diagram])).toEqual({ look: "plain" });
   });
 

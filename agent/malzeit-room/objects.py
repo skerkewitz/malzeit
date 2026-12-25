@@ -21,7 +21,7 @@ VERSION: int = RULES["version"]
 TYPES: dict[str, Any] = RULES["types"]
 WORDS: dict[str, list[str]] = RULES["words"]
 COLOURS: dict[str, dict[str, str]] = RULES["colours"]
-LIMITS: dict[str, int] = RULES["limits"]
+LIMITS: dict[str, float] = RULES["limits"]
 
 COLOUR = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?")
 """Any colour, with or without an opacity (ADR-6HYDD9RB)."""
@@ -196,6 +196,7 @@ KINDS: dict[str, tuple[Check, str]] = {
     "from 0": (lambda v: is_number(v) and v >= 0, "a number from 0"),
     "above 0": (lambda v: is_number(v) and v > 0, "a number above 0"),
     "share": (lambda v: between(v, 0, 1), "a number from 0 to 1"),
+    "letter spacing": (lambda v: between(v, LIMITS["letter-spacing-least"], LIMITS["letter-spacing"]), "a number from %s to %s, a share of the text size" % (LIMITS["letter-spacing-least"], LIMITS["letter-spacing"])),
     "angle": (lambda v: between(v, 0, 360) and v < 360, "a number from 0 to below 360, in degrees clockwise"),
     "clock": (lambda v: is_number(v) and 0 <= v < 360, "an angle in degrees from the top, clockwise, from 0 to below 360"),
     "hole": (lambda v: is_number(v) and 0 <= v < 1, "a share of the radius from 0 to below 1"),

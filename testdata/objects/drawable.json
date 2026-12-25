@@ -1,6 +1,6 @@
 [
   {"name": "A plain rectangle", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2}},
-  {"name": "A shape with everything a shape can have", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "text": "Step\n**one**", "textColor": "#ffffffcc", "textSize": 16, "textAlign": "left", "fit": "grow", "font": "serif", "markdown": true, "cutCode": true, "fill": "#a5d8ff80", "outline": "dashed", "radius": [0, 16, 4, 9999], "meaning": "step", "keepRatio": true}},
+  {"name": "A shape with everything a shape can have", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "text": "Step\n**one**", "textColor": "#ffffffcc", "textSize": 16, "textAlign": "left", "fit": "grow", "font": "serif", "weight": "semibold", "letterSpacing": -0.05, "markdown": true, "cutCode": true, "fill": "#a5d8ff80", "outline": "dashed", "radius": [0, 16, 4, 9999], "meaning": "step", "keepRatio": true}},
   {"name": "A shape without a size", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 0, "h": 0, "color": "#1e1e1e", "width": 2}},
   {"name": "Text that runs out of its shape, a dotted outline and one radius", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fit": "overflow", "outline": "dotted", "radius": 16}},
   {"name": "A filled shape without an outline", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "outline": "none"}},
@@ -12,6 +12,7 @@
   {"name": "A plain note", "object": {"id": "o", "type": "note", "x": 0, "y": 0, "w": 200, "h": 200, "text": "Lunch", "color": "#ffec99"}},
   {"name": "A handwritten note", "object": {"id": "o", "type": "note", "x": 0, "y": 0, "w": 200, "h": 200, "text": "Lunch", "color": "#ffec99", "font": "hand"}},
   {"name": "A text in the sans font", "object": {"id": "o", "type": "text", "x": 0, "y": 0, "text": "Title", "size": 24, "color": "#868e96", "font": "sans"}},
+  {"name": "A text in a medium weight, set as wide as it can be", "object": {"id": "o", "type": "text", "x": 0, "y": 0, "text": "TITLE", "size": 24, "color": "#868e96", "font": "sans", "weight": "medium", "letterSpacing": 0.5}},
   {"name": "A note in any colour", "object": {"id": "o", "type": "note", "x": 0, "y": 0, "w": 200, "h": 200, "text": "Lunch", "color": "#1b3a5c"}},
   {"name": "A see-through line", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1b3a5c80", "width": 3}},
   {"name": "A grid in any colour", "object": {"id": "o", "type": "frame", "x": -10, "y": -10, "w": 800, "h": 600, "name": "Lanes", "grids": [{"kind": "squares", "step": 40, "color": "#1b3a5c", "opacity": 0.1}]}},

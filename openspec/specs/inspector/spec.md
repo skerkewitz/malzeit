@@ -319,8 +319,8 @@ the More menu does (see `quick-bar`). See `selection` for what it adds.
 ### Requirement: Sections in the inspector
 Below the position and size the inspector SHALL show the style settings of the selection, and those of the active tool for new objects, in
 sections in this order: Shape (kinds, corners), Fill, Outline or, for connectors and pen strokes,
-Line (colour, width, style, route, heads, where stuck ends stop) and Text (colour, size, font, width of texts, alignment, fit, Markdown or
-plain, long lines of code). Only sections and settings that apply SHALL show.
+Line (colour, width, style, route, heads, where stuck ends stop) and Text (colour, size, font, weight, letter
+spacing, width of texts, alignment, fit, Markdown or plain, long lines of code). Only sections and settings that apply SHALL show.
 
 #### Scenario: A shape's settings in sections
 - **WHEN** the user selects a rectangle with text
@@ -783,3 +783,22 @@ head, neither of them dotted.
 #### Scenario: No ends for a pie piece
 - **WHEN** an arc is selected and the user picks a fill
 - **THEN** the choice of ends is gone
+
+
+### Requirement: Weight and letter spacing in the inspector
+For texts and shapes, and for new ones, the inspector SHALL show the three weights below the font, and below them the
+letter spacing in percent of the text size. The arrow keys SHALL change it by 1, with Shift by 10, and a number outside -5 to 50
+SHALL become the nearest one inside. When the objects differ, no weight SHALL be pressed and the field SHALL say "Mixed".
+The quick bar SHALL show neither.
+
+#### Scenario: Type a letter spacing
+- **WHEN** a text is selected and the user types 12 into the letter spacing, and then 80
+- **THEN** the text has 12% and then 50%, each as one change
+
+#### Scenario: Weights that differ
+- **WHEN** a semibold text with a letter spacing of 10% and a regular shape without one are selected
+- **THEN** no weight is pressed and the letter spacing says "Mixed", and picking Medium makes both medium
+
+#### Scenario: Where there is no weight
+- **WHEN** only a note, or only an arrow, is selected
+- **THEN** the inspector shows neither weights nor a letter spacing

@@ -46,7 +46,7 @@ import { shapeTextLayout } from "./shapes";
 import { MIN_STROKE_TARGET, snapBoxes } from "./snap";
 import type { LayoutGrid } from "./layoutGrid";
 import { DEFAULT_STYLE, headsFor, newTextOn, type ConnectorStyle, type Style } from "./style";
-import { fontFor, type Measure } from "./text";
+import { faceOf, fontFor, measureIn, type Measure } from "./text";
 import { blockHeight } from "./textLayout";
 import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
@@ -69,7 +69,7 @@ import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
 import { givingUp, shownHints, type KeyHint, type ShownHint } from "./tools/keyHints";
 import { heldBy, NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, LineEnds, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, View } from "./types";
+import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, LineEnds, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, TextWeight, View } from "./types";
 
 /** What the tools make that keep some of their style apart: those of objects with text, and the highlighter. */
 const MAKES: Partial<Record<ToolName, StyledKind>> = { highlighter: "highlight", text: "text", note: "note", shape: "shape", line: "connector", arrow: "connector" };
@@ -92,6 +92,9 @@ export interface EngineState {
   connectorTextSize: number;
   /** The font of whatever is new and can hold text. */
   font: TextFont;
+  /** The weight and the letter spacing of new texts and of the text in new shapes. */
+  weight: TextWeight | "regular";
+  letterSpacing: number;
   /** The colour of new notes, and of the note that is open. */
   noteColor: string;
   /** Whether new notes, and the note that is open, read their text as Markdown. */
@@ -605,10 +608,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let pointer: [number, number] | null = null;
   // One context for measuring text, shared by hit testing and the text field.
   const measureCtx = document.createElement("canvas").getContext("2d")!;
+  /** The room between letters set there. */
+  let measureRoom = 0;
   const measure: Measure = (line, size, style) => {
     const font = fontFor(size, style);
     if (measureCtx.font !== font) measureCtx.font = font;
-    return measureCtx.measureText(line).width;
+    const room = (style?.spacing ?? 0) * size;
+    if (room !== measureRoom) measureCtx.letterSpacing = `${(measureRoom = room)}px`;
+    const { width } = measureCtx.measureText(line);
+    // The browser counts the room after the last letter too.
+    return room && line ? width - room : width;
   };
   const layers = createLayers(container, {
     board,
@@ -902,9 +911,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, highlightColor, highlightWidth, noteColor, noteMarkdown, textMarkdown, fill, outline, ends, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font } = style;
+    const { color, width, highlightColor, highlightWidth, noteColor, noteMarkdown, textMarkdown, fill, outline, ends, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font, weight, letterSpacing } = style;
     return {
       font,
+      weight,
+      letterSpacing,
       textSize,
       shapeTextSize,
       connectorTextSize,
@@ -2111,7 +2122,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (o.type === "text") return { size: o.size, w: ownBox(o, measure).w, h: ownBox(o, measure).h };
       if (formatted) return { size: formatted.size, w: formatted.width, h: formatted.height };
       const { size, lines } = o.type === "note" ? noteLayout(o, measure) : shapeTextLayout(o, measure);
-      return { size, w: Math.max(...lines.map((line) => measure(line, size, { family: o.font }))), h: blockHeight(lines.length, size) };
+      const inIt = measureIn(measure, faceOf(o, o.text ?? ""));
+      return { size, w: Math.max(...lines.map((line) => inIt(line, size))), h: blockHeight(lines.length, size) };
     },
     deleteObjects(ids) {
       run(remove(board.objects, new Set(ids)));

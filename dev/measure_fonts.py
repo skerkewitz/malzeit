@@ -15,6 +15,9 @@ of the font size; a font whose characters are all as wide has that width in plac
 characters of the `base` files and of the ranges in MORE. A letter with an accent that is as wide as the
 letter alone is left out, and so are the marks that take no room. Kerning is left out too: it moves a line
 by a percent or so, and its pairs would make the table many times as large.
+
+The weights between regular and bold have no table of their own. `weights` says for each font how far they are on the
+way from the regular width to the bold one, the same for all characters: that is right to 3 thousandths of the font size.
 """
 
 from __future__ import annotations
@@ -28,6 +31,9 @@ ROOT = Path(__file__).resolve().parent.parent
 FONTS = ROOT / "web" / "src" / "engine" / "fonts"
 OUT = ROOT / "agent" / "malzeit-room" / "widths.json"
 STYLES = {"regular": ("roman", 400), "bold": ("roman", 700), "italic": ("italic", 400), "bold-italic": ("italic", 700)}
+
+
+WEIGHTS = {"medium": 500, "semibold": 600}
 
 
 MORE = [(0x100, 0x17F), (0x218, 0x21B), (0x370, 0x3FF), (0x400, 0x45F), (0x490, 0x491), (0x2190, 0x22FF), (0x25A0, 0x2612), (0x2713, 0x2718)]
@@ -49,6 +55,18 @@ def widths(face: str, weight: int) -> dict[str, int]:
     return out
 
 
+def way_to_bold(font: str, weight: int) -> float:
+    """How far the characters of `font` are at `weight` from their regular width to their bold one, by the least squares."""
+    over = under = 0.0
+    for slant in ("roman", "italic"):
+        regular, between, bold = (widths("%s-%s" % (font, slant), w) for w in (400, weight, 700))
+        for char, width in between.items():
+            whole = bold[char] - regular[char]
+            over += whole * (width - regular[char])
+            under += whole * whole
+    return round(over / under, 2) if under else 0
+
+
 def table(found: dict[str, int]) -> dict[str, str] | int:
     """`found` as the characters by width, or the one width all have."""
     if len(set(found.values())) == 1:
@@ -67,8 +85,10 @@ def readable(text: str) -> str:
 
 
 def main() -> int:
-    fonts = {font: {style: table(widths("%s-%s" % (font, slant), weight)) for style, (slant, weight) in STYLES.items()} for font in ("sans", "serif", "mono", "hand")}
-    OUT.write_text(readable(json.dumps(fonts, ensure_ascii=False, indent=1)) + "\n", encoding="utf-8", newline="\n")
+    names = ("sans", "serif", "mono", "hand")
+    weights = {font: {name: way_to_bold(font, weight) for name, weight in WEIGHTS.items()} for font in names}
+    fonts = {font: {style: table(widths("%s-%s" % (font, slant), weight)) for style, (slant, weight) in STYLES.items()} for font in names}
+    OUT.write_text(readable(json.dumps({"weights": weights, **fonts}, ensure_ascii=False, indent=1)) + "\n", encoding="utf-8", newline="\n")
     print("measure_fonts: %s, %.0f KB" % (OUT.relative_to(ROOT), OUT.stat().st_size / 1000))
     return 0
 

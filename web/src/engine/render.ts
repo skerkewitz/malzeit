@@ -7,7 +7,7 @@ import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
 import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { tracePath, type Seg } from "./path";
-import { fontFor, type Measure } from "./text";
+import { fontFor, type FontStyle, type Measure } from "./text";
 import type { BoardObject, ImageObject, MermaidObject } from "./types";
 
 /** What an image shows: its decoded picture, or null while there is none (images spec, "Images
@@ -59,6 +59,9 @@ export function drawObject(
 
 /** Draws on a canvas; the overview map draws with one of its own that is made from it (overview.ts). */
 export class CanvasPainter implements Painter {
+  /** The room between letters that is set on the canvas; 0 again when a block or its runs are drawn. */
+  private room = 0;
+
   constructor(
     protected readonly ctx: CanvasRenderingContext2D,
     readonly pixel: number,
@@ -162,12 +165,16 @@ export class CanvasPainter implements Painter {
   text(block: TextBlock): void {
     const { ctx } = this;
     this.clipped(block.within);
-    ctx.font = fontFor(block.size, { family: block.family });
+    ctx.font = fontFor(block.size, block);
+    this.setRoom(block.size, block);
     if (block.centred) ctx.textAlign = "center";
+    // The browser counts the room after the last letter to the line, which is centred without it.
+    const x = block.x + (block.centred ? ((block.spacing ?? 0) * block.size) / 2 : 0);
     ctx.textBaseline = "top";
     ctx.fillStyle = block.color;
-    block.lines.forEach((line, i) => ctx.fillText(line, block.x, glyphTop(block, i)));
+    block.lines.forEach((line, i) => ctx.fillText(line, x, glyphTop(block, i)));
     ctx.restore();
+    this.room = 0;
   }
 
   runs(runs: readonly TextRun[], color: string, within?: Box): void {
@@ -178,9 +185,17 @@ export class CanvasPainter implements Painter {
       ctx.fillStyle = run.color ?? color;
       const font = fontFor(run.size, run.font);
       if (ctx.font !== font) ctx.font = font;
+      this.setRoom(run.size, run.font);
       ctx.fillText(run.text, run.x, run.top + HALF_LEADING * run.size);
     }
     ctx.restore();
+    this.room = 0;
+  }
+
+  /** The room between the letters of text at `size`, set only where it differs, as setting is slow. */
+  private setRoom(size: number, { spacing = 0 }: FontStyle): void {
+    const room = spacing * size;
+    if (room !== this.room) this.ctx.letterSpacing = `${(this.room = room)}px`;
   }
 
   /** Saves the context and cuts off what is drawn outside `within`, when there is one. */

@@ -253,6 +253,11 @@ texts. Point at one and the selected objects show in it, only for you, until you
 fonts their computer has. Objects from before malzeit had fonts stay in the system's font, so their lines do not change, until you pick
 one. An exported SVG holds the fonts its text needs.
 
+Texts and the text in shapes have a weight, Regular, Medium or Semibold, and a letter spacing from -5% to 50% of the text
+size, as titles in capitals often have. Both are in the inspector below the font, and new texts and shapes take over your last
+pick. Bold words and headings stay bold, and code is never spaced. Neither is Arabic nor another script that joins its
+letters, and a browser that cannot space letters on a canvas, such as Safari before 18.4, shows all text without it.
+
 On a dark note the text is white. Boards
 saved by this version open in malzeit 0.13.0 or later; older versions say that the file is too new.
 

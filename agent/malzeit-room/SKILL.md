@@ -170,9 +170,9 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `arcStart`, `arcEnd`, `hole` and `ends` (`flat`) (only `arc`), `angle`, `color`, `width` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `weight`, `letterSpacing`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `arcStart`, `arcEnd`, `hole` and `ends` (`flat`) (only `arc`), `angle`, `color`, `width` |
 | `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `ends` (`flat`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
-| `text` | `x y`, `text` | `w`, `size` (24), `font`, `markdown`, `cutCode`, `angle`, `color` |
+| `text` | `x y`, `text` | `w`, `size` (24), `font`, `weight`, `letterSpacing`, `markdown`, `cutCode`, `angle`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
 | `frame` | `x y w h`, `name` | `grids`, `layer` |
@@ -237,6 +237,9 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - `font` is `sans` (which what you add gets), `serif`, `mono` or `hand`, a handwriting. An object without one is
   older and shows in the system's font; leave it, or its lines may break elsewhere. One font for a board looks
   best; `hand` suits a sketch.
+- `weight` is `medium` or `semibold`, and `letterSpacing` a share of the text size from -0.05 to 0.5, both for texts and shapes only. A
+  section title in capitals looks good semibold with 0.08 to 0.15. Leave both out for running text. Arabic and
+  other joined scripts show without letter spacing.
 - Leave 60 units between boxes, and 140 where a connector carries text. Text shrinks to fit its shape:
   about 14 units a character at size 24 keeps it large.
 

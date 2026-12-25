@@ -40,14 +40,14 @@ const SHAPE = ["Shape", "Happens", "Exists", "Plain", "More"];
 
 test("A shape's settings in sections: every row under its heading, and in the inspector's width", async ({ board }) => {
   await open(board, shape("a", 100, { text: "API" }));
-  expect(await groups(board)).toEqual([[...SHAPE, "Corners"], ["Fill"], ["Outline", "Colour", "Width", "Style"], ["Text", "Colour", "Size", "Font", "Align", "Fit", "Format"]]);
+  expect(await groups(board)).toEqual([[...SHAPE, "Corners"], ["Fill"], ["Outline", "Colour", "Width", "Style"], ["Text", "Colour", "Size", "Font", "Weight", "Spacing", "Align", "Fit", "Format"]]);
   const rows = await board.inspector().locator(".ui-row").evaluateAll((els) =>
     els.map((row) => {
       const control = row.children[1] as HTMLElement;
       return { key: row.children[0].textContent, over: control.scrollWidth - control.clientWidth, right: control.getBoundingClientRect().right - row.getBoundingClientRect().right };
     }),
   );
-  expect(rows).toHaveLength(15);
+  expect(rows).toHaveLength(17);
   for (const row of rows) expect(row, row.key ?? "").toMatchObject({ over: 0, right: 0 });
 });
 
@@ -59,7 +59,7 @@ test("An arrow's settings in sections: Line, and Text that has the line's colour
 
 test("A shape and an arrow together: one colour for outline and line, a style for each", async ({ board }) => {
   await open(board, shape("a", 100), ARROW);
-  expect(await groups(board)).toEqual([[...SHAPE, "Corners"], ["Fill"], ["Outline and line", "Colour", "Width", "Outline", "Line", "Ends", "Route", "Start", "End"], ["Text", "Colour", "Size", "Font", "Align", "Fit", "Format"]]);
+  expect(await groups(board)).toEqual([[...SHAPE, "Corners"], ["Fill"], ["Outline and line", "Colour", "Width", "Outline", "Line", "Ends", "Route", "Start", "End"], ["Text", "Colour", "Size", "Font", "Weight", "Spacing", "Align", "Fit", "Format"]]);
   await board.style("Red").click();
   expect((await board.objects()).map((o) => o.color)).toEqual([RED, RED]);
   await board.inspector().getByRole("group", { name: "Line style", exact: true }).getByRole("button", { name: "Dashed", exact: true }).click();
@@ -70,11 +70,11 @@ test("A shape and an arrow together: one colour for outline and line, a style fo
 
 test("The sections of a tool: the shape tool's in the order of a shape's", async ({ board }) => {
   await board.press("r");
-  expect(await groups(board)).toEqual([SHAPE, ["Fill"], ["Outline", "Colour", "Width", "Style"], ["Text", "Size", "Font", "Format"]]);
+  expect(await groups(board)).toEqual([SHAPE, ["Fill"], ["Outline", "Colour", "Width", "Style"], ["Text", "Size", "Font", "Weight", "Spacing", "Format"]]);
   await board.press("p");
   expect(await groups(board)).toEqual([["Line", "Colour", "Width"]]);
   await board.press("t");
-  expect(await groups(board)).toEqual([["Text", "Colour", "Size", "Font", "Format"]]);
+  expect(await groups(board)).toEqual([["Text", "Colour", "Size", "Font", "Weight", "Spacing", "Format"]]);
 });
 
 test("the colour of a text beside a shape is with the outline, and Text says so", { tag: "@regression" }, async ({ board }) => {
@@ -87,7 +87,7 @@ test("the colour of a text beside a shape is with the outline, and Text says so"
 
 test("A loose text beside a shape with text: the shape's text colour, and a line for the loose text", async ({ board }) => {
   await open(board, shape("a", 100, { text: "API" }), TEXT);
-  expect((await groups(board)).at(-1)).toEqual(["Text", "Colour", "", "Size", "Font", "Width", "Align", "Fit", "Format"]);
+  expect((await groups(board)).at(-1)).toEqual(["Text", "Colour", "", "Size", "Font", "Weight", "Spacing", "Width", "Align", "Fit", "Format"]);
   await expect(board.inspector().getByText("Other texts as the outline", { exact: true })).toBeVisible();
   await board.style("White text").click();
   expect(await board.objects()).toMatchObject([{ textColor: "#ffffff" }, { color: BLACK }]);
@@ -95,7 +95,7 @@ test("A loose text beside a shape with text: the shape's text colour, and a line
 
 test("A note and a shape together; Plain for a note and a shape: all but the line colour and the width, for the objects that have it", async ({ board }) => {
   await open(board, { ...NOTE, font: "sans", markdown: true }, shape("a", 400, { text: "API", font: "serif" }));
-  expect(await groups(board)).toEqual([[...SHAPE, "Corners"], ["Fill"], ["Outline"], ["Text", "Colour", "Size", "Font", "Align", "Fit", "Format"]]);
+  expect(await groups(board)).toEqual([[...SHAPE, "Corners"], ["Fill"], ["Outline"], ["Text", "Colour", "Size", "Font", "Weight", "Spacing", "Align", "Fit", "Format"]]);
   const pressed = (name: string) => board.inspector().getByRole("group", { name, exact: true }).locator('[aria-pressed="true"]');
   await expect(pressed("Font")).toHaveCount(0);
   await expect(pressed("Text format")).toHaveCount(0);
@@ -225,7 +225,7 @@ test("Collapse the last open section: the button offers Expand all", async ({ bo
 test("the switch for long lines of code is in Text, also for a note", { tag: "@regression" }, async ({ board }) => {
   const code = "```\nlet a = 1\n```";
   await open(board, shape("a", 100, { text: code, markdown: true }));
-  expect((await groups(board)).at(-1)).toEqual(["Text", "Colour", "Size", "Font", "Align", "Fit", "Format", "Code"]);
+  expect((await groups(board)).at(-1)).toEqual(["Text", "Colour", "Size", "Font", "Weight", "Spacing", "Align", "Fit", "Format", "Code"]);
   await openFile(board, "n.malzeit", JSON.stringify({ malzeit: 17, objects: [{ ...NOTE, text: code, markdown: true }] }));
   await expect.poll(async () => (await board.objects()).map((o) => o.id)).toEqual(["note"]);
   await board.press("Control+a");

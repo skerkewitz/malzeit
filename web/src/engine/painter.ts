@@ -3,8 +3,8 @@
 import type { Box } from "./box";
 import type { DiagramState } from "./mermaid";
 import type { Seg } from "./path";
-import { LINE_HEIGHT, type FontStyle } from "./text";
-import type { ImageObject, MermaidObject, TextFont } from "./types";
+import { LINE_HEIGHT, type Face, type FontStyle } from "./text";
+import type { ImageObject, MermaidObject } from "./types";
 
 /** Where the glyphs of a line start below the top of its line box, as in a textarea. */
 export const HALF_LEADING = (LINE_HEIGHT - 1) / 2;
@@ -30,14 +30,12 @@ export interface Paint {
 }
 
 /** Lines of text below each other, the first line box's top at `top`. */
-export interface TextBlock {
+export interface TextBlock extends Face {
   lines: string[];
   /** The left end of the lines, or their middle with `centred`. */
   x: number;
   top: number;
   size: number;
-  /** One of malzeit's fonts; left out for the system's. */
-  family?: TextFont | undefined;
   color: string;
   centred?: boolean;
   /** What sticks out of this box is cut off. */

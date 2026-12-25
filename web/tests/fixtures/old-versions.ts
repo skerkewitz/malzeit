@@ -3,12 +3,12 @@
 import { readFileSync } from "node:fs";
 
 /** Every version with fixtures, the oldest first. */
-export const VERSIONS = ["0.1.0", "0.2.0", "develop-09d7d29", "develop", "develop-77", "0.3.1", "develop-119", "develop-70", "develop-79", "develop-80", "develop-161", "0.6.0", "0.7.0", "develop-152", "develop-210", "develop-218", "develop-264", "develop-185", "develop-196", "develop-301", "develop-327", "develop-338", "develop-329", "develop-324", "develop-277", "develop-162", "develop-348", "develop-413", "develop-279"];
+export const VERSIONS = ["0.1.0", "0.2.0", "develop-09d7d29", "develop", "develop-77", "0.3.1", "develop-119", "develop-70", "develop-79", "develop-80", "develop-161", "0.6.0", "0.7.0", "develop-152", "develop-210", "develop-218", "develop-264", "develop-185", "develop-196", "develop-301", "develop-327", "develop-338", "develop-329", "develop-324", "develop-277", "develop-162", "develop-348", "develop-413", "develop-279", "develop-421"];
 
 /** The grid of a version's board (layout spec), as its entry in the board's list; none before
  * format 9. */
 export function expectedGrid(version: string): Record<string, unknown>[] {
-  return ["develop-79", "develop-80", "develop-161", "0.6.0", "0.7.0", "develop-152", "develop-210", "develop-218", "develop-264", "develop-185", "develop-196", "develop-301", "develop-327", "develop-338", "develop-329", "develop-324", "develop-277", "develop-162", "develop-348", "develop-413", "develop-279"].includes(version) ? [{ id: "grid", type: "grid", on: true, step: 40 }] : [];
+  return ["develop-79", "develop-80", "develop-161", "0.6.0", "0.7.0", "develop-152", "develop-210", "develop-218", "develop-264", "develop-185", "develop-196", "develop-301", "develop-327", "develop-338", "develop-329", "develop-324", "develop-277", "develop-162", "develop-348", "develop-413", "develop-279", "develop-421"].includes(version) ? [{ id: "grid", type: "grid", on: true, step: 40 }] : [];
 }
 
 /** The text of fixture `name`. */
