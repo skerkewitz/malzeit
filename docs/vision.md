@@ -110,7 +110,8 @@ left to tools such as Figma. Whether malzeit gets components and auto layout is 
 
 From 0.11.0 a coding agent such as Claude Code can join a room and draw with the people there. It comes
 from outside, through a command-line tool; malzeit itself holds no AI (ADR-6HYG7N48). From 0.12.0 it also sees the board, as a picture that an
-open tab in the room draws for it (ADR-6HZYZN9P).
+open tab in the room draws for it (ADR-6HZYZN9P). From 0.14.0 it can ask what its user has selected, so that "this note" is
+enough (ADR-6J3ZCCPQ).
 
 ## Open questions
 

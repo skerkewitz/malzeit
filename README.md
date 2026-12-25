@@ -477,8 +477,9 @@ example "draw the states of the selection on the board" or "turn the note about 
 Markdown", and everyone in the room sees what it draws. malzeit itself holds no AI
 ([ADR-6HYG7N48](docs/adr/6HYG7N48-a-coding-agent-joins-a-room-from-outside-through-a.md)).
 
-To name one exact object, select it: the inspector shows the first eight characters of its ID beside what it is, and a
-click copies them. Then say "make 3f2a91bc green".
+Select something and say "this note" or "what I have selected", and tell the agent your screen name: it then asks your malzeit
+what is selected. To name one exact object, copy the first eight characters of its ID, which the inspector shows
+beside what is selected, and say "make 3f2a91bc green".
 
 The folder `agent/malzeit-room` in the unpacked zip is all it needs, with Python 3.9 or later. For Claude Code, copy
 it to your skills:
@@ -508,8 +509,10 @@ use it, know this:
 - **It sees the board only while somebody has the room open.** To read handwriting or check its own drawing it asks for a
   picture, which an open malzeit tab in the room draws, also one in the background. A small eye at its avatar shows when it
   looked, and the avatar's tooltip keeps the time. Nobody is asked first
-  ([ADR-6HZYZN9P](docs/adr/6HZYZN9P-an-agent-sees-a-picture-of-the-board-that-an-open.md)). It does not see what you have
-  selected.
+  ([ADR-6HZYZN9P](docs/adr/6HZYZN9P-an-agent-sees-a-picture-of-the-board-that-an-open.md)).
+- **It can ask what you have selected.** Your open tab tells it only when it asks, and only you see that it did, by the same
+  eye. It goes by the screen name, so whoever is in the room could ask for anyone's selection
+  ([ADR-6J3ZCCPQ](docs/adr/6J3ZCCPQ-an-agent-asks-one-person-s-open-tab-what-is.md)).
 
 ## Run it as a shared server
 
@@ -707,8 +710,8 @@ to be a problem ([ADR-6HPH4VR6](docs/adr/6HPH4VR6-live-updates-stay-on-server-se
 |---|---|
 | `POST /api/rooms` with `{"objects": [...], "version": 5}` | Creates a room with that board; answers `{"id": "<uuid>"}`, or 503 when it has no free room; the header `Malzeit-Refusal` says why: `rooms-in-use`, or `rooms-waiting` when it helps to try again in a minute |
 | `GET /r/<uuid>` | The app's page, which then joins the room |
-| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>&version=5` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left`, and `outdated` when a newer malzeit joins, after which the stream ends. For [pictures of the board](docs/adr/6HZYZN9P-an-agent-sees-a-picture-of-the-board-that-an-open.md): `draw` asks a page that joined with `&draws=1` for one, `picture` brings it to whoever asked, or says why there is none, and `looked` tells the others |
-| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "version": 5, "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order, and those for a picture of the board: `look` asks for one, `drawn` is a page's answer to `draw`; 403 from someone not in the room, 413 for a change or a board above the limits, 429 when too many pictures are asked for |
+| `GET /api/rooms/<uuid>/events?client=<id>&name=<name>&version=5` | One person's event stream: `welcome` with the board and the people, then `change`, `progress`, `presence`, `joined` and `left`, and `outdated` when a newer malzeit joins, after which the stream ends. For [pictures of the board](docs/adr/6HZYZN9P-an-agent-sees-a-picture-of-the-board-that-an-open.md): `draw` asks a page that joined with `&draws=1` for one, `picture` brings it to whoever asked, or says why there is none, and `looked` tells the others. For [what somebody has selected](docs/adr/6J3ZCCPQ-an-agent-asks-one-person-s-open-tab-what-is.md): `tell` asks the page of that person, which joined with `&selects=1`, `selected` brings the ids or says why there are none, and `looked` tells that person alone |
+| `POST /api/rooms/<uuid>/messages` with `{"client": "<id>", "version": 5, "messages": [...]}` | One browser's `change`, `progress`, `presence` and `leave` messages, in order, and those for a picture of the board: `look` asks for one, `drawn` is a page's answer to `draw`; and for a selection: `selection` asks for that of one person, `told` is the page's answer to `tell`; 403 from someone not in the room, 413 for a change or a board above the limits, 429 when too many pictures and selections are asked for |
 | `PUT /api/rooms/<uuid>/pictures/<hex>` with a PNG or JPEG | Adds a picture to the room under the hex SHA-256 of its bytes, before the change that shows it; refused with 400 for a wrong name, type or hash, and with 413 above 4 MB, for more than 16 million pixels, or when the room's pictures would pass 100 MB |
 | `GET /api/rooms/<uuid>/pictures/<hex>` | The picture's bytes, which never change |
 | `POST /api/rooms/<uuid>/short-link` with `{"link": "<the room's link>"}` | The room's short link, as `{"link": "https://is.gd/…"}`, with `null` when is.gd gives none; 404 on a server without [short links](#short-links-for-a-demo) |

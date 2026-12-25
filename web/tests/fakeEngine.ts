@@ -71,6 +71,11 @@ export class FakeEngine {
   setOthers(others: Other[]) {
     this.others = others;
   }
+  /** The ids of the selected objects (engine.ts, `getSelection`). */
+  selected: string[] = [];
+  getSelection() {
+    return this.selected;
+  }
   /** What was asked of `pictureOf`, and what it gives. */
   readonly pictured: { ids: string[]; shown: Shown }[] = [];
   picture: () => Promise<BoardPicture | null> = async () => ({ png: new Uint8Array([1, 2, 3]), area: { x: 0, y: 0, w: 10, h: 10 }, missing: 0 });
