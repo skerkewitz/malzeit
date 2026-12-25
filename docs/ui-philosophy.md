@@ -10,7 +10,7 @@ about 95% of the time.
 ```
 +--------------------------------------------------------------+-----------+
 | [=] Board name          [ tools with their keys ]            | Inspector |
-|                         [ the tool option bar ]              |  people,  |
+| [ search panel ]        [ the tool option bar ]              |  people,  |
 |                   +---------------------+                    |  Share    |
 |                   | quick bar           |                    |-----------|
 |                   +---------------------+                    |  style    |
@@ -39,7 +39,7 @@ the keys that are held, and "move" only where the whole object moves; the handle
 **Place a control by how often it is used.** What is used all the time is closest to the work:
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
 sits at the edge: Zen Mode, zoom, the whole board, the selection and undo at the bottom left, the inspector on the right. What is used a
-few times a session goes into the menu at the top left: open, save, export, a legend, a new board or room, and
+few times a session goes into the menu at the top left: open, save, export, find, a legend, a new board or room, and
 the help on what shapes mean. The switch for the key hints is there too.
 The version is the menu's last item, with the longer one on the server's page `/info`.
 
@@ -154,6 +154,11 @@ open until the same switches it off, like the inspector, so Escape leaves it alo
 changed. The pointer says which it will be, a hand on the rectangle and a finger beside it. `1` and `2`, with their buttons, show the whole board and the selection, also without the map
 (ADR-6J3WQSQ7).
 
+**The search shows hits without touching them.** Ctrl+F opens a small panel below the menu, where the browser's own search would be of no use on a drawing. It has no button in the
+toolbar, since it is used now and then and its key is known from everywhere. The hits have orange lines around them, a colour that the selection does not use, and nothing is selected while one steps through them, so no
+quick bar covers the text and the others in the room see nothing of it. The view stays wherever it can. Escape selects the present hit, so the next key can work on it
+(ADR-6J43QH7Q).
+
 **Zen Mode leaves only the board.** For showing a board in a call, `Z` or the button in the bottom left corner takes every control away and
 makes the board read-only for this person (ADR-6J3F3EKB). The button that leaves it is at the same place, so a second click undoes the first. It is faint, so
 that it does not disturb what is shown, and says "Leave Zen Mode" with its key once the pointer or the keyboard focus is on it. That stands in the place
@@ -190,7 +195,8 @@ go on drawing while it shows, so it stands below the toolbar and the tool option
 minutes, so unlike a notice it goes back as soon as it can. Presses go through it to the board, and a notice gives way to it. What opens from a button for a moment, such as a menu, may lie over
 anything. The
 overview map stays in its corner, and the others keep clear of it: the hint bar goes above it where the two would touch, the quick bar goes to its left, a popover above it. The map
-itself goes above the bottom bar where there is no room beside it, and where there is none at all it does not show, and its button says so. A new bar over the board reports its place with `takesPlace` (`overBoard.svelte.ts`), and one more control at the top
+itself goes above the bottom bar where there is no room beside it, and where there is none at all it does not show, and its button says so. The
+search panel goes below the tool option bar where that reaches it, and a quick bar or popover at the selection goes below the panel. A new bar over the board reports its place with `takesPlace` (`overBoard.svelte.ts`), and one more control at the top
 goes into `topPlace` (`placement.ts`).
 
 **Keep the frame quiet.** The board is a light neutral grey and is the page: grey sets it apart from

@@ -34,6 +34,8 @@ While an arrow is drawn, just after a file could not be opened:
 | hint bar | The bar at the bottom centre with the keys that change what the user is doing right now. What it shows are key hints, as the switch in the main menu says | `KeyLine.svelte` |
 | bottom bar | Zen Mode, zoom, the whole board, the selection and the overview map, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte`, `ZenButton.svelte` |
 | overview map | The small picture of the whole board at the bottom right, with the view as a rectangle. Not a mind map, and never just "the map" where that could be meant | `OverviewMap.svelte`, `overview.ts` in the engine |
+| search panel | The small panel below the main menu that finds text on the board, opened with Find on the board | `SearchPanel.svelte`, `boardSearch.ts` in the engine |
+| hit | A text on the board that has what is searched for. The present hit is the one the search is at, with the stronger line around it | `Hit` in `search.ts` |
 
 More parts of the page:
 

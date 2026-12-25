@@ -41,6 +41,17 @@ export function formattedText(text: string): RichText | null {
   return plain ? null : rich;
 }
 
+/** `text` as one reads it formatted: without the signs that format it, a line for each line, item and row of a table. */
+export function readable(text: string): string {
+  const words = (spans: readonly Span[]) => spans.map((s) => s.text).join("");
+  const lines = parseMarkdown(text).blocks.map((block) => {
+    if (block.kind === "code") return block.lines.join("\n");
+    if (block.kind === "table") return block.rows.map((row) => row.map(words).join(" ")).join("\n");
+    return block.kind === "item" && block.marker.kind === "number" ? `${block.marker.label} ${words(block.spans)}` : words(block.spans);
+  });
+  return lines.join("\n");
+}
+
 /** The address `address` as it is opened, when it is a web or mail address; otherwise null. */
 export function allowedLink(address: string): string | null {
   let url: URL;

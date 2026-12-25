@@ -5,9 +5,11 @@ import { colorIn, opacityOf, opaque } from "../color";
 import { around, distanceToBox, distanceToLoop, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
 import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isShapeKind, outlineOf, outlineWidth, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout, wholePolygon } from "../shapes";
 import { isFlat } from "../lineEnds";
+import { readable } from "../markdown";
 import type { Painter } from "../painter";
 import { checkedPolygon } from "../polygon";
 import { drawRich, type PlacedText } from "../richText";
+import type { TypedLines } from "../search";
 import { inFont, LINE_HEIGHT, type Measure } from "../text";
 import type { ShapeObject } from "../types";
 import { boxIn, cutCodeIn, endsIn, fontIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
@@ -36,14 +38,18 @@ function wordsOf(o: ShapeObject, measure: Measure): Box {
   return { x: alignOf(o) === "left" ? area.x : area.x + (area.w - w) / 2, y: top, w, h: lines.length * LINE_HEIGHT * size };
 }
 
+/** The lines of a text that shows as typed, as `text` lays them out in `o`. */
+function typedLines(o: ShapeObject, { size, lines, top, area }: ShapeTextLayout): TypedLines {
+  const centred = alignOf(o) !== "left";
+  return { lines, x: centred ? area.x + area.w / 2 : area.x, top, size, family: o.font, centred };
+}
+
 function drawWords(painter: Painter, o: ShapeObject, text: PlacedText | ShapeTextLayout, color: string): void {
   if ("layout" in text) {
     drawRich(painter, text, color);
     return;
   }
-  const { size, lines, top, area } = text;
-  if (alignOf(o) === "left") painter.text({ lines, x: area.x, top, size, family: o.font, color });
-  else painter.text({ lines, x: area.x + area.w / 2, top, size, family: o.font, color, centred: true });
+  painter.text({ ...typedLines(o, text), color });
 }
 
 export const shape: ObjectDefinition<ShapeObject> = {
@@ -171,4 +177,6 @@ export const shape: ObjectDefinition<ShapeObject> = {
   opens: true,
   name: (o) => shapeName(entryOf(o)),
   words: (o) => o.text ?? "",
+  reads: ({ text = "", markdown }) => [{ place: "text", text: markdown ? readable(text) : text }],
+  laid: (o, measure) => (o.text ? (shapeFormatted(o, measure) ?? typedLines(o, shapeTextLayout(o, measure))) : null),
 };

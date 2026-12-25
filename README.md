@@ -59,7 +59,7 @@ tool active until you pick another, for several objects in a row; the browser re
 shape tool or the connector tool is active, the tool option bar below the toolbar shows its choices: six
 colours and a button for all others, the width and the recognition switch for the pen, the highlighter's own colours and width, the shapes, with a meaning and plain, and Line, Arrow
 and the three routes for connectors, with the tool selection lock on also seven words to put on the arrow just drawn. The menu at the
-top left opens, saves and exports boards, inserts a legend, explains what shapes mean, lists the keyboard shortcuts, starts a new one, switches the key hints and shows malzeit's version, next to the board's name; zoom,
+top left opens, saves and exports boards, finds text on the board, inserts a legend, explains what shapes mean, lists the keyboard shortcuts, starts a new one, switches the key hints and shows malzeit's version, next to the board's name; zoom,
 the overview map, undo and the switches for grid and snapping are at the bottom left, beside the button for Zen Mode, and the inspector on the right shows everything about the
 selection.
 
@@ -465,6 +465,11 @@ the canvas and pinch with two to zoom; fingers never draw or select, so the mous
 picture of the whole board with the names of its frames and the view as a rectangle: click on it to go there, or drag the rectangle to move the view along.
 It follows changes of the board a moment later ([ADR-6J3WQSQ7](docs/adr/6J3WQSQ7-the-overview-map-is-drawn-late-and-only-its.md)). The three also have buttons beside the zoom, and the browser
 remembers whether the map is open.
+
+Ctrl+F or Find on the board in the menu searches the text on the board: notes, texts, shapes, connectors, the names of frames, the sources of
+diagrams, and the names and descriptions of images. Upper and lower case and accents make no difference, and text formatted with Markdown is found as it reads. Enter goes to
+the next hit and Shift+Enter to the one before, frame by frame and from the top left to the bottom right. The view moves only when a hit is not in sight
+or too small to read. Every hit has a line around it that nobody else sees. Escape closes the search and selects the hit you are at.
 
 On a phone or a tablet malzeit is for looking: the board fills the screen, with its name and the zoom, and
 nothing on it can be changed. Open a room's link there and type a screen name, and you see what the others draw
