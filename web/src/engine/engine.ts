@@ -24,6 +24,7 @@ import { legendFor } from "./legend";
 import { forgetLayouts } from "./layoutCache";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
+import { createSearch, type BoardSearch } from "./boardSearch";
 import { createOverview, type Overview, type OverviewState } from "./overview";
 import { canRotate, rotate, type RotateCommand } from "./rotate";
 import { place, placeOf, type Place, type PlaceField } from "./place";
@@ -354,6 +355,8 @@ export interface Engine {
   /** Shows the selected objects, centred, at the zoom that fits them but not above 200%; nothing without a
    * selection (canvas-navigation spec, "Show the selection"). */
   showSelection(): void;
+  /** The search on the board (board-search spec). */
+  readonly search: BoardSearch;
   /** Shows the overview map in `container`, until the returned function is called (overview-map spec). */
   showOverview(container: HTMLElement): () => void;
   /** What the overview map shows, or null while there is none; for the browser tests. */
@@ -499,6 +502,8 @@ export interface Engine {
 
 /** The space left around the objects by showAll(), and beside them by showSelection(), in screen pixels. */
 export const SHOW_ALL_MARGIN = 40;
+/** The size of the letters in a diagram as Mermaid draws it. */
+const DIAGRAM_TEXT = 16;
 
 /** The space above and below the selection that showSelection() leaves, in screen pixels, for the toolbar and the quick bar
  * with the connect dots, and the largest zoom it takes. */
@@ -599,6 +604,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     keepFirst: () => keepFirst,
     diagram: (o) => diagrams.look(o),
     picture: (o) => images.look(o),
+    marks: (ctx) => search.draw(ctx),
   });
   const { canvas, size, visibleArea, liveChanged } = layers;
 
@@ -1055,10 +1061,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     sceneChanged();
     liveChanged();
     emitState();
+    search.boardChanged();
   }
 
   function selectedObjects(): BoardObject[] {
     return board.objects.filter((o) => selection.has(o.id));
+  }
+
+  function select(ids: string[]): void {
+    if (gesture.kind !== "none") return;
+    setTool("select");
+    selection.clear();
+    for (const id of ids) if (objectById(id)) selection.add(id);
+    context.selectionChanged();
   }
 
   function clearSelection(): void {
@@ -1305,6 +1320,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     sceneChanged();
     liveChanged();
     emitState();
+    search.boardChanged();
   }
 
   /** Records `change` as a part of `step`, recorded earlier. */
@@ -1489,6 +1505,24 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // In a low window the selection comes before the space around it.
     if (box) showBox(box, SHOW_SELECTION_ZOOM, Math.min(SHOW_SELECTION_MARGIN, size.height / 4));
   }
+
+  const search = createSearch({
+    board,
+    measure,
+    view: () => view,
+    size,
+    goTo(next) {
+      if (next !== view) setView(next, true);
+      else for (const listener of userViewListeners) listener();
+    },
+    diagramText(o) {
+      const shown = o.type === "mermaid" ? diagrams.drawingOf(o) : null;
+      return shown && (DIAGRAM_TEXT * shown.box.w) / shown.drawing.width;
+    },
+    liveChanged,
+    select,
+    viewOnly: () => viewOnly,
+  });
 
   function showOverview(container: HTMLElement): () => void {
     const shown = createOverview(container, {
@@ -1807,6 +1841,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       tool.leave?.();
       endEdit();
       endOffer();
+      search.close();
       clearSelection();
       context.targetHovered(null);
       settle();
@@ -1859,6 +1894,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       writeOffered,
       endOffer,
       endCrop,
+      endSearch: search.end,
       nudge,
       endNudge,
       giveUpDrag,
@@ -1988,6 +2024,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     showAll,
     showSelection,
+    search,
     showOverview,
     overviewState: () => overview?.state() ?? null,
     pixelsAt: layers.pixelsAt,
@@ -2065,13 +2102,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     writeOffered() {
       writeOffered();
     },
-    select(ids) {
-      if (gesture.kind !== "none") return;
-      setTool("select");
-      selection.clear();
-      for (const id of ids) if (objectById(id)) selection.add(id);
-      context.selectionChanged();
-    },
+    select,
     hasConnected: (ids) => connectedCheck.adds(ids),
     selectConnected,
     writing() {

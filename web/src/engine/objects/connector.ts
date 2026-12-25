@@ -2,8 +2,9 @@
 import { opacityOf, opaque } from "../color";
 import { around, boxOf, distanceToBox, distanceToPolyline, pointInLoop } from "../box";
 import { connectorDash, connectorTurned, geometryOf } from "../connectorPath";
-import { CONNECTOR_TEXT_SIZE, connectorTexts, labelCorners } from "../connectorText";
+import { CONNECTOR_TEXT_SIZE, connectorTexts, labelCorners, readsAsMarkdown } from "../connectorText";
 import { kindName } from "../kindNames";
+import { readable } from "../markdown";
 import { isHeadShape } from "../palette";
 import { polySegs } from "../path";
 import { drawRich } from "../richText";
@@ -174,4 +175,9 @@ export const connector: ObjectDefinition<ConnectorObject> = {
   opens: false,
   name: (o) => kindName(o.startHead || o.endHead ? "arrow" : "line"),
   words: (o) => PLACES.flatMap((place) => o[place] ?? []).join("\n"),
+  reads: (o) => PLACES.flatMap((place) => (o[place] ? [{ place, text: readsAsMarkdown(o, o[place]) ? readable(o[place]) : o[place] }] : [])),
+  laid(o, measure, place) {
+    const label = connectorTexts(o, measure).labels.find((l) => l.place === place);
+    return label ? (label.formatted ?? { lines: label.lines, x: label.box.x + label.box.w / 2, top: label.box.y, size: label.size, family: o.font, centred: true }) : null;
+  },
 };

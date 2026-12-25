@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barPlace, DOTS_GAP, GAP, keepInside, linkLine, lostPlace, MARGIN, NAME_LEAST, NOTICE_LOW, NOTICE_USUAL, noticePlace, popoverPlace, tipPlace, topPlace } from "../src/ui/placement";
+import { barPlace, DOTS_GAP, FIND_SIZE, findPlace, GAP, keepInside, linkLine, lostPlace, MARGIN, NAME_LEAST, NOTICE_LOW, NOTICE_USUAL, noticePlace, popoverPlace, tipPlace, topPlace } from "../src/ui/placement";
 
 const area = { w: 960, h: 800 };
 const bands = { top: 60, bottom: 60 };
@@ -183,5 +183,42 @@ describe("lostPlace (page-layout spec, 'What the message about a lost connection
 
   it("stays at the top where nothing is free", () => {
     expect(lostPlace(size, { w: 960, h: 200 }, 60, [{ ...bar, h: 100 }], null)).toBe(60);
+  });
+});
+
+describe("findPlace (page-layout spec, 'Where the search panel is')", () => {
+  const none = { w: 0, h: 0 };
+
+  it("is below the menu, on the toolbar's second line below both", () => {
+    expect(findPlace(area, 0, 480, none)).toEqual({ x: 12, y: 56, ...FIND_SIZE });
+    expect(findPlace(area, 44, 480, none).y).toBe(100);
+  });
+
+  it("goes below the tool option bar only where that reaches it", () => {
+    expect(findPlace(area, 0, 600, { w: 500, h: 40 }).y).toBe(56);
+    expect(findPlace(area, 0, 480, { w: 500, h: 40 }).y).toBeGreaterThan(52 + 40);
+    // The bar is wider than its place and pushed to the left edge.
+    expect(findPlace({ w: 520, h: 800 }, 0, 400, { w: 490, h: 80 }).y).toBeGreaterThan(52 + 80);
+  });
+
+  it("is no wider than the board", () => {
+    expect(findPlace({ w: 200, h: 800 }, 0, 100, none).w).toBe(176);
+  });
+});
+
+describe("What keeps clear of the search panel (page-layout spec)", () => {
+  const panel = { x: 12, y: 56, w: 300, h: 36 };
+
+  it("a quick bar whose place is below it, and not one beside it", () => {
+    const box = { x: 40, y: 140, w: 100, h: 80 };
+    expect(barPlace(box, bar, area, bands, GAP, null, panel).y).toBeGreaterThanOrEqual(90 + MARGIN);
+    const beside = { x: 600, y: 130, w: 100, h: 80 };
+    expect(barPlace(beside, bar, area, bands, GAP, null, panel)).toEqual(barPlace(beside, bar, area, bands));
+  });
+
+  it("a popover", () => {
+    const box = { x: 320, y: 60, w: 300, h: 80 };
+    const at = popoverPlace(box, pop, area, bands, 0, null, panel);
+    expect(at.x < 312 && at.x + pop.w > 12 && at.y < 90).toBe(false);
   });
 });

@@ -26,6 +26,7 @@
     middle,
     board,
     second,
+    width = $bindable(0),
     height = $bindable(0),
   }: {
     engine: Engine;
@@ -40,7 +41,8 @@
     middle: number;
     board: number;
     second: boolean;
-    /** Its height, 0 while there is no row, for what goes below it. */
+    /** Its width, and its height, 0 while there is no row, for what goes below it. */
+    width?: number;
     height?: number;
   } = $props();
 
@@ -78,13 +80,13 @@
 {/snippet}
 
 {#if types}
-  <div class="row ui-panel" role="toolbar" aria-label="Diagram types" style:left="{middle}px" style:top="{top}px" style:transform={shift} bind:offsetHeight={height}>
+  <div class="row ui-panel" role="toolbar" aria-label="Diagram types" style:left="{middle}px" style:top="{top}px" style:transform={shift} bind:offsetWidth={width} bind:offsetHeight={height}>
     {#each DIAGRAM_TYPES as t (t.name)}
       <Button class="ui-text-btn" text={t.name} onclick={() => ontype(t.source)} />
     {/each}
   </div>
 {:else if row}
-  <div class={["row ui-panel", { shapes: row === "shape" }]} role="toolbar" aria-label={names[row]} style:left="{middle}px" style:top="{top}px" style:transform={shift} bind:offsetHeight={height}>
+  <div class={["row ui-panel", { shapes: row === "shape" }]} role="toolbar" aria-label={names[row]} style:left="{middle}px" style:top="{top}px" style:transform={shift} bind:offsetWidth={width} bind:offsetHeight={height}>
     {#if row === "shape"}
       {#each KIND_GROUPS.slice(0, 2) as group, i (group.name)}
         {#if i > 0}<span class="divider tall"></span>{/if}
