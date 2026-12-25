@@ -175,6 +175,11 @@ The inspector shows the position and size of the selection as X, Y, W and H, and
 corner in place, and with the lock on, W and H keep their ratio. X and Y count from the board's origin, or, with a light blue tint, from the
 corner of the frame that the selection is in. For one text, W is the width at which its lines wrap, and H scales it.
 
+An image can be rotated: drag the round handle above it, with Shift in steps of 15°, or press Shift+R and Shift+L, Rotate right and
+Rotate left in More, for 90°. The inspector shows its angle and takes an exact one. Several images turn as a whole, and
+pen strokes, lines and arrows selected with them turn along; with anything else in the selection there is nothing to rotate.
+At an angle an image is resized and cropped along its own sides, and W and H are the lengths of these. What sticks to it stays in its place on it.
+
 A text is as wide as its longest line until it gets a width: drag the left or right side of a single
 selected text, or type the width in the inspector. Its lines then wrap there, at the same text size,
 and the text grows downwards. A double-click on the side, or the button beside Width in the
@@ -290,7 +295,7 @@ A quick bar appears above the selection, or below it when there is no room above
 colours and the width (a text size and a font for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
 Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
 Duplicate, Copy style and, once a style is copied, the two ways to paste it; Edit text for a shape, note or text (and for each of the three texts of a line or arrow), Edit source for a diagram
-(with Edit mind map or Convert to shapes where they apply) or Rename for a frame; Select connected, Group, Ungroup or Remove frame, the four steps in the
+(with Edit mind map or Convert to shapes where they apply) or Rename for a frame; Select connected, Group, Ungroup or Remove frame, Rotate right and Rotate left for images, the four steps in the
 drawing order and Lock; Convert to Mermaid, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
 keep it open for its own objects while you select others. A dashed line shows what it belongs

@@ -5,8 +5,11 @@ import { connectorGeometry, controlPoints, elbowHandles, segmentHandles, type El
 import { outlinesIn } from "../connectors";
 import { Groups } from "../groups";
 import { cornerPoints, MAX_CORNERS } from "../polygon";
-import type { Measure } from "../text";
+import { FONT_FAMILY, type Measure } from "../text";
+import { canRotate } from "../rotate";
+import { askewAlone } from "../dragged";
 import { boundsOf, outlinePoints, type Box } from "../transform";
+import { angleOf, middleOf, turnedPlace } from "../turn";
 import type { BoardObject, ConnectorObject, ShapeObject, TextObject } from "../types";
 import type { Point } from "./tool";
 
@@ -20,8 +23,12 @@ export const HANDLE_SIZE = 8;
 const HOT_GROWS = 2;
 /** How far from a handle's middle a press still grabs it. */
 export const HANDLE_REACH = 6;
+/** The same for the rotate handle, which has nothing beside it. */
+export const ROTATE_REACH = 9;
 /** The same for the ends of a line: about the size of a head, so that a press on the head takes the end. */
 export const END_REACH = 12;
+/** From the selection border to the middle of the rotate handle. */
+const ROTATE_GAP = 20;
 /** The smallest side a resized selection, or a cropped picture, keeps, in screen pixels. A typed size, or a
  * drag at another zoom, can have made it smaller. */
 export const MIN_SIZE = 8;
@@ -68,7 +75,7 @@ export function connectorHandles(line: ConnectorObject, objects: BoardObject[], 
   };
 }
 
-export function selectedObjects(objects: BoardObject[], selection: Set<string>): BoardObject[] {
+export function selectedObjects(objects: BoardObject[], selection: ReadonlySet<string>): BoardObject[] {
   return objects.filter((o) => selection.has(o.id));
 }
 
@@ -127,12 +134,37 @@ export function widen(box: Box, gap: number, zoom: number): Box {
   return { x: box.x - g, y: box.y - g, w: box.w + 2 * g, h: box.h + 2 * g };
 }
 
+/** A box that is turned by `angle` degrees about its middle: that of the only selected object when it lies at an
+ * angle, and an upright one around anything else. */
+export interface Frame extends Box {
+  angle: number;
+}
+
+/** The box around what is selected, without the gap to its frame; null for nothing. */
+export function selectionBox(objects: BoardObject[], selection: ReadonlySet<string>, measure: Measure): Frame | null {
+  const selected = selectedObjects(objects, selection);
+  const askew = askewAlone(selected);
+  if (askew) return { x: askew.x, y: askew.y, w: askew.w, h: askew.h, angle: angleOf(askew) };
+  const box = boundsOf(selected, measure);
+  return box && { ...box, angle: 0 };
+}
+
 /** The selection border, in canvas units, or null when the selection shows end handles or
  * is empty. */
-export function selectionFrame(objects: BoardObject[], selection: Set<string>, measure: Measure, zoom: number): Box | null {
+export function selectionFrame(objects: BoardObject[], selection: ReadonlySet<string>, measure: Measure, zoom: number): Frame | null {
   if (singleLine(objects, selection)) return null;
-  const box = boundsOf(selectedObjects(objects, selection), measure);
-  return box && widen(box, frameGap(objects, selection), zoom);
+  const box = selectionBox(objects, selection, measure);
+  return box && { ...widen(box, frameGap(objects, selection), zoom), angle: box.angle };
+}
+
+/** Where the corners of `frame` are, from the one that is its top left before it turns, clockwise. */
+export function frameCorners(frame: Frame): Point[] {
+  return cornersOf(frame).map((p) => turnedPlace(p, middleOf(frame), frame.angle));
+}
+
+/** Where the rotate handle of `frame` is: above the middle of its top edge, and turned with it. */
+export function rotateHandle(frame: Frame, zoom: number): Point {
+  return turnedPlace({ x: frame.x + frame.w / 2, y: frame.y - ROTATE_GAP / zoom }, middleOf(frame), frame.angle);
 }
 
 /** The corners of a box, clockwise from the top left. */
@@ -145,7 +177,17 @@ export function cornersOf(box: Box): Point[] {
   ];
 }
 
-export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObject[], selection: Set<string>, fixed: ReadonlySet<string> | null, measure: Measure, zoom: number, hot: Point | null = null): void {
+/** Draws the frame and the handles of the selection; `turning` is its frame while it is rotated. */
+export function drawSelection(
+  ctx: CanvasRenderingContext2D,
+  objects: BoardObject[],
+  selection: Set<string>,
+  fixed: ReadonlySet<string> | null,
+  measure: Measure,
+  zoom: number,
+  hot: Point | null = null,
+  turning: Frame | null = null,
+): void {
   if (selection.size === 0) return;
   const px = 1 / zoom;
   ctx.save();
@@ -219,16 +261,24 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
     ctx.strokeRect(x, y, w, h);
     ctx.lineWidth = px;
   }
-  const frame = selectionFrame(objects, selection, measure, zoom);
+  const frame = turning ?? selectionFrame(objects, selection, measure, zoom);
   if (frame) {
-    ctx.strokeRect(frame.x, frame.y, frame.w, frame.h);
+    const around = frameCorners(frame);
+    ctx.beginPath();
+    around.forEach(({ x, y }) => ctx.lineTo(x, y));
+    ctx.closePath();
+    ctx.stroke();
     // Nothing to resize on locked objects.
     if ([...selection].some((id) => groups.locked(id))) {
       ctx.restore();
       return;
     }
     const sides = textSides(objects, selection, measure, zoom)?.sides;
-    for (const c of [...cornersOf(frame), ...(sides ? [sides.left, sides.right] : [])]) handle(c, HANDLE_SIZE / 2, "#fff", (r) => ctx.rect(c.x - r, c.y - r, 2 * r, 2 * r));
+    for (const c of [...around, ...(sides ? [sides.left, sides.right] : [])]) handle(c, HANDLE_SIZE / 2, "#fff", (r) => ctx.rect(c.x - r, c.y - r, 2 * r, 2 * r));
+    if (canRotate(objects, selection)) {
+      const { x, y } = rotateHandle(frame, zoom);
+      handle({ x, y }, HANDLE_SIZE / 2 + 1, "#fff", (r) => ctx.arc(x, y, r, 0, Math.PI * 2));
+    }
     const polygon = singlePolygon(objects, selection);
     if (polygon) {
       const { corners, sides } = polygonHandles(polygon, zoom);
@@ -236,6 +286,22 @@ export function drawSelection(ctx: CanvasRenderingContext2D, objects: BoardObjec
       corners.forEach(pointHandle);
     }
   }
+  ctx.restore();
+}
+
+/** Shows `angle` beside the rotate handle at `at`, away from what turns. */
+export function drawAngle(ctx: CanvasRenderingContext2D, at: Point, angle: number, zoom: number): void {
+  const px = 1 / zoom;
+  const words = `${angle}°`;
+  ctx.save();
+  ctx.font = `${12 * px}px ${FONT_FAMILY}`;
+  ctx.textBaseline = "middle";
+  const w = ctx.measureText(words).width + 12 * px;
+  const [x, y] = [at.x + 14 * px, at.y - 10 * px];
+  ctx.fillStyle = SELECTION_COLOR;
+  ctx.fillRect(x, y, w, 20 * px);
+  ctx.fillStyle = "#fff";
+  ctx.fillText(words, x + 6 * px, y + 10.5 * px);
   ctx.restore();
 }
 

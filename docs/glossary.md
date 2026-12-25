@@ -28,6 +28,7 @@ While an arrow is drawn, just after a file could not be opened:
 | quick bar | The small bar at the selection with what is changed most often | `Bar.svelte` is one bar, `QuickBar.svelte` all of them |
 | selection border | The line around what is selected | |
 | handle | A point on the selection that is dragged to resize or reshape it | |
+| rotate handle | The round handle above the selection border that turns the selection | `rotateHandle` in `handles.ts` |
 | connect dot | One of the four dots outside a selected shape or note. A click adds a connected copy, a drag draws an arrow | |
 | notice | A short message at the bottom that goes by itself | |
 | hint bar | The bar at the bottom centre with the keys that change what the user is doing right now. What it shows are key hints, as the switch in the main menu says | `KeyLine.svelte` |
@@ -46,6 +47,7 @@ More parts of the page:
 | inspector section | A part of the inspector with a heading, such as Fill, Text or Align. Not a group, which is several objects | `inspectorGroups.svelte.ts` holds those for style |
 | position fields | X and Y at the top of the inspector: the top left corner of the selection, relative to the frame it is in or from the board's origin | `PlaceFields.svelte` |
 | size fields | W and H below them: the width and height of the selection | `PlaceFields.svelte` |
+| angle | The field below them for a single image: how far it is turned clockwise, in degrees | `angle`, `PlaceFields.svelte` |
 | proportions lock | The button beside the size fields that keeps the ratio of width and height. Its tooltip says "Keep proportions". Not the lock that protects objects, nor the tool selection lock | `keepRatio` |
 | viewing page | What phones and tablets show: the board, to look at only | |
 | keyboard shortcuts | The dialog with all keys and what they do, which `?` opens. Not the key hints, which are the keys of the present action | `ShortcutsDialog.svelte`, with the table in `keys.ts` of the engine |
@@ -132,6 +134,7 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | recognition | Turning pen strokes into clean shapes while drawing | |
 | Tidy up | The same afterwards, for selected strokes | |
 | align, distribute | To put objects on one line, and to space them evenly | |
+| rotate | To turn objects about their middle: Rotate right and Rotate left by 90°, the rotate handle by any angle | |
 | step | What one press of an arrow key moves the selection by: 1 unit, with Shift 10. Presses that follow each other are a **run**, which is one change | nudge |
 | place freely | To hold Ctrl (Command on macOS) so that nothing snaps | |
 | convert | To make something else of objects and leave them as they are, as in Convert to Mermaid | |

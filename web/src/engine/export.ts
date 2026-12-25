@@ -172,6 +172,12 @@ class SvgPainter implements Painter {
     if (opacity < 1) this.body.push("</g>");
   }
 
+  turned(angle: number, { x, y }: { x: number; y: number }, draw: (painter: Painter) => void): void {
+    this.body.push(`<g transform="rotate(${n(angle)} ${n(x)} ${n(y)})">`);
+    draw(this);
+    this.body.push("</g>");
+  }
+
   paper(box: Box, color: string): void {
     if (this.papers++ === 0) {
       this.defs.push(

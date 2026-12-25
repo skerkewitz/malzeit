@@ -60,6 +60,9 @@ const image = async (board: Board): Promise<void> => {
   await board.frame();
 };
 
+const expectAngle = async (board: Board, angle: number): Promise<void> => expect((await board.objects()).at(-1)).toMatchObject({ type: "image", angle });
+
+const quickBar = (page: Page) => page.getByRole("toolbar", { name: "Quick bar", exact: true });
 const tool = (name: string) => (page: Page) => page.getByRole("toolbar", { name: "Drawing tools" }).locator(`button[aria-label="${name}"][aria-pressed="true"]`);
 const dialog = (name: string) => (page: Page) => page.getByRole("dialog", { name, exact: true });
 const menu = (name: string) => (page: Page) => page.getByRole("menu", { name, exact: true });
@@ -82,6 +85,7 @@ const STATES: [name: string, begin: (board: Board) => Promise<unknown>, shows: (
   // Unfinished
   ["a stroke being drawn", (b) => b.press("p").then(() => drag(b, [200, 200], [300, 220])), hint("give up")],
   ["a drag of an object", (b) => select(b, "box").then(() => drag(b, [140, 365], [200, 420])), hint("give up")],
+  ["a turn by the rotate handle", (b) => drag(b, [800, 136], [860, 200]), hint("steps of 15°"), image],
   ["a polygon without its last corner", (b) => b.chooseShape("Polygon").then(async () => { for (const at of [[650, 160], [750, 160], [750, 240]] as Point[]) await b.click(...at); }), hint("take back a corner")],
   // Menus and popovers
   ["the main menu", (b) => b.page.getByRole("button", { name: "Main menu" }).click(), menu("Main menu")],
@@ -116,8 +120,10 @@ const STATES: [name: string, begin: (board: Board) => Promise<unknown>, shows: (
   ["the mind map editor", (b) => open(b, "map"), (p) => p.getByRole("application", { name: "Mind map editor" })],
   ["the name of a node", (b) => open(b, "map").then(async () => { await expect(b.page.getByRole("application")).toBeFocused(); await b.press("F2"); }), field("Node name")],
   ["cropping", (b) => b.press("Enter"), hint("finish cropping"), image],
-  // Selections and modes
-  ["one object of a group", (b) => select(b, "one").then(() => b.page.mouse.dblclick(...ON.one)), (p) => p.getByRole("toolbar", { name: "Quick bar", exact: true })],
+  // Selections and modes; what a key changed on the image is finished, and stays
+  ["an image rotated right", (b) => expectAngle(b, 90), quickBar, (b) => image(b).then(() => b.press("Shift+R"))],
+  ["an image rotated left", (b) => expectAngle(b, 270), quickBar, (b) => image(b).then(() => b.press("Shift+L"))],
+  ["one object of a group", (b) => select(b, "one").then(() => b.page.mouse.dblclick(...ON.one)), quickBar],
   ["Zen Mode", (b) => b.press("p").then(() => zen(b)), leaveZen],
 ];
 
