@@ -12,7 +12,7 @@
 - [x] 2.1 A board of this version among the old ones; verified by `web/tests/old-versions.test.ts` and `web/e2e/old-versions.spec.ts`
 - [x] 2.2 The time to make the pictures, and to draw a pen stroke beside 100 shadows, measured
 - [x] 2.3 The decision record, `README.md`, `docs/` and `agent/malzeit-room/SKILL.md`; check with a read-through
-- [ ] 2.4 `python3 dev/verify.py` passes in full
+- [x] 2.4 `python3 dev/verify.py` passes in full
 
 ## Workflow follow-up
 

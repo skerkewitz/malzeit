@@ -9,10 +9,10 @@ pasting all or parts of it onto others.
 
 ### Requirement: Copy a style
 Ctrl+Shift+C (Command for Ctrl on macOS) and Copy style SHALL keep the style of the selected objects: line
-colour, width, line style, heads, route, fill, corners, text size, font, text colour and note colour,
+colour, width, line style, heads, route, fill, corners, shadow, text size, font, text colour and note colour,
 defaults included. Of
 several objects it SHALL keep what those that have an attribute share. The clipboard SHALL stay as it is. The
-style SHALL stay until another is copied or the page is closed. Objects without one, as an image, SHALL give
+style SHALL stay until another is copied or the page is closed. Objects without one, as a frame, SHALL give
 a notice and leave the style copied before.
 
 #### Scenario: The clipboard stays
@@ -131,7 +131,6 @@ have an end to show. The angles and the hole of an arc SHALL NOT be part of a st
 - **WHEN** the user copies the style of an arc with flat ends and pastes it onto a line and another arc
 - **THEN** both have flat ends, and the other arc has its own angles
 
-
 ### Requirement: Weight and letter spacing in a style
 A copied style SHALL have the weight and the letter spacing of texts and shapes, also Regular and 0%.
 
@@ -141,8 +140,8 @@ A copied style SHALL have the weight and the letter spacing of texts and shapes,
 
 ### Requirement: The opacity in a style
 A copied style SHALL hold the opacity as the inspector shows it: of a whole group the group's, else the object's own. Pasting
-SHALL set it in the same way, and the list of parts SHALL offer it. An image SHALL have a style only while it is faded. An
-opacity that the selected objects have already SHALL NOT count as something that fits.
+SHALL set it in the same way, and the list of parts SHALL offer it. An image SHALL have a style only while it is faded or has
+a shadow. An opacity that the selected objects have already SHALL NOT count as something that fits.
 
 #### Scenario: The opacity goes along
 - **WHEN** the user copies the style of a group of 40% and pastes it onto an image
@@ -151,3 +150,10 @@ opacity that the selected objects have already SHALL NOT count as something that
 #### Scenario: Leave the opacity out
 - **WHEN** the user copies the style of a red line of 40%, opens the list for a black line, unticks Opacity and presses Enter
 - **THEN** the line is red and still has 100%
+
+### Requirement: Shadow in a style
+A copied style SHALL hold the shadow of a shape, also None, and that of an image that has one. Pasted, a shadow SHALL go to shapes and images.
+
+#### Scenario: From a button to a screenshot
+- **WHEN** the user copies the style of a raised shape and pastes it onto an image
+- **THEN** the image is raised too

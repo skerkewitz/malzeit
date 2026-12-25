@@ -357,7 +357,6 @@ A PNG and an SVG SHALL show arcs and flat ends as the board does, and their area
 - **WHEN** the user exports an arc without a fill and with flat ends as SVG
 - **THEN** it holds an open line without a fill and with flat ends
 
-
 ### Requirement: Weights and letter spacing in an export
 A PNG and an SVG SHALL show the weight and the letter spacing of texts and shapes as the board does. In an SVG they SHALL
 be properties of the SVG text, which stays one text for each line or piece.
@@ -373,3 +372,10 @@ is below them.
 #### Scenario: A faded group in both formats
 - **WHEN** a group of 40% with a white button on a black panel is exported as PNG and as SVG
 - **THEN** in both the button is white with no black in it, and the panel is grey
+
+### Requirement: Shadows in an export
+A PNG and an SVG SHALL show shadows as the board does, and the exported area SHALL hold them.
+
+#### Scenario: Shadows in an SVG
+- **WHEN** the user exports a shape with a shadow far below it as SVG
+- **THEN** the picture reaches as far down as the shadow, and shows it there
