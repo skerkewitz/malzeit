@@ -1,5 +1,5 @@
 // How large boards behave: the size of each as saved, how long it takes to open, whether the
-// browser keeps it, and how fast it pans and takes strokes, without the overview map and with it (ADR-6HPH4XF4). It runs only when asked for, because it
+// browser keeps it, and how fast it pans and takes strokes, without the overview map and with it, and how long a letter typed into the search takes (ADR-6HPH4XF4). It runs only when asked for, because it
 // takes minutes and its numbers depend on the machine:
 //
 //   MALZEIT_BENCHMARK=1 npx playwright test e2e/benchmark.spec.ts
@@ -81,6 +81,35 @@ async function frames(board: Board, what: "pan" | "draw"): Promise<Frames> {
   return result;
 }
 
+/** The longest time, in ms, that a letter typed into the search keeps the page busy, and until what it changed is painted. */
+interface Typing {
+  letter: number;
+  painted: number;
+}
+
+/** Types `text` into the search letter by letter and deletes it again, three times, in the page, as `frames` does. */
+async function typing(board: Board, text: string): Promise<Typing> {
+  await board.press("Control+f");
+  await board.frame();
+  const result = await board.page.evaluate(async (text) => {
+    const field = document.querySelector<HTMLInputElement>('[role="search"] input')!;
+    const longest = { letter: 0, painted: 0 };
+    const steps = [...text].map((_, i) => text.slice(0, i + 1));
+    for (const value of [...steps, ...[...steps].reverse(), ...steps, ...[...steps].reverse(), ...steps]) {
+      const started = await new Promise<number>((r) => requestAnimationFrame(() => setTimeout(() => r(performance.now()))));
+      field.value = value;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      longest.letter = Math.max(longest.letter, performance.now() - started);
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+      longest.painted = Math.max(longest.painted, performance.now() - started);
+    }
+    return { letter: Math.round(longest.letter * 10) / 10, painted: Math.round(longest.painted) };
+  }, text);
+  await board.press("Escape");
+  await board.press("Escape");
+  return result;
+}
+
 interface Result {
   board: string;
   objects: number;
@@ -94,6 +123,7 @@ interface Result {
   /** The same with the overview map open. */
   mapPan: Frames;
   mapDraw: Frames;
+  find: Typing;
   heapMB: number | null;
 }
 
@@ -124,6 +154,7 @@ for (const { screens, density } of BOARDS) {
     await page.zoomDisplay().click();
     await page.frame();
     const [pan, draw] = [await frames(page, "pan"), await frames(page, "draw")];
+    const find = await typing(page, "text 1");
     await page.press("w");
     await expect.poll(async () => (await page.overview())?.objects).toBeGreaterThanOrEqual(objects.length);
     const [mapPan, mapDraw] = [await frames(page, "pan"), await frames(page, "draw")];
@@ -141,6 +172,7 @@ for (const { screens, density } of BOARDS) {
       draw,
       mapPan,
       mapDraw,
+      find,
       heapMB: heap === null ? null : Math.round(heap / 1e6),
     };
     results.push(result);
@@ -150,6 +182,6 @@ for (const { screens, density } of BOARDS) {
 
 test.afterAll(() => {
   if (!results.length) return;
-  const rows = results.map((r) => `| ${r.board} | ${r.objects.toLocaleString("en")} | ${r.points.toLocaleString("en")} | ${r.savedMB} MB | ${r.openSeconds} s | ${r.kept ? `yes, ${r.keptMB} MB` : "no"} | ${[r.pan, r.mapPan, r.draw, r.mapDraw].map((f) => `${f.fps} (${f.longest} ms)`).join(" | ")} | ${r.heapMB ?? "?"} MB |`);
-  console.log(["| Board | Objects | Pen points | Saved | Open | Kept | Pan, frames/s (longest frame) | Pan with the map | Draw | Draw with the map | Heap |", "|---|---|---|---|---|---|---|---|---|---|---|", ...rows].join("\n"));
+  const rows = results.map((r) => `| ${r.board} | ${r.objects.toLocaleString("en")} | ${r.points.toLocaleString("en")} | ${r.savedMB} MB | ${r.openSeconds} s | ${r.kept ? `yes, ${r.keptMB} MB` : "no"} | ${[r.pan, r.mapPan, r.draw, r.mapDraw].map((f) => `${f.fps} (${f.longest} ms)`).join(" | ")} | ${r.find.letter} ms (${r.find.painted} ms) | ${r.heapMB ?? "?"} MB |`);
+  console.log(["| Board | Objects | Pen points | Saved | Open | Kept | Pan, frames/s (longest frame) | Pan with the map | Draw | Draw with the map | A letter in the search (until painted) | Heap |", "|---|---|---|---|---|---|---|---|---|---|---|---|", ...rows].join("\n"));
 });

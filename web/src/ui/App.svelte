@@ -21,6 +21,7 @@
     type BoardEntry,
     type EngineState,
     type KeyId,
+    type SearchState,
     type ShownHint,
     type TextConflict,
   } from "../engine";
@@ -61,14 +62,15 @@
   import { loadPictureSettings } from "./pictureSettings";
   import { loadKeepFirst, loadKeepTool, loadKeyHints, loadOverview, loadSnapToObjects, saveKeepFirst, saveKeepTool, saveKeyHints, saveOverview, saveSnapToObjects } from "./switches";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
-  import { bands, overviewMap } from "./overBoard.svelte";
-  import { BANDS, mapPlace, ROW_TOP, SECOND_LINE, topPlace } from "./placement";
+  import { bands, overviewMap, searchPanel } from "./overBoard.svelte";
+  import { BANDS, findPlace, mapPlace, MARGIN, ROW_TOP, SECOND_LINE, topPlace } from "./placement";
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
   import TuningPanel from "./TuningPanel.svelte";
   import { provideLoupe } from "./Loupe.svelte";
   import LostMessage from "./LostMessage.svelte";
   import MainMenu from "./MainMenu.svelte";
+  import SearchPanel from "./SearchPanel.svelte";
   import { nextZoom } from "./zoomSteps";
   import ViewingPage from "./ViewingPage.svelte";
   import ZenButton from "./ZenButton.svelte";
@@ -286,6 +288,7 @@
   let namingBoard = $state(false);
   const atTop = $derived(topPlace(stageWidth, toolsWidth, nameWidth, collapsed ? inspectorWidth : 0, namingBoard));
   const lowered = $derived(!looking && atTop.second ? SECOND_LINE : 0);
+  let rowWidth = $state(0);
   let rowHeight = $state(0);
   /** Where the message about a lost connection goes: below the toolbar and its row, in Zen Mode at the edge. */
   const messageTop = $derived(zen ? 12 : viewing || !rowHeight ? BANDS.top + lowered : ROW_TOP + lowered + rowHeight + 10);
@@ -295,10 +298,35 @@
   /** Whether the overview map is on, as on the last visit (overview-map spec), and where it is. */
   let overview = $state(loadOverview());
   let bottomWidth = $state(0);
-  const mapAt = $derived(overview && !looking && bottomWidth ? mapPlace(area, BOTTOM_LEFT + bottomWidth, messageTop) : null);
+  /** The search on the board while it is open (board-search spec), and where its panel is. */
+  let search: SearchState | null = $state.raw(null);
+  let searchField: { focus(): void } | undefined = $state();
+  const searchAt = $derived(search && !looking ? findPlace(area, lowered, atTop.x + toolsWidth / 2, { w: rowWidth, h: rowHeight }) : null);
+  const mapAt = $derived(overview && !looking && bottomWidth ? mapPlace(area, BOTTOM_LEFT + bottomWidth, Math.max(messageTop, searchAt ? searchAt.y + searchAt.h + MARGIN : 0)) : null);
   $effect.pre(() => {
     overviewMap.at = mapAt;
+    searchPanel.at = searchAt;
+    if (searchAt) engine?.search.setCovered({ ...bands, panel: searchAt, map: mapAt });
   });
+
+  /** Opens the search on the board, or goes back into its field. What is being written or edited ends as with a press elsewhere. */
+  function openSearch(): void {
+    if (!engine || looking || engine.busy()) return;
+    if (takesTyping(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    inHistory(beginSearch);
+  }
+
+  /** The search waits for the answer which of two texts to keep. */
+  let searchWaits = false;
+  function beginSearch(): void {
+    engine?.finishWriting();
+    mindmap = null;
+    choosingFor = null;
+    searchWaits = conflict !== null;
+    if (searchWaits) return;
+    engine?.search.begin();
+    searchField?.focus();
+  }
 
   function toggleOverview(): void {
     if (engine?.busy()) return;
@@ -680,6 +708,13 @@
       return;
     }
     const id = keyOf(e, "board");
+    if (id === "find") {
+      // In a dialog the browser's own search finds what is in it.
+      if (document.querySelector("dialog:modal")) return;
+      e.preventDefault();
+      if (!e.repeat) openSearch();
+      return;
+    }
     if (id !== "open" && id !== "save" && id !== "export") return;
     e.preventDefault();
     // Opening a file changes the board.
@@ -735,6 +770,7 @@
       engineState = next;
       showPalette(next.palette);
     });
+    const stopSearch = created.search.onChange((next) => (search = next));
     const stopEditor = created.onOpenDiagramEditor(openDiagram);
     const stopTargets = created.onTargetHover((hover) => {
       if (!hover) return tipAt(null);
@@ -773,6 +809,7 @@
           room: () => rooms.people(),
           area: () => created.visibleArea(),
           overview: () => created.overviewState(),
+          search: () => created.search.state() && { ...created.search.state(), words: created.search.words() },
           picture: (name: string) => {
             const p = created.pictures.get(name);
             return p ? { type: p.type, width: p.width, height: p.height, bytes: p.bytes.length } : null;
@@ -785,6 +822,7 @@
       stopView();
       stopState();
       stopBoard();
+      stopSearch();
       stopEditor();
       stopTargets();
       stopHints();
@@ -845,6 +883,7 @@
     <!-- Before the quick bar and the menu, whose popups may lie over them. -->
     {#if room.phase === "lost" && room.you}<LostMessage viewing={looking} {area} top={messageTop} />{/if}
     {#if message}<Notice {message} {area} ondismiss={() => (message = null)} />{/if}
+    {#if search && searchAt}<SearchPanel bind:this={searchField} {engine} {search} at={searchAt} />{/if}
     {#if viewing}
       <ViewingPage name={name ?? placeholder} {zoom} onreset={() => engine?.resetZoom()} onstep={zoomStep} />
     {:else}
@@ -861,6 +900,7 @@
         onopen={chooseFile}
         onsave={save}
         onexport={openExport}
+        onfind={openSearch}
         onlegend={insertLegend}
         onmeanings={openMeanings}
         onshortcuts={openShortcuts}
@@ -884,7 +924,7 @@
       <ToolRow {engine} state={engineState} {types} ontype={(source) => {
         types = false;
         void engine?.insertDiagram(source);
-      }} {recognizing} onrecognize={toggleRecognition} middle={atTop.x + toolsWidth / 2} board={stageWidth} second={atTop.second} bind:height={rowHeight} />
+      }} {recognizing} onrecognize={toggleRecognition} middle={atTop.x + toolsWidth / 2} board={stageWidth} second={atTop.second} bind:width={rowWidth} bind:height={rowHeight} />
       <BottomBar
         {zoom}
         onreset={() => engine?.resetZoom()}
@@ -952,6 +992,7 @@
       if (conflict) engine?.resolveText(conflict, keep);
       conflict = null;
       if (zenWaits) beginZen();
+      if (searchWaits) beginSearch();
     }}
   />
 {/if}

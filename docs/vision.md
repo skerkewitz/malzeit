@@ -98,8 +98,8 @@ change, in this order, because each builds on the ones before:
 | Frames | Named areas that hold the objects inside them, other frames as well, each with layout grids of its own: squares, columns and rows. Built |
 
 After it come shape libraries, one mechanism for wireframe pieces, BPMN and architecture shapes;
-formatted text with Markdown and links, which has begun with Markdown and links in sticky notes, shapes, texts and on connectors; and
-search.
+and formatted text with Markdown and links, which has begun with Markdown and links in sticky notes, shapes, texts and on connectors.
+Search is built: from 0.14.0 Ctrl+F finds the text on the board.
 
 UI design in malzeit means drawing mockups of screens. Most of them will be wireframes. The upper limit is a screen that
 looks like a finished product, measured by the interface of the Waldorf Lector 2 vocoder plug-in: knobs with value

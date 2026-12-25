@@ -5,6 +5,7 @@ import type { Writing } from "../connectorText";
 import type { KindName } from "../kindNames";
 import type { Painter } from "../painter";
 import type { PlacedText } from "../richText";
+import type { ReadText, SearchPlace, TypedLines } from "../search";
 import type { Measure } from "../text";
 import type { Arranged, BoardObject } from "../types";
 import type { Raw } from "./checks";
@@ -47,4 +48,9 @@ export interface ObjectDefinition<T extends BoardObject> {
   name(o: T): KindName;
   /** What a copy of it is as plain text, or empty (clipboard spec). */
   words(o: T): string;
+  /** Its texts as one reads them, which the search goes through (board-search spec). */
+  reads(o: T): ReadText[];
+  /** Its text at `place` as the board shows it, or null while it shows none there; a screen pixel is `pixel` canvas units.
+   * Left out for types whose texts the board does not set itself. */
+  laid?(o: T, measure: Measure, place: SearchPlace, pixel: number): PlacedText | TypedLines | null;
 }

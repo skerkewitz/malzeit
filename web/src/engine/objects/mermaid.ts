@@ -21,4 +21,5 @@ export const mermaid: ObjectDefinition<MermaidObject> = {
   opens: true,
   name: (o) => diagramName(o.source),
   words: (o) => o.source,
+  reads: (o) => [{ place: "text", text: o.source }],
 };
