@@ -9,8 +9,8 @@ import { definitionOf } from "./objects";
 import { pivotOf } from "./rotate";
 import type { Measure } from "./text";
 import { withTextWidth } from "./textObject";
-import { boundsOf, scalingAbout, type Box } from "./transform";
-import { angleOf, normalAngle } from "./turn";
+import { boundsOf, keptInPlace, scalingAbout, type Box } from "./transform";
+import { angleOf, isSideways, normalAngle } from "./turn";
 import type { BoardObject, FrameObject } from "./types";
 
 export type PlaceField = "x" | "y" | "w" | "h" | "angle";
@@ -65,7 +65,7 @@ export function placeOf(objects: readonly BoardObject[], ids: Ids, measure: Meas
   const groups = new Groups(objects);
   const [only] = selected;
   const stuck = selected.length === 1 && only.type === "connector" && (only.start || only.end);
-  const own = askewAlone(selected) ?? box;
+  const own = askewAlone(selected, measure)?.box ?? box;
   return {
     x: box.x - (frame?.x ?? 0),
     y: box.y - (frame?.y ?? 0),
@@ -95,7 +95,7 @@ export function place(objects: readonly BoardObject[], ids: Ids, field: PlaceFie
 function turned(before: BoardObject, typed: number, measure: Measure): Op | null {
   const angle = normalAngle(typed);
   if (angle === angleOf(before)) return null;
-  const [after] = turnedBy([before], pivotOf([before], measure), angle - angleOf(before));
+  const [after] = turnedBy([before], pivotOf([before], measure), angle - angleOf(before), measure);
   return { kind: "update", items: [{ before, after }] };
 }
 
@@ -108,10 +108,11 @@ function sized(selected: readonly BoardObject[], now: Place, field: "w" | "h", t
   const size = now[field];
   if (size === 0) return null;
   const [only] = selected;
-  // The width of a text alone is where its lines wrap, as when a side of it is dragged.
-  if (field === "w" && selected.length === 1 && only.type === "text") {
+  // The width of a text alone is where its lines wrap, as when a side of it is dragged; on its side it is its
+  // height on the board.
+  if (selected.length === 1 && only.type === "text" && field === (isSideways(angleOf(only)) ? "h" : "w")) {
     const next = withTextWidth(only, to);
-    return next.w === only.w ? null : [next];
+    return next.w === only.w ? null : [keptInPlace(only, next, measure)];
   }
   let scale = Math.max(to, LEAST) / size;
   const both = keepsProportions(selected);
@@ -120,8 +121,8 @@ function sized(selected: readonly BoardObject[], now: Place, field: "w" | "h", t
   const other = now[field === "w" ? "h" : "w"];
   if (both && other > 0) scale = Math.max(scale, Math.min(1, LEAST / other));
   if (scale === 1) return null;
-  const askew = askewAlone(selected);
-  const box = askew ?? boundsOf([...selected], measure)!;
+  const askew = askewAlone(selected, measure);
+  const box = askew?.box ?? boundsOf([...selected], measure)!;
   const t = scalingAbout(box.x, box.y, both || field === "w" ? scale : 1, both || field === "h" ? scale : 1);
   return askew ? [scaledAlong(askew, t, measure)] : scaledBy(selected, t, measure);
 }

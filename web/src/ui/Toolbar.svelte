@@ -43,7 +43,7 @@
     width?: number;
   } = $props();
 
-  /** The tools in groups: selecting, drawing, writing and arranging, erasing. */
+  /** The tools in groups: selecting, drawing, writing and arranging, erasing and pointing. */
   const groups: { name: ToolName; label: string }[][] = [
     [
       { name: "select", label: "Select" },
@@ -60,7 +60,10 @@
       { name: "note", label: "Note" },
       { name: "frame", label: "Frame" },
     ],
-    [{ name: "eraser", label: "Eraser" }],
+    [
+      { name: "eraser", label: "Eraser" },
+      { name: "laser", label: "Laser pointer" },
+    ],
   ];
 
   /** The small arrows beside the tools that have a row of choices. */
@@ -72,6 +75,7 @@
     if (name === "pen") return [colorName(state.color), `width ${state.width}`].filter(Boolean).join(", ");
     if (name === "highlighter") return [colorName(state.highlightColor, highlightColors()), `width ${state.highlightWidth}`].join(", ");
     if (name === "text") return [colorName(state.color), `size ${state.textSize}`].filter(Boolean).join(", ");
+    if (name === "laser") return "Its trail fades by itself and is never on the board";
     if (name === "note") return colorName(state.noteColor, noteFills());
     return undefined;
   }
@@ -91,7 +95,7 @@
   <!-- Not a tool: whether the others stay active after use (tool-selection spec, "Tool selection lock"). -->
   <Button
     class="keep"
-    tip={{ label: "Tool selection lock", key: KEYS.keepTool, detail: state.keepTool ? "On: a tool stays until you pick another" : "Off: back to Select after each object. Pen, highlighter and eraser always stay" }}
+    tip={{ label: "Tool selection lock", key: KEYS.keepTool, detail: state.keepTool ? "On: a tool stays until you pick another" : "Off: back to Select after each object. Pen, highlighter, eraser and laser pointer always stay" }}
     icon={state.keepTool ? "lock" : "unlock"}
     iconSize={18}
     aria-pressed={state.keepTool}

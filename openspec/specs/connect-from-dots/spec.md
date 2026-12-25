@@ -166,3 +166,23 @@ Polygon chosen for the end of an arrow drawn from a connect dot SHALL add a pent
 #### Scenario: Pick the polygon at the end
 - **WHEN** the user drags an arrow from a rectangle's connect dot to an empty place and chooses Polygon
 - **THEN** a pentagon as large as the rectangle is there, and the arrow sticks to it
+
+### Requirement: Connect dots of a shape at an angle
+The connect dots of a shape at an angle SHALL be outside its turned sides. The copy a click adds SHALL have the same angle and lie in the
+direction of the dot, and so SHALL Same again at the end of an arrow have the angle. Anything else picked there SHALL be upright.
+
+#### Scenario: A copy of a shape at an angle
+- **WHEN** a rectangle lies at 30° and the user clicks the connect dot at its right side
+- **THEN** a rectangle at 30° is added further along that direction, with an arrow between the sides that face each other
+
+#### Scenario: Another shape after one at an angle
+- **WHEN** the user drags an arrow from a connect dot of a rectangle at 90° to the empty board and picks the ellipse
+- **THEN** the ellipse is upright
+
+### Requirement: Dots of an arc
+The dots of an arc SHALL be at the sides of its box, and an arrow drawn from one SHALL start at the nearest place of what is
+drawn of the arc.
+
+#### Scenario: An arrow from the open side
+- **WHEN** the user drags an arrow from the lower dot of an arc that is open at the bottom
+- **THEN** the arrow starts at an end of the arc

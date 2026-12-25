@@ -37,6 +37,8 @@ export interface KeyCommands {
   insertDiagram(): void;
   toggleGrid(): void;
   toggleKeepTool(): void;
+  /** Switches the laser pointer on or off in Zen Mode; false while the board is not only looked at that way. */
+  toggleLaser(): boolean;
   /** Opens the one selected object, as a double-click does. */
   openSelected(): false | void;
   /** Makes Select the active tool; false when it is that already. */
@@ -49,6 +51,8 @@ export interface KeyCommands {
   endOffer(): void;
   /** Ends cropping; false when nothing was being cropped. */
   endCrop(): boolean;
+  /** Closes the search with its present hit selected; false when none is open. */
+  endSearch(): boolean;
   /** Moves the selection by (dx, dy), as a part of the run that `endNudge` ends; false when nothing can move. */
   nudge(dx: number, dy: number): false | void;
   endNudge(): void;
@@ -60,7 +64,8 @@ export interface KeyboardContext {
   /** The active tool, which is told of Alt. */
   tool(): Tool;
   dragging(): boolean;
-  /** Whether the board is only looked at, so that no key does anything to it but Space, which pans. */
+  /** Whether the board is only looked at, so that no key does anything to it but Space, which pans,
+   * and in Zen Mode the laser pointer's, which changes nothing on the board. */
   viewOnly(): boolean;
   /** Shift, Ctrl or Command was pressed or released: which are held now. */
   heldChanged(held: Held): void;
@@ -146,6 +151,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     note: () => board.setTool("note"),
     frame: () => board.setTool("frame"),
     eraser: () => board.setTool("eraser"),
+    laser: () => board.setTool("laser"),
     diagram: () => board.insertDiagram(),
     keepTool: () => board.toggleKeepTool(),
     edit: (e) => (e.shiftKey ? false : board.endCrop() ? undefined : open(e)),
@@ -153,7 +159,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     // is open on the page, such as a menu, a field or Zen Mode, had the key before.
     leave: (e) => {
       if (e.defaultPrevented) return false;
-      if (board.endCrop()) return;
+      if (board.endCrop() || board.endSearch()) return;
       if (board.offering()) board.endOffer();
       else if (board.selected()) board.selectOutwards();
       else if (!board.backToSelect()) board.nothingToEnd();
@@ -219,7 +225,10 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
       }
       return;
     }
-    if (context.viewOnly()) return;
+    if (context.viewOnly()) {
+      if (!e.repeat && !context.dragging() && keyOf(e, "board") === "laser" && board.toggleLaser()) e.preventDefault();
+      return;
+    }
     // Held down, Enter acts once, or it would open again what it just ended.
     if (e.key === "Enter" && e.repeat) return;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;

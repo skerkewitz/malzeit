@@ -83,4 +83,5 @@ export const image = turnable<ImageObject>({
   opens: false,
   name: () => kindName("image"),
   words: () => "",
+  reads: ({ name = "", description = "" }) => [{ place: "name", text: name }, { place: "description", text: description }],
 });

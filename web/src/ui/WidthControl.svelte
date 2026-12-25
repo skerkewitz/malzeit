@@ -1,12 +1,14 @@
 <script lang="ts">
   // The width of lines and shapes (drawing-style spec, "Line widths"): a track with the ten stops
   // of WIDTH_STOPS, thin on the left and thick on the right, and a field for the exact width. A
-  // click or a drag picks the nearest stop, with Shift any width in steps of 0.1; the wheel and
-  // the arrow keys go a stop at a time, with Shift 0.1. While the track is dragged the objects
+  // click or a drag picks the nearest stop, and the wheel and the arrow keys go a stop at a time. As for
+  // every step (keyboard-shortcuts spec, "Shift and Ctrl change a step"), Shift makes it larger, two stops,
+  // which is about twice the width, and Ctrl goes by 0.1 without the stops. While the track is dragged the objects
   // show the width (`onpreview`); the drag, a burst of the wheel or keys, or a typed width is one
   // change (`onwidth`).
-  import { MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS } from "../engine";
+  import { heldBy, MAX_WIDTH, MIN_WIDTH, NONE_HELD, WIDTH_STOPS, type Held } from "../engine";
   import { keepFocus } from "./keepFocus";
+  import { keyLabel } from "./keys";
   import { tooltip } from "./tooltip.svelte";
   import { numberField } from "./typedField";
 
@@ -47,20 +49,30 @@
     return (i - 1 + Math.log(w / a) / Math.log(b / a)) / LAST;
   }
 
-  /** The width at `p` on the track: the nearest stop, or with `free` the width there. */
-  function widthAt(p: number, free: boolean): number {
+  /** The width at `p` on the track: the nearest stop, with Shift the nearest of every second one and the
+   * last, or with Ctrl the width there. */
+  function widthAt(p: number, held: Held): number {
     const x = Math.min(1, Math.max(0, p)) * LAST;
-    if (!free) return WIDTH_STOPS[Math.round(x)];
+    if (!held.ctrl) {
+      const stops = WIDTH_STOPS.map((_, i) => i).filter((i) => !held.shift || i % 2 === 0 || i === LAST);
+      return WIDTH_STOPS[stops.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a))];
+    }
     const i = Math.min(LAST - 1, Math.floor(x));
     const [a, b] = [WIDTH_STOPS[i], WIDTH_STOPS[i + 1]];
     return clamp(a * Math.pow(b / a, x - i));
   }
 
-  /** The next width from `w` towards `dir`: the next stop, or with `fine` 0.1 further. */
-  function step(w: number, dir: 1 | -1, fine: boolean): number {
-    if (fine) return clamp(w + dir * 0.1);
+  /** The next stop from `w` towards `dir`. */
+  function nextStop(w: number, dir: 1 | -1): number {
     const next = dir > 0 ? WIDTH_STOPS.find((s) => s > w + 1e-9) : [...WIDTH_STOPS].reverse().find((s) => s < w - 1e-9);
     return next ?? (dir > 0 ? WIDTH_STOPS[LAST] : WIDTH_STOPS[0]);
+  }
+
+  /** The width one step from `w` towards `dir`: the next stop, with Shift the one after it, or with Ctrl 0.1 further. */
+  function step(w: number, dir: 1 | -1, held: Held): number {
+    if (held.ctrl) return clamp(w + dir * 0.1);
+    const next = nextStop(w, dir);
+    return held.shift ? nextStop(next, dir) : next;
   }
 
   function show(w: number): void {
@@ -104,17 +116,17 @@
   function move(e: PointerEvent): void {
     if (!dragging) return;
     at = pointAt(e);
-    show(widthAt(at, e.shiftKey));
+    show(widthAt(at, heldBy(e)));
   }
 
-  /** Shift takes effect in a drag without a move of the pointer, as on the board. */
-  function shiftKey(e: KeyboardEvent): void {
-    if (dragging && e.key === "Shift") show(widthAt(at, e.shiftKey));
+  /** Shift and Ctrl take effect in a drag without a move of the pointer, as on the board. */
+  function heldKey(e: KeyboardEvent): void {
+    if (dragging && (e.key === "Shift" || e.key === "Control" || e.key === "Meta")) show(widthAt(at, heldBy(e)));
   }
 
   /** The window lost the focus, and will not hear a key come up. */
   function left(): void {
-    if (dragging) show(widthAt(at, false));
+    if (dragging) show(widthAt(at, NONE_HELD));
   }
 
   function up(): void {
@@ -129,7 +141,14 @@
     e.preventDefault();
     e.stopPropagation();
     if (d === 0) return;
-    nudge(step(shown ?? 3, d < 0 ? 1 : -1, e.shiftKey));
+    nudge(step(shown ?? 3, d < 0 ? 1 : -1, heldBy(e)));
+  }
+
+  /** Beside the track the wheel is the page's, but with Ctrl it would zoom it, a finger's width off the track. */
+  function wheelBeside(e: WheelEvent): void {
+    if (!heldBy(e).ctrl) return;
+    e.preventDefault();
+    e.stopPropagation();
   }
 
   function key(e: KeyboardEvent): void {
@@ -137,7 +156,7 @@
     if (dir === 0) return;
     e.preventDefault();
     e.stopPropagation();
-    nudge(step(shown ?? 3, dir, e.shiftKey));
+    nudge(step(shown ?? 3, dir, heldBy(e)));
   }
 
   /** A width typed into the field, kept between the limits, after what the track still shows. */
@@ -152,9 +171,9 @@
   });
 </script>
 
-<svelte:window onkeydowncapture={shiftKey} onkeyupcapture={shiftKey} onblur={left} />
+<svelte:window onkeydowncapture={heldKey} onkeyupcapture={heldKey} onblur={left} />
 
-<div class="width">
+<div class="width" onwheel={wheelBeside}>
   <div
     bind:this={track}
     class="track"
@@ -165,7 +184,7 @@
     aria-valuemax={MAX_WIDTH}
     aria-valuenow={shown ?? undefined}
     aria-valuetext={shown === null ? "Mixed" : String(shown)}
-    {@attach tooltip(() => ({ label: "Width", detail: "Shift for steps of 0.1" }))}
+    {@attach tooltip(() => ({ label: "Width", detail: `${keyLabel("Shift")} for two stops at a time, ${keyLabel("Ctrl")} for steps of 0.1` }))}
     onmousedown={keepFocus}
     onpointerdown={down}
     onpointermove={move}

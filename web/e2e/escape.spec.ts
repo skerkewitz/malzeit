@@ -4,6 +4,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { FORMAT_VERSION } from "../src/engine/format";
 import { type Board, expect, test } from "./fixtures";
+import { find, panel } from "./find";
 import { backOnBoard, pressUntilBack } from "./escapes";
 import { pastePicture } from "./pictures";
 import { drawn, sourceEditor, sourceText } from "./sources";
@@ -75,6 +76,7 @@ const STATES: [name: string, begin: (board: Board) => Promise<unknown>, shows: (
   // Tools
   ["Lasso", (b) => b.press("s"), tool("Lasso")],
   ["Pen", (b) => b.press("p"), tool("Pen")],
+  ["Highlighter", (b) => b.press("h"), tool("Highlighter")],
   ["Shape", (b) => b.press("r"), tool("Shape")],
   ["Line", (b) => b.press("l"), tool("Connector")],
   ["Arrow", (b) => b.press("a"), tool("Connector")],
@@ -82,8 +84,11 @@ const STATES: [name: string, begin: (board: Board) => Promise<unknown>, shows: (
   ["Note", (b) => b.press("n"), tool("Note")],
   ["Frame", (b) => b.press("f"), tool("Frame")],
   ["Eraser", (b) => b.press("e"), tool("Eraser")],
+  ["Laser pointer", (b) => b.press("k"), tool("Laser pointer")],
   // Unfinished
   ["a stroke being drawn", (b) => b.press("p").then(() => drag(b, [200, 200], [300, 220])), hint("give up")],
+  ["a mark being drawn", (b) => b.press("h").then(() => drag(b, [200, 200], [300, 220])), hint("give up")],
+  ["a trail of the laser pointer", (b) => b.press("k").then(() => drag(b, [200, 200], [300, 220])), hint("give up")],
   ["a drag of an object", (b) => select(b, "box").then(() => drag(b, [140, 365], [200, 420])), hint("give up")],
   ["a turn by the rotate handle", (b) => drag(b, [800, 136], [860, 200]), hint("steps of 15°"), image],
   ["a drag on the overview map", (b) => b.press("w").then(async () => { const at = (await b.overviewMap().boundingBox())!; await drag(b, [at.x + 30, at.y + 30], [at.x + 60, at.y + 50]); }), hint("give up")],
@@ -125,8 +130,11 @@ const STATES: [name: string, begin: (board: Board) => Promise<unknown>, shows: (
   ["an image rotated right", (b) => expectAngle(b, 90), quickBar, (b) => image(b).then(() => b.press("Shift+R"))],
   ["an image rotated left", (b) => expectAngle(b, 270), quickBar, (b) => image(b).then(() => b.press("Shift+L"))],
   ["one object of a group", (b) => select(b, "one").then(() => b.page.mouse.dblclick(...ON.one)), quickBar],
+  ["the search with a hit", (b) => find(b, "Lunch"), panel],
+  ["the search without a hit, with the pen", (b) => b.press("p").then(() => find(b, "nowhere")), panel],
   ["the overview map, with the pen", (b) => b.press("w").then(() => b.press("p")), (p) => p.getByRole("img", { name: "Overview map" })],
   ["Zen Mode", (b) => b.press("p").then(() => zen(b)), leaveZen],
+  ["the laser pointer in Zen Mode", (b) => b.press("p").then(() => zen(b)).then(() => b.press("k")), leaveZen],
 ];
 
 for (const keepTool of [true, false]) {

@@ -54,7 +54,7 @@ function outcomes(press: (e: KeyboardEvent) => string | null): Record<string, st
 
 it.each([true, false])("the keys of the board, with something selected: %s", (selected) => {
   let done: string[] = [];
-  const answers: Record<string, unknown> = { selected, locked: false, offering: false, endCrop: false, giveUpDrag: false, endNudge: undefined };
+  const answers: Record<string, unknown> = { selected, locked: false, offering: false, endCrop: false, endSearch: false, giveUpDrag: false, endNudge: undefined };
   const board = new Proxy({} as KeyboardContext["board"], {
     get: (_, name: string) => (...args: unknown[]) => {
       if (name in answers) return answers[name];
@@ -81,4 +81,18 @@ it("the keys of writing", () => {
 
 it("the keys of styles", () => {
   expect(outcomes(styleKey)).toMatchSnapshot();
+});
+
+it("K alone reaches a board that is only looked at, where the laser pointer changes nothing", () => {
+  const done: string[] = [];
+  const board = new Proxy({} as KeyboardContext["board"], { get: (_, name: string) => () => (name === "giveUpDrag" ? false : done.push(name) > 0) });
+  let dragging = false;
+  const nothing = () => {};
+  createKeyboard({ tool: () => ({}) as ReturnType<KeyboardContext["tool"]>, dragging: () => dragging, viewOnly: () => true, heldChanged: nothing, cursorChanged: nothing, board });
+  for (const [, e] of presses()) for (const l of listeners) l(e);
+  expect(new Set(done)).toEqual(new Set(["toggleLaser"]));
+  done.length = 0;
+  dragging = true;
+  for (const [, e] of presses()) for (const l of listeners) l(e);
+  expect(done).toEqual([]);
 });

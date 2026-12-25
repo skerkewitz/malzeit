@@ -50,6 +50,8 @@ test("The items and their keys: clipboard, editing, arranging, Export… and Del
     "Duplicate Ctrl+D",
     "Copy style Ctrl+Shift+C",
     "Edit text Enter",
+    "Rotate right Shift+R",
+    "Rotate left Shift+L",
     "Bring to front PgUp",
     "Bring forward Shift+PgUp",
     "Send backward Shift+PgDn",

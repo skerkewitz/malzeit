@@ -10,7 +10,7 @@ about 95% of the time.
 ```
 +--------------------------------------------------------------+-----------+
 | [=] Board name          [ tools with their keys ]            | Inspector |
-|                         [ the tool option bar ]              |  people,  |
+| [ search panel ]        [ the tool option bar ]              |  people,  |
 |                   +---------------------+                    |  Share    |
 |                   | quick bar           |                    |-----------|
 |                   +---------------------+                    |  style    |
@@ -39,7 +39,7 @@ the keys that are held, and "move" only where the whole object moves; the handle
 **Place a control by how often it is used.** What is used all the time is closest to the work:
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
 sits at the edge: Zen Mode, zoom, the whole board, the selection and undo at the bottom left, the inspector on the right. What is used a
-few times a session goes into the menu at the top left: open, save, export, a legend, a new board or room, and
+few times a session goes into the menu at the top left: open, save, export, find, a legend, a new board or room, and
 the help on what shapes mean. The switch for the key hints is there too.
 The version is the menu's last item, with the longer one on the server's page `/info`.
 
@@ -58,7 +58,7 @@ only wants a box has to deal with what that takes (ADR-6J3TZBBB):
   exact value in the inspector.
 
 **Back to Select, unless the tool selection lock is on.** After one object the next step is mostly to move or change
-it, so a tool goes back to Select with the new object selected. The pen, the highlighter and the eraser stay. The lock is
+it, so a tool goes back to Select with the new object selected. The pen, the highlighter, the eraser and the laser pointer stay. The lock is
 for several objects in a row. It stands first in the toolbar, apart from the tools, because it is about
 all of them (ADR-6HZZWB72).
 
@@ -75,11 +75,11 @@ pen's tool option bar.
 
 **Shapes by what they mean, then the plain ones.** Wherever a shape is chosen, the seven with a meaning
 come first, under "What happens" and "What exists", then the plain shapes, and last, under "More shapes", the further
-ones of a flowchart and the polygon. The headings teach the
+ones of a flowchart, the polygon and the arc. The headings teach the
 difference while people pick. The tool option bar and the quick bar's menu write the names out; the inspector and
 the menu at an arrow's end have icons with tooltips, because they have less room. The tooltip of a shape with a meaning says in a sentence
 what it stands for, the same sentence as in the help and in a legend. That of a further shape says what it often
-means in a flowchart, which the board does not hold it to, and that of the polygon how it is drawn.
+means in a flowchart, which the board does not hold it to, that of the polygon how it is drawn, and that of the arc what a fill makes of it.
 
 The words in the tool option bar of the connector tool are the one part that is about an object already drawn: a click
 puts a word on the arrow drawn last. They are there only while the tool selection lock is on; without it the new arrow is
@@ -131,6 +131,11 @@ worth reading when it appears. A held key looks pressed and its words are underl
 reads a key brings its words along (ADR-6J149YDE), so such a key is not listed anywhere else. The line lies below all controls and takes
 no press. Key hints in the menu switches it off, which people do once they know the keys.
 
+**Shift is the larger step, Ctrl leaves the stops.** Wherever a key, the wheel or a drag on a control changes a value in steps, Shift takes
+a larger step and never a finer one: ten steps in a number field and in the colour picker, 10 units for the arrow keys on the board, two stops in the
+width control. A control with fixed stops gives the values between them with Ctrl, which places freely on the board too, and its tooltip
+names the key (ADR-6J3YG1G5). A new control with steps follows this, and Ctrl with the wheel over it must not zoom the page.
+
 **Enter opens, Escape goes back to the object.** Enter does what a double-click does on the one selected object, and every control that opens
 the same shows the key. Escape ends writing, cropping and the editors of diagrams with the object selected; a press on the board ends them and does what it always
 does (ADR-6J38DJX5).
@@ -154,11 +159,17 @@ open until the same switches it off, like the inspector, so Escape leaves it alo
 changed. The pointer says which it will be, a hand on the rectangle and a finger beside it. `1` and `2`, with their buttons, show the whole board and the selection, also without the map
 (ADR-6J3WQSQ7).
 
+**The search shows hits without touching them.** Ctrl+F opens a small panel below the menu, where the browser's own search would be of no use on a drawing. It has no button in the
+toolbar, since it is used now and then and its key is known from everywhere. The hits have orange lines around them, a colour that the selection does not use, and nothing is selected while one steps through them, so no
+quick bar covers the text and the others in the room see nothing of it. The view stays wherever it can. Escape selects the present hit, so the next key can work on it
+(ADR-6J43QH7Q).
+
 **Zen Mode leaves only the board.** For showing a board in a call, `Z` or the button in the bottom left corner takes every control away and
 makes the board read-only for this person (ADR-6J3F3EKB). The button that leaves it is at the same place, so a second click undoes the first. It is faint, so
 that it does not disturb what is shown, and says "Leave Zen Mode" with its key once the pointer or the keyboard focus is on it. That stands in the place
 of a tooltip, as Zen Mode shows no tooltips and no key hints. Notices and the message that the connection is lost still show. A new control does not
 show in Zen Mode, and what it has open ends before Zen Mode begins. A key that only moves the view, such as `1`, works there, as the wheel and Space do.
+The laser pointer works there with its key too, as its trail is not on the board, and the mouse pointer alone says that it is on (ADR-6J41JTXY).
 
 **Typing ends the same way everywhere.** What was typed goes to the object it was typed for, also when the next press is on
 another one. Enter takes it, and Escape leaves the field: a text is kept, a number dropped (ADR-6J34TPM6). Then the keys are the
@@ -190,7 +201,8 @@ go on drawing while it shows, so it stands below the toolbar and the tool option
 minutes, so unlike a notice it goes back as soon as it can. Presses go through it to the board, and a notice gives way to it. What opens from a button for a moment, such as a menu, may lie over
 anything. The
 overview map stays in its corner, and the others keep clear of it: the hint bar goes above it where the two would touch, the quick bar goes to its left, a popover above it. The map
-itself goes above the bottom bar where there is no room beside it, and where there is none at all it does not show, and its button says so. A new bar over the board reports its place with `takesPlace` (`overBoard.svelte.ts`), and one more control at the top
+itself goes above the bottom bar where there is no room beside it, and where there is none at all it does not show, and its button says so. The
+search panel goes below the tool option bar where that reaches it, and a quick bar or popover at the selection goes below the panel. A new bar over the board reports its place with `takesPlace` (`overBoard.svelte.ts`), and one more control at the top
 goes into `topPlace` (`placement.ts`).
 
 **Keep the frame quiet.** The board is a light neutral grey and is the page: grey sets it apart from
@@ -278,7 +290,7 @@ Delete and Edit source have. Actions on the board rather than on a selection, su
 Select all, stay out of it.
 
 **Rotating is done at the object.** The rotate handle stands above the selection border and turns with it, and the angle shows beside it
-only during the drag. The quick bar keeps clear of it as of the connect dots. Turns by 90° are in More, and the exact angle is only in the inspector, below
+only during the drag. On a shape it is beyond the upper connect dot. The quick bar keeps clear of it as of the connect dots. Turns by 90° are in More, and the exact angle is only in the inspector, below
 the size.
 
 **Pasting a style can show first what it would change.** Paste parts of style… opens a list beside the

@@ -1,6 +1,6 @@
 // Which colours, widths and shape controls the quick bar and the inspector offer, and which of
 // them look selected (drawing-style, sticky-notes, shape-tools, shape-text and quick-bar specs).
-import { canLackOutline, connectorTextSize, cornersOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, keepsRatio, meaningOf, outlineOf, wrapsCode, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit } from "../engine";
+import { canLackOutline, connectorTextSize, cornersOf, endOf, endsOf, isArcLine, showsEnds, startOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, keepsRatio, meaningOf, outlineOf, wrapsCode, type BoardObject, type DashStyle, type EngineState, type HeadShape, type LineEnds, type OutlineStyle, type Route, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit } from "../engine";
 import { SYSTEM_FONT, type FontChoice } from "./styleLists";
 
 /** What the connector controls show; null for a value the connectors do not share. */
@@ -55,6 +55,9 @@ export interface ShapeChoice {
   /** The colour of the texts in the shapes, "outline" for that of the outline, null when they differ; no
    * entry when no shape has a text. */
   textColor: { value: string | null } | null;
+  /** The angles of the arcs and, while one is filled, the hole in those that are, each null where they differ; for
+   * arcs on the board only. */
+  arc: { start: number | null; end: number | null; hole: { share: number | null } | null } | null;
   /** The rectangles' corners, top left first and clockwise, each null where they differ; for
    * rectangles on the board only. */
   corners: (number | null)[] | null;
@@ -85,6 +88,8 @@ export interface StyleChoice {
   /** Whether a width is offered: something it is for has one. */
   widths: boolean;
   width: number | null;
+  /** The ends of the arcs and connectors that show one, null when they differ; no entry without any. */
+  ends: { value: LineEnds | null } | null;
   /** The size the texts and the texts of connectors share, null when they differ; no entry without
    * either. */
   texts: { size: number | null } | null;
@@ -104,7 +109,7 @@ export interface StyleChoice {
   onlyShapes: boolean;
 }
 
-const NOTHING: StyleChoice = { kind: null, color: null, markdown: null, font: null, wrapCode: null, highlights: false, colors: false, widths: false, width: null, texts: null, textWidth: null, shape: null, onlyShapes: false, connector: null, lines: false, keepRatio: null, onlyConnectors: false };
+const NOTHING: StyleChoice = { kind: null, color: null, markdown: null, font: null, wrapCode: null, highlights: false, colors: false, widths: false, width: null, ends: null, texts: null, textWidth: null, shape: null, onlyShapes: false, connector: null, lines: false, keepRatio: null, onlyConnectors: false };
 
 /** The value every item has, or null. */
 function shared<T>(values: T[]): T | null {
@@ -117,6 +122,8 @@ function shapesChoice(shapes: ShapeObject[], sizes: number[]): ShapeChoice | nul
   if (shapes.length === 0) return null;
   const written = shapes.filter((s) => s.text);
   const rects = shapes.filter((s) => s.shape === "rect");
+  const arcs = shapes.filter((s) => s.shape === "arc");
+  const holed = arcs.filter((s) => !isArcLine(s));
   return {
     kind: shared(shapes.map(entryOf)),
     fill: shared(shapes.map((s) => s.fill ?? "none")),
@@ -125,6 +132,7 @@ function shapesChoice(shapes: ShapeObject[], sizes: number[]): ShapeChoice | nul
     textSize: shared([...shapes.map((s) => s.textSize ?? DEFAULT_TEXT_SIZE), ...sizes]),
     text: { fit: shared(shapes.map((s) => s.fit ?? "shrink")), align: shared(shapes.map((s) => s.textAlign ?? "center")) },
     textColor: written.length ? { value: shared(written.map((s) => s.textColor ?? "outline")) } : null,
+    arc: arcs.length ? { start: shared(arcs.map(startOf)), end: shared(arcs.map(endOf)), hole: holed.length ? { share: shared(holed.map((s) => s.hole ?? 0)) } : null } : null,
     corners: rects.length ? [0, 1, 2, 3].map((i) => shared(rects.map((r) => cornersOf(r)[i]))) : null,
     cornersMean: rects.some((r) => meaningOf(r) !== null),
     onlyRects: rects.length === shapes.length,
@@ -157,6 +165,7 @@ export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefi
   // The colour and the width of an outline say nothing where there is none; the objects keep them.
   const lined = styled.filter((o) => o.type !== "shape" || outlineOf(o) !== "none");
   const wide = lined.flatMap((o) => ("width" in o ? [o.width] : []));
+  const ended = objects.filter(showsEnds);
   const texts = objects.flatMap((o) => (o.type === "text" ? [o.size] : o.type === "connector" ? [connectorTextSize(o)] : []));
   const textWidths = objects.flatMap((o) => (o.type === "text" ? [o.w ?? ("auto" as const)] : []));
   const marked = objects.flatMap((o) => (o.type === "note" || o.type === "text" || o.type === "shape" || o.type === "connector" ? [!!o.markdown] : []));
@@ -172,6 +181,7 @@ export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefi
     colors: kind === "note" || (kind === "line" && lined.length > 0),
     widths: kind === "line" && wide.length > 0,
     width: kind === "line" ? shared(wide) : null,
+    ends: ended.length ? { value: shared(ended.map(endsOf)) } : null,
     texts: texts.length ? { size: shared(texts) } : null,
     textWidth: textWidths.length ? { value: shared(textWidths) } : null,
     markdown: marked.length ? { on: shared(marked) } : null,
@@ -192,15 +202,16 @@ export function barStyle(objects: BoardObject[]): StyleChoice {
 /** For new objects of the active tool: its line colour and width, the note colour for the note
  * tool, nothing for the tools that draw no styled objects; the size of their text; for the shape tool
  * also its kind, fill and outline. */
-export function toolStyle(state: Pick<EngineState, "tool" | "font" | "color" | "width" | "highlightColor" | "highlightWidth" | "textSize" | "shapeTextSize" | "connectorTextSize" | "noteColor" | "noteMarkdown" | "textMarkdown" | "fill" | "outline" | "shapeKind" | "connector">): StyleChoice {
+export function toolStyle(state: Pick<EngineState, "tool" | "font" | "color" | "width" | "highlightColor" | "highlightWidth" | "textSize" | "shapeTextSize" | "connectorTextSize" | "noteColor" | "noteMarkdown" | "textMarkdown" | "fill" | "outline" | "ends" | "shapeKind" | "connector">): StyleChoice {
   if (state.tool === "note") return { ...NOTHING, kind: "note", colors: true, color: state.noteColor, markdown: { on: state.noteMarkdown }, font: { value: state.font } };
   if (!STYLED_TOOLS.has(state.tool)) return NOTHING;
   if (state.tool === "highlighter") return { ...NOTHING, kind: "line", highlights: true, color: state.highlightColor, colors: true, widths: true, width: state.highlightWidth, lines: true };
   // Without a fill a new shape has an outline, whatever was picked last (newFormIn).
   const outline = state.outline === "none" && state.fill === null ? "solid" : state.outline;
   const lined = state.tool !== "shape" || outline !== "none";
-  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline, canLackOutline: state.fill !== null, textSize: state.shapeTextSize, text: null, textColor: null, corners: null, cornersMean: false, onlyRects: false } : null;
+  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline, canLackOutline: state.fill !== null, textSize: state.shapeTextSize, text: null, textColor: null, arc: null, corners: null, cornersMean: false, onlyRects: false } : null;
   const connector = state.tool === "line" || state.tool === "arrow" ? { ...state.connector } : null;
   const text = state.tool === "text";
-  return { ...NOTHING, kind: "line", color: state.color, colors: lined, widths: !text && lined, width: text || !lined ? null : state.width, texts: text ? { size: state.textSize } : connector ? { size: state.connectorTextSize } : null, markdown: text || shape || connector ? { on: state.textMarkdown } : null, font: text || shape || connector ? { value: state.font } : null, shape, onlyShapes: shape !== null, connector, lines: connector !== null || state.tool === "pen", onlyConnectors: connector !== null };
+  const ended = connector ? connector.dash !== "dotted" && (connector.startHead === "none" || connector.endHead === "none") : shape?.kind === "arc" && state.fill === null && outline !== "dotted";
+  return { ...NOTHING, kind: "line", color: state.color, colors: lined, widths: !text && lined, width: text || !lined ? null : state.width, ends: ended ? { value: state.ends } : null, texts: text ? { size: state.textSize } : connector ? { size: state.connectorTextSize } : null, markdown: text || shape || connector ? { on: state.textMarkdown } : null, font: text || shape || connector ? { value: state.font } : null, shape, onlyShapes: shape !== null, connector, lines: connector !== null || state.tool === "pen", onlyConnectors: connector !== null };
 }

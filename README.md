@@ -6,12 +6,12 @@ board with colleagues so that everyone draws on it at the same time. It runs on 
 server your team shares, with nothing but Python 3 and contacts no service outside, unless you turn on
 [short links](#short-links-for-a-demo).
 
-**State:** prototype. You can draw with a pen, mark text and pictures with a highlighter, draw lines, arrows, text and six plain shapes (rectangle,
+**State:** prototype. You can draw with a pen, mark text and pictures with a highlighter, point things out with a laser pointer, draw lines, arrows, text and six plain shapes (rectangle,
 ellipse, diamond, rounded box, cylinder, cloud), eight further flowchart shapes such as hexagon, parallelogram and
 trapezoid, seven shapes that say what they stand for (start / end, step,
-decision, person, system, data store, document), polygons with corners you click, squares and circles that keep their proportions,
+decision, person, system, data store, document), polygons with corners you click, arcs, rings and pie pieces, squares and circles that keep their proportions,
 with a fill, a dashed or dotted outline or none, rounded corners of any radius on rectangles, and text inside,
-let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with nine kinds of head and a solid, dashed or dotted line, bend them through as many control points as needed and write on them, select, move, resize, copy
+let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with nine kinds of head and a solid, dashed or dotted line, with round or flat ends, bend them through as many control points as needed and write on them, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
 contains and what the second will add, `docs/ui-philosophy.md` how its controls are arranged.
@@ -54,12 +54,12 @@ server listen there alone and print it
 
 How to use it: pick a tool in the toolbar at the top, or with the key its button shows, and
 drag with the left mouse button. After one object, malzeit goes back to Select with the
-new object selected; the pen, the highlighter and the eraser stay active. The tool selection lock at the start of the toolbar, or `Q`, keeps every
+new object selected; the pen, the highlighter, the eraser and the laser pointer stay active. The tool selection lock at the start of the toolbar, or `Q`, keeps every
 tool active until you pick another, for several objects in a row; the browser remembers it. While the pen, the highlighter, the
 shape tool or the connector tool is active, the tool option bar below the toolbar shows its choices: six
 colours and a button for all others, the width and the recognition switch for the pen, the highlighter's own colours and width, the shapes, with a meaning and plain, and Line, Arrow
 and the three routes for connectors, with the tool selection lock on also seven words to put on the arrow just drawn. The menu at the
-top left opens, saves and exports boards, inserts a legend, explains what shapes mean, lists the keyboard shortcuts, starts a new one, switches the key hints and shows malzeit's version, next to the board's name; zoom,
+top left opens, saves and exports boards, finds text on the board, inserts a legend, explains what shapes mean, lists the keyboard shortcuts, starts a new one, switches the key hints and shows malzeit's version, next to the board's name; zoom,
 the overview map, undo and the switches for grid and snapping are at the bottom left, beside the button for Zen Mode, and the inspector on the right shows everything about the
 selection.
 
@@ -77,7 +77,8 @@ Select active and nothing selected. In a room the last press stops following a p
 
 To show a board in a call, press `Z` or click the button at the far bottom left. Zen Mode hides all controls and leaves only the board, over
 the whole window: any drag pans, the wheel zooms, `1` shows the whole board, Ctrl+click opens a link, and nothing you do changes the board. Escape, `Z` or the faint button at
-the bottom left brings the controls back. In a room only your own page changes, and the others go on drawing. Zen Mode is not full screen, which is the browser's F11.
+the bottom left brings the controls back. In a room only your own page changes, and the others go on drawing.
+`K` lets you point there with the laser pointer, and `K` again or Escape goes back to moving the board. Zen Mode is not full screen, which is the browser's F11.
 
 | Key | Tool | What a drag does |
 |---|---|---|
@@ -86,12 +87,13 @@ the bottom left brings the controls back. In a room only your own page changes, 
 | `P` | Pen | Draws a freehand stroke; a click draws a dot |
 | `H` | Highlighter | Draws a broad mark that mixes with what is below it as ink does: dark text stays readable, white takes the colour, and on a dark fill it is hardly seen. With Shift it is straight, in steps of 45°. Its colour and width are kept apart from the pen's, and it never becomes a shape ([ADR-6J3XA533](docs/adr/6J3XA533-the-highlighter-s-strokes-are-pen-strokes-with-a.md)) |
 | `L` | Connector, Line | Draws a connector without heads; with Shift in steps of 45°. An end drawn on a shape, note, text, image or diagram sticks to it, and one drawn to the edge or the name of a frame to the frame; what an end will stick to is highlighted, for the start already before you press. Line or Arrow and the route are in the tool option bar; heads and line style are in the inspector and the quick bar. Choosing Line or Arrow sets the heads again |
-| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool option bar chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, Square or Circle, which draw equal sides without Shift, one of eight further shapes for flowcharts, or Polygon, whose corners you click one by one; `R` keeps the last one |
+| `R` | Shape | Draws the chosen shape in the box from corner to corner; with Shift in a square box. The tool option bar chooses a shape by its meaning, such as Step or Decision, one of six plain shapes, Square or Circle, which draw equal sides without Shift, one of eight further shapes for flowcharts, Polygon, whose corners you click one by one, or Arc; `R` keeps the last one |
 | `O` | Shape | Chooses the ellipse and draws it as `R` does; with Shift a circle |
 | `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do. Word in the quick bar puts a word on it, such as "calls" or "reads", and Enter opens it for a word of your own. With the tool selection lock on, the words for an arrow between two objects are in the tool option bar. An arrow starts at whoever acts: "Service reads Database" points to the database |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note. New notes read Markdown: while writing, Ctrl+B and Ctrl+I mark the selection bold or italic, and Enter in a list starts the next item |
 | `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline, or at its text when it has no outline. What a click would remove is faint while the pointer is on it |
+| `K` | Laser pointer | Draws a trail to circle or underline something while you explain it. It fades by itself, about a second after you let go, and is never on the board: not saved, exported or undone. In a room everyone sees it in your colour; alone it is red ([ADR-6J41JTXY](docs/adr/6J41JTXY-the-laser-pointer-s-trail-is-presence-and-never-on.md)) |
 
 The switch at the end of the toolbar, also in the pen's tool option bar, turns shape recognition on and off; the browser remembers it. While
 it is on, a pen stroke that looks like a line, an arrow, a rectangle or an ellipse becomes that
@@ -122,6 +124,11 @@ the first corner, a double-click or Enter closes it. Backspace takes back the la
 Shift keeps a side in steps of 45°. A selected polygon has a handle on each corner to drag it and a small one in the middle of
 each side to add another; a double-click on a corner removes it. Its text goes where there is the most room between
 the sides. Polygon also turns a selected shape into one, so that you can move its corners.
+
+Arc, also under "More shapes", draws the line around a knob or a gauge. A selected arc has a handle at its start and one at its end;
+Shift moves them in steps of 15°. The inspector takes the exact angles, which count from the top, clockwise, and the same angle twice
+makes a full ring. With a fill an arc is a pie piece, and with a hole, in the inspector too, a ring segment. Its text stands in the middle
+of the whole ellipse. An arc without a fill, and a line or an arrow where it has no head, can end round or flat: Ends in the inspector.
 
 A rounded box is a rectangle that starts with a corner radius of 16. The radius of selected
 rectangles is in the quick bar as None, Small, Large and Pill, and in the inspector as one number
@@ -176,10 +183,12 @@ The inspector shows the position and size of the selection as X, Y, W and H, and
 corner in place, and with the lock on, W and H keep their ratio. X and Y count from the board's origin, or, with a light blue tint, from the
 corner of the frame that the selection is in. For one text, W is the width at which its lines wrap, and H scales it.
 
-An image can be rotated: drag the round handle above it, with Shift in steps of 15°, or press Shift+R and Shift+L, Rotate right and
-Rotate left in More, for 90°. The inspector shows its angle and takes an exact one. Several images turn as a whole, and
-pen strokes, lines and arrows selected with them turn along; with anything else in the selection there is nothing to rotate.
-At an angle an image is resized and cropped along its own sides, and W and H are the lengths of these. What sticks to it stays in its place on it.
+Images, shapes and texts can be rotated: drag the round handle above one, with Shift in steps of 15°, or press Shift+R and Shift+L, Rotate right and
+Rotate left in More, for 90°. The inspector shows its angle and takes an exact one. Several of them turn as a whole, and
+pen strokes, lines and arrows selected with them turn along; notes, diagrams and frames stay upright, so with one of these in the selection there is nothing to rotate.
+At an angle an object is resized along its own sides, and W and H are the lengths of these. The angles of an arc count from its own top. What sticks to it stays in its place on it.
+The text in a shape turns with it. While you write in a text or a shape at an angle, the words are upright, and they turn back afterwards. A label that runs
+upwards gets longer upwards, so it stays beside its table.
 
 A text is as wide as its longest line until it gets a width: drag the left or right side of a single
 selected text, or type the width in the inspector. Its lines then wrap there, at the same text size,
@@ -296,7 +305,7 @@ A quick bar appears above the selection, or below it when there is no room above
 colours and the width (a text size and a font for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
 Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
 Duplicate, Copy style and, once a style is copied, the two ways to paste it; Edit text for a shape, note or text (and for each of the three texts of a line or arrow), Edit source for a diagram
-(with Edit mind map or Convert to shapes where they apply) or Rename for a frame; Select connected, Group, Ungroup or Remove frame, Rotate right and Rotate left for images, the four steps in the
+(with Edit mind map or Convert to shapes where they apply) or Rename for a frame; Select connected, Group, Ungroup or Remove frame, Rotate right and Rotate left for images, shapes and texts, the four steps in the
 drawing order and Lock; Convert to Mermaid, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
 keep it open for its own objects while you select others. A dashed line shows what it belongs
@@ -460,6 +469,11 @@ the canvas and pinch with two to zoom; fingers never draw or select, so the mous
 picture of the whole board with the names of its frames and the view as a rectangle: click on it to go there, or drag the rectangle to move the view along.
 It follows changes of the board a moment later ([ADR-6J3WQSQ7](docs/adr/6J3WQSQ7-the-overview-map-is-drawn-late-and-only-its.md)). The three also have buttons beside the zoom, and the browser
 remembers whether the map is open.
+
+Ctrl+F or Find on the board in the menu searches the text on the board: notes, texts, shapes, connectors, the names of frames, the sources of
+diagrams, and the names and descriptions of images. Upper and lower case and accents make no difference, and text formatted with Markdown is found as it reads. Enter goes to
+the next hit and Shift+Enter to the one before, frame by frame and from the top left to the bottom right. The view moves only when a hit is not in sight
+or too small to read. Every hit has a line around it that nobody else sees. Escape closes the search and selects the hit you are at.
 
 On a phone or a tablet malzeit is for looking: the board fills the screen, with its name and the zoom, and
 nothing on it can be changed. Open a room's link there and type a screen name, and you see what the others draw

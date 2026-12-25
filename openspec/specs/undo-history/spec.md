@@ -303,3 +303,11 @@ went into.
 #### Scenario: Undo a run of arrow keys
 - **WHEN** the user presses the right arrow key five times and the down arrow key once, and at once Ctrl+Z
 - **THEN** the selection is back where it was, and Ctrl+Y moves it there again
+
+### Requirement: One change for the end of an arc
+Dragging an end of an arc, from pressing to releasing, SHALL be one change, with the ends of connectors that went along. So SHALL be typing
+an angle or a hole.
+
+#### Scenario: Undo an arc's end
+- **WHEN** the user drags the end of an arc in several moves and presses Ctrl+Z
+- **THEN** the arc has the angles from before the drag

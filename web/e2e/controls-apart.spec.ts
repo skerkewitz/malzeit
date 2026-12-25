@@ -229,9 +229,9 @@ roomTest("Collapsed in a room: the toolbar covers neither the name nor the peopl
 });
 
 /** A selected rectangle from `top` down, whose quick bar is where a notice usually shows, and then a notice. */
-async function lowWithNotice(board: Board, top = 710): Promise<void> {
+async function lowWithNotice(board: Board, top = 735): Promise<void> {
   await board.press("r");
-  await board.drag([[430, top], [530, top + 40]]);
+  await board.drag([[430, top], [530, Math.min(top + 40, 799)]]);
   await board.press("v");
   await board.click(430, top + 20);
   await expect(board.quickBar()).toBeVisible();
@@ -284,7 +284,7 @@ test.describe("Where a notice shows", () => {
   });
 
   test("a notice keeps off the quick bar while the view zooms, and off a pinned one", { tag: "@regression" }, async ({ board, page }) => {
-    await lowWithNotice(board, 730);
+    await lowWithNotice(board, 755);
     const seen = await watch(page, NOTICE, BAR);
     await page.mouse.move(480, 300);
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 100);
@@ -319,7 +319,7 @@ test.describe("Where a notice shows", () => {
 
   test("A popup over the notice: the More menu's items lie on top", async ({ board, page }) => {
     // The bar is so low that the notice goes above it.
-    await lowWithNotice(board, 745);
+    await lowWithNotice(board, 770);
     await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
     await board.frame();
     const notice = await box(page, NOTICE);

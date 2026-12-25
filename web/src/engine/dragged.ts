@@ -6,7 +6,7 @@ import { definitionOf, keepsRatio } from "./objects";
 import { windowed } from "./objects/image";
 import { grown } from "./shapes";
 import type { Measure } from "./text";
-import { transform, translation, type Transform } from "./transform";
+import { ownBox, transform, translation, type Transform } from "./transform";
 import { angleOf, changedInOwnTerms, isAskew, middleOf, turnedAgain, upright } from "./turn";
 import type { BoardObject } from "./types";
 
@@ -39,11 +39,18 @@ export function scaledBy(originals: readonly BoardObject[], t: Transform, measur
   return originals.map((o) => unbindOutside(resized(o), ids)).map((o) => (o.type === "shape" ? grown(o, measure) : o));
 }
 
+/** An object at an angle, with its own box and the middle it turns about. */
+export interface Askew {
+  object: BoardObject;
+  box: Box;
+  angle: number;
+}
+
 /** The only object of a selection, when it is turned so that no side of it is level: it is resized along its own
  * sides, and everything else within an upright box. */
-export function askewAlone(selected: readonly BoardObject[]): (BoardObject & Box) | null {
+export function askewAlone(selected: readonly BoardObject[], measure: Measure): Askew | null {
   const [only] = selected;
-  return selected.length === 1 && "w" in only && "h" in only && isAskew(angleOf(only)) ? (only as BoardObject & Box) : null;
+  return selected.length === 1 && isAskew(angleOf(only)) ? { object: only, box: ownBox(only, measure), angle: angleOf(only) } : null;
 }
 
 /** Whether resizing `selected` keeps its proportions: some in it always do, or one lies at an angle among others,
@@ -52,14 +59,14 @@ export function keepsProportions(selected: readonly BoardObject[]): boolean {
   return selected.some(keepsRatio) || (selected.length > 1 && selected.some((o) => isAskew(angleOf(o))));
 }
 
-/** `o` scaled along its own sides: `t` is in its terms before it turns. */
-export function scaledAlong(o: BoardObject & Box, t: Transform, measure: Measure): BoardObject {
-  const [scaled] = scaledBy([upright(o)], t, measure) as (BoardObject & Box)[];
-  return turnedAgain(scaled, middleOf(o), angleOf(o));
+/** An object scaled along its own sides: `t` is in its terms before it turns. */
+export function scaledAlong({ object, box, angle }: Askew, t: Transform, measure: Measure): BoardObject {
+  const [scaled] = scaledBy([upright(object)], t, measure) as (BoardObject & { x: number; y: number })[];
+  return turnedAgain(scaled, middleOf(box), angle, ownBox(scaled, measure));
 }
 
 /** `originals`, the objects of a selection that can all turn, turned clockwise by `by` degrees about `about`. */
-export function turnedBy(originals: readonly BoardObject[], about: { x: number; y: number }, by: number): BoardObject[] {
+export function turnedBy(originals: readonly BoardObject[], about: { x: number; y: number }, by: number, measure: Measure): BoardObject[] {
   const ids = new Set(originals.map((o) => o.id));
-  return originals.map((o) => unbindOutside(definitionOf(o).turn?.(o, about, by) ?? o, ids));
+  return originals.map((o) => unbindOutside(definitionOf(o).turn?.(o, about, by, measure) ?? o, ids));
 }

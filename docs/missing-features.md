@@ -19,8 +19,8 @@ certain.
 |---|---|---|---|---|
 | Pen ready at once, smoothed | Pen, behind a tool | Marker | Yes | **Yes, pen ready on load** |
 | Highlighter | Yes | Yes | Not known | Yes: marks mix with what is below as ink on paper does, so dark text stays readable; colours and width of its own, straight with Shift (ADR-6J3XA533) |
-| Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow, and Square and Circle as presets; eight further flowchart shapes (hexagon, parallelograms, trapezoids, double-sided box, double circle, notched flag); polygons with corners set by clicks and moved by handles; seven shapes with a meaning, person and document among them, with a help dialog and a legend to insert; rectangles take any corner radius, for all corners or each; shapes, images and notes can keep their proportions |
-| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Any colour with any opacity for lines, fills, notes and the text in shapes, from the board's own palette, a picker or the board itself with a loupe; dashed and dotted outlines and connectors, shapes without an outline, widths from 0.5 to 50 with ten stops. |
+| Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow, and Square and Circle as presets; eight further flowchart shapes (hexagon, parallelograms, trapezoids, double-sided box, double circle, notched flag); polygons with corners set by clicks and moved by handles; arcs, rings and pie pieces; seven shapes with a meaning, person and document among them, with a help dialog and a legend to insert; rectangles take any corner radius, for all corners or each; shapes, images and notes can keep their proportions |
+| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Any colour with any opacity for lines, fills, notes and the text in shapes, from the board's own palette, a picker or the board itself with a loupe; dashed and dotted outlines and connectors, shapes without an outline, round or flat line ends, widths from 0.5 to 50 with ten stops. |
 | Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
 | Arrows that stick to shapes | Yes | Yes | Yes | Yes, anywhere on them, and snapping to the middles of their sides and their centre, the nearest of all objects, also for lines recognised from the pen; the line stops at the outline, or with Ctrl at the exact place inside, such as a button in a screenshot; to frames at their edge |
 | Next shape from the selected one | Yes, dots around it | Yes | Yes, with Ctrl and an arrow key | Yes: connect dots around a shape or note, a click for a connected copy, a drag to another object or a menu of what to add, also while writing; no key for it |
@@ -36,7 +36,7 @@ certain.
 | Mermaid | Through apps or AI | Through plugins | Five types become shapes (flowchart, sequence, class, state, entity relationship), the others an image | **Live block, source stays editable** |
 | Sticky notes | Yes | Yes | Yes | Yes, with Markdown: bold, italic, strikethrough, code, code blocks, tables, headings, lists and checklists, and keys for bold, italic and the next list item while writing |
 | Pasted pictures | Yes | Yes | Yes | Yes: Fill, Fit and Crop, cropped on the board |
-| Rotate | Yes | Yes | Yes | Images only: by 90°, by a handle to any angle, or by a typed angle, with strokes and connectors selected along (ADR-6J3VPXSA) |
+| Rotate | Yes | Yes | Yes | Images, shapes and texts: by 90°, by a handle to any angle, or by a typed angle, with strokes and connectors selected along (ADR-6J3VPXSA); not notes, diagrams and frames |
 | Embeds (video, web pages, PDF) | Yes | Some | Some | No |
 
 ### Organising the board
@@ -48,7 +48,7 @@ certain.
 | Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, and to a grid in three sizes that belongs to the board; not yet to equal gaps |
 | Moving with the arrow keys | Yes, further with Shift | Yes, by 1 and with Shift by 10; both can be changed | Not known | Yes: by 1 and with Shift by 10, without snapping; the steps cannot be changed |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
-| Search on the board | Yes | Yes | Yes | No |
+| Search on the board | Yes | Yes | Yes | Yes, with Ctrl+F: every text on the board, names of frames and images and Mermaid sources too; it does not replace text |
 | Overview map | Yes | Not known | Yes | Yes: objects small, frames with their names; a click or a drag on it moves the view. Keys show the whole board or the selection |
 | Selection, undo, copy and paste | Yes | Yes | Yes | Yes, with per-person undo in rooms, and a command that selects everything connected to the selection |
 
@@ -57,7 +57,7 @@ certain.
 | Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
 |---|---|---|---|---|
 | Live editing together | Yes | Yes | Yes | Yes; the others see who is writing in a text, and a second writer is asked before replacing it, without typing together in one text |
-| Pointers, following a person | Yes | Yes | Yes, plus a laser tool | Yes |
+| Pointers, following a person | Yes | Yes | Yes, plus a laser tool | Yes, plus a laser pointer whose trail fades by itself, in Zen Mode too (ADR-6J41JTXY) |
 | Joining | Account | Account | Link | Link and screen name |
 | Comments | Yes | Yes | Paid plan | No |
 | Voting, timer, stamps | Yes | Yes | No | No |
@@ -105,7 +105,7 @@ is already there in many Teams calls.
 | Coding agents | Join the room | [Edit saved boards in the paid plan](https://github.com/excalidraw/excalidraw) | [Create diagrams](https://github.com/jgraph/drawio-mcp) | Not found |
 | Where boards are kept | In files and the browser; a room is temporary | In the browser and files; in the cloud with the paid plan | In files or one's own cloud drive | [In OneDrive](https://learn.microsoft.com/en-us/microsoft-365/whiteboard/manage-data-organizations) |
 
-- Excalidraw is ahead in search, libraries and the laser pointer. malzeit is
+- Excalidraw is ahead in libraries. malzeit is
   ahead in shape recognition, Markdown, Mermaid as a block, and drawing together on one's own server.
 - draw.io suits diagrams that are kept and maintained. Its Mermaid support is about as good as malzeit's.
 - Microsoft Whiteboard is [on by default](https://learn.microsoft.com/en-us/microsoft-365/whiteboard/manage-whiteboard-access-organizations)
@@ -151,8 +151,6 @@ a finished product (ADR-6J3TZBBB).
 
 | Feature | Notes |
 |---|---|
-| Arcs, rings and pie pieces | One more kind of shape, for the value ring around a knob, gauges, progress rings and pie charts (issue #413). |
-| Flat line ends | A choice between round and flat ends, for arcs and for connectors without a head at that end (issue #414). |
 | Scaling as a picture | Making a selection larger or smaller together with its line widths, text sizes and corners (issue #415). |
 | Opacity for a whole object or group | It fades as one picture, for a part of a user interface that is switched off (issue #416). |
 | Gradients | A linear or radial gradient as a shape's fill (issue #417). |
@@ -160,9 +158,6 @@ a finished product (ADR-6J3TZBBB).
 | Polygons with curved sides | Corners that the outline runs through as a curve, without Bezier handles (issue #419). |
 | Snapping to equal gaps | While an object is moved near others in a row or column (issue #420). |
 | Letter spacing and more weights | For texts and the text in shapes (issue #421). |
-| Rotating texts and shapes | Images can be rotated already. The engine can turn any object with a box (ADR-6J3VPXSA); how a turned text is edited is to be settled. Notes, diagrams and frames stay upright (issue #279). |
-| Search | Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one (issue #83). |
-| Laser pointer | A trail that fades by itself and is never an object on the board (issue #408). |
 
 ### Later
 

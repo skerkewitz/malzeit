@@ -163,5 +163,10 @@ export class Cropping {
 /** The pointer for a corner that is dragged about the opposite one, `anchor`, of something turned by `angle`. */
 export function cornerCursor(corner: Point, anchor: Point, angle = 0): string {
   const falling = (corner.x - anchor.x) * (corner.y - anchor.y) > 0;
-  return ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"][((falling ? 1 : 3) + Math.round(angle / 45)) % 4];
+  return sideCursor(angle + (falling ? 45 : 135));
+}
+
+/** The pointer for the right or the left side of something turned by `angle`. */
+export function sideCursor(angle: number): string {
+  return ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"][Math.round(angle / 45) % 4];
 }

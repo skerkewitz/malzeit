@@ -3,9 +3,10 @@
 // one operation is recorded when it closes, so undo sees one step (design of add-shapes,
 // "Writing").
 import { toScreen } from "../camera";
-import { alignOf, grownHeight, layoutShapeText, widthFor } from "../shapes";
+import { alignOf, grown, grownHeight, layoutShapeText, resized, widthFor } from "../shapes";
 import { familyOf } from "../text";
 import { blockHeight } from "../textLayout";
+import { boardPlace, middleOf } from "../turn";
 import type { ShapeObject } from "../types";
 import { EditField, type FieldOwner } from "./field";
 import { textOf, TextWatch } from "./textWatch";
@@ -71,14 +72,17 @@ export class ShapeWriter implements Tool, FieldOwner {
     const h = grownHeight(shape, this.ctx.measure, text);
     if (h !== shape.h) {
       const from = editing.grew?.from ?? { w: shape.w, h: shape.h };
-      shape = { ...shape, h, w: widthFor(shape)(h) };
+      shape = resized(shape, { w: widthFor(shape)(h), h });
       editing.grew = { from, to: { w: shape.w, h } };
       this.replace(shape);
       this.ctx.sceneChanged();
     }
     const { size, lines, top, area } = layoutShapeText(shape, text, this.ctx.measure);
     const view = this.ctx.view();
-    const [sx, sy] = toScreen(view, area.x, top);
+    // At an angle the field is upright, at the middle of the place the text has in the turned shape.
+    const middle = middleOf(area);
+    const at = boardPlace(middle, shape);
+    const [sx, sy] = toScreen(view, area.x + at.x - middle.x, top + at.y - middle.y);
     Object.assign(editing.field.element.style, {
       left: `${sx}px`,
       top: `${sy}px`,
@@ -108,16 +112,14 @@ export class ShapeWriter implements Tool, FieldOwner {
     const conflict = watch.conflict(mine);
     // Until the user chooses, and when they did not change it, the text stays the one the room has.
     const text = conflict || mine === textOf(original) ? (watch.theirs() ?? mine) : mine;
-    const final: ShapeObject = { ...shape };
+    let final: ShapeObject = { ...shape };
     if (text.trim() === "") delete final.text;
     else final.text = text;
     // Markdown shows without its marks and addresses: the shape is as tall as that needs, and not
     // as the source needed, unless its size changed otherwise meanwhile.
     const { grew } = editing;
-    if (final.markdown && grew && final.w === grew.to.w && final.h === grew.to.h) Object.assign(final, grew.from);
-    const widthAt = widthFor({ ...final });
-    final.h = grownHeight(final, this.ctx.measure);
-    final.w = widthAt(final.h);
+    if (final.markdown && grew && final.w === grew.to.w && final.h === grew.to.h) final = resized(final, grew.from);
+    final = grown(final, this.ctx.measure);
     this.replace(final);
     if (final.text !== original.text || final.h !== original.h || final.w !== original.w) {
       this.ctx.record({ kind: "update", items: [{ before: original, after: final }] });

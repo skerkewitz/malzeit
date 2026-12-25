@@ -18,6 +18,7 @@ import { box, drag, fakeToolContext, measure, pointer, segment } from "./fakeToo
 
 const image = (id: string, x: number, y: number, w: number, h: number, more: Partial<ImageObject> = {}): ImageObject => ({ id, type: "image", x, y, w, h, picture: `sha256-${"a".repeat(64)}`, ...more });
 const stroke: BoardObject = { id: "s", type: "stroke", points: [10, 10, 50, 20], color: "#000000", width: 2 };
+const note: BoardObject = { id: "n", type: "note", x: 0, y: 200, w: 100, h: 100, text: "", color: "#ffec99" };
 const near = (value: number) => expect.closeTo(value, 6);
 
 function turned(objects: BoardObject[], ...commands: RotateCommand[]): BoardObject[] {
@@ -96,13 +97,15 @@ describe("Rotate right and Rotate left", () => {
     expect(c).not.toHaveProperty("angle");
   });
 
-  it("need an image, and nothing locked or upright for good", () => {
+  it("need something with an angle, and nothing locked or upright for good", () => {
     const can = (...objects: BoardObject[]) => canRotate(objects, new Set(objects.map((o) => o.id)));
     const i = image("i", 0, 0, 100, 100);
     expect(can(i)).toBe(true);
     expect(can(i, stroke, segment("c", 0, 0, 9, 9))).toBe(true);
     expect(can(stroke)).toBe(false);
-    expect(can(i, box("b", 0, 0))).toBe(false);
+    expect(can(i, box("b", 0, 0))).toBe(true);
+    expect(can(box("b", 0, 0))).toBe(true);
+    expect(can(i, note)).toBe(false);
     expect(can({ ...i, locked: true })).toBe(false);
     expect(can()).toBe(false);
   });
@@ -170,7 +173,7 @@ describe("the rotate handle", () => {
   });
 
   it("is not there for a note among images", () => {
-    const { ctx, tool, of } = selecting(image("i", 0, 0, 200, 100), box("b", 0, 200));
+    const { ctx, tool, of } = selecting(image("i", 0, 0, 200, 100), note);
     drag(tool, [handleOf(ctx.board.objects), { x: 200, y: 50 }]);
     expect(of("i")).not.toHaveProperty("angle");
   });
@@ -259,7 +262,7 @@ describe("the angle in the inspector", () => {
   it("shows for a single image alone, with its own sides", () => {
     expect(placeOf([o], new Set(["i"]), measure)).toMatchObject({ angle: 30, w: 200, h: 100 });
     expect(placeOf([{ ...o, angle: 90 }], new Set(["i"]), measure)).toMatchObject({ angle: 90, x: 50, w: 100, h: 200 });
-    expect(placeOf([box("b", 0, 0)], new Set(["b"]), measure)!.angle).toBeNull();
+    expect(placeOf([note], new Set(["n"]), measure)!.angle).toBeNull();
     expect(placeOf([o, stroke], new Set(["i", "s"]), measure)!.angle).toBeNull();
   });
 

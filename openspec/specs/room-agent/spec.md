@@ -503,9 +503,10 @@ know where a connector ends at such a shape.
 - **WHEN** the agent adds a rectangle with a fill and the outline none
 - **THEN** the people see the fill without a line around it
 
-### Requirement: Rotated images from the tool
-The tool SHALL take an `angle` for an image, a number from 0 to below 360, and refuse any other. What it says about
-the place of a rotated image and about connectors at it SHALL go by how it lies on the board.
+### Requirement: Rotated objects from the tool
+The tool SHALL take an `angle` for an image, a shape and a text, a number from 0 to below 360, and refuse any other. What it says about
+the place of a rotated object, its words and connectors at it SHALL go by how it lies on the board. When the agent changes the words
+or the size of a text at an angle and gives it no place, the text SHALL keep its own upper left corner, as in the app.
 
 #### Scenario: Rotate an image from the tool
 - **WHEN** the agent sets the `angle` of an image on the board to 90
@@ -514,6 +515,10 @@ the place of a rotated image and about connectors at it SHALL go by how it lies 
 #### Scenario: An angle that is none
 - **WHEN** the agent sets the `angle` of an image to 360
 - **THEN** nothing changes, and the answer says which angles there are
+
+#### Scenario: A label from the tool
+- **WHEN** the agent adds a text with an `angle` of 270 beside a table
+- **THEN** the people see it running upwards, and `read` gives its `angle`
 
 ### Requirement: Marks from the tool
 The agent SHALL be able to add strokes of the highlighter and to change them, with the names yellow, green, blue, purple,
@@ -557,3 +562,15 @@ the question is open.
 #### Scenario: The page does not answer
 - **WHEN** Stefan's page does not answer in time
 - **THEN** the tool says that Stefan's page did not answer, and gives no objects
+
+### Requirement: Arcs and flat ends from the tool
+The tool SHALL take a shape `arc` with `arcStart`, `arcEnd` and `hole`, and flat ends for arcs and connectors, and refuse angles outside 0 to below
+360 and holes outside 0 to below 1. It SHALL know where a connector ends at an arc.
+
+#### Scenario: The agent draws a gauge
+- **WHEN** the agent adds an arc that ends at 45 with flat ends and the text "75 %"
+- **THEN** the people see it with these
+
+#### Scenario: An arc to 360
+- **WHEN** the agent adds an arc that ends at 360
+- **THEN** nothing changes, and the answer says which angles there are
