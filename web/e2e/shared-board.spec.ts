@@ -104,6 +104,32 @@ test.describe("work in progress", () => {
     expect(await stefan.objects()).toEqual([]);
   });
 
+  test("Others change the board during the drag: the eraser takes neither what Anna deleted nor what she drew", async ({ people }) => {
+    const { stefan, anna } = await pair(people);
+    await stefan.press("l");
+    await stefan.drag([[300, 300], [500, 300]]);
+    await stefan.drag([[300, 400], [500, 400]]);
+    await expect.poll(async () => (await anna.objects()).length).toBe(2);
+    const [first] = await stefan.objects();
+    await stefan.press("e");
+    const { mouse } = stefan.page;
+    await mouse.move(400, 250);
+    await mouse.down();
+    await anna.press("e");
+    await anna.click(350, 400);
+    await anna.press("p");
+    await anna.drag([[300, 500], [500, 500]]);
+    await expect.poll(async () => (await stefan.objects()).map(kindOf)).toEqual([kindOf(first), "stroke"]);
+    await mouse.move(400, 550, { steps: 20 });
+    await mouse.up();
+    expect(await types(stefan)).toEqual(["stroke"]);
+    await sameAs(stefan, anna);
+    await stefan.press("Control+z");
+    expect((await stefan.objects()).map((o) => o.id)).toContain(first.id);
+    expect(await stefan.objects()).toHaveLength(2);
+    await sameAs(stefan, anna);
+  });
+
   test("a text or note shows to the others once it is finished", { tag: "@regression" }, async ({ people }) => {
     const { stefan, anna } = await pair(people);
     await stefan.press("n");
