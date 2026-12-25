@@ -488,3 +488,11 @@ open as they were.
 #### Scenario: A rotated image comes back
 - **WHEN** the user saves a board with an image at 30° and opens the file again
 - **THEN** the image lies at 30° in the same place
+
+### Requirement: Weights and letter spacing in a file
+A file SHALL hold the weight and the letter spacing of a text or shape, and neither where it is Regular or 0%. Texts and
+shapes of older malzeit SHALL have neither and look as before.
+
+#### Scenario: A spaced title comes back
+- **WHEN** a semibold text with a letter spacing of 12% is saved and the file opened again
+- **THEN** the text has both, and a regular text beside it has neither in the file

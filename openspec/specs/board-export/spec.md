@@ -345,3 +345,11 @@ A PNG and an SVG SHALL show a rotated image as the board does. The exported area
 #### Scenario: Export a rotated image
 - **WHEN** an image 400 wide and 300 high is turned by 90° and exported as SVG
 - **THEN** the SVG shows it on its side, higher than wide
+
+### Requirement: Weights and letter spacing in an export
+A PNG and an SVG SHALL show the weight and the letter spacing of texts and shapes as the board does. In an SVG they SHALL
+be properties of the SVG text, which stays one text for each line or piece.
+
+#### Scenario: A spaced title in an SVG
+- **WHEN** the user exports a shape whose centred semibold text "TITLE" has a letter spacing of 50%
+- **THEN** the SVG holds "TITLE" as one text in weight 600, as wide as on the board and in the middle of the shape
