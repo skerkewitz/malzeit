@@ -9,9 +9,12 @@ import { readable } from "../markdown";
 import { isHeadShape } from "../palette";
 import { polySegs } from "../path";
 import { drawRich } from "../richText";
+import { MAX_TEXT_SIZE, MIN_TEXT_SIZE } from "../shapes";
+import { MAX_WIDTH, MIN_WIDTH } from "../style";
 import type { Binding, ConnectorObject, ElbowLeg, HeadShape, TextPlace, ViaPoint } from "../types";
 import { cutCodeIn, endsIn, fontIn, isNumber, isRecord, lineOf, markdownIn, numbers, type Raw } from "./checks";
 import type { ObjectDefinition } from "./definition";
+import { within } from "./lengths";
 
 /** The most control points a connector may have. */
 const MAX_VIA = 200;
@@ -145,6 +148,7 @@ export const connector: ObjectDefinition<ConnectorObject> = {
     if (o.bend !== undefined) next.bend = (o.bend * (t.sx + t.sy)) / 2;
     return next;
   },
+  lengths: { width: within(() => [MIN_WIDTH, MAX_WIDTH]), textSize: within(() => [MIN_TEXT_SIZE, MAX_TEXT_SIZE], () => CONNECTOR_TEXT_SIZE) },
   turn: connectorTurned,
   draw(painter, o, measure, withoutText) {
     const { heads } = geometryOf(o);

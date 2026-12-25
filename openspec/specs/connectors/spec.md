@@ -543,3 +543,10 @@ A flat end that sticks to an outline that is slanted or round SHALL leave no gap
 #### Scenario: A wide flat line at a diamond
 - **WHEN** a line 16 wide with flat ends sticks to the slanted side of a diamond
 - **THEN** both corners of its end touch the side
+
+### Requirement: Stuck ends while scaling
+An end that sticks to an object SHALL stay stuck when its connector is scaled without that object.
+
+#### Scenario: Scale an arrow with one of its objects
+- **WHEN** an arrow sticks to two rectangles, and the user selects the arrow and one of them and scales them to 200%
+- **THEN** the arrow still sticks to both, the other rectangle is where it was, and the arrow's line is twice as wide

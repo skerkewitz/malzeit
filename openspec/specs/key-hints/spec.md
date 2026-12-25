@@ -30,7 +30,7 @@ action and say in a few words what it does. During every drag, also one that sel
 
 #### Scenario: Move and resize
 - **WHEN** the user moves one of two rectangles and then resizes it
-- **THEN** the hint bar names Ctrl and Escape while it moves, and Shift, Ctrl and Escape while it is resized
+- **THEN** the hint bar names Ctrl and Escape while it moves, and Shift, Alt, Ctrl and Escape while it is resized
 
 #### Scenario: The keys of a polygon
 - **WHEN** the user sets the first corner of a polygon and then two more

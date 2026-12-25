@@ -315,3 +315,10 @@ an angle or a hole.
 #### Scenario: Undo an arc's end
 - **WHEN** the user drags the end of an arc in several moves and presses Ctrl+Z
 - **THEN** the arc has the angles from before the drag
+
+### Requirement: One change for scaling
+Scaling a selection, by a drag or by a percentage, SHALL be one change.
+
+#### Scenario: Undo a scaling
+- **WHEN** two rectangles are scaled to 200% and the user presses Ctrl+Z once
+- **THEN** both have the size, place and line width they had

@@ -41,6 +41,7 @@ export { endsOf, LINE_ENDS, showsEnds } from "./lineEnds";
 export { DEFAULT_PALETTE, inPaletteOf, MAX_COLOR_NAME, MAX_OWN_COLORS, ownPaletteColors, paletteRows, withBuiltIns, withoutPaletteColor, withPaletteColor, type NamedColor } from "./boardPalette";
 export { channelsOf, colorIn, opacityOf, opaque, withOpacity } from "./color";
 export { definitionOf, keepsRatio } from "./objects";
+export { MAX_SCALE, MIN_SCALE } from "./scale";
 export { inTenths, type PlaceField } from "./place";
 export { smoothness } from "./polygon";
 export { loadFonts } from "./fonts";

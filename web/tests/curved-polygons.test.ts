@@ -11,6 +11,7 @@ import { definitionOf } from "../src/engine/objects";
 import { polygonThrough, roomInside } from "../src/engine/polygon";
 import { patchesOf } from "../src/engine/patch";
 import { shapePaths, shapePolygon, textArea } from "../src/engine/shapes";
+import { scaled } from "../src/engine/scale";
 import { DEFAULT_STYLE, reshaped } from "../src/engine/style";
 import { polygonHandles, rotateHandle, selectionFrame } from "../src/engine/tools/handles";
 import { SelectTool } from "../src/engine/tools/select";
@@ -134,6 +135,19 @@ describe("what is drawn outside the box", () => {
   it("turns with it", () => {
     const o = { ...ROUND, angle: 45 };
     expect(bounds(o, measure)).toEqual(boxOf(definitionOf(o).outline(o, measure)));
+  });
+});
+
+describe("scaled as a picture", () => {
+  it.each([0, 30])("keeps its form and its marks, at an angle of %i°", (angle) => {
+    const before = { ...polygon([[0, 0.4], [0.5, 0.4], [0.62, 0], [1, 1], [0, 1]], [1, 2], { x: 100, y: 50, w: 200, h: 120 }), ...(angle && { angle }) };
+    const [after] = scaled([before], { x: 100, y: 50 }, 2.5, measure) as ShapeObject[];
+    expect(after.smooth).toEqual([1, 2]);
+    expect([after.w, after.h, after.width]).toEqual([500, 300, before.width * 2.5]);
+    const places = (o: ShapeObject) => shapePaths(o).outline.flatMap((s) => (s.op === "Z" ? [] : s.p.map((v, i) => v - (i % 2 ? o.y : o.x))));
+    const [small, large] = [places(before), places(after)];
+    expect(large).toHaveLength(small.length);
+    large.forEach((v, i) => expect(v).toBeCloseTo(small[i] * 2.5, 6));
   });
 });
 

@@ -239,3 +239,19 @@ test("a see-through curved polygon shows its curve outside the box too, as one p
   expect(inside).not.toEqual(await board.colorAt(700, 700, 0));
   expect(await board.colorAt(400, 392, 0)).toEqual(inside);
 });
+
+test("Alt on the corner of a polygon switches it, and on the corner of its frame scales the curve @regression", async ({ board, page }) => {
+  await open(board, polygon(SQUARE));
+  await altClick(board, 500, 500);
+  expect((await at(board)).smooth).toEqual([2]);
+  // The handle of the frame is 12 pixels further out. A click on it with Alt changes nothing.
+  await altClick(board, 512, 512);
+  expect(await at(board)).toEqual(polygon(SQUARE, [2]));
+  await page.keyboard.down("Alt");
+  await board.drag([[512, 512], [612, 612]]);
+  await page.keyboard.up("Alt");
+  expect(await at(board)).toMatchObject({ x: 300, y: 300, w: 300, h: 300, width: 4.5, smooth: [2], corners: SQUARE });
+  // The same corner is now at (600, 600).
+  await altClick(board, 600, 600);
+  expect(await at(board)).toEqual(polygon(SQUARE, [], { w: 300, h: 300, width: 4.5, textSize: 36 }));
+});

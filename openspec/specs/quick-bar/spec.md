@@ -201,7 +201,7 @@ SHALL act on the bar's objects, also a pinned bar's. Escape or a click elsewhere
 
 #### Scenario: The items and their keys
 - **WHEN** one rectangle is selected and the user opens More in its quick bar
-- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Copy style Ctrl+Shift+C, Edit text Enter, Bring to front PgUp, Bring forward Shift+PgUp, Send backward Shift+PgDn, Send to back PgDn, Lock Ctrl+Shift+L, Convert to Mermaid, Export… Ctrl+Shift+E and Delete Delete, in that order
+- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Copy style Ctrl+Shift+C, Edit text Enter, Rotate right Shift+R, Rotate left Shift+L, Scale…, Bring to front PgUp, Bring forward Shift+PgUp, Send backward Shift+PgDn, Send to back PgDn, Lock Ctrl+Shift+L, Convert to Mermaid, Export… Ctrl+Shift+E and Delete Delete, in that order
 
 #### Scenario: Edit source in the menu
 - **WHEN** one diagram is selected and the user opens More
@@ -250,7 +250,7 @@ SHALL act on the bar's objects, also a pinned bar's. Escape or a click elsewhere
 ### Requirement: Arranging in the More menu
 Between editing and Export…, More SHALL hold Group (Ctrl+G) when the bar's objects without the frames
 among them are more than one object or group, Ungroup (Ctrl+Shift+G) when they hold a group, Rotate right (Shift+R) and Rotate left (Shift+L)
-when they can be rotated (see "What can be rotated" in `move-and-resize`), Bring to front (PgUp), Bring forward
+when they can be rotated (see "What can be rotated" in `move-and-resize`), Scale…, Bring to front (PgUp), Bring forward
 (Shift+PgUp), Send backward (Shift+PgDn), Send to back (PgDn) and Lock (Ctrl+Shift+L). See
 `arranging` for what they do.
 
@@ -520,3 +520,11 @@ The quick bar SHALL leave the rotate handle (see "Rotate by the handle" in `move
 #### Scenario: Clear of the rotate handle of a shape
 - **WHEN** the user selects a rectangle in the middle of the board
 - **THEN** the quick bar is above its rotate handle, which is above its upper connect dot
+
+### Requirement: Scale popover
+Scale… SHALL open a small popover beside the objects, as Details does, with a field for a percentage that holds 100, selected for typing, and a button Scale that does what
+Enter does. What the percentage does is in "Scale by a percentage" in `move-and-resize`.
+
+#### Scenario: Open Scale…
+- **WHEN** a rectangle is selected and the user chooses Scale… in More
+- **THEN** a popover beside the rectangle shows 100 %, and what the user types replaces the 100

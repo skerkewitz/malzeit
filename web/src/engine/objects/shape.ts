@@ -3,16 +3,18 @@
 import { checkedArc } from "../arc";
 import { colorIn, opacityOf, opaque } from "../color";
 import { around, boxOf, corners as cornersAround, distanceToBox, distanceToLoop, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
-import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isShapeKind, outlineOf, outlineWidth, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout, wholePolygon } from "../shapes";
+import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isShapeKind, MAX_RADIUS, MAX_TEXT_SIZE, MIN_TEXT_SIZE, outlineOf, outlineWidth, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout, wholePolygon } from "../shapes";
 import { isFlat } from "../lineEnds";
 import { readable } from "../markdown";
 import type { Painter } from "../painter";
 import { checkedPolygon, checkedSmooth, isCurved } from "../polygon";
 import { drawRich, type PlacedText } from "../richText";
 import type { TypedLines } from "../search";
+import { MAX_WIDTH, MIN_WIDTH } from "../style";
 import { faceOf, LINE_HEIGHT, measureIn, type Measure } from "../text";
-import type { ShapeObject } from "../types";
+import type { Corners, ShapeObject } from "../types";
 import { boxIn, cutCodeIn, endsIn, fontIn, isNumber, keptIn, letteredIn, lineOf, markdownIn } from "./checks";
+import { timesWithin, within } from "./lengths";
 import { turnable } from "./turnable";
 
 /** The box of `o` with the curves of a polygon that run out of it. */
@@ -56,6 +58,12 @@ function drawWords(painter: Painter, o: ShapeObject, text: PlacedText | ShapeTex
     return;
   }
   painter.text({ ...typedLines(o, text), color });
+}
+
+/** The largest radius stands for corners as round as the sides allow, as in a pill, and stays that at every size. */
+function cornersTimes(radius: Corners, by: number): Corners {
+  const times = (r: number) => (r === MAX_RADIUS ? r : timesWithin(r, by, 0, MAX_RADIUS));
+  return typeof radius === "number" ? times(radius) : (radius.map(times) as [number, number, number, number]);
 }
 
 export const shape = turnable<ShapeObject>({
@@ -146,6 +154,7 @@ export const shape = turnable<ShapeObject>({
   },
   halfWidth: (o) => outlineWidth(o) / 2,
   transform: (o, t) => ({ ...o, ...placed(o, t) }),
+  lengths: { width: within(() => [MIN_WIDTH, MAX_WIDTH]), textSize: within(() => [MIN_TEXT_SIZE, MAX_TEXT_SIZE], () => DEFAULT_TEXT_SIZE), radius: { times: cornersTimes } },
   /** Its fill, then its outline and details if it has one, then its text in its own colour or the outline's
    * (design of add-shapes, "Fill, outline style and drawing order"; ADR-6HZFWS02). */
   draw(painter, o, measure, withoutText) {

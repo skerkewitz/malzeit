@@ -21,14 +21,14 @@ interface Typing {
 }
 
 /** Gives the keys to the board, or to an editor on it such as the mind map's. */
-function leave(field: Field): void {
+export function leave(field: Field): void {
   field.blur();
   document.querySelector<HTMLElement>('[role="application"]')?.focus();
 }
 
 /** Goes `steps` steps on from the number in the field, up to its limits, as the browser does for one step: with the
  * same events, and without any where there is nowhere to go. */
-function goSteps(field: HTMLInputElement, steps: number): void {
+export function goSteps(field: HTMLInputElement, steps: number): void {
   const from = Number(field.value);
   const [step, min, max] = [Number(field.step) || 1, field.min === "" ? -Infinity : Number(field.min), field.max === "" ? Infinity : Number(field.max)];
   // Without the last digits that adding tenths leaves.

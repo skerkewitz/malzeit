@@ -74,7 +74,7 @@ test("Escape while the view is moved: the hint bar names it, also with a polygon
   }
 });
 
-test("Move and resize: Ctrl while a rectangle moves, Shift and Ctrl while it is resized", async ({ board, page }) => {
+test("Move and resize: Ctrl while a rectangle moves, Shift, Alt and Ctrl while it is resized", async ({ board, page }) => {
   await board.press("r");
   await board.drag([[200, 200], [300, 300]]);
   await board.drag([[500, 500], [600, 600]]);
@@ -84,7 +84,7 @@ test("Move and resize: Ctrl while a rectangle moves, Shift and Ctrl while it is 
   await release(board);
   const { x2, y2 } = (await board.selectionBox())!;
   await hold(board, [x2 - 4, y2 - 4], [x2 + 30, y2 + 40]);
-  await expect(line(page)).toHaveText("Shift keep the proportions Ctrl snap to nothing Esc give up");
+  await expect(line(page)).toHaveText("Shift keep the proportions Alt scale as a picture Ctrl snap to nothing Esc give up");
   await release(board);
 });
 

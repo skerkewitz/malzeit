@@ -17,12 +17,13 @@ import { onTitle } from "../objects/frame";
 import { checkAt, linkAt } from "../richText";
 import { MIN_CORNERS, withCornerAdded, withCorners, type CornerPoint } from "../polygon";
 import { canRotate, pivotOf } from "../rotate";
+import { scaled, scaledWith, scalesMore } from "../scale";
 import { grown } from "../shapes";
 import { textWidthOf, withTextWidth } from "../textObject";
 import { drawGuides, equalGaps, guidesOf, SNAP_REACH, snapBox, snapCorner, withGridAround, type Guide, type SnapTargets } from "../snap";
 import { degreesAt, onClock, rearced } from "../arc";
 import { boundsOf, insideBox, insideLoop, keptInPlace, ownBox, scalingAbout, type Box } from "../transform";
-import { angleOf, boardPlace, isAskew, isSideways, middleOf, normalAngle, ownPlace, turnedAgain, turnedPlace, turnedPoints } from "../turn";
+import { angleOf, boardPlace, isAskew, isSideways, middleOf, normalAngle, ownPlace, turnedAgain, turnedPlace, turnedPoints, withAngle } from "../turn";
 import type { BoardObject, ConnectorObject, FrameObject, ShapeObject, TextObject, TextPlace } from "../types";
 import { cornerCursor, Cropping, sideCursor, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
@@ -56,8 +57,9 @@ type Drag =
   /** The arrow keys move `originals`, the objects of `selected` with what its frames hold, by (dx, dy) so far. */
   | { kind: "nudge"; selected: ReadonlySet<string>; originals: BoardObject[]; dx: number; dy: number }
   /** `askew`: what is resized along its own sides, as it lies at an angle; then `start`, `corner` and `anchor` are
-   * in its terms before it turns. */
-  | { kind: "resize"; askew: Askew | null; around: SnapTargets; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; targets: SnapTargets; keepRatio: boolean; shift: boolean; last: Point }
+   * in its terms before it turns. With Alt it scales `whole` as a picture, the originals with what the frames among them
+   * hold, which snaps to `apart`; `altCounts` says whether that makes a difference, once somebody asked. */
+  | { kind: "resize"; askew: Askew | null; around: SnapTargets; start: Point; corner: Point; anchor: Point; originals: BoardObject[]; targets: SnapTargets; whole: BoardObject[]; apart: SnapTargets; keepRatio: boolean; shift: boolean; alt: boolean; altCounts?: boolean; last: Point }
   /** The rotate handle: `frame`, the one around the selection at the press, and all in it turn about `about`, by
    * `by` degrees so far; nothing changes until the pointer has `moved` past a click. */
   | { kind: "rotate"; start: Point; about: Point; originals: BoardObject[]; frame: Frame; by: number; moved: boolean }
@@ -256,6 +258,7 @@ export class SelectTool implements Tool {
         return;
       case "resize":
         drag.shift = e.shiftKey;
+        drag.alt = e.altKey === true;
         drag.last = p;
         this.resizeTo();
         return;
@@ -340,7 +343,7 @@ export class SelectTool implements Tool {
       case "resize":
       case "rotate":
         // Cropping is one change, made when it ends.
-        if (this.cropping.id === null) this.recordChanges(drag.originals);
+        if (this.cropping.id === null) this.recordChanges(drag.kind === "resize" ? drag.whole : drag.originals);
         else this.ctx.previewChanged();
         return;
       case "picture":
@@ -415,7 +418,8 @@ export class SelectTool implements Tool {
     this.landing = new Map();
     this.held = [];
     if (drag.kind === "dot") this.connecting.cancel();
-    else if (drag.kind === "move" || drag.kind === "resize" || drag.kind === "rotate") this.restore(drag.originals);
+    else if (drag.kind === "resize") this.restore(drag.whole);
+    else if (drag.kind === "move" || drag.kind === "rotate") this.restore(drag.originals);
     else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "corner" || drag.kind === "arc" || drag.kind === "label" || drag.kind === "side" || drag.kind === "picture") this.restore([drag.original]);
     this.ctx.previewChanged();
   }
@@ -508,7 +512,7 @@ export class SelectTool implements Tool {
       case "nudge":
         return [{ keys: ["shift"], does: "steps of 10" }];
       case "resize":
-        return [...(drag.keepRatio ? [] : [{ keys: ["shift"], does: "keep the proportions" } satisfies KeyHint]), ...(drag.askew ? [] : snapHints(drag.around, at))];
+        return [...(drag.keepRatio ? [] : [{ keys: ["shift"], does: "keep the proportions" } satisfies KeyHint]), ...(this.altCounts(drag) ? [{ keys: ["alt"], does: "scale as a picture" } satisfies KeyHint] : []), ...(drag.askew ? [] : snapHints(drag.around, at))];
       case "rotate":
         return [{ keys: ["shift"], does: `steps of ${ROTATE_STEP}°` }];
       case "side":
@@ -526,6 +530,13 @@ export class SelectTool implements Tool {
       case "label":
         return [{ keys: ["ctrl"], does: "do not stop at the middle" }];
     }
+  }
+
+  /** Whether Alt changes what `drag` leaves. */
+  private altCounts(drag: Extract<Drag, { kind: "resize" }>): boolean {
+    const { originals, whole, keepRatio } = drag;
+    const windowed = (o: BoardObject) => originals.length === 1 && o.type === "image" && o.fit === "crop";
+    return (drag.altCounts ??= !keepRatio || whole.length > originals.length || originals.some((o) => windowed(o) || scalesMore(o)));
   }
 
   altChanged(alt: boolean): void {
@@ -1012,6 +1023,7 @@ export class SelectTool implements Tool {
       if (this.distance(p, handles[i]) > Math.min(HANDLE_REACH, toMiddle)) continue;
       const originals = this.originalsOf(selection);
       const targets = this.targetsFor(originals);
+      const whole = scaledWith(board.objects, selection);
       return {
         kind: "resize",
         askew: askewAlone(originals, measure),
@@ -1021,9 +1033,12 @@ export class SelectTool implements Tool {
         anchor: corners[(i + 2) % 4],
         originals,
         targets,
+        whole,
+        apart: whole.length > originals.length ? this.targetsFor(whole) : targets,
         // Texts, diagrams and what keeps its proportions keep the selection's (move-and-resize spec).
         keepRatio: keepsProportions(originals),
         shift,
+        alt: false,
         last: p,
       };
     }
@@ -1195,6 +1210,13 @@ export class SelectTool implements Tool {
     this.ctx.previewChanged();
   }
 
+  /** Puts `originals` back as they were, before something else is made of them. */
+  private putBack(originals: readonly BoardObject[]): void {
+    const all = this.ctx.board.objects;
+    const byId = new Map(originals.map((o) => [o.id, o] as [string, BoardObject]));
+    all.forEach((o, i) => (all[i] = byId.get(o.id) ?? o));
+  }
+
   private withPut(all: readonly BoardObject[], byId: Map<string, BoardObject>): BoardObject[] {
     return all.map((o) => byId.get(o.id) ?? o);
   }
@@ -1308,7 +1330,7 @@ export class SelectTool implements Tool {
   private resizeTo(): void {
     const drag = this.drag;
     if (drag.kind !== "resize") return;
-    const { corner, anchor, askew } = drag;
+    const { corner, anchor, askew, alt } = drag;
     // Along its own sides, so with the pointer in its terms before it turns.
     const [start, last] = askew ? [drag.start, drag.last].map((p) => turnedPlace(p, middleOf(askew.box), -askew.angle)) : [drag.start, drag.last];
     const zoom = this.ctx.view().zoom;
@@ -1319,28 +1341,38 @@ export class SelectTool implements Tool {
     };
     let sx = scale(anchor.x, corner.x + last.x - start.x, corner.x - anchor.x);
     let sy = scale(anchor.y, corner.y + last.y - start.y, corner.y - anchor.y);
-    const keepRatio = drag.keepRatio || drag.shift;
-    if (keepRatio) sx = sy = Math.max(sx, sy);
+    const keepRatio = drag.keepRatio || drag.shift || alt;
+    // As a picture, something flat goes by the side it has.
+    const [flatX, flatY] = [corner.x - anchor.x, corner.y - anchor.y].map((size) => alt && Math.abs(size) < 1e-9);
+    if (keepRatio) sx = sy = flatX ? sy : flatY ? sx : Math.max(sx, sy);
     if (askew) {
       // None of its sides runs along a line it could snap to.
-      this.put([scaledAlong(askew, scalingAbout(anchor.x, anchor.y, sx, sy), this.ctx.measure)]);
+      if (alt) this.put(scaled(drag.whole, boardPlace(anchor, withAngle(askew.box, askew.angle)), sx, this.ctx.measure));
+      else this.put([scaledAlong(askew, scalingAbout(anchor.x, anchor.y, sx, sy), this.ctx.measure)]);
       return;
     }
     const at = { x: anchor.x + (corner.x - anchor.x) * sx, y: anchor.y + (corner.y - anchor.y) * sy };
-    drag.around = this.aroundFrames(drag.targets, normaliseBox(anchor.x, anchor.y, at.x - anchor.x, at.y - anchor.y), drag.originals, sx * sy);
+    const within = (targets: SnapTargets) => this.aroundFrames(targets, normaliseBox(anchor.x, anchor.y, at.x - anchor.x, at.y - anchor.y), drag.originals, sx * sy);
+    // For the hints it does not depend on the key.
+    drag.around = within(drag.targets);
+    const around = alt ? within(drag.apart) : drag.around;
     if (!this.freely) {
-      const to = snapCorner(at, drag.around, SNAP_REACH / zoom);
+      const to = snapCorner(at, around, SNAP_REACH / zoom);
       const [nx, ny] = [scale(anchor.x, to.x, corner.x - anchor.x), scale(anchor.y, to.y, corner.y - anchor.y)];
       if (!keepRatio) [sx, sy] = [nx, ny];
       else {
         // Only one side can lie on a line: the one that needs the smaller change.
-        const next = [...(to.x === at.x ? [] : [nx]), ...(to.y === at.y ? [] : [ny])].sort((a, b) => Math.abs(a - sx) - Math.abs(b - sx));
+        const next = [...(to.x === at.x || flatX ? [] : [nx]), ...(to.y === at.y || flatY ? [] : [ny])].sort((a, b) => Math.abs(a - sx) - Math.abs(b - sx));
         if (next.length) sx = sy = next[0];
       }
     }
-    this.put(scaledBy(drag.originals, scalingAbout(anchor.x, anchor.y, sx, sy), this.ctx.measure));
-    this.showGuides(drag.originals, drag.around);
-    this.showHeld(drag.originals);
+    if (alt) this.put(scaled(drag.whole, anchor, sx, this.ctx.measure));
+    else {
+      this.putBack(drag.whole);
+      this.put(scaledBy(drag.originals, scalingAbout(anchor.x, anchor.y, sx, sy), this.ctx.measure));
+    }
+    this.showGuides(drag.originals, around);
+    this.showHeld(alt ? drag.whole : drag.originals);
   }
 
   /** Rotates what `drag` holds so that its handle points to `p`; with `steps` to steps of ROTATE_STEP. */
@@ -1402,7 +1434,8 @@ export class SelectTool implements Tool {
   /** Records the difference between `originals` and the board as one step. */
   private recordChanges(changed: BoardObject[]): void {
     const now = new Map(this.ctx.board.objects.map((o) => [o.id, o] as [string, BoardObject]));
-    const originals = [...changed, ...this.followed.values()];
+    // What a frame holds can be both, when Alt was held for a part of the drag.
+    const originals = new Map([...this.followed.values(), ...changed].map((o) => [o.id, o] as [string, BoardObject])).values();
     this.followed.clear();
     const items: Change[] = [];
     for (const before of originals) {
