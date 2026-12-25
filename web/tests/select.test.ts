@@ -7,7 +7,7 @@ import { selectionFrame } from "../src/engine/tools/handles";
 import { LOCKED } from "../src/engine/tools/pointers";
 import { SelectTool } from "../src/engine/tools/select";
 import type { Point } from "../src/engine/tools/tool";
-import type { BoardObject, ConnectorObject, TextPlace } from "../src/engine/types";
+import type { BoardObject, ConnectorObject, ShapeObject, TextPlace } from "../src/engine/types";
 import { box, countingContext, drag, fakeToolContext, measure, pointer, segment, type FakeToolContext } from "./fakeToolContext";
 
 const note: BoardObject = { id: "n", type: "note", x: 400, y: 0, w: 100, h: 100, text: "hi", color: "#ffec99" };
@@ -370,6 +370,36 @@ describe("SelectTool: moving and resizing", () => {
     const a = ctx.at("a") as { w: number; h: number };
     expect(a.w).toBeGreaterThan(0);
     expect(a.h).toBeGreaterThan(0);
+  });
+
+  it("moves something tiny by its middle at every zoom, and makes it larger without a jump (move-and-resize spec, 'Something tiny')", () => {
+    const polygon = { ...(box("a", 10, 10, 1, 1) as ShapeObject), shape: "polygon", points: [0, 0, 1, 0, 1, 1] } as BoardObject;
+    for (const zoom of [0.25, 1, 4]) {
+      for (const o of [box("a", 10, 10, 1, 1), { ...box("a", 10, 10, 1, 1), keepRatio: true } as BoardObject, { ...note, id: "a", x: 10, y: 10, w: 1, h: 1, text: "" } as BoardObject, polygon]) {
+        const ctx = fakeToolContext([o], { x: 0, y: 0, zoom });
+        ctx.selection.add("a");
+        const tool = new SelectTool(ctx, false);
+        const middle = { x: 10.5, y: 10.5 };
+        tool.hover(middle);
+        expect(tool.cursor, `${zoom}`).toBe("move");
+        drag(tool, [middle, { x: 110.5, y: 60.5 }], { ctrlKey: true });
+        expect(ctx.at("a")).toMatchObject({ x: 110, y: 60, w: 1, h: 1 });
+        const corner = handles(ctx)[2]!;
+        drag(tool, [corner, { x: corner.x + 2, y: corner.y + 2 }], { ctrlKey: true });
+        expect(ctx.at("a")).toMatchObject({ x: 110, y: 60, w: 3, h: 3 });
+      }
+    }
+  });
+
+  it("takes a narrow text by its middle, and its sides beside that", () => {
+    const narrow = { ...text, text: "a b c d e f g h i j k l", size: 2, w: 2 } as BoardObject;
+    const ctx = fakeToolContext([narrow]);
+    ctx.selection.add("t");
+    const tool = new SelectTool(ctx, false);
+    tool.hover({ x: 401, y: 312 });
+    expect(tool.cursor).toBe("move");
+    tool.hover({ x: 406, y: 312 });
+    expect(tool.cursor).toBe("ew-resize");
   });
 
   it("moves an end of the only selected line and sticks it to what it is dropped on", () => {

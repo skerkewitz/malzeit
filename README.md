@@ -139,8 +139,8 @@ that Delete or a new colour goes to it. A click elsewhere ends writing too and s
 
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
-proportions; a text or diagram always keeps them, and so does a shape, image or note with Keep
-proportions ticked in the inspector), or the handle at an end of a single selected line or
+proportions; a text or diagram always keeps them, and so does a shape, image or note with the lock beside W and H
+closed in the inspector), or the handle at an end of a single selected line or
 arrow to move that end; on an arrow connected to the middle of a shape, take it by its head. A click on a
 connected arrow selects it, and only then does a drag of its line bend it. The mouse pointer shows what a drag would do. Dragging the small handle in the middle of a segment of a selected line or
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
@@ -166,6 +166,10 @@ moving it, so a slip of the mouse never tears it off.
 
 The arrow keys move the selected objects by one unit, with Shift by ten, without snapping. Presses that follow each other are one change for Ctrl+Z. A stuck line or
 arrow on its own stays, and so do locked objects.
+
+The inspector shows the position and size of the selection as X, Y, W and H, and takes typed values: a new size keeps the top left
+corner in place, and with the lock on, W and H keep their ratio. X and Y count from the board's origin, or, with a light blue tint, from the
+corner of the frame that the selection is in. For one text, W is the width at which its lines wrap, and H scales it.
 
 A text is as wide as its longest line until it gets a width: drag the left or right side of a single
 selected text, or type the width in the inspector. Its lines then wrap there, at the same text size,

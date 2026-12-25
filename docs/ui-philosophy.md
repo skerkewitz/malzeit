@@ -194,8 +194,8 @@ often and are only in the inspector. The inspector's Corners row, below the shap
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
 only four steps. Select connected is in More and, under the same condition, in the inspector after Align; it has no key. The inspector's shapes stand in four groups, one below the other: Happens, Exists, Plain and More.
 A diagram's look, three buttons at the top of the inspector's Diagram section, is set seldom and is only there; it shows for any selection with a diagram in it.
-Keep proportions is a checkbox at the end of the group Shape, and for notes and images in a group Size of its own
-at the end, since it is set seldom; it is not in the quick bar. The Markdown switch,
+The position and size, X, Y, W and H, stand at the top of the settings, since every object has them; they are only in the inspector, because
+exact numbers are typed seldom and the hand does the rest. Keep proportions is a lock beside W and H, the two it is about. The Markdown switch,
 two buttons Markdown and Plain, is changed seldom and is only in the inspector too: for notes below
 the note colours, for shapes, connectors and texts with their other text settings. Right below it stand Wrap and Cut off for
 long lines of code, only while something selected shows a code block. There a shape's text
@@ -208,11 +208,15 @@ selection and every tool, so that a setting is always looked for in the same pla
 
 | Group | Holds |
 |---|---|
-| Shape | The kinds of shapes, the corners, Keep proportions |
+| Shape | The kinds of shapes, the corners |
 | Fill | The fill, or a note's colour |
 | Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads, and under the heads of an end that sticks whether it stops at the edge or at its place |
 | Text | Colour, size, font, the width of texts, alignment, fit, Markdown or plain, long lines of code |
-| Size | Keep proportions of notes and images |
+
+Above the groups stand the position and size. They belong to no group and do not collapse. X and Y of what is in a frame count from the frame, which
+a light tint shows, as a number alone would not say it, and the tooltip names the frame. A value that cannot be typed, such as the place of
+an arrow that sticks to something, is shown without the field's grey ground. The lock is dashed where the objects differ, as a colour's ring is, and faint
+where there is no choice, as for texts. A locked object has no lock for its proportions, so that the two locks are never in sight together.
 
 The heading says what a setting is about, so its label is short: Colour under Text, not Text colour. Shapes
 and connectors selected together have one group Outline and line, because one colour and one width are for
@@ -282,7 +286,7 @@ colours are changed seldom and are only in the inspector. Text stays the way to 
 diagram, and an editor like this one is for types where text is the worse tool (ADR-6HX1JT4X).
 
 **Locked objects show how to unlock them, and nothing that would not work.** Their quick bar holds
-Unlock, spelled out, and More; the inspector shows Unlock in place of colours and the width; and they
+Unlock, spelled out, and More; the inspector shows Unlock in place of colours and the width, and their position and size to read only; and they
 have a frame without handles.
 
 **What the user moves stays where it was put.** A quick bar can be dragged by its grip and

@@ -162,9 +162,11 @@ describe("what the inspector's groups need (inspector spec, 'Groups in the inspe
     expect(objectsStyle([rect, text, image]).lines).toBe(false);
   });
 
-  it("shares Keep proportions of shapes, images and notes, also where no style is offered", () => {
-    expect(objectsStyle([note, { ...rect, keepRatio: true }])).toMatchObject({ kind: null, keepRatio: { on: null } });
-    expect(objectsStyle([{ ...image, keepRatio: true }, stroke]).keepRatio).toEqual({ on: true });
-    expect(objectsStyle([stroke, text]).keepRatio).toBeNull();
+  it("shares Keep proportions, also where no style is offered, with texts and diagrams always on", () => {
+    expect(objectsStyle([note, { ...rect, keepRatio: true }])).toMatchObject({ kind: null, keepRatio: { on: null, always: false } });
+    expect(objectsStyle([{ ...image, keepRatio: true }, stroke]).keepRatio).toEqual({ on: true, always: false });
+    expect(objectsStyle([stroke, text]).keepRatio).toEqual({ on: true, always: true });
+    expect(objectsStyle([rect, text]).keepRatio).toEqual({ on: null, always: false });
+    expect(objectsStyle([stroke]).keepRatio).toBeNull();
   });
 });

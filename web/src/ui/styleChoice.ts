@@ -1,6 +1,6 @@
 // Which colours, widths and shape controls the quick bar and the inspector offer, and which of
 // them look selected (drawing-style, sticky-notes, shape-tools, shape-text and quick-bar specs).
-import { connectorTextSize, cornersOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, meaningOf, wrapsCode, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit } from "../engine";
+import { connectorTextSize, cornersOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, keepsRatio, meaningOf, wrapsCode, type BoardObject, type DashStyle, type EngineState, type HeadShape, type OutlineStyle, type Route, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit } from "../engine";
 import { SYSTEM_FONT, type FontChoice } from "./styleLists";
 
 /** What the connector controls show; null for a value the connectors do not share. */
@@ -89,9 +89,9 @@ export interface StyleChoice {
   connector: ConnectorChoice | null;
   /** Whether connectors or pen strokes are among what it is for. */
   lines: boolean;
-  /** Whether the shapes, images and notes on the board keep their proportions, null when they differ; no
-   * entry without any. */
-  keepRatio: { on: boolean | null } | null;
+  /** Whether the shapes, images, notes, texts and diagrams on the board keep their proportions, null when they
+   * differ; `always` for texts and diagrams alone, which have no choice. No entry without any of them. */
+  keepRatio: { on: boolean | null; always: boolean } | null;
   /** Whether everything it is for is a connector, which the quick bar's connector menus need. */
   onlyConnectors: boolean;
   /** Whether everything it is for is a shape, which the quick bar's kind and fill need. */
@@ -141,7 +141,8 @@ function codeChoice(objects: BoardObject[]): StyleChoice["wrapCode"] {
  * connectors stick to; without it nothing is offered for their stuck ends. */
 export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefined): StyleChoice {
   if (objects.length === 0) return NOTHING;
-  const boxes = objects.filter((o) => o.type === "shape" || o.type === "image" || o.type === "note");
+  const always = objects.filter((o) => definitionOf(o).keepsRatio);
+  const keeping = [...always, ...objects.filter((o) => o.type === "shape" || o.type === "image" || o.type === "note")];
   const notes = objects.filter((o) => o.type === "note");
   const styled = objects.filter((o) => definitionOf(o).look === "line");
   const shapes = objects.filter((o): o is ShapeObject => o.type === "shape");
@@ -152,7 +153,7 @@ export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefi
   const marked = objects.flatMap((o) => (o.type === "note" || o.type === "text" || o.type === "shape" || o.type === "connector" ? [!!o.markdown] : []));
   const kind = notes.length === 0 ? (styled.length ? "line" : null) : styled.length ? null : "note";
   return {
-    keepRatio: boxes.length ? { on: shared(boxes.map((o) => !!o.keepRatio)) } : null,
+    keepRatio: keeping.length ? { on: shared(keeping.map(keepsRatio)), always: always.length === keeping.length } : null,
     connector: connectorsChoice(lines, find),
     lines: styled.some((o) => o.type === "connector" || o.type === "stroke"),
     onlyConnectors: lines.length === objects.length,

@@ -45,6 +45,9 @@ More parts of the page:
 | source editor | The window in which the Mermaid text of a diagram is written | |
 | mind map editor | Editing a mind map's nodes directly on the board. It has no window | |
 | inspector section | A part of the inspector with a heading, such as Fill, Text or Align. Not a group, which is several objects | `inspectorGroups.svelte.ts` holds those for style |
+| position fields | X and Y at the top of the inspector: the top left corner of the selection, relative to the frame it is in or from the board's origin | `PlaceFields.svelte` |
+| size fields | W and H below them: the width and height of the selection | `PlaceFields.svelte` |
+| proportions lock | The button beside the size fields that keeps the ratio of width and height. Its tooltip says "Keep proportions". Not the lock that protects objects, nor the tool selection lock | `keepRatio` |
 | viewing page | What phones and tablets show: the board, to look at only | |
 | keyboard shortcuts | The dialog with all keys and what they do, which `?` opens. Not the key hints, which are the keys of the present action | `ShortcutsDialog.svelte`, with the table in `keys.ts` of the engine |
 | Zen Mode | Only the board shows, without the controls, and the person who switched it on cannot change it. Not the viewing page, not full screen and not a presentation, which would have slides | `zen` in `App.svelte` |
@@ -58,6 +61,7 @@ More parts of the page:
 | view | The part of the canvas the window shows, and its zoom | viewport, camera (`camera.ts` in the code) |
 | object | Any one thing on the board | element, item, entity |
 | selection | The objects that are selected now | |
+| origin | The board's fixed point (0, 0), which places count from. It never moves | |
 | grid | The board's lines, which objects snap to. One for everyone on the board | |
 | layout grid | The squares, columns or rows inside a frame. The button is called Grids | grid, without "layout" |
 | palette | The colours of the board, the same for everyone | |

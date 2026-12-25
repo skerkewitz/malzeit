@@ -12,7 +12,6 @@ const GROUPS = [
   { id: "line", name: "Line", keeps: ["line"] },
   { id: "outline-and-line", name: "Outline and line", keeps: ["outline", "line"] },
   { id: "text", name: "Text", keeps: ["text"] },
-  { id: "size", name: "Size", keeps: ["size"] },
 ] as const;
 
 type Group = (typeof GROUPS)[number];

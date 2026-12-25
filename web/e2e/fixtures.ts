@@ -273,10 +273,16 @@ export class Board {
     return this.page.getByRole("complementary", { name: "Inspector" });
   }
 
-  /** The inspector's Keep proportions checkbox for the selection (inspector spec, "Keep
-   * proportions in the inspector"). */
+  /** The lock for the proportions of the selection, in the inspector; `aria-pressed` says whether it is on
+   * (inspector spec, "Keep proportions in the inspector"). */
   keepProportions() {
-    return this.inspector().getByRole("checkbox", { name: "Keep proportions" });
+    return this.inspector().getByRole("button", { name: "Keep proportions" });
+  }
+
+  /** The field for the position or the size of the selection, in the inspector (inspector spec, "Position and
+   * size"). */
+  placeField(name: "X" | "Y" | "Width" | "Height") {
+    return this.inspector().getByRole("group", { name: "Position and size" }).getByRole("spinbutton", { name, exact: true });
   }
 
   /** A colour or width in the inspector: of the selection, or for new objects of the active

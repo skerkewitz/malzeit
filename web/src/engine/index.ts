@@ -37,7 +37,8 @@ export {
 } from "./picture";
 export { DEFAULT_PALETTE, inPaletteOf, MAX_COLOR_NAME, MAX_OWN_COLORS, ownPaletteColors, paletteRows, withBuiltIns, withoutPaletteColor, withPaletteColor, type NamedColor } from "./boardPalette";
 export { channelsOf, colorIn, opacityOf, opaque, withOpacity } from "./color";
-export { definitionOf } from "./objects";
+export { definitionOf, keepsRatio } from "./objects";
+export { inTenths, type PlaceField } from "./place";
 export { loadFonts } from "./fonts";
 export { FONTS_WAIT, whenFontsReady } from "./fontsReady";
 export { familyOf } from "./text";
