@@ -6,7 +6,7 @@ targets:
 dependencies:
   apm:
     # Pinned by commit, which cannot be moved as a tag can; the comment names its tag.
-    - skerkewitz/agent-packages/packages/sker-project#8034ae04df9d782fe17b3e689dcd5026804e0cdb # sker-project/v1.5.0
+    - skerkewitz/agent-packages/packages/sker-project#38646bfbe98ac69e594d4d616a014b83fcc67740 # sker-project/v2.0.0
   mcp: []
 includes: auto
 scripts: {}

@@ -86,13 +86,14 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
 
 ## Decision records
 
-Why a decision was taken is in `docs/ADR.md` (the table of all records with their status)
-and `docs/adr/<ID>-<start-of-title>.md` (one file per record: `# ADR-<ID>: Title`, then
-**Context.**, **Decision.**, **Alternatives.** where there were any, **Consequences.**).
-`python3 dev/new_adr.py "Title"` makes the ID, the file and the row. A decision made or
-changed is a new record; never edit an existing one, change the status of the records it
-supersedes or amends in the table instead. An open question becomes a record only when it is
-decided. `python3 dev/check_adr.py` checks table, files and citations. In text for people
+Why a decision was taken is in `docs/adr/<ID>-<start-of-title>.md`, one file per record (`# ADR-<ID>: Title`, then
+**Context.**, **Decision.**, **Alternatives.** where there were any, **Consequences.**). The folder is the status
+(ADR-6J5ARQE2): `docs/adr/` holds the active records, `docs/adr/superseded/` the replaced ones.
+`python3 dev/new_adr.py "Title"` makes the ID and the file. A record is never edited or amended. A decision that makes an
+older one wrong, even in part, replaces it as a whole: `python3 dev/new_adr.py --supersedes ADR-<ID> "Title"`, and the new
+record states everything that holds now. One that only adds something is an ordinary new record. An open question
+becomes a record only when it is decided. `python3 dev/check_adr.py` checks files, links and citations, and
+`--list` prints all records with their titles. In text for people
 (chat, pull requests, docs) the first mention of a record says what it decides, then the ID
 in brackets: as "Rooms are joined through an unguessable link and a screen name, without
 accounts" (ADR-6HK9Y3J5) says, or a few words of your own for a long title. Code comments,
@@ -113,7 +114,7 @@ When a change touches what a document describes, update that document in the sam
 | `web/CLAUDE.md` | What work in `web/` needs to know: how the browser tests read the board, their port, the dev server, the load test, the checks | One of those changes |
 | `openspec/specs/` | What malzeit does, per capability | Archiving an OpenSpec change, in the same pull request |
 | `openspec/config.yaml` | Context and rules for every OpenSpec change | A hard constraint is added or changed |
-| `docs/ADR.md`, `docs/adr/*.md` | Why a decision was taken | A decision is made or changed: a new record |
+| `docs/adr/*.md` | Why a decision was taken | A decision is made or changed: a new record, and a replaced one moves to `docs/adr/superseded/` |
 
 ## Pull requests
 
