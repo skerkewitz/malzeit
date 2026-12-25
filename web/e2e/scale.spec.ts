@@ -248,6 +248,32 @@ test("Scale an arrow with one of its objects: it still sticks to both", async ({
   expect(await get(board, "c")).toMatchObject({ start: { id: "a" }, end: { id: "b" }, width: 4, x2: 800, y2: 350 });
 });
 
+test("Half of a low box; Resized to the same size: a word in a box 44 high is half as large at 50%, and as large in one resized to that", async ({ board }) => {
+  const low = { text: "Gain", font: "sans" };
+  await open(board, rect("scaled", 400, 300, 100, 44, low), rect("resized", 600, 300, 100, 44, low));
+  const shown = async (id: string) => (await board.textSize(id))!.size;
+  const before = await shown("scaled");
+  await board.click(...(await onPage(board, 420, 300)));
+  expect(await board.selection()).toEqual(["scaled"]);
+  await scaleTo(board, 50);
+  expect(await get(board, "scaled")).toMatchObject({ w: 50, h: 22, textSize: 12 });
+  expect((await shown("scaled")) / before).toBeCloseTo(0.5, 2);
+  await board.press("Escape");
+  await board.click(...(await onPage(board, 620, 300)));
+  expect(await board.selection()).toEqual(["resized"]);
+  // Without Alt, so its text size stays.
+  await grab(board, 700, 344);
+  await board.page.keyboard.down("Control");
+  await pull(board, 700, 344, -50, -22);
+  await board.page.mouse.up();
+  await board.page.keyboard.up("Control");
+  const resized = await get(board, "resized");
+  expect(resized).not.toHaveProperty("textSize");
+  expect(resized.w).toBeCloseTo(50, 0);
+  expect(resized.h).toBeCloseTo(22, 0);
+  expect(await shown("resized")).toBeCloseTo(await shown("scaled"), 1);
+});
+
 test("Undo a scaling: one Ctrl+Z for two rectangles", async ({ board }) => {
   const both = [rect("a", 400, 300, 100, 100), rect("b", 600, 300, 100, 100, { width: 6 })];
   await open(board, ...both);

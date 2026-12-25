@@ -72,6 +72,9 @@ class TextTest(AdviceCase):
             self.board = []
         self.assertEqual(self.warned(shape("room", 0, 0, 200, 160, text=words, fit="overflow")), [])
 
+    def test_text_that_runs_out_of_a_low_shape(self):
+        self.assert_one(self.warned(shape("low", 0, 0, 200, 22, text="Gain", fit="overflow")), '"low"', "runs out of it", "more height")
+
     def test_text_that_runs_out_of_its_frame(self):
         found = self.warned(frame("Code", 0, 0, 300, 200), text("listing", 20, 20, "for each change in the order of the room", frame="Code"))
         self.assert_one(found, '"listing" runs out of its frame "Code" by about')
