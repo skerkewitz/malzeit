@@ -90,3 +90,10 @@ While the user rotates something, the hint bar SHALL name Shift for steps of 15Â
 #### Scenario: Rotate an image
 - **WHEN** the user drags the rotate handle of an image
 - **THEN** the hint bar names Shift and Escape, and neither after the release
+
+### Requirement: Alt while a polygon is drawn
+While a polygon is being drawn and another corner can be set, the hint bar SHALL name Alt for a smooth corner, highlighted while it is held.
+
+#### Scenario: Hold Alt for a smooth corner
+- **WHEN** the user has set two corners of a polygon and holds Alt
+- **THEN** the hint bar names Alt for a smooth corner and highlights it, and the outline shown curves through the corner at the pointer

@@ -20,4 +20,4 @@
 ## 4. Documents
 
 - [x] 4.1 Decision record, README, vision, missing features, glossary, UI philosophy and SKILL.md in step
-- [ ] 4.2 Every check of `dev/verify.py` passes
+- [x] 4.2 Every check of `dev/verify.py` passes
