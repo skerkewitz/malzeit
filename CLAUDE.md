@@ -53,6 +53,8 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
   server and the build; `npx playwright install chromium` once per machine). The build goes to
   `web/dist/`, which the server serves. `web/CLAUDE.md` says how the browser tests read the
   board, what `npm run dev` cannot do and how the load test runs.
+- `guide/`: the user guide, a VitePress project with packages of its own (ADR-6J5DG0ZB). A release publishes it on GitHub
+  Pages; nothing of it is in the app or the release zip.
 - The page is not a secure context when a colleague opens it over plain HTTP at a network
   address. Use only browser APIs that work without one: `crypto.getRandomValues`, not
   `crypto.randomUUID` (`web/tests/secure-context.test.ts` checks that one).
@@ -106,6 +108,7 @@ When a change touches what a document describes, update that document in the sam
 | Document | Describes | Update when |
 |---|---|---|
 | `README.md` | What the repository is, its state, how to run and build it, the layout | A command, a top folder or the state changes |
+| `guide/pages/` | How to draw in a room, for colleagues who have never seen malzeit: the way to work, no details and no list of keys. The front matter of each page names the specs it describes | One of those specs changes in a way the page tells about, or a control in its pictures changes (`npm run guide-pictures` in `web/` makes them all again) |
 | `docs/vision.md` | The product: the problem, the users, the first and second version, open questions | The scope changes or an open question is answered |
 | `docs/missing-features.md` | What malzeit lacks compared with similar tools, and what it should get when | A missing feature is built, or its priority changes |
 | `agent/malzeit-room/SKILL.md` | How a coding agent works in a room: the commands, the objects, what malzeit cannot draw yet | One of those changes |
@@ -131,7 +134,7 @@ The steps are the `sker-pr` skill. For this project:
 - Worktrees: `malzeit-wt/<branch>`, next to the main checkout. After creating one, run
   `./apmw install` and `cd web && npm ci` in it.
 - Verify: `python3 dev/verify.py`. It runs what CI runs (`.github/workflows/check.yml`), in
-  CI's order, and stops at the first failure: the decision records, OpenSpec in CI's version,
+  CI's order, and stops at the first failure: the decision records, OpenSpec in CI's version, the build of the user guide with its links,
   the names that the glossary has replaced (`dev/check_names.py`), the requirements that comments cite (`dev/check_citations.py`), ruff, the server tests, the tests of the agent's tool, and in `web/` the types, dead code (knip), duplicate code (jscpd),
   the scenarios without a browser test (`dev/check_scenarios.py`),
   the build, the licences of the packages in it (`dev/check_licences.py`), the unit tests, the

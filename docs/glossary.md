@@ -55,6 +55,7 @@ More parts of the page:
 | opacity | The row below them: how much shows of an object or a group as a whole, in percent. A colour has an opacity of its own, set in its picker | `opacity`, `groupOpacity`, `OpacityControl.svelte` |
 | viewing page | What phones and tablets show: the board, to look at only | |
 | keyboard shortcuts | The dialog with all keys and what they do, which `?` opens. Not the key hints, which are the keys of the present action | `ShortcutsDialog.svelte`, with the table in `keys.ts` of the engine |
+| user guide | The pages on the web that explain how to work with malzeit, opened with User guide in the main menu. "The guide" for short. Not the keyboard shortcuts, nor the help What shapes mean | `guide/` |
 | Zen Mode | Only the board shows, without the controls, and the person who switched it on cannot change it. Not the viewing page, not full screen and not a presentation, which would have slides | `zen` in `App.svelte` |
 
 ## The board

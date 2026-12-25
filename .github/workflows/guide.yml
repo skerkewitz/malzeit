@@ -1,0 +1,75 @@
+name: guide
+
+# Publishes the user guide (guide/) of the newest release on GitHub Pages (ADR-6J5DG0ZB). It runs after the release
+# workflow made a release, or by hand, for example when Pages was switched on only later.
+#
+# Not on the tag itself: GitHub lets only the default branch deploy to the environment github-pages, and a run started by a
+# tag is refused. Runs started by another workflow belong to the default branch, main, and so do those started by hand there.
+# A release made by a workflow's token starts no workflow, so "release: published" would never come.
+#
+# Whatever started it, it builds the tag of the newest release, never the state of a branch.
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: guide
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # "push": a pull request that changes release.yml could make it run too.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: The newest release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          echo "The newest release is $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      # The repository uses SHA-256 object IDs; actions/checkout runs "git init",
+      # which would create a SHA-1 repository that cannot fetch them.
+      - name: Use SHA-256 for new git repositories
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Build
+        working-directory: guide
+        run: npm ci && npm run build
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: guide/dist
+
+  # Runs no code of the repository. Neither this action nor the one above uses git, so the object IDs do not matter to them.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish on GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

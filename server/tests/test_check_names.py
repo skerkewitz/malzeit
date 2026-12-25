@@ -32,6 +32,10 @@ class Names(unittest.TestCase):
     def test_an_official_name_may_hold_an_old_one(self):
         self.assertEqual(check_names.uses("the connect\ndots around the shape. Connect dots around the note", NAMES), [])
 
+    def test_the_user_guide_is_looked_at_and_not_its_packages(self):
+        self.assertIn("guide/pages", check_names.WHERE)
+        self.assertNotIn("guide", check_names.WHERE)
+
     def test_malzeit_uses_none(self):
         count, problems = check_names.check(check_names.ROOT)
         self.assertGreater(count, 0)
