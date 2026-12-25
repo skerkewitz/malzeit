@@ -42,6 +42,13 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
   for (const o of objects) {
     const n = o as BoardObject & Record<string, number>;
     const at = async (x: number, y: number) => onPage(board, x, y);
+    // From format 20 an object and its groups can be see-through as a whole: then as much shows of its colour.
+    const share = Object.values((o.groupOpacity ?? {}) as Record<string, number>).reduce((all, v) => all * v, Number(o.opacity ?? 1));
+    if (share < 1 && (o.type === "note" || o.outline === "none")) {
+      // Between the lines of the grid, which show through it.
+      expect(Math.abs((await board.ink(...(await at(n.x + 30, n.y + n.h - 30)), 0)) - 255 * share), `opacity of ${o.id}`).toBeLessThan(3);
+      continue;
+    }
     switch (o.type) {
       case "stroke": {
         const points = o.points as number[];

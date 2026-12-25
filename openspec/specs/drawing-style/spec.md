@@ -566,3 +566,10 @@ outline.
 #### Scenario: A gauge with its value
 - **WHEN** an arc without a fill and with the text "42 %" is selected
 - **THEN** None is not offered, and with a fill it is
+
+### Requirement: New objects are not faded
+New objects SHALL have an opacity of 100%, whatever was set last, also a shape or note added from a dot of a faded one.
+
+#### Scenario: The next object shows in full
+- **WHEN** a rectangle is selected, the user sets its opacity to 40% and draws another one
+- **THEN** the other one has 100%
